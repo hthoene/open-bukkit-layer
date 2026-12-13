@@ -33,10 +33,17 @@ public final class Materials {
         return Arrays.copyOf(all, n);
     }
 
-    /** {@code Material.values()} for plugins, as on Paper: without the legacy materials. */
+    /**
+     * {@code Material.values()} for plugins, as on Paper: without the legacy materials. On a server
+     * of an older Minecraft version it still lists the newer ones (plugins' switch tables index it
+     * by ordinal); those are neither blocks nor items there ({@code isBlock()}, {@code isItem()}).
+     */
     public static Material[] modernValues() {
         return MODERN.clone();
     }
+
+    /** Materials whose missing block was logged (once each). */
+    private static final java.util.Set<Material> NO_BLOCK = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /** The material of a block state id. */
     public static Material of(int state) {
@@ -76,7 +83,16 @@ public final class Materials {
         Material block = m.isLegacy() ? LegacyMaterials.modern(m, 0, false) : m;
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulBlocks.parse_state(Native.plugin, s.str(block.getKey().toString()), out), "block state of " + m);
+        int status = SoulBlocks.parse_state(Native.plugin, s.str(block.getKey().toString()), out);
+        if (status != SoulCore.status.OK && !block.isBlock()) {
+            // Paper's answer for a material that is no block; on an older server also new blocks.
+            String message = block + " is not a block on this server (Minecraft " + VServer.MINECRAFT + ")";
+            if (NO_BLOCK.add(block)) {
+                Native.log(SoulCore.log_level.WARN, message);
+            }
+            throw new IllegalArgumentException(message);
+        }
+        Ctx.check(status, "block state of " + m);
         id = out.get(JAVA_INT, 0);
         STATE[m.ordinal()] = id;
         return id;

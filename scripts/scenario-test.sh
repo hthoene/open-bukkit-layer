@@ -2,7 +2,8 @@
 # Scenario test: the core features of the most used plugins, the same scripted steps on Paper (the
 # build of nms/paper.txt: the Minecraft version the load bot speaks) and on a host with this layer,
 # and what players and admins see compared (scripts/scenarios.py, scripts/scenario_test.py).
-# Report in build/scenario-test/report.md and report.json.
+# Report in build/scenario-test/report.md and report.json (with --older-host <version> in
+# build/scenario-test-older-<version>/).
 # Needs the host (SERVER_CMD, see host_server in env.sh; docs/hosting.md says what it must do), the
 # load bot (tools/loadbot in the Soulshale repository, with --log-chat) and EULA=true (you agree to
 # the Minecraft EULA for the test servers):
@@ -15,7 +16,9 @@
 # where its scenario names a reference_gap, passes on Soulshale alone, or is unsupported by its
 # plugin on both servers; scenarios with such a marker are re-tested with the newest Paper build
 # and plugin versions, and the run fails once the marker no longer holds there),
-# --pin (renews scripts/plugins.lock.json, see scripts/plugin_lock.py).
+# --pin (renews scripts/plugins.lock.json, see scripts/plugin_lock.py), --older-host <version> (the
+# layer sees a simulated host of that older Minecraft version, scripts/older-host/<version>.txt:
+# its version, fewer registry entries, blocks, items and data components, older ABI minors).
 # Exits 1 when a server of either side does not start or its bots do not join (status broken).
 # Paper and the plugin jars are downloaded at test time into the cache, never into the repository.
 # SPDX-License-Identifier: Apache-2.0
@@ -24,9 +27,19 @@ host_server
 : "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Soulshale repository}"
 ARGS=()
 BUILD_LAYER=1
-for a in "$@"; do
-    if [[ "$a" == --no-build ]]; then BUILD_LAYER=""; else ARGS+=("$a"); fi
+OLDER_HOST=""
+while (($# > 0)); do
+    case "$1" in
+        --no-build) BUILD_LAYER="" ;;
+        --older-host) OLDER_HOST="$2"; shift ;;
+        *) ARGS+=("$1") ;;
+    esac
+    shift
 done
+if [[ -n "$OLDER_HOST" ]]; then
+    older_host_profile "$OLDER_HOST"
+    export OPENBUKKIT_OLDER_HOST="$OLDER_HOST_PROFILE"
+fi
 if [[ -n "$BUILD_LAYER" || ! -d "$BUILD/dist/plugins/openbukkit" ]]; then
     "$ROOT/scripts/build.sh" >/dev/null
 fi
@@ -59,4 +72,4 @@ CATALOGUE="$BUILD/plugin-test/catalogue.json"
 exec python3 "$ROOT/scripts/scenario_test.py" --server "$SERVER" \
     --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/openbukkit" --probe "$BUILD/OpenBukkitProbe.jar" --local "$BUILD/local-plugins" \
     --paper "$PAPER_JAR" --paper-version "$PAPER_VERSION" --paper-build "$PAPER_BUILD" --java-home "$JAVA_HOME" --catalogue "$CATALOGUE" \
-    --out "$BUILD/scenario-test" --cache "$CACHE" "${ARGS[@]}"
+    --out "$BUILD/scenario-test${OLDER_HOST:+-older-$OLDER_HOST}" --cache "$CACHE" "${ARGS[@]}"

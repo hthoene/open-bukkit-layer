@@ -412,7 +412,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_online {
-        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.online", 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
     }
     /** players.online [global] -> Each<Uuid> (normal). */
     public static int online(int plugin, MemorySegment out) {
@@ -427,7 +427,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_find {
-        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.find", 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** players.find [global] -> Uuid (normal). */
     public static int find(int plugin, MemorySegment name, MemorySegment out) {
@@ -442,7 +442,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_name {
-        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.name", 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.name [global] -> Str (normal). */
     public static int name(int plugin, MemorySegment player, MemorySegment out) {
@@ -457,7 +457,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_info {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.info", 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.info [global] -> PlayerInfo (normal). */
     public static int info(int plugin, MemorySegment player, MemorySegment out) {
@@ -472,7 +472,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_client {
-        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.client", 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.client [global] -> Each<ClientInfo> (normal). */
     public static int client(int plugin, MemorySegment player, MemorySegment out) {
@@ -487,7 +487,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_send_message {
-        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.send_message", 48, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT), false);
     }
     /** players.send_message [global] (normal). */
     public static int send_message(int plugin, MemorySegment player, MemorySegment message) {
@@ -502,7 +502,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_send_action_bar {
-        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.send_action_bar", 56, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT), false);
     }
     /** players.send_action_bar [global] (normal). */
     public static int send_action_bar(int plugin, MemorySegment player, MemorySegment text) {
@@ -517,7 +517,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_send_title {
-        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.send_title", 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.send_title [global] (normal). */
     public static int send_title(int plugin, MemorySegment player, MemorySegment title) {
@@ -532,7 +532,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_set_tab_list {
-        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT, SoulCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.set_tab_list", 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT, SoulCore.Text.LAYOUT), false);
     }
     /** players.set_tab_list [global] (normal). */
     public static int set_tab_list(int plugin, MemorySegment player, MemorySegment header, MemorySegment footer) {
@@ -547,7 +547,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_play_sound {
-        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.play_sound", 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.play_sound [global] (normal). */
     public static int play_sound(int plugin, MemorySegment player, MemorySegment sound) {
@@ -562,7 +562,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_stop_sound {
-        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.stop_sound", 88, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT), false);
     }
     /** players.stop_sound [global] (normal). */
     public static int stop_sound(int plugin, MemorySegment player, MemorySegment sound, int source) {
@@ -577,7 +577,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_spawn_particle {
-        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.spawn_particle", 96, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.spawn_particle [global] (normal). */
     public static int spawn_particle(int plugin, MemorySegment player, MemorySegment particles) {
@@ -592,7 +592,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_kick {
-        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.kick", 104, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT), false);
     }
     /** players.kick [global] (normal). */
     public static int kick(int plugin, MemorySegment player, MemorySegment reason) {
@@ -607,7 +607,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_transfer {
-        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.transfer", 112, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT), false);
     }
     /** players.transfer [global] (normal). */
     public static int transfer(int plugin, MemorySegment player, MemorySegment host, int port) {
@@ -622,7 +622,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_move_to {
-        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.move_to", 120, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.move_to [global] (normal). */
     public static int move_to(int plugin, MemorySegment player, MemorySegment to) {
@@ -637,7 +637,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_saved_data {
-        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.saved_data", 128, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.saved_data [global] -> Bytes (normal). */
     public static int saved_data(int plugin, MemorySegment player, MemorySegment out) {
@@ -652,7 +652,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_save_data {
-        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Bytes.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.save_data", 136, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Bytes.LAYOUT), false);
     }
     /** players.save_data [global] (normal). */
     public static int save_data(int plugin, MemorySegment player, MemorySegment nbt) {
@@ -667,7 +667,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_state {
-        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), true);
+        static final MethodHandle H = Native.link(T.TABLE, "players.state", 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), true);
     }
     /** players.state [read(player)] -> PlayerState (critical). */
     public static int state(MemorySegment ctx, MemorySegment player, MemorySegment out) {
@@ -679,7 +679,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_state_transition {
-        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.state", 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.state [read(player)] -> PlayerState (normal). */
     public static int state_transition(MemorySegment ctx, MemorySegment player, MemorySegment out) {
@@ -694,7 +694,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_statistic {
-        static final MethodHandle H = Native.link(T.TABLE, 152, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.statistic", 152, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** players.statistic [read(player)] -> i32 (normal). */
     public static int statistic(MemorySegment ctx, MemorySegment player, MemorySegment name, MemorySegment out) {
@@ -709,7 +709,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_set_statistic {
-        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.set_statistic", 160, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT), false);
     }
     /** players.set_statistic [write(player)] (normal). */
     public static int set_statistic(MemorySegment ctx, MemorySegment player, MemorySegment name, int value) {
@@ -724,7 +724,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_advancement_done {
-        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.advancement_done", 168, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** players.advancement_done [read(player)] -> Bool (normal). */
     public static int advancement_done(MemorySegment ctx, MemorySegment player, MemorySegment advancement, MemorySegment out) {
@@ -739,7 +739,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_set_advancement {
-        static final MethodHandle H = Native.link(T.TABLE, 176, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.set_advancement", 176, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT), false);
     }
     /** players.set_advancement [write(player)] (normal). */
     public static int set_advancement(MemorySegment ctx, MemorySegment player, MemorySegment advancement, MemorySegment criterion, int granted) {
@@ -754,7 +754,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_set_entity_hidden {
-        static final MethodHandle H = Native.link(T.TABLE, 184, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.set_entity_hidden", 184, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
     }
     /** players.set_entity_hidden [write(player)] (normal). */
     public static int set_entity_hidden(MemorySegment ctx, MemorySegment player, MemorySegment entity, int hidden) {
@@ -769,7 +769,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_show_dialog {
-        static final MethodHandle H = Native.link(T.TABLE, 192, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.show_dialog", 192, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT), false);
     }
     /** players.show_dialog [write(player)] (normal). */
     public static int show_dialog(MemorySegment ctx, MemorySegment player, MemorySegment dialog) {
@@ -784,7 +784,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_clear_dialog {
-        static final MethodHandle H = Native.link(T.TABLE, 200, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.clear_dialog", 200, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT), false);
     }
     /** players.clear_dialog [write(player)] (normal). */
     public static int clear_dialog(MemorySegment ctx, MemorySegment player) {
@@ -799,7 +799,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_chat {
-        static final MethodHandle H = Native.link(T.TABLE, 208, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.chat", 208, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT), false);
     }
     /** players.chat [write(player)] (normal). */
     public static int chat(MemorySegment ctx, MemorySegment player, MemorySegment text) {
@@ -814,7 +814,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_send_block_changes {
-        static final MethodHandle H = Native.link(T.TABLE, 216, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Items.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.send_block_changes", 216, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Items.LAYOUT), false);
     }
     /** players.send_block_changes [global] (normal). */
     public static int send_block_changes(int plugin, MemorySegment player, MemorySegment changes) {
@@ -829,7 +829,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_send_sign {
-        static final MethodHandle H = Native.link(T.TABLE, 224, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.BlockPos.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.send_sign", 224, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.BlockPos.LAYOUT, ADDRESS), false);
     }
     /** players.send_sign [global] (normal). */
     public static int send_sign(int plugin, MemorySegment player, MemorySegment pos, MemorySegment sign) {
@@ -844,7 +844,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_send_equipment {
-        static final MethodHandle H = Native.link(T.TABLE, 232, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.send_equipment", 232, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT), false);
     }
     /** players.send_equipment [global] (normal). */
     public static int send_equipment(int plugin, MemorySegment player, int entity, MemorySegment items) {
@@ -859,7 +859,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_push_resource_pack {
-        static final MethodHandle H = Native.link(T.TABLE, 240, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.push_resource_pack", 240, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.push_resource_pack [global] (normal). */
     public static int push_resource_pack(int plugin, MemorySegment player, MemorySegment pack) {
@@ -874,7 +874,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_pop_resource_pack {
-        static final MethodHandle H = Native.link(T.TABLE, 248, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.pop_resource_pack", 248, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
     }
     /** players.pop_resource_pack [global] (normal). */
     public static int pop_resource_pack(int plugin, MemorySegment player, MemorySegment id, int all) {
@@ -889,7 +889,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_set_list_name {
-        static final MethodHandle H = Native.link(T.TABLE, 256, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.set_list_name", 256, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT), false);
     }
     /** players.set_list_name [global] (normal). */
     public static int set_list_name(int plugin, MemorySegment player, MemorySegment name) {
@@ -904,7 +904,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_set_list_order {
-        static final MethodHandle H = Native.link(T.TABLE, 264, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.set_list_order", 264, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
     }
     /** players.set_list_order [global] (normal). */
     public static int set_list_order(int plugin, MemorySegment player, int order) {
@@ -919,7 +919,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_cooldown {
-        static final MethodHandle H = Native.link(T.TABLE, 272, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.cooldown", 272, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** players.cooldown [read(player)] -> i32 (normal). */
     public static int cooldown(MemorySegment ctx, MemorySegment player, MemorySegment group, MemorySegment out) {
@@ -934,7 +934,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_set_cooldown {
-        static final MethodHandle H = Native.link(T.TABLE, 280, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.set_cooldown", 280, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT), false);
     }
     /** players.set_cooldown [write(player)] (normal). */
     public static int set_cooldown(MemorySegment ctx, MemorySegment player, MemorySegment group, int ticks) {
@@ -949,7 +949,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_open_book {
-        static final MethodHandle H = Native.link(T.TABLE, 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_LONG), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.open_book", 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_LONG), false);
     }
     /** players.open_book [write(player)] (normal). */
     public static int open_book(MemorySegment ctx, MemorySegment player, long book) {
@@ -964,7 +964,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_open_sign {
-        static final MethodHandle H = Native.link(T.TABLE, 296, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.BlockPos.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.open_sign", 296, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.BlockPos.LAYOUT, JAVA_INT), false);
     }
     /** players.open_sign [write(player)] (normal). */
     public static int open_sign(MemorySegment ctx, MemorySegment player, MemorySegment pos, int front) {
@@ -979,7 +979,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_play_times {
-        static final MethodHandle H = Native.link(T.TABLE, 304, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.play_times", 304, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.play_times [global] -> PlayTimes (normal). */
     public static int play_times(int plugin, MemorySegment player, MemorySegment out) {
@@ -994,7 +994,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_set_profile {
-        static final MethodHandle H = Native.link(T.TABLE, 312, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.set_profile", 312, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT), false);
     }
     /** players.set_profile [write(player)] (normal). */
     public static int set_profile(MemorySegment ctx, MemorySegment player, MemorySegment name, MemorySegment properties) {
@@ -1009,7 +1009,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_open_merchant {
-        static final MethodHandle H = Native.link(T.TABLE, 320, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.open_merchant", 320, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
     }
     /** players.open_merchant [write(player)] (normal). */
     public static int open_merchant(MemorySegment ctx, MemorySegment player, MemorySegment merchant, int force) {
@@ -1024,7 +1024,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_sent_chunks {
-        static final MethodHandle H = Native.link(T.TABLE, 328, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.sent_chunks", 328, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.sent_chunks [read(player)] -> Each<i64> (normal). */
     public static int sent_chunks(MemorySegment ctx, MemorySegment player, MemorySegment out) {
@@ -1039,7 +1039,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_position {
-        static final MethodHandle H = Native.link(T.TABLE, 336, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.position", 336, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.position [global] -> PlayerPosition (normal). */
     public static int position(int plugin, MemorySegment player, MemorySegment out) {
@@ -1054,7 +1054,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_positions {
-        static final MethodHandle H = Native.link(T.TABLE, 344, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.positions", 344, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
     }
     /** players.positions [global] -> Each<PlayerPosition> (normal). */
     public static int positions(int plugin, MemorySegment out) {
@@ -1069,7 +1069,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_set_display_name {
-        static final MethodHandle H = Native.link(T.TABLE, 352, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.set_display_name", 352, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT), false);
     }
     /** players.set_display_name [global] (normal). */
     public static int set_display_name(int plugin, MemorySegment player, MemorySegment name) {
@@ -1084,7 +1084,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_profile_properties {
-        static final MethodHandle H = Native.link(T.TABLE, 360, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.profile_properties", 360, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.profile_properties [global] -> Str (normal). */
     public static int profile_properties(int plugin, MemorySegment player, MemorySegment out) {
@@ -1099,7 +1099,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_load_data {
-        static final MethodHandle H = Native.link(T.TABLE, 368, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.load_data", 368, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT), false);
     }
     /** players.load_data [write(player)] (normal). */
     public static int load_data(MemorySegment ctx, MemorySegment player) {
@@ -1114,7 +1114,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_refresh {
-        static final MethodHandle H = Native.link(T.TABLE, 376, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.refresh", 376, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
     }
     /** players.refresh [write(player)] (normal). */
     public static int refresh(MemorySegment ctx, MemorySegment player, int respawn) {
@@ -1129,7 +1129,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_save_live {
-        static final MethodHandle H = Native.link(T.TABLE, 384, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.save_live", 384, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT), false);
     }
     /** players.save_live [write(player)] (normal). */
     public static int save_live(MemorySegment ctx, MemorySegment player) {
@@ -1144,7 +1144,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_known {
-        static final MethodHandle H = Native.link(T.TABLE, 392, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.known", 392, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
     }
     /** players.known [global] -> Each<KnownPlayer> (normal). */
     public static int known(int plugin, MemorySegment out) {
@@ -1159,7 +1159,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_send_chat {
-        static final MethodHandle H = Native.link(T.TABLE, 400, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.send_chat", 400, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.send_chat [global] (normal). */
     public static int send_chat(int plugin, MemorySegment player, MemorySegment chat) {
@@ -1174,7 +1174,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_delete_chat {
-        static final MethodHandle H = Native.link(T.TABLE, 408, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Bytes.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.delete_chat", 408, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Bytes.LAYOUT), false);
     }
     /** players.delete_chat [global] (normal). */
     public static int delete_chat(int plugin, MemorySegment player, MemorySegment signature) {

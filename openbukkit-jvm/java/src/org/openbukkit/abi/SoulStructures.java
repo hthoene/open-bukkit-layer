@@ -126,7 +126,7 @@ public final class SoulStructures {
     }
 
     private static final class H_load {
-        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Bytes.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "structures.load", 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Bytes.LAYOUT, ADDRESS), false);
     }
     /** structures.load [global] -> u64 (normal). */
     public static int load(int plugin, MemorySegment nbt, MemorySegment out) {
@@ -141,7 +141,7 @@ public final class SoulStructures {
     }
 
     private static final class H_save {
-        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "structures.save", 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
     }
     /** structures.save [global] -> Bytes (normal). */
     public static int save(int plugin, long template, MemorySegment out) {
@@ -156,7 +156,7 @@ public final class SoulStructures {
     }
 
     private static final class H_find {
-        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "structures.find", 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** structures.find [global] -> u64 (normal). */
     public static int find(int plugin, MemorySegment key, MemorySegment out) {
@@ -171,7 +171,7 @@ public final class SoulStructures {
     }
 
     private static final class H_capture {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, SoulCore.BlockBox.LAYOUT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "structures.capture", 32, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, SoulCore.BlockBox.LAYOUT, JAVA_INT, ADDRESS), false);
     }
     /** structures.capture [read(world)] -> u64 (normal). */
     public static int capture(MemorySegment ctx, MemorySegment world, MemorySegment area, int flags, MemorySegment out) {
@@ -186,7 +186,7 @@ public final class SoulStructures {
     }
 
     private static final class H_place {
-        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_LONG, ADDRESS, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "structures.place", 40, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_LONG, ADDRESS, ADDRESS), false);
     }
     /** structures.place [write(world)] -> Bool (normal). */
     public static int place(MemorySegment ctx, MemorySegment world, long template, MemorySegment spec, MemorySegment out) {
@@ -201,7 +201,7 @@ public final class SoulStructures {
     }
 
     private static final class H_info {
-        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "structures.info", 48, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
     }
     /** structures.info [global] -> TemplateInfo (normal). */
     public static int info(int plugin, long template, MemorySegment out) {
@@ -216,7 +216,7 @@ public final class SoulStructures {
     }
 
     private static final class H_release {
-        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG), false);
+        static final MethodHandle H = Native.link(T.TABLE, "structures.release", 56, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG), false);
     }
     /** structures.release [global] (normal). */
     public static int release(int plugin, long template) {
@@ -231,7 +231,7 @@ public final class SoulStructures {
     }
 
     private static final class H_store {
-        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, JAVA_LONG, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "structures.store", 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, JAVA_LONG, JAVA_INT), false);
     }
     /** structures.store [global] (normal). */
     public static int store(int plugin, MemorySegment key, long template, int flags) {
@@ -246,7 +246,7 @@ public final class SoulStructures {
     }
 
     private static final class H_forget {
-        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "structures.forget", 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, JAVA_INT), false);
     }
     /** structures.forget [global] (normal). */
     public static int forget(int plugin, MemorySegment key, int flags) {

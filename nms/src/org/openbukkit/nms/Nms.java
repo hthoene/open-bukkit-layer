@@ -126,6 +126,8 @@ public final class Nms {
         repository.setSelected(packs);
         List<PackResources> opened = repository.openAllSelected();
         CloseableResourceManager resourceManager = new MultiPackResourceManager(PackType.SERVER_DATA, opened);
+        Nms.resourceManager = resourceManager;
+        dataDir = datapacks.getParent().resolve("data");
         LayeredRegistryAccess<RegistryLayer> initial = RegistryLayer.createRegistryAccess();
         List<Registry.PendingTags<?>> staticTags =
                 TagLoader.loadTagsForExistingRegistries(resourceManager, initial.getLayer(RegistryLayer.STATIC));
@@ -430,6 +432,19 @@ public final class Nms {
             }
         }
         return t;
+    }
+
+    private static volatile net.minecraft.server.packs.resources.ResourceManager resourceManager;
+    private static volatile Path dataDir;
+
+    /** The data packs' resources ({@code MinecraftServer.getResourceManager()}). */
+    static net.minecraft.server.packs.resources.ResourceManager resourceManager() {
+        return resourceManager;
+    }
+
+    /** The world's {@code data} folder (Mojang's server-wide saved data). */
+    static Path dataDir() {
+        return dataDir;
     }
 
     /** The full server resources (recipes, advancements, functions, commands); loaded on first use. */

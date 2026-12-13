@@ -236,10 +236,22 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
                 }
             }
             if (c == null) {
+                // NMS mode: an entity type's CraftBukkit class before its first entity exists
+                c = CraftEntities.generated(name);
+            }
+            if (c == null) {
                 try {
                     c = findClass(name);
                 } catch (ClassNotFoundException e) {
                     // not in this jar
+                }
+            }
+            if (c == null && NmsMode.attached() && name.startsWith("org.bukkit.craftbukkit.block.")) {
+                // CraftBukkit's names of block state and block data classes, which the layer
+                // generates on first use: made now when a plugin names one first.
+                c = VTileKinds.craftClass(name);
+                if (c == null) {
+                    c = VBlockData.craftClass(name);
                 }
             }
             if (c == null && checkLibraries && libraries != null) {

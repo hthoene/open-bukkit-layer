@@ -9,10 +9,14 @@ import org.openbukkit.VWorld;
  * {@code getProfile()} (NMS mode) are in {@link CraftPlayerHandle}.
  */
 @org.bukkit.configuration.serialization.DelegateDeserialization(org.bukkit.craftbukkit.CraftOfflinePlayer.class)
-public abstract class CraftPlayer extends CraftPlayerHandle {
+public abstract class CraftPlayer extends CraftPlayerHandle implements org.bukkit.entity.Player {
     protected CraftPlayer(VWorld world, UUID uuid) {
         super(world, uuid);
     }
+
+    /** Every player's own {@code Spigot} part ({@code Player.Spigot}, not an entity's). */
+    @Override
+    public abstract org.bukkit.entity.Player.Spigot spigot();
 
     /** At most this many plugin channels per player, as on Paper ({@link #addChannel}). */
     public static final int MAX_CHANNELS = 128;

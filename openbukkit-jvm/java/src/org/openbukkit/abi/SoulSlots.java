@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.slots 1.1: its constants, records and functions. */
+/** Interface soulshale.slots 1.2: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulSlots {
     private SoulSlots() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 2;
 
     /** Constants gen_stage. */
     public static final class gen_stage {
@@ -35,6 +35,14 @@ public final class SoulSlots {
         public static final int BIOMES = 64;
         public static final int POPULATE = 128;
         public static final int BEDROCK = 256;
+    }
+
+    /** Constants player_record. */
+    public static final class player_record {
+        private player_record() {}
+        public static final int DATA = 1;
+        public static final int STATS = 2;
+        public static final int ADVANCEMENTS = 3;
     }
 
     /** Constants generator_flag. */
@@ -145,6 +153,42 @@ public final class SoulSlots {
             ADDRESS.withName("populate")).withName("PopulatorSpec");
     }
 
+    /** Record PlayerDataWorld: layout, size and field offsets. */
+    public static final class PlayerDataWorld {
+        private PlayerDataWorld() {}
+        public static final long SIZE = 40;
+        public static final long size = 0;
+        public static final long name = 8;
+        public static final long dir = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("dir")).withName("PlayerDataWorld");
+    }
+
+    /** Record PlayerDataSpec: layout, size and field offsets. */
+    public static final class PlayerDataSpec {
+        private PlayerDataSpec() {}
+        public static final long SIZE = 56;
+        public static final long size = 0;
+        public static final long user = 8;
+        public static final long open = 16;
+        public static final long read = 24;
+        public static final long write = 32;
+        public static final long known = 40;
+        public static final long close = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("user"),
+            ADDRESS.withName("open"),
+            ADDRESS.withName("read"),
+            ADDRESS.withName("write"),
+            ADDRESS.withName("known"),
+            ADDRESS.withName("close")).withName("PlayerDataSpec");
+    }
+
     /** Descriptors of the callback types (for upcall stubs). */
     public static final class Fn {
         private Fn() {}
@@ -155,12 +199,17 @@ public final class SoulSlots {
         public static final FunctionDescriptor GeneratorBiomesFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Items.LAYOUT, SoulCore.Items.LAYOUT);
         public static final FunctionDescriptor PopulateFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, SoulCore.Items.LAYOUT);
         public static final FunctionDescriptor PermissionFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS);
+        public static final FunctionDescriptor PlayerDataOpenFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
+        public static final FunctionDescriptor PlayerDataReadFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS);
+        public static final FunctionDescriptor PlayerDataWriteFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, SoulCore.Bytes.LAYOUT);
+        public static final FunctionDescriptor PlayerDataKnownFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
+        public static final FunctionDescriptor PlayerDataCloseFn = FunctionDescriptor.ofVoid(ADDRESS);
     }
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.slots";
     public static final int MAJOR = 1;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -215,6 +264,21 @@ public final class SoulSlots {
         Native.bump();
         try {
             return (int) H_permissions.H.invokeExact(plugin, provider, user);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_player_data {
+        static final MethodHandle H = Native.link(T.TABLE, "slots.player_data", 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** slots.player_data [host] (normal). */
+    public static int player_data(int plugin, MemorySegment spec) {
+        Native.bump();
+        try {
+            return (int) H_player_data.H.invokeExact(plugin, spec);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

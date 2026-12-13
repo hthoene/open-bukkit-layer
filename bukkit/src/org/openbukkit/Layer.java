@@ -553,7 +553,15 @@ public final class Layer implements JvmPlugin {
      * dependency is missing is skipped. Cycles are broken in file order.
      */
     static List<Candidate> order(Map<String, Candidate> found) {
+        return order(found, Set.of());
+    }
+
+    /** Load order of {@code found} where the plugins (and provided names) {@code present} are loaded already. */
+    static List<Candidate> order(Map<String, Candidate> found, Set<String> present) {
         Map<String, String> provided = new HashMap<>();
+        for (String p : present) {
+            provided.put(p, p);
+        }
         for (Candidate c : found.values()) {
             provided.put(c.description.getName(), c.description.getName());
             for (String p : c.description.getProvides()) {

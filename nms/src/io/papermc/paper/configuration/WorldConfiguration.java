@@ -9,9 +9,26 @@ package io.papermc.paper.configuration;
 public class WorldConfiguration extends ConfigurationPart {
     public int version;
     public Misc misc = new Misc();
+    public Anticheat anticheat = new Anticheat();
 
     public boolean isDefault() {
         return true;
+    }
+
+    /** Paper's {@code anticheat} section of a world: Soulshale hides no ores from clients, so anti-xray is off. */
+    public class Anticheat extends ConfigurationPart {
+        public AntiXray antiXray = new AntiXray();
+
+        /** Paper's anti-xray settings, off (its default) with Paper's default height and no hidden blocks. */
+        public class AntiXray extends ConfigurationPart {
+            public boolean enabled;
+            public int maxBlockHeight = 64;
+            public int updateRadius = 2;
+            public boolean lavaObscures;
+            public boolean usePermission;
+            public java.util.List<net.minecraft.world.level.block.Block> hiddenBlocks = java.util.List.of();
+            public java.util.List<net.minecraft.world.level.block.Block> replacementBlocks = java.util.List.of();
+        }
     }
 
     /** Paper's {@code misc} section of a world, with Paper's defaults. */

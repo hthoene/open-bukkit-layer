@@ -68,6 +68,19 @@ public final class EntityLookup implements LevelEntityGetter<Entity> {
         }
     }
 
+    /**
+     * Adds an entity a plugin made to the level without a spawn event (GSit's seats): spawned in
+     * Soulshale's world; false when it is not added (a player, removed, or not of this level).
+     */
+    public boolean addNewEntity(Entity entity) {
+        return org.openbukkit.nms.PaperMembers.addNewEntity(level, entity);
+    }
+
+    /** As {@link #addNewEntity(Entity)}; {@code fromDisk} (an entity read from a save) changes nothing here. */
+    public boolean addNewEntity(Entity entity, boolean fromDisk) {
+        return addNewEntity(entity);
+    }
+
     /** The entities of a loaded chunk; null when the chunk is not loaded. */
     public ChunkEntitySlices getChunk(int chunkX, int chunkZ) {
         return org.openbukkit.nms.PaperMembers.chunkNow(level, chunkX, chunkZ) == null

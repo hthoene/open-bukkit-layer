@@ -21,9 +21,8 @@ import org.openbukkit.nms.Nms;
 import org.openbukkit.nms.NmsHost;
 
 /**
- * The layer's side of NMS mode: Soulshale's state and effects for the shadow server, through
- * the layer's API objects and the plugin ABI. Loaded only in NMS mode (it links Mojang's and the
- * NMS module's classes).
+ * The layer's side of NMS mode: Soulshale's state and effects for the shadow server, through the
+ * layer's API objects and the plugin ABI. Loaded only in NMS mode (links Mojang's, NMS module's).
  */
 final class NmsBridge implements NmsHost {
     private NmsBridge() {}
@@ -129,6 +128,39 @@ final class NmsBridge implements NmsHost {
 
     static Object level(VWorld world) {
         return Nms.level(world.dimensionKey());
+    }
+
+    static Object createEntity(
+            VWorld world, org.bukkit.Location at, Class<? extends org.bukkit.entity.Entity> type, boolean randomize) {
+        org.bukkit.entity.EntityType bukkit = null;
+        for (org.bukkit.entity.EntityType t : org.bukkit.entity.EntityType.values()) {
+            if (t.getEntityClass() == type && t != org.bukkit.entity.EntityType.UNKNOWN) {
+                bukkit = t;
+                break;
+            }
+        }
+        if (bukkit == null || !bukkit.isSpawnable()) {
+            throw new IllegalArgumentException("Cannot spawn an entity for " + type.getName());
+        }
+        net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) level(world);
+        var mojang = (net.minecraft.world.entity.EntityType<?>)
+                org.bukkit.craftbukkit.entity.CraftEntityType.bukkitToMinecraftHolder(bukkit)
+                        .value();
+        net.minecraft.world.entity.Entity entity =
+                mojang.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        if (entity == null) {
+            throw new IllegalArgumentException("Cannot spawn an entity for " + type.getName());
+        }
+        entity.snapTo(at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
+        entity.setYHeadRot(at.getYaw());
+        if (randomize && entity instanceof net.minecraft.world.entity.Mob mob) {
+            mob.finalizeSpawn(
+                    level,
+                    level.getCurrentDifficultyAt(mob.blockPosition()),
+                    net.minecraft.world.entity.EntitySpawnReason.COMMAND,
+                    null);
+        }
+        return entity;
     }
 
     static Object server() {
@@ -352,8 +384,7 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public boolean connectionOpen(long connection) {
-        // Releasing a hold the layer does not have changes nothing; it tells a closed
-        // connection (NOT_FOUND).
+        // Releasing a hold the layer does not have changes nothing; it tells a closed one.
         return !connections()
                 || SoulNetwork.release_configuration(Native.plugin, connection) != SoulCore.status.NOT_FOUND;
     }
@@ -648,6 +679,11 @@ final class NmsBridge implements NmsHost {
             }
         }
         throw new IllegalArgumentException("no world " + dimension);
+    }
+
+    @Override
+    public Object selection(Object resolver) {
+        return new CloudSelection(resolver);
     }
 
     @Override

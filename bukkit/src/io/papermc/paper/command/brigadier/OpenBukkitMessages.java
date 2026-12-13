@@ -18,9 +18,26 @@ public final class OpenBukkitMessages implements MessageComponentSerializer {
         }
     }
 
+    /** A message as a component: its own, Mojang's text as Paper converts it (NMS mode), else its string. */
     @Override
     public Component deserialize(Message message) {
-        return message instanceof ComponentMessage m ? m.component() : Component.text(message.getString());
+        if (message instanceof ComponentMessage m) {
+            return m.component();
+        }
+        if (org.openbukkit.NmsMode.running()) {
+            Component mojang = mojang(message);
+            if (mojang != null) {
+                return mojang;
+            }
+        }
+        return Component.text(message.getString());
+    }
+
+    /** Mojang's text (NMS mode installs Mojang's texts of Brigadier's errors); null for other messages. */
+    private static Component mojang(Message message) {
+        return message instanceof net.minecraft.network.chat.Component text
+                ? io.papermc.paper.adventure.PaperAdventure.asAdventure(text)
+                : null;
     }
 
     @Override
@@ -28,10 +45,8 @@ public final class OpenBukkitMessages implements MessageComponentSerializer {
         return new ComponentMessage(component);
     }
 
-    /** The component of a command error: its own when a plugin made it from one, else its text. */
+    /** The component of a command error's message (without its context). */
     public static Component of(com.mojang.brigadier.exceptions.CommandSyntaxException e) {
-        return e.getRawMessage() instanceof ComponentMessage m && e.getInput() == null
-                ? m.component()
-                : Component.text(String.valueOf(e.getMessage()));
+        return new OpenBukkitMessages().deserialize(e.getRawMessage());
     }
 }

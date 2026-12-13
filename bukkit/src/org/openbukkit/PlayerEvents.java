@@ -375,7 +375,7 @@ final class PlayerEvents {
                         key,
                         VGameConnection.of(p),
                         payload.isEmpty() ? null : net.kyori.adventure.nbt.api.BinaryTagHolder.binaryTagHolder(payload),
-                        payload.isEmpty() ? null : new VDialogs.Response(payload)));
+                        VDialogs.response(payload)));
     }
 
     /** The action of a player who falls asleep: the server fires the event only when sleeping is allowed. */

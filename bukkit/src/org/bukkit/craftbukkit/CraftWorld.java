@@ -23,35 +23,7 @@ public abstract class CraftWorld implements World {
     public net.minecraft.world.entity.Entity createEntity(
             org.bukkit.Location location, Class<? extends org.bukkit.entity.Entity> type, boolean randomizeData) {
         NmsMode.require("CraftWorld.createEntity");
-        org.bukkit.entity.EntityType bukkit = null;
-        for (org.bukkit.entity.EntityType t : org.bukkit.entity.EntityType.values()) {
-            if (t.getEntityClass() == type && t != org.bukkit.entity.EntityType.UNKNOWN) {
-                bukkit = t;
-                break;
-            }
-        }
-        if (bukkit == null || !bukkit.isSpawnable()) {
-            throw new IllegalArgumentException("Cannot spawn an entity for " + type.getName());
-        }
-        net.minecraft.server.level.ServerLevel level = getHandle();
-        var mojang = (net.minecraft.world.entity.EntityType<?>)
-                org.bukkit.craftbukkit.entity.CraftEntityType.bukkitToMinecraftHolder(bukkit)
-                        .value();
-        net.minecraft.world.entity.Entity entity =
-                mojang.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
-        if (entity == null) {
-            throw new IllegalArgumentException("Cannot spawn an entity for " + type.getName());
-        }
-        entity.snapTo(location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch());
-        entity.setYHeadRot(location.getYaw());
-        if (randomizeData && entity instanceof net.minecraft.world.entity.Mob mob) {
-            mob.finalizeSpawn(
-                    level,
-                    level.getCurrentDifficultyAt(mob.blockPosition()),
-                    net.minecraft.world.entity.EntitySpawnReason.COMMAND,
-                    null);
-        }
-        return entity;
+        return (net.minecraft.world.entity.Entity) NmsMode.createEntity(this, location, type, randomizeData);
     }
 
     /** Mojang's entities of the world: the mirror of each of its entities (NMS mode). */

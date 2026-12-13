@@ -11,11 +11,13 @@ import org.bukkit.entity.Player;
 
 /**
  * The source of a Paper Brigadier command in NMS mode: Mojang's {@code CommandSourceStack} that
- * is also Paper's, as on Paper, where Mojang's class implements Paper's interface. Command
+ * is also Paper's ({@code PaperCommandSourceStack}), as on Paper, where Mojang's class implements
+ * Paper's interface. Command
  * libraries such as Lamp or Commodore take the source a node's requirement gets for Mojang's
  * and call CraftBukkit's {@code getBukkitSender()} on it.
  */
-final class PaperSource extends CommandSourceStack implements io.papermc.paper.command.brigadier.CommandSourceStack {
+final class PaperSource extends CommandSourceStack
+        implements io.papermc.paper.command.brigadier.PaperCommandSourceStack {
     private final CommandSender sender;
     private final Location location;
     private final Entity executor;
@@ -56,6 +58,11 @@ final class PaperSource extends CommandSourceStack implements io.papermc.paper.c
     /** The source of {@code sender} at {@code location}, executed by {@code executor}, on Mojang's {@code base}. */
     static PaperSource of(Object base, CommandSender sender, Location location, Entity executor) {
         return new PaperSource((CommandSourceStack) base, sender, location, executor);
+    }
+
+    @Override
+    public CommandSourceStack getHandle() {
+        return this;
     }
 
     @Override

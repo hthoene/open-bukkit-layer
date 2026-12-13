@@ -7,7 +7,7 @@
 # internals scan (scripts/internals-scan.sh) and compares everything with the last run: new and
 # dropped plugins, new versions, new references, new and closed gaps.
 #
-# Output in build/plugin-index/: summary.md, signals.tsv (one line "<severity>\t<key>\t<title>\t<text>"
+# Output in build/plugin-index/: summary.md, previous-lock.json (the last run's list), signals.tsv (one line "<severity>\t<key>\t<title>\t<text>"
 # when something changed, for soulshale-signal), progress.json (downloaded, cached, paid, manual,
 # failed, remaining while the pinning runs). After a successful run the last run's state
 # (--state, default ~/.cache/soulshale/plugin-index) is replaced by this one, and cached jars that
@@ -59,6 +59,8 @@ python3 scripts/internals_scan.py --cache "$CACHE" --out "$OUT" --summary \
     --refs "$BUILD/internals/refs.txt" --report "$BUILD/internals/report.md" \
     --missing "$BUILD/internals/missing.tsv" --progress "$OUT/progress.json"
 
+# The last run's list for scripts/plugin-start-compare.sh (its first run compares what changed since).
+cp "$STATE/lock.json" "$OUT/previous-lock.json"
 cp scripts/internals-plugins.lock.json "$STATE/lock.json"
 cp "$BUILD/internals/refs.txt" "$STATE/refs.txt"
 cp "$BUILD/internals/report.md" "$STATE/report.md"

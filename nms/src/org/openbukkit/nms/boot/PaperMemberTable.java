@@ -1054,6 +1054,17 @@ final class PaperMemberTable {
                 // Paper's world name check before a world is created: Soulshale creates worlds itself.
                 add(
                         "net/minecraft/world/level/storage/PrimaryLevelData",
-                        MojangLoader.nothing("checkName", "(Ljava/lang/String;)V")));
+                        MojangLoader.nothing("checkName", "(Ljava/lang/String;)V")),
+                // 26.3's create(reporter, HolderLookup.Provider, tag), which 26.4 widened to a
+                // HolderGetter.Provider (InteractiveChat's 26.3 internals call it).
+                add(
+                        "net/minecraft/world/level/storage/TagValueInput",
+                        forwardStatic(
+                                "net/minecraft/world/level/storage/TagValueInput",
+                                "create",
+                                "(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/core/HolderLookup$Provider;"
+                                    + "Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/storage/ValueInput;",
+                                "(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/core/HolderGetter$Provider;"
+                                    + "Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/storage/ValueInput;")));
     }
 }

@@ -1,7 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.examples.internals;
 
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.PlainMessageBodyImpl;
+import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
+import io.papermc.paper.registry.data.dialog.input.TextDialogInputImpl;
+import io.papermc.paper.registry.data.dialog.type.MultiActionType;
+import io.papermc.paper.registry.data.dialog.type.MultiActionTypeImpl;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.function.BiConsumer;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -28,6 +43,7 @@ import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.event.entity.EntityTeleportEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -42,8 +58,10 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Bukkit inventory opened as a Mojang menu with a title of the plugin's own (Bookshelf, TPort);
  * trades as Mojang's offers and back (ProtocolLib); a plugin's own subclass of CraftBukkit's block state in the
  * place events (Axiom) and a chunk sent again to a player (CoordinateOffset). The
- * Mojang handles are looked up by name ({@code getHandle()}), the internals are linked directly. The
- * scenario test compares the reports of both servers.
+ * Mojang handles are looked up by name ({@code getHandle()}), the internals are linked directly. A
+ * dialog built from Paper's Impl classes (NpcPlugin) whose custom click SimplePets' dialog library
+ * answers (it reads PaperDialogResponseView's payload by reflection). The scenario test compares the
+ * reports of both servers.
  */
 public final class InternalsPlugin extends JavaPlugin implements Listener {
     private boolean recording;
@@ -215,6 +233,7 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 }
                 case "mobs" -> mobs(world, player);
                 case "menus" -> menus(player);
+                case "dialog" -> dialog(player);
                 case "damage" -> damage(world, player);
                 case "mapcursors" -> mapCursors();
                 case "executor" -> executor();
@@ -241,6 +260,40 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
             getLogger().warning(String.join(" ", args) + " failed: " + e);
         }
         return true;
+    }
+
+    private void dialog(Player player) throws ReflectiveOperationException {
+        var body = new PlainMessageBodyImpl(Component.text("Pet name"));
+        TextDialogInput input = new TextDialogInputImpl.BuilderImpl("name", Component.text("Name"))
+                .width(150)
+                .build();
+        ActionButton ok = ActionButton.builder(Component.text("OK"))
+                .action(DialogAction.customClick(Key.key("scenario", "dialog"), null))
+                .build();
+        MultiActionType type =
+                new MultiActionTypeImpl.BuilderImpl(List.of(ok)).columns(1).build();
+        player.showDialog(Dialog.create(b -> b.empty()
+                .base(DialogBase.builder(Component.text("Scenario"))
+                        .body(List.of(body))
+                        .inputs(List.of(input))
+                        .build())
+                .type(type)));
+        getLogger()
+                .info("dialog body " + body.width() + " input " + input.width() + "/" + input.maxLength() + " columns "
+                        + type.columns());
+        Plugin pets = Bukkit.getPluginManager().getPlugin("SimplePets");
+        Class<?> uni = Class.forName(
+                "simplepets.brainsynder.libs.bsdev.pluginutils.dialog.UniDialog",
+                true,
+                pets.getClass().getClassLoader());
+        BiConsumer<UUID, Map<String, String>> answer = (who, values) -> {
+            Player p = Bukkit.getPlayer(who);
+            if (p != null) {
+                p.sendMessage("dialog: " + new TreeMap<>(values));
+            }
+        };
+        uni.getMethod("registerAction", String.class, String.class, BiConsumer.class)
+                .invoke(null, "scenario", "dialog", answer);
     }
 
     private void mobs(World world, Player player) throws ReflectiveOperationException {

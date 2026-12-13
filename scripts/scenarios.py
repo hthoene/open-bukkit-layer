@@ -306,6 +306,43 @@ SCENARIOS = [
         "con summon oak_boat 4 200 3", "con summon minecart 6 200 3", "wait 3",
         "probe vehicles craft world 5 200 3 2 CraftEntity,CraftVehicle,CraftBoat,CraftMinecart,CraftMinecartRideable",
     ]},
+    # Paper fires VehicleCreateEvent (no EntitySpawnEvent) for a boat or minecart on every way it
+    # enters the world: /summon, a plugin's spawn, a dispenser, its item. The probe records the
+    # events and lets them pass, then cancels them: nothing enters, the dispensers and the player
+    # keep their items (bot b in survival), nothing is dropped or doubled.
+    {"name": "Vehicle create", "plugins": [],
+     "deviations": {
+         **{label: {"why": "Paper's dispenser takes the boat or minecart out even when a plugin cancels its"
+                           " VehicleCreateEvent, so the item is lost; Soulshale keeps it in the dispenser",
+                    "expect": [r"has the following block data: 2\b"]}
+            for label in ("console:cancel_cart_disp", "console:cancel_boat_disp")},
+     },
+     "steps": [
+        "con gamemode survival pt00001", "con setblock 3 200 2 rail",
+        "con fill 7 198 -3 7 198 3 stone", "con setblock 7 199 -3 water", "con setblock 7 199 3 water",
+        "con setblock 4 200 -3 rail", "con setblock 4 200 3 rail", "wait 1",
+        "probe pass vehicles_mode pass",
+        "con summon oak_boat -3 200 -3", "con summon minecart -1 200 -3",
+        "probe pass_plugin vehicles_spawn world 1.5 200 -2.5 MINECART",
+        "con setblock 3 200 -3 dispenser[facing=east]{Items:[{Slot:0b,id:\"minecraft:minecart\",count:2}]}",
+        "con setblock 6 200 -3 dispenser[facing=east]{Items:[{Slot:0b,id:\"minecraft:oak_boat\",count:2}]}",
+        "con setblock 3 201 -3 redstone_block", "con setblock 6 201 -3 redstone_block",
+        "con give pt00001 minecart 2", "wait 1", "b !use 3 200 2 1", "wait 3",
+        "probe pass_seen vehicles_seen", "probe pass_entities entities world 2 200 0 6",
+        "probe pass_inv player pt00001", "run pass_cart_disp data get block 3 200 -3 Items[0].count",
+        "run pass_boat_disp data get block 6 200 -3 Items[0].count",
+        "con kill @e[type=!player]", "con setblock 3 200 2 air", "wait 1", "con setblock 3 200 2 rail",
+        "wait 1", "probe cancel vehicles_mode cancel",
+        "con summon oak_boat -3 200 3", "con summon minecart -1 200 3",
+        "probe cancel_plugin vehicles_spawn world 1.5 200 3.5 MINECART",
+        "con setblock 3 200 3 dispenser[facing=east]{Items:[{Slot:0b,id:\"minecraft:minecart\",count:2}]}",
+        "con setblock 6 200 3 dispenser[facing=east]{Items:[{Slot:0b,id:\"minecraft:oak_boat\",count:2}]}",
+        "con setblock 3 201 3 redstone_block", "con setblock 6 201 3 redstone_block",
+        "wait 1", "b !slot 1", "wait 1", "b !use 3 200 2 1", "wait 3",
+        "probe cancel_seen vehicles_seen", "probe cancel_entities entities world 2 200 0 6",
+        "probe cancel_inv player pt00001", "run cancel_cart_disp data get block 3 200 3 Items[0].count",
+        "run cancel_boat_disp data get block 6 200 3 Items[0].count",
+    ]},
     # Casts damage sources to CraftDamageSource (getHandle) on damage and death; its Waystones sync
     # reads and writes MinecraftServer.getCommandStorage() each tick (the server's /data storage).
     {"name": "VillagersRemember", "plugins": ["VillagersRemember"], "steps": [
@@ -463,6 +500,13 @@ SCENARIOS = [
         "run top_platform ct top 0 0", "run top_terrain ct top 40 40",
         "run effects ct effects", "run offline ct offline",
     ]},
+    # Dialogs: the internals plugin shows one built from Paper's Impl classes (NpcPlugin) and lets
+    # SimplePets' dialog library (UniDialog) answer its custom click; the library reads the inputs
+    # from the compound of PaperDialogResponseView's payload field by reflection.
+    {"name": "Dialog responses", "plugins": ["SimplePets", "local:internals"], "steps": [
+        "run dialog it dialog", "wait 1",
+        "a !customclick scenario:dialog name=Steve sort=true amount=2.5f", "wait 1", "chat answered",
+    ]},
     # BlockLocker protects a container with a sign it places and marks (the sign's persistent data)
     # in the PlayerInteractEvent, reading the sign back in the same handler. The persistent data is
     # read key by key: /data get prints a compound's keys in insertion order, Paper in hash order.
@@ -484,9 +528,30 @@ SCENARIOS = [
      "steps": [
         "con ecoitems give pt00000 enchanted_diamond", "wait 2", "probe held player pt00000",
         "run item data get entity pt00000 Inventory[0]",
+        # eco's crafting recipes (a material recipe plus an ExactChoice one for the recipe book):
+        # 5 stacks of 32 diamonds in a crafting table give an Enchanted Diamond and are used up;
+        # eco reads the grid in PrepareItemCraftEvent and takes 32 of each stack itself.
+        *[f"con item replace entity pt00000 hotbar.{i} with diamond 32" for i in range(1, 6)],
+        "con setblock 2 200 -2 crafting_table", "wait 1", "a !use 2 200 -2 1", "wait 2",
+        "a !click 38", "a !click 2", "a !click 39", "a !click 4", "a !click 40", "a !click 5",
+        "a !click 41", "a !click 6", "a !click 42", "a !click 8", "wait 2", "probe grid player pt00000",
+        "a !click 0", "wait 1", "a !click 43", "wait 1", "probe crafted player pt00000",
+        "run crafted_item data get entity pt00000 Inventory[{Slot:6b}]",
+        # A shift click with 40 in each stack crafts one: what is left (8 each) is too little, so
+        # eco takes the result away before the next round of the quick move.
+        *[f"con item replace entity pt00000 hotbar.{i} with diamond 40" for i in range(1, 6)], "wait 1",
+        "a !click 38", "a !click 2", "a !click 39", "a !click 4", "a !click 40", "a !click 5",
+        "a !click 41", "a !click 6", "a !click 42", "a !click 8", "wait 2",
+        "a !shift 0", "wait 3", "probe shift_crafted player pt00000", "a !close",
     ], "expect": {
         "held": [r"DIAMOND x1"],
         "console:item": [r"Enchanted Diamond", r"ecoitems:item", r"enchantment_glint_override"],
+        "grid": [r'"openItems": \{"0": "DIAMOND x1", "2": "DIAMOND x32"'],
+        "crafted": [r'"inventory": \{"0": "DIAMOND x1", "6": "DIAMOND x1"\}', r'"openItems": \{\}'],
+        "console:crafted_item": [r"Enchanted Diamond", r"ecoitems:item", r"Slot: 6b"],
+        "shift_crafted": [r'"inventory": \{"0": "DIAMOND x1", "6": "DIAMOND x2"\}',
+                          r'"openItems": \{"2": "DIAMOND x8", "4": "DIAMOND x8", "5": "DIAMOND x8", '
+                          r'"6": "DIAMOND x8", "8": "DIAMOND x8"\}'],
     }},
     # ChestSort sorts a chest's items when a player opens it (reads and writes the container).
     {"name": "ChestSort", "plugins": ["ChestSort", "local:containers"], "steps": [
@@ -550,6 +615,8 @@ SCENARIOS = [
         "motd motd",
         # getStatistic from a thread of the plugin's own (Paper answers there too).
         "probe stat_start async_stat pt00000", "wait 2", "probe stat async_stat_result pt00000",
+        # A plugin recipe of an exact stack (ExactChoice): matched by item and components, not count.
+        "probe exact_add exact add", "wait 1", "probe exact exact test",
     ]},
     {"name": "Client views", "plugins": ["local:clientviews"],
      "drop": [r"view: got level_event (1025|2001) ", r"view: got health 20\.0 food=20 ",
@@ -659,6 +726,19 @@ SCENARIOS = [
     {"name": "CrazyEnvoys", "plugins": ["CrazyEnvoys"], "mask": NUMBERS, "steps": [
         "a /envoy start", "until a You have just started the envoy 120", "wait 1", "chat start",
     ]},
+    # CommandAPI (shaded by Backuper) on Paper's command internals: it registers its Brigadier tree
+    # in the COMMANDS lifecycle event with Mojang's argument types and command source, and tells
+    # Bukkit's commands in the dispatcher by their BukkitBrigCommand. Permissions per literal,
+    # tab completion and a data pack reload (it registers again) as on Paper.
+    {"name": "CommandAPI", "plugins": ["Backuper"], "mask": NUMBERS, "steps": [
+        "wait 2", "a /backuper task status", "b /backuper task status", "wait 1", "chat status",
+        "a /backuper list local", "b /backuper list local", "wait 1", "chat list",
+        "view _prelude", "a !tab /backuper ", "b !tab /backuper ", "a !tab /backuper list ",
+        "a !tab /backuper:backuper ta", "wait 2", "view tab",
+        "a /backuper reload", "wait 1", "chat reload",
+        "con minecraft:reload", "wait 5", "a /backuper task status", "wait 1", "chat after_reload",
+        "probe perm_b perm pt00001 backuper.status",
+    ]},
     # Floodgate injects into the server's connections (Bedrock logins); Java players still join
     # through it, and its API answers.
     {"name": "floodgate", "plugins": ["floodgate"],
@@ -677,6 +757,26 @@ SCENARIOS = [
         "a /co rollback u:pt00001 t:1h r:20", "wait 8", "probe rolled_back blocks world 2 200 2 3 200 2", "chat rollback",
         "a /co inspect", "wait 1", "chat inspect",
     ]},
+    # GrimAC (PacketEvents shaded) checks a survival player's movement on the tapped network: an
+    # impossible step is set back. Its player arguments are Minecraft's entity selector (cloud).
+    {"name": "GrimAC", "plugins": ["GrimAC"], "mask": NUMBERS, "steps": [
+        "con gamemode survival pt00001", "wait 3", "chat survival",
+        "b !move 3.5 200 12.5", "wait 3", "probe set_back xz pt00001",
+        "a /grim profile pt00001", "wait 2", "chat profile",
+    ],
+     "deviations": {"chat:profile": {
+         "why": "Paper 26.4 has no ArgumentTypeInfos, so cloud's entity selector (shaded in GrimAC) fails there with"
+                " an internal error; the layer's stand-in parses it with Paper's selector",
+         "expect": [r"Profile for pt#", r"Client Brand: vanilla"]}}},
+    # InteractiveChat shows the item in hand for [item] through its internals of 26.3 (it is
+    # told 26.3, see PretendVersions) and ProtocolLib.
+    {"name": "InteractiveChat", "plugins": ["InteractiveChat", "ProtocolLib"], "steps": [
+        "con give pt00001 diamond_sword", "wait 2", "b look at my [item]", "wait 3", "chat item",
+    ],
+     "deviations": {"chat:item": {
+         "why": "InteractiveChat 2026.1.3 has no internals for Paper 26.4 and leaves its [item] marker in the line"
+                " there; told 26.3 by the layer, it shows the item",
+         "expect": [r"look at my \[item\.minecraft\.diamond_sword\]"]}}},
 ]
 
 # The fixed set: popular plugins with their main commands, run every night (CI) with the jars
@@ -687,6 +787,7 @@ SUITE = [
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
-    "CrazyEnvoys",
-    "TPort",
+    "CrazyEnvoys", "Vehicle create",
+    "GrimAC", "InteractiveChat", "TPort",
+    "CommandAPI", "Dialog responses",
 ]

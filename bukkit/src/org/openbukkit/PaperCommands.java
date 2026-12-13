@@ -196,33 +196,47 @@ public final class PaperCommands {
     private static void fire(List<Registered> handlers, ReloadableRegistrarEvent.Cause cause) {
         List<Registered> sorted = new ArrayList<>(handlers);
         sorted.sort(Comparator.comparingInt(r -> r.config.priority));
-        for (Registered r : sorted) {
-            if (!r.plugin.isEnabled()) {
-                continue;
+        var commands = io.papermc.paper.command.brigadier.PaperCommands.INSTANCE;
+        ReloadableRegistrarEvent<Commands> event = new ReloadableRegistrarEvent<>() {
+            @Override
+            public Commands registrar() {
+                return commands;
             }
-            Registrar registrar = new Registrar(r.plugin);
-            ReloadableRegistrarEvent<Commands> event = new ReloadableRegistrarEvent<>() {
-                @Override
-                public Commands registrar() {
-                    return registrar;
-                }
 
-                @Override
-                public Cause cause() {
-                    return cause;
-                }
-            };
-            try {
-                r.config.handler.run(event);
-            } catch (Throwable t) {
-                Native.log(
-                        SoulCore.log_level.ERROR,
-                        "Command registration of " + r.plugin.getName() + " failed: " + Native.trace(t));
+            @Override
+            public Cause cause() {
+                return cause;
             }
+        };
+        // As on Paper: the registrar is the server's one, valid while the event runs, with the
+        // handler's plugin as its context.
+        commands.setValid();
+        try {
+            for (Registered r : sorted) {
+                if (!r.plugin.isEnabled()) {
+                    continue;
+                }
+                commands.setCurrentContext(r.plugin);
+                try {
+                    r.config.handler.run(event);
+                } catch (Throwable t) {
+                    Native.log(
+                            SoulCore.log_level.ERROR,
+                            "Command registration of " + r.plugin.getName() + " failed: " + Native.trace(t));
+                }
+            }
+        } finally {
+            commands.setCurrentContext(null);
+            commands.invalidate();
         }
         if (!org.openbukkit.Commands.register()) {
             org.openbukkit.Commands.updateAll();
         }
+    }
+
+    /** The dispatcher of Paper plugins' Brigadier commands ({@code PaperCommands.getDispatcherInternal}). */
+    public static CommandDispatcher<CommandSourceStack> dispatcher() {
+        return DISPATCHER;
     }
 
     /** The Brigadier tree of a Paper plugin's command; null for other commands. */
@@ -307,137 +321,111 @@ public final class PaperCommands {
         }
     }
 
-    /** The {@code COMMANDS} registrar of one plugin. */
-    private static final class Registrar implements Commands {
-        private final Plugin plugin;
-
-        Registrar(Plugin plugin) {
-            this.plugin = plugin;
+    /**
+     * Registers a Brigadier command of {@code plugin} ({@code Commands.registerWithFlags}): in the
+     * dispatcher under its label and aliases, each also with the plugin's namespace, and as a
+     * Bukkit command of the command map.
+     */
+    public static Set<String> registerWithFlags(
+            Plugin plugin,
+            PluginMeta meta,
+            LiteralCommandNode<CommandSourceStack> node,
+            String description,
+            Collection<String> aliases,
+            Set<CommandRegistrationFlag> flags) {
+        String label = node.getLiteral().toLowerCase(Locale.ROOT);
+        List<String> names = new ArrayList<>();
+        names.add(label);
+        for (String alias : aliases) {
+            names.add(alias.toLowerCase(Locale.ROOT));
         }
-
-        @Override
-        public CommandDispatcher<CommandSourceStack> getDispatcher() {
-            return DISPATCHER;
+        String namespace = meta.getName().toLowerCase(Locale.ROOT).replace(' ', '_');
+        for (String name : names) {
+            DISPATCHER.getRoot().addChild(copy(node, name));
+            DISPATCHER.getRoot().addChild(copy(node, namespace + ":" + name));
         }
-
-        @Override
-        public Set<String> register(
-                LiteralCommandNode<CommandSourceStack> node, String description, Collection<String> aliases) {
-            return registerWithFlags(plugin.getPluginMeta(), node, description, aliases, Set.of());
-        }
-
-        @Override
-        public Set<String> register(
-                PluginMeta meta,
-                LiteralCommandNode<CommandSourceStack> node,
-                String description,
-                Collection<String> aliases) {
-            return registerWithFlags(meta, node, description, aliases, Set.of());
-        }
-
-        @Override
-        public Set<String> registerWithFlags(
-                PluginMeta meta,
-                LiteralCommandNode<CommandSourceStack> node,
-                String description,
-                Collection<String> aliases,
-                Set<CommandRegistrationFlag> flags) {
-            String label = node.getLiteral().toLowerCase(Locale.ROOT);
-            List<String> names = new ArrayList<>();
-            names.add(label);
-            for (String alias : aliases) {
-                names.add(alias.toLowerCase(Locale.ROOT));
+        var command = new Wrapped(label, description, aliases, plugin, node) {
+            @Override
+            public boolean execute(CommandSender sender, String used, String[] args) {
+                String line = (used + " " + String.join(" ", args)).strip();
+                CommandErrors.execute(DISPATCHER, DISPATCHER.parse(line, Source.of(sender)), line);
+                return true;
             }
-            String namespace = meta.getName().toLowerCase(Locale.ROOT).replace(' ', '_');
-            for (String name : names) {
-                DISPATCHER.getRoot().addChild(copy(node, name));
-                DISPATCHER.getRoot().addChild(copy(node, namespace + ":" + name));
+
+            @Override
+            public List<String> tabComplete(CommandSender sender, String used, String[] args) {
+                String line = used + " " + String.join(" ", args);
+                var parse = DISPATCHER.parse(line, Source.of(sender));
+                return DISPATCHER.getCompletionSuggestions(parse).join().getList().stream()
+                        .map(Suggestion::getText)
+                        .toList();
             }
-            var command = new Wrapped(label, description, aliases, plugin, node) {
-                @Override
-                public boolean execute(CommandSender sender, String used, String[] args) {
-                    String line = (used + " " + String.join(" ", args)).strip();
-                    try {
-                        DISPATCHER.execute(line, Source.of(sender));
-                    } catch (CommandSyntaxException e) {
-                        sender.sendMessage(io.papermc.paper.command.brigadier.OpenBukkitMessages.of(e)
-                                .colorIfAbsent(NamedTextColor.RED));
-                    }
+
+            @Override
+            public boolean testPermissionSilent(CommandSender sender) {
+                // A plugin may take its node out of the dispatcher again (Paper's dispatcher
+                // is the command list): then the command is gone.
+                var current = DISPATCHER.getRoot().getChild(label);
+                return current != null && current.canUse(Source.of(sender));
+            }
+        };
+        Layer.server.commandMap.register(namespace, command);
+        return Set.copyOf(names);
+    }
+
+    /** Registers a {@link BasicCommand} of {@code plugin} as a Bukkit command of the command map. */
+    public static Set<String> register(
+            Plugin plugin,
+            PluginMeta meta,
+            String label,
+            String description,
+            Collection<String> aliases,
+            BasicCommand basic) {
+        String namespace = meta.getName().toLowerCase(Locale.ROOT).replace(' ', '_');
+        var command = new Wrapped(label.toLowerCase(Locale.ROOT), description, aliases, plugin, null) {
+            @Override
+            public boolean execute(CommandSender sender, String used, String[] args) {
+                if (!testPermission(sender)) {
                     return true;
                 }
-
-                @Override
-                public List<String> tabComplete(CommandSender sender, String used, String[] args) {
-                    String line = used + " " + String.join(" ", args);
-                    var parse = DISPATCHER.parse(line, Source.of(sender));
-                    return DISPATCHER.getCompletionSuggestions(parse).join().getList().stream()
-                            .map(Suggestion::getText)
-                            .toList();
+                try {
+                    basic.execute(Source.of(sender), args);
+                } catch (CommandSyntaxException e) {
+                    sender.sendMessage(io.papermc.paper.command.brigadier.OpenBukkitMessages.of(e)
+                            .colorIfAbsent(NamedTextColor.RED));
                 }
-
-                @Override
-                public boolean testPermissionSilent(CommandSender sender) {
-                    return node.canUse(Source.of(sender));
-                }
-            };
-            Layer.server.commandMap.register(namespace, command);
-            return Set.copyOf(names);
-        }
-
-        @Override
-        public Set<String> register(String label, String description, Collection<String> aliases, BasicCommand basic) {
-            return register(plugin.getPluginMeta(), label, description, aliases, basic);
-        }
-
-        @Override
-        public Set<String> register(
-                PluginMeta meta, String label, String description, Collection<String> aliases, BasicCommand basic) {
-            String namespace = meta.getName().toLowerCase(Locale.ROOT).replace(' ', '_');
-            var command = new Wrapped(label.toLowerCase(Locale.ROOT), description, aliases, plugin, null) {
-                @Override
-                public boolean execute(CommandSender sender, String used, String[] args) {
-                    if (!testPermission(sender)) {
-                        return true;
-                    }
-                    try {
-                        basic.execute(Source.of(sender), args);
-                    } catch (CommandSyntaxException e) {
-                        sender.sendMessage(io.papermc.paper.command.brigadier.OpenBukkitMessages.of(e)
-                                .colorIfAbsent(NamedTextColor.RED));
-                    }
-                    return true;
-                }
-
-                @Override
-                public List<String> tabComplete(CommandSender sender, String used, String[] args) {
-                    return List.copyOf(basic.suggest(Source.of(sender), args));
-                }
-
-                @Override
-                public boolean testPermissionSilent(CommandSender sender) {
-                    String permission = basic.permission();
-                    return basic.canUse(sender) && (permission == null || sender.hasPermission(permission));
-                }
-            };
-            Layer.server.commandMap.register(namespace, command);
-            List<String> names = new ArrayList<>(List.of(command.getName()));
-            names.addAll(aliases);
-            return Set.copyOf(names);
-        }
-
-        private static LiteralCommandNode<CommandSourceStack> copy(
-                LiteralCommandNode<CommandSourceStack> node, String name) {
-            var b = LiteralArgumentBuilder.<CommandSourceStack>literal(name)
-                    .requires(node.getRequirement())
-                    .executes(node.getCommand());
-            if (node.getRedirect() != null) {
-                b.forward(node.getRedirect(), node.getRedirectModifier(), node.isFork());
+                return true;
             }
-            for (CommandNode<CommandSourceStack> child : node.getChildren()) {
-                b.then(child);
+
+            @Override
+            public List<String> tabComplete(CommandSender sender, String used, String[] args) {
+                return List.copyOf(basic.suggest(Source.of(sender), args));
             }
-            return b.build();
+
+            @Override
+            public boolean testPermissionSilent(CommandSender sender) {
+                String permission = basic.permission();
+                return basic.canUse(sender) && (permission == null || sender.hasPermission(permission));
+            }
+        };
+        Layer.server.commandMap.register(namespace, command);
+        List<String> names = new ArrayList<>(List.of(command.getName()));
+        names.addAll(aliases);
+        return Set.copyOf(names);
+    }
+
+    private static LiteralCommandNode<CommandSourceStack> copy(
+            LiteralCommandNode<CommandSourceStack> node, String name) {
+        var b = LiteralArgumentBuilder.<CommandSourceStack>literal(name)
+                .requires(node.getRequirement())
+                .executes(node.getCommand());
+        if (node.getRedirect() != null) {
+            b.forward(node.getRedirect(), node.getRedirectModifier(), node.isFork());
         }
+        for (CommandNode<CommandSourceStack> child : node.getChildren()) {
+            b.then(child);
+        }
+        return b.build();
     }
 
     /** A Bukkit command of a Paper plugin's registrar. */

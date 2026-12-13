@@ -641,6 +641,19 @@ SCENARIOS = [
     {"name": "CrazyEnvoys", "plugins": ["CrazyEnvoys"], "mask": NUMBERS, "steps": [
         "a /envoy start", "until a You have just started the envoy 120", "wait 1", "chat start",
     ]},
+    # CommandAPI (shaded by Backuper) on Paper's command internals: it registers its Brigadier tree
+    # in the COMMANDS lifecycle event with Mojang's argument types and command source, and tells
+    # Bukkit's commands in the dispatcher by their BukkitBrigCommand. Permissions per literal,
+    # tab completion and a data pack reload (it registers again) as on Paper.
+    {"name": "CommandAPI", "plugins": ["Backuper"], "mask": NUMBERS, "steps": [
+        "wait 2", "a /backuper task status", "b /backuper task status", "wait 1", "chat status",
+        "a /backuper list local", "b /backuper list local", "wait 1", "chat list",
+        "view _prelude", "a !tab /backuper ", "b !tab /backuper ", "a !tab /backuper list ",
+        "a !tab /backuper:backuper ta", "wait 2", "view tab",
+        "a /backuper reload", "wait 1", "chat reload",
+        "con minecraft:reload", "wait 5", "a /backuper task status", "wait 1", "chat after_reload",
+        "probe perm_b perm pt00001 backuper.status",
+    ]},
     # Floodgate injects into the server's connections (Bedrock logins); Java players still join
     # through it, and its API answers.
     {"name": "floodgate", "plugins": ["floodgate"],
@@ -671,4 +684,5 @@ SUITE = [
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys",
     "TPort",
+    "CommandAPI",
 ]

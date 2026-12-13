@@ -81,6 +81,7 @@ typedef struct SoulHarvestBlockEvent SoulHarvestBlockEvent;
 typedef struct SoulItemFrameChangeEvent SoulItemFrameChangeEvent;
 typedef struct SoulCookieEvent SoulCookieEvent;
 typedef struct SoulPermissionsEvent SoulPermissionsEvent;
+typedef struct SoulPickItemEvent SoulPickItemEvent;
 typedef struct SoulEntityDamageEvent SoulEntityDamageEvent;
 typedef struct SoulEntityDeathEvent SoulEntityDeathEvent;
 typedef struct SoulEntitySpawnEvent SoulEntitySpawnEvent;
@@ -2692,6 +2693,49 @@ struct SoulPermissionsEvent {
 };
 
 /**
+ * `PLAYER_PICK_BLOCK` and `PLAYER_PICK_ENTITY`. Since 1.32.
+ */
+struct SoulPickItemEvent {
+    /**
+     * Header; cancellable: nothing is picked.
+     */
+    SoulEventHeader header;
+    /**
+     * The world.
+     */
+    SoulWorldHandle world;
+    /**
+     * The player.
+     */
+    SoulUuid player;
+    /**
+     * `PLAYER_PICK_BLOCK`: the block.
+     */
+    SoulBlockPos pos;
+    /**
+     * `PLAYER_PICK_ENTITY`: the entity.
+     */
+    SoulUuid entity;
+    /**
+     * The stack the player picks.
+     */
+    SoulItemStack item;
+    /**
+     * Whether the client asked for the block's or entity's data with it.
+     */
+    SoulBool include_data;
+    /**
+     * The hotbar slot (0 to 8) the stack goes to and that is selected; changeable.
+     */
+    int32_t target_slot;
+    /**
+     * The inventory slot (0 to 35) that holds the stack, -1 for none (a player with
+     * infinite materials gets a new one); changeable.
+     */
+    int32_t source_slot;
+};
+
+/**
  * `ENTITY_DAMAGE`.
  */
 struct SoulEntityDamageEvent {
@@ -3097,6 +3141,11 @@ struct SoulEntityDropItemEvent {
      * The item type.
      */
     SoulKey item;
+    /**
+     * Since 1.32. The item entity, made but not yet in the world (Bukkit's
+     * `getItemDrop`; its stack is the drop); cancelled, it goes again.
+     */
+    SoulUuid drop;
 };
 
 /**
@@ -6659,7 +6708,7 @@ struct SoulUnknownCommandEvent {
 };
 
 /**
- * Since 1.9. `SERVER_MAINTENANCE`.
+ * Since 1.9. `SERVER_MAINTENANCE`, which never fires (no maintenance mode any more).
  */
 struct SoulMaintenanceEvent {
     /**
@@ -9251,7 +9300,7 @@ struct SoulRecipeChoice {
      */
     uint32_t kind;
     /**
-     * The item or tag id.
+     * The item or tag id; the stack's SNBT for `choice_kind::STACK`.
      */
     SoulStr key;
 };
@@ -10932,7 +10981,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 31
+#define SOUL_EVENTS_MINOR 32
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -11636,15 +11685,14 @@ struct SoulServer {
      */
     SoulStatus (*respawn_world)(SoulPluginId plugin, SoulWorldHandle *out);
     /**
-     * Since 1.2. Whether maintenance mode is on (`/soulshale maintenance`).
+     * Since 1.2. Always false: the server has no maintenance mode any more (a plugin
+     * provides one, e.g. with `PLAYER_LOGIN`).
      */
     /* Tier: extension. */
     SoulStatus (*maintenance)(SoulPluginId plugin, SoulBool *out);
     /**
-     * Since 1.2. Turns maintenance mode on (with a plain text reason, may be empty) or
-     * off, as `/soulshale maintenance on|off`: only players with
-     * `soulshale.command.maintenance.bypass` may join, players online stay. Applies with
-     * the next tick (after `SERVER_MAINTENANCE`, which may cancel it).
+     * Since 1.2. Unsupported: the server has no maintenance mode any more (a plugin
+     * provides one, e.g. with `PLAYER_LOGIN`).
      */
     /* Tier: extension. */
     SoulStatus (*set_maintenance)(SoulPluginId plugin, SoulBool on, SoulStr reason);
@@ -13009,7 +13057,7 @@ struct SoulInventories {
 /* Tier: common. */
 #define SOUL_RECIPES_NAME "soulshale.recipes"
 #define SOUL_RECIPES_MAJOR 1
-#define SOUL_RECIPES_MINOR 2
+#define SOUL_RECIPES_MINOR 3
 struct SoulRecipes {
     uint32_t size;
     uint16_t major;
@@ -14247,6 +14295,8 @@ struct SoulStructures {
 #define SOUL_EVENT_PLAYER_ITEM_FRAME_CHANGE 315u
 #define SOUL_EVENT_COOKIE_RESPONSE 316u
 #define SOUL_EVENT_PERMISSIONS_CHANGED 317u
+#define SOUL_EVENT_PLAYER_PICK_BLOCK 318u
+#define SOUL_EVENT_PLAYER_PICK_ENTITY 319u
 #define SOUL_EVENT_ENTITIES_LOAD 1816u
 #define SOUL_EVENT_ENTITIES_UNLOAD 1817u
 #define SOUL_EVENT_SERVER_LIST_PING 2566u
@@ -15691,6 +15741,7 @@ struct SoulStructures {
 #define SOUL_CHOICE_KIND_UNKNOWN 0u
 #define SOUL_CHOICE_KIND_ITEM 1u
 #define SOUL_CHOICE_KIND_TAG 2u
+#define SOUL_CHOICE_KIND_STACK 3u
 
 /**
  * Advancement frames (`AdvancementType`).

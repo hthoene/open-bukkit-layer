@@ -220,8 +220,12 @@ public final class PaperCommands {
                 try {
                     r.config.handler.run(event);
                 } catch (Throwable t) {
+                    // Paper's Bukkit.reloadData drops the reload's future, so a handler failing on a
+                    // reload goes unreported there; at the start it stops the server.
                     Native.log(
-                            SoulCore.log_level.ERROR,
+                            cause == ReloadableRegistrarEvent.Cause.RELOAD
+                                    ? SoulCore.log_level.DEBUG
+                                    : SoulCore.log_level.ERROR,
                             "Command registration of " + r.plugin.getName() + " failed: " + Native.trace(t));
                 }
             }

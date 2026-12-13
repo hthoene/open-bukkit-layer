@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -25,8 +26,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Nameable;
 import org.bukkit.World;
 import org.bukkit.block.BlockState;
+import org.bukkit.block.TileState;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.craftbukkit.event.CraftEventFactory;
@@ -43,6 +46,7 @@ import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.event.entity.EntityTeleportEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.loot.LootTable;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -61,8 +65,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  * place events (Axiom) and a chunk sent again to a player (CoordinateOffset). The
  * Mojang handles are looked up by name ({@code getHandle()}), the internals are linked directly. A
  * dialog built from Paper's Impl classes (NpcPlugin) whose custom click SimplePets' dialog library
- * answers (it reads PaperDialogResponseView's payload by reflection). The scenario test compares the
- * reports of both servers.
+ * answers (it reads PaperDialogResponseView's payload by reflection) and the CommandAPI's block state
+ * and loot table arguments, driven through its own classes. The scenario test compares the reports of
+ * both servers.
  */
 public final class InternalsPlugin extends JavaPlugin implements Listener {
     private boolean recording;
@@ -79,6 +84,13 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         workstations = new Workstations(getLogger());
         getServer().getPluginManager().registerEvents(workstations, this);
+        if (getServer().getPluginManager().getPlugin("CommandAPI") != null) {
+            try {
+                commandApi();
+            } catch (ReflectiveOperationException e) {
+                getLogger().warning("capi: " + e);
+            }
+        }
     }
 
     private void saw(Event e, String what) {
@@ -246,6 +258,10 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "particles" -> particles(level);
                 case "plparticles" -> protocolLibParticles();
                 case "converters" -> converters();
+                case "helpers" -> helpers(player);
+                case "tracking" -> tracking(world);
+                case "extras" -> extras(world, player);
+                case "schedulers" -> schedulers(player);
                 case "names" -> names();
                 case "container" -> openContainer(player);
                 case "container_after" -> containerAfter(player);
@@ -544,6 +560,196 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                                 .getKey());
     }
 
+    /**
+     * Registry converters and small CraftBukkit helpers plugins call (eco, Nova, InteractiveChat's DiscordSRV
+     * addon, MagicSpells, MyPet, TerraformGenerator, BetterHud, BetterModel, AxMinions).
+     */
+    private void helpers(Player player) {
+        var log = getLogger();
+        var sharp = org.bukkit.craftbukkit.enchantments.CraftEnchantment.bukkitToMinecraftHolder(
+                org.bukkit.enchantments.Enchantment.SHARPNESS);
+        var zombie = org.bukkit.craftbukkit.entity.CraftEntityType.bukkitToMinecraftHolder(
+                org.bukkit.entity.EntityType.ZOMBIE);
+        var gold = org.bukkit.craftbukkit.inventory.trim.CraftTrimMaterial.bukkitToMinecraftHolder(
+                org.bukkit.inventory.meta.trim.TrimMaterial.GOLD);
+        var coast = org.bukkit.craftbukkit.inventory.trim.CraftTrimPattern.bukkitToMinecraftHolder(
+                org.bukkit.inventory.meta.trim.TrimPattern.COAST);
+        var creeper = org.bukkit.craftbukkit.block.banner.CraftPatternType.bukkitToMinecraftHolder(
+                org.bukkit.block.banner.PatternType.CREEPER);
+        var angry = org.bukkit.craftbukkit.entity.CraftWolf$CraftSoundVariant.bukkitToMinecraftHolder(
+                org.bukkit.entity.Wolf.SoundVariant.ANGRY);
+        log.info("helpers: holders " + sharp.getRegisteredName() + " " + zombie.getRegisteredName() + " "
+                + gold.getRegisteredName() + " " + coast.getRegisteredName() + " " + creeper.getRegisteredName()
+                + " " + angry.getRegisteredName() + "; back "
+                + org.bukkit.craftbukkit.enchantments.CraftEnchantment.minecraftHolderToBukkit(sharp)
+                        .getKey() + " "
+                + org.bukkit.craftbukkit.entity.CraftWolf$CraftSoundVariant.minecraftHolderToBukkit(angry)
+                        .getKey());
+        var effect = org.bukkit.craftbukkit.potion.CraftPotionUtil.fromBukkit(new org.bukkit.potion.PotionEffect(
+                org.bukkit.potion.PotionEffectType.SPEED, 200, 1, true, false, true));
+        log.info("helpers: effect " + effect.getEffect().getRegisteredName() + " " + effect.getDuration() + " "
+                + effect.getAmplifier() + " " + effect.isAmbient() + " " + effect.isVisible() + " "
+                + effect.showIcon() + " back "
+                + bukkitEffect(org.bukkit.craftbukkit.potion.CraftPotionUtil.toBukkit(effect)));
+        var stack = new org.bukkit.inventory.ItemStack(org.bukkit.Material.DIAMOND_SWORD, 1);
+        stack.addEnchantment(org.bukkit.enchantments.Enchantment.SHARPNESS, 2);
+        var craft = org.bukkit.craftbukkit.inventory.CraftItemStack.getCraftStack(stack);
+        var template = org.bukkit.craftbukkit.inventory.CraftItemStack.asTemplate(stack);
+        log.info("helpers: template " + template.item().getRegisteredName() + " x" + template.count() + " "
+                + template.components().size() + " changes, clone "
+                + craft.clone().getClass().getSimpleName() + " "
+                + craft.clone().equals(craft));
+        var pos = org.bukkit.craftbukkit.util.CraftLocation.toBlockPos(new Location(player.getWorld(), 1.5, -2.5, 3.9));
+        var text = org.bukkit.craftbukkit.util.CraftChatMessage.fromStringOrNull("§cRed\nline", false);
+        var lines = org.bukkit.craftbukkit.util.CraftChatMessage.fromString("§aOne\nTwo\n", false);
+        log.info(
+                "helpers: pos " + pos.toShortString() + ", text '" + text.getString() + "' " + lines.length + " lines '"
+                        + lines[lines.length - 1].getString() + "' "
+                        + org.bukkit.craftbukkit.util.CraftChatMessage.fromStringOrNull("", true));
+        var random = new org.bukkit.craftbukkit.util.RandomSourceWrapper(new java.util.Random(42));
+        String fork;
+        try {
+            fork = "forked " + random.fork().nextInt();
+        } catch (UnsupportedOperationException e) {
+            fork = "no fork";
+        }
+        log.info("helpers: random " + random.nextInt(100) + " " + random.nextLong() + " " + random.nextBoolean() + " "
+                + random.nextFloat() + " " + random.nextDouble() + " " + fork);
+        var list = new org.bukkit.craftbukkit.util.UnsafeList<String>();
+        list.add("a");
+        list.add("b");
+        var craftPlayer = (org.bukkit.craftbukkit.entity.CraftPlayer) player;
+        player.setHealthScale(40);
+        float scaled = craftPlayer.getScaledHealth();
+        player.setHealthScaled(false);
+        log.info("helpers: list " + list + ", scaled health " + scaled + " plain " + craftPlayer.getScaledHealth()
+                + ", channels " + craftPlayer.channels().containsAll(player.getListeningPluginChannels()));
+    }
+
+    private static String bukkitEffect(org.bukkit.potion.PotionEffect e) {
+        return e.getType().getKey() + " " + e.getDuration() + " " + e.getAmplifier() + " " + e.isAmbient() + " "
+                + e.hasParticles() + " " + e.hasIcon();
+    }
+
+    /**
+     * Trim materials as CraftTrimMaterial (InteractiveChatDiscordSrvAddon), Paper's AdventureComponent
+     * (scoreboard-library), the world's Mojang entities (RoseStacker), CraftServer.reloadCount (Nova)
+     * and the class ProAntiTab looks up to tell Paper from Spigot.
+     */
+    private void extras(World world, Player player) throws ReflectiveOperationException {
+        var log = getLogger();
+        var gold = (net.minecraft.world.item.equipment.trim.TrimMaterial)
+                ((org.bukkit.craftbukkit.inventory.trim.CraftTrimMaterial)
+                                org.bukkit.inventory.meta.trim.TrimMaterial.GOLD)
+                        .getHandle();
+        log.info("extras: trim " + gold.description().getContents() + " "
+                + gold.description().getStyle().getColor());
+        var adventure = net.kyori.adventure.text.Component.text(
+                        "Hi", net.kyori.adventure.text.format.NamedTextColor.RED)
+                .append(net.kyori.adventure.text.Component.text("!"));
+        var wrapped = new io.papermc.paper.adventure.AdventureComponent(adventure);
+        log.info("extras: adventure '" + wrapped.getString() + "' "
+                + wrapped.getStyle().getColor() + " "
+                + wrapped.getSiblings().size() + " siblings, same "
+                + (io.papermc.paper.adventure.PaperAdventure.asAdventure(wrapped) == adventure) + ", equal "
+                + wrapped.equals(io.papermc.paper.adventure.PaperAdventure.asVanilla(adventure)));
+        Zombie zombie = world.spawn(new Location(world, 7.5, 200, -2.5), Zombie.class, z -> z.setAI(false));
+        try {
+            Object mob = handle(zombie);
+            boolean found = false;
+            for (Entity e : ((org.bukkit.craftbukkit.CraftWorld) world).getNMSEntities()) {
+                found |= e == mob;
+            }
+            log.info("extras: nms entities have the zombie " + found);
+        } finally {
+            zombie.remove();
+        }
+        var made = ((org.bukkit.craftbukkit.CraftWorld) world)
+                .createEntity(new Location(world, 2.5, 201, 1.5, 90, 10), org.bukkit.entity.ArmorStand.class, false);
+        var mob = ((org.bukkit.craftbukkit.CraftWorld) world)
+                .createEntity(new Location(world, 3.5, 201, 1.5), Zombie.class, true);
+        log.info("extras: created " + BuiltInRegistries.ENTITY_TYPE.getKey(made.getType()) + " at " + made.getX() + " "
+                + made.getY() + " " + made.getZ() + " " + made.getYRot() + " " + made.getXRot() + ", in world "
+                + (Bukkit.getEntity(made.getUUID()) != null) + ", "
+                + BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType())
+                + " in world " + (Bukkit.getEntity(mob.getUUID()) != null));
+        log.info("extras: reloads "
+                + Bukkit.getServer().getClass().getField("reloadCount").getInt(Bukkit.getServer()) + ", paper metrics "
+                + Class.forName("com.destroystokyo.paper.Metrics").getSimpleName());
+    }
+
+    /**
+     * The plugin's waiting tasks counted as MagicSpells does: the global scheduler's {@code
+     * tasksByDeadline} and the entity task lists of {@code MinecraftServer.entitySchedulerTickList},
+     * read through private VarHandles; before and after cancelling them.
+     */
+    private void schedulers(Player player) throws ReflectiveOperationException {
+        var global = Bukkit.getGlobalRegionScheduler().runDelayed(this, t -> {}, 200);
+        var repeating = Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, t -> {}, 200, 20);
+        var own = player.getScheduler().runDelayed(this, t -> {}, null, 200);
+        getLogger().info("schedulers: waiting global " + globalTasks() + " entity " + entityTasks());
+        global.cancel();
+        repeating.cancel();
+        own.cancel();
+        getLogger().info("schedulers: cancelled global " + globalTasks() + " entity " + entityTasks());
+    }
+
+    private long globalTasks() throws ReflectiveOperationException {
+        var type = io.papermc.paper.threadedregions.scheduler.FoliaGlobalRegionScheduler.class;
+        var lookup = java.lang.invoke.MethodHandles.privateLookupIn(type, java.lang.invoke.MethodHandles.lookup());
+        var tasks = (it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<?>)
+                lookup.findVarHandle(type, "tasksByDeadline", it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.class)
+                        .get((Object) Bukkit.getGlobalRegionScheduler());
+        return tasks.values().stream()
+                .flatMap(l -> ((List<?>) l).stream())
+                .filter(t -> ((io.papermc.paper.threadedregions.scheduler.ScheduledTask) t).getOwningPlugin() == this)
+                .count();
+    }
+
+    private long entityTasks() throws ReflectiveOperationException {
+        var type = Class.forName("io.papermc.paper.threadedregions.EntityScheduler");
+        var lookup = java.lang.invoke.MethodHandles.privateLookupIn(type, java.lang.invoke.MethodHandles.lookup());
+        var delayed =
+                lookup.findVarHandle(type, "oneTimeDelayed", it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.class);
+        var executing = lookup.findVarHandle(type, "currentlyExecuting", java.util.ArrayDeque.class);
+        var run = lookup.findVarHandle(
+                lookup.findClass("io.papermc.paper.threadedregions.EntityScheduler$ScheduledTask"),
+                "run",
+                java.util.function.Consumer.class);
+        var server = net.minecraft.server.MinecraftServer.class;
+        Object list = server.getField("entitySchedulerTickList")
+                .get(server.getMethod("getServer").invoke(null));
+        Object[] all = (Object[]) list.getClass().getMethod("getAllSchedulers").invoke(list);
+        long count = 0;
+        for (Object scheduler : all) {
+            List<Object> tasks = new java.util.ArrayList<>();
+            for (Object l : ((it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<?>) delayed.get(scheduler)).values()) {
+                tasks.addAll((List<?>) l);
+            }
+            tasks.addAll((java.util.ArrayDeque<?>) executing.get(scheduler));
+            for (Object t : tasks) {
+                if (((io.papermc.paper.threadedregions.scheduler.ScheduledTask) run.get(t)).getOwningPlugin() == this) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    /** Spigot's tracking range of an entity for the range Vanilla gives its type (BetterStructures, EliteMobs). */
+    private void tracking(World world) throws ReflectiveOperationException {
+        Zombie zombie = world.spawn(new Location(world, 6.5, 200, -2.5), Zombie.class, z -> z.setAI(false));
+        try {
+            Entity mob = (Entity) handle(zombie);
+            int vanilla = mob.getType().clientTrackingRange() * 16;
+            getLogger()
+                    .info("tracking: zombie " + vanilla + " -> "
+                            + org.spigotmc.TrackingRange.getEntityTrackingRange(mob, vanilla));
+        } finally {
+            zombie.remove();
+        }
+    }
+
     /** Classes plugins look up by name to choose their way (PacketEvents, ViaVersion, DiscordSRV, EssentialsX). */
     private void names() throws ReflectiveOperationException {
         Class<?> events = Class.forName("io.papermc.paper.network.ConnectionEvent");
@@ -733,5 +939,67 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                         List.of(handle(player)),
                         chunk.getHandle(net.minecraft.world.level.chunk.status.ChunkStatus.FULL));
         getLogger().info("refresh: sent chunk " + chunk.getX() + "," + chunk.getZ());
+    }
+
+    /** A plugin's class, loaded by that plugin. */
+    private static Class<?> pluginClass(String plugin, String name) throws ClassNotFoundException {
+        return Class.forName(
+                name,
+                true,
+                Bukkit.getPluginManager().getPlugin(plugin).getClass().getClassLoader());
+    }
+
+    /**
+     * The CommandAPI's block state and loot table arguments (its NMS code makes the state with
+     * CraftBlockStates.getBlockState, loads the data with CraftBlockEntityState.loadData and
+     * looks the table up with CraftLootTable.minecraftToBukkit): registers /itcapi while the
+     * plugin enables, as plugins register theirs, and the command reports what it got.
+     */
+    private void commandApi() throws ReflectiveOperationException {
+        Class<?> command = pluginClass("CommandAPI", "dev.jorel.commandapi.CommandAPICommand");
+        Class<?> executor = pluginClass("CommandAPI", "dev.jorel.commandapi.executors.CommandExecutor");
+        Class<?> arguments = pluginClass("CommandAPI", "dev.jorel.commandapi.executors.CommandArguments");
+        Class<?> types = pluginClass("CommandAPI", "dev.jorel.commandapi.executors.ExecutorType");
+        Object block = pluginClass("CommandAPI", "dev.jorel.commandapi.arguments.BlockStateArgument")
+                .getConstructor(String.class)
+                .newInstance("block");
+        Object loot = pluginClass("CommandAPI", "dev.jorel.commandapi.arguments.LootTableArgument")
+                .getConstructor(String.class)
+                .newInstance("loot");
+        java.lang.reflect.Method get = arguments.getMethod("get", String.class);
+        Object run = java.lang.reflect.Proxy.newProxyInstance(
+                executor.getClassLoader(), new Class<?>[] {executor}, (proxy, method, args) -> {
+                    if (method.isDefault()) {
+                        return java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args);
+                    }
+                    if (method.getName().equals("run") && args.length == 2) {
+                        report((BlockState) get.invoke(args[1], "block"), (LootTable) get.invoke(args[1], "loot"));
+                        return null;
+                    }
+                    return switch (method.getName()) {
+                        case "hashCode" -> System.identityHashCode(proxy);
+                        case "equals" -> proxy == args[0];
+                        default -> "itcapi executor";
+                    };
+                });
+        Object cmd = command.getConstructor(String.class).newInstance("itcapi");
+        cmd = command.getMethod("withArguments", List.class).invoke(cmd, List.of(block, loot));
+        cmd = command.getMethod("executes", executor, types.arrayType())
+                .invoke(cmd, run, java.lang.reflect.Array.newInstance(types, 0));
+        // In the CommandAPI's own namespace: commands of another one make its 26.3 internals look up
+        // Mojang's Commands.getDispatcher() on the next command rebuild, which 26.4 has not.
+        command.getMethod("register", String.class).invoke(cmd, "commandapi");
+        getLogger().info("capi registered");
+    }
+
+    private void report(BlockState state, LootTable table) {
+        getLogger()
+                .info("capi block " + state.getBlockData().getAsString() + " at " + state.getX() + ","
+                        + state.getY() + "," + state.getZ() + ", placed " + state.isPlaced() + ", tile "
+                        + (state instanceof TileState) + ", name "
+                        + (state instanceof Nameable n && n.customName() != null
+                                ? PlainTextComponentSerializer.plainText().serialize(n.customName())
+                                : "none")
+                        + "; loot " + (table == null ? "none" : table.getKey()));
     }
 }

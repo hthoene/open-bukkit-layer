@@ -88,9 +88,9 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
                                             ? Impl.of(VFireworkMeta.class)
                                                     .getDeclaredConstructor()
                                                     .newInstance()
-                                            : extra.length > 0 && VMetaKinds.base(extra[0]) != null
+                                            : extra.length > 0 && VMetaKinds.base(extra[0], type) != null
                                                     ? Impl.of(
-                                                                    VMetaKinds.base(extra[0]),
+                                                                    VMetaKinds.base(extra[0], type),
                                                                     java.util.Arrays.copyOfRange(
                                                                             extra, 1, extra.length))
                                                             .getDeclaredConstructor()

@@ -12,9 +12,11 @@ A host opens the library, hands it the root table, then runs its hooks:
 
 Memory: what the host passes stays owned by the host and must stay alive while the plugin may
 use it (`Host` keeps its tables and callbacks); strings coming from the plugin are borrowed for
-the call and copied by `text`. The library stays loaded until the process ends.
+the call and copied by `text`. The library stays loaded until the process ends, as the server
+keeps plugin libraries (see `_keep_loaded`).
 """
 # SPDX-License-Identifier: Apache-2.0
+import ctypes
 import threading
 
 from generated import soulshale_constants as c
@@ -123,6 +125,13 @@ class Host:
         return NOT_FOUND if message is None else write_text(out, message)
 
 
+def _keep_loaded(path):
+    """Opens the library at `path` once more and never closes it: cffi closes a library when its
+    object is collected, at the latest while the interpreter exits, and threads the plugin started
+    may still run its code then. ctypes never closes what it opened."""
+    ctypes.CDLL(path)
+
+
 class Plugin:
     """A loaded plugin library and its `SoulPluginInfo`."""
 
@@ -134,6 +143,7 @@ class Plugin:
     @classmethod
     def open(cls, path):
         library = ffi.dlopen(path)
+        _keep_loaded(path)
         info = library.soulshale_plugin_abi()
         if info == ffi.NULL or info.abi_major != ABI_MAJOR:
             raise RuntimeError(f"{path}: not a plugin library of ABI {ABI_MAJOR}")

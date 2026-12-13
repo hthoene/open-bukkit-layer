@@ -507,6 +507,16 @@ SCENARIOS = [
         "run dialog it dialog", "wait 1",
         "a !customclick scenario:dialog name=Steve sort=true amount=2.5f", "wait 1", "chat answered",
     ]},
+    # The CommandAPI's block state and loot table arguments go through CraftBlockStates.getBlockState,
+    # CraftBlockEntityState.loadData and CraftLootTable.minecraftToBukkit. CommandAPI 12.1.0 knows
+    # Minecraft up to 26.3: both servers run it with its fallback to its newest internals. On Paper it
+    # takes Paper's argument types (ArgumentTypes.namespacedKey for the loot table, read with '/').
+    {"name": "CommandAPI arguments", "plugins": ["CommandAPI", "local:internals"],
+     "files": {"plugins/CommandAPI/config.yml": "fallback-to-latest-nms: true\n"},
+     "steps": [
+        'run chest itcapi chest[facing=east]{CustomName:"Box"} minecraft:chests/simple_dungeon',
+        "run stone itcapi stone minecraft:blocks/stone",
+    ]},
     # BlockLocker protects a container with a sign it places and marks (the sign's persistent data)
     # in the PlayerInteractEvent, reading the sign back in the same handler. The persistent data is
     # read key by key: /data get prints a compound's keys in insertion order, Paper in hash order.
@@ -574,6 +584,17 @@ SCENARIOS = [
     # event factory for blocks a plugin places (Axiom), mobs it aims (LagFixer) and entities it moves
     # (TARDIS), each with a listener that cancels the second call, and CraftContainer's menu types
     # of inventories (menu title updates: CrazyCrates, CrazyEnchantments, CrazyVouchers).
+    # MagicSpells' volatile code (Minecraft's internals) reads the task lists of Paper's global
+    # region scheduler and entity schedulers in its constructor; without them it runs disabled and
+    # its task info shows -1 for both.
+    {"name": "MagicSpells", "plugins": ["MagicSpells"], "mask": NUMBERS,
+     "reference_gap": "MagicSpells 4.0-Beta-19's shaded cloud command framework looks up Mojang's "
+                      "ArgumentTypeInfos, which Paper 26.4 does not have, and Paper disables the plugin",
+     "expect": {"console:taskinfo": [r'Entity Scheduler - #"', r'Global Region Scheduler - #"']},
+     "steps": ["wait 5", "run taskinfo ms taskinfo"]},
+    # NpcPlugin disables itself unless Paper's PaperConfigurations exists (its Spigot check) and
+    # listens to PaperPlayerCustomClickEvent, the class of the custom click events the server fires.
+    {"name": "NpcPlugin", "plugins": ["NpcPlugin"], "steps": ["wait 3"]},
     {"name": "Internals calls", "plugins": ["local:internals"], "steps": [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
         "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",
@@ -589,7 +610,13 @@ SCENARIOS = [
         "run workstation it workstation", "wait 1", "probe workstation_open player pt00000",
         "a !click 0", "wait 2", "a !close", "wait 2",
         "run workstation_after it workstation_after", "run stations it stations",
-    ]},
+        "run helpers it helpers", "run tracking it tracking", "run extras it extras", "run schedulers it schedulers",
+    ],
+     "deviations": {
+         "console:tracking": {"why": "Spigot's TrackingRange answers the ranges of spigot.yml; Soulshale tracks"
+                                     " every entity at its type's Vanilla range, the range the caller passes in",
+                              "expect": [r"tracking: zombie 128 -> 128"]},
+     }},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
         "probe source blocks world 0 205 -3 2 207 -1", "probe rotated blocks world 8 205 -3 10 207 -1",
@@ -777,5 +804,5 @@ SUITE = [
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create",
     "GrimAC", "InteractiveChat", "TPort",
-    "CommandAPI", "Dialog responses",
+    "CommandAPI", "Dialog responses", "CommandAPI arguments",
 ]

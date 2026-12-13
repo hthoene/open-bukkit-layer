@@ -19,6 +19,18 @@ public abstract class CraftBlockEntityState<T extends net.minecraft.world.level.
     /** The snapshot's block entity data as SNBT, with its {@code id}. */
     protected abstract String snapshotSnbt();
 
+    /** Loads block entity data (SNBT, without the {@code id}) into the snapshot; {@link #update} writes it. */
+    protected abstract void loadSnbt(String snbt);
+
+    /**
+     * Paper's loading of block entity data into the snapshot (the CommandAPI's block state
+     * arguments with data, {@code chest{CustomName:"Box"}}): its keys replace the snapshot's.
+     */
+    public void loadData(net.minecraft.nbt.CompoundTag tag) {
+        NmsMode.require("CraftBlockEntityState.loadData");
+        loadSnbt(NmsMode.snbt(tag));
+    }
+
     /** The block's block entity in the world's shadow level (its data written back when it loads new data). */
     @SuppressWarnings("unchecked")
     public T getTileEntity() {

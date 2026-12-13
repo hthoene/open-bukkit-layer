@@ -1,4 +1,10 @@
 {
+  "BlockLocker": {
+    "source": "hangar:BlockLocker",
+    "url": "https://hangarcdn.papermc.io/plugins/Rutger/BlockLocker/versions/1.15/PAPER/blocklocker-1.15.jar",
+    "version": "1.15",
+    "sha256": "8e21655ce029c2fe17b62568b2fefbe24e90b98543dfe54990777529edc0b962"
+  },
   "Citizens": {
     "source": "url",
     "version": "2.0.44-b4278",

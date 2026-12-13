@@ -395,12 +395,16 @@ SCENARIOS = [
         "run top_platform ct top 0 0", "run top_terrain ct top 40 40",
         "run effects ct effects", "run offline ct offline",
     ]},
-    # BlockLocker protects a container with a sign it places and marks (the sign's persistent data).
+    # BlockLocker protects a container with a sign it places and marks (the sign's persistent data)
+    # in the PlayerInteractEvent, reading the sign back in the same handler. The persistent data is
+    # read key by key: /data get prints a compound's keys in insertion order, Paper in hash order.
     {"name": "BlockLocker", "plugins": ["BlockLocker"], "steps": [
         "con setblock 2 200 -2 chest[facing=south]", "con give pt00000 oak_sign 1", "wait 1",
         "a !use 2 200 -2 3", "wait 2", "chat lock",
         "probe sign blocks world 2 200 -1 2 200 -1", "run sign_data data get block 2 200 -1 front_text",
-        "run sign_pdc data get block 2 200 -1 PublicBukkitValues",
+        "run sign_header data get block 2 200 -1 PublicBukkitValues.\"blocklocker:header\"",
+        "run sign_owner data get block 2 200 -1 PublicBukkitValues.\"blocklocker:profile_1\".\"blocklocker:n\"",
+        "run sign_owner_id data get block 2 200 -1 PublicBukkitValues.\"blocklocker:profile_1\".\"blocklocker:u\"",
         "b !use 2 200 -2 3", "wait 2", "probe b_open player pt00001", "chat denied",
     ]},
     # ChestSort sorts a chest's items when a player opens it (reads and writes the container).
@@ -543,5 +547,5 @@ SUITE = [
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
-    "World creation reentrancy", "Client views", "Server calls",
+    "World creation reentrancy", "Client views", "Server calls", "BlockLocker",
 ]

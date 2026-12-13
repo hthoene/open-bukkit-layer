@@ -581,6 +581,21 @@ SCENARIOS = [
         "a /npc list", "wait 1", "chat list",
         "a /npc remove", "wait 2", "probe removed entities world 4.5 200 2.5 4", "chat remove",
     ]},
+    # Multiverse before 5.8: its spawn category lookup returns the category itself, not an Option
+    # (the adapter has both). With animal spawning off in the world, it cancels the
+    # PreCreatureSpawnEvent of a pig spawner (pigs spawn on grass): no pig comes.
+    {"name": "Multiverse-Core 5.7", "plugins": ["Multiverse-Core 5.7"], "steps": [
+        "con mv entity-spawn-config modify world animal set spawn false", "wait 1",
+        "con fill 4 199 -4 8 199 4 grass_block", "con tp pt00001 -3.5 200 3.5",
+        "con setblock 6 200 -3 spawner{SpawnData:{entity:{id:\"minecraft:pig\"}},Delay:0s}", "wait 6",
+        "probe pigs entities world 6.5 200 -2.5 6", "run list mv list",
+    ]},
+    # Its onDisable reads the chunks of the crates it dropped (Chunk.isLoaded) at shutdown, with
+    # the worlds as on Paper's main thread. Not in SUITE yet: /envoy start generates its crate
+    # spots synchronously, which stalls Soulshale's server thread for a minute.
+    {"name": "CrazyEnvoys", "plugins": ["CrazyEnvoys"], "mask": NUMBERS, "steps": [
+        "a /envoy start", "wait 5", "chat start",
+    ]},
     # Floodgate injects into the server's connections (Bedrock logins); Java players still join
     # through it, and its API answers.
     {"name": "floodgate", "plugins": ["floodgate"],
@@ -608,5 +623,5 @@ SUITE = [
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
-    "Arrow pickup", "ExcellentCrates",
+    "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7",
 ]

@@ -24,6 +24,8 @@ Step syntax (strings):
                            (load bot actions; the clicks go to the menu opened last)
   wait <seconds>
   until <a|b> <regex> [s]  waits until the bot got a matching chat line (at most s seconds, 20)
+  await <s> <query> ~ <regex>
+                           waits until the probe answer (JSON) matches (at most s seconds)
   chat <label>             records the chat the bots got since the last chat step (and the
                            titles of the menus they opened: "screen: <title>")
   view <label>             like chat, after the bots printed what they see of the per-player
@@ -350,6 +352,17 @@ def step(side, s, masks, drop=()):
         time.sleep(STEP_PAUSE)
     elif word == "wait":
         time.sleep(float(rest))
+    elif word == "await":
+        # Until the probe's answer (as JSON) matches: what a plugin does a tick after a world
+        # change or once chunks are loaded comes later on a busy machine. The step after it
+        # records the state, also when the limit passed.
+        limit, _, more = rest.partition(" ")
+        query, _, rx = more.partition(" ~ ")
+        end = time.time() + float(limit)
+        while not re.search(rx, json.dumps(side.probe(query), sort_keys=True)) and time.time() < end:
+            if side.server.proc.poll() is not None:
+                break
+            time.sleep(0.5)
     elif word == "until":
         who, _, more = rest.partition(" ")
         m = re.match(r"(.*?)(?: (\d+))?$", more)

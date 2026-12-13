@@ -162,7 +162,9 @@ final class ShadowMenus {
                 continue;
             }
             menu.broadcastChanges();
-            if (!menu.stillValid(p)) {
+            // Paper: a menu that does not check the player's reach (checkReachable) stays valid.
+            if (Boolean.TRUE.equals(Fields.get(menu, AbstractContainerMenu.class, "checkReachable"))
+                    && !menu.stillValid(p)) {
                 close(p.getUUID());
             }
         }

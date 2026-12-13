@@ -605,6 +605,11 @@ SCENARIOS = [
         "a !click 0", "wait 2", "a !close", "wait 2",
         "run container_after it container_after", "probe container_closed player pt00000",
         "run merchant it merchant", "run placing it placing", "run refresh it refresh",
+        # A plugin's beacon menu opened through Bukkit (InventoryFramework): the client takes the payment
+        # and closes it; it ends in its inventory. The other workstation inventories and views.
+        "run workstation it workstation", "wait 1", "probe workstation_open player pt00000",
+        "a !click 0", "wait 2", "a !close", "wait 2",
+        "run workstation_after it workstation_after", "run stations it stations",
         "run helpers it helpers", "run tracking it tracking", "run extras it extras", "run schedulers it schedulers",
     ],
      "deviations": {

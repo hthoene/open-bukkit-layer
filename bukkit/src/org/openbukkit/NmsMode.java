@@ -846,6 +846,14 @@ public final class NmsMode {
         return NmsBridge.pluginMenuView(player);
     }
 
+    /**
+     * Opens the menu of an inventory over one of Mojang's containers for a player ({@code
+     * HumanEntity.openInventory}): the view of the open menu, null when a listener cancelled it.
+     */
+    static org.bukkit.inventory.InventoryView openMenu(VPlayer player, VMojangInventory inventory) {
+        return NmsOpenMenus.open(player, inventory);
+    }
+
     /** Closes the menu a plugin runs that a player sees, with its close event; false when there is none. */
     static boolean closePluginMenu(UUID player) {
         return NmsBridge.closePluginMenu(player);

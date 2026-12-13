@@ -7,7 +7,7 @@ import org.bukkit.event.inventory.InventoryOpenEvent;
 
 /**
  * The CraftBukkit event calls that plugins in NMS mode use around Mojang's code (OpenInv opens
- * its menus through {@link #callInventoryOpenEvent}; plugins that place blocks, aim mobs or move
+ * its menus through {@link #callInventoryOpenEventWithTitle}; plugins that place blocks, aim mobs or move
  * entities themselves ask their listeners first: Axiom, LagFixer, TARDIS; eco fires the mend event). Only in NMS mode: it
  * names Mojang's types. Each call fires the Bukkit event and returns it; acting on its outcome is
  * the caller's.
@@ -46,13 +46,52 @@ public final class CraftEventFactory {
     /** As {@link #callInventoryOpenEvent(ServerPlayer, AbstractContainerMenu)}; {@code cancelled}: the event starts cancelled. */
     public static AbstractContainerMenu callInventoryOpenEvent(
             ServerPlayer player, AbstractContainerMenu menu, boolean cancelled) {
+        return callInventoryOpenEventWithTitle(player, menu, cancelled).getSecond();
+    }
+
+    /**
+     * Bukkit's open event for a menu a plugin opens itself, with the title a listener chose:
+     * the title override (null for none) and the menu; both null when a listener cancelled it.
+     */
+    public static com.mojang.datafixers.util.Pair<net.kyori.adventure.text.Component, AbstractContainerMenu>
+            callInventoryOpenEventWithTitle(ServerPlayer player, AbstractContainerMenu menu) {
+        return callInventoryOpenEventWithTitle(player, menu, false);
+    }
+
+    /** As {@link #callInventoryOpenEventWithTitle(ServerPlayer, AbstractContainerMenu)}; the event may start cancelled. */
+    public static com.mojang.datafixers.util.Pair<net.kyori.adventure.text.Component, AbstractContainerMenu>
+            callInventoryOpenEventWithTitle(ServerPlayer player, AbstractContainerMenu menu, boolean cancelled) {
         if (player.containerMenu != player.inventoryMenu) {
             player.closeContainer();
         }
         InventoryOpenEvent event = new InventoryOpenEvent(view(menu));
         event.setCancelled(cancelled);
         org.bukkit.Bukkit.getPluginManager().callEvent(event);
-        return event.isCancelled() ? null : menu;
+        return event.isCancelled()
+                ? com.mojang.datafixers.util.Pair.of(null, null)
+                : com.mojang.datafixers.util.Pair.of(event.titleOverride(), menu);
+    }
+
+    /**
+     * Bukkit's prepare event of the result of a menu a plugin runs (anvil, smithing table,
+     * grindstone, else Paper's general one): the result slot of the view's top inventory then holds
+     * the event's result.
+     */
+    public static void callPrepareResultEvent(AbstractContainerMenu menu, int resultSlot) {
+        org.bukkit.inventory.InventoryView view = view(menu);
+        org.bukkit.inventory.ItemStack result = view.getTopInventory().getItem(resultSlot);
+        com.destroystokyo.paper.event.inventory.PrepareResultEvent event;
+        if (view instanceof org.bukkit.inventory.view.AnvilView anvil) {
+            event = new org.bukkit.event.inventory.PrepareAnvilEvent(anvil, result);
+        } else if (view.getTopInventory() instanceof org.bukkit.inventory.SmithingInventory) {
+            event = new org.bukkit.event.inventory.PrepareSmithingEvent(view, result);
+        } else if (view.getTopInventory() instanceof org.bukkit.inventory.GrindstoneInventory) {
+            event = new org.bukkit.event.inventory.PrepareGrindstoneEvent(view, result);
+        } else {
+            event = new com.destroystokyo.paper.event.inventory.PrepareResultEvent(view, result);
+        }
+        org.bukkit.Bukkit.getPluginManager().callEvent(event);
+        event.getInventory().setItem(resultSlot, event.getResult());
     }
 
     /** Bukkit's entity of a Mojang entity (its mirror's), null for one only a plugin's level has. */

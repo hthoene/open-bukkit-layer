@@ -233,7 +233,21 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     @Override
     public boolean isAir() {
-        return has(SoulData.block_type_flag.AIR);
+        Info i = info;
+        if (i == LATER) {
+            i = read(key);
+            if (i == null || i == LATER) {
+                // While plugins load (static fields such as `new ItemStack(Material.STONE)` ask):
+                // the three air blocks are known without the server.
+                return key.getNamespace().equals(NamespacedKey.MINECRAFT)
+                        && switch (key.getKey()) {
+                            case "air", "cave_air", "void_air" -> true;
+                            default -> false;
+                        };
+            }
+            info = i;
+        }
+        return (i.flags() & SoulData.block_type_flag.AIR) != 0;
     }
 
     @Override

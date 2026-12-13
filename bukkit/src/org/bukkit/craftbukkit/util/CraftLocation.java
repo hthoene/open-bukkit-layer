@@ -32,6 +32,11 @@ public final class CraftLocation {
         return new net.minecraft.core.BlockPos(location.getBlockX(), location.getBlockY(), location.getBlockZ());
     }
 
+    /** The block position of a location (the newer name of {@link #toBlockPosition}). */
+    public static net.minecraft.core.BlockPos toBlockPos(Location location) {
+        return toBlockPosition(location);
+    }
+
     public static net.minecraft.world.phys.Vec3 toVec3(Location location) {
         return new net.minecraft.world.phys.Vec3(location.getX(), location.getY(), location.getZ());
     }

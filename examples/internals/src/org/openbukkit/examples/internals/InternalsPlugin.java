@@ -223,6 +223,8 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "particles" -> particles(level);
                 case "plparticles" -> protocolLibParticles();
                 case "converters" -> converters();
+                case "helpers" -> helpers(player);
+                case "tracking" -> tracking(world);
                 case "names" -> names();
                 case "container" -> openContainer(player);
                 case "container_after" -> containerAfter(player);
@@ -481,6 +483,73 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                         + ", fall " + ((net.minecraft.world.damagesource.DamageType) fall.value()).msgId() + " back "
                         + org.bukkit.craftbukkit.damage.CraftDamageType.minecraftHolderToBukkit(fall)
                                 .getKey());
+    }
+
+    /**
+     * Registry converters and small CraftBukkit helpers plugins call (eco, Nova, InteractiveChat's DiscordSRV
+     * addon, MagicSpells, MyPet, TerraformGenerator, BetterHud, BetterModel, AxMinions).
+     */
+    private void helpers(Player player) {
+        var log = getLogger();
+        var sharp = org.bukkit.craftbukkit.enchantments.CraftEnchantment.bukkitToMinecraftHolder(
+                org.bukkit.enchantments.Enchantment.SHARPNESS);
+        var zombie = org.bukkit.craftbukkit.entity.CraftEntityType.bukkitToMinecraftHolder(
+                org.bukkit.entity.EntityType.ZOMBIE);
+        var gold = org.bukkit.craftbukkit.inventory.trim.CraftTrimMaterial.bukkitToMinecraftHolder(
+                org.bukkit.inventory.meta.trim.TrimMaterial.GOLD);
+        var coast = org.bukkit.craftbukkit.inventory.trim.CraftTrimPattern.bukkitToMinecraftHolder(
+                org.bukkit.inventory.meta.trim.TrimPattern.COAST);
+        var creeper = org.bukkit.craftbukkit.block.banner.CraftPatternType.bukkitToMinecraftHolder(
+                org.bukkit.block.banner.PatternType.CREEPER);
+        var angry = org.bukkit.craftbukkit.entity.CraftWolf$CraftSoundVariant.bukkitToMinecraftHolder(
+                org.bukkit.entity.Wolf.SoundVariant.ANGRY);
+        log.info("helpers: holders " + sharp.getRegisteredName() + " " + zombie.getRegisteredName() + " "
+                + gold.getRegisteredName() + " " + coast.getRegisteredName() + " " + creeper.getRegisteredName()
+                + " " + angry.getRegisteredName() + "; back "
+                + org.bukkit.craftbukkit.enchantments.CraftEnchantment.minecraftHolderToBukkit(sharp).getKey() + " "
+                + org.bukkit.craftbukkit.entity.CraftWolf$CraftSoundVariant.minecraftHolderToBukkit(angry).getKey());
+        var effect = org.bukkit.craftbukkit.potion.CraftPotionUtil.fromBukkit(new org.bukkit.potion.PotionEffect(
+                org.bukkit.potion.PotionEffectType.SPEED, 200, 1, true, false, true));
+        log.info("helpers: effect " + effect.getEffect().getRegisteredName() + " " + effect.getDuration() + " "
+                + effect.getAmplifier() + " " + effect.isAmbient() + " " + effect.isVisible() + " "
+                + effect.showIcon() + " back " + org.bukkit.craftbukkit.potion.CraftPotionUtil.toBukkit(effect));
+        var stack = new org.bukkit.inventory.ItemStack(org.bukkit.Material.DIAMOND_SWORD, 1);
+        stack.addEnchantment(org.bukkit.enchantments.Enchantment.SHARPNESS, 2);
+        var craft = org.bukkit.craftbukkit.inventory.CraftItemStack.asCraftCopy(stack);
+        var template = org.bukkit.craftbukkit.inventory.CraftItemStack.asTemplate(stack);
+        log.info("helpers: template " + template.item().getRegisteredName() + " x" + template.count() + " "
+                + template.components().size() + " changes, clone " + craft.clone().getClass().getSimpleName() + " "
+                + craft.clone().equals(craft));
+        var pos = org.bukkit.craftbukkit.util.CraftLocation.toBlockPos(new Location(player.getWorld(), 1.5, -2.5, 3.9));
+        var text = org.bukkit.craftbukkit.util.CraftChatMessage.fromStringOrNull("§cRed\nline", false);
+        log.info("helpers: pos " + pos.toShortString() + ", text '" + text.getString() + "' "
+                + org.bukkit.craftbukkit.util.CraftChatMessage.fromStringOrNull("", true));
+        var random = new org.bukkit.craftbukkit.util.RandomSourceWrapper(new java.util.Random(42));
+        var fork = random.fork();
+        log.info("helpers: random " + random.nextInt(100) + " " + random.nextLong() + " " + random.nextBoolean()
+                + " " + random.nextFloat() + " " + random.nextDouble() + " fork " + fork.nextInt());
+        var list = new org.bukkit.craftbukkit.util.UnsafeList<String>();
+        list.add("a");
+        list.add("b");
+        var craftPlayer = (org.bukkit.craftbukkit.entity.CraftPlayer) player;
+        player.setHealthScale(40);
+        float scaled = craftPlayer.getScaledHealth();
+        player.setHealthScaled(false);
+        log.info("helpers: list " + list + ", scaled health " + scaled + " plain " + craftPlayer.getScaledHealth()
+                + ", channels " + craftPlayer.channels().containsAll(player.getListeningPluginChannels()));
+    }
+
+    /** Spigot's tracking range of an entity for the range Vanilla gives its type (BetterStructures, EliteMobs). */
+    private void tracking(World world) throws ReflectiveOperationException {
+        Zombie zombie = world.spawn(new Location(world, 6.5, 200, -2.5), Zombie.class, z -> z.setAI(false));
+        try {
+            Entity mob = (Entity) handle(zombie);
+            int vanilla = mob.getType().clientTrackingRange() * 16;
+            getLogger().info("tracking: zombie " + vanilla + " -> "
+                    + org.spigotmc.TrackingRange.getEntityTrackingRange(mob, vanilla));
+        } finally {
+            zombie.remove();
+        }
     }
 
     /** Classes plugins look up by name to choose their way (PacketEvents, ViaVersion, DiscordSRV, EssentialsX). */

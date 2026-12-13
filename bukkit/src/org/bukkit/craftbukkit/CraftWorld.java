@@ -14,4 +14,12 @@ public abstract class CraftWorld implements World {
         NmsMode.require("CraftWorld.getHandle");
         return (net.minecraft.server.level.ServerLevel) NmsMode.level(this);
     }
+
+    /** Mojang's entities of the world: the mirror of each of its entities (NMS mode). */
+    public Iterable<net.minecraft.world.entity.Entity> getNMSEntities() {
+        NmsMode.require("CraftWorld.getNMSEntities");
+        return getEntities().stream()
+                .map(e -> (net.minecraft.world.entity.Entity) NmsMode.handle(e))
+                .toList();
+    }
 }

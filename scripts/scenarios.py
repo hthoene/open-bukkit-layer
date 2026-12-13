@@ -519,7 +519,13 @@ SCENARIOS = [
         "a !click 0", "wait 2", "a !close", "wait 2",
         "run container_after it container_after", "probe container_closed player pt00000",
         "run merchant it merchant", "run placing it placing", "run refresh it refresh",
-    ]},
+        "run helpers it helpers", "run tracking it tracking",
+    ],
+     "deviations": {
+         "console:tracking": {"why": "Spigot's TrackingRange answers the ranges of spigot.yml; Soulshale tracks"
+                                     " every entity at its type's Vanilla range, the range the caller passes in",
+                              "expect": [r"tracking: zombie 128 -> 128"]},
+     }},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
         "probe source blocks world 0 205 -3 2 207 -1", "probe rotated blocks world 8 205 -3 10 207 -1",

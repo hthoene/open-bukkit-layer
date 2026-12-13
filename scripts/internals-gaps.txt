@@ -37,7 +37,6 @@ class org/bukkit/craftbukkit/CraftRegionAccessor | open: CraftBukkit block, worl
 class org/bukkit/craftbukkit/Main | Skript looks it up only when org.bukkit.craftbukkit.CraftServer is missing; the layer has CraftServer
 class org/bukkit/craftbukkit/attribute/CraftAttributeInstance | open: not built yet
 class org/bukkit/craftbukkit/command/CraftBlockCommandSender | runtime: only Citizens' net/citizensnpcs/nms classes use it, and the Citizens adapter replaces that package (compat/citizens, never loaded)
-class org/bukkit/craftbukkit/inventory/CraftMerchantRecipe | open: CraftMeta* and recipe classes
 class org/bukkit/craftbukkit/profile/CraftPlayerProfile | open: not built yet
 class org/bukkit/craftbukkit/util/BlockStateListPopulator | runtime: only FastAsyncWorldEdit's own adapters per Minecraft version use it; the layer gives FastAsyncWorldEdit its adapter (compat/fastasyncworldedit), so those never load
 class org/bukkit/craftbukkit/util/TransformerLevelAccessor | runtime: only FastAsyncWorldEdit's own adapters per Minecraft version use it; the layer gives FastAsyncWorldEdit its adapter (compat/fastasyncworldedit), so those never load

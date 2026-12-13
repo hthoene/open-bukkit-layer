@@ -639,8 +639,12 @@ final class PaperMemberTable {
                         List.of(init("maximumRepairCost", "I", c -> c.bipush(40)))),
                 add(
                         "net/minecraft/world/item/trading/MerchantOffer",
-                        List.of(),
-                        List.of(new Field("ignoreDiscounts", "Z")),
+                        List.of(java(
+                                "net/minecraft/world/item/trading/MerchantOffer",
+                                "asBukkit",
+                                "()Lorg/bukkit/craftbukkit/inventory/CraftMerchantRecipe;",
+                                "bukkitOffer")),
+                        List.of(new Field("ignoreDiscounts", "Z"), new Field("rewardExp", null)),
                         List.of()),
                 // Paper's block capture of a level (the shadow level never captures: its blocks are Soulshale's)
                 add(

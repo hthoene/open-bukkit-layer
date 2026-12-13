@@ -518,6 +518,7 @@ SCENARIOS = [
         "run container it container", "wait 1", "probe container_open player pt00000",
         "a !click 0", "wait 2", "a !close", "wait 2",
         "run container_after it container_after", "probe container_closed player pt00000",
+        "run merchant it merchant",
     ]},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",

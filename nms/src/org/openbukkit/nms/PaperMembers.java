@@ -305,6 +305,44 @@ public final class PaperMembers {
         return org.bukkit.Bukkit.getRecipe(key(holder.id().identifier()));
     }
 
+    /**
+     * Paper's {@code MerchantOffer.asBukkit()}: the offer as a Bukkit {@code CraftMerchantRecipe}
+     * (ProtocolLib's converter of trade lists). A copy of the offer's values: changes to it reach
+     * an offer through its {@code toMinecraft()}.
+     */
+    public static Object bukkitOffer(net.minecraft.world.item.trading.MerchantOffer offer) {
+        try {
+            return OfferRecipe.NEW.invoke(offer);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** The constructor {@code CraftMerchantRecipe(MerchantOffer)} (the layer's class, not visible to this module). */
+    private static final class OfferRecipe {
+        static final java.lang.invoke.MethodHandle NEW;
+
+        static {
+            try {
+                Class<?> type = Class.forName(
+                        "org.bukkit.craftbukkit.inventory.CraftMerchantRecipe",
+                        true,
+                        net.minecraft.world.item.trading.MerchantOffer.class.getClassLoader());
+                NEW = java.lang.invoke.MethodHandles.publicLookup()
+                        .findConstructor(
+                                type,
+                                java.lang.invoke.MethodType.methodType(
+                                        void.class, net.minecraft.world.item.trading.MerchantOffer.class))
+                        .asType(java.lang.invoke.MethodType.methodType(
+                                Object.class, net.minecraft.world.item.trading.MerchantOffer.class));
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+    }
+
     /** Paper's {@code AdvancementHolder.toBukkit()}. */
     public static org.bukkit.advancement.Advancement bukkitAdvancement(
             net.minecraft.advancements.AdvancementHolder holder) {

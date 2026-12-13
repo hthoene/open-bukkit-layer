@@ -240,6 +240,11 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     // ----- Statistics
 
     private int statistic(String criteria) {
+        if (Ctx.asyncTask()) {
+            // Paper reads the statistics from any thread (placeholders of leaderboards in async
+            // tasks): the player's world answers here.
+            return Layer.server.scheduler.onWorldAndWait(worldId(), () -> statistic(criteria));
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(

@@ -53,10 +53,6 @@ final class NmsBridge implements NmsHost {
         return Nms.start(Path.of(dir), packs);
     }
 
-    static org.bukkit.entity.Entity entity(Object entity) {
-        return (org.bukkit.entity.Entity) INSTANCE.bukkitEntity(entity);
-    }
-
     static Object damageSource(org.bukkit.damage.DamageSource source) {
         @SuppressWarnings("unchecked")
         var type =

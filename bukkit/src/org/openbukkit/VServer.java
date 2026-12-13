@@ -107,7 +107,7 @@ public abstract class VServer extends VServerWorlds {
     /** Creates the command map and plugin manager (after {@code Bukkit.setServer}). */
     void init(File pluginsFolder) {
         this.pluginsFolder = pluginsFolder;
-        commandMap = new SimpleCommandMap(this, new HashMap<>());
+        commandMap = new org.bukkit.craftbukkit.command.CraftCommandMap(this, new HashMap<>());
         pluginManager = VPluginManager.create(this, commandMap);
         writeCommandsYml();
         writeBukkitYml();
@@ -477,10 +477,14 @@ public abstract class VServer extends VServerWorlds {
         return helpMap;
     }
 
+    /**
+     * Paper's type: plugins built against CraftBukkit link to this descriptor, older ones to
+     * {@code SimpleCommandMap}'s ({@link VServerExtra#getCommandMap}), the API to {@code CommandMap}'s.
+     */
     @Override
     @Impl.Mirrored
-    public org.bukkit.command.SimpleCommandMap getCommandMap() {
-        return commandMap;
+    public org.bukkit.craftbukkit.command.CraftCommandMap getCommandMap() {
+        return (org.bukkit.craftbukkit.command.CraftCommandMap) commandMap;
     }
 
     @Override
@@ -1318,9 +1322,7 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public org.bukkit.profile.PlayerProfile createPlayerProfile(UUID uniqueId, String name) {
-        if (uniqueId == null && (name == null || name.isBlank())) {
-            throw new IllegalArgumentException("UUID or name must not be null/blank");
-        }
+        checkProfileName(name);
         return VProfile.create(uniqueId, name);
     }
 
@@ -1346,17 +1348,20 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public com.destroystokyo.paper.profile.PlayerProfile createProfile(UUID uniqueId, String name) {
-        if (uniqueId == null && (name == null || name.isBlank())) {
-            throw new IllegalArgumentException("UUID or name must not be null/blank");
-        }
-        if (name != null && name.length() > 16) {
-            throw new IllegalArgumentException("The name of the profile is longer than 16 characters");
-        }
-        Player online = uniqueId != null ? getPlayer(uniqueId) : null;
+        // Neither is required, as on Paper: a profile without both carries only textures (skulls).
+        checkProfileName(name);
+        Player online = uniqueId != null ? getPlayer(uniqueId) : name != null ? getPlayerExact(name) : null;
         if (online != null && (name == null || name.equals(online.getName()))) {
-            return VProfile.create(uniqueId, online.getName());
+            return VProfile.create(online.getUniqueId(), online.getName());
         }
         return VProfile.create(uniqueId, name);
+    }
+
+    /** A profile's name, if any, has at most 16 characters. */
+    private static void checkProfileName(String name) {
+        if (name != null && name.length() > 16) {
+            throw new IllegalArgumentException("Name cannot be longer than 16 characters");
+        }
     }
 
     @Override

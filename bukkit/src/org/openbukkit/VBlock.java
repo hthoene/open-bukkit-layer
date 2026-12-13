@@ -18,7 +18,7 @@ import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
 /** A block position of a world as a Bukkit {@link Block}; reads and writes go to the host. */
-public abstract class VBlock implements Block {
+public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
     private static final MethodHandle NEW =
             Impl.constructor(VBlock.class, VWorld.class, int.class, int.class, int.class);
 

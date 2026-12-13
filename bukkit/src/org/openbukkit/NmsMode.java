@@ -652,11 +652,6 @@ public final class NmsMode {
         return NmsBridge.handle((VEntity) entity);
     }
 
-    /** The layer's entity of one of Mojang's (a mirror or a shadow level's own); null when there is none. */
-    public static org.bukkit.entity.Entity bukkitEntity(Object entity) {
-        return NmsBridge.entity(entity);
-    }
-
     /** Mojang's damage source of a Bukkit one ({@code CraftDamageSource.getHandle()}). */
     public static Object damageSource(org.bukkit.damage.DamageSource source) {
         return NmsBridge.damageSource(source);

@@ -7,7 +7,10 @@ import org.bukkit.event.inventory.InventoryOpenEvent;
 
 /**
  * The CraftBukkit event calls that plugins in NMS mode use around Mojang's code (OpenInv opens
- * its menus through {@link #callInventoryOpenEvent}). Only in NMS mode: it names Mojang's types.
+ * its menus through {@link #callInventoryOpenEvent}; plugins that place blocks, aim mobs or move
+ * entities themselves ask their listeners first: Axiom, LagFixer, TARDIS). Only in NMS mode: it
+ * names Mojang's types. Each call fires the Bukkit event and returns it; acting on its outcome is
+ * the caller's.
  */
 public final class CraftEventFactory {
     private CraftEventFactory() {}
@@ -52,26 +55,128 @@ public final class CraftEventFactory {
         return event.isCancelled() ? null : menu;
     }
 
-    /** Bukkit's target event of a mob goal choosing (or dropping) a target: the event, read after the call. */
-    public static org.bukkit.event.entity.EntityTargetLivingEntityEvent callEntityTargetLivingEvent(
-            net.minecraft.world.entity.Entity entity,
-            net.minecraft.world.entity.LivingEntity target,
-            org.bukkit.event.entity.EntityTargetEvent.TargetReason reason) {
-        org.bukkit.entity.Entity bukkit = org.openbukkit.NmsMode.bukkitEntity(entity);
-        org.bukkit.entity.LivingEntity to =
-                target == null ? null : (org.bukkit.entity.LivingEntity) org.openbukkit.NmsMode.bukkitEntity(target);
-        var event = new org.bukkit.event.entity.EntityTargetLivingEntityEvent(bukkit, to, reason);
+    /** Bukkit's entity of a Mojang entity (its mirror's), null for one only a plugin's level has. */
+    private static org.bukkit.entity.Entity bukkit(net.minecraft.world.entity.Entity entity) {
+        return entity == null ? null : org.bukkit.Bukkit.getEntity(entity.getUUID());
+    }
+
+    private static org.bukkit.World world(net.minecraft.world.level.Level level) {
+        org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(
+                level.dimension().identifier().toString());
+        org.bukkit.World world = key == null ? null : org.bukkit.Bukkit.getWorld(key);
+        if (world == null) {
+            throw new IllegalArgumentException("no Bukkit world for " + key);
+        }
+        return world;
+    }
+
+    private static org.bukkit.inventory.EquipmentSlot slot(net.minecraft.world.InteractionHand hand) {
+        return hand == net.minecraft.world.InteractionHand.OFF_HAND
+                ? org.bukkit.inventory.EquipmentSlot.OFF_HAND
+                : org.bukkit.inventory.EquipmentSlot.HAND;
+    }
+
+    /**
+     * Whether a player may build at a column, as the server's spawn protection decides: anywhere
+     * outside the main world's protected square around its spawn, while nobody is an operator, or
+     * as an operator.
+     */
+    private static boolean canBuild(org.bukkit.World world, org.bukkit.entity.Player player, int x, int z) {
+        int radius = org.bukkit.Bukkit.getSpawnRadius();
+        if (radius <= 0
+                || !world.equals(org.bukkit.Bukkit.getWorlds().getFirst())
+                || org.bukkit.Bukkit.getOperators().isEmpty()
+                || player.isOp()) {
+            return true;
+        }
+        org.bukkit.Location spawn = world.getSpawnLocation();
+        return Math.max(Math.abs(x - spawn.getBlockX()), Math.abs(z - spawn.getBlockZ())) > radius;
+    }
+
+    private static org.bukkit.entity.Player player(net.minecraft.world.entity.player.Player who) {
+        if (bukkit(who) instanceof org.bukkit.entity.Player p) {
+            return p;
+        }
+        throw new IllegalArgumentException("no Bukkit player for " + who.getUUID());
+    }
+
+    /**
+     * Bukkit's place event of a block {@code who} placed with the item in {@code hand}:
+     * {@code replaced} is the block's state before (its location is the placed block), {@code
+     * clicked} the block placed against.
+     */
+    public static org.bukkit.event.block.BlockPlaceEvent callBlockPlaceEvent(
+            net.minecraft.server.level.ServerLevel level,
+            net.minecraft.world.entity.player.Player who,
+            net.minecraft.world.InteractionHand hand,
+            org.bukkit.block.BlockState replaced,
+            net.minecraft.core.BlockPos clicked) {
+        org.bukkit.World world = world(level);
+        org.bukkit.entity.Player player = player(who);
+        org.bukkit.inventory.EquipmentSlot slot = slot(hand);
+        org.bukkit.block.Block placed = replaced.getBlock();
+        var event = new org.bukkit.event.block.BlockPlaceEvent(
+                placed,
+                replaced,
+                world.getBlockAt(clicked.getX(), clicked.getY(), clicked.getZ()),
+                player.getInventory().getItem(slot),
+                player,
+                canBuild(world, player, placed.getX(), placed.getZ()),
+                slot);
         org.bukkit.Bukkit.getPluginManager().callEvent(event);
         return event;
     }
 
-    /** Bukkit's teleport event of an entity moving to {@code x y z} (its rotation kept): the event, read after the call. */
+    /** As {@link #callBlockPlaceEvent} for a placement of several blocks ({@code replaced}: their states before). */
+    public static org.bukkit.event.block.BlockMultiPlaceEvent callBlockMultiPlaceEvent(
+            net.minecraft.server.level.ServerLevel level,
+            net.minecraft.world.entity.player.Player who,
+            net.minecraft.world.InteractionHand hand,
+            java.util.List<org.bukkit.block.BlockState> replaced,
+            net.minecraft.core.BlockPos clicked) {
+        org.bukkit.World world = world(level);
+        org.bukkit.entity.Player player = player(who);
+        org.bukkit.inventory.EquipmentSlot slot = slot(hand);
+        boolean canBuild = true;
+        for (org.bukkit.block.BlockState state : replaced) {
+            canBuild &= canBuild(world, player, state.getX(), state.getZ());
+        }
+        var event = new org.bukkit.event.block.BlockMultiPlaceEvent(
+                replaced,
+                world.getBlockAt(clicked.getX(), clicked.getY(), clicked.getZ()),
+                player.getInventory().getItem(slot),
+                player,
+                canBuild,
+                slot);
+        org.bukkit.Bukkit.getPluginManager().callEvent(event);
+        return event;
+    }
+
+    /** Bukkit's target event of {@code entity} choosing {@code target} (null: losing its target). */
+    public static org.bukkit.event.entity.EntityTargetLivingEntityEvent callEntityTargetLivingEvent(
+            net.minecraft.world.entity.Entity entity,
+            net.minecraft.world.entity.LivingEntity target,
+            org.bukkit.event.entity.EntityTargetEvent.TargetReason reason) {
+        org.bukkit.entity.Entity self = bukkit(entity);
+        if (self == null) {
+            throw new IllegalArgumentException("no Bukkit entity for " + entity.getUUID());
+        }
+        var event = new org.bukkit.event.entity.EntityTargetLivingEntityEvent(
+                self, bukkit(target) instanceof org.bukkit.entity.LivingEntity l ? l : null, reason);
+        org.bukkit.Bukkit.getPluginManager().callEvent(event);
+        return event;
+    }
+
+    /** Bukkit's teleport event of {@code entity} moving to x, y, z of its world (keeping where it looks). */
     public static org.bukkit.event.entity.EntityTeleportEvent callEntityTeleportEvent(
             net.minecraft.world.entity.Entity entity, double x, double y, double z) {
-        org.bukkit.entity.Entity bukkit = org.openbukkit.NmsMode.bukkitEntity(entity);
-        org.bukkit.Location to =
-                new org.bukkit.Location(bukkit.getWorld(), x, y, z, entity.getYRot(), entity.getXRot());
-        var event = new org.bukkit.event.entity.EntityTeleportEvent(bukkit, bukkit.getLocation(), to);
+        org.bukkit.entity.Entity self = bukkit(entity);
+        if (self == null) {
+            throw new IllegalArgumentException("no Bukkit entity for " + entity.getUUID());
+        }
+        org.bukkit.Location from = self.getLocation();
+        org.bukkit.Location to = new org.bukkit.Location(from.getWorld(), x, y, z, from.getYaw(), from.getPitch());
+        var event = new org.bukkit.event.entity.EntityTeleportEvent(self, from, to);
         org.bukkit.Bukkit.getPluginManager().callEvent(event);
         return event;
     }

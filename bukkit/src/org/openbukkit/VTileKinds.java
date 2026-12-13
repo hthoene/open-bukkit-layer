@@ -129,6 +129,47 @@ final class VTileKinds {
     private static final Map<String, java.lang.invoke.MethodHandle> CONSTRUCTORS =
             new java.util.concurrent.ConcurrentHashMap<>();
 
+    /**
+     * CraftBukkit's class name of the block states of a block entity type, which plugins cast to
+     * ({@code CraftChest}, {@code CraftCreatureSpawner}): {@code Craft} and the type's name in camel
+     * case, except where CraftBukkit names it otherwise.
+     */
+    static String craftName(String id) {
+        String path = id.substring(id.indexOf(':') + 1);
+        String simple = switch (path) {
+            case "trapped_chest" -> "Chest";
+            case "mob_spawner" -> "CreatureSpawner";
+            case "furnace" -> "FurnaceFurnace";
+            case "piston" -> "MovingPiston";
+            default -> {
+                StringBuilder b = new StringBuilder();
+                for (String part : path.split("_")) {
+                    b.append(Character.toUpperCase(part.charAt(0))).append(part, 1, part.length());
+                }
+                yield b.toString();
+            }
+        };
+        return "org.bukkit.craftbukkit.block.Craft" + simple;
+    }
+
+    /** NMS mode: the class of a kind's states under its CraftBukkit name. */
+    private static Class<?> named(String id, Kind kind) {
+        return Impl.named(kind.base(), craftName(id), org.bukkit.craftbukkit.block.CraftBlockState.class, kind.api());
+    }
+
+    /**
+     * NMS mode: the state class of a CraftBukkit name ({@code CraftChest}), made when a plugin asks
+     * for it ({@code instanceof}, a lookup by name) before any such state exists; null for other names.
+     */
+    static Class<?> craftClass(String name) {
+        for (Map.Entry<String, Kind> e : KINDS.entrySet()) {
+            if (craftName(e.getKey()).equals(name)) {
+                return named(e.getKey(), e.getValue());
+            }
+        }
+        return null;
+    }
+
     /** The state of a block with a block entity: the kind of its block entity type, with its data as the snapshot. */
     static VTileState create(VWorld world, int x, int y, int z, int state) {
         return of(world, x, y, z, state, NativeAccess.blockEntityData(world, x, y, z));
@@ -138,9 +179,11 @@ final class VTileKinds {
     static VTileState of(VWorld world, int x, int y, int z, int state, Map<String, Object> nbt) {
         String id = nbt.get("id") instanceof String s ? s : "";
         java.lang.invoke.MethodHandle make = CONSTRUCTORS.computeIfAbsent(id, k -> {
-            Kind kind = KINDS.getOrDefault(k, new Kind(VTileState.class));
+            Kind kind = KINDS.get(k);
             try {
-                Class<?> c = Impl.of(kind.base(), kind.api());
+                Class<?> c = kind == null
+                        ? Impl.of(VTileState.class)
+                        : NmsMode.attached() ? named(k, kind) : Impl.of(kind.base(), kind.api());
                 return java.lang.invoke.MethodHandles.privateLookupIn(c, java.lang.invoke.MethodHandles.lookup())
                         .findConstructor(
                                 c,

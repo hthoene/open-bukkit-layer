@@ -56,6 +56,12 @@
     "version": "2.22.0",
     "sha256": "e5b0211f98af1eaba712d9294997639a39209db1fc842394a0923820073ec65a"
   },
+  "ExcellentCrates": {
+    "source": "modrinth:TdefKtjL",
+    "url": "https://cdn.modrinth.com/data/TdefKtjL/versions/iZVIXY6R/ExcellentCrates-6.6.1.jar",
+    "version": "6.6.1",
+    "sha256": "7ce3377f9f214c629fb4bf15fb2d5a617a4c4fa6d4988c209324a9867e2965fb"
+  },
   "floodgate": {
     "source": "url",
     "url": "https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/141/downloads/spigot",
@@ -79,6 +85,12 @@
     "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-Core/versions/5.8.2/PAPER/multiverse-core-5.8.2.jar",
     "version": "5.8.2",
     "sha256": "792252b6bbcf17c94ab8385e595281c830d7a40c946aea1832d8a010702bb630"
+  },
+  "nightcore": {
+    "source": "modrinth:Y4NRwMW5",
+    "url": "https://cdn.modrinth.com/data/Y4NRwMW5/versions/AIeSQerQ/nightcore-2.16.6.jar",
+    "version": "2.16.6",
+    "sha256": "9c82a7d2e76277c0cf490e7c85b2ce827d953ec0a7977337c25690c56b472c5a"
   },
   "PlaceholderAPI": {
     "source": "hangar:PlaceholderAPI",

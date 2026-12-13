@@ -5,7 +5,6 @@
 # Ordered by the number of scanned plugins that use the line, most first (build/internals/report.md has the counts).
 class org/bukkit/craftbukkit/boss/CraftBossBar | adventure-platform-bukkit (shaded by the plugins looking it up by name) reads Mojang's boss event behind a Bukkit boss bar through it to set a component title, and without it sets the title through Bukkit's BossBar as legacy text; Citizens' use is in its nms bridge, which the Citizens adapter replaces
 class io/papermc/paper/configuration/GlobalConfiguration | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
-class io/papermc/paper/dialog/PaperDialogResponseView | open: not built yet
 class org/bukkit/craftbukkit/advancement/CraftAdvancement | DiscordSRV looks it up by name in its setup and never calls it; ProtocolLib's converter needs a constructor from Mojang's Advancement that Paper 26.4 does not have either
 class org/bukkit/craftbukkit/enchantments/CraftEnchantment | open: not built yet
 class org/bukkit/craftbukkit/inventory/CraftMetaBook | open: not built yet
@@ -190,11 +189,6 @@ class io/papermc/paper/datacomponent/PaperDataComponentType | open: not built ye
 class io/papermc/paper/datacomponent/PaperDataComponentType$ValuedImpl | open: not built yet
 class io/papermc/paper/event/player/PaperPlayerCustomClickEvent | open: not built yet
 class io/papermc/paper/profile/MutablePropertyMap | open: not built yet
-class io/papermc/paper/registry/data/dialog/body/PlainMessageBodyImpl | open: not built yet
-class io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl | open: not built yet
-class io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl$BuilderImpl | open: not built yet
-class io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl | open: not built yet
-class io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl$BuilderImpl | open: not built yet
 class io/papermc/paper/registry/data/util/Conversions | open: not built yet
 class io/papermc/paper/registry/entry/RegistryTypeMapper | open: not built yet
 class io/papermc/paper/registry/legacy/DelayedRegistry | open: not built yet
@@ -210,7 +204,7 @@ class org/bukkit/craftbukkit/attribute/CraftAttributeMap | open: not built yet
 class org/bukkit/craftbukkit/block/CraftCreatureSpawner | open: not built yet
 class org/bukkit/craftbukkit/block/CraftSign | open: not built yet
 class org/bukkit/craftbukkit/block/banner/CraftPatternType | open: not built yet
-class org/bukkit/craftbukkit/block/impl/CraftBeehive | open: not built yet
+class org/bukkit/craftbukkit/block/impl/CraftBeehive | runtime: the plugin class loader generates CraftBukkit's block data classes block.impl.Craft<Name> on first lookup (VBlockData.craftClass), which the scan does not see; Jobs Reborn finds it
 class org/bukkit/craftbukkit/entity/CraftWolf$CraftSoundVariant | open: not built yet
 class org/bukkit/craftbukkit/generator/CraftLimitedRegion | open: not built yet
 class org/bukkit/craftbukkit/inventory/CraftEntityEquipment | open: not built yet
@@ -236,11 +230,6 @@ method io/papermc/paper/datacomponent/PaperDataComponentType$ValuedImpl getHolde
 method io/papermc/paper/event/player/PaperPlayerCustomClickEvent getCommonConnection()Lio/papermc/paper/connection/PlayerCommonConnection; | open: not built yet
 method io/papermc/paper/event/player/PaperPlayerCustomClickEvent getIdentifier()Lnet/kyori/adventure/key/Key; | open: not built yet
 method io/papermc/paper/event/player/PaperPlayerCustomClickEvent getTag()Lnet/kyori/adventure/nbt/api/BinaryTagHolder; | open: not built yet
-method io/papermc/paper/registry/data/dialog/body/PlainMessageBodyImpl <init>(Lnet/kyori/adventure/text/Component;)V | open: not built yet
-method io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl$BuilderImpl <init>(Ljava/lang/String;Lnet/kyori/adventure/text/Component;)V | open: not built yet
-method io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl$BuilderImpl width(I)Lio/papermc/paper/registry/data/dialog/input/TextDialogInput$Builder; | open: not built yet
-method io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl$BuilderImpl <init>(Ljava/util/List;)V | open: not built yet
-method io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl$BuilderImpl columns(I)Lio/papermc/paper/registry/data/dialog/type/MultiActionType$Builder; | open: not built yet
 method io/papermc/paper/registry/entry/RegistryTypeMapper <init>(Ljava/util/function/BiFunction;)V | open: not built yet
 method io/papermc/paper/registry/legacy/DelayedRegistry delegate()Lorg/bukkit/Registry; | open: not built yet
 method io/papermc/paper/tag/TagEventConfig apiRegistryKey()Lio/papermc/paper/registry/RegistryKey; | open: not built yet

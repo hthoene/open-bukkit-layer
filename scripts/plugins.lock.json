@@ -178,6 +178,12 @@
     "version": "7.0.21",
     "sha256": "070223c535629f3f5d15f002388c1e3ae615a5f4ba051e7ccfb5d716540547a9"
   },
+  "SimplePets": {
+    "source": "hangar:SimplePets",
+    "url": "https://hangarcdn.papermc.io/plugins/BSDevelopment/SimplePets/versions/R5-B321/PAPER/SimplePets.jar",
+    "sha256": "726b898e4f4f417e67e9117996b259a0e3b5d0e8e51be315ba94e30fec0ca18f",
+    "version": "R5-B321"
+  },
   "VillagersRemember": {
     "source": "hangar:VillagersRemember",
     "url": "https://hangarcdn.papermc.io/plugins/SasnycoN/VillagersRemember/versions/0.14.1-beta/PAPER/villagers-remember-paper-26.4-0.14.1-beta.jar",

@@ -2,8 +2,10 @@
 package org.openbukkit;
 
 import com.google.gson.JsonElement;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.dialog.DialogResponseView;
+import io.papermc.paper.dialog.PaperDialogResponseView;
 import io.papermc.paper.registry.RegistryBuilderFactory;
 import io.papermc.paper.registry.TypedKey;
 import io.papermc.paper.registry.data.InlinedRegistryBuilderProvider;
@@ -15,16 +17,19 @@ import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.action.DialogActionCallback;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.body.ItemDialogBody;
+import io.papermc.paper.registry.data.dialog.body.PlainMessageBodyImpl;
 import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
 import io.papermc.paper.registry.data.dialog.input.BooleanDialogInput;
 import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import io.papermc.paper.registry.data.dialog.input.NumberRangeDialogInput;
 import io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput;
 import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
+import io.papermc.paper.registry.data.dialog.input.TextDialogInputImpl;
 import io.papermc.paper.registry.data.dialog.type.ConfirmationType;
 import io.papermc.paper.registry.data.dialog.type.DialogListType;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import io.papermc.paper.registry.data.dialog.type.MultiActionType;
+import io.papermc.paper.registry.data.dialog.type.MultiActionTypeImpl;
 import io.papermc.paper.registry.data.dialog.type.NoticeType;
 import io.papermc.paper.registry.data.dialog.type.ServerLinksType;
 import io.papermc.paper.registry.set.RegistryKeySet;
@@ -47,6 +52,8 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
 import org.bukkit.MusicInstrument;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
@@ -171,12 +178,12 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
 
     @Override
     public PlainMessageDialogBody plainMessageDialogBody(Component contents) {
-        return new Message(contents, 200);
+        return new PlainMessageBodyImpl(contents);
     }
 
     @Override
     public PlainMessageDialogBody plainMessageDialogBody(Component contents, int width) {
-        return new Message(contents, width);
+        return new PlainMessageBodyImpl(contents, width);
     }
 
     @Override
@@ -202,7 +209,7 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
 
     @Override
     public TextDialogInput.Builder textBuilder(String key, Component label) {
-        return new TextBuilder(key, label);
+        return new TextDialogInputImpl.BuilderImpl(key, label);
     }
 
     @Override
@@ -222,7 +229,7 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
 
     @Override
     public MultiActionType.Builder multiAction(List<ActionButton> actions) {
-        return new MultiBuilder(List.copyOf(actions));
+        return new MultiActionTypeImpl.BuilderImpl(actions);
     }
 
     @Override
@@ -268,8 +275,6 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
 
     record Custom(Key id, BinaryTagHolder additions) implements DialogAction.CustomClickAction {}
 
-    record Message(Component contents, int width) implements PlainMessageDialogBody {}
-
     record ItemBody(
             ItemStack item,
             PlainMessageDialogBody description,
@@ -303,24 +308,12 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
 
     record OptionEntry(String id, Component display, boolean initial) implements SingleOptionDialogInput.OptionEntry {}
 
-    record Text(
-            String key,
-            int width,
-            Component label,
-            boolean labelVisible,
-            String initial,
-            int maxLength,
-            TextDialogInput.MultilineOptions multiline)
-            implements TextDialogInput {}
-
     record Multiline(Integer maxLines, Integer height) implements TextDialogInput.MultilineOptions {}
 
     record Confirmation(ActionButton yesButton, ActionButton noButton) implements ConfirmationType {}
 
     record DialogList(RegistrySet<Dialog> dialogs, ActionButton exitAction, int columns, int buttonWidth)
             implements DialogListType {}
-
-    record Multi(List<ActionButton> actions, ActionButton exitAction, int columns) implements MultiActionType {}
 
     record Notice(ActionButton action) implements NoticeType {
         @Override
@@ -633,56 +626,6 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
         }
     }
 
-    static final class TextBuilder implements TextDialogInput.Builder {
-        private final String key;
-        private final Component label;
-        private int width = 200;
-        private boolean labelVisible = true;
-        private String initial = "";
-        private int maxLength = 32;
-        private TextDialogInput.MultilineOptions multiline;
-
-        TextBuilder(String key, Component label) {
-            this.key = key;
-            this.label = label;
-        }
-
-        @Override
-        public TextBuilder width(int width) {
-            this.width = width;
-            return this;
-        }
-
-        @Override
-        public TextBuilder labelVisible(boolean visible) {
-            labelVisible = visible;
-            return this;
-        }
-
-        @Override
-        public TextBuilder initial(String initial) {
-            this.initial = initial;
-            return this;
-        }
-
-        @Override
-        public TextBuilder maxLength(int maxLength) {
-            this.maxLength = maxLength;
-            return this;
-        }
-
-        @Override
-        public TextBuilder multiline(TextDialogInput.MultilineOptions options) {
-            multiline = options;
-            return this;
-        }
-
-        @Override
-        public TextDialogInput build() {
-            return new Text(key, width, label, labelVisible, initial, maxLength, multiline);
-        }
-    }
-
     static final class ListBuilder implements DialogListType.Builder {
         private final RegistrySet<Dialog> dialogs;
         private ActionButton exit;
@@ -714,33 +657,6 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
         @Override
         public DialogListType build() {
             return new DialogList(dialogs, exit, columns, buttonWidth);
-        }
-    }
-
-    static final class MultiBuilder implements MultiActionType.Builder {
-        private final List<ActionButton> actions;
-        private ActionButton exit;
-        private int columns = 2;
-
-        MultiBuilder(List<ActionButton> actions) {
-            this.actions = actions;
-        }
-
-        @Override
-        public MultiBuilder exitAction(ActionButton exit) {
-            this.exit = exit;
-            return this;
-        }
-
-        @Override
-        public MultiBuilder columns(int columns) {
-            this.columns = columns;
-            return this;
-        }
-
-        @Override
-        public MultiActionType build() {
-            return new Multi(actions, exit, columns);
         }
     }
 
@@ -1022,7 +938,34 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
 
     // ----- Clicks
 
-    /** The inputs a player sent with a custom click (the action's payload, SNBT). */
+    /**
+     * The inputs a player sent with a custom click (the action's payload, SNBT), or null when
+     * the payload is empty or (in NMS mode) no compound, as Paper's event answers. Only NMS mode
+     * has Mojang's classes, so only there the view is Paper's class with its compound tag.
+     */
+    static DialogResponseView response(String snbt) {
+        if (snbt == null || snbt.isEmpty()) {
+            return null;
+        }
+        return NmsMode.running() ? NmsResponse.of(snbt) : new Response(snbt);
+    }
+
+    /** The response as Paper's class; loaded in NMS mode only (it links Mojang's classes). */
+    private static final class NmsResponse {
+        static DialogResponseView of(String snbt) {
+            try {
+                return PaperDialogResponseView.createUnvalidatedResponse(TagParser.parseCompoundFully(snbt));
+            } catch (CommandSyntaxException e) {
+                return null;
+            }
+        }
+
+        static DialogResponseView empty() {
+            return PaperDialogResponseView.createUnvalidatedResponse(new CompoundTag());
+        }
+    }
+
+    /** The inputs a player sent with a custom click (the action's payload, SNBT), without NMS mode. */
     record Response(String snbt) implements DialogResponseView {
         private Map<String, Object> values() {
             if (snbt == null || snbt.isEmpty()) {
@@ -1086,7 +1029,8 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
                 return true;
             }
         }
-        c.run.accept(new Response(payload), player);
+        DialogResponseView response = response(payload);
+        c.run.accept(response != null ? response : NmsMode.running() ? NmsResponse.empty() : new Response(""), player);
         return true;
     }
 }

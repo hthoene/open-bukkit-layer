@@ -5,7 +5,7 @@
 class org/bukkit/craftbukkit/boss/CraftBossBar | open: not built yet
 class org/bukkit/craftbukkit/block/CraftBlock | open: CraftBukkit block, world, server and util internals
 class io/papermc/paper/configuration/GlobalConfiguration | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
-class org/bukkit/craftbukkit/inventory/CraftContainer | open: CraftContainer (menu type of an inventory) needs a plugin run that changes a menu title
+method org/bukkit/craftbukkit/inventory/CraftContainer <init>(Lorg/bukkit/inventory/Inventory;Lnet/minecraft/world/entity/player/Player;I)V | open: CraftContainer as a Mojang menu of a Bukkit inventory (Bookshelf, TPort open their menus with it)
 class io/papermc/paper/network/ConnectionEvent | open: Paper's network internals (connection events)
 class org/bukkit/craftbukkit/CraftParticle | open: not built yet
 method org/bukkit/craftbukkit/entity/CraftPlayer <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/server/level/ServerPlayer;)V | runtime: plugin subclasses get DetachedPlayer$Open / DetachedHuman$Open with this constructor (Detached.rewrite)
@@ -241,8 +241,3 @@ method org/bukkit/craftbukkit/entity/CraftZoglin <init>(Lorg/bukkit/craftbukkit/
 method org/bukkit/craftbukkit/entity/CraftZombie <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/zombie/Zombie;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
 method org/bukkit/craftbukkit/entity/CraftZombieHorse <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/equine/ZombieHorse;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
 method org/bukkit/craftbukkit/entity/CraftZombieNautilus <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/nautilus/ZombieNautilus;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
-method org/bukkit/craftbukkit/event/CraftEventFactory callBlockMultiPlaceEvent(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Ljava/util/List;Lnet/minecraft/core/BlockPos;)Lorg/bukkit/event/block/BlockMultiPlaceEvent; | open: not built yet
-method org/bukkit/craftbukkit/event/CraftEventFactory callBlockPlaceEvent(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lorg/bukkit/block/BlockState;Lnet/minecraft/core/BlockPos;)Lorg/bukkit/event/block/BlockPlaceEvent; | open: not built yet
-method org/bukkit/craftbukkit/event/CraftEventFactory callEntityTargetLivingEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/LivingEntity;Lorg/bukkit/event/entity/EntityTargetEvent$TargetReason;)Lorg/bukkit/event/entity/EntityTargetLivingEntityEvent; | open: not built yet
-method org/bukkit/craftbukkit/event/CraftEventFactory callEntityTeleportEvent(Lnet/minecraft/world/entity/Entity;DDD)Lorg/bukkit/event/entity/EntityTeleportEvent; | open: not built yet
-method org/bukkit/craftbukkit/util/CraftNamespacedKey toResourceKey(Lnet/minecraft/resources/ResourceKey;Lorg/bukkit/NamespacedKey;)Lnet/minecraft/resources/ResourceKey; | open: CraftBukkit block, world, server and util internals

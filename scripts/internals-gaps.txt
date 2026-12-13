@@ -13,7 +13,6 @@ class org/bukkit/craftbukkit/inventory/CraftMetaBook | open: not built yet
 class io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler | open: not built yet
 class io/papermc/paper/plugin/provider/PluginProvider | open: not built yet
 class io/papermc/paper/adventure/AdventureComponent | open: not built yet
-class io/papermc/paper/dialog/PaperDialogResponseView | open: not built yet
 class org/bukkit/craftbukkit/enchantments/CraftEnchantment | open: not built yet
 class io/papermc/paper/configuration/GlobalConfiguration$Proxies | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
 class org/bukkit/craftbukkit/CraftLootTable | open: not built yet
@@ -35,18 +34,15 @@ class io/papermc/paper/PaperBootstrap | DecentHolograms' platform probe: it tell
 class io/papermc/paper/configuration/PaperConfigurations | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
 method org/bukkit/craftbukkit/entity/CraftArmorStand <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/ArmorStand;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 class org/bukkit/craftbukkit/block/CraftSkull | open: not built yet
-class org/bukkit/craftbukkit/inventory/CraftInventoryCustom$MinecraftInventory | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftInventoryCustom$MinecraftInventory | Duels, MarriageMaster and Minepacks only look it up by name (CraftBukkit's Mojang container behind Bukkit.createInventory); the layer's created inventories are the server's own, with no Mojang container behind them
 method org/bukkit/craftbukkit/entity/CraftEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Entity;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
 class org/bukkit/craftbukkit/inventory/CraftRecipe | open: not built yet
 class org/bukkit/craftbukkit/legacy/CraftLegacy | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftItemStack asTemplate(Lorg/bukkit/inventory/ItemStack;)Lnet/minecraft/world/item/ItemStackTemplate; | open: not built yet
 method org/bukkit/craftbukkit/util/CraftChatMessage fromStringOrNull(Ljava/lang/String;Z)Lnet/minecraft/network/chat/Component; | open: not built yet
 class org/bukkit/craftbukkit/generator/CraftLimitedRegion | open: not built yet
-class org/bukkit/craftbukkit/inventory/view/CraftEnchantmentView | open: not built yet
 method org/bukkit/craftbukkit/generator/CraftLimitedRegion getHandle()Lnet/minecraft/world/level/WorldGenLevel; | open: not built yet
 method org/bukkit/craftbukkit/util/RandomSourceWrapper <init>(Ljava/util/Random;)V | open: not built yet
-method org/bukkit/craftbukkit/inventory/CraftInventoryAnvil <init>(Lorg/bukkit/Location;Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;)V | runtime: only Citizens' net/citizensnpcs/nms classes use it, and the Citizens adapter replaces that package (compat/citizens, never loaded)
-method org/bukkit/craftbukkit/inventory/view/CraftAnvilView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/AnvilInventory;Lnet/minecraft/world/inventory/AnvilMenu;)V | runtime: only Citizens' net/citizensnpcs/nms classes use it, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/CraftChunk <init>(Lnet/minecraft/world/level/chunk/LevelChunk;)V | FartherViewDistance builds it only in its API method BranchChunk.getChunk(), which no code of the plugin calls
 method org/bukkit/craftbukkit/entity/CraftArrow <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/arrow/Arrow;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/entity/CraftDragonFireball <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/DragonFireball;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
@@ -262,14 +258,12 @@ method org/bukkit/craftbukkit/entity/CraftPlayer channels()Ljava/util/Set; | ope
 method org/bukkit/craftbukkit/entity/CraftPlayer getScaledHealth()F | open: not built yet
 method org/bukkit/craftbukkit/entity/CraftWolf$CraftSoundVariant minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/entity/Wolf$SoundVariant; | open: not built yet
 method org/bukkit/craftbukkit/event/CraftEventFactory callEntityChangeBlockEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Z | open: not built yet
-method org/bukkit/craftbukkit/event/CraftEventFactory callPrepareResultEvent(Lnet/minecraft/world/inventory/AbstractContainerMenu;I)V | open: not built yet
 method org/bukkit/craftbukkit/event/CraftEventFactory handleBlockDropItemEvent(Lorg/bukkit/block/Block;Lorg/bukkit/block/BlockState;Lnet/minecraft/server/level/ServerPlayer;Ljava/util/List;)V | open: not built yet
 method org/bukkit/craftbukkit/generator/CraftLimitedRegion createEntity(Lorg/bukkit/Location;Ljava/lang/Class;Z)Lnet/minecraft/world/entity/Entity; | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftEntityEquipment <init>(Lorg/bukkit/craftbukkit/entity/CraftLivingEntity;)V | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftItemStack clone()Lorg/bukkit/craftbukkit/inventory/CraftItemStack; | open: not built yet
 method org/bukkit/craftbukkit/inventory/trim/CraftTrimMaterial bukkitToMinecraftHolder(Lorg/bukkit/inventory/meta/trim/TrimMaterial;)Lnet/minecraft/core/Holder; | open: not built yet
 method org/bukkit/craftbukkit/inventory/trim/CraftTrimMaterial getHandle()Ljava/lang/Object; | open: not built yet
-method org/bukkit/craftbukkit/inventory/view/CraftEnchantmentView getHandle()Lnet/minecraft/world/inventory/AbstractContainerMenu; | open: not built yet
 method org/bukkit/craftbukkit/potion/CraftPotionUtil fromBukkit(Lorg/bukkit/potion/PotionEffect;)Lnet/minecraft/world/effect/MobEffectInstance; | open: not built yet
 method org/bukkit/craftbukkit/potion/CraftPotionUtil toBukkit(Lnet/minecraft/world/effect/MobEffectInstance;)Lorg/bukkit/potion/PotionEffect; | open: not built yet
 method org/bukkit/craftbukkit/util/UnsafeList <init>()V | open: not built yet
@@ -292,7 +286,6 @@ method org/bukkit/craftbukkit/entity/CraftMinecartCommand <init>(Lorg/bukkit/cra
 method org/bukkit/craftbukkit/entity/CraftMinecartFurnace <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/vehicle/minecart/MinecartFurnace;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/entity/CraftMinecartRideable <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/vehicle/minecart/Minecart;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/entity/CraftVillagerZombie <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/zombie/ZombieVillager;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
-method org/bukkit/craftbukkit/event/CraftEventFactory callInventoryOpenEventWithTitle(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/inventory/AbstractContainerMenu;)Lcom/mojang/datafixers/util/Pair; | open: not built yet
 
 # Band: rank 501+: used only by lower ranked plugins (to see what they use)
 class io/papermc/paper/registry/entry/RegistryTypeMapper | open: not built yet
@@ -310,26 +303,8 @@ method org/bukkit/craftbukkit/inventory/CraftShapelessRecipe fromBukkitRecipe(Lo
 method org/bukkit/craftbukkit/inventory/CraftShapelessRecipe getChoiceList()Ljava/util/List; | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe fromBukkitRecipe(Lorg/bukkit/inventory/StonecuttingRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe; | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe getResult()Lorg/bukkit/inventory/ItemStack; | open: not built yet
-class org/bukkit/craftbukkit/inventory/CraftInventoryBeacon | open: not built yet
-class org/bukkit/craftbukkit/inventory/CraftInventoryCartography | open: not built yet
-class org/bukkit/craftbukkit/inventory/CraftInventoryGrindstone | open: not built yet
-class org/bukkit/craftbukkit/inventory/CraftInventorySmithing | open: not built yet
-class org/bukkit/craftbukkit/inventory/CraftInventoryStonecutter | open: not built yet
-class org/bukkit/craftbukkit/inventory/view/CraftBeaconView | open: not built yet
-class org/bukkit/craftbukkit/inventory/view/CraftMerchantView | open: not built yet
-class org/bukkit/craftbukkit/inventory/view/CraftStonecutterView | open: not built yet
 class org/bukkit/craftbukkit/util/RandomSourceWrapper$RandomWrapper | open: not built yet
 class org/spigotmc/AsyncCatcher | open: not built yet
-method org/bukkit/craftbukkit/inventory/CraftInventoryBeacon <init>(Lnet/minecraft/world/Container;)V | open: not built yet
-method org/bukkit/craftbukkit/inventory/CraftInventoryCartography <init>(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;)V | open: not built yet
-method org/bukkit/craftbukkit/inventory/CraftInventoryGrindstone <init>(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;)V | open: not built yet
-method org/bukkit/craftbukkit/inventory/CraftInventoryMerchant <init>(Lnet/minecraft/world/item/trading/Merchant;Lnet/minecraft/world/inventory/MerchantContainer;)V | open: not built yet
-method org/bukkit/craftbukkit/inventory/CraftInventorySmithing <init>(Lorg/bukkit/Location;Lnet/minecraft/world/Container;Lnet/minecraft/world/inventory/ResultContainer;)V | open: not built yet
-method org/bukkit/craftbukkit/inventory/CraftInventoryStonecutter <init>(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;)V | open: not built yet
-method org/bukkit/craftbukkit/inventory/view/CraftAnvilView updateFromLegacy(Lorg/bukkit/craftbukkit/inventory/CraftInventoryAnvil;)V | open: not built yet
-method org/bukkit/craftbukkit/inventory/view/CraftBeaconView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/BeaconInventory;Lnet/minecraft/world/inventory/BeaconMenu;)V | open: not built yet
-method org/bukkit/craftbukkit/inventory/view/CraftMerchantView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/MerchantInventory;Lnet/minecraft/world/inventory/MerchantMenu;Lnet/minecraft/world/item/trading/Merchant;)V | open: not built yet
-method org/bukkit/craftbukkit/inventory/view/CraftStonecutterView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/StonecutterInventory;Lnet/minecraft/world/inventory/StonecutterMenu;)V | open: not built yet
 method org/bukkit/craftbukkit/util/RandomSourceWrapper$RandomWrapper <init>(Lnet/minecraft/util/RandomSource;)V | open: not built yet
 method org/spigotmc/AsyncCatcher catchOp(Ljava/lang/String;)V | open: not built yet
 class io/papermc/paper/registry/legacy/DelayedRegistry | open: not built yet
@@ -368,12 +343,10 @@ class org/bukkit/craftbukkit/generator/structure/CraftStructureType | open: not 
 class org/bukkit/craftbukkit/inventory/CraftBlastingRecipe | open: not built yet
 class org/bukkit/craftbukkit/inventory/CraftCampfireRecipe | open: not built yet
 class org/bukkit/craftbukkit/inventory/CraftFurnaceRecipe | open: not built yet
-class org/bukkit/craftbukkit/inventory/CraftInventoryLoom | open: not built yet
 class org/bukkit/craftbukkit/inventory/CraftSmithingTransformRecipe | open: not built yet
 class org/bukkit/craftbukkit/inventory/CraftSmithingTrimRecipe | open: not built yet
 class org/bukkit/craftbukkit/inventory/CraftSmokingRecipe | open: not built yet
 class org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe | open: not built yet
-class org/bukkit/craftbukkit/inventory/view/CraftLoomView | open: not built yet
 class org/bukkit/craftbukkit/util/CraftLegacy | open: not built yet
 field ca/spottedleaf/dataconverter/minecraft/datatypes/MCTypeRegistry ITEM_STACK:Lca/spottedleaf/dataconverter/minecraft/datatypes/IDDataType; | open: not built yet
 field io/papermc/paper/adventure/PaperAdventure WRAPPER_AWARE_SERIALIZER:Lnet/kyori/adventure/text/serializer/ComponentSerializer; | open: not built yet
@@ -429,7 +402,6 @@ method org/bukkit/craftbukkit/inventory/CraftFurnaceRecipe getCategory()Lorg/buk
 method org/bukkit/craftbukkit/inventory/CraftFurnaceRecipe getGroup()Ljava/lang/String; | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftFurnaceRecipe setCategory(Lorg/bukkit/inventory/recipe/CookingBookCategory;)V | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftFurnaceRecipe setGroup(Ljava/lang/String;)V | open: not built yet
-method org/bukkit/craftbukkit/inventory/CraftInventoryLoom <init>(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;)V | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftSmithingTransformRecipe <init>(Lorg/bukkit/NamespacedKey;Lorg/bukkit/inventory/ItemStack;Lorg/bukkit/inventory/RecipeChoice;Lorg/bukkit/inventory/RecipeChoice;Lorg/bukkit/inventory/RecipeChoice;)V | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftSmithingTransformRecipe fromBukkitRecipe(Lorg/bukkit/inventory/SmithingTransformRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftSmithingTransformRecipe; | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftSmithingTrimRecipe <init>(Lorg/bukkit/NamespacedKey;Lorg/bukkit/inventory/RecipeChoice;Lorg/bukkit/inventory/RecipeChoice;Lorg/bukkit/inventory/RecipeChoice;Lorg/bukkit/inventory/meta/trim/TrimPattern;)V | open: not built yet
@@ -450,7 +422,6 @@ method org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe getInput()Lorg/bukk
 method org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe getKey()Lorg/bukkit/NamespacedKey; | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe getMaterial()Lorg/bukkit/inventory/RecipeChoice; | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe getResult()Lorg/bukkit/inventory/ItemStack; | open: not built yet
-method org/bukkit/craftbukkit/inventory/view/CraftLoomView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/LoomInventory;Lnet/minecraft/world/inventory/LoomMenu;)V | open: not built yet
 method org/bukkit/craftbukkit/util/CraftLocation toBukkit(Lnet/minecraft/core/Vec3i;)Lorg/bukkit/Location; | open: not built yet
 method org/bukkit/craftbukkit/util/CraftLocation toBukkit(Lnet/minecraft/world/phys/Vec3;)Lorg/bukkit/Location; | open: not built yet
 method org/bukkit/craftbukkit/util/CraftMagicNumbers serializeItemAsJson(Lorg/bukkit/inventory/ItemStack;)Lcom/google/gson/JsonObject; | open: not built yet

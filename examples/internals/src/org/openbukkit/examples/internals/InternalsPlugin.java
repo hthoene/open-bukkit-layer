@@ -55,7 +55,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * server thread (FastAsyncWorldEdit), written books with pages as Mojang's texts (TPort) and the mend event
  * (eco); particles with their data as Mojang's options (ProtocolLib, PacketEvents), potion effect and damage
  * types (ProtocolLib), classes plugins look up by name (PacketEvents, ViaVersion, DiscordSRV, EssentialsX) and a
- * Bukkit inventory opened as a Mojang menu with a title of the plugin's own (Bookshelf, TPort);
+ * Bukkit inventory opened as a Mojang menu with a title of the plugin's own (Bookshelf, TPort); workstation
+ * menus a plugin runs through CraftBukkit's typed inventories and views (InventoryFramework: {@link Workstations});
  * trades as Mojang's offers and back (ProtocolLib); a plugin's own subclass of CraftBukkit's block state in the
  * place events (Axiom) and a chunk sent again to a player (CoordinateOffset). The
  * Mojang handles are looked up by name ({@code getHandle()}), the internals are linked directly. A
@@ -71,10 +72,13 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
     private final List<String> clicks = new java.util.ArrayList<>();
     private boolean cancel;
     private String seen = "none";
+    private Workstations workstations;
 
     @Override
     public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
+        workstations = new Workstations(getLogger());
+        getServer().getPluginManager().registerEvents(workstations, this);
     }
 
     private void saw(Event e, String what) {
@@ -246,6 +250,10 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "container" -> openContainer(player);
                 case "container_after" -> containerAfter(player);
                 case "merchant" -> merchant();
+                case "workstation" -> workstations.workstation(player);
+                case "workstation_after" -> workstations.after(player);
+                case "stations" ->
+                    workstations.stations(player, (net.minecraft.server.level.ServerPlayer) handle(player));
                 case "placing" -> placing(world, level, player);
                 case "refresh" -> refresh(world, player);
                 default -> {

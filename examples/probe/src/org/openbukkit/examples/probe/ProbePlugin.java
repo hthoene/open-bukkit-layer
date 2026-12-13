@@ -26,6 +26,7 @@ public final class ProbePlugin extends JavaPlugin {
             command.setExecutor(new ScenarioProbe(this));
             getServer().getPluginManager().registerEvents(new LocateProbe(), this);
             getServer().getPluginManager().registerEvents(new ArrowProbe(), this);
+            getServer().getPluginManager().registerEvents(new VehicleProbe(), this);
             ScenarioProbe.startPositionReader();
         }
     }

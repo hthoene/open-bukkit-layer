@@ -40,7 +40,8 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * {@code bal <name>} (Vault), {@code papi <name> <text>} (PlaceholderAPI), {@code worlds},
  * {@code generated <world> <cx1 cz1> <cx2 cz2>} (generated chunks), the structure searches of
  * {@link LocateProbe} ({@code locate_mode}, {@code locate_seen}, {@code locate}), the arrow
- * pickups of {@link ArrowProbe} ({@code arrows_mode}, {@code arrows_seen}).
+ * pickups of {@link ArrowProbe} ({@code arrows_mode}, {@code arrows_seen}), the vehicle events of
+ * {@link VehicleProbe} ({@code vehicles_mode}, {@code vehicles_seen}, {@code vehicles_spawn}).
  */
 final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
@@ -132,6 +133,9 @@ final class ScenarioProbe implements CommandExecutor {
             case "locate" -> LocateProbe.locate(a);
             case "arrows_mode" -> ArrowProbe.mode(a);
             case "arrows_seen" -> ArrowProbe.seen();
+            case "vehicles_mode" -> VehicleProbe.mode(a);
+            case "vehicles_seen" -> VehicleProbe.seen();
+            case "vehicles_spawn" -> VehicleProbe.spawn(a);
             case "loaddata" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 if (p != null) {

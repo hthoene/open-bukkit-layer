@@ -9,14 +9,9 @@ class org/bukkit/craftbukkit/boss/CraftBossBar | adventure-platform-bukkit (shad
 class io/papermc/paper/configuration/GlobalConfiguration | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
 class io/papermc/paper/plugin/entrypoint/classloader/PaperPluginClassLoader | AdvancedServerList looks it up only to download a library for its MiniMOTD migration command (Libby's PaperLibraryManager) and fails that command without it; the server list itself never needs it
 class org/bukkit/craftbukkit/advancement/CraftAdvancement | DiscordSRV looks it up by name in its setup and never calls it; ProtocolLib's converter needs a constructor from Mojang's Advancement that Paper 26.4 does not have either
-class org/bukkit/craftbukkit/inventory/CraftMetaBook | open: not built yet
 class io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler | open: not built yet
 class io/papermc/paper/plugin/provider/PluginProvider | open: not built yet
 class io/papermc/paper/configuration/GlobalConfiguration$Proxies | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
-class org/bukkit/craftbukkit/CraftLootTable | open: not built yet
-method org/bukkit/craftbukkit/CraftLootTable minecraftToBukkit(Lnet/minecraft/resources/Identifier;)Lorg/bukkit/loot/LootTable; | open: not built yet
-method org/bukkit/craftbukkit/block/CraftBlockEntityState loadData(Lnet/minecraft/nbt/CompoundTag;)V | open: not built yet
-method org/bukkit/craftbukkit/block/CraftBlockStates getBlockState(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/nbt/CompoundTag;)Lorg/bukkit/block/BlockState; | open: not built yet
 class org/bukkit/craftbukkit/profile/CraftPlayerProfile | Vystorm-Core builds it by name only for players that are no Adventure audience (Spigot); on Paper's API every player is one
 method org/bukkit/craftbukkit/entity/CraftPlayer <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/server/level/ServerPlayer;)V | runtime: plugin subclasses get DetachedPlayer$Open / DetachedHuman$Open with this constructor (Detached.rewrite)
 class org/bukkit/craftbukkit/attribute/CraftAttributeInstance | Vystorm-Core looks it up by name for its client-side attribute packets and turns that feature off without it ("Client attribute packets unavailable")
@@ -26,11 +21,11 @@ class org/spigotmc/WatchdogThread | Soulshale has no Spigot watchdog thread; Wor
 method ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO loadDataAsync(Lnet/minecraft/server/level/ServerLevel;IILca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType;Ljava/util/function/BiConsumer;ZLca/spottedleaf/concurrentutil/util/Priority;)Lca/spottedleaf/concurrentutil/executor/Cancellable; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 class io/papermc/paper/PaperBootstrap | DecentHolograms' platform probe: it tells Paper by this class or com.destroystokyo.paper.PaperConfig, which the layer has
 method org/bukkit/craftbukkit/entity/CraftArmorStand <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/ArmorStand;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
-class org/bukkit/craftbukkit/block/CraftSkull | open: not built yet
-class org/bukkit/craftbukkit/inventory/CraftInventoryCustom$MinecraftInventory | open: not built yet
+class org/bukkit/craftbukkit/block/CraftSkull | FurnitureLib and FurnitureMaker look it up in the version package (org.bukkit.craftbukkit.<version>.block), which Paper 26 has not either; Slimefun's shaded XSeries skull helpers are not called
+class org/bukkit/craftbukkit/inventory/CraftInventoryCustom$MinecraftInventory | PluginLib (MarriageMaster, Minepacks) uses it only in its reflection fallback for versions it does not know, which also needs Spigot names (PacketPlayOutOpenWindow, IChatBaseComponent) that Paper 26 has not; Duels' use is replaced by compat/duels
 method org/bukkit/craftbukkit/entity/CraftEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Entity;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
-class org/bukkit/craftbukkit/inventory/CraftRecipe | open: not built yet
-class org/bukkit/craftbukkit/legacy/CraftLegacy | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftRecipe | Nova's mixin target: Nova is a Java agent that rewrites Paper's server classes, which the game does not run in here (see Layer.javaAgent)
+class org/bukkit/craftbukkit/legacy/CraftLegacy | BigDoors only loads it by name ahead of time and PhoenixCratesLite only probes for it; both catch its absence and go on
 class org/bukkit/craftbukkit/generator/CraftLimitedRegion | open: only TerraformGenerator's NMS injectors (org/terraform/v26_x) use it, which wrap the chunk generator of Mojang's levels; Soulshale generates chunks in the core, which runs Bukkit generators and populators through the API only
 class org/bukkit/craftbukkit/inventory/view/CraftEnchantmentView | open: Infuse (its Emerald and Apophis effects) takes the Mojang EnchantmentMenu behind an enchanting view to call its private getEnchantmentList; the server's enchanting tables are the core's menus, with no Mojang menu behind them
 method org/bukkit/craftbukkit/generator/CraftLimitedRegion getHandle()Lnet/minecraft/world/level/WorldGenLevel; | open: not built yet
@@ -50,7 +45,7 @@ method org/bukkit/craftbukkit/entity/CraftTNTPrimed <init>(Lorg/bukkit/craftbukk
 method org/bukkit/craftbukkit/entity/CraftTrident <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/arrow/ThrownTrident;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/entity/CraftWitherSkull <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/WitherSkull;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 class io/papermc/paper/plugin/manager/PaperPluginInstanceManager | open: not built yet
-class org/bukkit/craftbukkit/CraftStatistic | open: not built yet
+class org/bukkit/craftbukkit/CraftStatistic | PluginLib (MarriageMaster, Minepacks) uses it only in its reflection fallback for versions it does not know, which looks up methods (getMaterialStatistic, IScoreboardCriteria) that Paper 26 has not either; it catches the failure
 method org/bukkit/craftbukkit/entity/CraftLivingEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/LivingEntity;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
 class org/bukkit/craftbukkit/Main | Skript looks it up only when org.bukkit.craftbukkit.CraftServer is missing; the layer has CraftServer
 class org/bukkit/craftbukkit/util/BlockStateListPopulator | runtime: only FastAsyncWorldEdit's own adapters per Minecraft version use it; the layer gives FastAsyncWorldEdit its adapter (compat/fastasyncworldedit), so those never load

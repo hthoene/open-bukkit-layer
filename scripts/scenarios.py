@@ -507,6 +507,17 @@ SCENARIOS = [
         "run dialog it dialog", "wait 1",
         "a !customclick scenario:dialog name=Steve sort=true amount=2.5f", "wait 1", "chat answered",
     ]},
+    # The CommandAPI's block state and loot table arguments go through CraftBlockStates.getBlockState,
+    # CraftBlockEntityState.loadData and CraftLootTable.minecraftToBukkit. CommandAPI 12.1.0 knows
+    # Minecraft up to 26.3: both servers run it with its fallback to its newest internals. Not in the
+    # suite yet: Soulshale reads the loot table argument only up to its '/' ("Expected whitespace to
+    # end one argument" after minecraft:chests), Paper reads the whole key.
+    {"name": "CommandAPI arguments", "plugins": ["CommandAPI", "local:internals"],
+     "files": {"plugins/CommandAPI/config.yml": "fallback-to-latest-nms: true\n"},
+     "steps": [
+        'run chest itcapi chest[facing=east]{CustomName:"Box"} minecraft:chests/simple_dungeon',
+        "run stone itcapi stone minecraft:blocks/stone",
+    ]},
     # BlockLocker protects a container with a sign it places and marks (the sign's persistent data)
     # in the PlayerInteractEvent, reading the sign back in the same handler. The persistent data is
     # read key by key: /data get prints a compound's keys in insertion order, Paper in hash order.

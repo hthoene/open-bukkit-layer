@@ -1030,9 +1030,7 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
             }
         }
         DialogResponseView response = response(payload);
-        c.run.accept(
-                response != null ? response : NmsMode.running() ? NmsResponse.empty() : new Response(""),
-                player);
+        c.run.accept(response != null ? response : NmsMode.running() ? NmsResponse.empty() : new Response(""), player);
         return true;
     }
 }

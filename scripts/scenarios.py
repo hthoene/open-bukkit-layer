@@ -486,7 +486,7 @@ SCENARIOS = [
     {"name": "Internals calls", "plugins": ["local:internals"], "steps": [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
         "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",
-        "run executor it executor", "run book it book", "run mend it mend",
+        "run executor it executor", "run book it book", "run mend it mend", "run merchant it merchant",
     ]},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",

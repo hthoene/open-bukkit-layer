@@ -457,6 +457,14 @@ SCENARIOS = [
     # breaking, health and permission updates of the join, respawn and world change).
     # Server calls of Paper's API the server answers itself where it can (structure templates,
     # chat types, the server list ping, tab completion of other commands, harvest and tick events).
+    # Paper's internals as plugins built against Paper's server link them (local:internals): the
+    # event factory for blocks a plugin places (Axiom), mobs it aims (LagFixer) and entities it moves
+    # (TARDIS), each with a listener that cancels the second call, and CraftContainer's menu types
+    # of inventories (menu title updates: CrazyCrates, CrazyEnchantments, CrazyVouchers).
+    {"name": "Internals calls", "plugins": ["local:internals"], "steps": [
+        "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
+        "run mobs it mobs", "run menus it menus",
+    ]},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
         "probe source blocks world 0 205 -3 2 207 -1", "probe rotated blocks world 8 205 -3 10 207 -1",
@@ -582,6 +590,6 @@ SUITE = [
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
-    "World creation reentrancy", "Client views", "Server calls", "BlockLocker", "EcoItems", "Arrow pickup",
-    "ExcellentCrates",
+    "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems",
+    "Arrow pickup", "ExcellentCrates",
 ]

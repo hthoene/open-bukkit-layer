@@ -107,7 +107,7 @@ public abstract class VServer extends VServerWorlds {
     /** Creates the command map and plugin manager (after {@code Bukkit.setServer}). */
     void init(File pluginsFolder) {
         this.pluginsFolder = pluginsFolder;
-        commandMap = new SimpleCommandMap(this, new HashMap<>());
+        commandMap = new org.bukkit.craftbukkit.command.CraftCommandMap(this, new HashMap<>());
         pluginManager = VPluginManager.create(this, commandMap);
         writeCommandsYml();
         writeBukkitYml();
@@ -477,10 +477,14 @@ public abstract class VServer extends VServerWorlds {
         return helpMap;
     }
 
+    /**
+     * Paper's type: plugins built against CraftBukkit link to this descriptor, older ones to
+     * {@code SimpleCommandMap}'s ({@link VServerExtra#getCommandMap}), the API to {@code CommandMap}'s.
+     */
     @Override
     @Impl.Mirrored
-    public org.bukkit.command.SimpleCommandMap getCommandMap() {
-        return commandMap;
+    public org.bukkit.craftbukkit.command.CraftCommandMap getCommandMap() {
+        return (org.bukkit.craftbukkit.command.CraftCommandMap) commandMap;
     }
 
     @Override

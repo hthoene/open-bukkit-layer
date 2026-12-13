@@ -71,7 +71,20 @@ public abstract class VServerExtra implements Server, VServerPaper {
         return out;
     }
 
+    private final org.bukkit.craftbukkit.metadata.EntityMetadataStore entityMetadata =
+            new org.bukkit.craftbukkit.metadata.EntityMetadataStore();
+
+    /** CraftBukkit's store of entity metadata (Citizens). */
+    public org.bukkit.craftbukkit.metadata.EntityMetadataStore getEntityMetadata() {
+        return entityMetadata;
+    }
+
+    /** The server's command map as CraftBukkit's older builds typed it. */
+    @Override
+    public abstract org.bukkit.command.SimpleCommandMap getCommandMap();
+
     /** CraftBukkit's {@code syncCommands} (PlugManX after loading a plugin): every online player gets its command tree again. */
+    @Impl.Mirrored
     public void syncCommands() {
         Commands.updateAll();
     }

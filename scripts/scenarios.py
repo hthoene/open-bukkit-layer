@@ -280,8 +280,8 @@ SCENARIOS = [
         "con summon oak_boat 4 200 3", "con summon minecart 6 200 3", "wait 3",
         "probe vehicles craft world 5 200 3 2 CraftEntity,CraftVehicle,CraftBoat,CraftMinecart,CraftMinecartRideable",
     ]},
-    # Casts damage sources to CraftDamageSource (getHandle) on damage and death. Not in SUITE yet:
-    # its Waystones sync reads MinecraftServer.getCommandStorage(), which the shadow server lacks.
+    # Casts damage sources to CraftDamageSource (getHandle) on damage and death; its Waystones sync
+    # reads and writes MinecraftServer.getCommandStorage() each tick (the server's /data storage).
     {"name": "VillagersRemember", "plugins": ["VillagersRemember"], "steps": [
         "wait 3", "con summon villager 6 200 -3 {NoAI:1b}", "wait 2",
         "con damage @e[type=villager,limit=1,sort=nearest] 1 minecraft:player_attack by pt00000", "wait 2",
@@ -628,5 +628,5 @@ SUITE = [
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
-    "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7",
+    "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
 ]

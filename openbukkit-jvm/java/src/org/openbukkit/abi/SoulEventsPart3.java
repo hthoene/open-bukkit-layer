@@ -5,10 +5,34 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.31, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.32, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record DispenseEntityEvent: layout, size and field offsets. */
+    public static final class DispenseEntityEvent {
+        private DispenseEntityEvent() {}
+        public static final long SIZE = 88;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long state = 32;
+        public static final long item = 40;
+        public static final long entity = 48;
+        public static final long drops = 64;
+        public static final long drops_out = 80;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("item"),
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            SoulCore.Items.LAYOUT.withName("drops"),
+            ADDRESS.withName("drops_out")).withName("DispenseEntityEvent");
+    }
 
     /** Record LootEvent: layout, size and field offsets. */
     public static final class LootEvent {
@@ -1355,36 +1379,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Uuid.LAYOUT.withName("player"),
             JAVA_INT.withName("whispering"),
             MemoryLayout.paddingLayout(4)).withName("VoiceEvent");
-    }
-
-    /** Record ClientOptionsEvent: layout, size and field offsets. */
-    public static final class ClientOptionsEvent {
-        private ClientOptionsEvent() {}
-        public static final long SIZE = 80;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long locale = 32;
-        public static final long view_distance = 48;
-        public static final long chat_visibility = 52;
-        public static final long chat_colors = 56;
-        public static final long skin_parts = 60;
-        public static final long main_hand = 64;
-        public static final long text_filtering = 68;
-        public static final long server_listings = 72;
-        public static final long particle_status = 76;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Str.LAYOUT.withName("locale"),
-            JAVA_INT.withName("view_distance"),
-            JAVA_INT.withName("chat_visibility"),
-            JAVA_INT.withName("chat_colors"),
-            JAVA_INT.withName("skin_parts"),
-            JAVA_INT.withName("main_hand"),
-            JAVA_INT.withName("text_filtering"),
-            JAVA_INT.withName("server_listings"),
-            JAVA_INT.withName("particle_status")).withName("ClientOptionsEvent");
     }
 
 }

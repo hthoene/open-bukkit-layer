@@ -36,7 +36,9 @@ final class PretendVersions {
             // Logs "unsupported server version" for anything newer than 26.1.2 (VersionUtil).
             new Known("Essentials", "2.22.", "26.1.2"),
             // Loads its internals bridge by version; the layer's Citizens adapter is the 26.3 one.
-            new Known("Citizens", "2.0.", "26.3"));
+            new Known("Citizens", "2.0.", "26.3"),
+            // Picks its internals adapter by version and has none newer than 26.3.
+            new Known("eco", "2026.", "26.3"));
 
     /** {@code bukkit.pretend-versions}: plugin name to version, or "off". */
     private static volatile Map<String, String> configured = Map.of();

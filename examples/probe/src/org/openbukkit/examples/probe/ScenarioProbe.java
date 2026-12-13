@@ -80,6 +80,15 @@ final class ScenarioProbe implements CommandExecutor {
     private Object query(String kind, String[] a) throws ReflectiveOperationException {
         return switch (kind) {
             case "player" -> player(a[0]);
+            // Where a player stands horizontally (its height may depend on timing: falling).
+            case "xz" -> {
+                Player p = Bukkit.getPlayerExact(a[0]);
+                yield p == null
+                        ? null
+                        : List.of(
+                                round(p.getLocation().getX()),
+                                round(p.getLocation().getZ()));
+            }
             case "thread_pos" -> THREAD_POSITIONS.get(a[0]);
             case "perm" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);

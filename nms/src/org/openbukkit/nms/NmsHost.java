@@ -323,6 +323,15 @@ public interface NmsHost {
         return null;
     }
 
+    /**
+     * The result of Paper's entity or player selector argument in the form command libraries
+     * read a parsed Minecraft selector in (cloud: public methods that take the command source and
+     * return holders with {@code getBukkitEntity()}); the resolver itself without one.
+     */
+    default Object selection(Object resolver) {
+        return resolver;
+    }
+
     /** A world's spawn position {@code {x, y, z}}; null when unknown. */
     default int[] spawn(String dimension) {
         return null;

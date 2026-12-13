@@ -512,7 +512,7 @@ public final class NmsMode {
      * plugins load while the bootstrap runs.
      */
     static void beforeLoad(File jar) {
-        if (!attached || bootstrap.isDone()) {
+        if (!attached) {
             return;
         }
         try (JarFile file = new JarFile(jar)) {
@@ -520,7 +520,11 @@ public final class NmsMode {
             if (!packetEvents) {
                 return;
             }
+            packetEventsVersion(jar, file);
         } catch (IOException e) {
+            return;
+        }
+        if (bootstrap.isDone()) {
             return;
         }
         long start = System.nanoTime();
@@ -534,6 +538,34 @@ public final class NmsMode {
                 SoulCore.log_level.INFO,
                 "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
                         + " ms for Mojang's bootstrap (PacketEvents reads the server while it loads)");
+    }
+
+    /**
+     * A PacketEvents (also shaded into a plugin) without this Minecraft version in its version
+     * table ({@code ServerVersion}) takes the server for 1.8.8 and fails to start with a
+     * NullPointerException (on Paper as well): packet ids and block states change between
+     * releases, so it cannot be told an older one either. Says so before the plugin loads.
+     */
+    private static void packetEventsVersion(File jar, JarFile file) throws IOException {
+        JarEntry table = file.stream()
+                .filter(e -> e.getName().endsWith("/manager/server/ServerVersion.class"))
+                .findFirst()
+                .orElse(null);
+        if (table == null) {
+            return;
+        }
+        byte[] bytes;
+        try (InputStream in = file.getInputStream(table)) {
+            bytes = in.readAllBytes();
+        }
+        String constant = "V_" + VServer.MINECRAFT.replace('.', '_');
+        if (!new String(bytes, StandardCharsets.ISO_8859_1).contains(constant)) {
+            Native.log(
+                    SoulCore.log_level.WARN,
+                    jar.getName() + " contains a PacketEvents that does not know Minecraft " + VServer.MINECRAFT
+                            + " (no " + constant + "): it cannot start, as on Paper " + VServer.MINECRAFT
+                            + ". Update the plugin to a version for Minecraft " + VServer.MINECRAFT);
+        }
     }
 
     /**

@@ -622,6 +622,11 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
+    public Object selection(Object resolver) {
+        return new CloudSelection(resolver);
+    }
+
+    @Override
     public Object bukkitSender(Object stack) {
         if (stack instanceof PaperSource source) {
             return source.getSender();

@@ -38,7 +38,10 @@ final class PretendVersions {
             // Loads its internals bridge by version; the layer's Citizens adapter is the 26.3 one.
             new Known("Citizens", "2.0.", "26.3"),
             // Picks its internals adapter by version and has none newer than 26.3.
-            new Known("eco", "2026.", "26.3"));
+            new Known("eco", "2026.", "26.3"),
+            // Picks its internals wrapper by version and has none newer than 26.3; NMS mode adds
+            // the one Mojang method its 26.3 wrapper calls that 26.4 changed (TagValueInput.create).
+            new Known("InteractiveChat", "2026.1.", "26.3"));
 
     /** {@code bukkit.pretend-versions}: plugin name to version, or "off". */
     private static volatile Map<String, String> configured = Map.of();

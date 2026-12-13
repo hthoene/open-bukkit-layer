@@ -529,6 +529,21 @@ SCENARIOS = [
         "run sign_owner_id data get block 2 200 -1 PublicBukkitValues.\"blocklocker:profile_1\".\"blocklocker:u\"",
         "b !use 2 200 -2 3", "wait 2", "probe b_open player pt00001", "chat denied",
     ]},
+    # Craftorithm puts the recipes of its recipe files into Mojang's recipe manager (its Paper
+    # internals); the layer's adapter (compat/craftorithm) adds them through the Bukkit API. A
+    # shapeless recipe of Craftorithm's item ids crafts in a crafting table.
+    {"name": "Craftorithm", "plugins": ["Craftorithm"],
+     "files": {"plugins/Craftorithm/recipes/scen_shapeless.yml":
+                   "type: vanilla_shapeless\nresult: minecraft:diamond\n"
+                   "ingredients:\n  - minecraft:dirt\n  - minecraft:cobblestone\n"},
+     "expect": {"grid": [r'"openItems": \{"0": "DIAMOND x1"']},
+     "steps": [
+        "wait 5",
+        "con item replace entity pt00000 hotbar.1 with dirt", "con item replace entity pt00000 hotbar.2 with cobblestone",
+        "con setblock 2 200 -2 crafting_table", "wait 1", "a !use 2 200 -2 1", "wait 2",
+        "a !click 38", "a !click 1", "a !click 39", "a !click 2", "wait 2", "probe grid player pt00000",
+        "a !close",
+    ]},
     # eco, libreforge and EcoItems: EcoItems loads libreforge from its own jar while it loads
     # (PluginManager.loadPlugin) and gives an item eco builds through Minecraft's internals (NMS
     # mode). eco 2026.50 picks its internals by version and has none for 26.4: Paper leaves it
@@ -611,6 +626,9 @@ SCENARIOS = [
         "a !click 0", "wait 2", "a !close", "wait 2",
         "run workstation_after it workstation_after", "run stations it stations",
         "run helpers it helpers", "run tracking it tracking", "run extras it extras", "run schedulers it schedulers",
+        "run lower it lower",
+        # Plugins' own Bukkit objects of their Mojang entities (SimplePets, MyPet, BetterHud).
+        "run pets it pets",
     ],
      "deviations": {
          "console:tracking": {"why": "Spigot's TrackingRange answers the ranges of spigot.yml; Soulshale tracks"
@@ -801,6 +819,7 @@ SUITE = [
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
+    "Craftorithm",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create",
     "GrimAC", "InteractiveChat", "TPort",

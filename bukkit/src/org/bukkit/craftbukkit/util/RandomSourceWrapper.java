@@ -62,4 +62,61 @@ public final class RandomSourceWrapper implements net.minecraft.util.RandomSourc
     public double nextGaussian() {
         return random.nextGaussian();
     }
+
+    /** Mojang's {@code RandomSource} as a Java {@link Random}, as on Paper (Bukkit generators and populators). */
+    public static final class RandomWrapper extends Random {
+        private final net.minecraft.util.RandomSource random;
+
+        public RandomWrapper(net.minecraft.util.RandomSource random) {
+            this.random = random;
+        }
+
+        @Override
+        public void setSeed(long seed) {
+            // Random's constructor sets a seed before the wrapped source is there.
+            if (random != null) {
+                random.setSeed(seed);
+            }
+        }
+
+        @Override
+        public int nextInt() {
+            return random.nextInt();
+        }
+
+        @Override
+        public int nextInt(int bound) {
+            return random.nextInt(bound);
+        }
+
+        @Override
+        public int nextInt(int origin, int bound) {
+            return random.nextInt(origin, bound);
+        }
+
+        @Override
+        public long nextLong() {
+            return random.nextLong();
+        }
+
+        @Override
+        public boolean nextBoolean() {
+            return random.nextBoolean();
+        }
+
+        @Override
+        public float nextFloat() {
+            return random.nextFloat();
+        }
+
+        @Override
+        public double nextDouble() {
+            return random.nextDouble();
+        }
+
+        @Override
+        public double nextGaussian() {
+            return random.nextGaussian();
+        }
+    }
 }

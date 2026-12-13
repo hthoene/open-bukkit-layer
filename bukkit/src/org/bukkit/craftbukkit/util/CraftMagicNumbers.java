@@ -23,6 +23,11 @@ public final class CraftMagicNumbers {
         return Bukkit.getUnsafe().getDataVersion();
     }
 
+    /** Paper's JSON form of a stack ({@code UnsafeValues.serializeItemAsJson}). */
+    public com.google.gson.JsonObject serializeItemAsJson(org.bukkit.inventory.ItemStack itemStack) {
+        return Bukkit.getUnsafe().serializeItemAsJson(itemStack);
+    }
+
     public static net.minecraft.world.item.Item getItem(Material material) {
         NmsMode.require("CraftMagicNumbers.getItem");
         return material == null

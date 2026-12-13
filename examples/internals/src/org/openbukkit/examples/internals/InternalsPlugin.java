@@ -66,8 +66,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Mojang handles are looked up by name ({@code getHandle()}), the internals are linked directly. A
  * dialog built from Paper's Impl classes (NpcPlugin) whose custom click SimplePets' dialog library
  * answers (it reads PaperDialogResponseView's payload by reflection) and the CommandAPI's block state
- * and loot table arguments, driven through its own classes. The scenario test compares the reports of
- * both servers.
+ * and loot table arguments, driven through its own classes. Mojang entities of the plugin's own
+ * classes with their own CraftBukkit entity objects ({@link Pets}). The scenario test compares the
+ * reports of both servers.
  */
 public final class InternalsPlugin extends JavaPlugin implements Listener {
     private boolean recording;
@@ -164,7 +165,7 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 : e.getType().builtInRegistryHolder().getRegisteredName() + " " + e.getScoreboardName();
     }
 
-    private static Object handle(Object bukkit) throws ReflectiveOperationException {
+    static Object handle(Object bukkit) throws ReflectiveOperationException {
         return bukkit.getClass().getMethod("getHandle").invoke(bukkit);
     }
 
@@ -261,6 +262,7 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "helpers" -> helpers(player);
                 case "tracking" -> tracking(world);
                 case "extras" -> extras(world, player);
+                case "lower" -> lowerRanked();
                 case "schedulers" -> schedulers(player);
                 case "names" -> names();
                 case "container" -> openContainer(player);
@@ -271,6 +273,7 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "stations" ->
                     workstations.stations(player, (net.minecraft.server.level.ServerPlayer) handle(player));
                 case "placing" -> placing(world, level, player);
+                case "pets" -> Pets.run(getLogger(), world, level);
                 case "refresh" -> refresh(world, player);
                 default -> {
                     return false;
@@ -676,6 +679,56 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
         log.info("extras: reloads "
                 + Bukkit.getServer().getClass().getField("reloadCount").getInt(Bukkit.getServer()) + ", paper metrics "
                 + Class.forName("com.destroystokyo.paper.Metrics").getSimpleName());
+    }
+
+    /**
+     * Internals of lower ranked plugins: AsyncCatcher (Craftorithm), RandomWrapper (ore-control),
+     * CraftLocation of Vec3i/Vec3 and PaperAdventure's serializer, CraftStructureType (ValhallaMMO),
+     * EvenMoreFish's item JSON read back by MCUtil, and the scheduler class Towny looks for.
+     */
+    private void lowerRanked() {
+        var log = getLogger();
+        org.spigotmc.AsyncCatcher.catchOp("on the main thread");
+        String off;
+        try {
+            java.util.concurrent.CompletableFuture.runAsync(() -> org.spigotmc.AsyncCatcher.catchOp("Recipe Add"))
+                    .join();
+            off = "passed";
+        } catch (java.util.concurrent.CompletionException e) {
+            off = e.getCause().getMessage();
+        }
+        var random = new org.bukkit.craftbukkit.util.RandomSourceWrapper.RandomWrapper(
+                net.minecraft.util.RandomSource.create(42));
+        log.info("lower: async " + off + ", random " + random.nextInt(1000) + " " + random.nextInt(5, 9) + " "
+                + random.nextLong() + " " + random.nextBoolean());
+        var at = org.bukkit.craftbukkit.util.CraftLocation.toBukkit(new net.minecraft.core.Vec3i(1, 2, 3));
+        var vec = org.bukkit.craftbukkit.util.CraftLocation.toBukkit(new net.minecraft.world.phys.Vec3(1.5, 2, 3));
+        var text = net.kyori.adventure.text.Component.text("Hi", net.kyori.adventure.text.format.NamedTextColor.RED);
+        var serializer = io.papermc.paper.adventure.PaperAdventure.WRAPPER_AWARE_SERIALIZER;
+        log.info("lower: locations " + at.getX() + " " + at.getY() + " " + at.getZ() + " " + vec.getX() + " "
+                + (at.getWorld() == null) + ", text '"
+                + serializer.serialize(text).getString() + "' back "
+                + serializer.deserialize(serializer.serialize(text)).equals(text) + ", empty '"
+                + io.papermc.paper.adventure.PaperAdventure.asVanillaNullToEmpty(null)
+                        .getString() + "'");
+        var jigsaw = org.bukkit.craftbukkit.generator.structure.CraftStructureType.minecraftToBukkit(
+                net.minecraft.world.level.levelgen.structure.StructureType.JIGSAW);
+        var item = new org.bukkit.inventory.ItemStack(org.bukkit.Material.DIAMOND_SWORD, 1);
+        item.editMeta(m -> m.customName(net.kyori.adventure.text.Component.text("Fish")));
+        String json = org.bukkit.craftbukkit.util.CraftMagicNumbers.INSTANCE
+                .serializeItemAsJson(item)
+                .toString();
+        net.minecraft.nbt.CompoundTag tag;
+        try {
+            tag = net.minecraft.nbt.TagParser.parseCompoundFully(json);
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            throw new IllegalStateException(e);
+        }
+        var back = io.papermc.paper.util.MCUtil.deserializeItem(tag);
+        log.info("lower: structure " + jigsaw.getKey() + ", item " + back.getType() + " " + back.getAmount() + " "
+                + back.isSimilar(item) + ", async scheduler "
+                + (Bukkit.getAsyncScheduler()
+                        instanceof io.papermc.paper.threadedregions.scheduler.FoliaAsyncScheduler));
     }
 
     /**

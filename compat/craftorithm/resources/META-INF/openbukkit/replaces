@@ -1,0 +1,2 @@
+# Classes of Craftorithm this adapter replaces (never loaded): they change Mojang's recipe manager directly.
+pers/yufiria/craftorithm/recipe/nms/paper/NmsRecipeAccessor260300

@@ -13,6 +13,21 @@ import org.openbukkit.NmsMode;
 public final class PaperAdventure {
     private PaperAdventure() {}
 
+    /** Paper's serializer between Adventure's and Mojang's texts ({@link #asAdventure}, {@link #asVanilla}). */
+    public static final net.kyori.adventure.text.serializer.ComponentSerializer<
+                    Component, Component, net.minecraft.network.chat.Component>
+            WRAPPER_AWARE_SERIALIZER = new net.kyori.adventure.text.serializer.ComponentSerializer<>() {
+                @Override
+                public Component deserialize(net.minecraft.network.chat.Component input) {
+                    return asAdventure(input);
+                }
+
+                @Override
+                public net.minecraft.network.chat.Component serialize(Component component) {
+                    return asVanilla(component);
+                }
+            };
+
     public static net.minecraft.network.chat.Component asVanilla(Component text) {
         NmsMode.require("PaperAdventure.asVanilla");
         return text == null
@@ -46,5 +61,10 @@ public final class PaperAdventure {
 
     public static net.minecraft.network.chat.Component asVanillaNullable(Component text) {
         return text == null ? null : asVanilla(text);
+    }
+
+    /** Mojang's empty text for no text, else {@link #asVanilla}. */
+    public static net.minecraft.network.chat.Component asVanillaNullToEmpty(Component text) {
+        return text == null ? net.minecraft.network.chat.Component.empty() : asVanilla(text);
     }
 }

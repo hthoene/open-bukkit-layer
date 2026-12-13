@@ -34,6 +34,12 @@ final class Pets {
         Entity view = (Entity) (Object) new EntityView(server, zombie);
         log.info("pets view: " + view.getType() + ", same entity "
                 + view.getUniqueId().equals(zombie.getUUID()) + ", handle " + (InternalsPlugin.handle(view) == zombie));
+        // eco's toBukkitEntity: Paper's static CraftEntity.getEntity(CraftServer, Entity)
+        Entity found = (Entity) CraftEntity.class
+                .getMethod("getEntity", CraftServer.class, net.minecraft.world.entity.Entity.class)
+                .invoke(null, server, pig);
+        log.info("pets getEntity: " + found.getType() + ", same entity "
+                + found.getUniqueId().equals(pig.getUUID()));
         UUID pigId = pig.getUUID();
         pig.discard();
         zombie.discard();

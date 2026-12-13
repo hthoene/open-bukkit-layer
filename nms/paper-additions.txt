@@ -876,9 +876,6 @@ method net/minecraft/server/level/WorldGenRegion getRawBrightness(Lnet/minecraft
 method net/minecraft/server/level/progress/LevelLoadListener noop()Lnet/minecraft/server/level/progress/LevelLoadListener;
 method net/minecraft/server/level/progress/LoggingLevelLoadListener <init>(ZLnet/minecraft/server/level/ServerLevel;)V
 method net/minecraft/server/network/ClientDebugInfo getBrand()Ljava/lang/String;
-method net/minecraft/server/network/CommonListenerCookie <init>(Lcom/mojang/authlib/GameProfile;ILnet/minecraft/server/level/ClientInformation;ZLnet/minecraft/server/network/ClientDebugInfo;Ljava/util/Set;Lio/papermc/paper/util/KeepAlive;)V
-method net/minecraft/server/network/CommonListenerCookie channels()Ljava/util/Set;
-method net/minecraft/server/network/CommonListenerCookie keepAlive()Lio/papermc/paper/util/KeepAlive;
 method net/minecraft/server/network/EventLoopGroupHolder remote(Ljava/net/SocketAddress;Z)Lnet/minecraft/server/network/EventLoopGroupHolder;
 method net/minecraft/server/network/ServerCommonPacketListenerImpl disconnectAsync(Lnet/minecraft/network/DisconnectionDetails;)V
 method net/minecraft/server/network/ServerCommonPacketListenerImpl disconnectAsync(Lnet/minecraft/network/chat/Component;)V

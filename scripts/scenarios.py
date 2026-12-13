@@ -629,6 +629,8 @@ SCENARIOS = [
         "run lower it lower",
         # Plugins' own Bukkit objects of their Mojang entities (SimplePets, MyPet, BetterHud).
         "run pets it pets",
+        # An NPC's connection with a latency of its own (NpcPlugin): Paper's KeepAlive and cookie.
+        "run keepalive it keepalive",
     ],
      "deviations": {
          "console:tracking": {"why": "Spigot's TrackingRange answers the ranges of spigot.yml; Soulshale tracks"

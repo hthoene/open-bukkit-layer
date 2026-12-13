@@ -171,7 +171,9 @@ SCENARIOS = [
     {"name": "Multiverse-Core", "plugins": ["Multiverse-Core"], "steps": [
         "a /mv setspawn", "wait 1",
         "con mv create scenworld normal -s 7", "wait 30", "probe worlds worlds",
-        "con mv tp pt00000 scenworld", "wait 3", "probe tp player pt00000",
+        "con mv tp pt00000 scenworld",
+        # Multiverse sets the world's game mode a tick after the player arrived there.
+        "await 30 player pt00000 ~ \"gamemode\": \"SURVIVAL\"", "probe tp player pt00000",
         "run list mv list", "a /mv tp world", "wait 2", "probe back player pt00000", "chat tp_chat",
     ]},
     # Worlds creates its worlds through Paper's ServerLevel constructor and the server's level

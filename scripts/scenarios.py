@@ -799,6 +799,16 @@ SCENARIOS = [
         "wait 2", "probe api floodgate pt00000", "probe api_b floodgate pt00001",
         "b hello from java", "wait 1", "chat chat",
     ]},
+    # VeinMiner changes the block break speed attribute of a digging player in BlockDamageEvent and
+    # takes it back in BlockDamageAbortEvent and BlockBreakEvent: events that lend the player only
+    # to read, whose attribute writes the world makes in its next tick.
+    {"name": "VeinMiner", "plugins": ["VeinMiner"], "steps": [
+        "con gamemode survival pt00001", "con give pt00001 diamond_pickaxe", "wait 2",
+        "con setblock 4 200 2 coal_ore", "con setblock 4 201 2 coal_ore", "wait 1",
+        "b !sneak", "b !dig 4 200 2", "wait 0.3", "b !abort 4 200 2", "wait 1",
+        "b !unsneak", "con setblock 5 200 1 dirt", "b !dig 5 200 1", "wait 1.5", "b !finish 5 200 1", "wait 2",
+        "probe dug blocks world 4 200 1 5 201 2",
+    ]},
     {"name": "CoreProtect", "plugins": ["CoreProtect"], "mask": NUMBERS,
      "reference_gap": "CoreProtect 25.0 disables itself on Minecraft 26.4 (not supported)",
      "steps": [
@@ -842,5 +852,5 @@ SUITE = [
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create",
     "GrimAC", "InteractiveChat", "TPort",
-    "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments",
+    "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner",
 ]

@@ -18,6 +18,7 @@ public class CraftDamageSource implements DamageSource {
     private final Entity direct;
     private final Location location;
     private final Pointers context;
+    private volatile net.minecraft.world.damagesource.DamageSource handle;
 
     public CraftDamageSource(DamageType type, Entity causing, Entity direct, Location location, Pointers context) {
         this.type = type;
@@ -27,10 +28,15 @@ public class CraftDamageSource implements DamageSource {
         this.context = context;
     }
 
-    /** Mojang's damage source of the same type, entities (their mirrors) and place (NMS mode). */
+    /** Mojang's damage source of the same type, entities (their mirrors) and place, built once (NMS mode). */
     public net.minecraft.world.damagesource.DamageSource getHandle() {
         org.openbukkit.NmsMode.require("CraftDamageSource.getHandle");
-        return (net.minecraft.world.damagesource.DamageSource) org.openbukkit.NmsMode.damageSource(this);
+        var h = handle;
+        if (h == null) {
+            h = (net.minecraft.world.damagesource.DamageSource) org.openbukkit.NmsMode.damageSource(this);
+            handle = h;
+        }
+        return h;
     }
 
     @Override

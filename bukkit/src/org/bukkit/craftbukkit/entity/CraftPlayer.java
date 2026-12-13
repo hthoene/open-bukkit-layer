@@ -28,19 +28,21 @@ public abstract class CraftPlayer extends CraftPlayerHandle implements org.bukki
      * Marks a channel as one the client listens on and fires {@code PlayerRegisterChannelEvent}
      * when it is new (CraftBukkit does this for {@code minecraft:register}).
      *
+     * @return whether the channel was new
      * @throws IllegalStateException when the player has {@link #MAX_CHANNELS} channels already
      * @throws IllegalArgumentException when the name is no valid channel
      */
-    public void addChannel(String channel) {
+    public boolean addChannel(String channel) {
         if (channels.size() >= MAX_CHANNELS) {
             throw new IllegalStateException("Cannot register channel '" + channel + "'. Too many channels registered!");
         }
         String c = org.bukkit.plugin.messaging.StandardMessenger.validateAndCorrectChannel(channel);
-        if (channels.add(c)) {
-            org.bukkit.Bukkit.getPluginManager()
-                    .callEvent(
-                            new org.bukkit.event.player.PlayerRegisterChannelEvent((org.bukkit.entity.Player) this, c));
+        if (!channels.add(c)) {
+            return false;
         }
+        org.bukkit.Bukkit.getPluginManager()
+                .callEvent(new org.bukkit.event.player.PlayerRegisterChannelEvent((org.bukkit.entity.Player) this, c));
+        return true;
     }
 
     /**
@@ -66,13 +68,19 @@ public abstract class CraftPlayer extends CraftPlayerHandle implements org.bukki
         return (float) (p.getHealth() * p.getHealthScale() / (max == null ? 20.0 : max.getValue()));
     }
 
-    /** The opposite of {@link #addChannel}; fires {@code PlayerUnregisterChannelEvent} when the channel was known. */
-    public void removeChannel(String channel) {
+    /**
+     * The opposite of {@link #addChannel}; fires {@code PlayerUnregisterChannelEvent} when the channel was known.
+     *
+     * @return whether the channel was known
+     */
+    public boolean removeChannel(String channel) {
         String c = org.bukkit.plugin.messaging.StandardMessenger.validateAndCorrectChannel(channel);
-        if (channels.remove(c)) {
-            org.bukkit.Bukkit.getPluginManager()
-                    .callEvent(new org.bukkit.event.player.PlayerUnregisterChannelEvent(
-                            (org.bukkit.entity.Player) this, c));
+        if (!channels.remove(c)) {
+            return false;
         }
+        org.bukkit.Bukkit.getPluginManager()
+                .callEvent(
+                        new org.bukkit.event.player.PlayerUnregisterChannelEvent((org.bukkit.entity.Player) this, c));
+        return true;
     }
 }

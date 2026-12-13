@@ -304,7 +304,7 @@ public final class VFolia {
     static final AsyncScheduler ASYNC = new Async();
 
     /** Public so that plugins may call its methods by reflection (MinerTrack). */
-    public static final class Async implements AsyncScheduler {
+    public static final class Async extends io.papermc.paper.threadedregions.scheduler.FoliaAsyncScheduler {
         private final Map<Plugin, java.util.Set<FTask>> tasks = new ConcurrentHashMap<>();
 
         private FTask schedule(Plugin plugin, Consumer<ScheduledTask> body, long delay, long period, TimeUnit unit) {

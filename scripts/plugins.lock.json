@@ -47,6 +47,12 @@
     "version": "2026.50",
     "sha256": "eba0b94c784b4ed9bfe35df7fb83b51942b794fb75594b68597456642d225a7c"
   },
+  "Craftorithm": {
+    "source": "url",
+    "url": "https://cdn.spiget.org/file/spiget-resources/108429.jar",
+    "version": "1.16.8.2",
+    "sha256": "ab4d608efd6bd7c5c11251c84025f6cee2778312a8b107d9ddf300c6dffc553a"
+  },
   "EcoItems": {
     "source": "url",
     "url": "https://api.spiget.org/v2/resources/117785/download",

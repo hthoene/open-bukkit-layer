@@ -1,0 +1,2 @@
+# Compile-time only: none; the Craftorithm types the adapter uses are stand-ins (stubs/).
+# <url> <sha1>

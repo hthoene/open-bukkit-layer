@@ -20,4 +20,15 @@ public final class MCUtil {
             ((VScheduler) Bukkit.getScheduler()).onMain(task);
         }
     };
+
+    /**
+     * A stack of Mojang's item form ({@code id}, {@code count}, {@code components}), as Paper's
+     * reads it: the data version is dropped, the rest read as the item (empty when it is none).
+     */
+    public static org.bukkit.inventory.ItemStack deserializeItem(net.minecraft.nbt.CompoundTag compound) {
+        org.openbukkit.NmsMode.require("MCUtil.deserializeItem");
+        net.minecraft.nbt.CompoundTag tag = compound.copy();
+        tag.remove("DataVersion");
+        return org.openbukkit.VItemStack.fromSnbt(tag.toString());
+    }
 }

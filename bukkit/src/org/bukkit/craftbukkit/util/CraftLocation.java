@@ -16,6 +16,22 @@ public final class CraftLocation {
         return new Location(world, vec.x(), vec.y(), vec.z(), yaw, pitch);
     }
 
+    public static Location toBukkit(net.minecraft.world.phys.Vec3 vec) {
+        return toBukkit(vec, null);
+    }
+
+    public static Location toBukkit(net.minecraft.core.Vec3i pos) {
+        return toBukkit(pos, (World) null);
+    }
+
+    public static Location toBukkit(net.minecraft.core.Vec3i pos, World world) {
+        return new Location(world, pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    public static Location toBukkit(net.minecraft.core.Vec3i pos, World world, float yaw, float pitch) {
+        return new Location(world, pos.getX(), pos.getY(), pos.getZ(), yaw, pitch);
+    }
+
     public static Location toBukkit(net.minecraft.core.BlockPos pos) {
         return toBukkit(pos, (World) null);
     }

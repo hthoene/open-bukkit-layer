@@ -292,6 +292,18 @@ public final class SelfTest {
                                         .size()
                                 == 1,
                 "Paper's Ingredient.ofStacks (CustomCrafting)");
+        ArmorStand seat = new ArmorStand(EntityTypes.ARMOR_STAND, level);
+        seat.setPos(2, 70, 2);
+        var lookup = PaperMembers.entityLookup(level);
+        check(
+                lookup.addNewEntity(seat)
+                        && ((FakeHost) Nms.host()).spawned.contains("minecraft:armor_stand")
+                        && !lookup.addNewEntity(player, false),
+                "Paper's EntityLookup.addNewEntity spawns in the server's world, never a player (FAWE, sit plugins)");
+        var antiXray = PaperMembers.paperConfig(level).anticheat.antiXray;
+        check(
+                !antiXray.enabled && antiXray.maxBlockHeight == 64 && antiXray.hiddenBlocks.isEmpty(),
+                "Paper's anti-xray settings are off (Voxy)");
         var attributes = (java.util.Map<?, ?>) Fields.get(
                 player.getAttributes(), net.minecraft.world.entity.ai.attributes.AttributeMap.class, "attributes");
         check(
@@ -931,6 +943,15 @@ public final class SelfTest {
         @Override
         public boolean isServerThread() {
             return true;
+        }
+
+        /** Entities plugins added to a shadow level, by type. */
+        final List<String> spawned = new CopyOnWriteArrayList<>();
+
+        @Override
+        public Entity spawnEntity(String dimension, String type, double x, double y, double z, String snbt) {
+            spawned.add(type);
+            return new Entity(UUID.randomUUID(), type, reserveEntityIds(1), dimension, x, y, z, 0, 0);
         }
 
         @Override

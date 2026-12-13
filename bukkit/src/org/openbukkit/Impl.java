@@ -65,8 +65,29 @@ public final class Impl {
     /** The generated concrete subclass of {@code base}. */
     @SuppressWarnings("unchecked")
     public static <T> Class<? extends T> of(Class<T> base) {
-        return (Class<? extends T>) GENERATED.computeIfAbsent(base, b -> generate(b, java.util.List.of(), null));
+        return (Class<? extends T>) GENERATED.computeIfAbsent(base, b -> generate(b, java.util.List.of(), null, null));
     }
+
+    /** The classes {@link #named} generated, by base and interfaces. */
+    private static final Map<java.util.List<Class<?>>, Class<?>> NAMED = new ConcurrentHashMap<>();
+
+    /**
+     * NMS mode: the generated concrete subclass of {@code base} that also implements {@code extra},
+     * under a CraftBukkit name plugins cast to ({@code org.bukkit.craftbukkit.block.CraftChest}),
+     * defined in the package of {@code host}. One class per base and interfaces: the first name
+     * asked for stays.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> Class<? extends T> named(Class<T> base, String name, Class<?> host, Class<?>... extra) {
+        java.util.List<Class<?>> key = new java.util.ArrayList<>();
+        key.add(base);
+        key.addAll(java.util.List.of(extra));
+        return (Class<? extends T>) NAMED.computeIfAbsent(
+                java.util.List.copyOf(key), k -> generate(base, k.subList(1, k.size()), null, new Named(name, host)));
+    }
+
+    /** The name of a generated class and the class whose package it is defined in. */
+    private record Named(String name, Class<?> host) {}
 
     private static final Map<Class<?>, Class<?>> OPEN = new ConcurrentHashMap<>();
 
@@ -78,7 +99,7 @@ public final class Impl {
      * (CraftServer, handle)}, which sets it and calls {@code base(Object, handle)}.
      */
     static Class<?> open(Class<?> base, ClassDesc handle) {
-        return OPEN.computeIfAbsent(base, b -> generate(b, java.util.List.of(), handle));
+        return OPEN.computeIfAbsent(base, b -> generate(b, java.util.List.of(), handle, null));
     }
 
     /**
@@ -95,7 +116,7 @@ public final class Impl {
         key.add(base);
         key.addAll(java.util.List.of(extra));
         return (Class<? extends T>) GENERATED_WITH.computeIfAbsent(
-                java.util.List.copyOf(key), k -> generate(base, k.subList(1, k.size()), null));
+                java.util.List.copyOf(key), k -> generate(base, k.subList(1, k.size()), null, null));
     }
 
     /** A constructor of the generated subclass of {@code base} with the given parameter types. */
@@ -146,7 +167,11 @@ public final class Impl {
                 || base.getClassLoader() != Impl.class.getClassLoader()) {
             return null;
         }
-        String name = "org.bukkit.craftbukkit.entity.Craft" + api.getSimpleName();
+        String name = CraftEntities.craftName(api);
+        if (CraftEntities.written(name)) {
+            // a class of the hierarchy (CraftZombie): this one extends it under another name
+            return null;
+        }
         // one class per name: two entity types of one API interface (other mixins) or bases keep the other name
         java.util.List<Class<?>> key = new java.util.ArrayList<>(extra);
         key.add(0, base);
@@ -271,10 +296,10 @@ public final class Impl {
         }
     }
 
-    private static Class<?> generate(Class<?> base, java.util.List<Class<?>> extra, ClassDesc open) {
+    private static Class<?> generate(Class<?> base, java.util.List<Class<?>> extra, ClassDesc open, Named named) {
         Set<Class<?>> seen = new HashSet<>();
         Map<String, Method> missing = missingMethods(base, extra, seen);
-        String craft = craftEntityName(base, extra);
+        String craft = named != null ? named.name() : craftEntityName(base, extra);
         StringBuilder name = new StringBuilder(
                 base == CraftServerBase.class || base == CraftServerPlain.class
                         ? SERVER
@@ -284,7 +309,7 @@ public final class Impl {
         }
         ClassDesc self = ClassDesc.of(craft != null ? craft : name.toString());
         // NMS mode: the entity's getHandle() with the type of its mirror (CraftItem.getHandle() is an ItemEntity).
-        Class<?> handle = craft != null ? NmsMode.entityClass(entityApi(extra)) : null;
+        Class<?> handle = craft != null && named == null ? NmsMode.entityClass(entityApi(extra)) : null;
         ClassDesc parent = ClassDesc.of(base.getName());
         String api = apiName(base);
         byte[] bytes = ClassFile.of().build(self, cb -> {
@@ -413,7 +438,9 @@ public final class Impl {
             }
         });
         try {
-            Class<?> host = craft != null ? org.bukkit.craftbukkit.entity.CraftEntity.class : base;
+            Class<?> host = named != null
+                    ? named.host()
+                    : craft != null ? org.bukkit.craftbukkit.entity.CraftEntity.class : base;
             return MethodHandles.privateLookupIn(host, MethodHandles.lookup()).defineClass(bytes);
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);

@@ -126,6 +126,10 @@ final class WorldEvents {
         if (kinds.contains(SoulEvents.event.BLOCK_BREAK)) {
             kinds.add(SoulEvents.event.BLOCK_DROP);
         }
+        // PlayerPickupArrowEvent shares the handler list of PlayerPickupItemEvent (the item kind).
+        if (kinds.contains(SoulEvents.event.ENTITY_PICKUP_ITEM)) {
+            kinds.add(SoulEvents.event.PLAYER_PICKUP_ARROW);
+        }
         // PlayerLaunchProjectileEvent takes the stack of the throw before the launch.
         if (kinds.contains(SoulEvents.event.PROJECTILE_LAUNCH)) {
             kinds.add(SoulEvents.event.PLAYER_LAUNCH_PROJECTILE);

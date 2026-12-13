@@ -1,0 +1,3 @@
+# Compile-time only: the eco plugin jar the adapter is written against (never shipped).
+# <url> <sha1>
+https://cdn.modrinth.com/data/E4spwmyA/versions/osAhcVW7/eco-2026.50-modrinth.jar 3d1e0c6bfeab00a9b8d0ded7cc75790bfe3ec5a9

@@ -12,7 +12,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitScheduler;
 import org.bukkit.scheduler.BukkitTask;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
@@ -22,7 +21,7 @@ import org.openbukkit.jvm.Native;
  * server thread between ticks, which may use every world: Bukkit's "main thread"), asynchronous
  * ones run on a JVM pool.
  */
-public abstract class VScheduler implements BukkitScheduler {
+public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftScheduler {
     /** The world index that stands for the global owner in {@link #sync}. */
     static final int GLOBAL = -1;
 

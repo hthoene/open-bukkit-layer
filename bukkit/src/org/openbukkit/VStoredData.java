@@ -128,7 +128,13 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
     @Override
     public void remove(NamespacedKey key) {
         VEntityKinds.notNull(key, "The NamespacedKey key");
-        change(d -> d.remove(key));
+        // Removing an absent key writes nothing: plugins remove markers on every block change
+        // (eco), also in events whose world is lent read-only.
+        VPersistentData d = load();
+        if (d.has(key)) {
+            d.remove(key);
+            store(d);
+        }
     }
 
     @Override

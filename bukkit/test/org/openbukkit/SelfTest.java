@@ -586,7 +586,10 @@ public final class SelfTest {
         for (String name : new String[] {
             "org.bukkit.craftbukkit.entity.CraftEntityHandle",
             "org.bukkit.craftbukkit.entity.CraftPlayerHandle",
-            "org.bukkit.craftbukkit.CraftWorld"
+            "org.bukkit.craftbukkit.CraftWorld",
+            "org.bukkit.craftbukkit.block.CraftBlock",
+            "org.bukkit.craftbukkit.block.CraftBlockState",
+            "org.bukkit.craftbukkit.block.CraftBlockEntityState"
         }) {
             byte[] plain;
             try (InputStream in =

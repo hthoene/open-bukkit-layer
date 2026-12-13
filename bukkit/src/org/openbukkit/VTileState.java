@@ -16,7 +16,9 @@ import org.bukkit.block.TileState;
  * like Paper's snapshot, the changed keys and the persistent data ({@code PublicBukkitValues})
  * are written back on {@link #update}.
  */
-public abstract class VTileState extends VBlockState implements TileState {
+public abstract class VTileState
+        extends org.bukkit.craftbukkit.block.CraftBlockEntityState<net.minecraft.world.level.block.entity.BlockEntity>
+        implements TileState {
     static final String KEY = "PublicBukkitValues";
 
     private Map<String, Object> nbt;
@@ -35,6 +37,11 @@ public abstract class VTileState extends VBlockState implements TileState {
             nbt = NativeAccess.blockEntityData(world, x, y, z);
         }
         return nbt;
+    }
+
+    @Override
+    protected String snapshotSnbt() {
+        return Snbt.write(nbt());
     }
 
     /** Takes a block entity's data read already as the snapshot. */

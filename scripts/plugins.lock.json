@@ -35,6 +35,18 @@
     "version": "2.10.2",
     "sha256": "99bc2b7b0af7846cc45d5800ea0acfae6846d479e048b8e5995c5afa53df27be"
   },
+  "eco": {
+    "source": "modrinth:E4spwmyA",
+    "url": "https://cdn.modrinth.com/data/E4spwmyA/versions/osAhcVW7/eco-2026.50-modrinth.jar",
+    "version": "2026.50",
+    "sha256": "eba0b94c784b4ed9bfe35df7fb83b51942b794fb75594b68597456642d225a7c"
+  },
+  "EcoItems": {
+    "source": "url",
+    "url": "https://api.spiget.org/v2/resources/117785/download",
+    "version": "2026.49",
+    "sha256": "4871f4d14136465b6233c3362dae7b02f7a400270d88e3b425716f34bc9d40d6"
+  },
   "EssentialsX": {
     "source": "modrinth:essentialsx",
     "names": [
@@ -50,11 +62,23 @@
     "version": "2.22.0",
     "sha256": "e5b0211f98af1eaba712d9294997639a39209db1fc842394a0923820073ec65a"
   },
+  "ExcellentCrates": {
+    "source": "modrinth:TdefKtjL",
+    "url": "https://cdn.modrinth.com/data/TdefKtjL/versions/iZVIXY6R/ExcellentCrates-6.6.1.jar",
+    "version": "6.6.1",
+    "sha256": "7ce3377f9f214c629fb4bf15fb2d5a617a4c4fa6d4988c209324a9867e2965fb"
+  },
   "floodgate": {
     "source": "url",
     "url": "https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/141/downloads/spigot",
     "version": "2.2.5-b141",
     "sha256": "21570aff9ce17d6983928e8552777760e1ede5050026b04c686b0ae112e6fd7e"
+  },
+  "LagFixer": {
+    "source": "modrinth:lagfixer",
+    "url": "https://cdn.modrinth.com/data/fD1X4Kwd/versions/HgUPBmbu/LagFixer-1.7.2.jar",
+    "sha256": "a126f7542db2e84ed6678ac4f447424e677934249b6a65bc048542b43bdbece1",
+    "version": "1.7.2"
   },
   "LuckPerms": {
     "source": "modrinth:Vebnzrzj",
@@ -73,6 +97,12 @@
     "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-Core/versions/5.7.0/PAPER/multiverse-core-5.7.0.jar",
     "version": "5.7.0",
     "sha256": "1efa6a66a790b928b376d9addf8b90cb9ec6dd11e35558db6acd472f0c7c9ece"
+  },
+  "nightcore": {
+    "source": "modrinth:Y4NRwMW5",
+    "url": "https://cdn.modrinth.com/data/Y4NRwMW5/versions/AIeSQerQ/nightcore-2.16.6.jar",
+    "version": "2.16.6",
+    "sha256": "9c82a7d2e76277c0cf490e7c85b2ce827d953ec0a7977337c25690c56b472c5a"
   },
   "PlaceholderAPI": {
     "source": "hangar:PlaceholderAPI",
@@ -117,5 +147,11 @@
     "url": "https://cdn.modrinth.com/data/DKY9btbd/versions/fiHLM6oY/worldguard-bukkit-7.0.21.jar",
     "version": "7.0.21",
     "sha256": "070223c535629f3f5d15f002388c1e3ae615a5f4ba051e7ccfb5d716540547a9"
+  },
+  "VillagersRemember": {
+    "source": "hangar:VillagersRemember",
+    "url": "https://hangarcdn.papermc.io/plugins/SasnycoN/VillagersRemember/versions/0.14.1-beta/PAPER/villagers-remember-paper-26.4-0.14.1-beta.jar",
+    "sha256": "fbd906f579ae07eb0eadd6fead4e1f71887d7c3945935747f36f3a96fbbcf267",
+    "version": "0.14.1-beta"
   }
 }

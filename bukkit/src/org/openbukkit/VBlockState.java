@@ -14,13 +14,13 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
     private static final MethodHandle NEW =
             Impl.constructor(VBlockState.class, VWorld.class, int.class, int.class, int.class, int.class);
 
-    final VWorld world;
-    final int x;
-    final int y;
-    final int z;
-    int state;
+    protected final VWorld world;
+    protected final int x;
+    protected final int y;
+    protected final int z;
+    protected int state;
     /** A copy ({@link #copy}): it has a location but is not placed, so it updates nothing. */
-    boolean unplaced;
+    protected boolean unplaced;
 
     protected VBlockState(VWorld world, int x, int y, int z, int state) {
         this.world = world;

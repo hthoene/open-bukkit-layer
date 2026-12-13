@@ -90,8 +90,8 @@ public final class LayerLoader extends URLClassLoader {
             "org.bukkit.craftbukkit.entity.CraftPlayer", "net/minecraft/server/level/ServerPlayer");
 
     /**
-     * The superclasses of the CraftBukkit entity classes that declare their members naming Mojang's
-     * types. Without NMS mode those members are left out, so that {@code getMethod("getHandle")}
+     * The superclasses of the CraftBukkit entity, world and block classes that declare their members
+     * naming Mojang's types. Without NMS mode those members are left out, so that {@code getMethod("getHandle")}
      * on a player's or world's class fails with {@link NoSuchMethodException} (WorldGuard, Orbital
      * Strike Cannon fall back on it)
      * instead of a {@link NoClassDefFoundError}.
@@ -101,7 +101,10 @@ public final class LayerLoader extends URLClassLoader {
             "org.bukkit.craftbukkit.entity.CraftLivingEntityHandle",
             "org.bukkit.craftbukkit.entity.CraftHumanEntityHandle",
             "org.bukkit.craftbukkit.entity.CraftPlayerHandle",
-            "org.bukkit.craftbukkit.CraftWorld");
+            "org.bukkit.craftbukkit.CraftWorld",
+            "org.bukkit.craftbukkit.block.CraftBlock",
+            "org.bukkit.craftbukkit.block.CraftBlockState",
+            "org.bukkit.craftbukkit.block.CraftBlockEntityState");
 
     /**
      * Fields of the layer's libraries that Paper's builds of them make public, by class: plugins
@@ -112,9 +115,26 @@ public final class LayerLoader extends URLClassLoader {
     private static final java.util.Map<String, java.util.Set<String>> OPENED =
             java.util.Map.of("com.mojang.brigadier.tree.CommandNode", java.util.Set.of("requirement"));
 
+    /**
+     * CraftBukkit helpers that only convert to and from Mojang's types. Without NMS mode they are
+     * not there, as before the layer had them: plugins that look one up by name (Multiverse-Core's
+     * {@code CraftSpawnCategory}) and then over its methods take their path for servers without them.
+     */
+    private static final java.util.Set<String> NMS_ONLY = java.util.Set.of(
+            "org.bukkit.craftbukkit.CraftSound",
+            "org.bukkit.craftbukkit.block.CraftBlockType",
+            "org.bukkit.craftbukkit.inventory.CraftContainer",
+            "org.bukkit.craftbukkit.inventory.CraftItemType",
+            "org.bukkit.craftbukkit.util.CraftLocation",
+            "org.bukkit.craftbukkit.util.CraftSpawnCategory",
+            "org.bukkit.craftbukkit.util.CraftVector");
+
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
         boolean attached = nms != null;
+        if (!attached && NMS_ONLY.contains(name)) {
+            throw new ClassNotFoundException(name);
+        }
         if (OPENED.containsKey(name)) {
             return defineOpened(name);
         }

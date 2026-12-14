@@ -134,3 +134,48 @@ path = "compat/protocollib/src/com/comphenix/protocol/wrappers/EnumWrappers.java
 source = "mojang"
 anchor = "public enum SoundCategory {"
 reason = "vanilla-data"
+[[clone]]
+path = "bukkit/src/io/papermc/paper/plugin/entrypoint/Entrypoint.java"
+source = "paper"
+anchor = "public static final Entrypoint<PluginBootstrap> BOOTSTRAPPER = new Entrypoint<>(\"bootstrapper\");"
+reason = "api"
+[[clone]]
+path = "bukkit/src/io/papermc/paper/plugin/storage/SimpleProviderStorage.java"
+source = "paper"
+anchor = "protected final List<PluginProvider<T>> providers = new ArrayList<>();"
+reason = "api"
+[[clone]]
+path = "bukkit/src/io/papermc/paper/command/brigadier/argument/VanillaArguments.java"
+source = "mojang"
+anchor = "return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c == '_' || c == ':' || c == '/' || c == '.' || c == '-';"
+reason = "vanilla-data"
+[[clone]]
+path = "bukkit/src/org/bukkit/craftbukkit/util/RandomSourceWrapper.java"
+source = "craftbukkit"
+anchor = "public void setSeed(long seed) {"
+reason = "api"
+[[clone]]
+path = "bukkit/src/org/bukkit/craftbukkit/util/RandomSourceWrapper.java"
+source = "craftbukkit"
+anchor = "return random.nextInt(origin, bound);"
+reason = "api"
+[[clone]]
+path = "bukkit/src/org/bukkit/craftbukkit/util/CraftVector.java"
+source = "paper"
+anchor = "public static Vector toBukkit(net.minecraft.core.BlockPos pos) {"
+reason = "api"
+[[clone]]
+path = "bukkit/src/org/bukkit/craftbukkit/inventory/CraftInventoryEnchanting.java"
+source = "craftbukkit"
+anchor = "public CraftInventoryEnchanting(net.minecraft.world.Container inventory) {"
+reason = "api"
+[[clone]]
+path = "bukkit/src/org/bukkit/craftbukkit/inventory/view/CraftAnvilView.java"
+source = "craftbukkit"
+anchor = "/** The costs a plugin set on an anvil inventory without a menu go to this view's menu (Paper's help"
+reason = "api"
+[[clone]]
+path = "bukkit/src/org/bukkit/craftbukkit/block/CraftBlock.java"
+source = "paper"
+anchor = "case NORTH -> BlockFace.NORTH;"
+reason = "api"

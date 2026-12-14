@@ -24,7 +24,8 @@ public final class Boot {
     private static final int CALL_DISABLE = 1;
     private static final int CALL_NOOP = 2;
     private static final int CALL_UPCALL_LOOP = 3;
-    private static final int CALLS = 4;
+    private static final int CALL_MARK_THREAD = 4;
+    private static final int CALLS = 5;
     /** Whether the native call table holds this class's enable and disable. */
     private static boolean linked;
 
@@ -36,7 +37,7 @@ public final class Boot {
      * @param host the host's root table ({@code HostRoot})
      * @param id the plugin id
      * @param calls the native call table: enable and disable (written here), then two
-     *     functions for measurements
+     *     functions for measurements and the one {@link Native} calls on a thread's first upcall
      * @return a status of {@link SoulCore.status}
      */
     public static int load(long host, int id, long calls) {
@@ -61,6 +62,7 @@ public final class Boot {
                         Native.upcall(lookup.findStatic(Boot.class, "disable", type), SoulCore.Fn.LifecycleFn));
                 Native.noop = table.getAtIndex(ADDRESS, CALL_NOOP).address();
                 Native.upcallLoop = table.getAtIndex(ADDRESS, CALL_UPCALL_LOOP).address();
+                Native.linkMarkThread(table.getAtIndex(ADDRESS, CALL_MARK_THREAD));
                 linked = true;
             }
             // The expanded class path, e.g. for the training run of an AOT cache.

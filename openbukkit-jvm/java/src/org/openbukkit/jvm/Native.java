@@ -58,6 +58,17 @@ public final class Native {
     public static long noop;
     /** Address of {@code u64 upcall_loop(fn(int) -> int, u64 n)} (measurements). */
     public static long upcallLoop;
+    /**
+     * {@code mark_native_thread()} of the native library (thread_exit.rs), called once per thread
+     * on its first upcall: on Windows the thread then leaves the JVM before it ends, outside the
+     * system's loader lock. Null before {@link Boot#load} linked it.
+     */
+    private static volatile MethodHandle markThread;
+
+    /** Links {@link #markThread} to the native function at {@code fn}. */
+    static void linkMarkThread(MemorySegment fn) {
+        markThread = LINKER.downcallHandle(fn, FunctionDescriptor.ofVoid());
+    }
 
     /** Advances {@link #epoch} on the {@link #owner} thread (a host call starts or ended). */
     public static void bump() {
@@ -199,7 +210,25 @@ public final class Native {
     }
 
     private static long enterUpcall() {
-        return SCRATCH.get().enter();
+        Scratch scratch = SCRATCH.get();
+        if (!scratch.marked) {
+            markThread(scratch);
+        }
+        return scratch.enter();
+    }
+
+    /** The thread's first upcall: {@link #markThread}. */
+    private static void markThread(Scratch scratch) {
+        MethodHandle mark = markThread;
+        if (mark == null) {
+            return;
+        }
+        scratch.marked = true;
+        try {
+            mark.invokeExact();
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private static void leaveUpcall(long saved) {
@@ -293,6 +322,8 @@ public final class Native {
         private long at;
         /** Where {@link #reset} starts: the end of what the host calls in progress still use. */
         private long floor;
+        /** {@link #markThread} ran on this thread. */
+        private boolean marked;
 
         /** Starts a call: everything allocated by the previous one is reused. */
         public Scratch reset() {

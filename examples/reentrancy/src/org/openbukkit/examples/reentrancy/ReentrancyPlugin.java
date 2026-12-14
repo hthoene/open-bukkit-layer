@@ -30,6 +30,12 @@ import org.bukkit.plugin.java.JavaPlugin;
  * {@code checkLoaded}). {@code reentrancy create <world>} creates the world from a command,
  * {@code reentrancy check <world>} prints what the generator saw and what the world holds. Expected:
  * no deadlock, no crash, the world loads with the generator's blocks and the settings made.
+ *
+ * <p>{@code reentrancy stress <prefix> <count>} creates {@code count} worlds with structures while
+ * a Java thread starts threads and collects garbage without pause: the stronghold search of each
+ * world asks the generator's biome provider from server threads that end right after, while the
+ * JVM keeps reaching safepoints with threads that were just created. Expected: every world loads
+ * ({@code reentrancy stress <prefix>: done <count>}), no hang.
  */
 public final class ReentrancyPlugin extends JavaPlugin implements Listener {
     /** Surface height of the generated land: stone below, three dirt, grass on top. */
@@ -57,7 +63,7 @@ public final class ReentrancyPlugin extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length != 2) {
+        if (args.length < 2) {
             return false;
         }
         String name = args[1];
@@ -71,11 +77,68 @@ public final class ReentrancyPlugin extends JavaPlugin implements Listener {
                 sender.sendMessage("reentrancy create " + name + ": " + (world != null ? "loaded" : "null"));
             }
             case "check" -> check(sender, name);
+            case "stress" -> {
+                if (args.length != 3) {
+                    return false;
+                }
+                stress(sender, name, Integer.parseInt(args[2]));
+            }
             default -> {
                 return false;
             }
         }
         return true;
+    }
+
+    /** Creates {@code count} worlds with structures while {@link Churn} runs. */
+    private void stress(CommandSender sender, String prefix, int count) {
+        Churn churn = new Churn();
+        churn.start();
+        int loaded = 0;
+        try {
+            for (int i = 0; i < count; i++) {
+                World world = Bukkit.createWorld(new WorldCreator(prefix + "x" + i)
+                        .generator(new StructureGenerator(prefix + "x" + i))
+                        .environment(World.Environment.NORMAL)
+                        .seed(i));
+                if (world != null) {
+                    loaded++;
+                }
+            }
+        } finally {
+            churn.stop = true;
+        }
+        sender.sendMessage("reentrancy stress " + prefix + ": " + (loaded == count ? "done " : "loaded ") + loaded);
+    }
+
+    /** Starts short-lived threads and asks for a full collection, again and again. */
+    static final class Churn extends Thread {
+        volatile boolean stop;
+
+        Churn() {
+            super("Reentrancy churn");
+            setDaemon(true);
+        }
+
+        @Override
+        public void run() {
+            while (!stop) {
+                new Thread(() -> {}, "Reentrancy short-lived").start();
+                System.gc();
+            }
+        }
+    }
+
+    /** {@link Generator} with Vanilla's structures: the world's stronghold search asks its biomes. */
+    static final class StructureGenerator extends Generator {
+        StructureGenerator(String worldName) {
+            super(worldName);
+        }
+
+        @Override
+        public boolean shouldGenerateStructures(WorldInfo info, Random random, int chunkX, int chunkZ) {
+            return true;
+        }
     }
 
     private void check(CommandSender sender, String name) {
@@ -112,7 +175,7 @@ public final class ReentrancyPlugin extends JavaPlugin implements Listener {
     }
 
     /** The generator: flat land, every step its own, run in parallel. */
-    static final class Generator extends ChunkGenerator {
+    static class Generator extends ChunkGenerator {
         final String worldName;
         final AtomicInteger noise = new AtomicInteger();
         final AtomicInteger surface = new AtomicInteger();

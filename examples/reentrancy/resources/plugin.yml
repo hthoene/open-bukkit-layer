@@ -5,4 +5,4 @@ api-version: '1.21'
 description: Test helper of scripts/scenario-test.sh. Creates a world with a parallel-capable generator that changes the world from its generation threads, from getDefaultPopulators and from WorldInitEvent inside a synchronized method, as plot plugins do.
 commands:
   reentrancy:
-    description: "reentrancy create <world> creates the world, reentrancy check <world> tells what the generator saw and what the world holds."
+    description: "reentrancy create <world> creates the world, reentrancy check <world> tells what the generator saw and what the world holds, reentrancy stress <prefix> <count> creates worlds with structures while threads start and the JVM collects."

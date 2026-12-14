@@ -66,6 +66,10 @@ items:
 """
 
 SCENARIOS = [
+    {"name": "Block break statistics", "plugins": [], "steps": [
+        "probe listen break_stats", "con setblock 2 200 2 coal_ore", "wait 1",
+        "b !dig 2 200 2", "wait 1", "probe counts break_stats_result pt00001",
+    ]},
     {"name": "Baseline (no plugins)", "plugins": [], "steps": [
         "a /give pt00001 diamond 5", "a /tp pt00001 6.5 200 2.5", "wait 1",
         "probe give player pt00001", "b hello from b", "chat chat",
@@ -844,6 +848,7 @@ SCENARIOS = [
 # The fixed set: popular plugins with their main commands, run every night (CI) with the jars
 # pinned in scripts/plugins.lock.json (scripts/scenario-test.sh --suite).
 SUITE = [
+    "Block break statistics",
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",

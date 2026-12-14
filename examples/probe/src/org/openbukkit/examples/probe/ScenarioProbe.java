@@ -95,6 +95,11 @@ final class ScenarioProbe implements CommandExecutor {
                                 round(p.getLocation().getZ()));
             }
             case "thread_pos" -> THREAD_POSITIONS.get(a[0]);
+            case "break_stats" -> {
+                Bukkit.getPluginManager().registerEvents(new StatisticProbe(), plugin);
+                yield "started";
+            }
+            case "break_stats_result" -> StatisticProbe.result(Bukkit.getPlayerExact(a[0]));
             case "async_stat" -> asyncStatistic(a[0]);
             case "async_stat_result" -> ASYNC_STATISTICS.get(a[0]);
             case "exact" -> exactRecipe(a[0]);

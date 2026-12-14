@@ -337,7 +337,21 @@ fn runtime_options(feature: Option<u32>) -> Vec<String> {
     if feature.is_some_and(|f| f >= 26) {
         options.push("--enable-final-field-mutation=ALL-UNNAMED".to_owned());
     }
+    options.extend(gc_thread_options(cfg!(windows)));
     options
+}
+
+/// Windows: the collector starts all its threads with the JVM instead of during a collection.
+/// A server thread that called into Java detaches from the JVM when it ends, in a thread-local
+/// destructor that Windows runs under its loader lock, and the detach waits until a running
+/// collection is over. A collection that starts a thread waits for it, but no thread starts
+/// while the loader lock is held: the JVM, and with it the server, would stop for good.
+fn gc_thread_options(windows: bool) -> Vec<String> {
+    if windows {
+        vec!["-XX:-UseDynamicNumberOfGCThreads".to_owned()]
+    } else {
+        Vec::new()
+    }
 }
 
 /// The `libjvm` of a Java home (`bin/server/jvm.dll` on Windows).
@@ -1253,6 +1267,24 @@ mod tests {
     #[test]
     fn plugin_toml_names_the_java_release() {
         assert_ne!(java_release(), 0);
+    }
+
+    /// Windows: no collector thread may start during a collection, which a thread ending under
+    /// the loader lock would block for good.
+    #[test]
+    fn windows_starts_the_collector_threads_with_the_jvm() {
+        for feature in [None, Some(25), Some(27)] {
+            let options = runtime_options(feature);
+            let fixed = options
+                .iter()
+                .any(|o| o == "-XX:-UseDynamicNumberOfGCThreads");
+            assert_eq!(fixed, cfg!(windows), "{options:?}");
+        }
+        assert_eq!(
+            gc_thread_options(true),
+            ["-XX:-UseDynamicNumberOfGCThreads"]
+        );
+        assert_eq!(gc_thread_options(false), [] as [String; 0]);
     }
 
     #[test]

@@ -44,7 +44,9 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
      */
     <T> T onWorldAndWait(int world, java.util.function.Supplier<T> body) {
         java.util.concurrent.CompletableFuture<T> result = new java.util.concurrent.CompletableFuture<>();
+        var claimed = new java.util.concurrent.atomic.AtomicBoolean();
         onWorld(world, () -> {
+            if (!claimed.compareAndSet(false, true)) return;
             try {
                 result.complete(body.get());
             } catch (RuntimeException | Error e) {
@@ -53,13 +55,19 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         });
         try {
             return result.get(10, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException | InterruptedException e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            if (claimed.compareAndSet(false, true)) {
+                throw new IllegalStateException("World call cancelled before execution", e);
+            }
+            // Once the owner has started, only its actual result can settle a write.
         } catch (java.util.concurrent.ExecutionException e) {
-            throw e.getCause() instanceof RuntimeException r ? r : new IllegalStateException(e.getCause());
-        } catch (java.util.concurrent.TimeoutException e) {
-            throw new IllegalStateException("Open Bukkit Layer: the world did not answer within 10 s", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
+            throw Native.rethrow(e.getCause());
+        }
+        try {
+            return result.join();
+        } catch (java.util.concurrent.CompletionException e) {
+            throw Native.rethrow(e.getCause());
         }
     }
 

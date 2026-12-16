@@ -430,11 +430,7 @@ public abstract class VEntityCommon extends VEntityBase {
         return teleport(destination.getLocation());
     }
 
-    /**
-     * Paper's asynchronous teleport: a player moves at once from any thread, another entity in
-     * its world's next tick; the future completes in that tick (Paper's waits for the chunk), so
-     * code after the call never sees it done.
-     */
+    /** A player moves on the global owner once the destination chunk is loaded. */
     @Override
     public java.util.concurrent.CompletableFuture<Boolean> teleportAsync(
             Location location,
@@ -443,7 +439,6 @@ public abstract class VEntityCommon extends VEntityBase {
         if (location == null || this instanceof VPlayer && location.getWorld() == null) {
             throw new IllegalArgumentException("location" + (location == null ? "" : ".world") + " cannot be null");
         }
-        var future = new java.util.concurrent.CompletableFuture<Boolean>();
         if (this instanceof VPlayer player) {
             Location to = location.clone();
             to.checkFinite();
@@ -451,27 +446,22 @@ public abstract class VEntityCommon extends VEntityBase {
             if (!player.isValid() || !(to.getWorld() instanceof VWorld target) || player.getWorld() != target) {
                 return java.util.concurrent.CompletableFuture.completedFuture(false);
             }
+            int x = to.getBlockX() >> 4;
+            int z = to.getBlockZ() >> 4;
+            var loaded = new java.util.concurrent.CompletableFuture<org.bukkit.Chunk>();
+            // Register before enqueueing so even a fast load runs the teleport on the global owner.
+            var move = loaded.thenApply(chunk -> player.isValid()
+                    && player.getWorld() == target
+                    && target.isChunkLoaded(x, z)
+                    && (options.length == 0 ? player.teleport(to, cause) : player.teleport(to, cause, options)));
             try {
-                ChunkLoads.request(target, to.getBlockX() >> 4, to.getBlockZ() >> 4, () -> {
-                    if (future.isDone()) {
-                        return;
-                    }
-                    try {
-                        future.complete(player.isValid()
-                                && player.getWorld() == target
-                                && target.isChunkLoaded(to.getBlockX() >> 4, to.getBlockZ() >> 4)
-                                && (options.length == 0
-                                        ? player.teleport(to, cause)
-                                        : player.teleport(to, cause, options)));
-                    } catch (RuntimeException e) {
-                        future.completeExceptionally(e);
-                    }
-                });
+                ChunkLoads.enqueue(target, x, z, true, loaded);
             } catch (RuntimeException e) {
-                future.completeExceptionally(e);
+                loaded.completeExceptionally(e);
             }
-            return future;
+            return move;
         }
+        var future = new java.util.concurrent.CompletableFuture<Boolean>();
         Layer.server.scheduler.onMain(() -> {
             try {
                 future.complete(teleport(location, cause));

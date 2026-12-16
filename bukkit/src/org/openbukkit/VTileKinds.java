@@ -173,7 +173,7 @@ final class VTileKinds {
 
     /** The state of a block with a block entity: the kind of its block entity type, with its data as the snapshot. */
     static VTileState create(VWorld world, int x, int y, int z, int state) {
-        return of(world, x, y, z, state, NativeAccess.blockEntityData(world, x, y, z));
+        return of(world, x, y, z, state, NativeAccess.readTile(world, x, y, z));
     }
 
     /** The state of a block whose block entity data is {@code nbt} (with its {@code id}). */
@@ -374,12 +374,7 @@ final class VTileKinds {
         public java.util.UUID getAllowedEditorUniqueId() {
             return isPlaced()
                     ? NativeProps.blockUuid(
-                            getWorld(),
-                            x,
-                            y,
-                            z,
-                            org.openbukkit.abi.SoulBlocks.block_prop.SIGN_EDITOR,
-                            "Sign.getAllowedEditorUniqueId")
+                            this, org.openbukkit.abi.SoulBlocks.block_prop.SIGN_EDITOR, "Sign.getAllowedEditorUniqueId")
                     : null;
         }
 
@@ -396,10 +391,7 @@ final class VTileKinds {
                 throw new IllegalStateException("The blockState must be placed to call this method");
             }
             NativeProps.setBlock(
-                    getWorld(),
-                    x,
-                    y,
-                    z,
+                    this,
                     org.openbukkit.abi.SoulBlocks.block_prop.SIGN_EDITOR,
                     () -> NativeProps.uuid(uuid),
                     "Sign.setAllowedEditorUniqueId");

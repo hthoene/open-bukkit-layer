@@ -294,7 +294,7 @@ final class NativeBatch {
     /**
      * The height map {@code map} of the chunk holding column x/z at that column: the Y above its
      * highest block, loading the chunk as block reads do; {@link Integer#MIN_VALUE} when the
-     * server has no such call or refused (a chunk that cannot load, another world's thread).
+     * server has no such call.
      */
     static int height(World world, int x, int z, int map) {
         if (!Has.BLOCKS) {
@@ -305,7 +305,8 @@ final class NativeBatch {
         if (status == SoulCore.status.NOT_LOADED && NativeAccess.loadChunk(((VWorld) world).id, x >> 4, z >> 4)) {
             status = heights(world, x, z, map, out);
         }
-        return status == SoulCore.status.OK ? out[0] : Integer.MIN_VALUE;
+        Ctx.check(status, "Block height");
+        return out[0];
     }
 
     private static int heights(World world, int x, int z, int map, int[] out) {
@@ -326,7 +327,8 @@ final class NativeBatch {
         MemorySegment sink = Native.sink(s);
         int status = SoulBlocks.entity_nbt_bytes(
                 Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), sink);
-        return status == SoulCore.status.OK ? BinaryNbt.read(Native.sunkBytes()) : new LinkedHashMap<>();
+        Ctx.check(status, "Block entity NBT");
+        return BinaryNbt.read(Native.sunkBytes());
     }
 
     /**

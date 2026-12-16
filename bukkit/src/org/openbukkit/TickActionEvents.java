@@ -194,9 +194,10 @@ final class TickActionEvents {
             return null;
         }
         long pos = SoulEvents.ActionEvent.pos;
-        org.bukkit.Chunk chunk = p.getWorld()
-                .getChunkAt(
-                        a.e().get(JAVA_INT, pos + SoulCore.BlockPos.x), a.e().get(JAVA_INT, pos + SoulCore.BlockPos.z));
+        org.bukkit.Chunk chunk = VChunk.create(
+                (VWorld) p.getWorld(),
+                a.e().get(JAVA_INT, pos + SoulCore.BlockPos.x),
+                a.e().get(JAVA_INT, pos + SoulCore.BlockPos.z));
         if (action == SoulEvents.gameplay_action.PLAYER_CHUNK_LOAD) {
             return Events.listens(PlayerChunkLoadEvent.class)
                     ? EventStates.Fire.of(a.e(), new PlayerChunkLoadEvent(chunk, p))

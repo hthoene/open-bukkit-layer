@@ -60,7 +60,7 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
         if (generate && (Math.abs((long) x) > 1_875_000 || Math.abs((long) z) > 1_875_000)) {
             throw new IllegalArgumentException("Chunk " + x + ", " + z + " is outside the world");
         }
-        return getChunkAt(x, z).load(generate);
+        return VChunk.create(self(), x, z).load(generate);
     }
 
     /** The chunks a box touches (positions; nothing is loaded). */
@@ -73,7 +73,7 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
         List<Chunk> out = new ArrayList<>((maxX - minX + 1) * (maxZ - minZ + 1));
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
-                out.add(getChunkAt(x, z));
+                out.add(VChunk.create(self(), x, z));
             }
         }
         return out;
@@ -89,15 +89,15 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
             ((VServer) org.bukkit.Bukkit.getServer()).scheduler.onMain(callback);
             return;
         }
-        AtomicInteger left = new AtomicInteger((maxX - minX + 1) * (maxZ - minZ + 1));
-        Runnable one = () -> {
-            if (left.decrementAndGet() == 0) {
-                callback.run();
-            }
+        int width = Math.addExact(Math.subtractExact(maxX, minX), 1);
+        int height = Math.addExact(Math.subtractExact(maxZ, minZ), 1);
+        AtomicInteger left = new AtomicInteger(Math.multiplyExact(width, height));
+        java.util.function.Consumer<Chunk> one = chunk -> {
+            if (left.decrementAndGet() == 0) callback.run();
         };
-        for (int x = minX; x <= maxX; x++) {
-            for (int z = minZ; z <= maxZ; z++) {
-                ChunkLoads.request(self(), x, z, one);
+        for (int dx = 0; dx < width; dx++) {
+            for (int dz = 0; dz < height; dz++) {
+                ChunkLoads.callback(self(), minX + dx, minZ + dz, true, one);
             }
         }
     }

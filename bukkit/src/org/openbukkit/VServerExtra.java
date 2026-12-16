@@ -423,7 +423,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
     /** Saves every online player's data now. */
     @Override
     public void savePlayers() {
-        Ctx.check(SoulServer.save_players(Native.plugin), "Server.savePlayers");
+        throw new UnsupportedOperationException("Server.savePlayers: the host cannot confirm a full player save");
     }
 
     @Override

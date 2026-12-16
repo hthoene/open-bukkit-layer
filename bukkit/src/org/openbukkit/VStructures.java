@@ -35,7 +35,6 @@ import org.bukkit.util.BlockTransformer;
 import org.bukkit.util.BlockVector;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.EntityTransformer;
-import org.openbukkit.jvm.Native;
 
 /**
  * Bukkit's structure templates ({@code StructureManager}): Vanilla's structure files
@@ -218,7 +217,7 @@ final class VStructures implements StructureManager {
                 int palette,
                 float integrity,
                 Random random) {
-            if (integrity < 0 || integrity > 1) {
+            if (!(integrity >= 0 && integrity <= 1)) {
                 throw new IllegalArgumentException("Integrity must be between 0 and 1 inclusive");
             }
             if (palette < -1 || palette >= palettes.size()) {
@@ -228,12 +227,49 @@ final class VStructures implements StructureManager {
                 return;
             }
             int chosen = palette == -1 ? random.nextInt(palettes.size()) : palette;
-            if (region instanceof World world
-                    && StructuresApi.on()
-                    && placeNative(world, ox, oy, oz, includeEntities, rotation, mirror, chosen, integrity, random)) {
-                return;
-            }
             List<Block> blocks = palettes.get(chosen);
+            if (blocks.isEmpty() && (!includeEntities || entities.isEmpty())) return;
+            if (region instanceof World world) {
+                if (sizeX <= 0 || sizeY <= 0 || sizeZ <= 0)
+                    throw new IllegalArgumentException("Invalid structure size");
+                int[] end = transform(sizeX - 1, sizeZ - 1, mirror, rotation);
+                int ex = Math.addExact(ox, end[0]), ez = Math.addExact(oz, end[1]);
+                loadArea(
+                        world,
+                        Math.min(ox, ex),
+                        oy,
+                        Math.min(oz, ez),
+                        Math.max(ox, ex),
+                        Math.addExact(oy, sizeY - 1),
+                        Math.max(oz, ez));
+                if (includeEntities)
+                    for (EntityEntry e : entities) {
+                        double[] at = transform(e.x(), e.z(), mirror, rotation);
+                        int x = Location.locToBlock(ox + at[0]), z = Location.locToBlock(oz + at[1]);
+                        int y = Location.locToBlock(oy + e.y());
+                        loadArea(world, x, y, z, x, y, z);
+                    }
+                if (StructuresApi.on()) {
+                    long template = StructuresApi.load(BinaryNbt.write(save(this)));
+                    try {
+                        StructuresApi.place(
+                                world,
+                                template,
+                                ox,
+                                oy,
+                                oz,
+                                rotation,
+                                mirror,
+                                integrity,
+                                random.nextLong(),
+                                chosen,
+                                includeEntities);
+                    } finally {
+                        StructuresApi.release(template);
+                    }
+                    return;
+                }
+            }
             for (Block b : blocks) {
                 if (integrity < 1.0F && random.nextFloat() > integrity) {
                     continue;
@@ -252,14 +288,18 @@ final class VStructures implements StructureManager {
                     continue;
                 }
                 World world = (World) region;
-                world.setBlockData(x, y, z, d);
+                int state = ((VBlockData) d).stateId();
+                if (!NativeAccess.setBukkitState(world, x, y, z, state, false))
+                    throw new IllegalStateException("Cannot place structure block");
                 if (b.nbt() != null) {
                     Map<String, Object> nbt = new LinkedHashMap<>(b.nbt());
                     nbt.remove("id");
                     nbt.remove("x");
                     nbt.remove("y");
                     nbt.remove("z");
-                    NativeAccess.mergeBlockEntityData(world, x, y, z, nbt);
+                    if (NativeAccess.state(world, x, y, z) != state
+                            || !NativeAccess.mergeBlockEntityData(world, x, y, z, nbt))
+                        throw new IllegalStateException("Cannot place structure block entity");
                 }
             }
             if (!includeEntities) {
@@ -269,9 +309,7 @@ final class VStructures implements StructureManager {
                 double[] p = transform(e.x(), e.z(), mirror, rotation);
                 Map<String, Object> nbt = new LinkedHashMap<>(e.nbt());
                 Object id = nbt.remove("id");
-                if (!(id instanceof String type)) {
-                    continue;
-                }
+                if (!(id instanceof String type)) throw new IllegalArgumentException("Missing structure entity id");
                 nbt.remove("Pos");
                 nbt.remove("UUID");
                 if (nbt.get("Rotation") instanceof List<?> r && r.size() == 2 && r.get(0) instanceof Number yaw) {
@@ -298,105 +336,45 @@ final class VStructures implements StructureManager {
                     if (kind == null) throw new IllegalArgumentException("Unknown entity " + type);
                     limited.addEntity(limited.create(at, kind, nbt));
                 } else {
-                    NativeAccess.spawn((World) region, type, ox + p[0], oy + e.y(), oz + p[1], Snbt.write(nbt));
+                    NativeAccess.spawnStructureEntity(
+                            (World) region, type, ox + p[0], oy + e.y(), oz + p[1], Snbt.write(nbt));
                 }
             }
         }
 
-        /**
-         * Loads the chunks the template can reach from the origin in any rotation and mirror, as
-         * Bukkit's block writes do: the server places only into loaded chunks.
-         */
-        private void loadArea(World world, int ox, int oz) {
-            int reach = Math.max(sizeX, sizeZ);
-            int id = ((VWorld) world).id;
-            for (int cx = (ox - reach) >> 4; cx <= (ox + reach) >> 4; cx++) {
-                for (int cz = (oz - reach) >> 4; cz <= (oz + reach) >> 4; cz++) {
-                    NativeAccess.loadChunk(id, cx, cz);
-                }
-            }
+        private static void loadArea(World world, int x, int y, int z, int ex, int ey, int ez) {
+            if (x < -30000000
+                    || ex >= 30000000
+                    || z < -30000000
+                    || ez >= 30000000
+                    || y < world.getMinHeight()
+                    || ey >= world.getMaxHeight()
+                    || ex < x
+                    || ey < y
+                    || ez < z
+                    || (long) (ex - x + 1) * (ez - z + 1) > (512L * 384 * 512) / (ey - y + 1))
+                throw new IllegalArgumentException("Structure area outside supported bounds");
+            for (int cx = x >> 4; cx <= ex >> 4; cx++)
+                for (int cz = z >> 4; cz <= ez >> 4; cz++) NativeAccess.requireChunk(world, cx, cz);
         }
 
-        /**
-         * Places the template by the server's structure placement ({@code soulshale.structures});
-         * false when the server did not take it (the caller places block by block). A world the
-         * calling thread does not own gets it on its own thread, as the layer's other writes.
-         */
-        private boolean placeNative(
-                World world,
-                int ox,
-                int oy,
-                int oz,
-                boolean includeEntities,
-                StructureRotation rotation,
-                Mirror mirror,
-                int palette,
-                float integrity,
-                Random random) {
-            long template = StructuresApi.load(BinaryNbt.write(save(this)));
-            if (template == 0) {
-                return false;
-            }
-            long seed = random.nextLong();
-            Runnable placed = () -> {
-                try {
-                    loadArea(world, ox, oz);
-                    int later = StructuresApi.place(
-                            world, template, ox, oy, oz, rotation, mirror, integrity, seed, palette, includeEntities);
-                    if (later != org.openbukkit.abi.SoulCore.status.OK) {
-                        Native.log(
-                                org.openbukkit.abi.SoulCore.log_level.WARN,
-                                "Structure placement failed (" + later + "): " + Native.lastError());
-                    }
-                } finally {
-                    StructuresApi.release(template);
-                }
-            };
-            loadArea(world, ox, oz);
-            int status = StructuresApi.place(
-                    world, template, ox, oy, oz, rotation, mirror, integrity, seed, palette, includeEntities);
-            if (status == org.openbukkit.abi.SoulCore.status.OK) {
-                StructuresApi.release(template);
-                return true;
-            }
-            if (NativeAccess.defer(world, status, placed)) {
-                return true;
-            }
-            StructuresApi.release(template);
-            Native.log(
-                    org.openbukkit.abi.SoulCore.log_level.WARN,
-                    "Structure placement by the server failed (" + status + "), placing block by block: "
-                            + Native.lastError());
-            return false;
-        }
-
-        /**
-         * {@link #fill} by the server's capture ({@code soulshale.structures}): the blocks, block
-         * entities and entities of the box as a structure block saves them; false when the server
-         * did not capture it (the caller reads block by block). The persistent data stays.
-         */
-        private boolean fillNative(
-                World world, int ox, int oy, int oz, int sx, int sy, int sz, boolean includeEntities) {
+        private void fillNative(World world, int ox, int oy, int oz, int sx, int sy, int sz, boolean includeEntities) {
             long template = StructuresApi.capture(world, ox, oy, oz, sx, sy, sz, includeEntities);
-            if (template == 0) {
-                return false;
-            }
             byte[] nbt;
             try {
                 nbt = StructuresApi.save(template);
             } finally {
                 StructuresApi.release(template);
             }
-            if (nbt == null) {
-                return false;
-            }
             VStructure captured;
             try {
                 captured =
                         load(BinaryNbt.read(new GZIPInputStream(new java.io.ByteArrayInputStream(nbt)).readAllBytes()));
-            } catch (IOException | RuntimeException e) {
-                return false;
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
             }
+            if (captured.sizeX != sx || captured.sizeY != sy || captured.sizeZ != sz || captured.palettes.size() != 1)
+                throw new IllegalStateException("Invalid captured structure");
             palettes.clear();
             palettes.addAll(captured.palettes);
             entities.clear();
@@ -404,7 +382,6 @@ final class VStructures implements StructureManager {
             sizeX = sx;
             sizeY = sy;
             sizeZ = sz;
-            return true;
         }
 
         @Override
@@ -441,7 +418,10 @@ final class VStructures implements StructureManager {
             int ox = origin.getBlockX();
             int oy = origin.getBlockY();
             int oz = origin.getBlockZ();
-            if (StructuresApi.on() && fillNative(world, ox, oy, oz, sx, sy, sz, includeEntities)) {
+            loadArea(
+                    world, ox, oy, oz, Math.addExact(ox, sx - 1), Math.addExact(oy, sy - 1), Math.addExact(oz, sz - 1));
+            if (StructuresApi.on()) {
+                fillNative(world, ox, oy, oz, sx, sy, sz, includeEntities);
                 return;
             }
             List<Block> full = new ArrayList<>();
@@ -471,21 +451,18 @@ final class VStructures implements StructureManager {
             List<Block> blocks = new ArrayList<>(full);
             blocks.addAll(other);
             blocks.addAll(withEntity);
-            palettes.clear();
-            palettes.add(blocks);
-            entities.clear();
+            List<EntityEntry> captured = new ArrayList<>();
             if (includeEntities) {
                 BoundingBox box = new BoundingBox(ox, oy, oz, ox + sx, oy + sy, oz + sz);
                 for (Entity e : world.getNearbyEntities(box, e -> !(e instanceof Player))) {
                     org.bukkit.entity.EntitySnapshot snap = e.createSnapshot();
-                    if (snap == null) {
-                        continue;
-                    }
+                    if (snap == null) throw new IllegalStateException("Missing structure entity snapshot");
                     Map<String, Object> nbt = new LinkedHashMap<>(Snbt.compound(snap.getAsString()));
+                    if (nbt.isEmpty()) throw new IllegalStateException("Missing structure entity NBT");
                     nbt.remove("UUID");
                     nbt.put("id", e.getType().getKey().toString());
                     Location l = e.getLocation();
-                    entities.add(new EntityEntry(
+                    captured.add(new EntityEntry(
                             l.getX() - ox,
                             l.getY() - oy,
                             l.getZ() - oz,
@@ -495,6 +472,10 @@ final class VStructures implements StructureManager {
                             nbt));
                 }
             }
+            palettes.clear();
+            palettes.add(blocks);
+            entities.clear();
+            entities.addAll(captured);
             sizeX = sx;
             sizeY = sy;
             sizeZ = sz;
@@ -631,15 +612,17 @@ final class VStructures implements StructureManager {
 
     /**
      * A palette entry as block data ({@code id} and {@code properties}, or the {@code Name} and
-     * {@code Properties} of older files); air for an unknown block.
+     * {@code Properties} of older files).
      */
     private static BlockData blockData(Object entry) {
         if (!(entry instanceof Map<?, ?> m)
                 || !((m.containsKey("id") ? m.get("id") : m.get("Name")) instanceof String name)) {
-            return Bukkit.createBlockData(org.bukkit.Material.AIR);
+            throw new IllegalArgumentException("Invalid block palette entry");
         }
         Object properties = m.containsKey("properties") ? m.get("properties") : m.get("Properties");
         StringBuilder b = new StringBuilder(name);
+        if (properties != null && !(properties instanceof Map<?, ?>))
+            throw new IllegalArgumentException("Invalid block properties");
         if (properties instanceof Map<?, ?> props && !props.isEmpty()) {
             b.append('[');
             boolean comma = false;
@@ -652,19 +635,20 @@ final class VStructures implements StructureManager {
             }
             b.append(']');
         }
-        try {
-            return Bukkit.createBlockData(b.toString());
-        } catch (IllegalArgumentException e) {
-            return Bukkit.createBlockData(org.bukkit.Material.AIR);
-        }
+        return Bukkit.createBlockData(b.toString());
     }
 
     private static int intAt(Object list, int i) {
-        return list instanceof List<?> l && l.size() > i && l.get(i) instanceof Number n ? n.intValue() : 0;
+        if (list instanceof List<?> l && l.size() == 3 && l.get(i) instanceof Integer n) return n;
+        throw new IllegalArgumentException("Invalid structure vector");
     }
 
     private static double doubleAt(Object list, int i) {
-        return list instanceof List<?> l && l.size() > i && l.get(i) instanceof Number n ? n.doubleValue() : 0.0;
+        if (list instanceof List<?> l
+                && l.size() == 3
+                && l.get(i) instanceof Number n
+                && Double.isFinite(n.doubleValue())) return n.doubleValue();
+        throw new IllegalArgumentException("Invalid entity position");
     }
 
     @SuppressWarnings("unchecked")
@@ -674,37 +658,46 @@ final class VStructures implements StructureManager {
         s.sizeX = intAt(size, 0);
         s.sizeY = intAt(size, 1);
         s.sizeZ = intAt(size, 2);
+        if (s.sizeX < 0 || s.sizeY < 0 || s.sizeZ < 0) throw new IllegalArgumentException("Invalid structure size");
         List<List<BlockData>> stateLists = new ArrayList<>();
         if (root.get("palettes") instanceof List<?> ps) {
             for (Object p : ps) {
-                stateLists.add(
-                        p instanceof List<?> l
-                                ? l.stream().map(VStructures::blockData).toList()
-                                : List.of());
+                if (!(p instanceof List<?> l)) throw new IllegalArgumentException("Invalid structure palette");
+                stateLists.add(l.stream().map(VStructures::blockData).toList());
             }
         } else if (root.get("palette") instanceof List<?> p) {
             stateLists.add(p.stream().map(VStructures::blockData).toList());
         }
-        List<?> blocks = root.get("blocks") instanceof List<?> l ? l : List.of();
+        if (stateLists.isEmpty() || !(root.get("blocks") instanceof List<?> blocks))
+            throw new IllegalArgumentException("Missing structure palette or blocks");
         for (List<BlockData> states : stateLists) {
             List<Block> palette = new ArrayList<>(blocks.size());
             for (Object o : blocks) {
                 if (!(o instanceof Map<?, ?> b)
-                        || !(b.get("state") instanceof Number index)
+                        || !(b.get("state") instanceof Integer index)
                         || index.intValue() < 0
-                        || index.intValue() >= states.size()) {
-                    continue;
+                        || index.intValue() >= states.size()
+                        || b.containsKey("nbt") && !(b.get("nbt") instanceof Map<?, ?>)) {
+                    throw new IllegalArgumentException("Invalid structure block");
                 }
                 Object pos = b.get("pos");
+                int x = intAt(pos, 0), y = intAt(pos, 1), z = intAt(pos, 2);
+                if (x < 0 || x >= s.sizeX || y < 0 || y >= s.sizeY || z < 0 || z >= s.sizeZ)
+                    throw new IllegalArgumentException("Block outside structure");
                 Map<String, Object> nbt =
                         b.get("nbt") instanceof Map<?, ?> n ? new LinkedHashMap<>((Map<String, Object>) n) : null;
-                palette.add(new Block(intAt(pos, 0), intAt(pos, 1), intAt(pos, 2), states.get(index.intValue()), nbt));
+                palette.add(new Block(x, y, z, states.get(index), nbt));
             }
             s.palettes.add(palette);
         }
+        if (root.containsKey("entities") && !(root.get("entities") instanceof List<?>))
+            throw new IllegalArgumentException("Invalid structure entities");
         if (root.get("entities") instanceof List<?> es) {
             for (Object o : es) {
-                if (o instanceof Map<?, ?> e && e.get("nbt") instanceof Map<?, ?> n) {
+                if (o instanceof Map<?, ?> e
+                        && e.get("nbt") instanceof Map<?, ?> n
+                        && n.get("id") instanceof String id
+                        && !id.isBlank()) {
                     Object pos = e.get("pos");
                     Object bp = e.get("blockPos");
                     s.entities.add(new EntityEntry(
@@ -715,7 +708,7 @@ final class VStructures implements StructureManager {
                             intAt(bp, 1),
                             intAt(bp, 2),
                             new LinkedHashMap<>((Map<String, Object>) n)));
-                }
+                } else throw new IllegalArgumentException("Invalid structure entity");
             }
         }
         if (root.get("BukkitValues") instanceof Map<?, ?> values) {
@@ -750,7 +743,6 @@ final class VStructures implements StructureManager {
     @Override
     public Structure registerStructure(NamespacedKey key, Structure structure) {
         VStructure s = checked(structure);
-        Structure before = registered.put(key, s);
         if (StructuresApi.on()) {
             long template = StructuresApi.load(BinaryNbt.write(save(s)));
             try {
@@ -759,7 +751,7 @@ final class VStructures implements StructureManager {
                 StructuresApi.release(template);
             }
         }
-        return before;
+        return registered.put(key, s);
     }
 
     @Override
@@ -780,7 +772,7 @@ final class VStructures implements StructureManager {
         try {
             s = find(key);
         } catch (IOException e) {
-            return null;
+            throw new java.io.UncheckedIOException(e);
         }
         if (s != null && register) {
             registered.put(key, s);
@@ -789,28 +781,37 @@ final class VStructures implements StructureManager {
     }
 
     private Structure find(NamespacedKey key) throws IOException {
+        if (key.getKey().startsWith("/")
+                || java.util.Arrays.asList(key.getKey().split("/")).contains("..")
+                || key.getNamespace().equals("..")) throw new IllegalArgumentException("Invalid structure key");
+        File generated = getStructureFile(key);
+        if (!Files.notExists(generated.toPath())) return loadStructure(generated);
         if (StructuresApi.on()) {
-            // The server's templates: stored, the world's generated folder, the data packs, Vanilla's.
+            // The host also searches the singular folder, where a parse failure would fall through to packs.
+            var path = world.toPath()
+                    .resolve("generated")
+                    .resolve(key.getNamespace())
+                    .resolve("structure")
+                    .resolve(key.getKey() + ".nbt");
+            if (!Files.notExists(path)) return loadStructure(path.toFile());
             byte[] nbt = StructuresApi.find(key.toString());
             if (nbt != null) {
                 return loadStructure(new java.io.ByteArrayInputStream(nbt));
             }
         }
-        File generated = getStructureFile(key);
-        if (generated.isFile()) {
-            return loadStructure(generated);
-        }
         String inPack = "data/" + key.getNamespace() + "/structure/" + key.getKey() + ".nbt";
-        File[] list = new File(world, "datapacks").listFiles(File::isDirectory);
-        if (list != null) {
+        File packs = new File(world, "datapacks");
+        if (!Files.notExists(packs.toPath())) {
+            File[] list = packs.listFiles(File::isDirectory);
+            if (list == null) throw new IOException("Cannot list data packs");
             for (File pack : list) {
                 File f = new File(pack, inPack);
-                if (f.isFile()) {
+                if (!Files.notExists(f.toPath())) {
                     return loadStructure(f);
                 }
             }
         }
-        byte[] bytes = VanillaJar.read(inPack::equals).get(inPack);
+        byte[] bytes = VanillaJar.readChecked(inPack::equals).get(inPack);
         if (bytes != null) {
             return loadStructure(new java.io.ByteArrayInputStream(bytes));
         }

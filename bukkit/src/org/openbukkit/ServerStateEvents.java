@@ -111,8 +111,8 @@ final class ServerStateEvents {
         if (w == null || !Events.listens(unload ? EntitiesUnloadEvent.class : EntitiesLoadEvent.class)) {
             return null;
         }
-        var chunk = w.getChunkAt(
-                e.get(JAVA_INT, SoulEvents.ChunkEntitiesEvent.x), e.get(JAVA_INT, SoulEvents.ChunkEntitiesEvent.z));
+        var chunk = VChunk.create(
+                w, e.get(JAVA_INT, SoulEvents.ChunkEntitiesEvent.x), e.get(JAVA_INT, SoulEvents.ChunkEntitiesEvent.z));
         long n = e.get(JAVA_LONG, SoulEvents.ChunkEntitiesEvent.entities + SoulCore.Items.len);
         MemorySegment ids = n == 0
                 ? MemorySegment.NULL

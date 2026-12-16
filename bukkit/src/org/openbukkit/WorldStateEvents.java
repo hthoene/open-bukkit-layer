@@ -78,7 +78,8 @@ final class WorldStateEvents {
                                 ChunkUnloadEvent.class, org.bukkit.event.world.EntitiesUnloadEvent.class))) {
             return null;
         }
-        var chunk = w.getChunkAt(e.get(JAVA_INT, SoulEvents.ChunkEvent.x), e.get(JAVA_INT, SoulEvents.ChunkEvent.z));
+        var chunk =
+                VChunk.create(w, e.get(JAVA_INT, SoulEvents.ChunkEvent.x), e.get(JAVA_INT, SoulEvents.ChunkEvent.z));
         List<Event> events = new ArrayList<>(2);
         if (load) {
             if (Events.listens(ChunkLoadEvent.class)) {

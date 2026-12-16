@@ -780,7 +780,9 @@ final class SelfTestEvents {
                         && SelfTest.refuses(() -> distant.giveExpLevels(1), IllegalStateException.class)
                         && SelfTest.refuses(distant::getCurrentInput, IllegalStateException.class)
                         && SelfTest.refuses(distant::getPotentialRespawnLocation, IllegalStateException.class)
-                        && !distant.teleport(new org.bukkit.Location(world, 1, 2, 3)),
+                        && !distant.teleport(new org.bukkit.Location(world, 1, 2, 3))
+                        && !distant.teleportAsync(new org.bukkit.Location(world, 1, 2, 3))
+                                .getNow(true),
                 "an inactive player has no live properties and cannot receive levels or teleport");
         clearedFields(world);
         // #588: an entity created outside the world keeps its data in the layer until it is added.

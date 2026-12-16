@@ -372,6 +372,67 @@ final class NativeBatch {
                 Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), rec);
     }
 
+    static boolean breakBlock(VWorld world, int x, int y, int z, UUID player) {
+        if (SoulBlocks.hostMinor() < 12 || Layer.server.world(world.id) != world) return false;
+        long handle = world.handle;
+        var s = Native.scratch();
+        MemorySegment spec = s.alloc(SoulBlocks.BlockActionSpec.SIZE).fill((byte) 0);
+        spec.set(JAVA_INT, SoulBlocks.BlockActionSpec.size, (int) SoulBlocks.BlockActionSpec.SIZE);
+        spec.set(JAVA_INT, SoulBlocks.BlockActionSpec.action, SoulBlocks.block_action.BREAK_AS_PLAYER);
+        MemorySegment.copy(s.uuid(player), 0, spec, SoulBlocks.BlockActionSpec.target, SoulCore.Uuid.SIZE);
+        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        int status = SoulBlocks.act(Ctx.current(), s.world(handle), s.pos(x, y, z), spec, out);
+        return status == SoulCore.status.OK && out.get(JAVA_LONG, SoulCore.Value.i) != 0;
+    }
+
+    static boolean updateState(
+            VBlockState block,
+            boolean force,
+            boolean physics,
+            VirtualStorage.Block bound,
+            Map<String, Object> fields,
+            java.util.Set<String> remove) {
+        if (!Ctx.mine() || Layer.server.world(block.world.id) != block.world) return false;
+        long handle = block.world.handle;
+        if (bound != null && bound.world() != handle) return false;
+        var s = Native.scratch();
+        MemorySegment spec = s.alloc(SoulBlocks.BlockUpdate.SIZE).fill((byte) 0);
+        spec.set(JAVA_INT, SoulBlocks.BlockUpdate.size, (int) SoulBlocks.BlockUpdate.SIZE);
+        spec.set(JAVA_INT, SoulBlocks.BlockUpdate.state, block.state);
+        spec.set(
+                JAVA_INT,
+                SoulBlocks.BlockUpdate.mode,
+                physics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS);
+        spec.set(JAVA_INT, SoulBlocks.BlockUpdate.force, force ? 1 : 0);
+        if (bound != null) spec.set(JAVA_INT, SoulBlocks.BlockUpdate.identity, bound.identity());
+        if (!fields.isEmpty()) {
+            byte[] bytes;
+            try {
+                bytes = BinaryNbt.write(fields);
+            } catch (IllegalArgumentException ex) {
+                return false;
+            }
+            MemorySegment raw = s.alloc(bytes.length);
+            MemorySegment.copy(bytes, 0, raw, JAVA_BYTE, 0, bytes.length);
+            spec.set(ADDRESS, SoulBlocks.BlockUpdate.nbt + SoulCore.Bytes.ptr, raw);
+            spec.set(JAVA_LONG, SoulBlocks.BlockUpdate.nbt + SoulCore.Bytes.len, bytes.length);
+        }
+        if (!remove.isEmpty()) {
+            MemorySegment keys = s.alloc(SoulCore.Str.SIZE * remove.size());
+            long at = 0;
+            for (String key : remove) {
+                MemorySegment.copy(s.str(key), 0, keys, at, SoulCore.Str.SIZE);
+                at += SoulCore.Str.SIZE;
+            }
+            MemorySegment.copy(
+                    s.items(keys, remove.size()), 0, spec, SoulBlocks.BlockUpdate.remove, SoulCore.Items.SIZE);
+        }
+        MemorySegment out = s.alloc(JAVA_INT.byteSize());
+        int status =
+                SoulBlocks.update_state(Ctx.current(), s.world(handle), s.pos(block.x, block.y, block.z), spec, out);
+        return status == SoulCore.status.OK && out.get(JAVA_INT, 0) != 0;
+    }
+
     // ----- Worlds
 
     private static MemorySegment broadcast(Native.Scratch s) {

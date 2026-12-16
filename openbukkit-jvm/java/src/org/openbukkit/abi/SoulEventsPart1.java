@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.33, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.34, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -1217,7 +1217,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     /** Record PlayerBlockEvent: layout, size and field offsets. */
     public static final class PlayerBlockEvent {
         private PlayerBlockEvent() {}
-        public static final long SIZE = 80;
+        public static final long SIZE = 88;
         public static final long header = 0;
         public static final long world = 12;
         public static final long player = 24;
@@ -1226,6 +1226,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final long against = 56;
         public static final long hand = 68;
         public static final long item = 72;
+        public static final long experience = 80;
+        public static final long drop_items = 84;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -1235,7 +1237,9 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             JAVA_INT.withName("state"),
             SoulCore.BlockPos.LAYOUT.withName("against"),
             JAVA_INT.withName("hand"),
-            JAVA_LONG.withName("item")).withName("PlayerBlockEvent");
+            JAVA_LONG.withName("item"),
+            JAVA_INT.withName("experience"),
+            JAVA_INT.withName("drop_items")).withName("PlayerBlockEvent");
     }
 
     /** Record PlayerDeathEvent: layout, size and field offsets. */

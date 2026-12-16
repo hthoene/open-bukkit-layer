@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.blocks 1.11: its constants, records and functions. */
+/** Interface soulshale.blocks 1.12: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulBlocks {
     private SoulBlocks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 11;
+    public static final int VERSION_MINOR = 12;
 
     /** Constants set_mode. */
     public static final class set_mode {
@@ -60,6 +60,7 @@ public final class SoulBlocks {
         public static final int SHRIEKER_SHRIEK = 5;
         public static final int CREAKING_HEART_SPAWN = 6;
         public static final int CREAKING_HEART_SPREAD = 7;
+        public static final int BREAK_AS_PLAYER = 8;
     }
 
     /** Constants destroy_flag. */
@@ -136,6 +137,28 @@ public final class SoulBlocks {
             SoulCore.Str.LAYOUT.withName("data")).withName("BlockActionSpec");
     }
 
+    /** Record BlockUpdate: layout, size and field offsets. */
+    public static final class BlockUpdate {
+        private BlockUpdate() {}
+        public static final long SIZE = 56;
+        public static final long size = 0;
+        public static final long state = 4;
+        public static final long mode = 8;
+        public static final long force = 12;
+        public static final long identity = 16;
+        public static final long nbt = 24;
+        public static final long remove = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("state"),
+            JAVA_INT.withName("mode"),
+            JAVA_INT.withName("force"),
+            JAVA_INT.withName("identity"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Bytes.LAYOUT.withName("nbt"),
+            SoulCore.Items.LAYOUT.withName("remove")).withName("BlockUpdate");
+    }
+
     /** Record ReadKey: layout, size and field offsets. */
     public static final class ReadKey {
         private ReadKey() {}
@@ -165,7 +188,7 @@ public final class SoulBlocks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.blocks";
     public static final int MAJOR = 1;
-    public static final int MINOR = 11;
+    public static final int MINOR = 12;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -796,6 +819,21 @@ public final class SoulBlocks {
         Native.bump();
         try {
             return (int) H_merge_entity_nbt_bytes.H.invokeExact(ctx, world, pos, nbt);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_update_state {
+        static final MethodHandle H = Native.link(T.TABLE, "blocks.update_state", 320, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, SoulCore.BlockPos.LAYOUT, ADDRESS, ADDRESS), false);
+    }
+    /** blocks.update_state [write(world, pos)] -> Bool (normal). */
+    public static int update_state(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_update_state.H.invokeExact(ctx, world, pos, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

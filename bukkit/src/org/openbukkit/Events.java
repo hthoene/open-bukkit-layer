@@ -1085,10 +1085,12 @@ final class Events {
     private static final class BreakBlock extends State {
         private final BlockBreakEvent event;
 
+        private final boolean extended;
+
         private BreakBlock(MemorySegment e, BlockBreakEvent event) {
             super(e);
             this.event = event;
-            event.setCancelled(cancelled());
+            extended = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.PlayerBlockEvent.SIZE;
         }
 
         static BreakBlock of(MemorySegment e) {
@@ -1106,18 +1108,17 @@ final class Events {
 
         @Override
         void stage(EventPriority p) {
+            event.setCancelled(cancelled());
+            if (extended) {
+                event.setExpToDrop(header.get(JAVA_INT, SoulEvents.PlayerBlockEvent.experience));
+                event.setDropItems(header.get(JAVA_INT, SoulEvents.PlayerBlockEvent.drop_items) != 0);
+            }
             Layer.server.pluginManager.call(event, p);
-            if (p != EventPriority.MONITOR) {
-                cancel(event.isCancelled());
-            } else if (!event.isCancelled()) {
-                if (event.getExpToDrop() != 0 && event.getPlayer().getGameMode() != org.bukkit.GameMode.CREATIVE) {
-                    // the experience a plugin set drops with the block's drops (BLOCK_DROP)
-                    PaperEvents.breakExperience(event.getBlock(), event.getExpToDrop());
-                }
-                if (!event.isDropItems()) {
-                    // setDropItems(false): the block's BLOCK_DROP drops no items (and fires no event)
-                    PaperEvents.noDrops(event.getBlock());
-                }
+            if (p == EventPriority.MONITOR) return;
+            cancel(event.isCancelled());
+            if (extended) {
+                header.set(JAVA_INT, SoulEvents.PlayerBlockEvent.experience, Math.max(0, event.getExpToDrop()));
+                header.set(JAVA_INT, SoulEvents.PlayerBlockEvent.drop_items, event.isDropItems() ? 1 : 0);
             }
         }
     }

@@ -7,6 +7,7 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
+import org.openbukkit.abi.SoulBlocks;
 import org.openbukkit.jvm.Native;
 
 /** A block's state at one moment (a snapshot of its state id), as Bukkit's {@link BlockState}. */
@@ -256,8 +257,11 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
     public boolean update(boolean force, boolean applyPhysics) {
         if (!isPlaced()) return true;
         if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> update(force, applyPhysics));
+        if (SoulBlocks.hostMinor() >= 12) {
+            return NativeBatch.updateState(this, force, applyPhysics, null, java.util.Map.of(), java.util.Set.of());
+        }
         int current = NativeAccess.state(world, x, y, z);
-        if (current < 0 || !force && Materials.of(current) != Materials.of(originalState)) return false;
+        if (current < 0 || !force && Materials.of(current) != getType()) return false;
         return current == state || NativeAccess.setBukkitState(world, x, y, z, state, applyPhysics);
     }
 }

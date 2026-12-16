@@ -406,10 +406,10 @@ final class NativeBatch {
 
     // ----- Players
 
-    /** Every player the server knows (who played here), with the last known name or null; null without the call. */
+    /** Every player the server knows (who played here), with the last known name or null. */
     static Map<UUID, String> known() {
         if (!Has.PLAYERS) {
-            return null;
+            throw new UnsupportedOperationException("Player directory unavailable");
         }
         Map<UUID, String> out = new LinkedHashMap<>();
         int status = Native.forEach(sink -> SoulPlayers.known(Native.plugin, sink), p -> {
@@ -418,6 +418,7 @@ final class NativeBatch {
                     Native.uuid(p.asSlice(SoulPlayers.KnownPlayer.player, SoulCore.Uuid.SIZE)),
                     name.isEmpty() ? null : name);
         });
-        return status == SoulCore.status.OK ? out : null;
+        Ctx.check(status, "list known players");
+        return out;
     }
 }

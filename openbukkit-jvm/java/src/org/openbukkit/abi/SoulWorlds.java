@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 1.18: its constants, records and functions. */
+/** Interface soulshale.worlds 1.19: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulWorlds {
     private SoulWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 18;
+    public static final int VERSION_MINOR = 19;
 
     /** Constants world_prop. */
     public static final class world_prop {
@@ -530,7 +530,7 @@ public final class SoulWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 1;
-    public static final int MINOR = 18;
+    public static final int MINOR = 19;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1350,6 +1350,36 @@ public final class SoulWorlds {
         Native.bump();
         try {
             return (int) H_plan_feature.H.invokeExact(plugin, spec, min, states, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_save_now {
+        static final MethodHandle H = Native.link(T.TABLE, "worlds.save_now", 440, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT), false);
+    }
+    /** worlds.save_now [host] (normal). */
+    public static int save_now(MemorySegment ctx, MemorySegment world, int flush) {
+        Native.bump();
+        try {
+            return (int) H_save_now.H.invokeExact(ctx, world, flush);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_unload_now {
+        static final MethodHandle H = Native.link(T.TABLE, "worlds.unload_now", 448, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT), false);
+    }
+    /** worlds.unload_now [host] (normal). */
+    public static int unload_now(MemorySegment ctx, MemorySegment world, int save) {
+        Native.bump();
+        try {
+            return (int) H_unload_now.H.invokeExact(ctx, world, save);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

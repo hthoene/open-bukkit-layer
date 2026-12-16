@@ -18,8 +18,8 @@ import org.openbukkit.jvm.Native;
 
 /** What plugins do in a world: lightning, spawning, explosions, dropped items, falling blocks, arrows and ray traces. */
 public abstract class VWorldActions extends VWorldRules {
-    protected VWorldActions(int id, String key) {
-        super(id, key);
+    protected VWorldActions(long handle, String key) {
+        super(handle, key);
     }
 
     // ----- Effects in the world
@@ -41,7 +41,7 @@ public abstract class VWorldActions extends VWorldRules {
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         Ctx.check(
                 SoulWorlds.strike_lightning(
-                        Ctx.current(), Api.world(id), s.vec3(loc.getX(), loc.getY(), loc.getZ()), flags, out),
+                        Ctx.current(), nativeWorld(), s.vec3(loc.getX(), loc.getY(), loc.getZ()), flags, out),
                 what);
         return (org.bukkit.entity.LightningStrike)
                 VEntity.create((VWorld) this, Native.uuid(out), org.bukkit.entity.EntityType.LIGHTNING_BOLT);
@@ -140,7 +140,7 @@ public abstract class VWorldActions extends VWorldRules {
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         int status;
         if (source == null) {
-            status = SoulEntities.spawn(Ctx.current(), Api.world(id), spec, out);
+            status = SoulEntities.spawn(Ctx.current(), nativeWorld(), spec, out);
         } else {
             ((VEntity) source.player).checkSession();
             long expected = Api.inventoryStack(source.expected);
@@ -254,7 +254,7 @@ public abstract class VWorldActions extends VWorldRules {
                 spec,
                 SoulWorlds.ExplosionSpec.source,
                 SoulCore.Uuid.SIZE);
-        return SoulWorlds.explode(Ctx.current(), Api.world(id), spec) == SoulCore.status.OK;
+        return SoulWorlds.explode(Ctx.current(), nativeWorld(), spec) == SoulCore.status.OK;
     }
 
     @Override
@@ -378,7 +378,7 @@ public abstract class VWorldActions extends VWorldRules {
         ray.set(JAVA_INT, SoulWorlds.RaySpec.flags, flags);
         MemorySegment hit = s.alloc(SoulWorlds.RayHit.SIZE);
         hit.set(JAVA_INT, SoulWorlds.RayHit.size, (int) SoulWorlds.RayHit.SIZE);
-        Ctx.check(SoulWorlds.raytrace(Ctx.current(), Api.world(id), ray, hit), "World.rayTraceBlocks");
+        Ctx.check(SoulWorlds.raytrace(Ctx.current(), nativeWorld(), ray, hit), "World.rayTraceBlocks");
         if (hit.get(JAVA_INT, SoulWorlds.RayHit.kind) != SoulWorlds.ray_hit.BLOCK) {
             return null;
         }

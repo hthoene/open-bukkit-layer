@@ -6,8 +6,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.net.InetAddress;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.Duration;
@@ -24,8 +22,7 @@ import org.bukkit.BanList;
 import org.openbukkit.abi.*;
 
 /**
- * The server's ban lists as Bukkit's {@link BanList}s: entries as the server keeps them in its
- * list files ({@code banned-players.json}, {@code banned-ips.json}, written on every change),
+ * The server's live ban lists as Bukkit's {@link BanList}s, with
  * bans and pardons through the server as {@code /ban} and {@code /pardon} do. The server keeps
  * permanent bans only, so a ban with an expiry is refused.
  */
@@ -37,11 +34,9 @@ abstract class VBanList<T> implements BanList<T> {
     static final Ips IPS = new Ips();
 
     private final int list;
-    private final String file;
 
-    private VBanList(int list, String file) {
+    private VBanList(int list) {
         this.list = list;
-        this.file = file;
     }
 
     /** The target of a list file entry, null when the entry names none. */
@@ -55,29 +50,17 @@ abstract class VBanList<T> implements BanList<T> {
 
     abstract VBanEntry<T> ban(T target, String reason, Date expires, String source);
 
-    /** The entries of the list file, in its order; none when it cannot be read. */
+    /** A complete snapshot, decoded after the host has finished calling the sink. */
     final List<VBanEntry<T>> read() {
+        List<String> entries = Ctx.strings(
+                sink -> SoulServer.ban_entries(org.openbukkit.jvm.Native.plugin, list, sink), "ban entries");
         List<VBanEntry<T>> out = new ArrayList<>();
-        try {
-            Path path = Path.of(file);
-            if (!Files.isRegularFile(path)) {
-                return out;
-            }
-            for (JsonElement e : JsonParser.parseString(Files.readString(path)).getAsJsonArray()) {
-                if (e instanceof JsonObject o) {
-                    VBanEntry<T> entry = entry(
-                            o,
-                            text(o, "reason"),
-                            text(o, "source"),
-                            date(text(o, "created")),
-                            date(text(o, "expires")));
-                    if (entry != null) {
-                        out.add(entry);
-                    }
-                }
-            }
-        } catch (java.io.IOException | RuntimeException e) {
-            // unreadable: as if empty
+        for (String line : entries) {
+            JsonObject o = JsonParser.parseString(line).getAsJsonObject();
+            VBanEntry<T> entry =
+                    entry(o, text(o, "reason"), text(o, "source"), date(text(o, "created")), date(text(o, "expires")));
+            if (entry == null) throw new IllegalStateException("Invalid ban target");
+            out.add(entry);
         }
         return out;
     }
@@ -87,7 +70,7 @@ abstract class VBanList<T> implements BanList<T> {
         return v == null || !v.isJsonPrimitive() ? null : v.getAsString();
     }
 
-    /** A date of the list file; null for none, {@code forever} or an unreadable one. */
+    /** A date of the list file; null for none or {@code forever}. */
     private static Date date(String text) {
         if (text == null || text.equals("forever")) {
             return null;
@@ -95,7 +78,7 @@ abstract class VBanList<T> implements BanList<T> {
         try {
             return new SimpleDateFormat(DATE_FORMAT, Locale.ROOT).parse(text);
         } catch (ParseException e) {
-            return null;
+            throw new IllegalStateException("Invalid ban date", e);
         }
     }
 
@@ -198,7 +181,7 @@ abstract class VBanList<T> implements BanList<T> {
     /** Banned players by profile ({@code banned-players.json}, keyed by UUID). */
     static final class Profiles extends VBanList<PlayerProfile> implements org.bukkit.ban.ProfileBanList {
         private Profiles() {
-            super(SoulServer.access_list.BAN, "banned-players.json");
+            super(SoulServer.access_list.BAN);
         }
 
         @Override
@@ -306,7 +289,7 @@ abstract class VBanList<T> implements BanList<T> {
     /** Banned addresses ({@code banned-ips.json}). */
     static final class Ips extends VBanList<InetAddress> implements org.bukkit.ban.IpBanList {
         private Ips() {
-            super(SoulServer.access_list.IP_BAN, "banned-ips.json");
+            super(SoulServer.access_list.IP_BAN);
         }
 
         @Override

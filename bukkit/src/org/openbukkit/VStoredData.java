@@ -89,6 +89,13 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
     }
 
     private void change(Consumer<VPersistentData> f) {
+        if (Ctx.asyncTask()) {
+            Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> {
+                change(f);
+                return null;
+            });
+            return;
+        }
         VPersistentData d = load();
         f.accept(d);
         store(d);
@@ -128,6 +135,13 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
     @Override
     public void remove(NamespacedKey key) {
         VEntityKinds.notNull(key, "The NamespacedKey key");
+        if (Ctx.asyncTask()) {
+            Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> {
+                remove(key);
+                return null;
+            });
+            return;
+        }
         // Removing an absent key writes nothing: plugins remove markers on every block change
         // (eco), also in events whose world is lent read-only.
         VPersistentData d = load();
@@ -139,6 +153,18 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
 
     @Override
     public void readFromBytes(byte[] bytes, boolean clear) throws IOException {
+        if (!clear && Ctx.asyncTask()) {
+            IOException failure = Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> {
+                try {
+                    readFromBytes(bytes, false);
+                    return null;
+                } catch (IOException e) {
+                    return e;
+                }
+            });
+            if (failure != null) throw failure;
+            return;
+        }
         VPersistentData d = clear ? new VPersistentData() : load();
         d.readFromBytes(bytes, false);
         store(d);

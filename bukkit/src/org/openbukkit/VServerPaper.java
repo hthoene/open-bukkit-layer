@@ -80,14 +80,26 @@ interface VServerPaper extends Server {
         PAUSE_WHEN_EMPTY.set(seconds);
     }
 
-    /** The respawn data moves to the world's spawn ({@code setRespawnData}); it applies with the world's next tick. */
     @Override
     default void setRespawnWorld(World world) {
         VEntityKinds.notNull(world, "world");
-        NativeProps.server("Server.setRespawnWorld");
-        var s = Native.scratch();
-        Ctx.check(
-                SoulServer.set_respawn_world(Native.plugin, s.world(Api.handle(((VWorld) world).id))),
+        if (!(world instanceof VWorld w)) throw new IllegalArgumentException("Invalid respawn world");
+        int id = w.id;
+        if (Ctx.asyncTask()) {
+            Layer.server.scheduler.onWorldAndWait(id, () -> {
+                setRespawnWorld(world);
+                return null;
+            });
+            return;
+        }
+        if (Layer.server.world(id) != world) throw new IllegalStateException("Respawn world not loaded");
+        var out = Native.scratch().alloc(SoulCore.Location.SIZE);
+        Ctx.check(org.openbukkit.abi.SoulWorlds.spawn(Ctx.current(), Api.world(id), out), "Server.setRespawnWorld");
+        var at = Events.location(out, 0);
+        VanillaDispatch.apply(
+                id,
+                "setworldspawn " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ() + " " + at.getYaw()
+                        + " " + at.getPitch(),
                 "Server.setRespawnWorld");
     }
 

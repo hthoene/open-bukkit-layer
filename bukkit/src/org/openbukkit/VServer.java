@@ -468,14 +468,8 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public int getSpawnRadius() {
         MemorySegment out = Native.scratch().alloc(4);
-        if (SoulServer.spawn_protection(Native.plugin, out) == SoulCore.status.OK) {
-            return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
-        }
-        try {
-            return Integer.parseInt(property("spawn-protection", "16"));
-        } catch (NumberFormatException e) {
-            return 16;
-        }
+        Ctx.check(SoulServer.spawn_protection(Native.plugin, out), "Server.getSpawnRadius");
+        return out.get(JAVA_INT, 0);
     }
 
     @Override
@@ -520,18 +514,7 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public int getMaxPlayers() {
-        var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulServer.ServerStats.SIZE);
-        out.set(JAVA_INT, SoulServer.ServerStats.size, (int) SoulServer.ServerStats.SIZE);
-        if (SoulServer.stats(Native.plugin, out) == SoulCore.status.OK) {
-            // The server's limit, which `setMaxPlayers` changes.
-            return out.get(JAVA_INT, SoulServer.ServerStats.max_players);
-        }
-        try {
-            return Integer.parseInt(property("max-players", "20"));
-        } catch (NumberFormatException e) {
-            return 20;
-        }
+        return stats().get(JAVA_INT, SoulServer.ServerStats.max_players);
     }
 
     @Override
@@ -721,13 +704,9 @@ public abstract class VServer extends VServerWorlds {
         return true;
     }
 
-    /** Whether the whitelist is on as a plugin set it, null while it is as configured. */
-    private volatile Boolean whitelist;
-
     @Override
     public boolean hasWhitelist() {
-        Boolean w = whitelist;
-        return w != null ? w : Boolean.parseBoolean(property("white-list", "false"));
+        return VOfflinePlayer.onList(SoulServer.access_list.WHITELIST_ON, new UUID(0, 0), "");
     }
 
     /** Switches the whitelist on or off, as {@code /whitelist on|off}. */
@@ -736,16 +715,13 @@ public abstract class VServer extends VServerWorlds {
         Native.scratch();
         Ctx.check(
                 Api.accessSet(SoulServer.access_list.WHITELIST_ON, new UUID(0, 0), "", on, ""), "Server.setWhitelist");
-        whitelist = on;
     }
 
     @Override
     public boolean isWhitelistEnforced() {
         MemorySegment out = Native.scratch().alloc(4);
-        if (SoulServer.whitelist_enforced(Native.plugin, out) == SoulCore.status.OK) {
-            return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
-        }
-        return Boolean.parseBoolean(property("enforce-whitelist", "false"));
+        Ctx.check(SoulServer.whitelist_enforced(Native.plugin, out), "Server.isWhitelistEnforced");
+        return out.get(JAVA_INT, 0) != 0;
     }
 
     @Override
@@ -791,13 +767,7 @@ public abstract class VServer extends VServerWorlds {
     /** Paper's tick counter (WorldEdit's click debouncer reads it); 0 before the first tick. */
     @Override
     public int getCurrentTick() {
-        var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulServer.ServerStats.SIZE);
-        out.set(JAVA_INT, SoulServer.ServerStats.size, (int) SoulServer.ServerStats.SIZE);
-        if (SoulServer.stats(Native.plugin, out) != SoulCore.status.OK) {
-            return 0;
-        }
-        return (int) out.get(JAVA_LONG, SoulServer.ServerStats.tick);
+        return (int) stats().get(JAVA_LONG, SoulServer.ServerStats.tick);
     }
 
     @Override
@@ -808,7 +778,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public void shutdown() {
         var s = Native.scratch();
-        SoulCommands.run_console(Native.plugin, s.str("stop"));
+        Ctx.check(SoulCommands.run_console(Native.plugin, s.str("stop")), "Server.shutdown");
     }
 
     // ----- Players
@@ -951,16 +921,13 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public OfflinePlayer[] getOfflinePlayers() {
-        // Everyone who played here (their saved data), as Paper lists them; else who joined since the start.
         Map<UUID, String> known = NativeBatch.known();
         Map<UUID, OfflinePlayer> out = new java.util.LinkedHashMap<>();
         synchronized (offline) {
-            if (known != null) {
-                known.forEach((id, name) -> {
-                    VOfflinePlayer o = offline.get(id);
-                    out.put(id, o != null ? o : VOfflinePlayer.create(id, name));
-                });
-            }
+            known.forEach((id, name) -> {
+                VOfflinePlayer o = offline.get(id);
+                out.put(id, o != null ? o : VOfflinePlayer.create(id, name));
+            });
             offline.forEach(out::putIfAbsent);
         }
         return out.values().toArray(OfflinePlayer[]::new);
@@ -968,52 +935,14 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public Set<String> getIPBans() {
-        // The server's own list (banned-ips.json in the server folder).
         Set<String> ips = new java.util.LinkedHashSet<>();
-        try {
-            Path file = Path.of("banned-ips.json");
-            if (Files.isRegularFile(file)) {
-                for (var e : com.google.gson.JsonParser.parseString(Files.readString(file))
-                        .getAsJsonArray()) {
-                    if (e.isJsonObject() && e.getAsJsonObject().get("ip") != null) {
-                        ips.add(e.getAsJsonObject().get("ip").getAsString());
-                    }
-                }
-            }
-        } catch (java.io.IOException | RuntimeException e) {
-            // unreadable: as if empty
-        }
+        for (var entry : VBanList.IPS.read()) ips.add(entry.getBanTarget().getHostAddress());
         return ips;
     }
 
     @Override
     public Set<OfflinePlayer> getOperators() {
-        // The server's own list (ops.json in the server folder), as offline players like on Paper.
-        Set<OfflinePlayer> ops = new java.util.LinkedHashSet<>();
-        try {
-            Path file = Path.of("ops.json");
-            if (Files.isRegularFile(file)) {
-                for (var e : com.google.gson.JsonParser.parseString(Files.readString(file))
-                        .getAsJsonArray()) {
-                    var o = e.isJsonObject() ? e.getAsJsonObject() : null;
-                    if (o != null && o.get("uuid") != null) {
-                        UUID id = UUID.fromString(o.get("uuid").getAsString());
-                        VOfflinePlayer known = offline.get(id);
-                        ops.add(
-                                known != null
-                                        ? known
-                                        : VOfflinePlayer.create(
-                                                id,
-                                                o.get("name") != null
-                                                        ? o.get("name").getAsString()
-                                                        : null));
-                    }
-                }
-            }
-        } catch (java.io.IOException | RuntimeException e) {
-            logger.fine("ops.json: " + e);
-        }
-        return ops;
+        return onList(SoulServer.access_list.OPERATOR, "Server.getOperators");
     }
     // ----- Commands and messages
 
@@ -1082,10 +1011,8 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public boolean dispatchCommand(CommandSender sender, String line) {
-        if (Commands.dispatch(sender, line)) {
-            return true;
-        }
-        return VanillaDispatch.run(sender, line);
+        if (sender == null || line == null) throw new IllegalArgumentException("Sender and command are required");
+        return commandMap.dispatch(sender, line) || VanillaDispatch.run(sender, line, false);
     }
 
     /**
@@ -1108,7 +1035,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public void reloadData() {
         var s = Native.scratch();
-        SoulCommands.run_console(Native.plugin, s.str("reload"));
+        Ctx.check(SoulCommands.run_console(Native.plugin, s.str("reload")), "Server.reloadData");
         PaperCommands.reload();
     }
 
@@ -1301,12 +1228,14 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public org.bukkit.GameMode getDefaultGameMode() {
-        String mode = property("gamemode", "survival").toLowerCase(Locale.ROOT);
-        return switch (mode) {
-            case "creative", "1" -> org.bukkit.GameMode.CREATIVE;
-            case "adventure", "2" -> org.bukkit.GameMode.ADVENTURE;
-            case "spectator", "3" -> org.bukkit.GameMode.SPECTATOR;
-            default -> org.bukkit.GameMode.SURVIVAL;
+        MemorySegment out = Native.scratch().alloc(4);
+        Ctx.check(SoulServer.default_game_mode(Native.plugin, out), "Server.getDefaultGameMode");
+        return switch (out.get(JAVA_INT, 0)) {
+            case 0 -> org.bukkit.GameMode.SURVIVAL;
+            case 1 -> org.bukkit.GameMode.CREATIVE;
+            case 2 -> org.bukkit.GameMode.ADVENTURE;
+            case 3 -> org.bukkit.GameMode.SPECTATOR;
+            default -> throw new IllegalStateException("Unknown default game mode");
         };
     }
 

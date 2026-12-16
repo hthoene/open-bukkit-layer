@@ -49,6 +49,7 @@ final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private final ProbePlugin plugin;
     private GameModeProbe gameMode;
+    private InteractionProbe interaction;
 
     ScenarioProbe(ProbePlugin plugin) {
         this.plugin = plugin;
@@ -96,6 +97,11 @@ final class ScenarioProbe implements CommandExecutor {
                                 round(p.getLocation().getZ()));
             }
             case "thread_pos" -> THREAD_POSITIONS.get(a[0]);
+            case "interaction" -> {
+                interaction = new InteractionProbe(plugin, Bukkit.getPlayerExact(a[0]));
+                yield "started";
+            }
+            case "interaction_result" -> interaction.result();
             case "break_stats" -> {
                 Bukkit.getPluginManager().registerEvents(new StatisticProbe(), plugin);
                 yield "started";

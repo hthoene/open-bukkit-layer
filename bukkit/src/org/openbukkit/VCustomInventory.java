@@ -19,7 +19,7 @@ import org.openbukkit.jvm.Native;
  * players look at it, they live in a container of the server ({@code inventories.create_container})
  * that the menus of all viewers share, as on Paper: their clicks change it at once (no two viewers
  * take the same stack), plugin changes reach every viewer with the next tick, and what players
- * put in stays when they close the menu. The last viewer's close takes the items back here.
+ * put in stays when they close the menu. Virtual storage keeps its handle until the last alias goes.
  */
 public abstract class VCustomInventory extends VInventory {
     final InventoryType type;
@@ -31,6 +31,9 @@ public abstract class VCustomInventory extends VInventory {
     private long container;
 
     private long seen;
+    boolean virtual;
+    VirtualStorage.Block block;
+    private boolean retained;
 
     protected VCustomInventory(InventoryType type, int size, InventoryHolder holder, Component title) {
         this.type = type;
@@ -109,14 +112,18 @@ public abstract class VCustomInventory extends VInventory {
                 write(i, items[i]);
             }
         }
+        if (virtual && org.openbukkit.abi.SoulMenuStorage.available()) {
+            Layer.server.virtualStorage.retain(this, container);
+            retained = true;
+        }
         seen = version();
         return container;
     }
 
-    /** A viewer left: after the last one the items come back here and the container goes. */
+    /** Only ordinary inventories release the host container with their last viewer. */
     synchronized void viewerLeft(HumanEntity viewer) {
         viewers.remove(viewer);
-        if (viewers.isEmpty() && container != 0) {
+        if (viewers.isEmpty() && container != 0 && !retained) {
             refresh();
             SoulInventories.release_container(Native.plugin, container);
             container = 0;

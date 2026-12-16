@@ -29,6 +29,23 @@ public abstract class VBlockInventory extends VInventory {
     /** The block state whose snapshot holds the items; null for the live inventory. */
     private final VTileState snapshot;
 
+    private volatile VCustomInventory reserve;
+    private volatile boolean removed;
+
+    synchronized VCustomInventory reserve(long handle, int identity) {
+        if (reserve == null)
+            reserve = Layer.server.virtualStorage.reserve(new VirtualStorage.Block(handle, x, y, z, identity), this);
+        return reserve;
+    }
+
+    private VCustomInventory independent() {
+        if (snapshot != null) return snapshot.contents;
+        VCustomInventory store = reserve;
+        if (store == null) return null;
+        if (!removed && !VMenuTarget.original(store.block)) removed = true;
+        return removed ? store : null;
+    }
+
     String menuType() {
         return switch (type) {
             case LECTERN -> "minecraft:lectern";
@@ -122,7 +139,7 @@ public abstract class VBlockInventory extends VInventory {
 
     /** All inventory aliases of one tile snapshot share one independent store. */
     VCustomInventory backing() {
-        if (snapshot == null) return null;
+        if (snapshot == null) return independent();
         synchronized (snapshot) {
             if (snapshot.contents == null) {
                 VCustomInventory copy = VCustomInventory.create(type, size, (InventoryHolder) snapshot, null);
@@ -195,7 +212,10 @@ public abstract class VBlockInventory extends VInventory {
             for (int i = 0; i < stacks.length; i++) {
                 copy[i] = stacks[i] == null ? null : stacks[i].clone();
             }
-            return NativeAccess.deferBlock(world, x, y, z, status, () -> NativeBatch.setSlots(h, first, copy));
+            return NativeAccess.deferBlock(world, x, y, z, status, () -> {
+                if (independent() != null) return;
+                Ctx.check(NativeBatch.setSlots(h, first, copy), "deferred block slots");
+            });
         }
         return status == org.openbukkit.abi.SoulCore.status.OK;
     }
@@ -256,7 +276,8 @@ public abstract class VBlockInventory extends VInventory {
         if (index < 0 || index >= size) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
-        if (snapshot != null && snapshot.contents != null) return snapshot.contents.slot(index);
+        VCustomInventory store = independent();
+        if (store != null) return store.slot(index);
         VItemStack v = all()[index];
         return v == null || v.isEmpty() ? null : v.mirror(this, index);
     }
@@ -266,8 +287,9 @@ public abstract class VBlockInventory extends VInventory {
         if (index < 0 || index >= size) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
-        if (snapshot != null && snapshot.contents != null) {
-            snapshot.contents.put(index, stack);
+        VCustomInventory store = independent();
+        if (store != null) {
+            store.put(index, stack);
             return;
         }
         if (setSlots(index, new ItemStack[] {stack})) {
@@ -304,7 +326,8 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     public ItemStack[] getContents() {
-        if (snapshot != null && snapshot.contents != null) return snapshot.contents.getContents();
+        VCustomInventory store = independent();
+        if (store != null) return store.getContents();
         VItemStack[] items = all();
         ItemStack[] out = new ItemStack[size];
         for (int i = 0; i < size; i++) {
@@ -315,8 +338,9 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     public void setContents(ItemStack[] items) {
-        if (snapshot != null && snapshot.contents != null) {
-            snapshot.contents.setContents(items);
+        VCustomInventory store = independent();
+        if (store != null) {
+            store.setContents(items);
             return;
         }
         if (items.length > size) {
@@ -371,6 +395,7 @@ public abstract class VBlockInventory extends VInventory {
         if (snapshot != null) {
             return (InventoryHolder) snapshot;
         }
+        if (independent() != null) return null;
         return world.getBlockAt(x, y, z).getState() instanceof InventoryHolder h ? h : null;
     }
 

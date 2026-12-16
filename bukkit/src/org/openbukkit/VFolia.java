@@ -154,6 +154,12 @@ public final class VFolia {
         }
     }
 
+    /** Location and entity callbacks can synchronously open menus in another loaded world.
+     * Enter the callback only after the host has lent all of them. */
+    static int callbackOwner(int world, boolean sharedMenus) {
+        return sharedMenus ? VScheduler.GLOBAL : world;
+    }
+
     /** A task on the owner of a world ({@link VScheduler#GLOBAL}: the main thread). */
     static FTask onWorld(Plugin plugin, int world, Consumer<ScheduledTask> body, long delay, long period) {
         return onWorld(new FTask(plugin, period > 0), world, body, delay, period);
@@ -163,7 +169,12 @@ public final class VFolia {
     static FTask onWorld(FTask task, int world, Consumer<ScheduledTask> body, long delay, long period) {
         enabled(task.plugin);
         task.body = body;
-        VScheduler.Task host = Layer.server.scheduler.sync(task.plugin, () -> task.runOnce(body), delay, period, world);
+        VScheduler.Task host = Layer.server.scheduler.sync(
+                task.plugin,
+                () -> task.runOnce(body),
+                delay,
+                period,
+                callbackOwner(world, org.openbukkit.abi.SoulMenuTargets.available()));
         task.cancel = host::cancel;
         return task;
     }

@@ -446,10 +446,10 @@ public abstract class VEntityCommon extends VEntityBase {
         var future = new java.util.concurrent.CompletableFuture<Boolean>();
         if (this instanceof VPlayer player) {
             boolean moved = player.teleport(location, cause, false);
-            Layer.server.scheduler.onWorld(worldId(), () -> future.complete(moved));
+            Layer.server.scheduler.onMain(() -> future.complete(moved));
             return future;
         }
-        Layer.server.scheduler.onWorld(worldId(), () -> {
+        Layer.server.scheduler.onMain(() -> {
             try {
                 future.complete(teleport(location, cause));
             } catch (RuntimeException e) {

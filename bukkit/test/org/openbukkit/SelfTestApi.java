@@ -655,9 +655,48 @@ final class SelfTestApi {
                         && trades.title().equals(title)
                         && viewer.openView == null,
                 "merchant builder keeps the trader and does not claim it");
+        virtualStorage(viewer);
         VMenuInventory tradeSlots = (VMenuInventory) trades.top;
         tradeSlots.put(0, null);
         check(tradeSlots.slot(0) == null, "unopened trader payments are detached");
+    }
+
+    private static void virtualStorage(VPlayer viewer) {
+        var owner = java.util.UUID.fromString("abcdef01-2345-6789-ffff-0123456789ab");
+        var deposit = VirtualStorage.Deposit.parse("2 5 abcdef0123456789ffff0123456789ab");
+        check(
+                deposit.slot() == 2 && deposit.amount() == 5 && deposit.owner().equals(owner),
+                "deposit preserves owner and slot");
+        var key = new VirtualStorage.Block(2L, 3, 4, 5, 7);
+        var inv = (VBlockInventory) ((org.bukkit.block.Furnace) VTileKinds.of(
+                        null, 0, 0, 0, 0, new java.util.LinkedHashMap<>(java.util.Map.of("id", "minecraft:furnace"))))
+                .getSnapshotInventory();
+        check(
+                VFolia.callbackOwner(7, true) == VScheduler.GLOBAL && VFolia.callbackOwner(7, false) == 7,
+                "menu-capable callbacks borrow worlds before plugin invocation");
+        var storage = new VirtualStorage();
+        var first = storage.reserve(key, inv);
+        var next = storage.reserve(new VirtualStorage.Block(2L, 3, 4, 5, 8), inv);
+        check(
+                first == storage.reserve(key, inv) && first != next && first.virtual && !inv.backing().virtual,
+                "a detached block shares empty storage only with its original aliases");
+        var view = (VInventoryView)
+                new VMenuTypes.Builder(new VMenuTypes.Type(org.bukkit.NamespacedKey.minecraft("generic_9x3")))
+                        .build(viewer);
+        check(view.top instanceof VCustomInventory c && c.virtual, "builder retains virtual storage across viewers");
+        try {
+            var folder = java.nio.file.Files.createTempDirectory("menu-return");
+            var delivered = new java.util.ArrayList<String>();
+            String item = "{id:'minecraft:emerald',count:5}";
+            VirtualStorage.save(folder, item);
+            VirtualStorage.deliver(folder, ignored -> false);
+            VirtualStorage.deliver(folder, delivered::add);
+            VirtualStorage.deliver(folder, delivered::add);
+            check(delivered.equals(java.util.List.of(item)), "offline deposit delivered once after retry");
+            java.nio.file.Files.delete(folder);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     /** Registry entry builders of the data-driven registries (#550) as Vanilla's data pack JSON. */

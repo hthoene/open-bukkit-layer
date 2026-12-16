@@ -1164,6 +1164,7 @@ public final class Layer implements JvmPlugin {
         try {
             server.stopping = true;
             server.pluginManager.disablePlugins();
+            server.virtualStorage.shutdown();
             server.scheduler.cancelTasks(null);
             return SoulCore.status.OK;
         } finally {

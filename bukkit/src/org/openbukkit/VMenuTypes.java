@@ -193,6 +193,7 @@ public final class VMenuTypes {
             if (view.top instanceof VMenuInventory m) m.builder = true;
             if (location != null && org.openbukkit.abi.SoulMenuTargets.available())
                 view.target = VMenuTarget.capture(view.top);
+            if (view.target != null) view.target.reserve(view);
             return view;
         }
 
@@ -233,6 +234,7 @@ public final class VMenuTypes {
                         Materials.state(org.bukkit.Material.valueOf(block.toUpperCase(java.util.Locale.ROOT))),
                         nbt);
                 VBlockInventory inv = VBlockInventory.create(state, id, false);
+                inv.backing().virtual = true;
                 return VInventoryView.create(
                         player, inv, title == null ? inv.getType().defaultTitle() : title);
             }
@@ -240,6 +242,7 @@ public final class VMenuTypes {
             if (storage != null) {
                 VCustomInventory inv =
                         VCustomInventory.create((InventoryType) storage[0], (int) storage[1], null, title);
+                inv.virtual = true;
                 return VInventoryView.create(player, inv, inv.title);
             }
             if (path.equals("merchant")) {

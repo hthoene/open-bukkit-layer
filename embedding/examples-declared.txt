@@ -20,6 +20,7 @@ soulshale.chunks.*
 soulshale.items.*
 soulshale.inventories.*
 soulshale.menu_targets.*
+soulshale.menu_storage.*
 soulshale.recipes.*
 soulshale.advancements.*
 soulshale.scheduler.*

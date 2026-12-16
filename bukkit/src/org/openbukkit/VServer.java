@@ -72,6 +72,7 @@ public abstract class VServer extends VServerWorlds {
     SimpleCommandMap commandMap;
 
     final VScheduler scheduler = Impl.create(VScheduler.class);
+    final VirtualStorage virtualStorage = new VirtualStorage();
     final VConsole console = Impl.create(VConsole.class);
     final SimpleServicesManager services = new SimpleServicesManager();
     /** Bukkit's messenger; incoming channels are registered with the server so their messages arrive. */
@@ -376,7 +377,12 @@ public abstract class VServer extends VServerWorlds {
             org.bukkit.event.inventory.InventoryType type,
             Component title) {
         int size = type == org.bukkit.event.inventory.InventoryType.CHEST ? 27 : type.getDefaultSize();
-        return VCustomInventory.create(type, size, owner, title);
+        VCustomInventory inventory = VCustomInventory.create(type, size, owner, title);
+        inventory.virtual = switch (type) {
+            case FURNACE, SMOKER, BLAST_FURNACE, BREWING, LECTERN, CRAFTER -> true;
+            default -> false;
+        };
+        return inventory;
     }
 
     @Override

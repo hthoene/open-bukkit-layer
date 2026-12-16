@@ -657,6 +657,7 @@ final class Events {
         @Override
         void done() {
             NmsMode.afterJoin(event.getPlayer().getUniqueId());
+            VirtualStorage.joined(event.getPlayer().getUniqueId());
             // The command tree of the login went out before the player was known here: Paper sends
             // it (and fires PlayerCommandSendEvent) after the join, so it goes out once more now.
             if (listens(org.bukkit.event.player.PlayerCommandSendEvent.class)

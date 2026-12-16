@@ -29,6 +29,7 @@ public abstract class VInventoryView implements InventoryView {
     boolean scheduled;
     VMenuTarget target;
     VCustomInventory backing;
+    VCustomInventory[] fallback;
 
     int topSlots() {
         return top instanceof VPlayerInventory ? 36 : top.getSize();

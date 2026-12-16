@@ -152,6 +152,10 @@ final class NativeBatch {
             int specialPrice,
             boolean rewardExp) {}
 
+    static boolean hasOffers() {
+        return Has.HOLDERS;
+    }
+
     private static List<Offer> offerRecords(Holder holder) {
         if (!Has.HOLDERS) {
             return null;
@@ -174,7 +178,7 @@ final class NativeBatch {
                         o.get(JAVA_INT, SoulInventories.MerchantOffer.reward_exp) != 0)));
         if (status != SoulCore.status.OK) {
             out.forEach(NativeBatch::release);
-            return null;
+            Ctx.check(status, "Merchant.getRecipes");
         }
         return out;
     }
@@ -185,36 +189,47 @@ final class NativeBatch {
         Api.release(o.sell);
     }
 
-    /** The offers of a merchant (a villager, a wandering trader, an open merchant menu); null when the server refused. */
+    /** The offers of a merchant (a villager, a wandering trader, an open merchant menu); null on older servers. */
     static List<MerchantRecipe> offers(Holder holder) {
         List<Offer> records = offerRecords(holder);
         if (records == null) {
             return null;
         }
         List<MerchantRecipe> out = new ArrayList<>(records.size());
-        for (Offer o : records) {
-            MerchantRecipe r = new MerchantRecipe(
-                    VItemStack.fromSnbt(Api.take(o.sell)),
-                    o.uses,
-                    o.maxUses,
-                    o.rewardExp,
-                    o.xp,
-                    o.priceMultiplier,
-                    o.demand,
-                    o.specialPrice);
-            List<ItemStack> ingredients = new ArrayList<>(2);
-            ingredients.add(VItemStack.fromSnbt(Api.take(o.buy)));
-            String second = Api.take(o.buyB);
-            if (!second.isEmpty()) {
-                ingredients.add(VItemStack.fromSnbt(second));
+        try {
+            for (Offer o : records) {
+                MerchantRecipe r = new MerchantRecipe(
+                        VItemStack.fromSnbt(offerStack(o.sell)),
+                        o.uses,
+                        o.maxUses,
+                        o.rewardExp,
+                        o.xp,
+                        o.priceMultiplier,
+                        o.demand,
+                        o.specialPrice);
+                List<ItemStack> ingredients = new ArrayList<>(2);
+                ingredients.add(VItemStack.fromSnbt(offerStack(o.buy)));
+                String second = offerStack(o.buyB);
+                if (!second.isEmpty()) {
+                    ingredients.add(VItemStack.fromSnbt(second));
+                }
+                r.setIngredients(ingredients);
+                out.add(r);
             }
-            r.setIngredients(ingredients);
-            out.add(r);
+            return out;
+        } finally {
+            records.forEach(NativeBatch::release);
         }
-        return out;
     }
 
-    /** The uses of each offer of a merchant; null when the server refused. */
+    private static String offerStack(long handle) {
+        String text = Api.snbt(handle);
+        if (handle != SoulCore.item_stack.EMPTY && text.isEmpty())
+            throw new IllegalStateException("Unreadable merchant item");
+        return text;
+    }
+
+    /** The uses of each offer of a merchant; null on older servers. */
     static int[] offerUses(Holder holder) {
         List<Offer> records = offerRecords(holder);
         if (records == null) {
@@ -247,9 +262,11 @@ final class NativeBatch {
                         || ingredients.getFirst().isEmpty()) {
                     throw new IllegalArgumentException("A merchant recipe needs an ingredient");
                 }
-                handles[3 * i] = handle(ingredients.getFirst());
-                handles[3 * i + 1] = ingredients.size() > 1 ? handle(ingredients.get(1)) : SoulCore.item_stack.EMPTY;
-                handles[3 * i + 2] = handle(r.getResult());
+                handles[3 * i] = Api.inventoryStack(VItemStack.snbt(ingredients.getFirst()));
+                handles[3 * i + 1] = ingredients.size() > 1
+                        ? Api.inventoryStack(VItemStack.snbt(ingredients.get(1)))
+                        : SoulCore.item_stack.EMPTY;
+                handles[3 * i + 2] = Api.inventoryStack(VItemStack.snbt(r.getResult()));
                 values[i] = new int[] {
                     r.getUses(), r.getMaxUses(), r.getVillagerExperience(), r.getDemand(), r.getSpecialPrice()
                 };

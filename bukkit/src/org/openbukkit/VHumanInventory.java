@@ -105,7 +105,7 @@ public abstract class VHumanInventory extends VInventory
         setItem(36, item);
     }
 
-    private static int index(EquipmentSlot slot) {
+    static int index(EquipmentSlot slot) {
         return switch (slot) {
             case FEET -> 36;
             case LEGS -> 37;

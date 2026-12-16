@@ -209,8 +209,7 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
 
     @Override
     public float getDropChance(EquipmentSlot slot) {
-        String snbt = NativeAccess.entityData(entity);
-        Map<String, Object> nbt = snbt == null ? Map.of() : Snbt.compound(snbt);
+        Map<String, Object> nbt = VEntityKinds.nbt(entity);
         if (nbt.get("drop_chances") instanceof Map<?, ?> m && m.get(names(slot)[1]) instanceof Number n) {
             return n.floatValue();
         }

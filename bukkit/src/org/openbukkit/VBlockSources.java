@@ -91,7 +91,6 @@ final class VBlockSources {
         }
 
         @Override
-        @SuppressWarnings("unchecked")
         public <T extends Projectile> T launchProjectile(
                 Class<? extends T> projectile, Vector velocity, Consumer<? super T> function) {
             VEntityKinds.notNull(projectile, "Projectile class");
@@ -147,13 +146,25 @@ final class VBlockSources {
                 motion = velocity.clone();
             }
             nbt.put("Motion", List.of(motion.getX(), motion.getY(), motion.getZ()));
-            T launched = (T) ((VWorld) block.getWorld()).spawnType(at, type, Snbt.write(nbt), false);
-            setShooter(launched.getUniqueId(), this);
-            if (function != null) {
-                function.accept(launched);
+            UUID[] id = new UUID[1];
+            try {
+                T launched = ((VWorld) block.getWorld())
+                        .configured(
+                                at,
+                                type,
+                                nbt,
+                                projectile,
+                                entity -> {
+                                    id[0] = entity.getUniqueId();
+                                    setShooter(id[0], this);
+                                    if (function != null) function.accept(entity);
+                                },
+                                null);
+                if (!VWorldGaps.Unspawned.isUnspawned(launched)) id[0] = null;
+                return launched;
+            } finally {
+                if (id[0] != null) SHOOTERS.remove(id[0]);
             }
-            VEntityLaunch.fireLaunch(launched);
-            return launched;
         }
 
         @Override

@@ -160,63 +160,60 @@ public final class VEntityKinds {
      */
     static final Map<UUID, Map<String, Object>> DETACHED = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** The entity's data as NBT, empty when it cannot be read (it is gone). */
-    static Map<String, Object> nbt(Entity e) {
-        Map<String, Object> detached = DETACHED.isEmpty() ? null : DETACHED.get(e.getUniqueId());
-        if (detached != null) {
-            return detached;
-        }
-        String snbt = NativeAccess.entityData(e);
-        return snbt == null ? Map.of() : Snbt.compound(snbt);
+    static Map<String, Object> detached(Entity e) {
+        var state = VWorldGaps.Unspawned.state(e);
+        return state != null ? state.nbt : DETACHED.isEmpty() ? null : DETACHED.get(e.getUniqueId());
     }
 
-    /** Merges values into the entity's data ({@code /data merge entity}); nothing for an entity that is gone. */
-    static void merge(Entity e, Map<String, Object> values) {
-        if (VEntity.editRemoved(e, d -> mergeInto(d, Snbt.compound(Snbt.write(values))))) {
-            return;
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> compound(String text) {
+        if (Snbt.parse(text) instanceof Map<?, ?> map) return (Map<String, Object>) map;
+        throw new IllegalStateException("Expected entity data compound");
+    }
+
+    static void requireSpawnData(Map<String, Object> data) {
+        if (data.get("Passengers") instanceof List<?> riders && !riders.isEmpty()) {
+            throw new UnsupportedOperationException("Cannot atomically spawn an entity with passengers");
         }
-        Map<String, Object> detached = DETACHED.isEmpty() ? null : DETACHED.get(e.getUniqueId());
+        if (data.containsKey("BukkitValues") && SoulEntities.hostMinor() < 19) {
+            throw new UnsupportedOperationException("Spawning persistent data requires entities 1.19");
+        }
+    }
+
+    static Map<String, Object> nbt(Entity e) {
+        Map<String, Object> detached = detached(e);
         if (detached != null) {
-            mergeInto(detached, Snbt.compound(Snbt.write(values)));
+            var state = VWorldGaps.Unspawned.state(e);
+            return state == null ? detached : state.snapshot();
+        }
+        Map<String, Object> data = compound(NativeAccess.entityData(e));
+        if (data.isEmpty()) throw new IllegalStateException("Empty entity data");
+        return data;
+    }
+
+    static void merge(Entity e, Map<String, Object> values) {
+        if (VEntity.editRemoved(e, d -> mergeInto(d, compound(Snbt.write(values))))) {
             return;
         }
+        Map<String, Object> detached = detached(e);
+        if (detached != null) {
+            mergeInto(detached, compound(Snbt.write(values)));
+            return;
+        }
+        if (e instanceof VEntity v) v.checkSession();
         var s = Native.scratch();
-        String snbt = Snbt.write(values);
-        int status = SoulEntities.merge_nbt(Ctx.current(), s.uuid(e.getUniqueId()), s.str(snbt));
-        if (status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0 && e instanceof VEntity v) {
-            // an event fired while its world ticks, which only reads it: in the world's next tick, as Paper allows it
-            // there
-            UUID id = e.getUniqueId();
-            Layer.server.scheduler.onWorld(v.worldId(), () -> {
-                var t = Native.scratch();
-                SoulEntities.merge_nbt(Ctx.current(), t.uuid(id), t.str(snbt));
-            });
-            return;
-        }
-        if (status == SoulCore.status.NOT_FOUND && e instanceof VEntity v && !(e instanceof org.bukkit.entity.Player)) {
-            // gone without this facade removing it (killed, despawned): Paper's detached entity keeps what is set on it
-            v.detachData();
-            VEntity.editRemoved(e, d -> mergeInto(d, Snbt.compound(snbt)));
-            return;
-        }
-        // INVALID_ARGUMENT: a player, whose data commands cannot change (Paper sets the field; nothing here)
-        if (status != SoulCore.status.NOT_FOUND
-                && !(status == SoulCore.status.INVALID_ARGUMENT && e instanceof org.bukkit.entity.Player)) {
-            Ctx.check(status, "Entity data");
-        }
+        Ctx.check(
+                SoulEntities.merge_nbt(Ctx.current(), s.uuid(e.getUniqueId()), s.str(Snbt.write(values))),
+                "Entity data");
     }
 
     static void removeField(Entity entity, String... path) {
         if (VEntity.editRemoved(entity, data -> removeFrom(data, path, 0))) return;
-        Map<String, Object> detached = DETACHED.get(entity.getUniqueId());
+        Map<String, Object> detached = detached(entity);
         if (detached != null) {
             removeFrom(detached, path, 0);
             return;
         }
-        removeLive(entity, path, true);
-    }
-
-    private static void removeLive(Entity entity, String[] path, boolean allowQueue) {
         if (!fieldOperations()) {
             throw new UnsupportedOperationException("Removing entity fields requires entities 1.18");
         }
@@ -236,20 +233,6 @@ public final class VEntityKinds {
             value = NativeProps.flag(true);
         }
         int status = SoulEntities.set(Ctx.current(), Native.scratchKept().uuid(entity.getUniqueId()), prop, value);
-        if (allowQueue
-                && entity instanceof VEntity v
-                && ((status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0)
-                        || (status == SoulCore.status.NOT_FOUND && v.awaitsSpawn()))) {
-            Layer.server.scheduler.onWorld(v.worldId(), () -> removeLive(entity, path, false));
-            return;
-        }
-        if (status == SoulCore.status.NOT_FOUND
-                && entity instanceof VEntity v
-                && !(v instanceof org.bukkit.entity.Player)) {
-            v.detachData();
-            VEntity.editRemoved(v, data -> removeFrom(data, path, 0));
-            return;
-        }
         Ctx.check(status, "Remove " + field);
     }
 

@@ -6,7 +6,6 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.MemorySegment;
-import java.lang.ref.Cleaner;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -24,6 +23,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.openbukkit.abi.SoulChunks;
 import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
 import org.openbukkit.abi.SoulWorlds;
 import org.openbukkit.jvm.Native;
 
@@ -115,25 +115,76 @@ interface VWorldGaps extends World {
     final class Unspawned {
         private Unspawned() {}
 
-        private static final Cleaner CLEANER = Cleaner.create();
-
         static final class State {
             final VPersistentData data;
+            final Map<String, Object> nbt;
             boolean persistent = true;
             boolean removed;
+            volatile boolean busy;
+            VWorldActions.DropSource source;
+
+            private static String key(int property) {
+                return switch (property) {
+                    case SoulEntities.prop.INVULNERABLE -> "Invulnerable";
+                    case SoulEntities.prop.NO_GRAVITY -> "NoGravity";
+                    case SoulEntities.prop.GLOWING -> "Glowing";
+                    case SoulEntities.prop.CUSTOM_NAME_VISIBLE -> "CustomNameVisible";
+                    case SoulEntities.prop.SILENT -> "Silent";
+                    case SoulEntities.prop.NO_AI -> "NoAI";
+                    case SoulEntities.prop.ON_GROUND -> "OnGround";
+                    case SoulEntities.prop.FIRE_TICKS -> "Fire";
+                    case SoulEntities.prop.FREEZE_TICKS -> "TicksFrozen";
+                    case SoulEntities.prop.AIR -> "Air";
+                    case SoulEntities.prop.AGE -> "Age";
+                    case SoulEntities.prop.HEALTH -> "Health";
+                    case SoulEntities.prop.PORTAL_COOLDOWN -> "PortalCooldown";
+                    case SoulEntities.prop.FALL_DISTANCE -> "fall_distance";
+                    default -> null;
+                };
+            }
+
+            double property(int property, double fallback) {
+                String name = key(property);
+                if (name != null && nbt.get(name) instanceof Number n) return n.doubleValue();
+                if (name == null || property == SoulEntities.prop.HEALTH) {
+                    throw new UnsupportedOperationException("Property unavailable before spawn: " + property);
+                }
+                return fallback;
+            }
+
+            void setProperty(int property, double value) {
+                String name = key(property);
+                if (name == null)
+                    throw new UnsupportedOperationException("Property unavailable before spawn: " + property);
+                Object field = switch (property) {
+                    case SoulEntities.prop.FIRE_TICKS, SoulEntities.prop.AIR -> (short) value;
+                    case SoulEntities.prop.AGE, SoulEntities.prop.FREEZE_TICKS, SoulEntities.prop.PORTAL_COOLDOWN ->
+                        (int) value;
+                    case SoulEntities.prop.HEALTH -> (float) value;
+                    case SoulEntities.prop.FALL_DISTANCE -> value;
+                    default -> (byte) (value == 0 ? 0 : 1);
+                };
+                nbt.put(name, field);
+            }
 
             State(Map<String, Object> nbt) {
+                this.nbt = nbt;
                 this.data = nbt.get("BukkitValues") instanceof Map<?, ?> values
-                        ? VPersistentData.fromNbt(Snbt.compound(Snbt.write(values)))
+                        ? VPersistentData.fromNbt(VEntityKinds.compound(Snbt.write(values)))
                         : new VPersistentData();
+            }
+
+            Map<String, Object> snapshot() {
+                Map<String, Object> copy = new LinkedHashMap<>(nbt);
+                if (data.isEmpty()) copy.remove("BukkitValues");
+                else copy.put("BukkitValues", data.toNbt());
+                return copy;
             }
         }
 
         static State state(Entity entity) {
-            return STATES.isEmpty() ? null : STATES.get(entity.getUniqueId());
+            return entity instanceof VEntity v ? v.draft : null;
         }
-
-        private static final Map<UUID, State> STATES = new java.util.concurrent.ConcurrentHashMap<>();
 
         /** A new entity of {@code type} at {@code at} with {@code data} (its summon data). */
         static Entity create(VWorld world, EntityType type, Location at, Map<String, Object> data) {
@@ -145,63 +196,53 @@ interface VWorldGaps extends World {
             Map<String, Object> nbt = new LinkedHashMap<>(data);
             nbt.put("Pos", List.of(at.getX(), at.getY(), at.getZ()));
             nbt.putIfAbsent("Rotation", List.of(at.getYaw(), at.getPitch()));
-            VEntityKinds.DETACHED.put(id, nbt);
-            STATES.put(id, new State(nbt));
+            if (Npcs.facade(id) != null) throw new IllegalArgumentException("UUID already in use");
             VEntity e = (VEntity) VEntity.create(world, id, type);
+            e.draft = new State(nbt);
             e.cacheLocation(at);
-            CLEANER.register(e, () -> {
-                VEntityKinds.DETACHED.remove(id);
-                STATES.remove(id);
-            });
             return e;
         }
 
         /** Forgets an entity that is never added (a structure's entity after its transformers): its data then. */
         static Map<String, Object> release(Entity e) {
-            UUID id = e.getUniqueId();
-            State state = STATES.remove(id);
-            Map<String, Object> data = VEntityKinds.DETACHED.remove(id);
-            if (state == null || state.removed || data == null) return null;
-            if (state.data.isEmpty()) data.remove("BukkitValues");
-            else data.put("BukkitValues", state.data.toNbt());
-            return data;
+            State state = state(e);
+            if (state == null) return null;
+            ((VEntity) e).draft = null;
+            return state.removed ? null : state.snapshot();
         }
 
         static boolean isUnspawned(Entity e) {
-            return !STATES.isEmpty() && STATES.containsKey(e.getUniqueId());
+            return state(e) != null;
         }
 
-        /**
-         * Adds the entity to {@code world} at {@code at} (its own position without one), keeping
-         * its UUID; the entity as it is in the world, null when it was not added.
-         */
         static Entity spawn(Entity e, Location at, World world) {
-            UUID id = e.getUniqueId();
-            EntityType type = e.getType();
-            Entity igniter = e instanceof org.bukkit.entity.Creeper creeper ? creeper.getIgniter() : null;
-            Map<String, Object> nbt = release(e);
-            if (nbt == null) {
-                return null;
+            State state = state(e);
+            if (state == null || state.removed) return null;
+            synchronized (state) {
+                if (state.busy || state(e) != state) return null;
+                state.busy = true;
             }
-            Map<String, Object> data = new LinkedHashMap<>(nbt);
-            List<?> pos = data.remove("Pos") instanceof List<?> l ? l : List.of(0.0, 0.0, 0.0);
-            if (at != null) {
-                data.put("Rotation", List.of(at.getYaw(), at.getPitch()));
-            }
-            data.put("UUID", VEntityKinds.uuidNbt(id));
-            double x = at != null ? at.getX() : ((Number) pos.get(0)).doubleValue();
-            double y = at != null ? at.getY() : ((Number) pos.get(1)).doubleValue();
-            double z = at != null ? at.getZ() : ((Number) pos.get(2)).doubleValue();
-            Entity spawned = NativeAccess.spawn(world, type.getKey().toString(), x, y, z, Snbt.write(data));
-            if (spawned == null) {
-                return null;
-            }
-            if (igniter != null && spawned instanceof org.bukkit.entity.Creeper creeper) creeper.ignite(igniter);
-            if (e instanceof VEntity v && spawned.getUniqueId().equals(id)) {
-                v.world = (VWorld) world;
+            try {
+                if (e.getType() == EntityType.LIGHTNING_BOLT
+                        || !state.persistent
+                        || e instanceof org.bukkit.entity.Creeper creeper && creeper.getIgniter() != null) {
+                    throw new UnsupportedOperationException("Cannot preserve this entity's spawn data");
+                }
+                Map<String, Object> data = state.snapshot();
+                data.remove("Pos");
+                VEntityKinds.requireSpawnData(data);
+                Location target = at == null ? e.getLocation() : at;
+                if (at != null) data.put("Rotation", List.of(at.getYaw(), at.getPitch()));
+                String snbt = VWorld.withUuid(Snbt.write(data), e.getUniqueId());
+                VWorld destination = (VWorld) world;
+                if (!destination.addDraft(target, e, snbt, state.source)) return null;
+                VEntity v = (VEntity) e;
+                v.world = destination;
+                v.draft = null;
                 return e;
+            } finally {
+                state.busy = false;
             }
-            return VEntity.create((VWorld) world, spawned.getUniqueId(), type);
         }
     }
 

@@ -48,6 +48,7 @@ import org.bukkit.plugin.RegisteredServiceProvider;
 final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private final ProbePlugin plugin;
+    private InteractionDrops interactionDrops;
     private GameModeProbe gameMode;
 
     ScenarioProbe(ProbePlugin plugin) {
@@ -170,6 +171,13 @@ final class ScenarioProbe implements CommandExecutor {
             case "vehicles_mode" -> VehicleProbe.mode(a);
             case "vehicles_seen" -> VehicleProbe.seen();
             case "vehicles_spawn" -> VehicleProbe.spawn(a);
+            case "interaction_drop" -> {
+                if (interactionDrops == null) {
+                    interactionDrops = new InteractionDrops();
+                    Bukkit.getPluginManager().registerEvents(interactionDrops, plugin);
+                }
+                yield interactionDrops.query(a);
+            }
             case "drops_mode" -> DropPickProbe.dropsMode(a);
             case "drops_seen" -> DropPickProbe.dropsSeen();
             case "picks_mode" -> DropPickProbe.picksMode(a);

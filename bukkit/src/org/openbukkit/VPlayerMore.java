@@ -677,6 +677,14 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     /** Drops the held item (one, or the whole stack), as the drop key does. */
     @Override
     default boolean dropItem(boolean dropAll) {
-        return dropItem(EquipmentSlot.HAND, dropAll ? Integer.MAX_VALUE : 1, false, null) != null;
+        Consumer<Item> beforeSpawn = null;
+        if (Events.listens(org.bukkit.event.player.PlayerDropItemEvent.class)) {
+            beforeSpawn = item -> {
+                if (!ApiEvents.call(new org.bukkit.event.player.PlayerDropItemEvent(this, item))) {
+                    item.remove();
+                }
+            };
+        }
+        return dropItem(EquipmentSlot.HAND, dropAll ? Integer.MAX_VALUE : 1, false, beforeSpawn) != null;
     }
 }

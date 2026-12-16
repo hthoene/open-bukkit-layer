@@ -122,10 +122,6 @@ final class WorldEvents {
         if (kinds.contains(SoulEvents.event.PLAYER_COMMAND)) {
             kinds.add(SoulEvents.event.SERVER_COMMAND);
         }
-        // BlockBreakEvent's experience drops with the block's drops.
-        if (kinds.contains(SoulEvents.event.BLOCK_BREAK)) {
-            kinds.add(SoulEvents.event.BLOCK_DROP);
-        }
         // PlayerPickupArrowEvent shares the handler list of PlayerPickupItemEvent (the item kind).
         if (kinds.contains(SoulEvents.event.ENTITY_PICKUP_ITEM)) {
             kinds.add(SoulEvents.event.PLAYER_PICKUP_ARROW);

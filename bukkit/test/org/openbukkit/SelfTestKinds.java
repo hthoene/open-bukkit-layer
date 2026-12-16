@@ -720,16 +720,14 @@ final class SelfTestKinds {
                                 .equals(org.bukkit.Bukkit.getUnsafe()
                                         .get(org.bukkit.entity.EntityType.class, "ENDER_CRYSTAL")),
                 "old EntityType names");
-        // Recipes plugins add are kept (LifeStealZ, InteractionVisualizer remove theirs first).
         org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey("selftest", "recipe");
         TestRecipe recipe = new TestRecipe(key);
         check(
-                !Layer.server.removeRecipe(key)
-                        && Layer.server.addRecipe(recipe)
-                        && Layer.server.getRecipe(key) == recipe
-                        && Layer.server.removeRecipe(key)
-                        && !Layer.server.hasRecipe(key),
-                "recipe registry");
+                !Layer.server.addRecipe(recipe)
+                        && SelfTest.refuses(() -> Layer.server.getRecipe(key), UnsupportedOperationException.class)
+                        && SelfTest.refuses(() -> Layer.server.hasRecipe(key), UnsupportedOperationException.class)
+                        && SelfTest.refuses(() -> Layer.server.removeRecipe(key), UnsupportedOperationException.class),
+                "without a server, recipe registration fails and lookups and removal report unavailable recipes");
         boolean console = false;
         for (net.kyori.adventure.audience.Audience a : Layer.server.audiences()) {
             console |= a == Layer.server.getConsoleSender();

@@ -1067,7 +1067,6 @@ final class SelfTestEvents {
         calls.put("isInDaylight", zombie::isInDaylight);
         calls.put("setMaxPlayers", () -> Layer.server.setMaxPlayers(30));
         calls.put("setPauseWhenEmptyTime", () -> Layer.server.setPauseWhenEmptyTime(60));
-        calls.put("setRespawnWorld", () -> Layer.server.setRespawnWorld(world));
         calls.put("updateResources", Layer.server::updateResources);
         calls.put("craftItemResult", () -> Layer.server.craftItemResult(new org.bukkit.inventory.ItemStack[9], world));
         calls.put("setWardenWarningLevel", () -> player.setWardenWarningLevel(1));
@@ -1079,6 +1078,19 @@ final class SelfTestEvents {
             check(player.getVirtualHost() == null, "no virtual host from an older server");
         } finally {
             Layer.server.players.remove(player.getUniqueId(), player);
+        }
+        check(
+                SelfTest.refuses(() -> Layer.server.setRespawnWorld(world), IllegalStateException.class),
+                "setRespawnWorld rejects an unloaded world");
+        var worlds = Layer.server.worlds;
+        try {
+            Layer.server.worlds = java.util.List.of(world);
+            Layer.server.setRespawnWorld(world);
+            throw new AssertionError("setRespawnWorld succeeded without a server");
+        } catch (UnsupportedOperationException e) {
+            check(e.getMessage().contains("worlds.spawn"), "setRespawnWorld reads the loaded world's spawn");
+        } finally {
+            Layer.server.worlds = worlds;
         }
     }
 

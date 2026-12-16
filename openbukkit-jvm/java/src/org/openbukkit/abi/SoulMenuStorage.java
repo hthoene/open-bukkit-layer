@@ -7,19 +7,19 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.menu_storage 1.0: its constants, records and functions. */
+/** Interface soulshale.menu_storage 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulMenuStorage {
     private SoulMenuStorage() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.menu_storage";
     public static final int MAJOR = 1;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -89,6 +89,21 @@ public final class SoulMenuStorage {
         Native.bump();
         try {
             return (int) H_restore.H.invokeExact(ctx, player, stack, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_restore_saved {
+        static final MethodHandle H = Native.link(T.TABLE, "menu_storage.restore_saved", 40, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_LONG, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** menu_storage.restore_saved [write(player)] -> Bool (normal). */
+    public static int restore_saved(MemorySegment ctx, MemorySegment player, long stack, MemorySegment receipt, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_restore_saved.H.invokeExact(ctx, player, stack, receipt, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

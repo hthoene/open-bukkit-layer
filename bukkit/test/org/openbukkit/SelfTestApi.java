@@ -684,14 +684,29 @@ final class SelfTestApi {
                 new VMenuTypes.Builder(new VMenuTypes.Type(org.bukkit.NamespacedKey.minecraft("generic_9x3")))
                         .build(viewer);
         check(view.top instanceof VCustomInventory c && c.virtual, "builder retains virtual storage across viewers");
+        savedReturns();
+    }
+
+    static void savedReturns() {
         try {
             var folder = java.nio.file.Files.createTempDirectory("menu-return");
             var delivered = new java.util.ArrayList<String>();
             String item = "{id:'minecraft:emerald',count:5}";
             VirtualStorage.save(folder, item);
-            VirtualStorage.deliver(folder, ignored -> false);
-            VirtualStorage.deliver(folder, delivered::add);
-            VirtualStorage.deliver(folder, delivered::add);
+            VirtualStorage.deliver(folder, (id, stack) -> false);
+            var receipts = new java.util.HashSet<UUID>();
+            try {
+                VirtualStorage.deliver(folder, (id, stack) -> {
+                    receipts.add(id);
+                    delivered.add(stack);
+                    throw new IllegalStateException("interrupted after player save");
+                });
+                throw new AssertionError("return was not attempted");
+            } catch (IllegalStateException expected) {
+                check(!receipts.isEmpty(), "saved return has an ID before cleanup");
+            }
+            VirtualStorage.deliver(folder, (id, stack) -> receipts.contains(id) || delivered.add(stack));
+            VirtualStorage.deliver(folder, (id, stack) -> delivered.add(stack));
             check(delivered.equals(java.util.List.of(item)), "offline deposit delivered once after retry");
             java.nio.file.Files.delete(folder);
         } catch (java.io.IOException e) {

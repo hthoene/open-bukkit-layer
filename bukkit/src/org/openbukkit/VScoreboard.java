@@ -58,13 +58,18 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
         int call(Native.Scratch s, MemorySegment buf);
     }
 
-    /** The string a host call writes; null when it fails. Grows the buffer when it is too small. */
+    /** The string a host call writes; null when not found. Grows the buffer when it is too small. */
     static String read(StringCall c) {
         long cap = 1024;
         while (true) {
             Native.Scratch s = Native.scratch();
             MemorySegment buf = s.strBuf(cap);
-            if (c.call(s, buf) != SoulCore.status.OK) {
+            int status = c.call(s, buf);
+            if (status == SoulCore.status.BUFFER_TOO_SMALL) {
+                cap = buf.get(JAVA_LONG, SoulCore.StrBuf.len);
+                continue;
+            }
+            if (!Ctx.found(status, "string lookup")) {
                 return null;
             }
             String out = Native.string(buf, true);
@@ -120,9 +125,9 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
     @Override
     public Set<Team> getTeams() {
         Native.scratch();
-        List<String> names = Native.strings(sink -> SoulScoreboard.teams(Native.plugin, sink));
+        List<String> names = Ctx.strings(sink -> SoulScoreboard.teams(Native.plugin, sink), "list teams");
         Set<Team> teams = new LinkedHashSet<>();
-        for (String name : names == null ? List.<String>of() : names) {
+        for (String name : names) {
             teams.add(VTeam.create(name));
         }
         return teams;
@@ -134,9 +139,11 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
             throw new IllegalArgumentException("Team name cannot be null or empty");
         }
         var s = Native.scratch();
-        if (SoulScoreboard.team_add(Native.plugin, s.str(name)) != SoulCore.status.OK) {
+        int status = SoulScoreboard.team_add(Native.plugin, s.str(name));
+        if (status == SoulCore.status.INVALID_ARGUMENT) {
             throw new IllegalArgumentException("Team name '" + name + "' is already in use or invalid");
         }
+        Ctx.check(status, "team registration");
         return VTeam.create(name);
     }
 
@@ -146,7 +153,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
             throw new IllegalArgumentException("Entry cannot be null or empty");
         }
         var s = Native.scratch();
-        SoulScoreboard.score_reset(Native.plugin, s.str(""), s.str(entry));
+        Ctx.check(SoulScoreboard.score_reset(Native.plugin, s.str(""), s.str(entry)), "reset scores");
     }
 
     @Override
@@ -341,7 +348,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
                 o.add("players", players);
                 out[0] = o;
             });
-            return status == SoulCore.status.OK ? out[0] : null;
+            return Ctx.found(status, "team lookup") ? out[0] : null;
         }
 
         private static String str(MemorySegment rec, long offset) {
@@ -642,7 +649,8 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
                 return false;
             }
             var s = Native.scratch();
-            return SoulScoreboard.team_leave(Native.plugin, s.str(entry)) == SoulCore.status.OK;
+            Ctx.check(SoulScoreboard.team_leave(Native.plugin, s.str(entry)), "team leave");
+            return true;
         }
 
         @Override

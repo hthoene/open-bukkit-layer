@@ -52,9 +52,9 @@ public abstract class VBossBar implements KeyedBossBar {
     /** The boss bars of the server ({@code Server.getBossBars}). */
     static Iterator<KeyedBossBar> all() {
         Native.scratch();
-        List<String> keys = Native.strings(sink -> SoulBossBars.list(Native.plugin, sink));
+        List<String> keys = Ctx.strings(sink -> SoulBossBars.list(Native.plugin, sink), "list boss bars");
         List<KeyedBossBar> bars = new ArrayList<>();
-        for (String name : keys == null ? List.<String>of() : keys) {
+        for (String name : keys) {
             NamespacedKey k = NamespacedKey.fromString(name);
             if (k != null) {
                 bars.add(create(k));
@@ -75,9 +75,10 @@ public abstract class VBossBar implements KeyedBossBar {
                 Native.plugin,
                 s.str(key.toString()),
                 s.text(Texts.legacyJson(title == null ? "" : title), SoulCore.text_format.JSON));
-        if (st != SoulCore.status.OK) {
+        if (st == SoulCore.status.INVALID_ARGUMENT) {
             throw new IllegalArgumentException("Boss bar " + key + " already exists");
         }
+        Ctx.check(st, "create boss bar");
         Set<BarFlag> set = java.util.Collections.synchronizedSet(EnumSet.noneOf(BarFlag.class));
         set.addAll(List.of(flags));
         FLAGS.put(key, set);
@@ -89,9 +90,10 @@ public abstract class VBossBar implements KeyedBossBar {
 
     /** Removes a boss bar ({@code Server.removeBossBar}); false when there is none. */
     static boolean remove(NamespacedKey key) {
-        FLAGS.remove(key);
         var s = Native.scratch();
-        return SoulBossBars.remove(Native.plugin, s.str(key.toString())) == SoulCore.status.OK;
+        boolean removed = Ctx.found(SoulBossBars.remove(Native.plugin, s.str(key.toString())), "remove boss bar");
+        FLAGS.remove(key);
+        return removed;
     }
 
     /** A boss bar's name (JSON text), state and players, as the server reports them. */
@@ -120,7 +122,7 @@ public abstract class VBossBar implements KeyedBossBar {
                     rec.get(JAVA_INT, state + SoulBossBars.BossBarState.visible) != 0,
                     players);
         });
-        return status == SoulCore.status.OK ? out[0] : null;
+        return Ctx.found(status, "boss bar lookup") ? out[0] : null;
     }
 
     private Info info() {
@@ -136,16 +138,15 @@ public abstract class VBossBar implements KeyedBossBar {
         var s = Native.scratch();
         MemorySegment state = s.alloc(SoulBossBars.BossBarState.SIZE);
         state.set(JAVA_INT, SoulBossBars.BossBarState.size, (int) SoulBossBars.BossBarState.SIZE);
-        if (SoulBossBars.get(Native.plugin, s.str(key.toString()), state) != SoulCore.status.OK) {
-            throw new IllegalStateException("Boss bar " + key + " was removed");
-        }
+        Ctx.check(SoulBossBars.get(Native.plugin, s.str(key.toString()), state), "boss bar state");
         change.accept(state);
-        SoulBossBars.set(Native.plugin, s.str(key.toString()), state);
+        Ctx.check(SoulBossBars.set(Native.plugin, s.str(key.toString()), state), "boss bar set");
     }
 
     private void player(UUID player, boolean show) {
         var s = Native.scratch();
-        SoulBossBars.show(Native.plugin, s.str(key.toString()), s.uuid(player), show ? 1 : 0);
+        Ctx.check(
+                SoulBossBars.show(Native.plugin, s.str(key.toString()), s.uuid(player), show ? 1 : 0), "boss bar show");
     }
 
     @Override
@@ -162,10 +163,12 @@ public abstract class VBossBar implements KeyedBossBar {
     @Override
     public void setTitle(String title) {
         var s = Native.scratch();
-        SoulBossBars.set_name(
-                Native.plugin,
-                s.str(key.toString()),
-                s.text(Texts.legacyJson(title == null ? "" : title), SoulCore.text_format.JSON));
+        Ctx.check(
+                SoulBossBars.set_name(
+                        Native.plugin,
+                        s.str(key.toString()),
+                        s.text(Texts.legacyJson(title == null ? "" : title), SoulCore.text_format.JSON)),
+                "boss bar set_name");
     }
 
     @Override

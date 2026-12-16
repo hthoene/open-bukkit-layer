@@ -488,8 +488,7 @@ final class VRecipes {
     /** The ids of all recipes. */
     static List<String> ids() {
         require();
-        List<String> out = Native.strings(sink -> SoulRecipes.list(Native.plugin, sink));
-        return out == null ? List.of() : out;
+        return Ctx.strings(sink -> SoulRecipes.list(Native.plugin, sink), "list recipes");
     }
 
     /** A recipe of the server as Bukkit's recipe; null for none or a special one. */
@@ -497,7 +496,7 @@ final class VRecipes {
         require();
         var s = Native.scratch();
         Recipe[] out = new Recipe[1];
-        Native.forEach(sink -> SoulRecipes.info(Native.plugin, s.str(key.toString()), sink), rec -> {
+        int status = Native.forEach(sink -> SoulRecipes.info(Native.plugin, s.str(key.toString()), sink), rec -> {
             String snbt = Api.take(rec.get(JAVA_LONG, SoulRecipes.Recipe.result));
             ItemStack result = snbt.isEmpty() ? ItemStack.empty() : VItemStack.fromSnbt(snbt);
             if (!snbt.isEmpty() && result.isEmpty()) {
@@ -510,17 +509,18 @@ final class VRecipes {
                 // an ingredient newer than the API's materials
             }
         });
-        return out[0];
+        return Ctx.found(status, "recipe lookup") ? out[0] : null;
     }
 
     /** Whether the server has a recipe of this id (special ones included). */
     static boolean has(NamespacedKey key) {
         require();
         var s = Native.scratch();
-        return Native.forEach(
+        return Ctx.found(
+                Native.forEach(
                         sink -> SoulRecipes.info(Native.plugin, s.str(key.toString()), sink),
-                        rec -> Api.release(rec.get(JAVA_LONG, SoulRecipes.Recipe.result)))
-                == SoulCore.status.OK;
+                        rec -> Api.release(rec.get(JAVA_LONG, SoulRecipes.Recipe.result))),
+                "recipe lookup");
     }
 
     /** Adds a recipe; false when one of its id exists. */
@@ -548,37 +548,22 @@ final class VRecipes {
         require();
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SoulRecipes.remove(Native.plugin, s.str(key.toString()), out) == SoulCore.status.OK
-                && out.get(JAVA_INT, 0) != 0;
+        Ctx.check(SoulRecipes.remove(Native.plugin, s.str(key.toString()), out), "remove recipe");
+        return out.get(JAVA_INT, 0) != 0;
     }
 
-    /** The discoveries plugins ask for in the discover event of the calling thread's discovery. */
-    private static final ThreadLocal<List<Object[]>> NESTED = new ThreadLocal<>();
+    /** A discovery cannot reenter the server while the outer call holds the player. */
+    private static final ThreadLocal<Boolean> DISCOVERING = new ThreadLocal<>();
 
-    /**
-     * Discovers or forgets a recipe for a player; false when it changed nothing. A discovery a
-     * plugin asks for in the discover event (eco swaps its recipe book entries there) runs once
-     * the server's discovery returns, which holds the player meanwhile.
-     */
     static boolean discover(UUID player, NamespacedKey key, boolean discovered) {
         require();
-        List<Object[]> nested = NESTED.get();
-        if (nested != null) {
-            nested.add(new Object[] {player, key, discovered});
-            return true;
-        }
-        List<Object[]> later = new ArrayList<>();
-        NESTED.set(later);
-        boolean changed;
+        if (DISCOVERING.get() != null) return false;
+        DISCOVERING.set(true);
         try {
-            changed = discoverNow(player, key, discovered);
+            return discoverNow(player, key, discovered);
         } finally {
-            NESTED.remove();
+            DISCOVERING.remove();
         }
-        for (Object[] n : later) {
-            discover((UUID) n[0], (NamespacedKey) n[1], (Boolean) n[2]);
-        }
-        return changed;
     }
 
     private static boolean discoverNow(UUID player, NamespacedKey key, boolean discovered) {
@@ -589,13 +574,7 @@ final class VRecipes {
         if (status == SoulCore.status.NOT_FOUND) {
             return false;
         }
-        VPlayer p = Layer.server.players.get(player);
-        if (status == SoulCore.status.WRONG_OWNER && Events.depth > 0 && p != null) {
-            // In the discover event of a discovery the server makes itself (a crafted recipe),
-            // which holds the player: right after it.
-            Layer.server.scheduler.onWorld(p.worldId(), () -> discoverNow(player, key, discovered));
-            return true;
-        }
+        if (status == SoulCore.status.WRONG_OWNER && Events.depth > 0) return false;
         Ctx.check(status, "discover recipe");
         return out.get(JAVA_INT, 0) != 0;
     }
@@ -604,9 +583,10 @@ final class VRecipes {
     static List<NamespacedKey> discovered(UUID player) {
         require();
         var s = Native.scratch();
-        List<String> ids = Native.strings(sink -> SoulRecipes.discovered(Ctx.current(), s.uuid(player), sink));
+        List<String> ids =
+                Ctx.strings(sink -> SoulRecipes.discovered(Ctx.current(), s.uuid(player), sink), "discovered recipes");
         List<NamespacedKey> out = new ArrayList<>();
-        for (String id : ids == null ? List.<String>of() : ids) {
+        for (String id : ids) {
             NamespacedKey k = NamespacedKey.fromString(id.toLowerCase(Locale.ROOT));
             if (k != null) {
                 out.add(k);

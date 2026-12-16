@@ -7,7 +7,6 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,21 +24,17 @@ import org.openbukkit.jvm.Native;
  * its recipes ({@link VRecipes}) and advancements ({@link VAdvancements}).
  */
 public abstract class VServerExtra implements Server, VServerPaper {
-    /** The recipes plugins added, as they added them (also those the server cannot craft). */
+    /** The recipes plugins added, as they added them. */
     private final Map<NamespacedKey, Recipe> recipes = new LinkedHashMap<>();
-
-    private boolean recipeWarned;
 
     protected VServerExtra() {}
 
-    /** The server's tick statistics ({@code SoulServer.ServerStats}); zeros when the server does not answer. */
+    /** The server's tick statistics ({@code SoulServer.ServerStats}). */
     static MemorySegment stats() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulServer.ServerStats.SIZE);
         out.set(JAVA_INT, SoulServer.ServerStats.size, (int) SoulServer.ServerStats.SIZE);
-        if (SoulServer.stats(Native.plugin, out) != SoulCore.status.OK) {
-            out.fill((byte) 0);
-        }
+        Ctx.check(SoulServer.stats(Native.plugin, out), "server statistics");
         return out;
     }
 
@@ -58,6 +53,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
     /** The last 100 tick times in nanoseconds; entry {@code tick % 100} is that tick's, as in Paper. */
     @Override
     public long[] getTickTimes() {
+        Native.scratch();
         long[] out = new long[100];
         int[] n = {0};
         int status = Native.forEach(sink -> SoulServer.tick_times(Native.plugin, sink), item -> {
@@ -65,9 +61,8 @@ public abstract class VServerExtra implements Server, VServerPaper {
                 out[n[0]++] = item.reinterpret(8).get(JAVA_LONG, 0);
             }
         });
-        if (status != SoulCore.status.OK) {
-            Arrays.fill(out, Math.round(getAverageTickTime() * 1_000_000));
-        }
+        Ctx.check(status, "Server.getTickTimes");
+        if (n[0] != out.length) throw new IllegalStateException("Incomplete tick history");
         return out;
     }
 
@@ -105,29 +100,12 @@ public abstract class VServerExtra implements Server, VServerPaper {
         if (!(recipe instanceof Keyed keyed) || recipes.containsKey(keyed.getKey())) {
             return false;
         }
-        if (VRecipes.available()) {
-            try {
-                if (!VRecipes.add(recipe)) {
-                    return false;
-                }
-                recipes.put(keyed.getKey(), recipe);
-                return true;
-            } catch (VRecipes.Unsupported e) {
-                Native.log(
-                        SoulCore.log_level.WARN,
-                        "Recipe " + keyed.getKey() + " is kept for its plugin but cannot be crafted: "
-                                + e.getMessage());
-            } catch (RuntimeException e) {
-                // Plugins often swallow it: the log keeps it visible.
-                Native.log(SoulCore.log_level.WARN, "Recipe " + keyed.getKey() + " is not added: " + e);
-                throw e;
-            }
-        } else if (!recipeWarned) {
-            recipeWarned = true;
-            Native.log(
-                    SoulCore.log_level.WARN,
-                    "Recipes that plugins add (first: " + keyed.getKey() + ") are kept for the "
-                            + "plugins but cannot be crafted: the server offers no recipes to plugins");
+        if (!VRecipes.available()) return false;
+        try {
+            if (!VRecipes.add(recipe)) return false;
+        } catch (VRecipes.Unsupported e) {
+            Native.log(SoulCore.log_level.WARN, "Recipe " + keyed.getKey() + " rejected: " + e.getMessage());
+            return false;
         }
         recipes.put(keyed.getKey(), recipe);
         return true;
@@ -148,23 +126,22 @@ public abstract class VServerExtra implements Server, VServerPaper {
             throw new IllegalArgumentException("NamespacedKey cannot be null");
         }
         Recipe added = recipes.get(key);
-        return added != null || !VRecipes.available() ? added : VRecipes.get(key);
+        return added != null ? added : VRecipes.get(key);
     }
 
     @Override
     public synchronized boolean hasRecipe(NamespacedKey key) {
-        return key != null && (recipes.containsKey(key) || VRecipes.available() && VRecipes.has(key));
+        return key != null && (recipes.containsKey(key) || VRecipes.has(key));
     }
 
-    /** Removes a recipe a plugin added; the data pack recipes stay (false for them). */
     @Override
     public synchronized boolean removeRecipe(NamespacedKey key) {
         if (key == null) {
             throw new IllegalArgumentException("NamespacedKey cannot be null");
         }
-        boolean kept = recipes.remove(key) != null;
-        boolean removed = VRecipes.available() && VRecipes.remove(key);
-        return kept || removed;
+        if (!VRecipes.remove(key)) return false;
+        recipes.remove(key);
+        return true;
     }
 
     @Override
@@ -201,13 +178,9 @@ public abstract class VServerExtra implements Server, VServerPaper {
     public synchronized Iterator<Recipe> recipeIterator() {
         List<String> all = new ArrayList<>();
         recipes.keySet().forEach(k -> all.add(k.toString()));
-        if (VRecipes.available()) {
-            for (String id : VRecipes.ids()) {
-                NamespacedKey k = NamespacedKey.fromString(id);
-                if (k != null && !recipes.containsKey(k)) {
-                    all.add(id);
-                }
-            }
+        for (String id : VRecipes.ids()) {
+            NamespacedKey k = NamespacedKey.fromString(id);
+            if (k != null && !recipes.containsKey(k)) all.add(id);
         }
         Iterator<String> ids = all.iterator();
         return new Iterator<>() {
@@ -235,10 +208,10 @@ public abstract class VServerExtra implements Server, VServerPaper {
 
             @Override
             public void remove() {
-                if (last instanceof Keyed k && !removeRecipe(k.getKey())) {
-                    throw new UnsupportedOperationException(
-                            "Open Bukkit Layer: removing data pack recipes is not implemented yet");
+                if (!(last instanceof Keyed k) || !removeRecipe(k.getKey())) {
+                    throw new IllegalStateException("No current recipe to remove");
                 }
+                last = null;
             }
         };
     }
@@ -246,15 +219,15 @@ public abstract class VServerExtra implements Server, VServerPaper {
     /** Every recipe goes, the data packs' too, until the next reload (Bukkit's). */
     @Override
     public synchronized void clearRecipes() {
-        recipes.clear();
         Ctx.check(SoulRecipes.clear(Native.plugin), "Server.clearRecipes");
+        recipes.clear();
     }
 
     /** Back to the data pack recipes: every recipe the plugins added goes. */
     @Override
     public synchronized void resetRecipes() {
         for (NamespacedKey k : new ArrayList<>(recipes.keySet())) {
-            removeRecipe(k);
+            if (!removeRecipe(k)) throw new IllegalStateException("Could not remove recipe " + k);
         }
     }
 
@@ -295,15 +268,15 @@ public abstract class VServerExtra implements Server, VServerPaper {
 
         @Override
         public void setTickRate(float rate) {
-            if (rate < 1 || rate > 10000) {
+            if (!Float.isFinite(rate) || rate < 1 || rate > 10000) {
                 throw new IllegalArgumentException("The tick rate must be between 1 and 10000");
             }
-            command("tick rate " + rate);
+            VanillaDispatch.apply("tick rate " + rate, "ServerTickManager.setTickRate");
         }
 
         @Override
         public void setFrozen(boolean frozen) {
-            command(frozen ? "tick freeze" : "tick unfreeze");
+            VanillaDispatch.apply(frozen ? "tick freeze" : "tick unfreeze", "ServerTickManager.setFrozen");
         }
 
         private static int state() {
@@ -364,42 +337,25 @@ public abstract class VServerExtra implements Server, VServerPaper {
         /** As {@code /tick sprint}; whether it ended a running sprint. */
         @Override
         public boolean requestGameToSprint(int ticks) {
-            boolean running = isSprinting();
-            command("tick sprint " + ticks);
-            return running;
+            if (ticks <= 0) throw new IllegalArgumentException("Sprint duration must be positive");
+            MemorySegment out = Native.scratch().alloc(4);
+            Ctx.check(SoulServer.request_sprint(Native.plugin, ticks, out), "ServerTickManager.requestGameToSprint");
+            return out.get(JAVA_INT, 0) != 0;
         }
 
         @Override
         public boolean stopSprinting() {
-            if (!isSprinting()) {
-                return false;
-            }
-            command("tick sprint stop");
-            return true;
+            return VanillaDispatch.execute("tick sprint stop");
         }
 
-        /** As {@code /tick step}: only while frozen. */
         @Override
         public boolean stepGameIfFrozen(int ticks) {
-            if (!isFrozen()) {
-                return false;
-            }
-            command("tick step " + ticks);
-            return true;
+            return VanillaDispatch.execute("tick step " + ticks);
         }
 
         @Override
         public boolean stopStepping() {
-            if (!isStepping()) {
-                return false;
-            }
-            command("tick step stop");
-            return true;
-        }
-
-        private static void command(String line) {
-            var s = Native.scratch();
-            Ctx.check(SoulCommands.run_console(Native.plugin, s.str(line)), "ServerTickManager");
+            return VanillaDispatch.execute("tick step stop");
         }
     }
 
@@ -441,11 +397,10 @@ public abstract class VServerExtra implements Server, VServerPaper {
     @Override
     public org.bukkit.World getRespawnWorld() {
         MemorySegment out = Native.scratch().alloc(SoulCore.WorldHandle.SIZE);
-        if (SoulServer.respawn_world(Native.plugin, out) != SoulCore.status.OK) {
-            return getWorlds().getFirst();
-        }
+        Ctx.check(SoulServer.respawn_world(Native.plugin, out), "Server.getRespawnWorld");
         org.bukkit.World w = Events.world(out, 0);
-        return w != null ? w : getWorlds().getFirst();
+        if (w == null) throw new IllegalStateException("Respawn world not loaded");
+        return w;
     }
 
     @Override

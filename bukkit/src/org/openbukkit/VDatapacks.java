@@ -44,13 +44,14 @@ final class VDatapacks implements DatapackManager {
         if (dir != null && !dir.isEmpty()) {
             return Path.of(dir);
         }
-        return Layer.server.getLevelDirectory().resolve("datapacks");
+        if (Ctx.primary() && !Ctx.mine())
+            return Layer.server.getLevelDirectory().resolve("datapacks");
+        throw new IllegalStateException("Data pack directory unavailable");
     }
 
     /** The selected packs in load order. */
     static List<String> selected() {
-        List<String> ids = Native.strings(sink -> org.openbukkit.abi.SoulData.data_packs(Native.plugin, sink));
-        return ids == null ? List.of() : ids;
+        return Ctx.strings(sink -> SoulData.data_packs(Native.plugin, sink), "selected data packs");
     }
 
     @Override
@@ -87,7 +88,7 @@ final class VDatapacks implements DatapackManager {
                     DatapackSource.FEATURE));
         }
         Path folder = folder();
-        if (Files.isDirectory(folder)) {
+        if (!Files.notExists(folder)) {
             try (var files = Files.list(folder)) {
                 for (Path p : files.sorted().toList()) {
                     String name = p.getFileName().toString();
@@ -96,11 +97,15 @@ final class VDatapacks implements DatapackManager {
                         DatapackSource source = Files.isRegularFile(p.resolve(PluginPacks.MARKER))
                                 ? DatapackSource.PLUGIN
                                 : DatapackSource.WORLD;
-                        out.add(of("file/" + name, PluginPacks.title(p, name), meta, source));
+                        try {
+                            out.add(of("file/" + name, PluginPacks.title(p, name), meta, source));
+                        } catch (IllegalArgumentException | IllegalStateException e) {
+                            Native.log(SoulCore.log_level.WARN, "Invalid data pack metadata at " + p + ": " + e);
+                        }
                     }
                 }
             } catch (IOException e) {
-                // an unreadable folder lists no packs
+                throw new IllegalStateException("Cannot list data packs in " + folder, e);
             }
         }
         return out;
@@ -116,9 +121,8 @@ final class VDatapacks implements DatapackManager {
         }
         for (String name : selected) {
             Datapack p = all.get(name);
-            if (p != null) {
-                out.add(p);
-            }
+            if (p == null) throw new IllegalStateException("Selected data pack unavailable: " + name);
+            out.add(p);
         }
         return out;
     }
@@ -126,14 +130,13 @@ final class VDatapacks implements DatapackManager {
     /** The {@code pack.mcmeta} of a pack folder or zip; null when it has none. */
     static JsonObject meta(Path pack) {
         try {
-            if (Files.isDirectory(pack)) {
+            var attrs = Files.readAttributes(pack, java.nio.file.attribute.BasicFileAttributes.class);
+            if (attrs.isDirectory()) {
                 Path meta = pack.resolve("pack.mcmeta");
-                return Files.isRegularFile(meta)
-                                && JsonParser.parseString(Files.readString(meta)) instanceof JsonObject o
-                        ? o
-                        : null;
+                if (Files.notExists(meta)) return null;
+                return JsonParser.parseString(Files.readString(meta)).getAsJsonObject();
             }
-            if (pack.getFileName().toString().endsWith(".zip") && Files.isRegularFile(pack)) {
+            if (pack.getFileName().toString().endsWith(".zip") && attrs.isRegularFile()) {
                 try (ZipFile zip = new ZipFile(pack.toFile())) {
                     var entry = zip.getEntry("pack.mcmeta");
                     if (entry == null) {
@@ -141,14 +144,15 @@ final class VDatapacks implements DatapackManager {
                     }
                     try (InputStream in = zip.getInputStream(entry)) {
                         return JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8))
-                                        instanceof JsonObject o
-                                ? o
-                                : null;
+                                .getAsJsonObject();
                     }
                 }
             }
-        } catch (IOException | RuntimeException e) {
+        } catch (java.util.zip.ZipException | RuntimeException e) {
+            Native.log(SoulCore.log_level.WARN, "Invalid data pack metadata at " + pack + ": " + e);
             return null;
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read data pack " + pack, e);
         }
         return null;
     }
@@ -298,11 +302,10 @@ final class VDatapacks implements DatapackManager {
             if (enabled == isEnabled() || required && !enabled) {
                 return;
             }
-            var s = Native.scratch();
-            org.openbukkit.abi.SoulCommands.run_console(
-                    Native.plugin,
-                    s.str("datapack " + (enabled ? "enable " : "disable ")
-                            + com.mojang.brigadier.arguments.StringArgumentType.escapeIfRequired(name)));
+            VanillaDispatch.apply(
+                    "datapack " + (enabled ? "enable " : "disable ")
+                            + com.mojang.brigadier.arguments.StringArgumentType.escapeIfRequired(name),
+                    "Datapack.setEnabled");
         }
 
         /** {@code Pack.getChatLink}: the title in brackets, green when enabled, the description on hover. */

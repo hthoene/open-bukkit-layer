@@ -11729,8 +11729,8 @@ struct SoulPlayers {
      * Since 1.14. Writes the online player's data file from its live state now (Paper's
      * `Player.saveData`, `PlayerDataStorage.save`): position, rotation, game mode and
      * what `load_data` reads; statistics and advancements are not part
-     * of it. The write runs in the background; reads of the file after this call, a
-     * `load_data` among them, see it. `status::NOT_FOUND` for a player not in this world.
+     * of it. Returns after the data file has been written.
+     * `status::NOT_FOUND` for a player not in this world.
      */
     SoulStatus (*save_live)(SoulContext *ctx, SoulUuid player);
     /**
@@ -11944,7 +11944,7 @@ struct SoulBossBars {
 /* Tier: core. */
 #define SOUL_SERVER_NAME "soulshale.server"
 #define SOUL_SERVER_MAJOR 1
-#define SOUL_SERVER_MINOR 7
+#define SOUL_SERVER_MINOR 9
 struct SoulServer {
     uint32_t size;
     uint16_t major;
@@ -12093,6 +12093,27 @@ struct SoulServer {
      * (`frozenTicksToRun`).
      */
     SoulStatus (*frozen_ticks_to_run)(SoulPluginId plugin, int32_t *out);
+    /**
+     * Since 1.8. The live `BAN` or `IP_BAN` list, one JSON object per entry in list file format.
+     */
+    SoulStatus (*ban_entries)(SoulPluginId plugin, uint32_t list, const SoulListSink_Str *out);
+    /**
+     * Since 1.8. The current idle timeout in minutes (zero disables it).
+     */
+    SoulStatus (*idle_timeout)(SoulPluginId plugin, int32_t *out);
+    /**
+     * Since 1.8. The level's default game mode id.
+     */
+    SoulStatus (*default_game_mode)(SoulPluginId plugin, int32_t *out);
+    /**
+     * Since 1.8. Starts a sprint of positive length and reports whether it interrupted one.
+     */
+    SoulStatus (*request_sprint)(SoulPluginId plugin, int32_t ticks, SoulBool *out);
+    /**
+     * Since 1.9. In an exclusive global callback, saves all online players including
+     * statistics and advancements. Failure can mean a partial save.
+     */
+    SoulStatus (*save_players_now)(SoulContext *ctx);
 };
 
 /**
@@ -12407,7 +12428,7 @@ struct SoulAi {
 /* Tier: core. */
 #define SOUL_WORLDS_NAME "soulshale.worlds"
 #define SOUL_WORLDS_MAJOR 1
-#define SOUL_WORLDS_MINOR 18
+#define SOUL_WORLDS_MINOR 19
 struct SoulWorlds {
     uint32_t size;
     uint16_t major;
@@ -12710,6 +12731,16 @@ struct SoulWorlds {
      * each position once with its final state, or no blocks if placement failed.
      */
     SoulStatus (*plan_feature)(SoulPluginId plugin, const SoulFeatureSpec *spec, SoulBlockPos min, SoulItems_u32 states, const SoulListSink_FeatureBlock *out);
+    /**
+     * Since 1.19. Exclusive global callbacks only. Saves this generation without players.
+     * Without flush, success confirms acceptance. With flush, it confirms the writes.
+     */
+    SoulStatus (*save_now)(SoulContext *ctx, SoulWorldHandle world, SoulBool flush);
+    /**
+     * Since 1.19. Removes this extra world during an exclusive global callback.
+     * With save, all writes must succeed first. Failure leaves the world loaded.
+     */
+    SoulStatus (*unload_now)(SoulContext *ctx, SoulWorldHandle world, SoulBool save);
 };
 
 /**

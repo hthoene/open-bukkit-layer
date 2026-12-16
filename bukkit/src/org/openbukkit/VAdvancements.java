@@ -71,11 +71,8 @@ final class VAdvancements {
 
     /** The ids of all advancements. */
     static List<String> ids() {
-        if (!available()) {
-            return List.of();
-        }
-        List<String> out = Native.strings(sink -> SoulAdvancements.list(Native.plugin, sink));
-        return out == null ? List.of() : out;
+        if (!available()) throw new UnsupportedOperationException("Advancements are unavailable");
+        return Ctx.strings(sink -> SoulAdvancements.list(Native.plugin, sink), "list advancements");
     }
 
     /** An advancement by key; null for an unknown one. */
@@ -133,7 +130,7 @@ final class VAdvancements {
                     display,
                     text(str(rec, SoulAdvancements.AdvancementInfo.name)));
         });
-        return status == SoulCore.status.OK ? out[0] : null;
+        return Ctx.found(status, "advancement lookup") ? out[0] : null;
     }
 
     /**
@@ -166,8 +163,8 @@ final class VAdvancements {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SoulAdvancements.remove(Native.plugin, s.str(key.toString()), out) == SoulCore.status.OK
-                && out.get(JAVA_INT, 0) != 0;
+        Ctx.check(SoulAdvancements.remove(Native.plugin, s.str(key.toString()), out), "remove advancement");
+        return out.get(JAVA_INT, 0) != 0;
     }
 
     /** All advancements, read one by one as the iterator goes. */

@@ -84,9 +84,11 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
     static boolean whitelisted(UUID uuid) {
         boolean[] found = {false};
         Native.scratch();
-        Native.forEach(
-                sink -> SoulServer.access_list(Native.plugin, SoulServer.access_list.WHITELIST, sink),
-                item -> found[0] |= uuid.equals(Native.uuid(item)));
+        Ctx.check(
+                Native.forEach(
+                        sink -> SoulServer.access_list(Native.plugin, SoulServer.access_list.WHITELIST, sink),
+                        item -> found[0] |= uuid.equals(Native.uuid(item))),
+                "whitelist lookup");
         return found[0];
     }
 
@@ -99,9 +101,10 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
     static boolean onList(int list, UUID uuid, String name) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SoulServer.access_get(Native.plugin, list, s.uuid(uuid), s.str(name == null ? "" : name), out)
-                        == SoulCore.status.OK
-                && out.get(JAVA_INT, 0) != 0;
+        Ctx.check(
+                SoulServer.access_get(Native.plugin, list, s.uuid(uuid), s.str(name == null ? "" : name), out),
+                "access list lookup");
+        return out.get(JAVA_INT, 0) != 0;
     }
 
     /** Adds a player (or an address, by name) to an access list or removes it, as the server's commands do. */
@@ -145,13 +148,8 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
         if (online != null) {
             return online.getLastDeathLocation();
         }
-        var s = Native.scratch();
-        if (SoulPlayers.saved_data(Native.plugin, s.uuid(uuid), Native.sink(s)) != SoulCore.status.OK) {
-            return null;
-        }
-        return BinaryNbt.read(Native.sunkBytes()).get("LastDeathLocation") instanceof Map<?, ?> m
-                ? VEntityLiving.globalPos(m)
-                : null;
+        Map<String, Object> data = saved();
+        return data != null && data.get("LastDeathLocation") instanceof Map<?, ?> m ? VEntityLiving.globalPos(m) : null;
     }
 
     @Override
@@ -223,7 +221,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
     /** The player's saved data, null for a player without any. */
     private Map<String, Object> saved() {
         var s = Native.scratch();
-        if (SoulPlayers.saved_data(Native.plugin, s.uuid(uuid), Native.sink(s)) != SoulCore.status.OK) {
+        if (!Ctx.found(SoulPlayers.saved_data(Native.plugin, s.uuid(uuid), Native.sink(s)), "saved player data")) {
             return null;
         }
         return BinaryNbt.read(Native.sunkBytes());
@@ -553,7 +551,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulPlayers.PlayTimes.SIZE);
         out.set(JAVA_INT, SoulPlayers.PlayTimes.size, (int) SoulPlayers.PlayTimes.SIZE);
-        if (SoulPlayers.play_times(Native.plugin, s.uuid(uuid), out) != SoulCore.status.OK) {
+        if (!Ctx.found(SoulPlayers.play_times(Native.plugin, s.uuid(uuid), out), "player times")) {
             return null;
         }
         return new long[] {

@@ -65,7 +65,8 @@ final class BinaryNbt {
                 int n = in.readInt();
                 List<Object> l = new ArrayList<>(Math.max(0, n));
                 for (int i = 0; i < n; i++) {
-                    l.add(value(in, element));
+                    Object item = value(in, element);
+                    l.add(item instanceof Map<?, ?> m && listWrapper(m) ? m.get("") : item);
                 }
                 yield l;
             }
@@ -122,6 +123,21 @@ final class BinaryNbt {
         };
     }
 
+    private static boolean listWrapper(Map<?, ?> m) {
+        return m.size() == 1 && m.containsKey("");
+    }
+
+    private static byte elementType(List<?> list) {
+        if (list.isEmpty()) return 0;
+        byte first = type(list.getFirst());
+        if (first != 10) {
+            for (Object item : list) {
+                if (type(item) != first) return 10;
+            }
+        }
+        return first;
+    }
+
     @SuppressWarnings("unchecked")
     private static void writeCompound(DataOutputStream out, Map<String, Object> m) throws IOException {
         for (Map.Entry<String, Object> e : m.entrySet()) {
@@ -151,10 +167,16 @@ final class BinaryNbt {
             }
             case String str -> out.writeUTF(str);
             case List<?> l -> {
-                out.writeByte(l.isEmpty() ? 0 : type(l.get(0)));
+                byte element = elementType(l);
+                out.writeByte(element);
                 out.writeInt(l.size());
                 for (Object o : l) {
-                    writeValue(out, o);
+                    // Mixed lists use compounds. Escape actual wrapper-shaped compounds once too.
+                    if (element == 10 && (!(o instanceof Map<?, ?> m) || listWrapper(m))) {
+                        writeCompound(out, Map.of("", o));
+                    } else {
+                        writeValue(out, o);
+                    }
                 }
             }
             case Map<?, ?> m -> writeCompound(out, (Map<String, Object>) m);

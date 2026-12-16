@@ -1129,7 +1129,8 @@ final class SelfTestApi {
                 0,
                 1,
                 nbt.apply(
-                        "{id:\"minecraft:sign\",front_text:{messages:[\"a\",{text:\"b\"},\"\",\"\"],color:\"red\",has_glowing_text:1b},is_waxed:0b}"));
+                        "{id:'minecraft:sign',front_text:{messages:['a',{text:'b'},'',''],color:'red',has_glowing_text:1b,"
+                            + "filtered_messages:['*',{text:'b'},'','*']},is_waxed:0b}"));
         check(
                 sign instanceof org.bukkit.block.Sign s
                         && !(sign instanceof org.bukkit.block.HangingSign)
@@ -1144,6 +1145,17 @@ final class SelfTestApi {
         var front = ((org.bukkit.block.Sign) sign).getSide(org.bukkit.block.sign.Side.FRONT);
         front.line(3, net.kyori.adventure.text.Component.text("d"));
         check(front.getLine(3).equals("d") && front.getLine(0).equals("a"), "sign line change keeps the other lines");
+        var saved = BinaryNbt.read(BinaryNbt.write(sign.nbt()));
+        check(
+                saved.equals(sign.nbt())
+                        && saved.get("front_text") instanceof java.util.Map<?, ?> side
+                        && side.get("filtered_messages")
+                                .equals(nbt.apply("{v:['*',{text:'b'},'','d']}").get("v")),
+                "mixed sign lines round trip without replacing other filtered lines");
+        front.setLine(0, "new");
+        check(
+                sign.get("front_text") instanceof java.util.Map<?, ?> side && !side.containsKey("filtered_messages"),
+                "sign updates omit redundant filtered lines");
         check(
                 VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:hanging_sign\"}"))
                         instanceof org.bukkit.block.HangingSign,

@@ -1109,6 +1109,24 @@ final class SelfTestApi {
         check(!Layer.server.isPaused() && !Layer.server.getServerConfig().isProxyEnabled(), "offline status");
     }
 
+    private static void signLines(VTileState sign) {
+        var front = ((org.bukkit.block.Sign) sign).getSide(org.bukkit.block.sign.Side.FRONT);
+        front.line(3, net.kyori.adventure.text.Component.text("d"));
+        check(front.getLine(3).equals("d") && front.getLine(0).equals("a"), "sign line change keeps the other lines");
+        var saved = BinaryNbt.read(BinaryNbt.write(sign.nbt()));
+        check(
+                saved.equals(sign.nbt())
+                        && saved.get("front_text") instanceof java.util.Map<?, ?> side
+                        && side.get("filtered_messages")
+                                .equals(Snbt.compound("{v:['*',{text:'b'},'','d']}")
+                                        .get("v")),
+                "mixed sign lines round trip without replacing other filtered lines");
+        front.setLine(0, "new");
+        check(
+                sign.get("front_text") instanceof java.util.Map<?, ?> side && !side.containsKey("filtered_messages"),
+                "sign updates omit redundant filtered lines");
+    }
+
     /** Block states of block entities (#529): the kind by block entity type, its data as the snapshot. */
     static void blockStates() throws Throwable {
         VWorld world = (VWorld) VWorld.NEW.invokeExact(0L, "minecraft:overworld", "world");
@@ -1142,20 +1160,7 @@ final class SelfTestApi {
                         && s.getSide(org.bukkit.block.sign.Side.BACK).getLine(0).isEmpty()
                         && !s.isWaxed(),
                 "sign state reads both sides");
-        var front = ((org.bukkit.block.Sign) sign).getSide(org.bukkit.block.sign.Side.FRONT);
-        front.line(3, net.kyori.adventure.text.Component.text("d"));
-        check(front.getLine(3).equals("d") && front.getLine(0).equals("a"), "sign line change keeps the other lines");
-        var saved = BinaryNbt.read(BinaryNbt.write(sign.nbt()));
-        check(
-                saved.equals(sign.nbt())
-                        && saved.get("front_text") instanceof java.util.Map<?, ?> side
-                        && side.get("filtered_messages")
-                                .equals(nbt.apply("{v:['*',{text:'b'},'','d']}").get("v")),
-                "mixed sign lines round trip without replacing other filtered lines");
-        front.setLine(0, "new");
-        check(
-                sign.get("front_text") instanceof java.util.Map<?, ?> side && !side.containsKey("filtered_messages"),
-                "sign updates omit redundant filtered lines");
+        signLines(sign);
         check(
                 VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:hanging_sign\"}"))
                         instanceof org.bukkit.block.HangingSign,

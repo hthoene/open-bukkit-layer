@@ -70,6 +70,9 @@ SCENARIOS = [
         "probe listen break_stats", "con setblock 2 200 2 coal_ore", "wait 1",
         "b !dig 2 200 2", "wait 1", "probe counts break_stats_result pt00001",
     ]},
+    {"name": "Damage display glow", "plugins": [], "steps": [
+        "probe glow damage_glow pt00000",
+    ], "expect": {"glow": [r'^\[false, true, false, true, true\]$']}},
     {"name": "Baseline (no plugins)", "plugins": [], "steps": [
         "a /give pt00001 diamond 5", "a /tp pt00001 6.5 200 2.5", "wait 1",
         "probe give player pt00001", "b hello from b", "chat chat",
@@ -862,7 +865,7 @@ SUITE = [
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
-    "CrazyEnvoys", "Vehicle create",
+    "CrazyEnvoys", "Vehicle create", "Damage display glow",
     "GrimAC", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner",
 ]

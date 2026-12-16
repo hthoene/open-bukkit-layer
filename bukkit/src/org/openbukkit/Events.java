@@ -625,7 +625,6 @@ final class Events {
             } catch (RuntimeException ex) {
                 // not readable here; the first move tells it
             }
-            player.readDistances();
             player.resetCompassTarget();
             message = fromJson(str(e, SoulEvents.PlayerJoinEvent.message));
             event = new PlayerJoinEvent(player, message);
@@ -1151,15 +1150,12 @@ final class Events {
                 case SoulEvents.teleport_cause.DISMOUNT -> PlayerTeleportEvent.TeleportCause.DISMOUNT;
                 default -> PlayerTeleportEvent.TeleportCause.UNKNOWN;
             };
-            PlayerTeleportEvent.TeleportCause pending = player.takeTeleportCause();
-            PlayerTeleportEvent.TeleportCause effective = pending != null ? pending : cause;
             // Vanilla's dismount teleport keeps the player's velocity (its delta flags)
-            event = effective == PlayerTeleportEvent.TeleportCause.DISMOUNT
-                    ? new PlayerTeleportEvent(player, from, to.clone(), effective, DISMOUNT_FLAGS)
-                    : new PlayerTeleportEvent(player, from, to.clone(), effective);
+            event = cause == PlayerTeleportEvent.TeleportCause.DISMOUNT
+                    ? new PlayerTeleportEvent(player, from, to.clone(), cause, DISMOUNT_FLAGS)
+                    : new PlayerTeleportEvent(player, from, to.clone(), cause);
             event.setCancelled(cancelled());
-            silent = cause == PlayerTeleportEvent.TeleportCause.PLUGIN
-                    && player.teleportsFired.getAndUpdate(n -> Math.max(0, n - 1)) > 0;
+            silent = cause == PlayerTeleportEvent.TeleportCause.PLUGIN && player.localTeleport;
         }
 
         @Override
@@ -1167,8 +1163,10 @@ final class Events {
             if (cancelled()) {
                 return;
             }
+            if (silent) {
+                return;
+            }
             VPlayer player = (VPlayer) event.getPlayer();
-            player.cacheLocation(to);
             // Paper: leaving the world closes the player's own inventory view (an open menu
             // closes in the core and fires its own close).
             if (to.getWorld() != null

@@ -5,7 +5,6 @@ import java.util.Objects;
 import java.util.UUID;
 import net.kyori.adventure.dialog.DialogLike;
 import org.bukkit.entity.Player;
-import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.jvm.Native;
 
@@ -33,17 +32,6 @@ public interface VPlayerDialogs extends Player {
 
     private void onOwner(String what, java.util.function.ToIntFunction<UUID> call) {
         UUID player = getUniqueId();
-        if (Ctx.current().address() != 0) {
-            int status = call.applyAsInt(player);
-            if (status != SoulCore.status.WRONG_OWNER) {
-                Ctx.check(status, what);
-                return;
-            }
-        }
-        Layer.server.scheduler.onWorld(((VPlayer) this).worldId(), () -> {
-            if (isOnline()) {
-                Ctx.check(call.applyAsInt(player), what);
-            }
-        });
+        ((VPlayer) this).request(() -> call.applyAsInt(player), what);
     }
 }

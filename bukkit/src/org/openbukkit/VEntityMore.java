@@ -209,10 +209,14 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     @Override
     default org.bukkit.entity.EntitySnapshot createSnapshot() {
         if (this instanceof VEntity v
+                && Ctx.asyncTask()
+                && VEntityKinds.detached(this) == null
+                && v.removedData == null) return v.onOwner(this::createSnapshot);
+        if (this instanceof VEntity v
                 && (v.removedData != null
                         || v.kept(VEntity.KEPT_CONVERTED, 0) != 0
                         || !VWorldGaps.Unspawned.isUnspawned(this)
-                                && !VEntityKinds.DETACHED.containsKey(getUniqueId())
+                                && VEntityKinds.detached(this) == null
                                 && !isValid())) {
             // as Paper: a removed entity (killed, discarded, converted) is not saved
             return null;
@@ -225,6 +229,13 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         Map<String, Object> data = summonData();
         if (data == null) {
             return null;
+        }
+        if (this instanceof VEntity v
+                && VEntityKinds.detached(this) == null
+                && v.removedData == null
+                && org.openbukkit.abi.SoulEntities.hostMinor() < 19
+                && !getPersistentDataContainer().isEmpty()) {
+            throw new UnsupportedOperationException("Copying persistent data requires entities 1.19");
         }
         data.remove("Pos");
         return new Snapshot(getType(), Snbt.write(data));
@@ -245,7 +256,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         @Override
         public Entity createEntity(World world) {
             VEntityKinds.notNull(world, "World");
-            return VWorldGaps.Unspawned.create((VWorld) world, type, new Location(world, 0, 0, 0), Snbt.compound(snbt));
+            return VWorldGaps.Unspawned.create(
+                    (VWorld) world, type, new Location(world, 0, 0, 0), VEntityKinds.compound(snbt));
         }
 
         @Override
@@ -253,11 +265,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
             if (to.getWorld() == null) {
                 throw new IllegalArgumentException("Location has no world");
             }
-            Entity e =
-                    NativeAccess.spawn(to.getWorld(), type.getKey().toString(), to.getX(), to.getY(), to.getZ(), snbt);
-            if (e == null) {
-                throw new IllegalArgumentException("Could not spawn " + type + " at " + to);
-            }
+            Entity e = createEntity(to.getWorld());
+            if (!e.spawnAt(to)) throw new IllegalArgumentException("Could not spawn " + type + " at " + to);
             return e;
         }
     }
@@ -265,13 +274,14 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     /** A copy of the entity with all its data, in no world yet ({@code World.addEntity} spawns it). */
     @Override
     default Entity copy() {
+        if (this instanceof VEntity v && Ctx.asyncTask() && v.draft == null) return v.onOwner(this::copy);
         org.bukkit.entity.EntitySnapshot snapshot =
                 this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0 ? snapshotNow() : createSnapshot();
         if (snapshot == null) {
             throw new UnsupportedOperationException("Players cannot be copied");
         }
         return VWorldGaps.Unspawned.create(
-                (VWorld) getWorld(), getType(), getLocation(), Snbt.compound(snapshot.getAsString()));
+                (VWorld) getWorld(), getType(), getLocation(), VEntityKinds.compound(snapshot.getAsString()));
     }
 
     @Override

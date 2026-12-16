@@ -421,13 +421,10 @@ final class VEntityAnimals {
         List<SuspiciousEffectEntry> out = new ArrayList<>();
         if (nbt(e).get("stew_effects") instanceof List<?> l) {
             for (Object o : l) {
-                if (o instanceof Map<?, ?> m) {
-                    PotionEffectType t = VEntityKinds.registry(RegistryKey.MOB_EFFECT, m.get("id"));
-                    if (t != null) {
-                        out.add(SuspiciousEffectEntry.create(
-                                t, m.get("duration") instanceof Number d ? d.intValue() : 160));
-                    }
-                }
+                if (!(o instanceof Map<?, ?> m)) throw new IllegalStateException("Invalid stew effect");
+                PotionEffectType t = VEntityKinds.registry(RegistryKey.MOB_EFFECT, m.get("id"));
+                if (t == null) throw new IllegalStateException("Unknown stew effect");
+                out.add(SuspiciousEffectEntry.create(t, m.get("duration") instanceof Number d ? d.intValue() : 160));
             }
         }
         return out;
@@ -493,17 +490,17 @@ final class VEntityAnimals {
             List<SuspiciousEffectEntry> all = stew(this);
             for (int i = 0; i < all.size(); i++) {
                 if (all.get(i).effect().equals(entry.effect())) {
-                    if (!overwrite) {
+                    if (!overwrite || all.get(i).equals(entry)) {
                         return false;
                     }
                     all.set(i, entry);
                     setStew(this, all);
-                    return true;
+                    return stew(this).equals(all);
                 }
             }
             all.add(entry);
             setStew(this, all);
-            return true;
+            return stew(this).equals(all);
         }
 
         @Override
@@ -513,7 +510,7 @@ final class VEntityAnimals {
                 return false;
             }
             setStew(this, all);
-            return true;
+            return stew(this).equals(all);
         }
 
         @Override

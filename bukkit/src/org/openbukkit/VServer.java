@@ -207,7 +207,6 @@ public abstract class VServer extends VServerWorlds {
         players.remove(player.getUniqueId(), player);
         joinOrder.remove(player);
         connectOrder.remove(player);
-        OffThreadReads.forget(player);
         VPlayerViews.forget(player.getUniqueId());
         VPlayerBorders.forget(player.getUniqueId());
         ServerPackets.forget(player.getUniqueId());

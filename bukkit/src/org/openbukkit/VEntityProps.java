@@ -54,41 +54,25 @@ final class VEntityProps {
 
     /** A property of the entity, {@code fallback} when the server has none for it. */
     static double get(Entity e, int prop, double fallback) {
+        if (e instanceof VEntity v) return v.prop(prop, fallback);
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(e.getUniqueId(), prop, status);
-        Double own = e instanceof VEntity v ? v.keptValue(prop) : null;
-        return own != null ? own : status[0] == SoulCore.status.OK ? value : fallback;
+        Ctx.check(status[0], "Entity property " + prop);
+        return value;
     }
 
     static boolean flag(Entity e, int prop) {
         return get(e, prop, 0) != 0;
     }
 
-    /** Sets a property; off the entity's world (plugin commands, async tasks) its world takes it in its next tick. */
     static void set(Entity e, int prop, double value, String what) {
-        UUID uuid = e.getUniqueId();
-        Native.scratch();
-        int status = Api.setProp(uuid, prop, value);
-        if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
-            Layer.server.scheduler.onWorld(((VWorld) e.getWorld()).id(), () -> {
-                Native.scratch();
-                Api.setProp(uuid, prop, value);
-            });
-            return;
-        }
-        if (status == SoulCore.status.INVALID_ARGUMENT && e instanceof VPlayer p) {
-            // Paper's players have every LivingEntity field (jumping, no-action ticks); the server keeps them for mobs
-            p.keep(prop, value);
-            return;
-        }
-        if (status == SoulCore.status.INVALID_ARGUMENT) {
-            throw new IllegalArgumentException(what + ": not possible for this entity or value");
-        }
-        Ctx.check(status, what);
         if (e instanceof VEntity v) {
-            v.unkeep(prop);
+            v.setProp(prop, value, what);
+            return;
         }
+        Native.scratch();
+        Ctx.check(Api.setProp(e.getUniqueId(), prop, value), what);
     }
 
     /** The ticks left of a neutral mob's anger ({@code getRemainingPersistentAngerTime}). */
@@ -135,9 +119,12 @@ final class VEntityProps {
                 source.getDamageLocation());
     }
 
-    /** {@code hurtServer} on the entity's world, now or (from elsewhere) in its next tick. */
+    /** {@code hurtServer} on the entity's world. */
     private static void damage(
             LivingEntity target, double amount, String type, Entity causing, Entity direct, Location pos) {
+        VEntityBase.checkLiveHandle(target);
+        VEntityBase.checkLiveHandle(causing);
+        VEntityBase.checkLiveHandle(direct);
         UUID uuid = target.getUniqueId();
         UUID cause = causing != null ? causing.getUniqueId() : null;
         UUID hit = direct != null ? direct.getUniqueId() : null;
@@ -148,11 +135,6 @@ final class VEntityProps {
         int status = hurt(uuid, (float) amount, type, cause, hit, at);
         if (before != null && status == SoulCore.status.OK) {
             ((VEntity) target).keepIfGone(before);
-        }
-        if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
-            Layer.server.scheduler.onWorld(
-                    ((VWorld) target.getWorld()).id(), () -> hurt(uuid, (float) amount, type, cause, hit, at));
-            return;
         }
         if (status == SoulCore.status.INVALID_ARGUMENT) {
             throw new IllegalArgumentException("Damageable.damage: the amount or the location is not finite");

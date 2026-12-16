@@ -915,7 +915,12 @@ SCENARIOS = [
         "con gamemode survival pt00001", "wait 3", "chat survival",
         "b !move 3.5 200 12.5", "wait 3", "probe set_back xz pt00001",
         "a /grim profile pt00001", "wait 2", "chat profile",
+        "con item replace entity pt00001 hotbar.7 with apple 3", "probe read async_item pt00001 7",
+        "await 5 async_item_result ~ APPLE", "probe stack async_item_result",
+        "con item replace entity pt00001 hotbar.7 with emerald 5", "probe reread async_item pt00001 7",
+        "await 5 async_item_result ~ EMERALD", "probe changed async_item_result",
     ],
+     "expect": {"stack": [r'^"APPLE x3"$'], "changed": [r'^"EMERALD x5"$']},
      "deviations": {"chat:profile": {
          "why": "Paper 26.4 has no ArgumentTypeInfos, so cloud's entity selector (shaded in GrimAC) fails there with"
                 " an internal error; the layer's stand-in parses it with Paper's selector",

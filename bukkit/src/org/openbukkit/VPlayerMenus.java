@@ -6,7 +6,9 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.MemorySegment;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import net.kyori.adventure.text.Component;
+import org.bukkit.inventory.PlayerInventory;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
@@ -16,7 +18,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         super(world, uuid);
     }
 
-    private org.bukkit.inventory.PlayerInventory inventory;
+    private final AtomicReference<PlayerInventory> inventory = new AtomicReference<>();
 
     // ----- Menus
 
@@ -523,11 +525,11 @@ public abstract class VPlayerMenus extends VPlayerProps {
     }
 
     @Override
-    public org.bukkit.inventory.PlayerInventory getInventory() {
-        if (inventory == null) {
-            inventory = VPlayerInventory.create((VPlayer) this);
-        }
-        return inventory;
+    public PlayerInventory getInventory() {
+        PlayerInventory current = inventory.get();
+        if (current != null) return current;
+        PlayerInventory created = VPlayerInventory.create((VPlayer) this);
+        return inventory.compareAndSet(null, created) ? created : inventory.get();
     }
 
     @Override

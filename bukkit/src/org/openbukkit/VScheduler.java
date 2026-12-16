@@ -90,6 +90,20 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
             this.repeating = repeating;
         }
 
+        void invoke() {
+            try {
+                running = true;
+                body.run();
+            } catch (Throwable t) {
+                RepeatedErrors.log(
+                        SoulCore.log_level.WARN,
+                        "Task #" + id + " of " + (plugin == null ? "the layer" : plugin.getName()) + " threw",
+                        t);
+            } finally {
+                running = false;
+            }
+        }
+
         @Override
         public int getTaskId() {
             return id;
@@ -199,16 +213,8 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         Native.epoch++;
         long start = System.nanoTime();
         try {
-            task.running = true;
-            task.body.run();
-        } catch (Throwable t) {
-            RepeatedErrors.log(
-                    SoulCore.log_level.WARN,
-                    "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName())
-                            + " threw",
-                    t);
+            task.invoke();
         } finally {
-            task.running = false;
             long took = (System.nanoTime() - start) / 1_000_000;
             // The server names only the layer: which plugin's task it was. The layer's own tasks
             // (commands, conversations, chunk callbacks) run what Paper runs inline, unannounced.
@@ -290,10 +296,8 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                     Worker worker = new Worker(task.id, task.plugin, Thread.currentThread());
                     WORKERS.add(worker);
                     try {
-                        task.running = true;
-                        body.run();
+                        task.invoke();
                     } finally {
-                        task.running = false;
                         WORKERS.remove(worker);
                     }
                     if (period > 0) {

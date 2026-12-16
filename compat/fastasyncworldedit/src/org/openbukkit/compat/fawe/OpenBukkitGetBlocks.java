@@ -316,9 +316,9 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
         List<int[]> biomes = new ArrayList<>();
         BiomeType[][] setBiomes = set.hasBiomes() ? set.getBiomes() : null;
         for (int layer = getMinSectionPosition(); layer <= getMaxSectionPosition(); layer++) {
-            int index = layer - getMinSectionPosition();
+            int index = layer - set.getMinSectionPosition();
             char[] data = set.hasSection(layer) ? set.loadIfPresent(layer) : null;
-            BiomeType[] cells = setBiomes == null || index >= setBiomes.length ? null : setBiomes[index];
+            BiomeType[] cells = setBiomes == null || index < 0 || index >= setBiomes.length ? null : setBiomes[index];
             if (data == null && cells == null) {
                 continue;
             }

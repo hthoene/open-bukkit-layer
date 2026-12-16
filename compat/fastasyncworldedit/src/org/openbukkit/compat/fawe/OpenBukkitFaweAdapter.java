@@ -49,7 +49,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.World;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
@@ -353,23 +352,35 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
 
     // ----- Biomes
 
-    /** The server's biomes by numeric id (registry order). */
-    private BiomeType[] biomes() {
-        BiomeType[] table = biomes;
-        if (table == null) {
+    // FAWE requests IDs while it is still registering biome types. Only cache keys at that point.
+    private Map<String, Integer> biomeIds() {
+        Map<String, Integer> ids = biomeIds;
+        if (ids == null) {
             java.lang.foreign.MemorySegment registry = Native.scratch().str("minecraft:worldgen/biome");
             List<String> entries = Native.strings(sink -> SoulData.registry_entries(Native.plugin, registry, sink));
             if (entries == null) {
                 throw new IllegalStateException("Cannot read biome registry");
             }
-            List<String> keys = entries.stream().filter(l -> !l.isEmpty()).toList();
-            Map<String, Integer> ids = new HashMap<>();
-            table = new BiomeType[keys.size()];
-            for (int i = 0; i < table.length; i++) {
-                ids.put(keys.get(i), i);
-                table[i] = BiomeType.REGISTRY.get(keys.get(i));
+            ids = new LinkedHashMap<>();
+            for (String key : entries) {
+                if (!key.isEmpty()) {
+                    ids.put(key, ids.size());
+                }
             }
             biomeIds = ids;
+        }
+        return ids;
+    }
+
+    @Override
+    public Iterable<NamespacedKey> getRegisteredBiomes() {
+        return biomeIds().keySet().stream().map(NamespacedKey::fromString).toList();
+    }
+
+    private BiomeType[] biomes() {
+        BiomeType[] table = biomes;
+        if (table == null) {
+            table = biomeIds().keySet().stream().map(BiomeType.REGISTRY::get).toArray(BiomeType[]::new);
             biomes = table;
         }
         return table;
@@ -386,7 +397,6 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
 
     /** The server biome ids of FAWE's 64 biome cells, {@link BatchChunks#NO_BLOCK} for unset ones. */
     int[] serverBiomes(BiomeType[] cells) {
-        biomes();
         int[] out = new int[64];
         for (int i = 0; i < 64; i++) {
             BiomeType b = i < cells.length ? cells[i] : null;
@@ -397,8 +407,7 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
 
     @Override
     public int getInternalBiomeId(BiomeType biome) {
-        biomes();
-        Integer id = biomeIds.get(biome.id());
+        Integer id = biomeIds().get(biome.id());
         if (id == null) {
             throw new IllegalArgumentException("Unknown biome " + biome.id());
         }
@@ -428,8 +437,7 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
 
     @Override
     public void initializeRegistries() {
-        for (var biome : Registry.BIOME) {
-            String key = biome.getKey().toString();
+        for (String key : biomeIds().keySet()) {
             if (BiomeType.REGISTRY.get(key) == null) {
                 BiomeType.REGISTRY.register(key, new BiomeType(key));
             }

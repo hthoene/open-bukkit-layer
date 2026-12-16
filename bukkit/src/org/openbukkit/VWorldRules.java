@@ -11,11 +11,17 @@ import org.openbukkit.jvm.Native;
 /** A world's weather, game rules and dimension type (its data pack entry). */
 public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
     final int id;
+    final long handle;
     final String key;
 
-    protected VWorldRules(int id, String key) {
-        this.id = id;
+    protected VWorldRules(long handle, String key) {
+        this.id = Native.index(handle);
+        this.handle = handle;
         this.key = key;
+    }
+
+    final MemorySegment nativeWorld() {
+        return Native.scratchKept().world(handle);
     }
 
     // ----- Weather and game rules
@@ -26,7 +32,7 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
         long size = NativeProps.hasWeatherFlags() ? SoulWorlds.WeatherInfo.SIZE : SoulWorlds.WeatherInfo.raining;
         MemorySegment out = s.alloc(size);
         out.set(JAVA_INT, SoulWorlds.WeatherInfo.size, (int) size);
-        Ctx.check(SoulWorlds.weather(Native.plugin, Api.world(id), out), "World weather");
+        Ctx.check(SoulWorlds.weather(Native.plugin, nativeWorld(), out), "World weather");
         return out;
     }
 
@@ -129,7 +135,7 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
 
     private int setWeather(int weather, int duration) {
         Native.scratch();
-        return SoulWorlds.set_weather(Native.plugin, Api.world(id), weather, duration);
+        return SoulWorlds.set_weather(Native.plugin, nativeWorld(), weather, duration);
     }
 
     private static String ruleName(org.bukkit.GameRule<?> rule) {
@@ -139,7 +145,7 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
     /** The rule's value as text, null when the world has no such rule. */
     String ruleText(String name) {
         var s = Native.scratch();
-        MemorySegment world = Api.world(id);
+        MemorySegment world = nativeWorld();
         MemorySegment rule = s.str(name);
         MemorySegment out = s.strBuf(64);
         int status = SoulWorlds.game_rule(Native.plugin, world, rule, out);
@@ -206,7 +212,7 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
             return false;
         }
         var s = Native.scratch();
-        return SoulWorlds.set_game_rule(Native.plugin, Api.world(id), s.str(name), s.str(text)) == SoulCore.status.OK;
+        return SoulWorlds.set_game_rule(Native.plugin, nativeWorld(), s.str(name), s.str(text)) == SoulCore.status.OK;
     }
 
     @Override

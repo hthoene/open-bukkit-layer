@@ -383,7 +383,7 @@ public final class SelfTest {
                 Layer.server.getPluginManager() instanceof org.bukkit.plugin.SimplePluginManager,
                 "plugin manager is a SimplePluginManager");
         Api.publishWorlds(new long[] {0L});
-        World world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld", "world");
+        World world = (VWorld) VWorld.NEW.invokeExact(0L, "minecraft:overworld", "world");
         check(world.getName().equals("world") && world.getEnvironment() == World.Environment.NORMAL, "world name");
         Block block = world.getBlockAt(1, 2, 3);
         check(block.getRelative(org.bukkit.block.BlockFace.UP).getY() == 3, "block relative");

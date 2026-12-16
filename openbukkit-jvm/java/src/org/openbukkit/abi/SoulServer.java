@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.server 1.7: its constants, records and functions. */
+/** Interface soulshale.server 1.9: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulServer {
     private SoulServer() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 7;
+    public static final int VERSION_MINOR = 9;
 
     /** Constants tick_flag. */
     public static final class tick_flag {
@@ -78,7 +78,7 @@ public final class SoulServer {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.server";
     public static final int MAJOR = 1;
-    public static final int MINOR = 7;
+    public static final int MINOR = 9;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -508,6 +508,81 @@ public final class SoulServer {
         Native.bump();
         try {
             return (int) H_frozen_ticks_to_run.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_ban_entries {
+        static final MethodHandle H = Native.link(T.TABLE, "server.ban_entries", 232, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.ban_entries [global] -> Each<Str> (normal). */
+    public static int ban_entries(int plugin, int list, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_ban_entries.H.invokeExact(plugin, list, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_idle_timeout {
+        static final MethodHandle H = Native.link(T.TABLE, "server.idle_timeout", 240, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.idle_timeout [global] -> i32 (normal). */
+    public static int idle_timeout(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_idle_timeout.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_default_game_mode {
+        static final MethodHandle H = Native.link(T.TABLE, "server.default_game_mode", 248, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.default_game_mode [global] -> i32 (normal). */
+    public static int default_game_mode(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_default_game_mode.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_request_sprint {
+        static final MethodHandle H = Native.link(T.TABLE, "server.request_sprint", 256, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.request_sprint [global] -> Bool (normal). */
+    public static int request_sprint(int plugin, int ticks, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_request_sprint.H.invokeExact(plugin, ticks, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_save_players_now {
+        static final MethodHandle H = Native.link(T.TABLE, "server.save_players_now", 264, FunctionDescriptor.of(JAVA_INT, ADDRESS), false);
+    }
+    /** server.save_players_now [host] (normal). */
+    public static int save_players_now(MemorySegment ctx) {
+        Native.bump();
+        try {
+            return (int) H_save_players_now.H.invokeExact(ctx);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

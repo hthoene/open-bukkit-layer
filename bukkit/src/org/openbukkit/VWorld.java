@@ -21,9 +21,9 @@ import org.bukkit.entity.Player;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
-/** A Soulshale world (dimension) as a Bukkit {@link World}: a thin wrapper around its id. */
+/** A Soulshale world (dimension) as a Bukkit {@link World}: a wrapper bound to one loaded generation. */
 public abstract class VWorld extends VWorldActions implements VWorldMore {
-    static final MethodHandle NEW = Impl.constructor(VWorld.class, int.class, String.class, String.class);
+    static final MethodHandle NEW = Impl.constructor(VWorld.class, long.class, String.class, String.class);
 
     private final String name;
     private final UUID uid;
@@ -45,9 +45,9 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         return ((long) x << 32) | (z & 0xffffffffL);
     }
 
-    /** The world {@code id} of the dimension {@code key}, named {@code name} ({@link #defaultName}, or its creator's). */
-    protected VWorld(int id, String key, String name) {
-        super(id, key);
+    /** The world {@code handle} of the dimension {@code key}, named {@code name} ({@link #defaultName}, or its creator's). */
+    protected VWorld(long handle, String key, String name) {
+        super(handle, key);
         this.name = name;
         this.uid = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
     }
@@ -98,7 +98,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public Location getSpawnLocation() {
         if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(id, this::getSpawnLocation);
         MemorySegment out = Native.scratch().alloc(SoulCore.Location.SIZE);
-        Ctx.check(SoulWorlds.spawn(Ctx.current(), Api.world(id), out), "World.getSpawnLocation");
+        Ctx.check(SoulWorlds.spawn(Ctx.current(), nativeWorld(), out), "World.getSpawnLocation");
         Location at = Events.location(out, 0);
         at.checkFinite();
         at.setWorld(this);
@@ -113,7 +113,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         Native.scratch();
         MemorySegment at = WorldApi.location(id, location);
         try {
-            if (SoulWorlds.set_spawn(Ctx.current(), Api.world(id), at) != SoulCore.status.OK) {
+            if (SoulWorlds.set_spawn(Ctx.current(), nativeWorld(), at) != SoulCore.status.OK) {
                 return false;
             }
         } catch (UnsupportedOperationException e) {
@@ -269,7 +269,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulChunks.is_force_loaded(Ctx.current(), Api.world(id), x, z, out), "World.isChunkForceLoaded");
+        Ctx.check(SoulChunks.is_force_loaded(Ctx.current(), nativeWorld(), x, z, out), "World.isChunkForceLoaded");
         return out.get(JAVA_INT, 0) != 0;
     }
 
@@ -281,7 +281,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         List<Long> packed = new ArrayList<>();
         Ctx.check(
                 Native.forEach(
-                        sink -> SoulChunks.force_loaded(Ctx.current(), Api.world(id), sink),
+                        sink -> SoulChunks.force_loaded(Ctx.current(), nativeWorld(), sink),
                         item -> packed.add(item.get(JAVA_LONG, 0))),
                 "World.getForceLoadedChunks");
         for (long p : packed) {
@@ -299,7 +299,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public boolean unloadChunk(int x, int z, boolean save) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulChunks.unload(Ctx.current(), Api.world(id), x, z, save ? 1 : 0, out), "World.unloadChunk");
+        Ctx.check(SoulChunks.unload(Ctx.current(), nativeWorld(), x, z, save ? 1 : 0, out), "World.unloadChunk");
         return out.get(JAVA_INT, 0) != 0;
     }
 
@@ -316,7 +316,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public boolean refreshChunk(int x, int z) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulChunks.refresh(Ctx.current(), Api.world(id), x, z, out), "World.refreshChunk");
+        Ctx.check(SoulChunks.refresh(Ctx.current(), nativeWorld(), x, z, out), "World.refreshChunk");
         return out.get(JAVA_INT, 0) != 0;
     }
 
@@ -506,7 +506,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public long getFullTime() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        Ctx.check(SoulWorlds.time(Native.plugin, Api.world(id), out), "World.getFullTime");
+        Ctx.check(SoulWorlds.time(Native.plugin, nativeWorld(), out), "World.getFullTime");
         return out.get(JAVA_LONG, 0);
     }
 
@@ -520,7 +520,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public long getGameTime() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        Ctx.check(SoulWorlds.game_time(Ctx.current(), Api.world(id), out), "World.getGameTime");
+        Ctx.check(SoulWorlds.game_time(Ctx.current(), nativeWorld(), out), "World.getGameTime");
         return out.get(JAVA_LONG, 0);
     }
 
@@ -531,7 +531,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulWorlds.sky_darken(Ctx.current(), Api.world(id), out), "World sky darkness");
+        Ctx.check(SoulWorlds.sky_darken(Ctx.current(), nativeWorld(), out), "World sky darkness");
         return out.get(JAVA_INT, 0);
     }
 
@@ -563,7 +563,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             time = now + skip.getSkipAmount();
         }
         Native.scratch();
-        int status = SoulWorlds.set_time(Native.plugin, Api.world(id), time);
+        int status = SoulWorlds.set_time(Native.plugin, nativeWorld(), time);
         // A dimension without a clock (the Nether, the End) has no time to set: Paper ignores it.
         if (status != SoulCore.status.NOT_FOUND) {
             Ctx.check(status, "World.setFullTime");
@@ -695,7 +695,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         }
         Native.scratch();
         MemorySegment area = WorldApi.aabb(x0, y0, z0, x1, y1, z1);
-        MemorySegment world = Api.world(id);
+        MemorySegment world = nativeWorld();
         List<UUID> found = new ArrayList<>();
         List<Integer> kinds = new ArrayList<>();
         // x, y, z, yaw and pitch of each found entity
@@ -835,7 +835,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             value = event.getValue();
         }
         var s = Native.scratch();
-        Ctx.check(SoulWorlds.set_game_rule(Native.plugin, Api.world(id), s.str("pvp"), s.str(value)), "World.setPVP");
+        Ctx.check(SoulWorlds.set_game_rule(Native.plugin, nativeWorld(), s.str("pvp"), s.str(value)), "World.setPVP");
     }
 
     @Override
@@ -867,7 +867,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         int status = SoulEntities.location(Ctx.current(), entity, at);
         if (status == SoulCore.status.NOT_FOUND) return null;
         Ctx.check(status, "World.getEntity location");
-        if (Native.handle(at, SoulCore.Location.world) != Api.handle(id)) return null;
+        if (Native.handle(at, SoulCore.Location.world) != handle) return null;
         Ctx.check(SoulEntities.kind(Ctx.current(), entity, kind), "World.getEntity type");
         String name = Api.keyName(kind.get(JAVA_INT, 0));
         if (name == null) throw new IllegalStateException("World.getEntity: unknown entity type");
@@ -886,7 +886,11 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public void save(boolean flush) {
-        throw new UnsupportedOperationException("World.save: the host cannot confirm a per-world save");
+        if (!Ctx.mine() || Layer.server.world(id) != this) {
+            throw new IllegalStateException("World.save requires a loaded world and an exclusive callback");
+        }
+        if (SoulWorlds.hostMinor() < 19) throw new UnsupportedOperationException("World.save requires worlds 1.19");
+        Ctx.check(SoulWorlds.save_now(Ctx.current(), Native.scratch().world(handle), flush ? 1 : 0), "World.save");
     }
 
     @Override
@@ -922,14 +926,14 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public int getViewDistance() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulWorlds.view_distance(Native.plugin, Api.world(id), out), "World.getViewDistance");
+        Ctx.check(SoulWorlds.view_distance(Native.plugin, nativeWorld(), out), "World.getViewDistance");
         return out.get(JAVA_INT, 0);
     }
 
     @Override
     public void setViewDistance(int viewDistance) {
         checkDistance(viewDistance, "View");
-        Ctx.check(SoulWorlds.set_view_distance(Native.plugin, Api.world(id), viewDistance), "World.setViewDistance");
+        Ctx.check(SoulWorlds.set_view_distance(Native.plugin, nativeWorld(), viewDistance), "World.setViewDistance");
     }
 
     @Override
@@ -949,7 +953,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public int getSimulationDistance() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulWorlds.simulation_distance(Native.plugin, Api.world(id), out), "World.getSimulationDistance");
+        Ctx.check(SoulWorlds.simulation_distance(Native.plugin, nativeWorld(), out), "World.getSimulationDistance");
         return out.get(JAVA_INT, 0);
     }
 
@@ -957,7 +961,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public void setSimulationDistance(int simulationDistance) {
         checkDistance(simulationDistance, "Simulation");
         Ctx.check(
-                SoulWorlds.set_simulation_distance(Native.plugin, Api.world(id), simulationDistance),
+                SoulWorlds.set_simulation_distance(Native.plugin, nativeWorld(), simulationDistance),
                 "World.setSimulationDistance");
     }
 

@@ -423,7 +423,10 @@ public abstract class VServerExtra implements Server, VServerPaper {
     /** Saves every online player's data now. */
     @Override
     public void savePlayers() {
-        throw new UnsupportedOperationException("Server.savePlayers: the host cannot confirm a full player save");
+        if (!Ctx.mine()) throw new IllegalStateException("Server.savePlayers requires an exclusive callback");
+        if (SoulServer.hostMinor() < 9)
+            throw new UnsupportedOperationException("Server.savePlayers requires server 1.9");
+        Ctx.check(SoulServer.save_players_now(Ctx.current()), "Server.savePlayers");
     }
 
     @Override

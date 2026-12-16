@@ -1107,6 +1107,16 @@ final class WorldEvents {
 
         Spawn(MemorySegment e, Event event) {
             super(e, event);
+            if (event instanceof CreatureSpawnEvent spawn && spawn.getEntity() instanceof VEntity v) {
+                v.inSpawnEvent = true;
+            }
+        }
+
+        @Override
+        void done() {
+            if (event instanceof CreatureSpawnEvent spawn && spawn.getEntity() instanceof VEntity v) {
+                v.inSpawnEvent = false;
+            }
         }
 
         @Override

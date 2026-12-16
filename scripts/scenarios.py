@@ -656,7 +656,9 @@ SCENARIOS = [
         "probe stat_start async_stat pt00000", "wait 2", "probe stat async_stat_result pt00000",
         # A plugin recipe of an exact stack (ExactChoice): matched by item and components, not count.
         "probe exact_add exact add", "wait 1", "probe exact exact test", "probe book exact book pt00000",
-    ]},
+        "con sa preparequit", "wait 1", "con kick pt00001", "wait 2", "run quit sa quit",
+    ],
+     "expect": {"console:quit": [r"quit: world CREATIVE 11 0\.3 7\.0 13, online after: false"]}},
     {"name": "Client views", "plugins": ["local:clientviews"],
      "drop": [r"view: got level_event (1025|2001) ", r"view: got health 20\.0 food=20 ",
               r"view: got (entity_event (self|other) (3|15|19|22|23|24|28)|experience 0\.00 level=0 total=0)$",

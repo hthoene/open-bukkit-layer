@@ -29,6 +29,7 @@ public abstract class VEnderChest extends VInventory {
 
     @Override
     VItemStack slot(int index) {
+        player.requireSession();
         String[] snbt = new String[1];
         MenuStates.checkInventory(
                 EntityApi.slot(player.getUniqueId(), "enderchest." + index, snbt), "EnderChest.getItem");
@@ -38,6 +39,7 @@ public abstract class VEnderChest extends VInventory {
 
     @Override
     void put(int index, VItemStack stack) {
+        player.requireSession();
         MenuStates.checkInventory(
                 EntityApi.setSlot(player.getUniqueId(), "enderchest." + index, stack == null ? "{}" : stack.toSnbt()),
                 "Inventory.setItem");

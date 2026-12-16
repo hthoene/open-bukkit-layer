@@ -75,6 +75,24 @@ SCENARIOS = [
         r'used/3\.5/1/24/12/10\.0/1/true/true/true',
         r'move/false/10\.0/true', r'moved/9\.5/2/8/10\.0',
     ]}},
+    {"name": "Inventory session", "plugins": [], "steps": [
+        "con item replace entity pt00001 hotbar.7 with emerald 5", "b !slot 7",
+        "probe before remember_inventory pt00001", "rejoin",
+        "probe stale old_inventory pt00001", "probe start inventory_session pt00001",
+        "await 5 inventory_session_result ~ EMERALD", "probe saved inventory_session_result",
+        "con item replace entity pt00001 hotbar.7 with diamond 4", "b !slot 6",
+        "probe again inventory_session pt00001", "await 5 inventory_session_result ~ DIAMOND",
+        "probe changed inventory_session_result", "probe async_stale old_reads",
+    ], "expect": {
+        "before": [r'^\{"7": "EMERALD x5"\}$'],
+        "saved": [r'^\["EMERALD x5", \{"7": "EMERALD x5"\}, 7\]$'],
+        "changed": [r'^\["DIAMOND x4", \{"7": "DIAMOND x4"\}, 6\]$'],
+    }, "deviations": {
+        "stale": {"why": "The layer rejects access to the previous session. Paper keeps the detached inventory.",
+                  "expect": [r'^\[true, true, true, true, true, true, \[true, true, true\]\]$']},
+        "async_stale": {"why": "Async reads of the previous session also fail explicitly.",
+                        "expect": [r'^\[true, true, true\]$']},
+    }},
     {"name": "Block break statistics", "plugins": [], "steps": [
         "probe listen break_stats", "con setblock 2 200 2 dirt", "wait 1", "b !dig 2 200 2", "wait 1",
         "probe start break_player pt00001", "wait 1",
@@ -940,7 +958,7 @@ SCENARIOS = [
 # pinned in scripts/plugins.lock.json (scripts/scenario-test.sh --suite).
 SUITE = [
     "Player interaction actions",
-    "Block break statistics", "Interaction drops",
+    "Block break statistics", "Interaction drops", "Inventory session",
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",

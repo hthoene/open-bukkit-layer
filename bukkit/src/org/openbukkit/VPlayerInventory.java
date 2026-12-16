@@ -47,6 +47,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
     /** The stack in a slot as a mirror of it ({@link #MAIN_HAND}: the selected one), null when empty. */
     private VItemStack read(int index) {
         if (Ctx.asyncTask()) return player.live(() -> read(index));
+        player.requireSession();
         String slot = name(index);
         String[] snbt = new String[1];
         MenuStates.checkInventory(EntityApi.slot(player.getUniqueId(), slot, snbt), "PlayerInventory.getItem");
@@ -71,6 +72,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
             // as Paper: reading past the end is empty, writing fails
             throw new ArrayIndexOutOfBoundsException(index);
         }
+        player.requireSession();
         MenuStates.checkInventory(
                 EntityApi.setSlot(player.getUniqueId(), name(index), VItemStack.snbt(stack)),
                 "PlayerInventory.setItem");
@@ -98,6 +100,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
     @Override
     public int getHeldItemSlot() {
         if (Ctx.asyncTask()) return player.live(this::getHeldItemSlot);
+        player.requireSession();
         Native.scratch();
         int[] status = new int[1];
         double slot = Api.prop(player.getUniqueId(), SoulEntities.prop.PLAYER_SELECTED_SLOT, status);
@@ -110,6 +113,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
         if (slot < 0 || slot > 8) {
             throw new IllegalArgumentException("Slot is not between 0 and 8 inclusive");
         }
+        player.requireSession();
         Native.scratch();
         MenuStates.checkInventory(
                 Api.setProp(player.getUniqueId(), SoulEntities.prop.PLAYER_SELECTED_SLOT, slot),

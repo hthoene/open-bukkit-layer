@@ -36,6 +36,7 @@ import org.bukkit.event.entity.EntityDamageEvent.DamageModifier;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
 /**
@@ -61,6 +62,10 @@ final class ScenarioProbe implements CommandExecutor {
     private volatile String asyncItem;
     private DeathAttributes deathAttributes;
     private InteractionProbe interaction;
+    private PlayerInventory previousInventory;
+    private ItemStack previousStack;
+    private volatile List<Object> inventoryResult;
+    private volatile List<Boolean> oldReads;
 
     ScenarioProbe(ProbePlugin plugin) {
         this.plugin = plugin;
@@ -142,6 +147,40 @@ final class ScenarioProbe implements CommandExecutor {
 
     private Object query(String kind, String[] a) throws ReflectiveOperationException {
         return switch (kind) {
+            case "remember_inventory" -> {
+                previousInventory = Bukkit.getPlayerExact(a[0]).getInventory();
+                previousStack = previousInventory.getItem(7);
+                yield items(previousInventory);
+            }
+            case "old_inventory" -> {
+                PlayerInventory current = Bukkit.getPlayerExact(a[0]).getInventory();
+                yield List.of(
+                        previousInventory != current,
+                        previousInventory.getHolder() != current.getHolder(),
+                        previousInventory
+                                .getHolder()
+                                .getUniqueId()
+                                .equals(current.getHolder().getUniqueId()),
+                        rejected(() -> previousStack.setAmount(9)),
+                        rejected(() -> previousInventory.setItem(7, new ItemStack(org.bukkit.Material.DIRT, 12))),
+                        rejected(() -> previousInventory.setHeldItemSlot(2)),
+                        rejectedReads(previousInventory));
+            }
+            case "inventory_session" -> {
+                Player player = Bukkit.getPlayerExact(a[0]);
+                inventoryResult = null;
+                oldReads = null;
+                Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                    PlayerInventory current = player.getInventory();
+                    ItemStack stack = current.getItem(7);
+                    oldReads = rejectedReads(previousInventory);
+                    inventoryResult = List.of(
+                            stack.getType() + " x" + stack.getAmount(), items(current), current.getHeldItemSlot());
+                });
+                yield "started";
+            }
+            case "inventory_session_result" -> inventoryResult;
+            case "old_reads" -> oldReads;
             case "player" -> player(a[0]);
             // Where a player stands horizontally (its height may depend on timing: falling).
             case "xz" -> {
@@ -516,6 +555,22 @@ final class ScenarioProbe implements CommandExecutor {
                 "bedrock_players",
                 ((java.util.Collection<?>) api.getMethod("getPlayers").invoke(instance)).size());
         return out;
+    }
+
+    private static boolean rejected(Runnable action) {
+        try {
+            action.run();
+            return false;
+        } catch (IllegalStateException expected) {
+            return true;
+        }
+    }
+
+    private static List<Boolean> rejectedReads(PlayerInventory inventory) {
+        return List.of(
+                rejected(() -> inventory.getItem(7)),
+                rejected(inventory::getContents),
+                rejected(inventory::getHeldItemSlot));
     }
 
     private static Map<String, String> items(Inventory inv) {

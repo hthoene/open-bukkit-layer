@@ -25,6 +25,7 @@ Step syntax (strings):
                            !dig x y z, !abort x y z, !use x y z [face], !slot n, !click slot [button], !close
                            (load bot actions; the clicks go to the menu opened last),
                            !customclick <id> [key=value ...] (a dialog's custom click with inputs)
+  rejoin                   disconnect the bots and join again with the same names
   wait <seconds>
   until <a|b> <regex> [s]  waits until the bot got a matching chat line (at most s seconds, 20)
   await <s> <query> ~ <regex>
@@ -290,7 +291,13 @@ class Side:
         if not self.server.wait_for(self.args.ready if self.kind != "paper" else pt.READY, self.args.start_timeout):
             self.error = "server did not start"
             return False
-        self.bots = Bots(self.args.loadbot, self.port, os.path.join(self.work, "bot.log"),
+        if not self.join_bots("bot.log"):
+            return False
+        self.plugin_problem = self.check_plugins()
+        return True
+
+    def join_bots(self, logname):
+        self.bots = Bots(self.args.loadbot, self.port, os.path.join(self.work, logname),
                          self.scenario.get("bots", 2))
         end = time.time() + 60
         while self.bots.joined < self.scenario.get("bots", 2) and time.time() < end:
@@ -298,7 +305,6 @@ class Side:
         if self.bots.joined < self.scenario.get("bots", 2):
             self.error = f"bots did not join ({self.bots.joined})"
             return False
-        self.plugin_problem = self.check_plugins()
         return True
 
     def check_plugins(self):
@@ -371,6 +377,10 @@ def step(side, s, masks, drop=()):
             if answer is None or answer.group(1) is None or time.time() >= end:
                 break
             time.sleep(1)
+    elif word == "rejoin":
+        side.bots.quit()
+        if not side.join_bots("rejoin.log"):
+            raise RuntimeError(side.error)
     elif word == "wait":
         time.sleep(float(rest))
     elif word == "await":

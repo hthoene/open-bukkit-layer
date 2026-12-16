@@ -6,8 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * The chunk map of a shadow level: an empty shell without Mojang's chunk system, there only for
- * its entity trackers ({@link ShadowTracking}). Soulshale decides what a player sees, so every
- * chunk counts as tracked by everyone.
+ * its entity trackers ({@link ShadowTracking}) and the chunks actually sent to players.
  */
 final class ShadowChunkMap extends ChunkMap {
     private ShadowChunkMap() {
@@ -17,7 +16,14 @@ final class ShadowChunkMap extends ChunkMap {
 
     @Override
     public boolean isChunkTracked(ServerPlayer player, int chunkX, int chunkZ) {
-        return true;
+        ShadowLevel level = (ShadowLevel) Fields.get(this, ChunkMap.class, "level");
+        return player.level() == level
+                && Nms.host()
+                        .readWorld(
+                                level.dimensionName(),
+                                () -> Nms.host().bukkitEntity(player) instanceof org.bukkit.entity.Player viewer
+                                        && viewer.getWorld() == Nms.host().bukkitWorld(level.dimensionName())
+                                        && viewer.isChunkSent(org.bukkit.Chunk.getChunkKey(chunkX, chunkZ)));
     }
 
     /**

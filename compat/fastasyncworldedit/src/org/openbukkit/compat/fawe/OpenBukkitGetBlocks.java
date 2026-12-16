@@ -57,6 +57,7 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
     private final int maxY;
     private volatile BatchChunks.Snapshot snapshot;
     private Map<BlockVector3, FaweCompoundTag> tiles;
+    private Map<UUID, FaweCompoundTag> savedEntities;
     private boolean createCopy;
     private int copyKey = -1;
     private final Map<Integer, IChunkGet> copies = new ConcurrentHashMap<>();
@@ -231,16 +232,23 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
 
     @Override
     public Collection<FaweCompoundTag> entities() {
-        return adapter.chunkEntities(world, chunkX, chunkZ).values();
+        return entityData().values();
     }
 
     @Override
     public FaweCompoundTag entity(UUID uuid) {
-        return adapter.chunkEntities(world, chunkX, chunkZ).get(uuid);
+        return entityData().get(uuid);
+    }
+
+    private Map<UUID, FaweCompoundTag> entityData() {
+        return savedEntities != null ? savedEntities : adapter.chunkEntities(world, chunkX, chunkZ);
     }
 
     @Override
     public Set<Entity> getFullEntities() {
+        if (savedEntities != null) {
+            throw new UnsupportedOperationException("History contains entity data only");
+        }
         Set<Entity> out = new HashSet<>();
         for (org.bukkit.entity.Entity e : adapter.bukkitEntities(world, chunkX, chunkZ)) {
             out.add(new BukkitEntity(e));
@@ -272,11 +280,37 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
     @Override
     @SuppressWarnings("unchecked")
     public <T extends Future<T>> T call(IQueueExtent<? extends IChunk> owner, IChunkSet set, Runnable finalize) {
-        if (createCopy) {
-            OpenBukkitGetBlocks copy = new OpenBukkitGetBlocks(adapter, world, worldId, chunkX, chunkZ, snapshot());
-            copy.tiles = new HashMap<>(tiles());
-            copies.put(copyKey, copy);
+        boolean editEntities =
+                !set.entities().isEmpty() || !set.getEntityRemoves().isEmpty();
+        java.util.function.Consumer<Map<UUID, FaweCompoundTag>> write = originals -> {
+            if (createCopy) {
+                OpenBukkitGetBlocks copy = new OpenBukkitGetBlocks(adapter, world, worldId, chunkX, chunkZ, snapshot());
+                copy.tiles = new HashMap<>(tiles());
+                copy.savedEntities = originals;
+                copies.put(copyKey, copy);
+            }
+            writeBlocks(set);
+        };
+        try {
+            if (editEntities) {
+                adapter.applyEntities(world, set.entities(), set.getEntityRemoves(), write);
+            } else {
+                write.accept(Map.of());
+            }
+        } finally {
+            synchronized (this) {
+                snapshot = null;
+                tiles = null;
+                reset();
+            }
         }
+        if (finalize != null) {
+            finalize.run();
+        }
+        return (T) (Future<?>) CompletableFuture.completedFuture(null);
+    }
+
+    private void writeBlocks(IChunkSet set) {
         List<Integer> ys = new ArrayList<>();
         List<char[]> blocks = new ArrayList<>();
         List<int[]> biomes = new ArrayList<>();
@@ -307,18 +341,6 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
                     blockEntities,
                     update);
         }
-        if (!set.entities().isEmpty() || !set.getEntityRemoves().isEmpty()) {
-            adapter.applyEntities(world, set.entities(), set.getEntityRemoves());
-        }
-        synchronized (this) {
-            snapshot = null;
-            tiles = null;
-            reset();
-        }
-        if (finalize != null) {
-            finalize.run();
-        }
-        return (T) (Future<?>) CompletableFuture.completedFuture(null);
     }
 
     /** FAWE's block entities of a set as binary NBT with absolute positions; empty for none. */
@@ -344,9 +366,11 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
 
     @Override
     public boolean trim(boolean aggressive) {
-        synchronized (this) {
-            snapshot = null;
-            tiles = null;
+        if (savedEntities == null) {
+            synchronized (this) {
+                snapshot = null;
+                tiles = null;
+            }
         }
         return super.trim(aggressive);
     }

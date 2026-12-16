@@ -471,7 +471,10 @@ public interface VPlayerClient extends Player, VPlayerProgress {
 
     @Override
     default int calculateTotalExperiencePoints() {
-        return pointsBelow(getLevel()) + Math.round(getExp() * pointsForLevel(getLevel()));
+        return ((VPlayer) this).live(() -> {
+            int level = getLevel();
+            return pointsBelow(level) + Math.round(getExp() * pointsForLevel(level));
+        });
     }
 
     /** Sets level and progress from a number of points (the total experience stays). */
@@ -480,12 +483,14 @@ public interface VPlayerClient extends Player, VPlayerProgress {
         if (points < 0) {
             throw new IllegalArgumentException("points must be non-negative, was " + points);
         }
-        int level = 0;
-        while (pointsBelow(level + 1) <= points) {
-            level++;
-        }
-        setLevel(level);
-        setExp((float) (points - pointsBelow(level)) / pointsForLevel(level));
+        ((VPlayer) this).change(() -> {
+            int level = 0;
+            while (pointsBelow(level + 1) <= points && pointsBelow(level + 1) < Integer.MAX_VALUE) {
+                level++;
+            }
+            setLevel(level);
+            setExp((float) (points - pointsBelow(level)) / pointsForLevel(level));
+        });
     }
 
     @Override

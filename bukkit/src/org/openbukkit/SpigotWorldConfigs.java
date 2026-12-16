@@ -77,7 +77,6 @@ final class SpigotWorldConfigs {
             if (limit == e.sent) {
                 continue;
             }
-            e.sent = limit;
             world = world != null ? world : world(e.dimension);
             if (world == null) {
                 continue;
@@ -85,6 +84,7 @@ final class SpigotWorldConfigs {
             long value = limit == Integer.MAX_VALUE ? 0 : Math.max(1, limit);
             try {
                 NativeProps.setWorld(world, MAX_TNT_PER_TICK, () -> Api.floatValue(value), WHAT);
+                e.sent = limit;
             } catch (RuntimeException ex) {
                 Layer.server
                         .getLogger()

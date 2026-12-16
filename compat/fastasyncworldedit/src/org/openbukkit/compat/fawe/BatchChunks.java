@@ -153,7 +153,10 @@ final class BatchChunks {
             char[] ordinals = new char[len];
             for (int p = 0; p < len; p++) {
                 int id = b.palette[p];
-                ordinals[p] = (char) (id >= 0 && id < toOrdinal.length ? toOrdinal[id] : 0);
+                if (id < 0 || id >= toOrdinal.length || toOrdinal[id] < 0) {
+                    throw new IllegalStateException("Unknown block state " + id);
+                }
+                ordinals[p] = (char) toOrdinal[id];
                 nonEmpty[i] |= ordinals[p] > BlockTypesCache.ReservedIDs.VOID_AIR;
             }
             MemorySegment.copy(b.indices, JAVA_SHORT, 2L * VOLUME * i, b.index, 0, VOLUME);
@@ -175,9 +178,8 @@ final class BatchChunks {
     /**
      * Writes sections ({@code blocks[i]} FAWE ordinals with 0 for "keep", or null; {@code biomes[i]}
      * 64 server biome ids with {@link #NO_BLOCK} for "keep", or null) and block entities (binary NBT).
-     * Returns the number of blocks that changed; -1 when the chunk is not loaded.
      */
-    static int write(
+    static void write(
             OpenBukkitFaweAdapter adapter,
             int world,
             int x,
@@ -204,10 +206,13 @@ final class BatchChunks {
             if (section != null) {
                 for (int k = 0; k < VOLUME; k++) {
                     char ordinal = section[k];
+                    if (ordinal != 0 && (ordinal >= toId.length || toId[ordinal] < 0)) {
+                        java.util.Arrays.fill(slots, 0);
+                        throw new IllegalArgumentException("Unknown block ordinal " + (int) ordinal);
+                    }
                     int slot = slots[ordinal];
                     if (slot == 0) {
-                        int id = ordinal == 0 || ordinal >= toId.length ? NO_BLOCK : toId[ordinal];
-                        b.palette[len] = id < 0 ? NO_BLOCK : id;
+                        b.palette[len] = ordinal == 0 ? NO_BLOCK : toId[ordinal];
                         slot = ++len;
                         slots[ordinal] = slot;
                     }
@@ -246,12 +251,6 @@ final class BatchChunks {
             d.set(JAVA_LONG, SoulChunks.ChunkData.block_entities_in + SoulCore.Bytes.len, blockEntities.length);
         }
         int status = call(true, world, d);
-        if (status == SoulCore.status.NOT_LOADED || status == SoulCore.status.NOT_FOUND) {
-            return -1;
-        }
-        if (status != SoulCore.status.OK) {
-            throw new IllegalStateException("chunks.write failed with status " + status);
-        }
-        return d.get(JAVA_INT, SoulChunks.ChunkData.changed);
+        Ctx.check(status, "chunks.write");
     }
 }

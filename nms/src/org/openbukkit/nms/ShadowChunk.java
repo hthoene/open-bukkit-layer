@@ -29,6 +29,10 @@ final class ShadowChunk extends LevelChunk {
 
     /** The chunk at {@code x, z}; null when Soulshale has not loaded it. */
     static ShadowChunk of(ShadowLevel level, int x, int z) {
+        return Nms.host().readWorld(level.dimensionName(), () -> read(level, x, z));
+    }
+
+    private static ShadowChunk read(ShadowLevel level, int x, int z) {
         int[] positions = Nms.host().blockEntities(level.dimensionName(), x, z);
         if (positions == null) {
             return null;
@@ -44,9 +48,10 @@ final class ShadowChunk extends LevelChunk {
         for (int i = 0; i + 2 < positions.length; i += 3) {
             BlockPos pos = new BlockPos(positions[i], positions[i + 1], positions[i + 2]);
             BlockEntity entity = level.getBlockEntity(pos);
-            if (entity != null) {
-                entities.put(pos, entity);
+            if (entity == null) {
+                throw new IllegalStateException("Missing block entity at " + pos);
             }
+            entities.put(pos, entity);
         }
         Fields.set(chunk, ChunkAccess.class, "blockEntities", entities);
         Object data = Nms.host().newPersistentData();
@@ -63,16 +68,22 @@ final class ShadowChunk extends LevelChunk {
      * threads); null when Soulshale has not loaded it.
      */
     static ShadowChunk withBlocks(ShadowLevel level, int x, int z) {
+        return Nms.host().readWorld(level.dimensionName(), () -> readWithBlocks(level, x, z));
+    }
+
+    private static ShadowChunk readWithBlocks(ShadowLevel level, int x, int z) {
         NmsHost.ChunkBlocks blocks = Nms.host().chunkBlocks(level.dimensionName(), x, z);
         if (blocks == null) {
             return null;
         }
-        ShadowChunk chunk = of(level, x, z);
+        ShadowChunk chunk = read(level, x, z);
         if (chunk == null) {
             return null;
         }
-        LevelChunkSection[] sections =
-                new LevelChunkSection[Math.min(level.getSectionsCount(), blocks.palettes().length)];
+        if (level.getSectionsCount() != blocks.palettes().length) {
+            throw new IllegalStateException("Incomplete chunk " + x + "," + z);
+        }
+        LevelChunkSection[] sections = new LevelChunkSection[level.getSectionsCount()];
         for (int i = 0; i < sections.length; i++) {
             sections[i] = BlocksSection.of(blocks.palettes()[i], blocks.indices()[i]);
         }
@@ -175,7 +186,7 @@ final class ShadowChunk extends LevelChunk {
         @Override
         public BlockState getBlockState(int x, int y, int z) {
             int i = indices == null ? 0 : indices[((y & 15) * 16 + (z & 15)) * 16 + (x & 15)] & 0xffff;
-            return net.minecraft.world.level.block.Block.stateById(palette[i]);
+            return net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY.byIdOrThrow(palette[i]);
         }
 
         @Override
@@ -186,7 +197,9 @@ final class ShadowChunk extends LevelChunk {
         @Override
         public boolean hasOnlyAir() {
             for (int id : palette) {
-                if (!net.minecraft.world.level.block.Block.stateById(id).isAir()) {
+                if (!net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY
+                        .byIdOrThrow(id)
+                        .isAir()) {
                     return false;
                 }
             }

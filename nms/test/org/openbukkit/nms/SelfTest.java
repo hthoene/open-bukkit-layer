@@ -232,6 +232,12 @@ public final class SelfTest {
         check(
                 !level.noCollision(new net.minecraft.world.phys.AABB(0.2, 64.2, 0.2, 0.8, 64.8, 0.8)),
                 "collision checks read the server's blocks (sit plugins)");
+        check(
+                !level.setBlock(
+                        new net.minecraft.core.BlockPos(0, 64, 0),
+                        net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                        3),
+                "A refused block write fails in the shadow level");
         check(level.getWaypointManager() != null, "the shadow level has a waypoint manager (sit plugins)");
         check(
                 Nms.server().getWorldData().enabledFeatures().contains(net.minecraft.world.flag.FeatureFlags.VANILLA),
@@ -955,6 +961,11 @@ public final class SelfTest {
         }
 
         @Override
+        public void removeEntity(UUID entity) {
+            Mirrors.removed(entity);
+        }
+
+        @Override
         public synchronized int reserveEntityIds(int count) {
             int first = nextId;
             nextId += count;
@@ -1013,7 +1024,24 @@ public final class SelfTest {
         }
 
         @Override
-        public void setBlockState(String dimension, int x, int y, int z, int state) {}
+        public boolean setBlockState(String dimension, int x, int y, int z, int state) {
+            return false;
+        }
+
+        @Override
+        public Object entity(String dimension, UUID uuid) {
+            return Mirrors.byUuid(uuid);
+        }
+
+        @Override
+        public Object entity(String dimension, int id) {
+            return Mirrors.byNetworkId(id);
+        }
+
+        @Override
+        public List<Object> entities(String dimension, double[] box) {
+            return new java.util.ArrayList<>(Mirrors.in(Nms.level(dimension)));
+        }
 
         @Override
         public long[] time(String dimension) {

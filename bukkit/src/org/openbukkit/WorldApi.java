@@ -26,12 +26,20 @@ final class WorldApi {
             String dimensionType,
             String dimensionDir) {}
 
-    /** A world's info; null when the server does not know the world. */
+    /** A loaded world's current info. */
     static Info info(int world) {
-        Native.scratch();
+        Info info = infoOf(Api.handle(world));
+        if ((info.flags() & SoulWorlds.world_flag.LOADED) == 0) {
+            throw new IllegalStateException("World " + world + " is not loaded");
+        }
+        return info;
+    }
+
+    static Info infoOf(long handle) {
+        var s = Native.scratch();
         Info[] found = {null};
         int status = Native.forEach(
-                sink -> SoulWorlds.info(Native.plugin, Api.world(world), sink),
+                sink -> SoulWorlds.info(Native.plugin, s.world(handle), sink),
                 item -> found[0] = new Info(
                         item.get(JAVA_INT, SoulWorlds.WorldInfo.environment),
                         item.get(JAVA_INT, SoulWorlds.WorldInfo.flags),
@@ -42,21 +50,29 @@ final class WorldApi {
                         item.get(JAVA_INT, SoulWorlds.WorldInfo.height),
                         dimensionType(item),
                         dimensionDir(item)));
-        return status == SoulCore.status.OK ? found[0] : null;
+        Ctx.check(status, "World info");
+        if (found[0] == null
+                || found[0].dimension() == null
+                || found[0].dimension().isBlank()
+                || found[0].height() <= 0
+                || found[0].dimensionType() == null
+                || found[0].dimensionType().isBlank()) {
+            throw new IllegalStateException("Incomplete world info");
+        }
+        return found[0];
     }
 
     /** The dimension type of a {@code WorldInfo} (since worlds 1.7); its environment's from older servers. */
     private static String dimensionType(MemorySegment item) {
         if (item.get(JAVA_INT, SoulWorlds.WorldInfo.size) >= SoulWorlds.WorldInfo.dimension_type + SoulCore.Str.SIZE) {
             String type = Native.string(item.asSlice(SoulWorlds.WorldInfo.dimension_type, SoulCore.Str.SIZE));
-            if (type != null && !type.isEmpty()) {
-                return type;
-            }
+            return type;
         }
         return switch (item.get(JAVA_INT, SoulWorlds.WorldInfo.environment)) {
             case SoulWorlds.environment.NETHER -> "minecraft:the_nether";
             case SoulWorlds.environment.THE_END -> "minecraft:the_end";
-            default -> "minecraft:overworld";
+            case SoulWorlds.environment.NORMAL -> "minecraft:overworld";
+            default -> null;
         };
     }
 

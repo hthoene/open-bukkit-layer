@@ -328,14 +328,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
         checkSession();
         if (this instanceof VPlayer player && Ctx.mine()) {
-            Location to = player.pendingTeleport();
-            if (to != null) {
-                into.setWorld(to.getWorld());
-                into.set(to.getX(), to.getY(), to.getZ());
-                into.setYaw(to.getYaw());
-                into.setPitch(to.getPitch());
-                return into;
-            }
             Location at = player.movedFrom;
             if (at != null) {
                 into.setWorld(at.getWorld());
@@ -629,6 +621,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     /** The messages of {@link IllegalStateException}s that are the API's answer itself, for a gone entity too (as Paper's). */
     private static final java.util.Set<String> ANSWERS = java.util.Set.of(
+            "Player session is no longer active",
             "Entity not leashed",
             "Cannot wakeup if not sleeping",
             "Entity not converting",

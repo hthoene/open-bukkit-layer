@@ -16,9 +16,7 @@ import net.minecraft.world.phys.AABB;
 /**
  * The entities of a shadow level as plugins and Mojang's code list them
  * ({@code level.entityManager.getEntityGetter()}, {@code ServerLevel.getEntities()}): the mirrors
- * of Soulshale's entities in that world. Lookups by id or UUID find the mirrors that exist;
- * listing all asks Soulshale for the world's entities (or, where this thread may not read them,
- * the mirrors that exist).
+ * of Soulshale's entities in that world.
  */
 final class ShadowEntities implements LevelEntityGetter<Entity> {
     private final ShadowLevel level;
@@ -29,23 +27,26 @@ final class ShadowEntities implements LevelEntityGetter<Entity> {
 
     /** Gives a new shadow level its entity manager shell whose getter is this. */
     static void install(ShadowLevel level) {
-        PersistentEntitySectionManager<?> manager = ShadowEntityManager.create();
+        PersistentEntitySectionManager<?> manager = ShadowEntityManager.create(level);
         Fields.set(manager, PersistentEntitySectionManager.class, "entityGetter", new ShadowEntities(level));
         Fields.set(level, ServerLevel.class, "entityManager", manager);
     }
 
-    private Entity here(Entity e) {
-        return e != null && e.level() == level ? e : null;
-    }
-
     @Override
     public Entity get(int id) {
-        return here(Mirrors.byNetworkId(id));
+        Entity known = Mirrors.byNetworkId(id);
+        if (known != null) {
+            Entity current = get(known.getUUID());
+            return current != null && current.getId() == id ? current : null;
+        }
+        String dimension = level.dimensionName();
+        return Nms.host().readWorld(dimension, () -> (Entity) Nms.host().entity(dimension, id));
     }
 
     @Override
     public Entity get(UUID id) {
-        return here(Mirrors.byUuid(id));
+        String dimension = level.dimensionName();
+        return Nms.host().readWorld(dimension, () -> (Entity) Nms.host().entity(dimension, id));
     }
 
     @Override
@@ -55,13 +56,16 @@ final class ShadowEntities implements LevelEntityGetter<Entity> {
 
     /** The world's entities, or those near a box (Soulshale finds them: no mirror is made for the others). */
     private List<Entity> list(AABB bb) {
+        String dimension = level.dimensionName();
         List<Object> all = Nms.host()
-                .entities(
-                        level.dimensionName(),
-                        bb == null ? null : new double[] {bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ});
-        if (all == null) {
-            return Mirrors.in(level);
-        }
+                .readWorld(
+                        dimension,
+                        () -> Nms.host()
+                                .entities(
+                                        dimension,
+                                        bb == null
+                                                ? null
+                                                : new double[] {bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ}));
         List<Entity> out = new ArrayList<>(all.size());
         for (Object e : all) {
             out.add((Entity) e);

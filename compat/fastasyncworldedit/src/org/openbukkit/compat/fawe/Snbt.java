@@ -35,7 +35,8 @@ final class Snbt {
         try {
             Snbt p = new Snbt(text);
             LinTag<?> tag = p.value();
-            return tag instanceof LinCompoundTag c ? c : null;
+            p.skip();
+            return p.at == text.length() && tag instanceof LinCompoundTag c ? c : null;
         } catch (RuntimeException e) {
             return null;
         }

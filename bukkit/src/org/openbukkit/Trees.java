@@ -113,7 +113,7 @@ final class Trees {
     static boolean place(VWorld world, Location at, TreeType type, org.bukkit.BlockChangeDelegate delegate) {
         List<Placed> blocks = place(world, at, null, type, true);
         for (Placed p : blocks) {
-            delegate.setBlockData(p.x(), p.y(), p.z(), VBlockData.of(p.state()));
+            if (!delegate.setBlockData(p.x(), p.y(), p.z(), VBlockData.of(p.state()))) return false;
         }
         return !blocks.isEmpty();
     }
@@ -137,7 +137,7 @@ final class Trees {
                 consumer.accept(state);
             }
             if (predicate == null || predicate.test(state)) {
-                state.update(true, true);
+                if (!state.update(true, true)) return false;
             }
         }
         return !blocks.isEmpty();

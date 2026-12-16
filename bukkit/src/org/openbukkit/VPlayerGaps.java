@@ -344,7 +344,7 @@ public interface VPlayerGaps extends Player {
 
     @Override
     default void setDeathScreenScore(int score) {
-        VEntityTraits.set(this, VEntityTraits.PLAYER_DEATH_SCORE, score, "Player.setDeathScreenScore");
+        ((VPlayer) this).set(VEntityTraits.PLAYER_DEATH_SCORE, score);
     }
 
     /** {@code TRUE}: fall damage also while flying; {@code FALSE} and {@code NOT_SET}: Vanilla's (none). */
@@ -370,7 +370,8 @@ public interface VPlayerGaps extends Player {
         if (viewDistance < 2 || viewDistance > 32) {
             throw new IllegalArgumentException("View distance " + viewDistance + " is out of range of [2, 32]");
         }
-        VEntityTraits.set(this, VEntityTraits.PLAYER_VIEW_DISTANCE, viewDistance, "Player.setViewDistance");
+        VEntityTraits.need("Player.setViewDistance");
+        ((VPlayer) this).set(VEntityTraits.PLAYER_VIEW_DISTANCE, viewDistance);
     }
 
     /**
@@ -382,7 +383,8 @@ public interface VPlayerGaps extends Player {
         if (viewDistance < 2 || viewDistance > 32) {
             throw new IllegalArgumentException("Send view distance " + viewDistance + " is out of range of [2, 32]");
         }
-        VEntityTraits.set(this, VEntityTraits.PLAYER_VIEW_DISTANCE, viewDistance, "Player.setSendViewDistance");
+        VEntityTraits.need("Player.setSendViewDistance");
+        ((VPlayer) this).set(VEntityTraits.PLAYER_VIEW_DISTANCE, viewDistance);
     }
 
     @Override
@@ -391,8 +393,8 @@ public interface VPlayerGaps extends Player {
             throw new IllegalArgumentException(
                     "Simulation distance " + simulationDistance + " is out of range of [2, 32]");
         }
-        VEntityTraits.set(
-                this, VEntityTraits.PLAYER_SIMULATION_DISTANCE, simulationDistance, "Player.setSimulationDistance");
+        VEntityTraits.need("Player.setSimulationDistance");
+        ((VPlayer) this).set(VEntityTraits.PLAYER_SIMULATION_DISTANCE, simulationDistance);
     }
 
     @Override
@@ -401,24 +403,14 @@ public interface VPlayerGaps extends Player {
         return id != null && VEntityKinds.entity(id) instanceof org.bukkit.entity.FishHook h ? h : null;
     }
 
-    /** Paper's {@code gameMode.destroyBlock}: breaks the block as this player would (tool, drops, events). */
     @Override
     default boolean breakBlock(org.bukkit.block.Block block) {
         Objects.requireNonNull(block, "Block cannot be null");
         if (!block.getWorld().equals(getWorld())) {
             throw new IllegalArgumentException("Cannot break blocks across worlds");
         }
-        // Paper's BlockBreakEvent, fired here (also for air, which then stays): the server's
-        // would re-enter this call.
-        if (Events.listens(org.bukkit.event.block.BlockBreakEvent.class)
-                && !ApiEvents.call(new org.bukkit.event.block.BlockBreakEvent(block, this))) {
-            return false;
-        }
-        if (block.getType().isAir()) {
-            return false;
-        }
-        return VEntityTraits.actFlag(
-                this, VEntityTraits.BREAK_BLOCK, 0, null, block.getLocation(), "Player.breakBlock");
+        // The host can only enqueue a later dig, which could break a replacement block.
+        return false;
     }
 
     @Override
@@ -426,13 +418,15 @@ public interface VPlayerGaps extends Player {
         if (location != null && location.getWorld() == null) {
             throw new IllegalArgumentException("Location has no world");
         }
-        VEntityTraits.act(
-                this,
-                VEntityTraits.SET_LAST_DEATH,
-                0,
-                location == null ? null : location.getWorld().getUID(),
-                location,
-                "HumanEntity.setLastDeathLocation");
+        Location copy = location == null ? null : location.clone();
+        ((VPlayer) this)
+                .change(() -> VEntityTraits.act(
+                        this,
+                        VEntityTraits.SET_LAST_DEATH,
+                        0,
+                        copy == null ? null : copy.getWorld().getUID(),
+                        copy,
+                        "HumanEntity.setLastDeathLocation"));
     }
 
     /** Paper's: a rocket of the item (an empty one: a plain rocket) boosts the player as when it is used while gliding. */

@@ -281,57 +281,51 @@ final class NativeProps {
 
     // ----- Blocks
 
-    /** A block property ({@code blocks.prop}) as a {@code Value}; null where the block has none. */
     private static MemorySegment blockValue(World world, int x, int y, int z, int prop, String what) {
+        blocks(what);
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Value.SIZE);
-        int status =
-                SoulBlocks.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), prop, out);
-        if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.INVALID_ARGUMENT) {
-            return null;
-        }
-        Ctx.check(status, what);
+        Ctx.check(
+                SoulBlocks.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), prop, out),
+                what);
         return out;
     }
 
-    /** A number property of a block; {@code fallback} where the block has none. */
-    static double blockNumber(World world, int x, int y, int z, int prop, double fallback, String what) {
-        blocks(what);
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(
-                    ((VWorld) world).id, () -> blockNumber(world, x, y, z, prop, fallback, what));
-        }
-        MemorySegment v = blockValue(world, x, y, z, prop, what);
-        return v == null ? fallback : Api.number(v);
+    static double temperature(VBlock block) {
+        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(block.world.id, block::getTemperature);
+        NativeAccess.requireChunk(block.world, block.x >> 4, block.z >> 4);
+        return Api.number(blockValue(
+                block.world, block.x, block.y, block.z, SoulBlocks.block_prop.TEMPERATURE, "Block.getTemperature"));
     }
 
-    /** A UUID property of a block; null where it has none. */
-    static UUID blockUuid(World world, int x, int y, int z, int prop, String what) {
+    private static <T> T withBlock(org.bukkit.block.BlockState state, String what, Supplier<T> operation) {
         blocks(what);
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(
-                    ((VWorld) world).id, () -> blockUuid(world, x, y, z, prop, what));
-        }
-        MemorySegment v = blockValue(world, x, y, z, prop, what);
-        return v == null ? null : uuidOf(v);
+        VTileState tile = (VTileState) state;
+        if (Ctx.asyncTask())
+            return Layer.server.scheduler.onWorldAndWait(tile.world.id, () -> withBlock(state, what, operation));
+        tile.requireTarget();
+        return operation.get();
     }
 
-    /** Sets a block property; queued for the world's next tick from an event fired while it ticks. */
-    static boolean setBlock(World world, int x, int y, int z, int prop, Supplier<MemorySegment> value, String what) {
-        blocks(what);
-        int status = setBlockNow(world, x, y, z, prop, value);
-        if (status == SoulCore.status.WRONG_OWNER && Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(
-                    ((VWorld) world).id, () -> setBlock(world, x, y, z, prop, value, what));
-        }
-        if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.INVALID_ARGUMENT) {
-            return false;
-        }
-        if (NativeAccess.defer(world, status, () -> setBlockNow(world, x, y, z, prop, value))) {
-            return true;
-        }
-        Ctx.check(status, what);
-        return true;
+    static double blockNumber(org.bukkit.block.BlockState tile, int prop, String what) {
+        return withBlock(
+                tile,
+                what,
+                () -> Api.number(blockValue(tile.getWorld(), tile.getX(), tile.getY(), tile.getZ(), prop, what)));
+    }
+
+    static UUID blockUuid(org.bukkit.block.BlockState tile, int prop, String what) {
+        return withBlock(
+                tile,
+                what,
+                () -> uuidOf(blockValue(tile.getWorld(), tile.getX(), tile.getY(), tile.getZ(), prop, what)));
+    }
+
+    static void setBlock(org.bukkit.block.BlockState tile, int prop, Supplier<MemorySegment> value, String what) {
+        withBlock(tile, what, () -> {
+            Ctx.check(setBlockNow(tile.getWorld(), tile.getX(), tile.getY(), tile.getZ(), prop, value), what);
+            return null;
+        });
     }
 
     static int setBlockNow(World world, int x, int y, int z, int prop, Supplier<MemorySegment> value) {
@@ -356,17 +350,14 @@ final class NativeProps {
 
     static void setWorld(World world, int prop, Supplier<MemorySegment> value, String what) {
         worlds(what);
-        int status = setWorldNow(world, prop, value);
-        if (status == SoulCore.status.WRONG_OWNER && Ctx.asyncTask()) {
+        if (Ctx.asyncTask()) {
             Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> {
                 setWorld(world, prop, value, what);
                 return null;
             });
             return;
         }
-        if (!NativeAccess.defer(world, status, () -> setWorldNow(world, prop, value))) {
-            Ctx.check(status, what);
-        }
+        Ctx.check(setWorldNow(world, prop, value), what);
     }
 
     private static int setWorldNow(World world, int prop, Supplier<MemorySegment> value) {

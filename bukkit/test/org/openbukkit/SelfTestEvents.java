@@ -774,21 +774,17 @@ final class SelfTestEvents {
      */
     static void entityMore(VWorld world) {
         VPlayer distant = VPlayer.create(world, UUID.randomUUID(), "Distant");
-        int view = VEntityTraits.PLAYER_VIEW_DISTANCE;
         check(
-                VEntityTraits.distance(distant, view, org.openbukkit.abi.SoulCore.status.WRONG_PHASE, 0) == null
-                        && VEntityTraits.distance(distant, view, org.openbukkit.abi.SoulCore.status.OK, 12) == 12
-                        && VEntityTraits.distance(distant, view, org.openbukkit.abi.SoulCore.status.WRONG_PHASE, 0)
-                                == 12
-                        && VEntityTraits.distance(
-                                        distant,
-                                        VEntityTraits.PLAYER_SIMULATION_DISTANCE,
-                                        org.openbukkit.abi.SoulCore.status.WRONG_PHASE,
-                                        0)
-                                == null
-                        && VEntityTraits.distance(distant, view, org.openbukkit.abi.SoulCore.status.NOT_FOUND, 0)
-                                == null,
-                "a player's view distance read on a network thread is the last read (BetterView)");
+                SelfTest.refuses(distant::getViewDistance, IllegalStateException.class)
+                        && SelfTest.refuses(distant::getSimulationDistance, IllegalStateException.class)
+                        && SelfTest.refuses(distant::getHealth, IllegalStateException.class)
+                        && SelfTest.refuses(() -> distant.giveExpLevels(1), IllegalStateException.class)
+                        && SelfTest.refuses(distant::getCurrentInput, IllegalStateException.class)
+                        && SelfTest.refuses(distant::getPotentialRespawnLocation, IllegalStateException.class)
+                        && !distant.teleport(new org.bukkit.Location(world, 1, 2, 3))
+                        && !distant.teleportAsync(new org.bukkit.Location(world, 1, 2, 3))
+                                .getNow(true),
+                "an inactive player has no live properties and cannot receive levels or teleport");
         clearedFields(world);
         // #588: an entity created outside the world keeps its data in the layer until it is added.
         var created = world.createEntity(new org.bukkit.Location(world, 1, 2, 3), org.bukkit.entity.Zombie.class);
@@ -1082,8 +1078,13 @@ final class SelfTestEvents {
         calls.put("setWardenWarningLevel", () -> player.setWardenWarningLevel(1));
         calls.put("setEnchantmentSeed", () -> player.setEnchantmentSeed(1));
         calls.put("getSentChunkKeys", player::getSentChunkKeys);
-        calls.forEach((name, call) -> check(SelfTest.wired(call), name + " reaches the server"));
-        check(player.getVirtualHost() == null, "no virtual host from an older server");
+        Layer.server.players.put(player.getUniqueId(), (VPlayer) player);
+        try {
+            calls.forEach((name, call) -> check(SelfTest.wired(call), name + " reaches the server"));
+            check(player.getVirtualHost() == null, "no virtual host from an older server");
+        } finally {
+            Layer.server.players.remove(player.getUniqueId(), player);
+        }
     }
 
     /** Particles and level events as Vanilla takes them (#529). */

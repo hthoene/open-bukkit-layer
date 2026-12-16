@@ -21,8 +21,7 @@ import org.openbukkit.abi.SoulRaids;
 import org.openbukkit.jvm.Native;
 
 /**
- * A raid of a world ({@code soulshale.raids}). Its getters read the raid's state as it is now;
- * a raid that is gone keeps the last state it was read with.
+ * A raid of a world. Its getters read the current state from the owner.
  */
 public final class VRaid implements Raid {
     /** Vanilla's {@code Raid.MAX_RAID_OMEN_LEVEL}. */
@@ -30,7 +29,7 @@ public final class VRaid implements Raid {
 
     private final VWorld world;
     private final int id;
-    private Info info;
+    private final Info info;
 
     private record Info(
             int x,
@@ -53,9 +52,8 @@ public final class VRaid implements Raid {
     /** The raids of a world ({@code World.getRaids}). */
     static List<Raid> list(VWorld world) {
         List<Raid> out = new ArrayList<>();
-        if (!SoulRaids.available()) {
-            return out;
-        }
+        if (!SoulRaids.available()) throw new UnsupportedOperationException("World.getRaids");
+        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> list(world));
         int status = Native.forEach(
                 sink -> SoulRaids.list(Ctx.current(), Api.world(world.id()), sink),
                 rec -> out.add(new VRaid(world, rec.get(JAVA_INT, SoulRaids.RaidInfo.id), info(rec))));
@@ -117,16 +115,21 @@ public final class VRaid implements Raid {
 
     /** The raid's state as it is now. */
     private Info now() {
+        Info current = current();
+        if (current == null) throw new IllegalStateException("Raid has ended");
+        return current;
+    }
+
+    private Info current() {
+        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, this::current);
         Info[] found = new Info[1];
         int status = Native.forEach(sink -> SoulRaids.list(Ctx.current(), Api.world(world.id()), sink), rec -> {
             if (rec.get(JAVA_INT, SoulRaids.RaidInfo.id) == id) {
                 found[0] = info(rec);
             }
         });
-        if (status == SoulCore.status.OK && found[0] != null) {
-            info = found[0];
-        }
-        return info;
+        Ctx.check(status, "Raid state");
+        return found[0];
     }
 
     @Override
@@ -161,7 +164,9 @@ public final class VRaid implements Raid {
 
     @Override
     public RaidStatus getStatus() {
-        return switch (now().status) {
+        Info current = current();
+        if (current == null) return RaidStatus.STOPPED;
+        return switch (current.status) {
             case SoulRaids.raid_status.VICTORY -> RaidStatus.VICTORY;
             case SoulRaids.raid_status.LOSS -> RaidStatus.LOSS;
             case SoulRaids.raid_status.STOPPED -> RaidStatus.STOPPED;
@@ -199,19 +204,19 @@ public final class VRaid implements Raid {
     @Override
     public Set<UUID> getHeroes() {
         List<UUID> heroes = Native.uuids(sink -> SoulRaids.heroes(Ctx.current(), Api.world(world.id()), id, sink));
-        return heroes == null ? Set.of() : java.util.Collections.unmodifiableSet(new LinkedHashSet<>(heroes));
+        if (heroes == null) throw new IllegalStateException("Cannot read raid heroes");
+        return java.util.Collections.unmodifiableSet(new LinkedHashSet<>(heroes));
     }
 
     @Override
     public List<Raider> getRaiders() {
         List<UUID> ids = Native.uuids(sink -> SoulRaids.raiders(Ctx.current(), Api.world(world.id()), id, sink));
         List<Raider> out = new ArrayList<>();
-        if (ids != null) {
-            for (UUID raider : ids) {
-                if (Layer.server.getEntity(raider) instanceof Raider r) {
-                    out.add(r);
-                }
-            }
+        if (ids == null) throw new IllegalStateException("Cannot read raiders");
+        for (UUID raider : ids) {
+            if (!(world.getEntity(raider) instanceof Raider r))
+                throw new IllegalStateException("Cannot resolve raider");
+            out.add(r);
         }
         return out;
     }

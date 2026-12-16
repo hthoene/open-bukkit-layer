@@ -2,7 +2,6 @@
 package org.openbukkit.nms;
 
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -15,7 +14,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSources;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -190,19 +188,12 @@ final class ShadowLevel extends ServerLevel {
     }
 
     @Override
-    public Entity getEntity(int id) {
-        return Mirrors.byNetworkId(id);
-    }
-
-    @Override
-    public Entity getEntity(UUID uuid) {
-        return Mirrors.byUuid(uuid);
-    }
-
-    @Override
     public BlockState getBlockState(BlockPos pos) {
+        if (!isInWorldBounds(pos)) {
+            return Blocks.VOID_AIR.defaultBlockState();
+        }
         int id = Nms.host().blockState(dimensionName, pos.getX(), pos.getY(), pos.getZ());
-        return id < 0 ? Blocks.VOID_AIR.defaultBlockState() : Block.stateById(id);
+        return Block.BLOCK_STATE_REGISTRY.byIdOrThrow(id);
     }
 
     @Override
@@ -220,7 +211,7 @@ final class ShadowLevel extends ServerLevel {
         return new net.minecraft.world.level.BlockGetter() {
             @Override
             public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) {
-                return null;
+                return level.getBlockEntity(pos);
             }
 
             @Override
@@ -247,8 +238,14 @@ final class ShadowLevel extends ServerLevel {
 
     @Override
     public boolean setBlock(BlockPos pos, BlockState state, int updateFlags, int updateLimit) {
-        Nms.host().setBlockState(dimensionName, pos.getX(), pos.getY(), pos.getZ(), Block.getId(state));
-        return true;
+        return isInValidBounds(pos)
+                && Nms.host()
+                        .setBlockState(
+                                dimensionName,
+                                pos.getX(),
+                                pos.getY(),
+                                pos.getZ(),
+                                Block.BLOCK_STATE_REGISTRY.getIdOrThrow(state));
     }
 
     /**
@@ -257,20 +254,32 @@ final class ShadowLevel extends ServerLevel {
      */
     @Override
     public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) {
+        if (!isInWorldBounds(pos)) {
+            return null;
+        }
+        return Nms.host().readWorld(dimensionName, () -> readBlockEntity(pos));
+    }
+
+    private net.minecraft.world.level.block.entity.BlockEntity readBlockEntity(BlockPos pos) {
+        BlockState state = getBlockState(pos);
+        if (!state.hasBlockEntity()) {
+            return null;
+        }
         String snbt = Nms.host().blockEntity(dimensionName, pos.getX(), pos.getY(), pos.getZ());
         if (snbt == null) {
-            return null;
+            throw new IllegalStateException("Missing block entity at " + pos);
         }
         try {
             var tag = net.minecraft.nbt.TagParser.parseCompoundFully(snbt);
             var entity = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
-                    pos.immutable(), getBlockState(pos), tag, registryAccess());
-            if (entity != null) {
-                entity.setLevel(this);
+                    pos.immutable(), state, tag, registryAccess());
+            if (entity == null) {
+                throw new IllegalStateException("Cannot load block entity at " + pos);
             }
+            entity.setLevel(this);
             return entity;
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
-            return null;
+            throw new IllegalStateException("Invalid block entity at " + pos, e);
         }
     }
 
@@ -284,7 +293,9 @@ final class ShadowLevel extends ServerLevel {
         if (!tag.contains(PaperBridge.BukkitValues.KEY)) {
             tag.put(PaperBridge.BukkitValues.KEY, new net.minecraft.nbt.CompoundTag());
         }
-        Nms.host().mergeBlockEntity(dimensionName, pos.getX(), pos.getY(), pos.getZ(), tag.toString());
+        if (!Nms.host().mergeBlockEntity(dimensionName, pos.getX(), pos.getY(), pos.getZ(), tag.toString())) {
+            throw new IllegalStateException("Could not save block entity at " + pos);
+        }
     }
 
     private volatile net.minecraft.world.level.border.WorldBorder border;

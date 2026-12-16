@@ -25,7 +25,6 @@ import com.sk89q.worldedit.world.biome.BiomeType;
 import com.sk89q.worldedit.world.block.BaseBlock;
 import com.sk89q.worldedit.world.block.BlockState;
 import com.sk89q.worldedit.world.block.BlockType;
-import com.sk89q.worldedit.world.block.BlockTypes;
 import com.sk89q.worldedit.world.entity.EntityType;
 import com.sk89q.worldedit.world.item.ItemType;
 import com.sk89q.worldedit.world.registry.BlockMaterial;
@@ -206,7 +205,7 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
     /** The WorldEdit state of a server state id. */
     BlockState state(int id) {
         if (id < 0) {
-            return BlockTypes.AIR.getDefaultState();
+            throw new IllegalStateException("Unknown block state " + id);
         }
         BlockState s = BlockStateIdAccess.getBlockStateById(id);
         if (s != null) {
@@ -214,7 +213,7 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
         }
         String name = NativeAccess.stateName(id);
         if (name == null) {
-            return BlockTypes.AIR.getDefaultState();
+            throw new IllegalStateException("Unknown block state " + id);
         }
         ParserContext context = new ParserContext();
         context.setRestricted(false);
@@ -226,7 +225,7 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
                     .parseFromInput(name, context)
                     .toImmutableState();
         } catch (InputParseException e) {
-            return BlockTypes.AIR.getDefaultState();
+            throw new IllegalStateException("Cannot parse block state " + name, e);
         }
     }
 
@@ -236,7 +235,8 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
         if (BlockStateIdAccess.isValidInternalId(id)) {
             return id;
         }
-        return getInternalBlockStateId(state).orElse(0);
+        return getInternalBlockStateId(state)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown block state " + state));
     }
 
     boolean hasBlockEntity(BlockType type) {
@@ -258,7 +258,10 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
         byte[] nbt = NativeAccess.blockEntityNbt(
                 location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
         LinCompoundTag tag = nbt == null ? null : tag(nbt);
-        return tag == null ? state.toBaseBlock() : state.toBaseBlock(LazyReference.computed(tag));
+        if (tag == null) {
+            throw new IllegalStateException("Missing block entity data at " + location);
+        }
+        return state.toBaseBlock(LazyReference.computed(tag));
     }
 
     /** The server's SNBT as a tag (read as binary NBT: WorldEdit's SNBT reader refuses empty compounds and lists). */
@@ -323,11 +326,14 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
         }
         EntityType type = EntityType.REGISTRY.get(entity.getType().getKey().toString());
         if (type == null) {
-            return null;
+            throw new IllegalStateException("Unknown entity type " + entity.getType());
         }
         String snbt = NativeAccess.entityData(entity);
         LinCompoundTag tag = snbt == null ? null : tag(snbt);
-        return tag == null ? new BaseEntity(type) : new BaseEntity(type, LazyReference.computed(tag));
+        if (tag == null) {
+            throw new IllegalStateException("Missing entity data for " + entity.getUniqueId());
+        }
+        return new BaseEntity(type, LazyReference.computed(tag));
     }
 
     @Override
@@ -374,7 +380,10 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
         String key = NativeAccess.biome(
                 location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
         BiomeType b = key == null ? null : BiomeType.REGISTRY.get(key);
-        return b != null ? b : BiomeType.REGISTRY.get("minecraft:plains");
+        if (b == null) {
+            throw new IllegalStateException("Unavailable biome at " + location);
+        }
+        return b;
     }
 
     @Override
@@ -382,7 +391,9 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
         int x = location.getBlockX();
         int y = location.getBlockY();
         int z = location.getBlockZ();
-        NativeAccess.setBiome(location.getWorld(), x, y, z, x, y, z, biome.id());
+        if (!NativeAccess.setBiome(location.getWorld(), x, y, z, x, y, z, biome.id())) {
+            throw new IllegalStateException("Could not set biome at " + location);
+        }
     }
 
     @Override

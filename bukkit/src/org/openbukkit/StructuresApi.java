@@ -32,22 +32,18 @@ final class StructuresApi {
         return !BLOCKS_ONLY && SoulStructures.available();
     }
 
-    /** A template handle of structure NBT (gzip or not); 0 when the server refused it. */
+    /** A template handle of structure NBT (gzip or not). */
     static long load(byte[] nbt) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(Long.BYTES);
-        if (SoulStructures.load(Native.plugin, ClientApi.bytes(s, nbt), out) != SoulCore.status.OK) {
-            return 0;
-        }
+        Ctx.check(SoulStructures.load(Native.plugin, ClientApi.bytes(s, nbt), out), "Structure load");
         return out.get(JAVA_LONG, 0);
     }
 
-    /** The structure NBT of a template handle (gzip compressed); null when it failed. */
+    /** The structure NBT of a template handle (gzip compressed). */
     static byte[] save(long template) {
         var s = Native.scratch();
-        if (SoulStructures.save(Native.plugin, template, Native.sink(s)) != SoulCore.status.OK) {
-            return null;
-        }
+        Ctx.check(SoulStructures.save(Native.plugin, template, Native.sink(s)), "Structure save");
         return Native.sunkBytes();
     }
 
@@ -55,9 +51,9 @@ final class StructuresApi {
     static byte[] find(String key) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(Long.BYTES);
-        if (SoulStructures.find(Native.plugin, s.str(key), out) != SoulCore.status.OK) {
-            return null;
-        }
+        int status = SoulStructures.find(Native.plugin, s.str(key), out);
+        if (status == SoulCore.status.NOT_FOUND) return null;
+        Ctx.check(status, "Structure lookup");
         long template = out.get(JAVA_LONG, 0);
         try {
             return save(template);
@@ -70,14 +66,14 @@ final class StructuresApi {
     static void store(String key, long template) {
         if (template != 0) {
             var s = Native.scratch();
-            SoulStructures.store(Native.plugin, s.str(key), template, 0);
+            Ctx.check(SoulStructures.store(Native.plugin, s.str(key), template, 0), "Structure registration");
         }
     }
 
     /** Drops the server's registration of a key (the file stays). */
     static void forget(String key) {
         var s = Native.scratch();
-        SoulStructures.forget(Native.plugin, s.str(key), 0);
+        Ctx.check(SoulStructures.forget(Native.plugin, s.str(key), 0), "Structure removal");
     }
 
     static void release(long template) {
@@ -86,11 +82,8 @@ final class StructuresApi {
         }
     }
 
-    /**
-     * Places a template at a block position; the status of the call ({@code WRONG_OWNER} when the
-     * calling thread does not own the world).
-     */
-    static int place(
+    /** Places a nonempty template at a block position. */
+    static void place(
             World world,
             long template,
             int x,
@@ -114,12 +107,13 @@ final class StructuresApi {
         spec.set(JAVA_INT, SoulStructures.PlaceSpec.flags, entities ? SoulStructures.place_flag.ENTITIES : 0);
         spec.set(JAVA_INT, SoulStructures.PlaceSpec.palette, palette);
         MemorySegment out = s.alloc(Integer.BYTES);
-        return SoulStructures.place(Ctx.current(), world(s, world), template, spec, out);
+        Ctx.check(SoulStructures.place(Ctx.current(), world(s, world), template, spec, out), "Structure.place");
+        if (out.get(JAVA_INT, 0) == 0) throw new IllegalStateException("Structure was not placed");
     }
 
     /**
      * A template of the box from {@code (x, y, z)} with the size {@code (sx, sy, sz)}, entities
-     * included on request; 0 when the server did not capture it.
+     * included on request.
      */
     static long capture(World world, int x, int y, int z, int sx, int sy, int sz, boolean entities) {
         var s = Native.scratch();
@@ -129,9 +123,7 @@ final class StructuresApi {
                 s.pos(x + sx - 1, y + sy - 1, z + sz - 1), 0, box, SoulCore.BlockBox.max, SoulCore.BlockPos.SIZE);
         MemorySegment out = s.alloc(Long.BYTES);
         int flags = entities ? SoulStructures.capture_flag.ENTITIES : 0;
-        if (SoulStructures.capture(Ctx.current(), world(s, world), box, flags, out) != SoulCore.status.OK) {
-            return 0;
-        }
+        Ctx.check(SoulStructures.capture(Ctx.current(), world(s, world), box, flags, out), "Structure capture");
         return out.get(JAVA_LONG, 0);
     }
 

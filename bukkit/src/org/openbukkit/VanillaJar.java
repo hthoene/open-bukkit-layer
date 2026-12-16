@@ -30,12 +30,21 @@ final class VanillaJar {
 
     /** The entries of the server jar whose names {@code wanted} accepts; empty when the server has no jar. */
     static Map<String, byte[]> read(Predicate<String> wanted) {
+        try {
+            return readChecked(wanted);
+        } catch (IOException | IllegalStateException e) {
+            Native.log(SoulCore.log_level.WARN, "Could not read the Minecraft server jar: " + e);
+            return Map.of();
+        }
+    }
+
+    static Map<String, byte[]> readChecked(Predicate<String> wanted) throws IOException {
         Map<String, byte[]> out = new HashMap<>();
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
-        if (SoulHosting.vanilla_server_jar(Native.plugin, buf) != SoulCore.status.OK) {
-            return out;
-        }
+        int status = SoulHosting.vanilla_server_jar(Native.plugin, buf);
+        if (status == SoulCore.status.NOT_FOUND) return out;
+        if (status != SoulCore.status.OK) throw new IOException("Cannot locate server jar (" + status + ")");
         try (ZipFile jar = new ZipFile(Native.string(buf, true))) {
             ZipEntry inner = null;
             for (Enumeration<? extends ZipEntry> e = jar.entries(); e.hasMoreElements(); ) {
@@ -58,8 +67,6 @@ final class VanillaJar {
                     }
                 }
             }
-        } catch (IOException e) {
-            Native.log(SoulCore.log_level.WARN, "Could not read the Minecraft server jar: " + e);
         }
         return out;
     }

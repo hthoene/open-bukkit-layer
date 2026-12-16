@@ -26,6 +26,8 @@ record VMenuTarget(int kind, long world, UUID owner, Location pos, Location othe
         if (top instanceof VPlayerInventory p) return entity(menu_owner.PLAYER, p.getHolder());
         if (top instanceof VEnderChest e) return entity(menu_owner.ENDER, (VPlayer) e.getHolder());
         if (top instanceof VContainerState.VDoubleChest chest) {
+            if (!((VBlockInventory) chest.getLeftSide()).live() || !((VBlockInventory) chest.getRightSide()).live())
+                return null;
             return block(
                     menu_owner.DOUBLE,
                     chest.getLeftSide().getLocation(),
@@ -91,7 +93,7 @@ record VMenuTarget(int kind, long world, UUID owner, Location pos, Location othe
                 == SoulCore.status.OK;
     }
 
-    private static int identity(long world, Location at) {
+    static int identity(long world, Location at) {
         var s = Native.scratch();
         var out = s.alloc(4);
         Ctx.check(

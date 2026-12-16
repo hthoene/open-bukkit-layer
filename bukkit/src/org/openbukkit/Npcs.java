@@ -117,12 +117,13 @@ public final class Npcs {
                 == SoulCore.status.OK;
     }
 
-    /** A property ({@code SoulEntities.prop}) of an entity; {@code fallback} when it has none. */
-    public static double get(Entity e, int prop, double fallback) {
+    /** A property ({@code SoulEntities.prop}) of a live entity. */
+    public static double get(Entity e, int prop) {
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(e.getUniqueId(), prop, status);
-        return status[0] == SoulCore.status.OK ? value : fallback;
+        Ctx.check(status[0], "NPC property " + prop);
+        return value;
     }
 
     /** Sets a property ({@code SoulEntities.prop}) of an entity; false when the server refuses. */
@@ -165,13 +166,23 @@ public final class Npcs {
     /** Removes an NPC from its world. */
     public static void remove(Entity npc) {
         var s = Native.scratch();
-        SoulEntities.remove(Ctx.current(), s.uuid(npc.getUniqueId()));
+        int status = SoulEntities.remove(Ctx.current(), s.uuid(npc.getUniqueId()));
+        if (status != SoulCore.status.NOT_FOUND) {
+            Ctx.check(status, "NPC removal");
+        }
     }
 
     /** The UUIDs of the players that see an entity. */
     public static java.util.List<UUID> viewers(Entity e) {
+        return viewers(e.getUniqueId());
+    }
+
+    static java.util.List<UUID> viewers(UUID id) {
         var s = Native.scratch();
-        return EntityApi.uuids(sink -> SoulEntities.viewers(Ctx.current(), s.uuid(e.getUniqueId()), sink), new int[1]);
+        int[] status = new int[1];
+        var viewers = EntityApi.uuids(sink -> SoulEntities.viewers(Ctx.current(), s.uuid(id), sink), status);
+        Ctx.check(status[0], "Entity viewers");
+        return viewers;
     }
 
     /**

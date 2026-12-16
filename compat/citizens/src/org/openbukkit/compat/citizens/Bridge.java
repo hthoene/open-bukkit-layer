@@ -232,8 +232,8 @@ public final class Bridge {
     /** Removes an NPC's entity. */
     public static void despawn(Entity entity) {
         if (entity instanceof NpcMob npc) {
-            SPAWNED.remove(npc);
             npc.despawn();
+            SPAWNED.remove(npc);
         } else if (entity != null) {
             entity.remove();
         }
@@ -391,8 +391,19 @@ public final class Bridge {
         meta.setPlayerProfile(p);
     }
 
+    /** Only the local draft has no server properties yet. */
+    public static double property(Entity entity, int prop, double draftValue) {
+        if (entity instanceof NpcMob mob && !mob.spawned) {
+            return draftValue;
+        }
+        return Npcs.get(entity, prop);
+    }
+
     /** The online players that see an entity. */
     public static Collection<Player> viewers(Entity entity) {
+        if (entity instanceof NpcMob mob && !mob.spawned) {
+            return List.of();
+        }
         List<Player> out = new ArrayList<>();
         for (UUID id : Npcs.viewers(entity)) {
             Player p = Bukkit.getPlayer(id);

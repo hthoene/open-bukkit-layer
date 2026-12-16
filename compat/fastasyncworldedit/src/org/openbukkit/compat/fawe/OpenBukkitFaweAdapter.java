@@ -25,7 +25,6 @@ import com.sk89q.worldedit.world.biome.BiomeType;
 import com.sk89q.worldedit.world.block.BaseBlock;
 import com.sk89q.worldedit.world.block.BlockState;
 import com.sk89q.worldedit.world.block.BlockType;
-import com.sk89q.worldedit.world.block.BlockTypes;
 import com.sk89q.worldedit.world.block.BlockTypesCache;
 import com.sk89q.worldedit.world.entity.EntityType;
 import com.sk89q.worldedit.world.item.ItemType;
@@ -241,7 +240,7 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
                 }
             }
             int[] toOrdinal = new int[max + 1];
-            Arrays.fill(toOrdinal, BlockTypesCache.ReservedIDs.AIR);
+            Arrays.fill(toOrdinal, -1);
             found.forEach((id, ordinal) -> toOrdinal[id] = ordinal);
             ordinalToId = toId;
             idToOrdinal = toOrdinal;
@@ -273,8 +272,8 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
     /** The FAWE state of a server state id. */
     BlockState state(int id) {
         int[] table = idToOrdinal();
-        if (id < 0 || id >= table.length) {
-            return BlockTypes.AIR.getDefaultState();
+        if (id < 0 || id >= table.length || table[id] < 0) {
+            throw new IllegalStateException("Unknown block state " + id);
         }
         return BlockTypesCache.states[table[id]];
     }
@@ -282,7 +281,10 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
     /** The server state id of a FAWE state. */
     int id(BlockState state) {
         int id = ordinalToId()[state.getOrdinal()];
-        return id >= 0 ? id : getInternalBlockStateId(state).orElse(0);
+        return id >= 0
+                ? id
+                : getInternalBlockStateId(state)
+                        .orElseThrow(() -> new IllegalArgumentException("Unknown block state " + state));
     }
 
     boolean hasBlockEntity(BlockType type) {
@@ -297,14 +299,22 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
 
     @Override
     public BaseBlock getFullBlock(Location location) {
-        BlockState state = getBlock(location);
+        return onOwner(() -> fullBlock(location));
+    }
+
+    private BaseBlock fullBlock(Location location) {
+        BlockState state = state(NativeAccess.state(
+                location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ()));
         if (!hasBlockEntity(state.getBlockType())) {
             return state.toBaseBlock();
         }
-        String snbt = onOwner(() -> NativeAccess.blockEntity(
-                location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ()));
+        String snbt = NativeAccess.blockEntity(
+                location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
         LinCompoundTag tag = snbt == null ? null : tag(snbt);
-        return tag == null ? state.toBaseBlock() : state.toBaseBlock(LazyReference.computed(tag));
+        if (tag == null) {
+            throw new IllegalStateException("Missing block entity data at " + location);
+        }
+        return state.toBaseBlock(LazyReference.computed(tag));
     }
 
     static LinCompoundTag tag(String snbt) {
@@ -349,9 +359,10 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
         if (table == null) {
             java.lang.foreign.MemorySegment registry = Native.scratch().str("minecraft:worldgen/biome");
             List<String> entries = Native.strings(sink -> SoulData.registry_entries(Native.plugin, registry, sink));
-            List<String> keys = entries == null
-                    ? List.of()
-                    : entries.stream().filter(l -> !l.isEmpty()).toList();
+            if (entries == null) {
+                throw new IllegalStateException("Cannot read biome registry");
+            }
+            List<String> keys = entries.stream().filter(l -> !l.isEmpty()).toList();
             Map<String, Integer> ids = new HashMap<>();
             table = new BiomeType[keys.size()];
             for (int i = 0; i < table.length; i++) {
@@ -364,10 +375,13 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
         return table;
     }
 
-    /** The FAWE biome of a server biome id; null for an unknown one. */
+    /** The FAWE biome of a server biome id. */
     BiomeType faweBiome(int id) {
         BiomeType[] table = biomes();
-        return id >= 0 && id < table.length ? table[id] : null;
+        if (id < 0 || id >= table.length || table[id] == null) {
+            throw new IllegalStateException("Unknown biome id " + id);
+        }
+        return table[id];
     }
 
     /** The server biome ids of FAWE's 64 biome cells, {@link BatchChunks#NO_BLOCK} for unset ones. */
@@ -376,8 +390,7 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
         int[] out = new int[64];
         for (int i = 0; i < 64; i++) {
             BiomeType b = i < cells.length ? cells[i] : null;
-            Integer id = b == null ? null : biomeIds.get(b.id());
-            out[i] = id == null ? BatchChunks.NO_BLOCK : id;
+            out[i] = b == null ? BatchChunks.NO_BLOCK : getInternalBiomeId(b);
         }
         return out;
     }
@@ -386,7 +399,10 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
     public int getInternalBiomeId(BiomeType biome) {
         biomes();
         Integer id = biomeIds.get(biome.id());
-        return id == null ? 0 : id;
+        if (id == null) {
+            throw new IllegalArgumentException("Unknown biome " + biome.id());
+        }
+        return id;
     }
 
     @Override
@@ -394,7 +410,10 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
         String key = onOwner(() -> NativeAccess.biome(
                 location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ()));
         BiomeType b = key == null ? null : BiomeType.REGISTRY.get(key);
-        return b != null ? b : BiomeType.REGISTRY.get("minecraft:plains");
+        if (b == null) {
+            throw new IllegalStateException("Unavailable biome at " + location);
+        }
+        return b;
     }
 
     @Override
@@ -402,7 +421,9 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
         int x = location.getBlockX();
         int y = location.getBlockY();
         int z = location.getBlockZ();
-        onOwner(() -> NativeAccess.setBiome(location.getWorld(), x, y, z, x, y, z, biome.id()));
+        if (!onOwner(() -> NativeAccess.setBiome(location.getWorld(), x, y, z, x, y, z, biome.id()))) {
+            throw new IllegalStateException("Could not set biome at " + location);
+        }
     }
 
     @Override
@@ -424,9 +445,23 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
                 return task.call();
             }
             var plugin = Bukkit.getPluginManager().getPlugin("FastAsyncWorldEdit");
-            return Bukkit.getScheduler().callSyncMethod(plugin, task).get();
+            var future = Bukkit.getScheduler().callSyncMethod(plugin, task);
+            boolean interrupted = false;
+            try {
+                for (; ; ) {
+                    try {
+                        return future.get();
+                    } catch (InterruptedException e) {
+                        interrupted = true;
+                    }
+                }
+            } finally {
+                if (interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
         } catch (Exception e) {
-            throw new IllegalStateException("Entity access failed", e);
+            throw new IllegalStateException("World access failed", e);
         }
     }
 
@@ -440,7 +475,11 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
                 (chunkZ << 4) + 16);
         List<Entity> out = new ArrayList<>();
         for (Entity e : world.getNearbyEntities(box)) {
-            if (!(e instanceof Player)) {
+            if (e instanceof Player) {
+                continue;
+            }
+            Location at = e.getLocation();
+            if ((at.getBlockX() >> 4) == chunkX && (at.getBlockZ() >> 4) == chunkZ) {
                 out.add(e);
             }
         }
@@ -457,52 +496,153 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
         return onOwner(() -> {
             Map<UUID, FaweCompoundTag> out = new LinkedHashMap<>();
             for (Entity e : entitiesIn(world, chunkX, chunkZ)) {
-                String snbt = NativeAccess.entityData(e);
-                LinCompoundTag tag = snbt == null ? null : tag(snbt);
-                if (tag != null) {
-                    out.put(
-                            e.getUniqueId(),
-                            FaweCompoundTag.of(tag.toBuilder()
-                                    .put(
-                                            "id",
-                                            LinStringTag.of(e.getType().getKey().toString()))
-                                    .build()));
-                }
+                out.put(e.getUniqueId(), entityTag(e));
             }
             return out;
         });
     }
 
-    /** Spawns FAWE's entities (NBT with {@code id} and {@code Pos}) and removes others by UUID. */
-    void applyEntities(World world, Collection<FaweCompoundTag> add, Set<UUID> remove) {
+    private static FaweCompoundTag entityTag(Entity e) {
+        String snbt = NativeAccess.entityData(e);
+        LinCompoundTag tag = snbt == null ? null : tag(snbt);
+        if (tag == null) {
+            throw new IllegalStateException("Missing entity data for " + e.getUniqueId());
+        }
+        return FaweCompoundTag.of(tag.toBuilder()
+                .put("id", LinStringTag.of(e.getType().getKey().toString()))
+                .build());
+    }
+
+    private record Spawn(UUID id, String type, double x, double y, double z, String snbt) {
+        static Spawn parse(FaweCompoundTag data) {
+            LinCompoundTag tag = data.linTag();
+            LinStringTag type = tag.findTag("id", LinTagType.stringTag());
+            LinListTag<LinDoubleTag> pos = tag.findListTag("Pos", LinTagType.doubleTag());
+            if (type == null || pos == null || pos.value().size() != 3) {
+                throw new IllegalArgumentException("Missing entity type or position");
+            }
+            double x = pos.get(0).valueAsDouble();
+            double y = pos.get(1).valueAsDouble();
+            double z = pos.get(2).valueAsDouble();
+            if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
+                throw new IllegalArgumentException("Invalid entity position");
+            }
+            LinCompoundTag.Builder b = tag.toBuilder();
+            var passengers = tag.findListTag("Passengers", LinTagType.compoundTag());
+            if (passengers != null && !passengers.value().isEmpty()) {
+                throw new UnsupportedOperationException("Nested passenger spawns cannot be confirmed individually");
+            }
+            UUID id = com.fastasyncworldedit.core.util.NbtUtils.uuid(data);
+            if (id == null) {
+                throw new IllegalArgumentException("Missing entity UUID for edit history");
+            }
+            long high = id.getMostSignificantBits();
+            long low = id.getLeastSignificantBits();
+            b.put(
+                    "UUID",
+                    org.enginehub.linbus.tree.LinIntArrayTag.of(
+                            (int) (high >> 32), (int) high, (int) (low >> 32), (int) low));
+            for (String k : List.of("Pos", "id", "UUIDMost", "UUIDLeast")) {
+                b.remove(k);
+            }
+            return new Spawn(id, type.value(), x, y, z, LinStringIO.writeToString(b.build()));
+        }
+    }
+
+    private record Target(Entity entity, int networkId) {
+        Target(Entity entity) {
+            this(entity, entity.getEntityId());
+        }
+
+        void remove(World world) {
+            UUID id = entity.getUniqueId();
+            Entity current = world.getEntity(id);
+            if (current == null || current instanceof Player || current.getEntityId() != networkId) {
+                throw new IllegalStateException("Removal target changed " + id);
+            }
+            entity.remove();
+            if (world.getEntity(id) != null) {
+                throw new IllegalStateException("Failed to remove " + id);
+            }
+        }
+    }
+
+    /** Validate the whole edit before writing. Keep the originals until every spawn succeeds. */
+    void applyEntities(
+            World world,
+            Collection<FaweCompoundTag> add,
+            Set<UUID> remove,
+            java.util.function.Consumer<Map<UUID, FaweCompoundTag>> blocks) {
+        List<Spawn> spawns = add.stream().map(Spawn::parse).toList();
         onOwner(() -> {
-            for (UUID id : remove) {
-                Entity e = Bukkit.getEntity(id);
-                if (e != null && !(e instanceof Player) && e.getWorld().equals(world)) {
-                    e.remove();
+            Set<UUID> ids = new LinkedHashSet<>();
+            for (Spawn s : spawns) {
+                if (!ids.add(s.id()) || world.getEntity(s.id()) != null) {
+                    throw new IllegalStateException("Duplicate spawn UUID " + s.id());
                 }
             }
-            for (FaweCompoundTag t : add) {
-                LinCompoundTag tag = t.linTag();
-                LinStringTag type = tag.findTag("id", LinTagType.stringTag());
-                LinListTag<LinDoubleTag> pos = tag.findListTag("Pos", LinTagType.doubleTag());
-                if (type == null || pos == null || pos.value().size() != 3) {
-                    continue;
+            Map<UUID, FaweCompoundTag> originals = new LinkedHashMap<>();
+            List<Target> targets = new ArrayList<>();
+            for (UUID id : remove) {
+                Entity e = world.getEntity(id);
+                if (e == null || e instanceof Player) {
+                    throw new IllegalStateException("Invalid removal target " + id);
                 }
-                LinCompoundTag.Builder b = tag.toBuilder();
-                for (String k : List.of("UUID", "Pos", "id")) {
-                    b.remove(k);
+                originals.put(id, entityTag(e));
+                targets.add(new Target(e));
+            }
+            blocks.accept(originals);
+            List<Entity> created = new ArrayList<>();
+            List<UUID> removed = new ArrayList<>();
+            try {
+                for (Spawn s : spawns) {
+                    Entity e = NativeAccess.spawn(world, s.type(), s.x(), s.y(), s.z(), s.snbt());
+                    if (e == null) {
+                        throw new IllegalStateException("Failed to spawn " + s.type());
+                    }
+                    created.add(e);
+                    if (!s.id().equals(e.getUniqueId())) {
+                        throw new IllegalStateException("Unexpected spawn UUID " + e.getUniqueId());
+                    }
                 }
-                NativeAccess.spawn(
-                        world,
-                        type.value(),
-                        pos.get(0).valueAsDouble(),
-                        pos.get(1).valueAsDouble(),
-                        pos.get(2).valueAsDouble(),
-                        LinStringIO.writeToString(b.build()));
+                for (Target target : targets) {
+                    target.remove(world);
+                    removed.add(target.entity().getUniqueId());
+                }
+            } catch (RuntimeException failure) {
+                // Once originals are gone, deleting their possible replacements would lose data.
+                if (!removed.isEmpty() || !originalsPresent(world, targets, failure)) {
+                    throw new IllegalStateException(
+                            "Partial entity edit, removed " + removed + ", created "
+                                    + created.stream().map(Entity::getUniqueId).toList(),
+                            failure);
+                }
+                for (Entity e : created) {
+                    try {
+                        new Target(e).remove(world);
+                    } catch (RuntimeException rollback) {
+                        failure.addSuppressed(rollback);
+                    }
+                }
+                throw failure;
             }
             return null;
         });
+    }
+
+    private static boolean originalsPresent(World world, List<Target> targets, RuntimeException failure) {
+        try {
+            for (Target target : targets) {
+                Entity e = world.getEntity(target.entity().getUniqueId());
+                if (e == null || e.getEntityId() != target.networkId()) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (RuntimeException unavailable) {
+            failure.addSuppressed(unavailable);
+            return false;
+        }
     }
 
     @Override
@@ -512,11 +652,14 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
         }
         EntityType type = EntityType.REGISTRY.get(entity.getType().getKey().toString());
         if (type == null) {
-            return null;
+            throw new IllegalStateException("Unknown entity type " + entity.getType());
         }
         String snbt = onOwner(() -> NativeAccess.entityData(entity));
         LinCompoundTag tag = snbt == null ? null : tag(snbt);
-        return tag == null ? new BaseEntity(type) : new BaseEntity(type, LazyReference.computed(tag));
+        if (tag == null) {
+            throw new IllegalStateException("Missing entity data for " + entity.getUniqueId());
+        }
+        return new BaseEntity(type, LazyReference.computed(tag));
     }
 
     @Override

@@ -382,6 +382,7 @@ public final class SelfTest {
         check(
                 Layer.server.getPluginManager() instanceof org.bukkit.plugin.SimplePluginManager,
                 "plugin manager is a SimplePluginManager");
+        Api.publishWorlds(new long[] {0L});
         World world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld", "world");
         check(world.getName().equals("world") && world.getEnvironment() == World.Environment.NORMAL, "world name");
         Block block = world.getBlockAt(1, 2, 3);
@@ -395,14 +396,12 @@ public final class SelfTest {
                         && player.getUnsaturatedRegenRate() == 80
                         && player.getStarvationRate() == 80,
                 "Vanilla food regeneration rates");
-        // Paper's saveData and loadData write and read the data file of the online player (the
-        // scenario test's "Player.loadData" compares them with Paper); a player object that is
-        // not online has no live state to save or load into and stays as it is.
-        player.saveData();
-        player.loadData();
         check(
-                !player.isOnline() && player.getName().equals("Alex"),
-                "saveData and loadData of a player that is not online change nothing");
+                refuses(player::saveData, IllegalStateException.class)
+                        && refuses(player::loadData, IllegalStateException.class)
+                        && !player.isOnline()
+                        && player.getName().equals("Alex"),
+                "saveData and loadData reject an inactive session and leave the player unchanged");
         withoutMojangClasses();
         SelfTestKinds.nmsDetection();
         SelfTestKinds.apiGaps(world);

@@ -225,9 +225,7 @@ interface VWorldPaper extends World {
         }
         for (int y = getMaxHeight() - 1; y >= getMinHeight(); y--) {
             int state = NativeAccess.state(this, x, y, z);
-            if (state < 0) {
-                break;
-            }
+            if (state < 0) throw new IllegalArgumentException("Column outside world bounds");
             if (inHeightMap(heightMap, state)) {
                 return y;
             }

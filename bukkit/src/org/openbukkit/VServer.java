@@ -83,15 +83,16 @@ public abstract class VServer extends VServerWorlds {
                 String channel,
                 org.bukkit.plugin.messaging.PluginMessageListener listener) {
             var registration = super.registerIncomingPluginChannel(plugin, channel, listener);
-            String id = validateAndCorrectChannel(channel);
-            int status = org.openbukkit.abi.SoulNetwork.register_channel(
-                    org.openbukkit.jvm.Native.plugin,
-                    org.openbukkit.jvm.Native.scratch().str(id));
-            if (status != org.openbukkit.abi.SoulCore.status.OK) {
-                org.openbukkit.jvm.Native.log(
-                        org.openbukkit.abi.SoulCore.log_level.WARN,
-                        "Plugin messages on " + id + " of " + plugin.getName()
-                                + " will not arrive: the server did not accept the channel (status " + status + ")");
+            try {
+                String id = validateAndCorrectChannel(channel);
+                Ctx.check(
+                        org.openbukkit.abi.SoulNetwork.register_channel(
+                                org.openbukkit.jvm.Native.plugin,
+                                org.openbukkit.jvm.Native.scratch().str(id)),
+                        "Register incoming plugin channel " + id);
+            } catch (RuntimeException | Error failure) {
+                super.unregisterIncomingPluginChannel(plugin, channel, listener);
+                throw failure;
             }
             return registration;
         }
@@ -840,12 +841,18 @@ public abstract class VServer extends VServerWorlds {
         if (player != null) {
             return player;
         }
+        if (Ctx.asyncTask()) return scheduler.onWorldAndWait(VScheduler.GLOBAL, () -> getEntity(id));
+        RuntimeException failure = null;
         for (VWorld w : worlds) {
-            org.bukkit.entity.Entity e = w == null ? null : w.getEntity(id);
-            if (e != null) {
-                return e;
+            if (w == null) continue;
+            try {
+                org.bukkit.entity.Entity e = w.getEntity(id);
+                if (e != null) return e;
+            } catch (IllegalStateException | UnsupportedOperationException e) {
+                failure = e;
             }
         }
+        if (failure != null) throw failure;
         return null;
     }
 

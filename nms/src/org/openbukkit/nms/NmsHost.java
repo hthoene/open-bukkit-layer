@@ -154,8 +154,8 @@ public interface NmsHost {
     /** A block state id at a position; {@code -1} when the chunk is not loaded. */
     int blockState(String dimension, int x, int y, int z);
 
-    /** Sets a block state id at a position (queued for the world's owner). */
-    void setBlockState(String dimension, int x, int y, int z, int state);
+    /** Whether the server changed the block now. */
+    boolean setBlockState(String dimension, int x, int y, int z, int state);
 
     /** The world's game time and day time. */
     long[] time(String dimension);
@@ -178,10 +178,7 @@ public interface NmsHost {
     /** The text of a block state id ({@code minecraft:oak_log[axis=y]}); null for an unknown id. */
     String blockStateName(int id);
 
-    /**
-     * The players Soulshale shows an entity of a world to (its tracker's viewers); empty from
-     * another thread than the world's.
-     */
+    /** The players Soulshale shows an entity of a world to (its tracker's viewers). */
     java.util.List<java.util.UUID> viewers(String dimension, java.util.UUID entity);
 
     /** The sea level of a world by dimension ({@code ServerLevel.getSeaLevel}, which mobs read when created). */
@@ -385,8 +382,8 @@ public interface NmsHost {
         return false;
     }
 
-    /** Removes an entity from its world. */
-    default void removeEntity(UUID entity) {}
+    /** Removes an entity from its world and forgets its mirror only on success. */
+    void removeEntity(UUID entity);
 
     /**
      * A plugin's Mojang entity became the mirror of the entity Soulshale spawned for it (it has the
@@ -471,14 +468,19 @@ public interface NmsHost {
         return null;
     }
 
-    /**
-     * The mirrors of a world's entities ({@code ServerLevel.getEntities()}): all, or those whose
-     * boxes touch {@code box} ({@code minX, minY, minZ, maxX, maxY, maxZ}) when it is not null;
-     * null when this thread may not read them now.
-     */
-    default List<Object> entities(String dimension, double[] box) {
-        return null;
+    /** Reads one view on the owner so its parts come from the same world state. */
+    default <T> T readWorld(String dimension, java.util.function.Supplier<T> read) {
+        return read.get();
     }
+
+    /** The mirror of a present entity in this dimension, or null if absent. */
+    Object entity(String dimension, UUID uuid);
+
+    /** As above, by network id. */
+    Object entity(String dimension, int id);
+
+    /** All mirrors in the world, restricted to entities touching the box when given. */
+    List<Object> entities(String dimension, double[] box);
 
     /**
      * The blocks of a loaded chunk as they are now, read at once: per section from the lowest its
@@ -505,7 +507,7 @@ public interface NmsHost {
 
     /**
      * Whether a chunk is loaded, with the positions {@code {x, y, z, ...}} of its block entities
-     * ({@code ServerLevel.getChunkIfLoaded}); null when it is not loaded or cannot be read now.
+     * ({@code ServerLevel.getChunkIfLoaded}); null when it is not loaded.
      */
     default int[] blockEntities(String dimension, int chunkX, int chunkZ) {
         return null;

@@ -165,7 +165,7 @@ public abstract class NpcHuman extends NpcMob implements SkinnableEntity, Invent
 
     @Override
     public boolean isSneaking() {
-        return Npcs.get(this, SoulEntities.prop.POSE, 0) == 5;
+        return Bridge.property(this, SoulEntities.prop.POSE, 0) == 5;
     }
 
     public void setSneaking(boolean sneak) {
@@ -191,7 +191,7 @@ public abstract class NpcHuman extends NpcMob implements SkinnableEntity, Invent
     public void setAllowFlight(boolean flight) {}
 
     public boolean isSleeping() {
-        return Npcs.get(this, SoulEntities.prop.POSE, 0) == 2;
+        return Bridge.property(this, SoulEntities.prop.POSE, 0) == 2;
     }
 
     public boolean isBlocking() {

@@ -299,14 +299,14 @@ public final class NMSImpl implements NMSBridge {
 
     @Override
     public float getHeadYaw(Entity entity) {
-        return (float) Npcs.get(
+        return (float) Bridge.property(
                 entity, SoulEntities.prop.HEAD_YAW, entity.getLocation().getYaw());
     }
 
     @Override
     public float getYaw(Entity entity) {
-        return (float)
-                Npcs.get(entity, SoulEntities.prop.YAW, entity.getLocation().getYaw());
+        return (float) Bridge.property(
+                entity, SoulEntities.prop.YAW, entity.getLocation().getYaw());
     }
 
     @Override
@@ -364,7 +364,7 @@ public final class NMSImpl implements NMSBridge {
 
     @Override
     public boolean isSneaking(Entity entity) {
-        return Npcs.get(entity, SoulEntities.prop.POSE, 0) == 5;
+        return Bridge.property(entity, SoulEntities.prop.POSE, 0) == 5;
     }
 
     @Override

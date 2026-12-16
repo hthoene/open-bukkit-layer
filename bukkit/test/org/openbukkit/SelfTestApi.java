@@ -859,6 +859,12 @@ final class SelfTestApi {
                 "structure files keep the persistent data");
         java.util.Map<String, Object> file = Snbt.compound("{size:[2,1,3],palette:[],blocks:[],"
                 + "entities:[{pos:[0.5d,0.0d,1.5d],blockPos:[0,0,1],nbt:{id:\"minecraft:pig\"}}],DataVersion:1}");
+        try {
+            VStructures.load(Snbt.compound("{size:[1,1,1],palette:[],blocks:[{pos:[0,0,0],state:0}]}"));
+            check(false, "invalid palette index");
+        } catch (IllegalArgumentException expected) {
+            check(true, "an incomplete structure cannot become an empty template");
+        }
         var loaded = VStructures.load(file);
         check(
                 loaded.getSize().equals(new org.bukkit.util.BlockVector(2, 1, 3))
@@ -1091,6 +1097,14 @@ final class SelfTestApi {
         VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld", "world");
         java.util.function.Function<String, java.util.Map<String, Object>> nbt = s -> Snbt.compound(s);
         clearBlockFields(world);
+        var player = (VPlayerGaps) java.lang.reflect.Proxy.newProxyInstance(
+                VPlayerGaps.class.getClassLoader(),
+                new Class<?>[] {VPlayerGaps.class},
+                (proxy, method, args) -> method.getName().equals("getWorld")
+                        ? world
+                        : java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args));
+        check(!player.breakBlock(VBlock.withState(world, 0, 64, 0, 1)), "a deferred dig is not a successful break");
+        check(NativeAccess.state(world, 30000000, 64, 0) < 0, "outside world bounds");
         var sign = VTileKinds.of(
                 world,
                 0,
@@ -1274,7 +1288,7 @@ final class SelfTestApi {
                 copy instanceof org.bukkit.block.Vault v
                         && v.getDeactivationRange() == 6
                         && !copy.isPlaced()
-                        && !copy.update(true),
+                        && copy.update(true),
                 "a copied state is unplaced");
         var spawner = (org.bukkit.block.TrialSpawner)
                 VTileKinds.of(

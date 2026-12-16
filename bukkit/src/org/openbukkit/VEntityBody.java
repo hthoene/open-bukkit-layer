@@ -121,9 +121,6 @@ final class VEntityBody {
                 EntityType.PARROT);
     }
 
-    /** The hurt direction plugins gave players on a server without {@link #HURT_DIRECTION}. */
-    private static final Map<Entity, Float> HURT_DIRECTIONS = new java.util.WeakHashMap<>();
-
     /** {@code soulshale.entities} 1.14: a player's {@code hurtDir} (where its camera last tilted from a hit). */
     static final int HURT_DIRECTION = 285;
 
@@ -328,16 +325,11 @@ final class VEntityBody {
          */
         @Override
         default float getHurtDirection() {
-            if (this instanceof Player) {
-                Native.scratch();
-                int[] status = new int[1];
-                double value = Api.prop(getUniqueId(), HURT_DIRECTION, status);
-                if (status[0] == org.openbukkit.abi.SoulCore.status.OK) {
-                    return (float) value;
+            if (this instanceof VPlayer player) {
+                if (SoulEntities.hostMinor() < 14) {
+                    throw new UnsupportedOperationException("Player.getHurtDirection requires entities 1.14");
                 }
-                synchronized (HURT_DIRECTIONS) {
-                    return HURT_DIRECTIONS.getOrDefault(this, 0f);
-                }
+                return (float) player.get(HURT_DIRECTION);
             }
             return 0;
         }
@@ -449,13 +441,10 @@ final class VEntityBody {
 
         @Override
         default void setHurtDirection(float hurtDirection) {
-            Native.scratch();
-            if (Api.setProp(getUniqueId(), HURT_DIRECTION, hurtDirection) == org.openbukkit.abi.SoulCore.status.OK) {
-                return;
+            if (SoulEntities.hostMinor() < 14) {
+                throw new UnsupportedOperationException("Player.setHurtDirection requires entities 1.14");
             }
-            synchronized (HURT_DIRECTIONS) {
-                HURT_DIRECTIONS.put(this, hurtDirection);
-            }
+            ((VPlayer) this).set(HURT_DIRECTION, hurtDirection);
         }
 
         @Override

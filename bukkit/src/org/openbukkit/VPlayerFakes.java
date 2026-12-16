@@ -190,48 +190,32 @@ public interface VPlayerFakes extends Player {
 
     // ----- Saved data
 
-    /**
-     * Paper's {@code loadData}: the player's data file read again over the online player
-     * ({@code players.load_data}: its items, health, food, experience, effects, position and
-     * the rest of what the file holds of the entity); nothing for a player without one. From
-     * an async task it waits for the player's world.
-     */
     @Override
     default void loadData() {
-        if (!isOnline()) {
-            return;
-        }
-        if (Ctx.asyncTask()) {
-            Layer.server.scheduler.onWorldAndWait(((VPlayer) this).worldId(), () -> {
-                loadData();
-                return null;
-            });
-            return;
-        }
-        UUID uuid = getUniqueId();
-        onWorld(() -> SoulPlayers.load_data(Ctx.current(), Native.scratch().uuid(uuid)), "Player.loadData");
+        playerData(false);
     }
 
-    /**
-     * Paper's {@code saveData}: the player's data file written from its live state now
-     * ({@code players.save_live}, without statistics and advancements); a {@link #loadData}
-     * after it reads that state. Nothing for a player that is not online. From an async task it
-     * waits for the player's world.
-     */
     @Override
     default void saveData() {
-        if (!isOnline()) {
-            return;
-        }
+        playerData(true);
+    }
+
+    private void playerData(boolean save) {
+        VPlayer player = (VPlayer) this;
+        player.requireSession();
+        String what = save ? "Player.saveData" : "Player.loadData";
         if (Ctx.asyncTask()) {
-            Layer.server.scheduler.onWorldAndWait(((VPlayer) this).worldId(), () -> {
-                saveData();
+            Layer.server.scheduler.onWorldAndWait(player.worldId(), () -> {
+                playerData(save);
                 return null;
             });
             return;
         }
-        UUID uuid = getUniqueId();
-        onWorld(() -> SoulPlayers.save_live(Ctx.current(), Native.scratch().uuid(uuid)), "Player.saveData");
+        if (!Ctx.mine()) {
+            throw new IllegalStateException(what + ": no owner context");
+        }
+        var uuid = Native.scratch().uuid(getUniqueId());
+        Ctx.check(save ? SoulPlayers.save_live(Ctx.current(), uuid) : SoulPlayers.load_data(Ctx.current(), uuid), what);
     }
 
     // ----- Calls on the player's world
@@ -241,16 +225,7 @@ public interface VPlayerFakes extends Player {
      * task on the world (the call builds its arguments again there).
      */
     private void onWorld(IntSupplier call, String what) {
-        int status = call.getAsInt();
-        if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
-            Layer.server.scheduler.onWorld(((VPlayer) this).worldId(), () -> {
-                if (isOnline()) {
-                    Ctx.check(call.getAsInt(), what);
-                }
-            });
-        } else {
-            Ctx.check(status, what);
-        }
+        ((VPlayer) this).request(call, what);
     }
 
     // ----- Item cooldowns
@@ -264,27 +239,32 @@ public interface VPlayerFakes extends Player {
     }
 
     private int cooldown(String group) {
-        var s = Native.scratch();
-        MemorySegment out = s.alloc(4);
-        Ctx.check(SoulPlayers.cooldown(Ctx.current(), s.uuid(getUniqueId()), s.str(group), out), "Player.getCooldown");
-        return out.get(JAVA_INT, 0);
+        return ((VPlayer) this).live(() -> {
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(4);
+            Ctx.check(
+                    SoulPlayers.cooldown(Ctx.current(), s.uuid(getUniqueId()), s.str(group), out),
+                    "Player.getCooldown");
+            return out.get(JAVA_INT, 0);
+        });
     }
 
     private void cooldown(org.bukkit.Material material, String group, int ticks) {
         if (ticks < 0) {
             throw new IllegalArgumentException("Cannot have negative cooldown");
         }
-        int set = ApiEvents.cooldown(this, material, group, ticks);
-        if (set < 0) {
-            return;
-        }
-        UUID uuid = getUniqueId();
-        onWorld(
-                () -> {
-                    var s = Native.scratch();
-                    return SoulPlayers.set_cooldown(Ctx.current(), s.uuid(uuid), s.str(group), set);
-                },
-                "Player.setCooldown");
+        VPlayer player = (VPlayer) this;
+        player.change(() -> {
+            int set = ApiEvents.cooldown(this, material, group, ticks);
+            if (set < 0) {
+                return;
+            }
+            player.requireSession();
+            var s = Native.scratch();
+            Ctx.check(
+                    SoulPlayers.set_cooldown(Ctx.current(), s.uuid(getUniqueId()), s.str(group), set),
+                    "Player.setCooldown");
+        });
     }
 
     private static String group(Material material) {
@@ -381,6 +361,9 @@ public interface VPlayerFakes extends Player {
         Objects.requireNonNull(side, "side");
         if (!ApiEvents.signOpened(this, sign, side)) {
             return;
+        }
+        if (sign.getWorld() != getWorld()) {
+            throw new IllegalStateException("Player changed worlds while opening the sign");
         }
         openSign(sign.getX(), sign.getY(), sign.getZ(), side);
     }

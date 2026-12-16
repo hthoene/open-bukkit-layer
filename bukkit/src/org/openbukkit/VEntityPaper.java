@@ -85,6 +85,9 @@ final class VEntityPaper {
         if (!On.ON) {
             return vanilla;
         }
+        if (e instanceof VPlayer p) {
+            return p.get(prop);
+        }
         return VEntityProps.get(e, prop, vanilla);
     }
 

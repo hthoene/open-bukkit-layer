@@ -19,8 +19,7 @@ import org.openbukkit.jvm.Native;
 
 /**
  * The block states of {@code soulshale.blocks} 1.7 (#739): Paper's furnace cook speed, campfire
- * slots that do not cook, brewing time and sculk sensor range (live on a placed state, in the
- * snapshot's data under Paper's keys on a detached one), ender chests that are blocked, the
+ * slots that do not cook, brewing time and sculk sensor range (stored under Paper's keys in snapshots), ender chests that are blocked, the
  * creaking heart's creaking, shelves' inventories and the block actions: jukeboxes, decorated pot
  * wobbles, sculk blooms and shrieks, creaking spawns and resin. A server without blocks 1.7
  * answers the server-backed ones with an {@link UnsupportedOperationException}.
@@ -62,27 +61,24 @@ final class VBlockRound3 {
         }
     }
 
-    /** A property of a placed state, else its snapshot's value under {@code key}. */
+    /** A property of a live state, else its snapshot's value under {@code key}. */
     static double number(VTileState s, int prop, String key, double fallback, String what) {
-        if (!s.isPlaced()) {
+        if (s.isSnapshot()) {
             return s.get(key) instanceof Number n ? n.doubleValue() : fallback;
         }
         need(what);
-        return NativeProps.blockNumber(s.getWorld(), s.getX(), s.getY(), s.getZ(), prop, fallback, what);
+        return NativeProps.blockNumber(s, prop, what);
     }
 
-    /** Sets a property of a placed state, else its snapshot's value under {@code key}. */
+    /** Sets a property of a live state, else its snapshot's value under {@code key}. */
     static void set(VTileState s, int prop, String key, Object snapshotValue, double value, String what) {
-        if (!s.isPlaced()) {
+        if (s.isSnapshot()) {
             s.put(key, snapshotValue);
             return;
         }
         need(what);
         NativeProps.setBlock(
-                s.getWorld(),
-                s.getX(),
-                s.getY(),
-                s.getZ(),
+                s,
                 prop,
                 () -> value == Math.rint(value) && prop != FURNACE_COOK_SPEED
                         ? NativeProps.integer((long) value)
@@ -207,12 +203,19 @@ final class VBlockRound3 {
 
     public interface KCampfireSlots extends org.bukkit.block.Campfire {
         private int stopped() {
+            if (isSnapshot() && ((VTileState) this).get("Paper.StopCooking") instanceof byte[] flags) {
+                int mask = 0;
+                for (int i = 0; i < Math.min(4, flags.length); i++) if (flags[i] != 0) mask |= bit(i);
+                return mask;
+            }
             return (int)
                     number((VTileState) this, CAMPFIRE_STOPPED, "Paper.StopCooking", 0, "Campfire.isCookingDisabled");
         }
 
         private void stopped(int mask, String what) {
-            set((VTileState) this, CAMPFIRE_STOPPED, "Paper.StopCooking", mask, mask, what);
+            byte[] flags = new byte[4];
+            for (int i = 0; i < 4; i++) flags[i] = (byte) ((mask >> i) & 1);
+            set((VTileState) this, CAMPFIRE_STOPPED, "Paper.StopCooking", flags, mask, what);
         }
 
         private static int bit(int index) {
@@ -240,6 +243,8 @@ final class VBlockRound3 {
         /** Whether the slot could not cook before. */
         @Override
         default boolean startCooking(int index) {
+            if (!isSnapshot() && Ctx.asyncTask())
+                return Layer.server.scheduler.onWorldAndWait(((VWorld) getWorld()).id, () -> startCooking(index));
             int mask = stopped();
             stopped(mask & ~bit(index), "Campfire.startCooking");
             return (mask & bit(index)) != 0;
@@ -248,6 +253,8 @@ final class VBlockRound3 {
         /** Whether the slot could cook before. */
         @Override
         default boolean stopCooking(int index) {
+            if (!isSnapshot() && Ctx.asyncTask())
+                return Layer.server.scheduler.onWorldAndWait(((VWorld) getWorld()).id, () -> stopCooking(index));
             int mask = stopped();
             stopped(mask | bit(index), "Campfire.stopCooking");
             return (mask & bit(index)) == 0;
@@ -259,9 +266,7 @@ final class VBlockRound3 {
         default boolean isBlocked() {
             placed(this);
             need("EnderChest.isBlocked");
-            return NativeProps.blockNumber(
-                            getWorld(), getX(), getY(), getZ(), ENDER_CHEST_BLOCKED, 0, "EnderChest.isBlocked")
-                    != 0;
+            return NativeProps.blockNumber(this, ENDER_CHEST_BLOCKED, "EnderChest.isBlocked") != 0;
         }
     }
 
@@ -333,8 +338,7 @@ final class VBlockRound3 {
                 return null;
             }
             need("CreakingHeart.getCreaking");
-            UUID id = NativeProps.blockUuid(
-                    getWorld(), getX(), getY(), getZ(), CREAKING_HEART_CREAKING, "CreakingHeart.getCreaking");
+            UUID id = NativeProps.blockUuid(this, CREAKING_HEART_CREAKING, "CreakingHeart.getCreaking");
             return id == null || !(VEntityKinds.entity(id) instanceof Creaking c) ? null : c;
         }
 
@@ -346,10 +350,7 @@ final class VBlockRound3 {
             }
             need("CreakingHeart.setCreaking");
             NativeProps.setBlock(
-                    getWorld(),
-                    getX(),
-                    getY(),
-                    getZ(),
+                    this,
                     CREAKING_HEART_CREAKING,
                     () -> NativeProps.uuid(creaking == null ? null : creaking.getUniqueId()),
                     "CreakingHeart.setCreaking");

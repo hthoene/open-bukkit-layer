@@ -632,19 +632,9 @@ final class NmsBridge implements NmsHost {
     public java.util.concurrent.CompletableFuture<byte[]> chunkNbt(String dimension, int x, int z) {
         VWorld w = world(dimension);
         var result = new java.util.concurrent.CompletableFuture<byte[]>();
-        long now = Ctx.mine() ? NativeAccess.chunkCapture(w, x, z) : 0;
-        if (now != 0) {
-            ChunkLoads.CHUNK_READS.execute(() -> result.complete(NativeAccess.chunkCaptureNbt(now)));
-            return result;
-        }
-        Layer.server.scheduler.onWorld(w.id, () -> {
-            long handle = NativeAccess.chunkCapture(w, x, z);
-            if (handle == 0) {
-                result.complete(null);
-            } else {
-                ChunkLoads.CHUNK_READS.execute(() -> result.complete(NativeAccess.chunkCaptureNbt(handle)));
-            }
-        });
+        Runnable capture = () -> ChunkLoads.read(w, x, z, java.util.function.Function.identity(), result);
+        if (Ctx.mine()) capture.run();
+        else Layer.server.scheduler.onWorld(w.id, capture);
         return result;
     }
 
@@ -655,13 +645,9 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public double[] border(String dimension) {
-        try {
-            org.bukkit.WorldBorder b = world(dimension).getWorldBorder();
-            org.bukkit.Location center = b.getCenter();
-            return new double[] {center.getX(), center.getZ(), b.getSize()};
-        } catch (RuntimeException e) {
-            return null;
-        }
+        org.bukkit.WorldBorder b = world(dimension).getWorldBorder();
+        org.bukkit.Location center = b.getCenter();
+        return new double[] {center.getX(), center.getZ(), b.getSize()};
     }
 
     @Override
@@ -729,36 +715,45 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
-    public List<Object> entities(String dimension, double[] box) {
-        java.util.Collection<org.bukkit.entity.Entity> all;
-        try {
-            VWorld w = world(dimension);
-            all = box == null
-                    ? w.getEntities()
-                    : w.getNearbyEntities(
-                            new org.bukkit.util.BoundingBox(box[0], box[1], box[2], box[3], box[4], box[5]));
-        } catch (IllegalStateException e) {
-            return null;
+    public <T> T readWorld(String dimension, java.util.function.Supplier<T> read) {
+        if (!isServerThread() && io.netty.util.internal.ThreadExecutorMap.currentExecutor() != null) {
+            throw new IllegalStateException("Cannot wait for a world on the network thread");
         }
+        return Ctx.asyncTask() ? Layer.server.scheduler.onWorldAndWait(world(dimension).id, read) : read.get();
+    }
+
+    @Override
+    public Object entity(String dimension, UUID uuid) {
+        org.bukkit.entity.Entity entity = world(dimension).getEntity(uuid);
+        return entity == null ? null : handle((VEntity) entity);
+    }
+
+    @Override
+    public Object entity(String dimension, int id) {
+        for (org.bukkit.entity.Entity entity : world(dimension).getEntities()) {
+            if (entity.getEntityId() == id) {
+                return handle((VEntity) entity);
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public List<Object> entities(String dimension, double[] box) {
+        VWorld w = world(dimension);
+        java.util.Collection<org.bukkit.entity.Entity> all = box == null
+                ? w.getEntities()
+                : w.getNearbyEntities(new org.bukkit.util.BoundingBox(box[0], box[1], box[2], box[3], box[4], box[5]));
         List<Object> out = new ArrayList<>(all.size());
         for (org.bukkit.entity.Entity e : all) {
-            try {
-                out.add(handle((VEntity) e));
-            } catch (UnsupportedOperationException | IllegalStateException noMirror) {
-                // A type Mojang's code cannot create here, or a player who just left.
-            }
+            out.add(handle((VEntity) e));
         }
         return out;
     }
 
     @Override
     public boolean chunkLoaded(String dimension, int chunkX, int chunkZ) {
-        try {
-            return world(dimension).isChunkLoaded(chunkX, chunkZ);
-        } catch (IllegalStateException e) {
-            // not answerable from this thread now (a packet on its way to a player)
-            return false;
-        }
+        return readWorld(dimension, () -> world(dimension).isChunkLoaded(chunkX, chunkZ));
     }
 
     @Override
@@ -767,10 +762,7 @@ final class NmsBridge implements NmsHost {
         org.bukkit.block.data.BlockData data = w.getBlockAt(x, y, z).getBlockData();
         org.bukkit.Location at = new org.bukkit.Location(w, x, y, z);
         for (org.bukkit.entity.Player p : w.getPlayers()) {
-            org.bukkit.Location l = p.getLocation();
-            int view = p.getViewDistance();
-            if (Math.abs((l.getBlockX() >> 4) - (x >> 4)) <= view
-                    && Math.abs((l.getBlockZ() >> 4) - (z >> 4)) <= view) {
+            if (p.isChunkSent(org.bukkit.Chunk.getChunkKey(x >> 4, z >> 4))) {
                 p.sendBlockChange(at, data);
             }
         }
@@ -779,37 +771,27 @@ final class NmsBridge implements NmsHost {
     @Override
     public ChunkBlocks chunkBlocks(String dimension, int chunkX, int chunkZ) {
         VWorld w = world(dimension);
-        try {
-            if (!w.isChunkLoaded(chunkX, chunkZ)) {
-                return null;
-            }
-            VChunkSnapshot.Sections s = VChunkSnapshot.sections(w, chunkX, chunkZ, false);
-            return new ChunkBlocks(s.palettes(), s.indices());
-        } catch (IllegalStateException e) {
-            // unloaded since, or not readable from this thread now
+        if (!w.isChunkLoaded(chunkX, chunkZ)) {
             return null;
         }
+        VChunkSnapshot.Sections s = VChunkSnapshot.sections(w, chunkX, chunkZ, false);
+        return new ChunkBlocks(s.palettes(), s.indices());
     }
 
     @Override
     public int[] blockEntities(String dimension, int chunkX, int chunkZ) {
         VWorld w = world(dimension);
-        try {
-            if (!w.isChunkLoaded(chunkX, chunkZ)) {
-                return null;
-            }
-            org.bukkit.block.BlockState[] states = w.getChunkAt(chunkX, chunkZ).getTileEntities();
-            int[] out = new int[states.length * 3];
-            for (int i = 0; i < states.length; i++) {
-                out[i * 3] = states[i].getX();
-                out[i * 3 + 1] = states[i].getY();
-                out[i * 3 + 2] = states[i].getZ();
-            }
-            return out;
-        } catch (IllegalStateException e) {
-            // Loaded (the plugin asked about a loaded chunk), but not readable from this thread now.
-            return new int[0];
+        if (!w.isChunkLoaded(chunkX, chunkZ)) {
+            return null;
         }
+        org.bukkit.block.BlockState[] states = w.getChunkAt(chunkX, chunkZ).getTileEntities();
+        int[] out = new int[states.length * 3];
+        for (int i = 0; i < states.length; i++) {
+            out[i * 3] = states[i].getX();
+            out[i * 3 + 1] = states[i].getY();
+            out[i * 3 + 2] = states[i].getZ();
+        }
+        return out;
     }
 
     @Override
@@ -858,12 +840,7 @@ final class NmsBridge implements NmsHost {
             String dimension,
             net.minecraft.server.level.ServerLevel level,
             net.minecraft.world.level.chunk.ChunkGenerator vanilla) {
-        org.bukkit.generator.ChunkGenerator generator;
-        try {
-            generator = world(dimension).getGenerator();
-        } catch (RuntimeException e) {
-            return vanilla;
-        }
+        org.bukkit.generator.ChunkGenerator generator = world(dimension).getGenerator();
         return generator == null
                 ? vanilla
                 : new org.bukkit.craftbukkit.generator.CustomChunkGenerator(level, vanilla, generator);
@@ -871,21 +848,13 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public long seed(String dimension) {
-        try {
-            return world(dimension).getSeed();
-        } catch (RuntimeException e) {
-            return 0;
-        }
+        return world(dimension).getSeed();
     }
 
     @Override
     public int[] spawn(String dimension) {
-        try {
-            org.bukkit.Location at = world(dimension).getSpawnLocation();
-            return new int[] {at.getBlockX(), at.getBlockY(), at.getBlockZ()};
-        } catch (RuntimeException e) {
-            return null;
-        }
+        org.bukkit.Location at = world(dimension).getSpawnLocation();
+        return new int[] {at.getBlockX(), at.getBlockY(), at.getBlockZ()};
     }
 
     @Override
@@ -900,16 +869,16 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public int blockState(String dimension, int x, int y, int z) {
-        try {
-            return ((VBlock) world(dimension).getBlockAt(x, y, z)).stateId();
-        } catch (IllegalStateException e) {
-            return -1;
-        }
+        return readWorld(dimension, () -> NativeAccess.state(world(dimension), x, y, z));
     }
 
     @Override
-    public void setBlockState(String dimension, int x, int y, int z, int state) {
-        ((VBlock) world(dimension).getBlockAt(x, y, z)).setBlockData(VBlockData.of(state), true);
+    public boolean setBlockState(String dimension, int x, int y, int z, int state) {
+        VWorld w = world(dimension);
+        if (!w.isChunkLoaded(x >> 4, z >> 4) && !NativeAccess.loadChunk(w.id, x >> 4, z >> 4)) {
+            return false;
+        }
+        return NativeAccess.replaceState(w, x, y, z, state, true);
     }
 
     @Override
@@ -958,17 +927,30 @@ final class NmsBridge implements NmsHost {
         if (e == null) {
             return null;
         }
-        Location at = e.getLocation();
-        return new NmsHost.Entity(
-                e.getUniqueId(),
-                type,
-                e.getEntityId(),
-                dimension,
-                at.getX(),
-                at.getY(),
-                at.getZ(),
-                at.getYaw(),
-                at.getPitch());
+        try {
+            Location at = e.getLocation();
+            int networkId = (int) Npcs.get(e, SoulEntities.prop.NETWORK_ID);
+            if (networkId <= 0) {
+                throw new IllegalStateException("Missing network id for " + e.getUniqueId());
+            }
+            return new NmsHost.Entity(
+                    e.getUniqueId(),
+                    type,
+                    networkId,
+                    dimension,
+                    at.getX(),
+                    at.getY(),
+                    at.getZ(),
+                    at.getYaw(),
+                    at.getPitch());
+        } catch (RuntimeException failure) {
+            try {
+                removeEntity(e.getUniqueId());
+            } catch (RuntimeException rollback) {
+                failure.addSuppressed(rollback);
+            }
+            throw failure;
+        }
     }
 
     @Override
@@ -979,9 +961,9 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public void removeEntity(UUID entity) {
-        EntityHandles.forget(entity);
         var s = Native.scratch();
-        SoulEntities.remove(Ctx.current(), s.uuid(entity));
+        Ctx.check(SoulEntities.remove(Ctx.current(), s.uuid(entity)), "NMS entity removal " + entity);
+        removed(entity);
     }
 
     @Override
@@ -1058,9 +1040,7 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public List<UUID> viewers(String dimension, UUID entity) {
-        var s = Native.scratch();
-        List<UUID> viewers = Native.uuids(sink -> SoulEntities.viewers(Ctx.current(), s.uuid(entity), sink));
-        return viewers == null ? List.of() : viewers;
+        return readWorld(dimension, () -> Npcs.viewers(entity));
     }
 
     @Override

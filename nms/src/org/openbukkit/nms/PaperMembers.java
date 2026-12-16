@@ -189,11 +189,8 @@ public final class PaperMembers {
                 && manager.addNewEntity(entity);
     }
 
-    /** The entities of a level (of a shadow level: the mirrors there). */
+    /** The entities of a level. */
     public static List<Entity> entities(Level level) {
-        if (level instanceof ShadowLevel shadow) {
-            return Mirrors.in(shadow);
-        }
         List<Entity> out = new ArrayList<>();
         if (level instanceof ServerLevel server) {
             server.getAllEntities().forEach(out::add);
@@ -719,7 +716,9 @@ public final class PaperMembers {
         int id = Block.getId(actual);
         if ((flags & Block.UPDATE_NEIGHBORS) != 0
                 && id != Nms.host().blockState(dimension, pos.getX(), pos.getY(), pos.getZ())) {
-            Nms.host().setBlockState(dimension, pos.getX(), pos.getY(), pos.getZ(), id);
+            if (!Nms.host().setBlockState(dimension, pos.getX(), pos.getY(), pos.getZ(), id)) {
+                throw new IllegalStateException("Could not update block at " + pos);
+            }
         } else if ((flags & Block.UPDATE_CLIENTS) != 0 && (flags & Block.UPDATE_INVISIBLE) == 0) {
             Nms.host().resendBlock(dimension, pos.getX(), pos.getY(), pos.getZ());
         }

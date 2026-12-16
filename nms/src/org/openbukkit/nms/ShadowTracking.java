@@ -80,7 +80,7 @@ final class ShadowTracking {
 
         @Override
         public Object get(int id) {
-            Entity entity = Mirrors.byNetworkId(id);
+            Entity entity = level.getEntity(id);
             if (entity == null || entity.level() != level) {
                 return null;
             }

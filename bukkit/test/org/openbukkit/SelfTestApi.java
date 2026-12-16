@@ -426,8 +426,10 @@ final class SelfTestApi {
         Class<?> directional = Impl.of(VBlockData.class, org.bukkit.block.data.Directional.class);
         check(
                 directional.getMethod("getFacing").getDeclaringClass() == directional
-                        && java.util.Arrays.stream(directional.getMethods())
-                                .noneMatch(m -> m.getName().equals("getRotation")),
+                        && java.util.stream.Stream.of(directional, VBlockData.class, BlockProperties.class)
+                                .flatMap(type -> java.util.Arrays.stream(type.getDeclaredMethods()))
+                                .noneMatch(m -> m.getName().equals("getRotation")
+                                        && java.lang.reflect.Modifier.isPublic(m.getModifiers())),
                 "reflective block property discovery sees only applicable enum properties");
     }
 

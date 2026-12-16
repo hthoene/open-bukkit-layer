@@ -5,6 +5,7 @@ import java.lang.invoke.MethodHandle;
 import java.util.List;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
@@ -45,6 +46,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
 
     /** The stack in a slot as a mirror of it ({@link #MAIN_HAND}: the selected one), null when empty. */
     private VItemStack read(int index) {
+        if (Ctx.asyncTask()) return player.live(() -> read(index));
         String slot = name(index);
         String[] snbt = new String[1];
         MenuStates.checkInventory(EntityApi.slot(player.getUniqueId(), slot, snbt), "PlayerInventory.getItem");
@@ -56,6 +58,11 @@ public abstract class VPlayerInventory extends VHumanInventory {
     VItemStack slot(int index) {
         // as Vanilla's inventory: a slot past its end is empty
         return index >= SLOTS.length && index != MAIN_HAND ? null : read(index);
+    }
+
+    @Override
+    public ItemStack[] getContents() {
+        return Ctx.asyncTask() ? player.live(super::getContents) : super.getContents();
     }
 
     @Override
@@ -90,6 +97,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
 
     @Override
     public int getHeldItemSlot() {
+        if (Ctx.asyncTask()) return player.live(this::getHeldItemSlot);
         Native.scratch();
         int[] status = new int[1];
         double slot = Api.prop(player.getUniqueId(), SoulEntities.prop.PLAYER_SELECTED_SLOT, status);

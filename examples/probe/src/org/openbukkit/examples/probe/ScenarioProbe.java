@@ -58,6 +58,7 @@ final class ScenarioProbe implements CommandExecutor {
     private final ProbePlugin plugin;
     private InteractionDrops interactionDrops;
     private GameModeProbe gameMode;
+    private volatile String asyncItem;
     private DeathAttributes deathAttributes;
     private InteractionProbe interaction;
 
@@ -152,6 +153,17 @@ final class ScenarioProbe implements CommandExecutor {
                                 round(p.getLocation().getZ()));
             }
             case "thread_pos" -> THREAD_POSITIONS.get(a[0]);
+            case "async_item" -> {
+                Player player = Bukkit.getPlayerExact(a[0]);
+                int slot = Integer.parseInt(a[1]);
+                asyncItem = null;
+                Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                    ItemStack item = player.getInventory().getItem(slot);
+                    asyncItem = item == null ? "empty" : item.getType().name() + " x" + item.getAmount();
+                });
+                yield "started";
+            }
+            case "async_item_result" -> asyncItem;
             case "interaction" -> {
                 interaction = new InteractionProbe(plugin, Bukkit.getPlayerExact(a[0]));
                 yield "started";

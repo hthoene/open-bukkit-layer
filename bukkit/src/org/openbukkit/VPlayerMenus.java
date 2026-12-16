@@ -83,7 +83,11 @@ public abstract class VPlayerMenus extends VPlayerProps {
     private void atOnceOrAfter(java.util.function.IntSupplier write) {
         int status = write.getAsInt();
         if (status == SoulCore.status.WRONG_OWNER && Events.depth > 0) {
-            Layer.server.scheduler.onWorld(worldId(), write::getAsInt);
+            VInventoryView view = openView;
+            long session = view == null ? 0 : view.session;
+            Layer.server.scheduler.onWorld(worldId(), () -> {
+                if (openView == view && (view == null || view.session == session)) write.getAsInt();
+            });
         }
     }
 
@@ -108,16 +112,13 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     @Override
     public org.bukkit.inventory.InventoryView openInventory(org.bukkit.inventory.Inventory inventory) {
-        if (inventory instanceof VPlayerInventory) {
-            return getOpenInventory();
-        }
         if (NmsMode.running() && inventory instanceof VMojangInventory mojang) {
             return NmsMode.openMenu((VPlayer) this, mojang);
         }
         if (inventory instanceof VCustomInventory custom) {
             VInventoryView view = VInventoryView.create((VPlayer) this, custom, custom.title);
             openView(view);
-            return view;
+            return view.scheduled || openView == view ? view : null;
         }
         if (inventory instanceof VMenuInventory menu
                 && menu.player == this
@@ -132,23 +133,23 @@ public abstract class VPlayerMenus extends VPlayerProps {
             }
             VInventoryView view = VInventoryView.create((VPlayer) this, top, title);
             openView(view);
-            return Events.inMenuEvent || openView == view ? view : null;
+            return view.scheduled || openView == view ? view : null;
         }
-        throw new UnsupportedOperationException("This inventory has no live menu on the player's world");
+        if (!(inventory instanceof VInventory)) throw new ClassCastException("Inventory has no server container");
+        throw new UnsupportedOperationException("This inventory has no menu provider");
     }
 
     final String liveMenu(VInventory top) {
-        if (top instanceof VEnderChest ender && ender.getHolder() == this) {
+        if (top instanceof VPlayerInventory) return "minecraft:generic_9x4";
+        if (top instanceof VEnderChest) {
             return "minecraft:ender_chest";
         }
         if (top instanceof VContainerState.VDoubleChest chest) {
-            return chest.getLeftSide() instanceof VBlockInventory block && block.world == getWorld() && block.live()
+            return chest.getLeftSide() instanceof VBlockInventory block && block.live()
                     ? "minecraft:generic_9x6"
                     : null;
         }
-        return top instanceof VBlockInventory block && block.world == getWorld() && block.live()
-                ? block.menuType()
-                : null;
+        return top instanceof VBlockInventory block ? block.menuType() : null;
     }
 
     @Override
@@ -166,53 +167,74 @@ public abstract class VPlayerMenus extends VPlayerProps {
             closeInventory();
             return;
         }
-        if (view instanceof VInventoryView v && (v.top instanceof VCustomInventory || liveMenu(v.top) != null)) {
-            openView(VInventoryView.create((VPlayer) this, v.top, v.title));
-        } else if (view instanceof VInventoryView w
-                && (VMenuTypes.pluginWorkstation(view)
-                        || w.top instanceof VMenuInventory m
-                                && (m.merchant != null || m.bound != null && m.bound.getWorld() == getWorld()))
-                && w.player == this) {
-            // a workstation's menu or a plugin merchant's trades
-            openView(w);
-        } else if (view != null) {
+        if (view instanceof VInventoryView v
+                && v.player == this
+                && (v.top instanceof VCustomInventory
+                        || liveMenu(v.top) != null
+                        || v.top instanceof VMenuInventory m
+                                && (m.bound != null
+                                        || m.trader != null
+                                        || m.merchant != null
+                                        || VMenuTypes.pluginWorkstation(v)
+                                        || m.getType() == org.bukkit.event.inventory.InventoryType.BEACON))) {
+            openView(v);
+        } else if (view.getTopInventory() instanceof VInventory inv
+                && (inv instanceof VCustomInventory || liveMenu(inv) != null)) {
+            openView(VInventoryView.create((VPlayer) this, inv, view.title()));
+        } else {
             openInventory(view.getTopInventory());
         }
     }
 
     private void openView(VInventoryView view) {
+        VInventoryView requestedFrom = openView;
+        long expected = requestedFrom == null ? 0 : requestedFrom.session;
         Runnable open = () -> {
-            if (NmsMode.running()) {
-                NmsMode.dropPluginMenu(uuid);
-            }
-            // A plugin inventory's menu, or a workstation's (its own slots).
-            VCustomInventory custom = view.top instanceof VCustomInventory c ? c : null;
-            // As Paper's openInventory: the open menu makes way without an InventoryCloseEvent
-            // (Paper fires only InventoryOpenEvent when a plugin opens one menu over another);
-            // the core's open event would re-enter this plugin call and be dropped, so the layer
-            // fires it.
+            if (openView != requestedFrom || requestedFrom != null && expected != requestedFrom.session) return;
+            view.scheduled = false;
+            VCustomInventory custom = view.top instanceof VCustomInventory c
+                    ? c
+                    : view.top instanceof VBlockInventory b ? b.backing() : null;
+            view.backing = custom;
+            if (view.target == null && custom == null && SoulMenuTargets.available())
+                view.target = VMenuTarget.capture(view.top);
+            if (view.target == null
+                    && custom == null
+                    && (view.top instanceof VBlockInventory block && block.world != getWorld()
+                            || view.top instanceof VContainerState.VDoubleChest chest
+                                    && chest.getLocation().getWorld() != getWorld()
+                            || view.top instanceof VMenuInventory station
+                                    && station.bound != null
+                                    && station.bound.getWorld() != getWorld())) return;
+            if (view.target == null
+                    && (view.top instanceof VPlayerInventory
+                            || view.top instanceof VEnderChest e && e.getHolder() != this
+                            || view.top instanceof VMenuInventory m && m.trader != null)) return;
             VInventoryView old = openView;
-            if (old != null) {
-                menuClosed();
-            }
             var opening = new org.bukkit.event.inventory.InventoryOpenEvent(view);
-            // As on Paper, the opening player is among the inventory's viewers during the event.
             boolean viewing = custom != null && custom.viewers.contains(this);
-            if (custom != null && !viewing) {
-                custom.viewers.add(this);
+            if (custom != null && !viewing) custom.viewers.add(this);
+            try {
+                Layer.server.pluginManager.callEvent(opening);
+            } finally {
+                if (custom != null && !viewing && (openView == null || openView.backing != custom))
+                    custom.viewerLeft(this);
             }
-            Layer.server.pluginManager.callEvent(opening);
-            if (custom != null && !viewing) {
-                custom.viewers.remove(this);
-            }
-            if (opening.isCancelled()
-                    || view.top instanceof VMenuInventory bound
-                            && bound.bound != null
-                            && bound.bound.getWorld() != getWorld()) {
-                if (old != null) {
-                    SoulInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
+            if (opening.isCancelled() || openView != old || old != null && old.session != expected) return;
+            if (view instanceof VMenuViews.Merchants trades && trades.merchant != null) {
+                var current = trades.merchant.getTrader();
+                if (current != null) {
+                    if (view.directTrade) return;
+                    current.closeInventory();
+                    if (trades.merchant.isTrading()
+                            || current != this && openView != old
+                            || current == this && openView != null) return;
                 }
-                return;
+            }
+            if (NmsMode.running()) NmsMode.dropPluginMenu(uuid);
+            if (openView != null) {
+                closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason.OPEN_NEW);
+                if (openView != null) return;
             }
             // Serialising the title may use the scratch arena itself: build every text before it.
             String menuType = custom != null
@@ -222,11 +244,16 @@ public abstract class VPlayerMenus extends VPlayerProps {
                 return;
             }
             String title = Texts.json(view.title);
+            if (custom != null) custom.viewers.add(this);
             long container = custom != null ? custom.container() : 0;
             if (custom != null && container == 0) {
+                custom.viewerLeft(this);
                 Native.log(SoulCore.log_level.WARN, "Could not make the menu's container for " + name);
                 return;
             }
+            String offers = view.top instanceof VMenuInventory merchant && merchant.merchant != null
+                    ? merchant.merchant.offersSnbt()
+                    : null;
             var s = Native.scratch();
             MemorySegment spec = s.alloc(SoulInventories.MenuSpec.SIZE);
             spec.fill((byte) 0);
@@ -243,7 +270,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             org.bukkit.Location at = switch (view.top) {
                 case VMenuInventory m -> m.bound;
                 case VContainerState.VDoubleChest chest -> chest.getLeftSide().getLocation();
-                case VBlockInventory block -> block.getLocation();
+                case VBlockInventory block -> block.live() ? block.getLocation() : null;
                 default -> null;
             };
             if (at != null || view.top instanceof VEnderChest) {
@@ -254,27 +281,27 @@ public abstract class VPlayerMenus extends VPlayerProps {
                 spec.set(JAVA_INT, SoulInventories.MenuSpec.block + SoulCore.BlockPos.y, at.getBlockY());
                 spec.set(JAVA_INT, SoulInventories.MenuSpec.block + SoulCore.BlockPos.z, at.getBlockZ());
             }
-            if (view.top instanceof VMenuInventory m
-                    && (m.merchant != null || m.bound != null && m.bound.getWorld() == getWorld())) {
-                MemorySegment.copy(
-                        s.str(m.merchant.offersSnbt()), 0, spec, SoulInventories.MenuSpec.offers, SoulCore.Str.SIZE);
-                m.merchant.trader = (VPlayer) this;
+            if (offers != null) {
+                MemorySegment.copy(s.str(offers), 0, spec, SoulInventories.MenuSpec.offers, SoulCore.Str.SIZE);
             }
             pendingView = view;
-            if (custom != null) {
-                custom.viewers.add(this);
-            }
+
             MemorySegment windowId = s.alloc(4);
             int status;
             openingMenu = true;
             try {
-                status = SoulInventories.open_menu(Ctx.current(), s.uuid(uuid), spec, windowId);
+                status = view.target != null
+                        ? view.target.open(view, menuType, title, windowId)
+                        : SoulInventories.open_menu(Ctx.current(), s.uuid(uuid), spec, windowId);
             } finally {
                 openingMenu = false;
             }
             if (status == SoulCore.status.OK && pendingView == view) {
                 view.containerId = windowId.get(JAVA_INT, 0);
                 openView = view;
+                if (view.top instanceof VMenuInventory m) m.installInputs();
+                if (view instanceof VMenuViews.Typed typed) typed.syncMachine(true);
+                if (view.top instanceof VMenuInventory m && m.merchant != null) m.merchant.trader = (VPlayer) this;
             } else {
                 if (status != SoulCore.status.OK) {
                     Native.log(
@@ -286,45 +313,72 @@ public abstract class VPlayerMenus extends VPlayerProps {
             }
             pendingView = null;
         };
-        if (Events.inMenuEvent) {
-            Layer.server.scheduler.onWorld(worldId(), open);
+        var context = WorldEvents.contextWorld();
+        if (Events.inMenuEvent
+                || context != null
+                        && (context.id != worldId()
+                                || differentWorld(view)
+                                || requestedFrom != null && requestedFrom.remote)) {
+            view.scheduled = true;
+            Layer.server.scheduler.onMain(open);
         } else {
             open.run();
         }
     }
 
+    private boolean differentWorld(VInventoryView view) {
+        if (view.target != null) return (int) view.target.world() != worldId();
+        return switch (view.top) {
+            case VBlockInventory b -> b.live() && b.world.id != worldId();
+            case VContainerState.VDoubleChest chest -> chest.getLocation().getWorld() != getWorld();
+            case VPlayerInventory p -> p.getHolder().getWorld() != getWorld();
+            case VEnderChest e -> ((VPlayer) e.getHolder()).worldId() != worldId();
+            case VMenuInventory m ->
+                m.trader != null && m.trader.getWorld() != getWorld()
+                        || m.bound != null && m.bound.getWorld() != getWorld();
+            default -> false;
+        };
+    }
+
     /** The open menu closed (its event, or the player left). */
     void menuClosed() {
         VInventoryView view = openView;
+        if (view instanceof VMenuViews.Typed typed) typed.syncMachine(false);
         openView = null;
-        if (view != null
-                && view.top instanceof VMenuInventory m
-                && (m.merchant != null || m.bound != null && m.bound.getWorld() == getWorld())
-                && m.merchant.trader == this) {
+        if (view != null && view.top instanceof VMenuInventory m && m.merchant != null && m.merchant.trader == this) {
             m.merchant.trader = null;
         }
-        if (view != null && view.top instanceof VCustomInventory custom) {
-            custom.viewerLeft(this);
+        if (view != null && view.backing != null) {
+            view.backing.viewerLeft(this);
         }
     }
 
     @Override
     public void closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
+        VInventoryView requested = openView;
+        long session = requested == null ? 0 : requested.session;
         Runnable close = () -> {
+            if (openView != requested || requested != null && requested.session != session) return;
             if (NmsMode.running() && NmsMode.closePluginMenu(uuid)) {
                 return;
             }
             VInventoryView view = openView;
-            if (view != null
-                    && view.top instanceof VMenuInventory m
-                    && (m.merchant != null || m.bound != null && m.bound.getWorld() == getWorld())) {
+            if (view != null && view.top instanceof VMenuInventory m && m.merchant != null) {
                 // The trades' uses, read while the menu is still open.
                 m.merchant.refresh();
             }
             closeReason = reason;
             closeFired = false;
             try {
-                SoulInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
+                if (session != 0) {
+                    var scratch = Native.scratch();
+                    var closed = scratch.alloc(4);
+                    int status = requested.remote
+                            ? SoulMenuTargets.close_remote(Ctx.current(), scratch.uuid(uuid), session, closed)
+                            : SoulMenuTargets.close_target(Ctx.current(), scratch.uuid(uuid), session, closed);
+                    if (status != SoulCore.status.OK || closed.get(JAVA_INT, 0) == 0) return;
+                } else
+                    SoulInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
             } finally {
                 closeReason = null;
             }
@@ -338,8 +392,8 @@ public abstract class VPlayerMenus extends VPlayerProps {
                 menuClosed();
             }
         };
-        if (Events.inMenuEvent) {
-            Layer.server.scheduler.onWorld(worldId(), close);
+        if (Events.inMenuEvent || requested != null && requested.remote && WorldEvents.contextWorld() != null) {
+            Layer.server.scheduler.onMain(close);
         } else {
             close.run();
         }
@@ -373,7 +427,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         MemorySegment out = s.alloc(8);
         // Where the server cannot lend the player to an event: the event's cursor (or one set since).
         if (SoulInventories.menu_cursor(Ctx.current(), s.uuid(uuid), out) != SoulCore.status.OK) {
-            return openView != null ? openView.getCursor() : VItemStack.empty();
+            return openView != null ? openView.cachedCursor() : VItemStack.empty();
         }
         String snbt = Api.take(out.get(JAVA_LONG, 0));
         return snbt.isEmpty() ? VItemStack.empty() : VItemStack.fromSnbt(snbt);

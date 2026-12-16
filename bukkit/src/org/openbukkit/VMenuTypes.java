@@ -17,8 +17,8 @@ import org.bukkit.inventory.view.builder.MerchantInventoryViewBuilder;
  * The entries of Bukkit's menu type registry ({@code MenuType}): views a plugin builds and opens.
  * Storage menus ({@code generic_9x3}, {@code hopper}, ...) are a new plugin inventory; the
  * workstations that need no block ({@code anvil}, {@code crafting}, {@code grindstone}, ...) open
- * as the server's working menu. Menus that belong to a block entity or a merchant cannot be made
- * by a plugin.
+ * as the server's working menu. Machine views retain their own slots without a world tick
+ * when no matching provider is present at build time.
  */
 public final class VMenuTypes {
     private VMenuTypes() {}
@@ -173,7 +173,7 @@ public final class VMenuTypes {
 
         @Override
         public Builder location(Location location) {
-            this.location = location;
+            this.location = location == null ? null : location.clone();
             return this;
         }
 
@@ -188,8 +188,17 @@ public final class VMenuTypes {
             if (!(human instanceof VPlayer player)) {
                 throw new IllegalArgumentException("Menus open for players: " + human);
             }
+            VInventoryView view = (VInventoryView) createView(player);
+            view.checkReachable = checkReachable;
+            if (view.top instanceof VMenuInventory m) m.builder = true;
+            if (location != null && org.openbukkit.abi.SoulMenuTargets.available())
+                view.target = VMenuTarget.capture(view.top);
+            return view;
+        }
+
+        private InventoryView createView(VPlayer player) {
             String path = type.key.getKey();
-            if (location != null && location.getWorld() == player.getWorld() && merchant == null && checkReachable) {
+            if (location != null && location.getWorld() != null && merchant == null) {
                 var state = location.getBlock().getState();
                 if (state instanceof org.bukkit.inventory.InventoryHolder holder
                         && holder.getInventory() instanceof VInventory top
@@ -204,6 +213,29 @@ public final class VMenuTypes {
                             player, inv, title != null ? title : InventoryType.BEACON.defaultTitle());
                 }
             }
+            if (path.equals("beacon")) {
+                VMenuInventory inv = VMenuInventory.create(player, type.key.toString());
+                return VInventoryView.create(player, inv, title == null ? InventoryType.BEACON.defaultTitle() : title);
+            }
+            if (switch (path) {
+                case "furnace", "blast_furnace", "smoker", "brewing_stand", "lectern", "crafter_3x3" -> true;
+                default -> false;
+            }) {
+                String block = path.equals("crafter_3x3") ? "crafter" : path;
+                String id = "minecraft:" + block;
+                var nbt = new java.util.LinkedHashMap<String, Object>();
+                nbt.put("id", id);
+                VTileState state = VTileKinds.of(
+                        null,
+                        0,
+                        0,
+                        0,
+                        Materials.state(org.bukkit.Material.valueOf(block.toUpperCase(java.util.Locale.ROOT))),
+                        nbt);
+                VBlockInventory inv = VBlockInventory.create(state, id, false);
+                return VInventoryView.create(
+                        player, inv, title == null ? inv.getType().defaultTitle() : title);
+            }
             Object[] storage = storage(path);
             if (storage != null) {
                 VCustomInventory inv =
@@ -217,12 +249,19 @@ public final class VMenuTypes {
             if (defaultTitle == null || merchant != null) {
                 throw new UnsupportedOperationException("Open Bukkit Layer: plugin menus of type " + type.key);
             }
-            // With a location whose reach is checked, the menu belongs to the block there (an anvil
-            // wears, the enchanting table counts its bookshelves); else it works without a block.
+            // A real workstation supplies its effects independently of the range check.
             Component t = title != null ? title : Component.translatable(defaultTitle);
             VMenuInventory inv = VMenuInventory.create(player, type.key.toString());
-            if (location != null && checkReachable) {
-                inv.bound = location.getBlock().getLocation();
+            if (location != null && location.getWorld() != null) {
+                var block = location.getBlock();
+                boolean matches = switch (path) {
+                    case "anvil" -> org.bukkit.Tag.ANVIL.isTagged(block.getType());
+                    case "crafting" -> block.getType() == org.bukkit.Material.CRAFTING_TABLE;
+                    case "enchantment" -> block.getType() == org.bukkit.Material.ENCHANTING_TABLE;
+                    case "smithing" -> block.getType() == org.bukkit.Material.SMITHING_TABLE;
+                    default -> block.getType().getKey().getKey().equals(path);
+                };
+                if (matches) inv.bound = block.getLocation();
             }
             return VInventoryView.create(player, inv, t);
         }

@@ -60,6 +60,7 @@ public abstract class VBlockInventory extends VInventory {
 
     /** The inventory of a block entity kind (its id, e.g. {@code minecraft:furnace}); null for a kind without one. */
     static VBlockInventory create(VTileState state, String kind, boolean live) {
+        live = state.isPlaced() && (live || state.liveInventory);
         Layout l = layout(kind);
         if (l == null) {
             return null;
@@ -67,7 +68,7 @@ public abstract class VBlockInventory extends VInventory {
         try {
             Class<? extends VBlockInventory> c =
                     l.slots == null ? Impl.of(VBlockInventory.class) : Impl.of(VBlockInventory.class, l.slots);
-            return c.getDeclaredConstructor(
+            VBlockInventory inventory = c.getDeclaredConstructor(
                             VWorld.class,
                             int.class,
                             int.class,
@@ -77,6 +78,8 @@ public abstract class VBlockInventory extends VInventory {
                             String.class,
                             VTileState.class)
                     .newInstance(state.world, state.x, state.y, state.z, l.type, l.size, l.single, live ? null : state);
+            if (!live && inventory.menuType() != null) state.inventoryKey = l.single == null ? "Items" : l.single;
+            return inventory;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -115,6 +118,45 @@ public abstract class VBlockInventory extends VInventory {
     /** Whether a block entity kind has an inventory. */
     static boolean has(String kind) {
         return layout(kind) != null;
+    }
+
+    /** All inventory aliases of one tile snapshot share one independent store. */
+    VCustomInventory backing() {
+        if (snapshot == null) return null;
+        synchronized (snapshot) {
+            if (snapshot.contents == null) {
+                VCustomInventory copy = VCustomInventory.create(type, size, (InventoryHolder) snapshot, null);
+                copy.setContents(all());
+                snapshot.contents = copy;
+            }
+            return snapshot.contents;
+        }
+    }
+
+    int[] machineData() {
+        if (snapshot == null) return null;
+        return switch (type) {
+            case FURNACE, BLAST_FURNACE, SMOKER ->
+                new int[] {
+                    snapshot.getInt("lit_time_remaining", 0),
+                    snapshot.getInt("lit_total_time", 0),
+                    snapshot.getInt("cooking_time_spent", 0),
+                    snapshot.getInt("cooking_total_time", 200)
+                };
+            case BREWING ->
+                new int[] {
+                    snapshot.getInt("BrewTime", 0), snapshot.getInt("Fuel", 0), snapshot.getInt("total_brew_time", 400)
+                };
+            case LECTERN -> new int[] {snapshot.getInt("Page", 0)};
+            case CRAFTER -> {
+                var flags = new int[10];
+                if (snapshot.get("disabled_slots") instanceof int[] disabled)
+                    for (int slot : disabled) if (slot >= 0 && slot < 9) flags[slot] = 1;
+                flags[9] = snapshot.getInt("triggered", 0);
+                yield flags;
+            }
+            default -> null;
+        };
     }
 
     private Map<String, Object> data() {
@@ -214,6 +256,7 @@ public abstract class VBlockInventory extends VInventory {
         if (index < 0 || index >= size) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
+        if (snapshot != null && snapshot.contents != null) return snapshot.contents.slot(index);
         VItemStack v = all()[index];
         return v == null || v.isEmpty() ? null : v.mirror(this, index);
     }
@@ -222,6 +265,10 @@ public abstract class VBlockInventory extends VInventory {
     void put(int index, VItemStack stack) {
         if (index < 0 || index >= size) {
             throw new ArrayIndexOutOfBoundsException(index);
+        }
+        if (snapshot != null && snapshot.contents != null) {
+            snapshot.contents.put(index, stack);
+            return;
         }
         if (setSlots(index, new ItemStack[] {stack})) {
             return;
@@ -257,6 +304,7 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     public ItemStack[] getContents() {
+        if (snapshot != null && snapshot.contents != null) return snapshot.contents.getContents();
         VItemStack[] items = all();
         ItemStack[] out = new ItemStack[size];
         for (int i = 0; i < size; i++) {
@@ -267,6 +315,10 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     public void setContents(ItemStack[] items) {
+        if (snapshot != null && snapshot.contents != null) {
+            snapshot.contents.setContents(items);
+            return;
+        }
         if (items.length > size) {
             throw new IllegalArgumentException(
                     "Invalid inventory size (" + items.length + "); expected " + size + " or less");
@@ -290,6 +342,7 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     public List<HumanEntity> getViewers() {
+        if (snapshot != null && snapshot.contents != null) return snapshot.contents.getViewers();
         if (snapshot != null || world == null) {
             return List.of();
         }

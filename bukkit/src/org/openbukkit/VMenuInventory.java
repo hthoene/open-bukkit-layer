@@ -14,10 +14,26 @@ import org.bukkit.inventory.InventoryHolder;
 public abstract class VMenuInventory extends VInventory {
     final VPlayer player;
     final String menuType;
+    boolean builder;
+    private VItemStack[] staged;
+
+    private boolean detached() {
+        return builder && (player.openView == null || player.openView.top != this);
+    }
+
+    void installInputs() {
+        if (staged == null) return;
+        for (int i = 0; i < staged.length; i++) {
+            if (staged[i] != null) player.sendMenuSlot(i, staged[i]);
+        }
+        staged = null;
+    }
     /** The workstation block a plugin's menu belongs to, null for none. */
     Location bound;
     /** The plugin merchant a merchant menu trades with, null for none. */
     VMerchant merchant;
+
+    org.bukkit.entity.AbstractVillager trader;
     /** The block the server opened this menu for (a chest, a furnace, a crafting table, ...), null for none. */
     Location opener;
 
@@ -160,13 +176,16 @@ public abstract class VMenuInventory extends VInventory {
 
     @Override
     VItemStack slot(int index) {
-        VItemStack v = player.menuSlot(index);
+        VItemStack v = detached() ? staged == null ? null : staged[index] : player.menuSlot(index);
         return v == null || v.isEmpty() ? null : v.mirror(this, index);
     }
 
     @Override
     void put(int index, VItemStack stack) {
-        player.sendMenuSlot(index, stack);
+        if (detached()) {
+            if (staged == null) staged = new VItemStack[size];
+            staged[index] = stack;
+        } else player.sendMenuSlot(index, stack);
     }
 
     @Override

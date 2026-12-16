@@ -26,7 +26,7 @@ public abstract class VCustomInventory extends VInventory {
     final InventoryHolder holder;
     volatile Component title;
     private final VItemStack[] items;
-    final List<HumanEntity> viewers = new ArrayList<>();
+    final List<HumanEntity> viewers = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** The server's container while players look at it (0: none) and the version of it {@link #items} holds. */
     private long container;
 
@@ -54,8 +54,15 @@ public abstract class VCustomInventory extends VInventory {
 
     static VCustomInventory create(InventoryType type, int size, InventoryHolder holder, Component title) {
         try {
-            return Impl.of(VCustomInventory.class)
-                    .getDeclaredConstructor(InventoryType.class, int.class, InventoryHolder.class, Component.class)
+            Class<?> iface = switch (type) {
+                case FURNACE, SMOKER, BLAST_FURNACE -> InventorySlots.Furnace.class;
+                case BREWING -> InventorySlots.Brewer.class;
+                case LECTERN -> InventorySlots.Lectern.class;
+                case CRAFTER -> org.bukkit.inventory.CrafterInventory.class;
+                default -> null;
+            };
+            var impl = iface == null ? Impl.of(VCustomInventory.class) : Impl.of(VCustomInventory.class, iface);
+            return impl.getDeclaredConstructor(InventoryType.class, int.class, InventoryHolder.class, Component.class)
                     .newInstance(type, size, holder, title);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
@@ -71,6 +78,11 @@ public abstract class VCustomInventory extends VInventory {
     static String menuType(String type, int size) {
         return switch (type) {
             case "DISPENSER", "DROPPER" -> "minecraft:generic_3x3";
+            case "FURNACE" -> "minecraft:furnace";
+            case "BLAST_FURNACE" -> "minecraft:blast_furnace";
+            case "SMOKER" -> "minecraft:smoker";
+            case "BREWING" -> "minecraft:brewing_stand";
+            case "LECTERN" -> "minecraft:lectern";
             case "CRAFTER" -> "minecraft:crafter_3x3";
             case "HOPPER" -> "minecraft:hopper";
             case "SHULKER_BOX" -> "minecraft:shulker_box";
@@ -82,7 +94,7 @@ public abstract class VCustomInventory extends VInventory {
      * The server's container of this inventory, made with the items when the first viewer opens
      * it; 0 when the server has none.
      */
-    long container() {
+    synchronized long container() {
         if (container != 0) {
             return container;
         }
@@ -102,7 +114,7 @@ public abstract class VCustomInventory extends VInventory {
     }
 
     /** A viewer left: after the last one the items come back here and the container goes. */
-    void viewerLeft(HumanEntity viewer) {
+    synchronized void viewerLeft(HumanEntity viewer) {
         viewers.remove(viewer);
         if (viewers.isEmpty() && container != 0) {
             refresh();
@@ -145,7 +157,7 @@ public abstract class VCustomInventory extends VInventory {
     }
 
     @Override
-    VItemStack slot(int index) {
+    synchronized VItemStack slot(int index) {
         if (container != 0) {
             refresh();
         }
@@ -155,7 +167,7 @@ public abstract class VCustomInventory extends VInventory {
 
     /** The slots hold the stacks themselves: a mirror writes through while it is still in its slot. */
     @Override
-    public String writeBack(int index, VItemStack stack, String before) {
+    public synchronized String writeBack(int index, VItemStack stack, String before) {
         if (slot(index) != stack) {
             return null;
         }
@@ -164,7 +176,7 @@ public abstract class VCustomInventory extends VInventory {
     }
 
     @Override
-    void put(int index, VItemStack stack) {
+    synchronized void put(int index, VItemStack stack) {
         if (container != 0) {
             refresh();
             write(index, stack);

@@ -77,9 +77,6 @@ public interface VPlayerStations extends Player {
     @Override
     default InventoryView openMerchant(org.bukkit.inventory.Merchant merchant, boolean force) {
         VEntityKinds.notNull(merchant, "merchant");
-        if (merchant instanceof org.bukkit.entity.AbstractVillager villager) {
-            return openTrader(villager, force);
-        }
         if (merchant.isTrading()) {
             if (!force) {
                 return null;
@@ -89,16 +86,16 @@ public interface VPlayerStations extends Player {
         InventoryView view = new VMenuTypes.Builder(new VMenuTypes.Type(NamespacedKey.minecraft("merchant")))
                 .merchant(merchant)
                 .build(this);
+        if (merchant instanceof org.bukkit.entity.AbstractVillager villager
+                && !org.openbukkit.abi.SoulMenuTargets.available()) {
+            return openTrader(villager, false);
+        }
+        ((VInventoryView) view).directTrade = true;
         openInventory(view);
-        return view;
+        return ((VInventoryView) view).scheduled || ((VPlayer) this).openView == view ? view : null;
     }
 
-    /**
-     * The server opens the villager's own trading screen with its offers ({@code
-     * players.open_merchant}, as Paper's {@code setTradingPlayer} and {@code
-     * openTradingScreen}); its open event re-enters this plugin call and is dropped, so the
-     * view is made here.
-     */
+    /** Legacy hosts have no typed targets. */
     private InventoryView openTrader(org.bukkit.entity.AbstractVillager villager, boolean force) {
         VPlayer self = (VPlayer) this;
         if (!villager.getWorld().equals(getWorld())) {

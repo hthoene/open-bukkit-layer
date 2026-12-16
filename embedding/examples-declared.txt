@@ -19,6 +19,7 @@ soulshale.blocks.*
 soulshale.chunks.*
 soulshale.items.*
 soulshale.inventories.*
+soulshale.menu_targets.*
 soulshale.recipes.*
 soulshale.advancements.*
 soulshale.scheduler.*

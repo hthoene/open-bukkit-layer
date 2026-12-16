@@ -181,8 +181,11 @@ public abstract class VPlayerInventory extends VHumanInventory {
 
     @Override
     public List<HumanEntity> getViewers() {
-        // Other players cannot open a player's inventory on Soulshale.
-        return List.of(player);
+        List<HumanEntity> viewers = new java.util.ArrayList<>();
+        viewers.add(player);
+        for (VPlayer p : Layer.server.players.values())
+            if (p != player && p.openView != null && p.openView.top == this) viewers.add(p);
+        return viewers;
     }
 
     /**

@@ -27,8 +27,15 @@ final class VMerchant implements Merchant {
         this.title = title;
     }
 
-    /** A merchant menu view for a plugin's merchant (a new one without); villagers trade only through the game. */
+    /** Build the view without taking the merchant's current trading session. */
     static InventoryView view(VPlayer player, Merchant merchant, Component title) {
+        if (merchant instanceof org.bukkit.entity.AbstractVillager villager) {
+            VMenuInventory inventory = VMenuInventory.create(player, "minecraft:merchant");
+            inventory.trader = villager;
+            VInventoryView view = VInventoryView.create(player, inventory, title == null ? villager.name() : title);
+            if (view instanceof VMenuViews.Merchants m) m.merchant = villager;
+            return view;
+        }
         if (merchant != null && !(merchant instanceof VMerchant)) {
             throw new UnsupportedOperationException(
                     "Open Bukkit Layer: opening the trades of a villager or wandering trader for a player");

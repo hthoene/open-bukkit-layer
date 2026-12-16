@@ -22,6 +22,18 @@ public abstract class VInventoryView implements InventoryView {
     /** The container id of the menu the layer opened for this view (0: not opened by the layer). */
     int containerId;
 
+    long session;
+    boolean checkReachable;
+    boolean directTrade;
+    boolean remote;
+    boolean scheduled;
+    VMenuTarget target;
+    VCustomInventory backing;
+
+    int topSlots() {
+        return top instanceof VPlayerInventory ? 36 : top.getSize();
+    }
+
     protected VInventoryView(VPlayer player, VInventory top, Component title) {
         this.player = player;
         this.top = top;
@@ -33,9 +45,11 @@ public abstract class VInventoryView implements InventoryView {
             @SuppressWarnings("unchecked")
             Class<VInventoryView> typed = top instanceof VMenuInventory m
                     ? (Class<VInventoryView>) VMenuViews.viewClass(m.menuType)
-                    : top instanceof VBlockInventory block && block.live() && block.menuType() != null
-                            ? (Class<VInventoryView>) VMenuViews.viewClass(block.menuType())
-                            : null;
+                    : top instanceof VCustomInventory custom
+                            ? (Class<VInventoryView>) VMenuViews.viewClass(custom.menuType())
+                            : top instanceof VBlockInventory block && block.menuType() != null
+                                    ? (Class<VInventoryView>) VMenuViews.viewClass(block.menuType())
+                                    : null;
             VInventoryView view = Impl.of(typed != null ? typed : VInventoryView.class)
                     .getDeclaredConstructor(VPlayer.class, VInventory.class, Component.class)
                     .newInstance(player, top, title);
@@ -66,9 +80,11 @@ public abstract class VInventoryView implements InventoryView {
     public static org.bukkit.inventory.MenuType menuTypeOf(Inventory top) {
         String key = top instanceof VMenuInventory m
                 ? m.menuType
-                : top instanceof VCustomInventory || top.getType() == InventoryType.CHEST
-                        ? VCustomInventory.menuType(top.getType().name(), top.getSize())
-                        : null;
+                : top instanceof VPlayerInventory
+                        ? "minecraft:generic_9x4"
+                        : top instanceof VCustomInventory || top.getType() == InventoryType.CHEST
+                                ? VCustomInventory.menuType(top.getType().name(), top.getSize())
+                                : null;
         if (key != null) {
             org.bukkit.NamespacedKey k = org.bukkit.NamespacedKey.fromString(key);
             return k == null ? null : org.bukkit.Registry.MENU.get(k);
@@ -106,12 +122,12 @@ public abstract class VInventoryView implements InventoryView {
             // as Paper: a slot the view does not have
             throw new IllegalArgumentException("Slot " + rawSlot + " is not in the view (" + countSlots() + " slots)");
         }
-        return rawSlot < top.getSize() ? top : getBottomInventory();
+        return rawSlot < topSlots() ? top : getBottomInventory();
     }
 
     @Override
     public int convertSlot(int rawSlot) {
-        int n = top.getSize();
+        int n = topSlots();
         if (rawSlot < n) {
             return rawSlot;
         }
@@ -137,7 +153,7 @@ public abstract class VInventoryView implements InventoryView {
             // as Paper: past the last slot is the hot bar's end
             return InventoryType.SlotType.QUICKBAR;
         }
-        int n = top.getSize();
+        int n = topSlots();
         if (slot < n) {
             if (getType() == InventoryType.CREATIVE) {
                 // Paper types a creative player's own view CREATIVE: its slots are no crafting grid
@@ -221,10 +237,14 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public ItemStack getCursor() {
-        if (own() && player.openView == null) {
+        if (player.openView == this || own() && player.openView == null) {
             // the player's own inventory is open: its cursor is the player's
             return player.getItemOnCursor();
         }
+        return cachedCursor();
+    }
+
+    ItemStack cachedCursor() {
         return cursor == null ? VItemStack.empty() : cursor;
     }
 
@@ -256,6 +276,7 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public int countSlots() {
+        if (top instanceof VPlayerInventory) return 72;
         return top.getSize() + getBottomInventory().getSize();
     }
 

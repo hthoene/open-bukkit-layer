@@ -106,6 +106,18 @@ SCENARIOS = [
         "probe mode_pass arrows_mode pass", "wait 2", "probe picked arrows_seen",
         "probe gone entities world 6.5 200 0.5 2", "probe inv_picked player pt00000",
     ]},
+    {"name": "Interaction drops", "plugins": [], "steps": [
+        "con tp pt00001 7.5 200 3.5", "con gamemode survival pt00000", "con setblock 2 200 -2 stone", "a !slot 2",
+        "con item replace entity pt00000 weapon.mainhand with emerald 4",
+        "probe arm_pc interaction_drop player cancel", "a !use 2 200 -2 1",
+        "probe player_cancelled interaction_drop check pt00000",
+        "probe arm_wc interaction_drop world cancel", "a !use 2 200 -2 1",
+        "probe world_cancelled interaction_drop check pt00000",
+        "probe arm_w interaction_drop world pass", "a !use 2 200 -2 1",
+        "probe world_drop interaction_drop check pt00000",
+        "probe arm_p interaction_drop player pass", "a !use 2 200 -2 1",
+        "probe player_drop interaction_drop check pt00000",
+    ]},
     # EntityDropItemEvent of a sheep a dispenser shears (cancelled: no wool drops, the sheep is
     # shorn all the same; then allowed) and Paper's PlayerPickBlockEvent of a middle click on a
     # block (cancelled: nothing changes; then moved to the last hotbar slot) and PlayerPickEntityEvent
@@ -848,7 +860,7 @@ SCENARIOS = [
 # The fixed set: popular plugins with their main commands, run every night (CI) with the jars
 # pinned in scripts/plugins.lock.json (scripts/scenario-test.sh --suite).
 SUITE = [
-    "Block break statistics",
+    "Block break statistics", "Interaction drops",
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",

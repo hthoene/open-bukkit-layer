@@ -1055,6 +1055,9 @@ final class SelfTestEvents {
                         && json.contains("\"minecraft:custom\":{\"minecraft:jump\":7,\"minecraft:deaths\":0}"),
                 "offline statistics file: " + json);
         java.nio.file.Files.delete(file);
+        check(
+                SelfTest.refuses(() -> Layer.server.setRespawnWorld(world), IllegalStateException.class),
+                "setRespawnWorld rejects a world that is not loaded");
         // What needs the server's newer interface versions reaches them.
         java.util.Map<String, Runnable> calls = new java.util.LinkedHashMap<>();
         calls.put("isVoidDamageEnabled", world::isVoidDamageEnabled);
@@ -1067,7 +1070,6 @@ final class SelfTestEvents {
         calls.put("isInDaylight", zombie::isInDaylight);
         calls.put("setMaxPlayers", () -> Layer.server.setMaxPlayers(30));
         calls.put("setPauseWhenEmptyTime", () -> Layer.server.setPauseWhenEmptyTime(60));
-        calls.put("setRespawnWorld", () -> Layer.server.setRespawnWorld(world));
         calls.put("updateResources", Layer.server::updateResources);
         calls.put("craftItemResult", () -> Layer.server.craftItemResult(new org.bukkit.inventory.ItemStack[9], world));
         calls.put("setWardenWarningLevel", () -> player.setWardenWarningLevel(1));

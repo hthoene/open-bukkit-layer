@@ -53,7 +53,7 @@ final class OpenBukkitWorldAccess implements WorldNativeAccess<World, Integer, B
             return null;
         }
         boolean physics = sideEffects.shouldApply(SideEffect.NEIGHBORS) || sideEffects.shouldApply(SideEffect.UPDATE);
-        return NativeAccess.setState(world, position.x(), position.y(), position.z(), state, physics) ? old : null;
+        return NativeAccess.replaceState(world, position.x(), position.y(), position.z(), state, physics) ? old : null;
     }
 
     @Override

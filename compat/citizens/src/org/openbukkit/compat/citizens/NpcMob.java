@@ -51,15 +51,15 @@ public abstract class NpcMob extends VEntity implements NPCHolder {
 
     /** Adds the NPC to its world; false when the server refuses. */
     boolean spawn() {
-        Npcs.register(this);
+        if (spawned) {
+            return false;
+        }
         String key =
                 type == EntityType.PLAYER ? "minecraft:player" : type.getKey().toString();
         ai = npc != null && npc.useMinecraftAI();
         spawned = Npcs.spawn(spawnAt, getUniqueId(), key, profileName(), profileProperties(), false, ai);
-        if (!spawned) {
-            Npcs.unregister(this);
-        } else {
-            cacheLocation(spawnAt);
+        if (spawned) {
+            Npcs.register(this);
         }
         return spawned;
     }
@@ -67,28 +67,40 @@ public abstract class NpcMob extends VEntity implements NPCHolder {
     /** Removes the NPC from its world. */
     void despawn() {
         if (spawned) {
-            spawned = false;
             // A respawned NPC's new entity has the same UUID: only this one's is removed.
             if (Npcs.current(this)) {
                 Npcs.remove(this);
             }
+            spawned = false;
         }
         Npcs.unregister(this);
     }
 
     @Override
     public boolean isValid() {
-        return spawned && Npcs.get(this, org.openbukkit.abi.SoulEntities.prop.NETWORK_ID, -1) > 0;
+        return spawned && Npcs.current(this) && super.isValid();
     }
 
     @Override
     public void remove() {
-        despawn();
+        Bridge.despawn(this);
+    }
+
+    @Override
+    public Location getLocation(Location into) {
+        if (spawned || spawnAt == null || into == null) {
+            return super.getLocation(into);
+        }
+        into.setWorld(spawnAt.getWorld());
+        into.set(spawnAt.getX(), spawnAt.getY(), spawnAt.getZ());
+        into.setYaw(spawnAt.getYaw());
+        into.setPitch(spawnAt.getPitch());
+        return into;
     }
 
     /** The height of its eyes above its feet: Vanilla's default of 85 % of its height. */
     public double getEyeHeight() {
-        return Npcs.get(this, org.openbukkit.abi.SoulEntities.prop.HEIGHT, 1.8) * 0.85;
+        return Bridge.property(this, org.openbukkit.abi.SoulEntities.prop.HEIGHT, 1.8) * 0.85;
     }
 
     public double getEyeHeight(boolean ignorePose) {
@@ -98,7 +110,7 @@ public abstract class NpcMob extends VEntity implements NPCHolder {
     public Location getEyeLocation() {
         Location at = getLocation();
         at.setY(at.getY() + getEyeHeight());
-        at.setYaw((float) Npcs.get(this, org.openbukkit.abi.SoulEntities.prop.HEAD_YAW, at.getYaw()));
+        at.setYaw((float) Bridge.property(this, org.openbukkit.abi.SoulEntities.prop.HEAD_YAW, at.getYaw()));
         return at;
     }
 

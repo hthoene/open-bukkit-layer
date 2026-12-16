@@ -41,9 +41,16 @@ final class ShadowChunkCache extends ServerChunkCache {
 
     @Override
     public CompletableFuture<ChunkResult<ChunkAccess>> getChunkFuture(int x, int z, ChunkStatus status, boolean load) {
-        ChunkAccess chunk = getChunkNow(x, z);
-        return CompletableFuture.completedFuture(
-                chunk != null ? ChunkResult.of(chunk) : ChunkResult.error("Chunk not loaded"));
+        if (ShadowLevel.networkThread()) {
+            return CompletableFuture.completedFuture(ChunkResult.error("Cannot read a chunk on the network thread"));
+        }
+        try {
+            ChunkAccess chunk = getChunkNow(x, z);
+            return CompletableFuture.completedFuture(
+                    chunk != null ? ChunkResult.of(chunk) : ChunkResult.error("Chunk not loaded"));
+        } catch (RuntimeException e) {
+            return CompletableFuture.failedFuture(e);
+        }
     }
 
     /** Also Paper's {@code isChunkLoaded} (the loader adds it as this). */

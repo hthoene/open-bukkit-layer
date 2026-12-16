@@ -33,7 +33,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     }
 
     void requireSession() {
-        if (leaving || !isOnline()) {
+        if (!isValid()) {
             throw new IllegalStateException("Player session is no longer active");
         }
     }
@@ -159,10 +159,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         });
     }
 
-    /**
-     * Set when the quit event starts: the world has let the player go while the quit handlers run,
-     * and tasks on other threads (AuthMe's restore after quit) still see the player online.
-     */
+    /** The connection has ended, but the world keeps the player until the quit handlers return. */
     volatile boolean leaving;
 
     double get(int prop) {

@@ -127,6 +127,35 @@ public final class NativeAccess {
         }
     }
 
+    /** Physics listeners can inspect the six neighbours of each updated neighbour. The
+     * read-only callback cannot load chunks, so do it on the writer at chunk edges. */
+    static boolean preparePhysics(VWorld world, int x, int z) {
+        int dx = edge(x);
+        int dz = edge(z);
+        if ((dx == 0 && dz == 0) || !Events.listens(org.bukkit.event.block.BlockPhysicsEvent.class)) {
+            return true;
+        }
+        int cx = x >> 4;
+        int cz = z >> 4;
+        return (dx == 0 || ready(world, cx + dx, cz))
+                && (dz == 0 || ready(world, cx, cz + dz))
+                && (!corner(x) || !corner(z) || ready(world, cx + dx, cz + dz));
+    }
+
+    private static int edge(int coordinate) {
+        int local = coordinate & 15;
+        return local < 2 ? -1 : local > 13 ? 1 : 0;
+    }
+
+    private static boolean corner(int coordinate) {
+        return (coordinate & 15) == 0 || (coordinate & 15) == 15;
+    }
+
+    private static boolean ready(VWorld world, int x, int z) {
+        return world.isChunkLoaded(x, z)
+                || SoulChunks.load(Ctx.current(), world.nativeWorld(), x, z) == SoulCore.status.OK;
+    }
+
     /** The block state id, or -1 outside the world. */
     public static int state(World world, int x, int y, int z) {
         if (x < -30000000 || x >= 30000000 || z < -30000000 || z >= 30000000) return -1;
@@ -143,6 +172,9 @@ public final class NativeAccess {
         int status = SoulBlocks.get(Ctx.current(), world(s, world), s.pos(x, y, z), out);
         if (notLoaded(status) && loadChunk(((VWorld) world).id, x >> 4, z >> 4)) {
             status = SoulBlocks.get(Ctx.current(), world(s, world), s.pos(x, y, z), out);
+        }
+        if (notLoaded(status)) {
+            throw new IllegalStateException("Chunk unavailable for block read at " + x + ", " + y + ", " + z);
         }
         Ctx.check(status, "block read");
         return out.get(JAVA_INT, 0);
@@ -162,6 +194,7 @@ public final class NativeAccess {
     }
 
     private static boolean setState(World world, int x, int y, int z, int state, boolean physics, int bits) {
+        if (physics && !preparePhysics((VWorld) world, x, z)) return false;
         var s = Native.scratch();
         MemorySegment changed = s.alloc(4);
         int status = SoulBlocks.set(
@@ -178,6 +211,7 @@ public final class NativeAccess {
 
     /** Replaces a block now without dropping container contents. Only an actual change succeeds. */
     public static boolean replaceState(World world, int x, int y, int z, int state, boolean physics) {
+        if (physics && !preparePhysics((VWorld) world, x, z)) return false;
         var s = Native.scratch();
         MemorySegment changed = s.alloc(4);
         int mode = (physics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS)

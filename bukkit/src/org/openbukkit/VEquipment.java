@@ -41,43 +41,71 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
         };
     }
 
+    private static int index(EquipmentSlot slot) {
+        return switch (slot) {
+            case HAND -> 0;
+            case OFF_HAND -> 1;
+            case FEET -> 2;
+            case LEGS -> 3;
+            case CHEST -> 4;
+            case HEAD -> 5;
+            case BODY -> 6;
+            case SADDLE -> 7;
+        };
+    }
+
+    private int read(EquipmentSlot slot, String[] snbt) {
+        var state = entity.draft;
+        if (state == null || state.handle() == 0) return EntityApi.slot(entity.getUniqueId(), names(slot)[0], snbt);
+        var out = Native.scratch().alloc(Long.BYTES);
+        int status = SoulEntities.prepared_slot(Native.plugin, state.prepared, index(slot), out);
+        if (status == SoulCore.status.OK) {
+            String text = Api.takeInventory(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0));
+            snbt[0] = text.isEmpty() ? "{}" : text;
+        }
+        return status;
+    }
+
+    private int write(EquipmentSlot slot, ItemStack item) {
+        var state = entity.draft;
+        String snbt = VItemStack.snbt(item);
+        if (state == null || state.handle() == 0) return EntityApi.setSlot(entity.getUniqueId(), names(slot)[0], snbt);
+        long stack = Api.inventoryStack(snbt);
+        try {
+            return SoulEntities.set_prepared_slot(Native.plugin, state.prepared, index(slot), stack);
+        } finally {
+            Api.release(stack);
+        }
+    }
+
     @Override
     public ItemStack getItem(EquipmentSlot slot) {
-        if (entity instanceof VEntity v && Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(v.worldId(), () -> getItem(slot));
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(entity.worldId(), () -> getItem(slot));
         }
         String[] snbt = new String[1];
-        Ctx.check(EntityApi.slot(entity.getUniqueId(), names(slot)[0], snbt), "EntityEquipment.getItem");
+        Ctx.check(read(slot, snbt), "EntityEquipment.getItem");
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
         // A mirror of the slot, as Paper's: its changes write through.
         return v.isEmpty() ? v : v.mirror(this, slot.ordinal());
     }
 
-    /** The slot's stack ({@link VItemStack.Slots#raw}), null when it cannot be read (the entity is gone). */
-    private String raw(String name) {
+    private String raw(EquipmentSlot slot) {
         String[] snbt = new String[1];
-        return EntityApi.slot(entity.getUniqueId(), name, snbt) == SoulCore.status.OK
-                ? VItemStack.Slots.raw(VItemStack.fromSnbt(snbt[0]))
-                : null;
+        return read(slot, snbt) == SoulCore.status.OK ? VItemStack.Slots.raw(VItemStack.fromSnbt(snbt[0])) : null;
     }
 
     @Override
     public String writeBack(int slot, VItemStack stack, String before) {
-        String name = names(EquipmentSlot.values()[slot])[0];
-        String now = raw(name);
-        if (now == null
-                || !now.equals(before)
-                || EntityApi.setSlot(entity.getUniqueId(), name, VItemStack.snbt(stack)) != SoulCore.status.OK) {
-            return null;
-        }
-        return raw(name);
+        EquipmentSlot equipment = EquipmentSlot.values()[slot];
+        String now = raw(equipment);
+        if (now == null || !now.equals(before) || write(equipment, stack) != SoulCore.status.OK) return null;
+        return raw(equipment);
     }
 
     @Override
     public void setItem(EquipmentSlot slot, ItemStack item) {
-        Ctx.check(
-                EntityApi.setSlot(entity.getUniqueId(), names(slot)[0], VItemStack.snbt(item)),
-                "EntityEquipment.setItem");
+        Ctx.check(write(slot, item), "EntityEquipment.setItem");
     }
 
     @Override
@@ -218,13 +246,7 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
 
     @Override
     public void setDropChance(EquipmentSlot slot, float chance) {
-        var s = Native.scratch();
-        Ctx.check(
-                SoulEntities.merge_nbt(
-                        Ctx.current(),
-                        s.uuid(entity.getUniqueId()),
-                        s.str("{drop_chances:{" + names(slot)[1] + ":" + chance + "f}}")),
-                "EntityEquipment.setDropChance");
+        VEntityKinds.merge(entity, Map.of("drop_chances", Map.of(names(slot)[1], chance)));
     }
 
     @Override

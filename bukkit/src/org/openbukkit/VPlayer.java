@@ -280,12 +280,12 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public boolean isConnected() {
-        return isValid();
+        return !leaving && isOnline();
     }
 
     @Override
     public boolean isValid() {
-        return !leaving && isOnline();
+        return (!leaving || Events.quitting(this)) && isOnline();
     }
 
     @Override
@@ -1047,11 +1047,11 @@ public abstract class VPlayer extends VPlayerDisplay
             throw new IllegalArgumentException("location" + (location == null ? "" : ".world") + " cannot be null");
         }
         location.checkFinite();
-        if (!isValid()
-                || !Ctx.mine()
-                || !(location.getWorld() instanceof VWorld target)
-                || currentWorld() != target
-                || teleportId() == null) {
+        if (!isValid() || !Ctx.mine() || !(location.getWorld() instanceof VWorld target) || teleportId() == null) {
+            return false;
+        }
+        VWorld from = currentWorld();
+        if (from != target && SoulPlayers.hostMinor() < 18) {
             return false;
         }
         Location to = location.clone();
@@ -1066,36 +1066,49 @@ public abstract class VPlayer extends VPlayerDisplay
             }
             to.checkFinite();
         }
-        if (to.getWorld() != target || !isValid() || currentWorld() != target) {
+        if (!(to.getWorld() instanceof VWorld destination)
+                || !isValid()
+                || currentWorld() != from
+                || Layer.server.world(destination.id) != destination) {
             return false;
         }
-        int x = to.getBlockX() >> 4;
-        int z = to.getBlockZ() >> 4;
-        if (!target.isChunkLoaded(x, z) && !NativeAccess.loadChunk(target.id, x, z)) {
-            return false;
-        }
-        if (!isValid() || currentWorld() != target || !target.isChunkLoaded(x, z)) {
-            return false;
+        boolean crossWorld = destination != from;
+        if (crossWorld) {
+            if (SoulPlayers.hostMinor() < 18) return false;
+        } else {
+            int x = to.getBlockX() >> 4;
+            int z = to.getBlockZ() >> 4;
+            if (!from.isChunkLoaded(x, z) && !NativeAccess.loadChunk(from.id, x, z)) {
+                return false;
+            }
+            if (!isValid() || currentWorld() != from || !from.isChunkLoaded(x, z)) {
+                return false;
+            }
         }
         Integer before = teleportId();
         if (before == null) {
             return false;
         }
         var s = Native.scratch();
-        MemorySegment loc = EntityApi.location(s, to, target.id);
+        MemorySegment loc = s.location(destination.handle, to.getX(), to.getY(), to.getZ(), to.getYaw(), to.getPitch());
         boolean previous = localTeleport;
         localTeleport = true;
         try {
-            if (SoulEntities.teleport(Ctx.current(), s.uuid(uuid), loc) != SoulCore.status.OK) {
+            int status = crossWorld
+                    ? SoulPlayers.move_now(Ctx.current(), s.uuid(uuid), loc)
+                    : SoulEntities.teleport(Ctx.current(), s.uuid(uuid), loc);
+            if (status != SoulCore.status.OK) {
                 return false;
             }
         } finally {
             localTeleport = previous;
         }
-        // Older hosts also return OK when a native listener cancelled the move.
-        Integer after = teleportId();
-        if (after == null || after < 0 || after.equals(before)) {
-            return false;
+        if (!crossWorld) {
+            // Older hosts also return OK when a native listener cancelled the move.
+            Integer after = teleportId();
+            if (after == null || after < 0 || after.equals(before)) {
+                return false;
+            }
         }
         movedFrom = null;
         return true;

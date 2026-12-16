@@ -22,6 +22,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     volatile VWorldGaps.Unspawned.State draft;
+    boolean inSpawnEvent;
 
     /** CraftBukkit's type ({@code CraftPersistentDataContainer}): plugins built against it link to that descriptor. */
     @Override
@@ -482,13 +483,20 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
         if (key == 0) return null;
         checkSession();
-        int status = SoulEntities.attribute(Ctx.current(), s.uuid(uuid), key, out);
+        int status = readAttribute(key, out);
         if (status == SoulCore.status.INVALID_ARGUMENT) return null;
         Ctx.check(status, "Attributable.getAttribute");
-        if (touch) {
+        if (touch && draft == null && !inSpawnEvent) {
             touchAttribute(key);
         }
         return VAttribute.create(this, attribute);
+    }
+
+    private int readAttribute(int key, MemorySegment out) {
+        var state = draft;
+        return state != null && state.handle() != 0
+                ? SoulEntities.prepared_attribute(Native.plugin, state.prepared, key, out)
+                : SoulEntities.attribute(Ctx.current(), Native.scratchKept().uuid(uuid), key, out);
     }
 
     /** The attributes whose instance {@link #touchAttribute} made, null before the first. */
@@ -526,7 +534,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getValue");
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
-        Ctx.check(SoulEntities.attribute(Ctx.current(), s.uuid(uuid), key, out), "AttributeInstance.getValue");
+        Ctx.check(readAttribute(key, out), "AttributeInstance.getValue");
         return new double[] {
             out.get(JAVA_DOUBLE, SoulEntities.AttributeValue.base),
             out.get(JAVA_DOUBLE, SoulEntities.AttributeValue.value)
@@ -535,6 +543,13 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     void setAttributeBase(org.bukkit.attribute.Attribute attribute, double value) {
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.setBaseValue");
+        var state = draft;
+        if (state != null && state.handle() != 0) {
+            Ctx.check(
+                    SoulEntities.set_prepared_base(Native.plugin, state.prepared, key, value),
+                    "AttributeInstance.setBaseValue");
+            return;
+        }
         write(
                 () -> SoulEntities.set_attribute_base(
                         Ctx.current(), Native.scratch().uuid(uuid), key, value),

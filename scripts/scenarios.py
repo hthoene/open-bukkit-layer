@@ -67,9 +67,13 @@ items:
 
 SCENARIOS = [
     {"name": "Block break statistics", "plugins": [], "steps": [
-        "probe listen break_stats", "con setblock 2 200 2 coal_ore", "wait 1",
-        "b !dig 2 200 2", "wait 1", "probe counts break_stats_result pt00001",
-    ]},
+        "probe listen break_stats", "probe start break_player pt00001", "wait 1",
+        "con setblock 2 200 2 coal_ore", "wait 1", "b !dig 2 200 2", "wait 1",
+        "probe counts break_stats_result pt00001", "probe actions break_player_result pt00001",
+    ], "expect": {"actions": [
+        r"STONE/12\.0/11/13/0\.25/0\.125/true/5/4/false", "level=12", "removed=true/AIR",
+        r"interact/10\.0/12/9", r"COAL_ORE/10\.0/12/9", "level=13", r"after/10\.0/13/9",
+    ]}},
     {"name": "Baseline (no plugins)", "plugins": [], "steps": [
         "a /give pt00001 diamond 5", "a /tp pt00001 6.5 200 2.5", "wait 1",
         "probe give player pt00001", "b hello from b", "chat chat",
@@ -78,7 +82,12 @@ SCENARIOS = [
         "run list list", "chat end",
         # A plugin's own thread reads positions (voice chat plugins on their UDP thread).
         "probe near thread_pos pt00001", "con tp pt00001 300.5 200 0.5", "wait 1", "probe far thread_pos pt00001",
-    ], "mask": [r"(?<=online: ).*"]},
+        "probe start game_mode pt00000", "await 5 game_mode_result ~ CREATIVE", "probe modes game_mode_result",
+    ], "mask": [r"(?<=online: ).*"], "expect": {"modes": [
+        r'^\[\["CREATIVE", "SURVIVAL", "PLUGIN", true, 7, 13, "APPLE", 3\], "SURVIVAL", '
+        r'\["SURVIVAL", "CREATIVE", "PLUGIN", true, 7, 13, "APPLE", 3\], "CREATIVE", '
+        r'\["CREATIVE", "SURVIVAL", "PLUGIN", true, 7, 13, "APPLE", 3\], "CREATIVE"\]$',
+    ]}},
     {"name": "EssentialsX", "plugins": ["EssentialsX", "Vault"], "mask": [r"\d+ seconds?"], "steps": [
         "a /sethome base", "con tp pt00000 20.5 200 20.5", "a /home base", "wait 2",
         "probe home player pt00000", "chat homes",
@@ -654,7 +663,7 @@ SCENARIOS = [
                               "expect": [r"tracking: zombie 128 -> 128"]},
      }},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
-        "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
+        "run creatures sa creatures", "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
         "probe source blocks world 0 205 -3 2 207 -1", "probe rotated blocks world 8 205 -3 10 207 -1",
         "probe mirrored blocks world 0 205 8 2 207 10",
         "run vanilla sa vanilla", "wait 1", "probe igloo blocks world 20 205 10 26 209 17",
@@ -668,7 +677,10 @@ SCENARIOS = [
         "probe stat_start async_stat pt00000", "wait 2", "probe stat async_stat_result pt00000",
         # A plugin recipe of an exact stack (ExactChoice): matched by item and components, not count.
         "probe exact_add exact add", "wait 1", "probe exact exact test", "probe book exact book pt00000",
-    ]},
+        "con sa preparequit", "wait 1", "con kick pt00001", "wait 2", "run quit sa quit",
+    ],
+     "expect": {"console:creatures": [r"prepared creatures true"],
+                "console:quit": [r"quit: world CREATIVE 11 0\.3 7\.0 13, online after: false"]}},
     {"name": "Client views", "plugins": ["local:clientviews"],
      "drop": [r"view: got level_event (1025|2001) ", r"view: got health 20\.0 food=20 ",
               r"view: got (entity_event (self|other) (3|15|19|22|23|24|28)|experience 0\.00 level=0 total=0)$",

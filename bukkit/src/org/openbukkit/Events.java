@@ -730,6 +730,13 @@ final class Events {
         }
     }
 
+    /** Only the quit listeners on the callback thread still have the player's live world view. */
+    private static final ScopedValue<VPlayer> QUITTING = ScopedValue.newInstance();
+
+    static boolean quitting(VPlayer player) {
+        return Ctx.mine() && QUITTING.isBound() && QUITTING.get() == player;
+    }
+
     private static final class Quit extends State {
         private final PlayerQuitEvent event;
         private final VPlayer player;
@@ -738,9 +745,9 @@ final class Events {
         private Quit(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
-            player.leaving = true;
             message = fromJson(str(e, SoulEvents.PlayerJoinEvent.message));
             event = new PlayerQuitEvent(player, message, PlayerQuitEvent.QuitReason.DISCONNECTED);
+            player.leaving = true;
         }
 
         static Quit of(MemorySegment e) {
@@ -750,20 +757,27 @@ final class Events {
 
         @Override
         void stage(EventPriority p) {
-            Layer.server.pluginManager.call(event, p);
-            Component now = event.quitMessage();
-            if (now != message) {
-                message = now;
-                setText(
-                        header.get(ADDRESS, SoulEvents.PlayerJoinEvent.message_out),
-                        now == null ? "" : Texts.json(now),
-                        SoulCore.text_format.JSON);
+            try {
+                ScopedValue.where(QUITTING, player).run(() -> Layer.server.pluginManager.call(event, p));
+                Component now = event.quitMessage();
+                if (now != message) {
+                    message = now;
+                    setText(
+                            header.get(ADDRESS, SoulEvents.PlayerJoinEvent.message_out),
+                            now == null ? "" : Texts.json(now),
+                            SoulCore.text_format.JSON);
+                }
+            } catch (Throwable failure) {
+                done();
+                throw failure;
             }
         }
 
         @Override
         void done() {
-            Layer.server.left(player);
+            if (player.isOnline()) {
+                Layer.server.left(player);
+            }
         }
     }
 

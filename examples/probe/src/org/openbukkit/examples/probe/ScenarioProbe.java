@@ -49,6 +49,7 @@ final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private final ProbePlugin plugin;
     private InteractionDrops interactionDrops;
+    private GameModeProbe gameMode;
 
     ScenarioProbe(ProbePlugin plugin) {
         this.plugin = plugin;
@@ -100,7 +101,19 @@ final class ScenarioProbe implements CommandExecutor {
                 Bukkit.getPluginManager().registerEvents(new StatisticProbe(), plugin);
                 yield "started";
             }
+            case "break_player" -> {
+                Player player = Bukkit.getPlayerExact(a[0]);
+                Bukkit.getScheduler().runTask(plugin, () -> StatisticProbe.breakBlock(plugin, player));
+                yield "scheduled";
+            }
+            case "break_player_result" -> StatisticProbe.playerResult(Bukkit.getPlayerExact(a[0]));
             case "break_stats_result" -> StatisticProbe.result(Bukkit.getPlayerExact(a[0]));
+            case "game_mode" -> {
+                gameMode = new GameModeProbe();
+                gameMode.start(plugin, Bukkit.getPlayerExact(a[0]));
+                yield "started";
+            }
+            case "game_mode_result" -> gameMode.result();
             case "async_stat" -> asyncStatistic(a[0]);
             case "async_stat_result" -> ASYNC_STATISTICS.get(a[0]);
             case "exact" -> exactRecipe(a);

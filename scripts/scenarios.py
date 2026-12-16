@@ -220,7 +220,8 @@ SCENARIOS = [
         "con tp pt00000 0.5 200 3.5", "a //paste", "wait 1",
         "probe chest blocks world 0 205 0 0 205 0", "run chest_items data get block 0 205 0 Items",
     ]},
-    {"name": "FastAsyncWorldEdit", "plugins": ["FastAsyncWorldEdit"], "drop": [r"[\d.]+s elapsed"], "steps": [
+    {"name": "FastAsyncWorldEdit", "plugins": ["FastAsyncWorldEdit"], "drop": [r"[\d.]+s elapsed"],
+     "expect": {"biome": ["gold_block"]}, "steps": [
         "a //pos1 0,205,5", "a //pos2 2,207,7", "a //set stone", "wait 6",
         "probe set blocks world 0 205 5 2 207 7",
         "a //replace stone oak_planks", "wait 6", "probe replace blocks world 0 205 5 2 207 7",
@@ -228,6 +229,10 @@ SCENARIOS = [
         "a //size", "chat edits",
         "a //copy", "wait 3", "con tp pt00000 10.5 200 0.5", "a //paste", "wait 6",
         "probe paste blocks world 10 205 5 12 207 7", "chat paste",
+        "con fillbiome 0 204 4 3 207 7 minecraft:desert", "con tp pt00000 0.5 200 0.5", "wait 1",
+        "a //pos1 0,204,4", "a //pos2 2,206,5", "a //copy -b", "wait 3", "con tp pt00000 16.5 200 0.5", "wait 1", "a //paste -b", "wait 6",
+        "con execute if biome 16 204 4 minecraft:desert run setblock 16 210 5 gold_block", "wait 1",
+        "probe biome blocks world 16 210 5 16 210 5", "chat biomes",
     ]},
     {"name": "WorldGuard", "plugins": ["WorldEdit", "WorldGuard"], "drop": [r"background saved"], "steps": [
         "con fill 10 200 10 14 200 14 stone",

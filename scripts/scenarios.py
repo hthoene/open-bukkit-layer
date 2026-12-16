@@ -851,13 +851,21 @@ SCENARIOS = [
     ]},
     {"name": "CoreProtect", "plugins": ["CoreProtect"], "mask": NUMBERS,
      "reference_gap": "CoreProtect 25.0 disables itself on Minecraft 26.4 (not supported)",
+     "expect": {"death": [r"^\[31\.0, 35\.0, 1\]$"], "loot": ["minecraft:porkchop"],
+                "chat:kills": [r"(?i)killed .*pig\b"]},
      "steps": [
+        "probe listen death_attributes",
+        'con summon pig 6 200 -2 {NoAI:1b,attributes:[{id:"minecraft:max_health",base:31,'
+        'modifiers:[{id:"test:bonus",amount:4,operation:"add_value"}]}]}',
+        "con damage @e[type=pig,limit=1,sort=nearest,x=6,y=200,z=-2] 50 minecraft:player_attack by pt00000",
+        "probe death death_attributes_result", "probe loot item_types world 6 200 -2 3",
         "wait 5", "con setblock 2 200 2 stone", "con setblock 3 200 2 oak_planks", "wait 1",
         "b !dig 2 200 2", "wait 1", "b !dig 3 200 2", "wait 8",
         "probe dug blocks world 2 200 2 3 200 2",
         "a /co lookup u:pt00001 t:1h", "wait 4", "chat lookup",
         "a /co rollback u:pt00001 t:1h r:20", "wait 8", "probe rolled_back blocks world 2 200 2 3 200 2", "chat rollback",
         "a /co inspect", "wait 1", "chat inspect",
+        "a /co lookup u:pt00000 a:kill t:1h", "wait 4", "chat kills",
     ]},
     # GrimAC (PacketEvents shaded) checks a survival player's movement on the tapped network: an
     # impossible step is set back. Its player arguments are Minecraft's entity selector (cloud).

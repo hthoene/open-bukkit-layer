@@ -518,6 +518,10 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         } catch (UnsupportedOperationException e) {
             status = SoulCore.status.OK; // an older server keeps no instances: nothing to make
         }
+        if (status == SoulCore.status.WRONG_OWNER) {
+            // A read-only event supplied the live attribute. Retry instance creation on the next access.
+            return;
+        }
         Ctx.check(status, "Attributable.getAttribute");
         if (touched == null) {
             touched = java.util.concurrent.ConcurrentHashMap.newKeySet();

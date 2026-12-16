@@ -19,6 +19,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -26,6 +27,9 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.RegisteredServiceProvider;
@@ -50,10 +54,23 @@ final class ScenarioProbe implements CommandExecutor {
     private final ProbePlugin plugin;
     private InteractionDrops interactionDrops;
     private GameModeProbe gameMode;
+    private DeathAttributes deathAttributes;
     private InteractionProbe interaction;
 
     ScenarioProbe(ProbePlugin plugin) {
         this.plugin = plugin;
+    }
+
+    private static final class DeathAttributes implements Listener {
+        private volatile List<Number> result = List.of();
+
+        @EventHandler
+        public void onDeath(EntityDeathEvent event) {
+            if (event.getEntity() instanceof org.bukkit.entity.Pig pig) {
+                var health = pig.getAttribute(Attribute.MAX_HEALTH);
+                result = List.of(health.getBaseValue(), health.getValue(), health.getModifiers().size());
+            }
+        }
     }
 
     @Override
@@ -120,6 +137,12 @@ final class ScenarioProbe implements CommandExecutor {
                 yield "started";
             }
             case "game_mode_result" -> gameMode.result();
+            case "death_attributes" -> {
+                deathAttributes = new DeathAttributes();
+                Bukkit.getPluginManager().registerEvents(deathAttributes, plugin);
+                yield "started";
+            }
+            case "death_attributes_result" -> deathAttributes.result;
             case "async_stat" -> asyncStatistic(a[0]);
             case "async_stat_result" -> ASYNC_STATISTICS.get(a[0]);
             case "exact" -> exactRecipe(a);

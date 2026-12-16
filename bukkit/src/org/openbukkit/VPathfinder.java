@@ -17,8 +17,7 @@ import org.openbukkit.jvm.Native;
 
 /**
  * Paper's {@link Pathfinder} of a mob on {@code soulshale.ai}: the mob's own navigation finds
- * and follows paths. Reads answer on the mob's owner (empty elsewhere); writes off its owner
- * wait for its world's next tick.
+ * and follows paths on the mob's owner.
  */
 final class VPathfinder implements Pathfinder {
     private final Mob mob;
@@ -59,19 +58,9 @@ final class VPathfinder implements Pathfinder {
         return mob.getUniqueId();
     }
 
-    private int worldId() {
-        return mob instanceof VEntity v ? v.worldId() : -1;
-    }
-
-    /** A write on the mob's owner: now when this callback owns it, else in its next tick. */
-    // ReturnValueIgnored: the write is retried for its effect; a status after the event has no caller to go to.
-    @SuppressWarnings("ReturnValueIgnored")
     private int write(java.util.function.IntSupplier call) {
-        int status = Ctx.current().address() == 0 ? SoulCore.status.WRONG_OWNER : call.getAsInt();
-        if (status == SoulCore.status.WRONG_OWNER && worldId() >= 0) {
-            Layer.server.scheduler.onWorld(worldId(), call::getAsInt);
-        }
-        return status;
+        if (Ctx.asyncTask() && mob instanceof VEntity v) return v.onOwner(call::getAsInt);
+        return Ctx.current().address() == 0 ? SoulCore.status.WRONG_OWNER : call.getAsInt();
     }
 
     /** The points of a path result; null when there is none. */
@@ -93,9 +82,8 @@ final class VPathfinder implements Pathfinder {
                     item.get(JAVA_INT, pos + SoulCore.BlockPos.y),
                     item.get(JAVA_INT, pos + SoulCore.BlockPos.z)));
         });
-        if (status != SoulCore.status.OK) {
-            return null;
-        }
+        if (status == SoulCore.status.NOT_FOUND && mob.isValid()) return null;
+        Ctx.check(status, "Pathfinder path");
         return new Result(List.copyOf(points), next[0] < 0 ? points.size() : next[0], reaches[0], target);
     }
 
@@ -107,10 +95,12 @@ final class VPathfinder implements Pathfinder {
     @Override
     public void stopPathfinding() {
         UUID id = uuid();
-        write(() -> {
-            var s = Native.scratch();
-            return SoulAi.navigate(Ctx.current(), s.uuid(id), s.vec3(0, 0, 0), 0);
-        });
+        Ctx.check(
+                write(() -> {
+                    var s = Native.scratch();
+                    return SoulAi.navigate(Ctx.current(), s.uuid(id), s.vec3(0, 0, 0), 0);
+                }),
+                "Pathfinder.stopPathfinding");
     }
 
     @Override
@@ -121,14 +111,19 @@ final class VPathfinder implements Pathfinder {
 
     @Override
     public PathResult getCurrentPath() {
+        if (Ctx.asyncTask() && mob instanceof VEntity v) return v.onOwner(this::getCurrentPath);
         var s = Native.scratch();
         return points(sink -> SoulAi.path(Ctx.current(), s.uuid(uuid()), sink), null);
     }
 
     @Override
     public PathResult findPath(Location loc, int radius) {
-        if (loc == null || Ctx.current().address() == 0) {
+        if (loc == null) {
             return null;
+        }
+        if (Ctx.asyncTask() && mob instanceof VEntity v) {
+            Location target = loc.clone();
+            return v.onOwner(() -> findPath(target, radius));
         }
         var s = Native.scratch();
         return points(
@@ -149,7 +144,7 @@ final class VPathfinder implements Pathfinder {
     /** Follows a path: the mob's navigation walks to where it leads. */
     @Override
     public boolean moveTo(PathResult path, double speed) {
-        if (path == null) {
+        if (path == null || !Double.isFinite(speed) || speed <= 0) {
             return false;
         }
         Location to = path instanceof Result r && r.target != null ? r.target : path.getFinalPoint();
@@ -164,22 +159,25 @@ final class VPathfinder implements Pathfinder {
             var s = Native.scratch();
             return SoulAi.navigate(Ctx.current(), s.uuid(id), s.vec3(x, y, z), speed);
         });
-        return status == SoulCore.status.OK || status == SoulCore.status.WRONG_OWNER;
+        return status == SoulCore.status.OK;
     }
 
     private int navFlags() {
+        if (Ctx.asyncTask() && mob instanceof VEntity v) return v.onOwner(this::navFlags);
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SoulAi.nav_flags(Ctx.current(), s.uuid(uuid()), out) == SoulCore.status.OK
-                ? out.get(JAVA_INT, 0)
-                : SoulAi.nav_flag.PASS_DOORS;
+        Ctx.check(SoulAi.nav_flags(Ctx.current(), s.uuid(uuid()), out), "Pathfinder flags");
+        return out.get(JAVA_INT, 0);
     }
 
     private void setNavFlag(int flag, boolean on) {
-        int flags = navFlags();
-        int next = on ? flags | flag : flags & ~flag;
-        UUID id = uuid();
-        write(() -> SoulAi.set_nav_flags(Ctx.current(), Native.scratch().uuid(id), next));
+        Ctx.check(
+                write(() -> {
+                    int flags = navFlags();
+                    int next = on ? flags | flag : flags & ~flag;
+                    return SoulAi.set_nav_flags(Ctx.current(), Native.scratch().uuid(uuid()), next);
+                }),
+                "Pathfinder flags");
     }
 
     @Override
@@ -215,9 +213,11 @@ final class VPathfinder implements Pathfinder {
     /** {@code Mob.lookAt}: the mob's look control turns its head; negative values take the mob's own speed and pitch. */
     static void lookAt(Mob mob, double x, double y, double z, float yawSpeed, float pitchMax) {
         UUID id = mob.getUniqueId();
-        new VPathfinder(mob).write(() -> {
-            var s = Native.scratch();
-            return SoulAi.look_at(Ctx.current(), s.uuid(id), s.vec3(x, y, z), yawSpeed, pitchMax);
-        });
+        Ctx.check(
+                new VPathfinder(mob).write(() -> {
+                    var s = Native.scratch();
+                    return SoulAi.look_at(Ctx.current(), s.uuid(id), s.vec3(x, y, z), yawSpeed, pitchMax);
+                }),
+                "Mob.lookAt");
     }
 }

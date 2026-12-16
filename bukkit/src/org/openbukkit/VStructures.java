@@ -298,7 +298,10 @@ final class VStructures implements StructureManager {
                     if (kind == null) throw new IllegalArgumentException("Unknown entity " + type);
                     limited.addEntity(limited.create(at, kind, nbt));
                 } else {
-                    NativeAccess.spawn((World) region, type, ox + p[0], oy + e.y(), oz + p[1], Snbt.write(nbt));
+                    if (NativeAccess.spawn((World) region, type, ox + p[0], oy + e.y(), oz + p[1], Snbt.write(nbt))
+                            == null) {
+                        throw new IllegalStateException("Could not place " + type);
+                    }
                 }
             }
         }
@@ -471,9 +474,7 @@ final class VStructures implements StructureManager {
             List<Block> blocks = new ArrayList<>(full);
             blocks.addAll(other);
             blocks.addAll(withEntity);
-            palettes.clear();
-            palettes.add(blocks);
-            entities.clear();
+            List<EntityEntry> captured = new ArrayList<>();
             if (includeEntities) {
                 BoundingBox box = new BoundingBox(ox, oy, oz, ox + sx, oy + sy, oz + sz);
                 for (Entity e : world.getNearbyEntities(box, e -> !(e instanceof Player))) {
@@ -485,7 +486,7 @@ final class VStructures implements StructureManager {
                     nbt.remove("UUID");
                     nbt.put("id", e.getType().getKey().toString());
                     Location l = e.getLocation();
-                    entities.add(new EntityEntry(
+                    captured.add(new EntityEntry(
                             l.getX() - ox,
                             l.getY() - oy,
                             l.getZ() - oz,
@@ -495,6 +496,10 @@ final class VStructures implements StructureManager {
                             nbt));
                 }
             }
+            palettes.clear();
+            palettes.add(blocks);
+            entities.clear();
+            entities.addAll(captured);
             sizeX = sx;
             sizeY = sy;
             sizeZ = sz;

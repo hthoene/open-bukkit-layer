@@ -237,9 +237,8 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public void setInvisible(boolean invisible) {
-        // first: the setter of a removed entity fails, Paper's detached one keeps the flag
-        keep(KEPT_PERSISTENT_INVISIBLE, invisible ? 1 : 0);
         setProp(SoulEntities.prop.INVISIBLE, invisible ? 1 : 0, "Entity.setInvisible");
+        keep(KEPT_PERSISTENT_INVISIBLE, invisible ? 1 : 0);
     }
 
     @Override
@@ -273,7 +272,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean isInWorld() {
-        return !VWorldGaps.Unspawned.isUnspawned(this);
+        return isValid();
     }
 
     @Override
@@ -351,10 +350,8 @@ public abstract class VEntityCommon extends VEntityBase {
 
     // ----- Motion, teleports, removal
 
-    /** The entity's data as NBT (also for players), empty when it cannot be read. */
     java.util.Map<String, Object> nbt() {
-        String snbt = NativeAccess.entityData(this);
-        return snbt == null ? java.util.Map.of() : Snbt.compound(snbt);
+        return VEntityKinds.nbt(this);
     }
 
     static double number(Object o) {
@@ -363,16 +360,16 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public org.bukkit.util.Vector getVelocity() {
-        if (NativeProps.hasVelocity()) {
+        if (Ctx.asyncTask()) return onOwner(this::getVelocity);
+        checkSession();
+        if (removedData == null && VEntityKinds.detached(this) == null && NativeProps.hasVelocity()) {
             var s = Native.scratch();
             MemorySegment out = s.alloc(SoulCore.Vec3.SIZE);
-            if (SoulEntities.velocity(Ctx.current(), s.uuid(uuid), out) == SoulCore.status.OK) {
-                return new org.bukkit.util.Vector(
-                        out.get(JAVA_DOUBLE, SoulCore.Vec3.x),
-                        out.get(JAVA_DOUBLE, SoulCore.Vec3.y),
-                        out.get(JAVA_DOUBLE, SoulCore.Vec3.z));
-            }
-            // Gone, another thread or another world's entity: its data answers as before.
+            Ctx.check(SoulEntities.velocity(Ctx.current(), s.uuid(uuid), out), "Entity.getVelocity");
+            return new org.bukkit.util.Vector(
+                    out.get(JAVA_DOUBLE, SoulCore.Vec3.x),
+                    out.get(JAVA_DOUBLE, SoulCore.Vec3.y),
+                    out.get(JAVA_DOUBLE, SoulCore.Vec3.z));
         }
         if (nbt().get("Motion") instanceof List<?> m && m.size() == 3) {
             return new org.bukkit.util.Vector(number(m.get(0)), number(m.get(1)), number(m.get(2)));
@@ -386,6 +383,10 @@ public abstract class VEntityCommon extends VEntityBase {
         double x = velocity.getX();
         double y = velocity.getY();
         double z = velocity.getZ();
+        if (removedData != null || VEntityKinds.detached(this) != null) {
+            VEntityKinds.merge(this, "Motion", List.of(x, y, z));
+            return;
+        }
         write(
                 () -> {
                     var s = Native.scratch();
@@ -514,54 +515,34 @@ public abstract class VEntityCommon extends VEntityBase {
             state.removed = true;
             return;
         }
+        if (removedData != null) return;
+        checkSession();
+        if (Ctx.asyncTask()) {
+            onOwner(() -> {
+                remove();
+                return null;
+            });
+            return;
+        }
+        if (awaitsSpawn()) throw new IllegalStateException("Cannot remove an entity before spawn");
+        if (!isValid()) return;
+        getLocation();
         Object[] before = dataNow();
-        if (before == null && removedData == null) {
-            before = dyingData;
-        }
-        // Removing an entity that is already gone does nothing, as in Paper. As there, the
-        // removal's events come in the call (the server's later ones are left out).
-        if (before != null && !Ctx.asyncTask()) {
-            ApiEvents.removed(this);
-        } else if (!(this instanceof org.bukkit.entity.Player)
-                && !Ctx.asyncTask()
-                && Events.listens(org.bukkit.event.entity.EntityRemoveEvent.class)) {
-            // Paper's setRemoved reports a plugin's removal of an entity that died before, too.
-            ApiEvents.call(new org.bukkit.event.entity.EntityRemoveEvent(
-                    this, org.bukkit.event.entity.EntityRemoveEvent.Cause.PLUGIN));
-        }
-        write(
-                () -> {
-                    int status =
-                            SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid));
-                    return status == SoulCore.status.NOT_FOUND || status == SoulCore.status.NOT_LOADED
-                            ? SoulCore.status.OK
-                            : status;
-                },
-                "Entity.remove");
+        Ctx.check(SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove");
+        if (before != null) keepData(before);
         NmsMode.removed(uuid);
-        if (before != null) {
-            keepData(before);
-        }
+        ApiEvents.removed(this);
     }
 
     /** The data, default gravity, no-damage ticks and size of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
     final Object[] dataNow() {
-        String before = removedData == null && !(this instanceof org.bukkit.entity.Player)
-                ? NativeAccess.entityData(this)
-                : null;
-        double gravity = 0;
-        try {
-            gravity = before == null ? 0 : getDefaultGravity();
-        } catch (RuntimeException e) {
-            // a server without the property: none kept
-        }
-        if (before == null) {
-            return null;
-        }
+        if (removedData != null || this instanceof org.bukkit.entity.Player) return null;
+        var before = nbt();
+        double gravity = getDefaultGravity();
         return new Object[] {
             before,
             gravity,
-            prop(SoulEntities.prop.NO_DAMAGE_TICKS, 0),
+            this instanceof org.bukkit.entity.LivingEntity ? prop(SoulEntities.prop.NO_DAMAGE_TICKS, 0) : 0.0,
             prop(SoulEntities.prop.WIDTH, 0),
             prop(SoulEntities.prop.HEIGHT, 0),
             prop(SoulEntities.prop.POSE, -1)
@@ -570,20 +551,12 @@ public abstract class VEntityCommon extends VEntityBase {
 
     /** Keeps the data read before a call ({@link #dataNow}) when the entity is gone after it (an armor stand's kill), as Paper's detached entity keeps its fields. */
     final void keepIfGone(Object[] now) {
-        if (now != null && removedData == null) {
-            if (goneNow()) {
-                keepData(now);
-            } else {
-                dyingData = now;
-            }
-        }
+        if (now != null && removedData == null && goneNow()) keepData(now);
     }
 
-    /** The data before a kill that left the entity dying: kept when it goes ({@link #remove}, {@link #detachData}). */
-    private volatile Object[] dyingData;
-
+    @SuppressWarnings("unchecked")
     private void keepData(Object[] data) {
-        String before = (String) data[0];
+        var before = (java.util.Map<String, Object>) data[0];
         keep(KEPT_DEFAULT_GRAVITY, (Double) data[1]);
         if (this instanceof org.bukkit.entity.LivingEntity) {
             // Paper's removed entity keeps its no-damage ticks
@@ -597,7 +570,7 @@ public abstract class VEntityCommon extends VEntityBase {
             keep(SoulEntities.prop.POSE, (Double) data[5]);
         }
         removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
-        removedData = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(Snbt.compound(before)));
+        removedData = java.util.Collections.synchronizedMap(before);
     }
 
     /**
@@ -606,26 +579,6 @@ public abstract class VEntityCommon extends VEntityBase {
      * entity is in its world.
      */
     volatile java.util.Map<String, Object> removedData;
-
-    /** Starts {@link #removedData} empty for an entity that went without {@link #remove} (its data cannot be read any more). */
-    final void detachData() {
-        Object[] dying = dyingData;
-        if (removedData == null && dying != null) {
-            synchronized (this) {
-                if (removedData == null) {
-                    keepData(dying);
-                }
-            }
-        }
-        if (removedData == null) {
-            synchronized (this) {
-                if (removedData == null) {
-                    removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
-                    removedData = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
-                }
-            }
-        }
-    }
 
     /** Paper's {@code valid} turned false: the entity left its world (removed, converted), its events are left out. */
     final boolean detached() {
@@ -655,27 +608,19 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public Entity getVehicle() {
+        if (removedData != null || VWorldGaps.Unspawned.isUnspawned(this)) return null;
+        if (Ctx.asyncTask()) return onOwner(this::getVehicle);
+        checkSession();
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         int status = SoulEntities.vehicle(Ctx.current(), s.uuid(uuid), out);
-        UUID vehicle;
         if (status == SoulCore.status.NOT_FOUND) {
-            vehicle = null;
-        } else if (status == SoulCore.status.WRONG_OWNER || status == SoulCore.status.WRONG_PHASE) {
-            // From another thread (as getPassengers): the vehicle last read on the world's thread.
-            vehicle = lastVehicle;
-        } else {
-            Ctx.check(status, "Entity.getVehicle");
-            vehicle = Native.uuid(out);
+            requirePresent();
+            return null;
         }
-        if (status != SoulCore.status.WRONG_OWNER && status != SoulCore.status.WRONG_PHASE) {
-            lastVehicle = vehicle;
-        }
-        return vehicle == null ? null : WorldEvents.entity(world, vehicle, null);
+        Ctx.check(status, "Entity.getVehicle");
+        return WorldEvents.entity(world, Native.uuid(out), null);
     }
-
-    /** The vehicle last read on the world's owner, for reads from other threads. */
-    private volatile UUID lastVehicle;
 
     @Override
     public boolean isInsideVehicle() {
@@ -684,6 +629,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean leaveVehicle() {
+        if (Ctx.asyncTask()) return onOwner(this::leaveVehicle);
         if (!isInsideVehicle()) {
             return false;
         }
@@ -696,6 +642,9 @@ public abstract class VEntityCommon extends VEntityBase {
         if (passenger == null) {
             return false;
         }
+        if (Ctx.asyncTask()) return onOwner(() -> addPassenger(passenger));
+        checkSession();
+        if (passenger instanceof VEntity v) v.checkSession();
         if (passenger.equals(this)) {
             throw new IllegalArgumentException("Entity cannot ride itself.");
         }
@@ -714,33 +663,29 @@ public abstract class VEntityCommon extends VEntityBase {
             return riders.contains(passenger) || ApiEvents.mount(passenger, this) && riders.add(passenger);
         }
         var s = Native.scratch();
+        if (VWorldGaps.Unspawned.isUnspawned(this)
+                || VWorldGaps.Unspawned.isUnspawned(passenger)
+                || passenger instanceof VEntity v && v.removedData != null) return false;
         MemorySegment rider = s.uuid(passenger.getUniqueId());
         int status = SoulEntities.mount(Ctx.current(), rider, s.uuid(uuid));
-        if (status == SoulCore.status.NOT_FOUND && !(this instanceof org.bukkit.entity.Player) && goneNow()) {
-            // a vehicle that went (killed, despawned) takes passengers as Paper's detached one does
-            detachData();
-            return ApiEvents.mount(passenger, this) && removedRiders.add(passenger);
-        }
         return status == SoulCore.status.OK;
     }
 
-    /** As Paper: the passenger stops riding whatever it rides, and the answer is true. */
     @Override
     public boolean removePassenger(Entity passenger) {
         if (passenger == null) {
             return false;
         }
         List<Entity> riders = removedRiders;
-        if (riders != null) {
-            riders.remove(passenger);
-        } else {
-            passenger.leaveVehicle();
-        }
-        return true;
+        if (riders != null) return riders.remove(passenger);
+        if (Ctx.asyncTask()) return onOwner(() -> removePassenger(passenger));
+        checkSession();
+        return isValid() && equals(passenger.getVehicle()) && passenger.leaveVehicle();
     }
 
     @Override
     public boolean eject() {
+        if (Ctx.asyncTask()) return onOwner(this::eject);
         List<Entity> riders = removedRiders;
         if (riders != null) {
             boolean any = !riders.isEmpty();
@@ -749,7 +694,7 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         boolean any = false;
         for (Entity p : getPassengers()) {
-            any |= p.leaveVehicle();
+            any |= removePassenger(p);
         }
         return any;
     }
@@ -764,10 +709,12 @@ public abstract class VEntityCommon extends VEntityBase {
     @Override
     @SuppressWarnings("deprecation")
     public boolean setPassenger(Entity passenger) {
+        if (Ctx.asyncTask()) return onOwner(() -> setPassenger(passenger));
         if (this.equals(passenger)) {
             throw new IllegalArgumentException("Entity cannot ride itself.");
         }
         eject();
+        if (!getPassengers().isEmpty()) return false;
         // Vanilla's unforced mount: nothing rides a player (its type is not saved with the world)
         return passenger != null && !(this instanceof org.bukkit.entity.Player) && addPassenger(passenger);
     }
@@ -817,23 +764,17 @@ public abstract class VEntityCommon extends VEntityBase {
     @Override
     public net.kyori.adventure.text.Component customName() {
         if (Ctx.asyncTask()) {
-            return onOwner(this::customName, null);
+            return onOwner(this::customName);
         }
         var s = Native.scratch();
+        if (removedData != null || VEntityKinds.detached(this) != null)
+            return VTileState.textOf(nbt().get("CustomName"));
+        checkSession();
         int[] status = new int[1];
         String json = Native.readString(buf -> status[0] = SoulEntities.name(Ctx.current(), s.uuid(uuid), buf));
-        if (status[0] != SoulCore.status.OK && removedData == null && awaitsSpawn()) {
-            // an entity of an event before it enters its world (a lightning strike, its world busy
-            // with the strike): no name yet
-            return null;
-        }
         if (status[0] == SoulCore.status.NOT_FOUND) {
-            if (removedData == null && awaitsSpawn()) {
-                // an entity of an event before it enters its world (a lightning strike): no name yet
-                return null;
-            }
-            // an entity out of its world (removed, a copy not spawned yet): the name in its kept data
-            return VTileState.textOf(VEntityKinds.nbt(this).get("CustomName"));
+            if (!awaitsSpawn()) requirePresent();
+            return null;
         }
         Ctx.check(status[0], "Entity.customName");
         return net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
@@ -842,6 +783,11 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public void customName(net.kyori.adventure.text.Component name) {
+        if (removedData != null || VEntityKinds.detached(this) != null) {
+            if (name == null) VEntityKinds.removeField(this, "CustomName");
+            else VEntityKinds.merge(this, "CustomName", VEntityKinds.textNbt(name));
+            return;
+        }
         String json = name == null ? "" : Texts.json(name);
         write(
                 () -> {
@@ -898,6 +844,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean addScoreboardTag(String tag) {
+        if (Ctx.asyncTask()) return onOwner(() -> addScoreboardTag(tag));
         java.util.Set<String> tags = getScoreboardTags();
         if (tags.size() >= 1024 || !tags.add(tag)) {
             return false;
@@ -907,17 +854,14 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean removeScoreboardTag(String tag) {
+        if (Ctx.asyncTask()) return onOwner(() -> removeScoreboardTag(tag));
         java.util.Set<String> tags = getScoreboardTags();
         return tags.remove(tag) && writeTags(tags);
     }
 
     private boolean writeTags(java.util.Set<String> tags) {
-        if (editRemoved(this, d -> d.put("Tags", new ArrayList<>(tags)))) {
-            return true;
-        }
-        var s = Native.scratch();
-        String snbt = "{Tags:" + Snbt.write(new ArrayList<>(tags)) + "}";
-        return SoulEntities.merge_nbt(Ctx.current(), s.uuid(uuid), s.str(snbt)) == SoulCore.status.OK;
+        VEntityKinds.merge(this, "Tags", new ArrayList<>(tags));
+        return getScoreboardTags().equals(tags);
     }
 
     // ----- Permissions: entities that are not players share the defaults, as on Paper.
@@ -997,10 +941,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     /** The server's tame flag; an owner where the server keeps none (layer-only entities). */
     public boolean isTamed() {
-        int[] status = new int[1];
-        Native.scratch();
-        double tame = Api.prop(uuid, SoulEntities.prop.TAMED, status);
-        return status[0] == SoulCore.status.OK ? tame != 0 : getOwnerUniqueId() != null;
+        return VEntityKinds.detached(this) != null ? getOwnerUniqueId() != null : prop(SoulEntities.prop.TAMED, 0) != 0;
     }
 
     public UUID getOwnerUniqueId() {
@@ -1122,14 +1063,6 @@ public abstract class VEntityCommon extends VEntityBase {
 
     /** Merges into the entity's data; a removed or dead entity keeps it as Paper's detached entity keeps its fields. */
     void mergeNbt(String snbt) {
-        if (editRemoved(this, d -> VEntityKinds.mergeInto(d, Snbt.compound(snbt)))) {
-            return;
-        }
-        var s = Native.scratch();
-        int status = SoulEntities.merge_nbt(Ctx.current(), s.uuid(uuid), s.str(snbt));
-        if (status == SoulCore.status.NOT_FOUND && !(this instanceof org.bukkit.entity.Player) && goneNow()) {
-            detachData();
-            editRemoved(this, d -> VEntityKinds.mergeInto(d, Snbt.compound(snbt)));
-        }
+        VEntityKinds.merge(this, VEntityKinds.compound(snbt));
     }
 }

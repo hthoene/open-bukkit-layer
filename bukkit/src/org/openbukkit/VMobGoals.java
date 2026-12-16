@@ -156,27 +156,9 @@ public final class VMobGoals implements MobGoals {
         return out;
     }
 
-    // ----- Calls on the mob's owner (else in its world's next tick)
-
-    private static int worldOf(Mob mob) {
-        return mob instanceof VEntity v ? v.worldId() : -1;
-    }
-
-    /** Runs a write on the mob's owner: now when this callback owns it, else in its next tick. */
-    // ReturnValueIgnored: the write is retried for its effect; a status after the event has no caller to go to.
-    @SuppressWarnings("ReturnValueIgnored")
     private static void write(Mob mob, java.util.function.IntSupplier call, String what) {
-        int status = Ctx.current().address() == 0 ? SoulCore.status.WRONG_OWNER : call.getAsInt();
-        if (status == SoulCore.status.WRONG_OWNER) {
-            int world = worldOf(mob);
-            if (world >= 0) {
-                Layer.server.scheduler.onWorld(world, call::getAsInt);
-            }
-            return;
-        }
-        if (status != SoulCore.status.NOT_FOUND && status != SoulCore.status.UNSUPPORTED) {
-            Ctx.check(status, what);
-        }
+        if (mob instanceof VEntity v) v.write(call, what);
+        else Ctx.check(call.getAsInt(), what);
     }
 
     // ----- MobGoals
@@ -186,39 +168,40 @@ public final class VMobGoals implements MobGoals {
         link();
         long user = IDS.incrementAndGet();
         long[] id = {0};
-        GOALS.put(user, new Added(goal, mob, id));
         UUID uuid = mob.getUniqueId();
         int flags = flags(goal.getTypes());
         boolean target = goal.getTypes().contains(GoalType.TARGET);
         int key = Api.key(goal.getKey().getNamespacedKey().toString());
-        write(
-                mob,
-                () -> {
-                    var s = Native.scratch();
-                    MemorySegment spec = s.alloc(SoulAi.ContextGoalSpec.SIZE);
-                    spec.set(JAVA_INT, SoulAi.ContextGoalSpec.size, (int) SoulAi.ContextGoalSpec.SIZE);
-                    spec.set(JAVA_INT, SoulAi.ContextGoalSpec.priority, priority);
-                    spec.set(JAVA_INT, SoulAi.ContextGoalSpec.flags, flags);
-                    spec.set(JAVA_INT, SoulAi.ContextGoalSpec.target, target ? 1 : 0);
-                    spec.set(JAVA_INT, SoulAi.ContextGoalSpec.key, key);
-                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.can_use, canUse);
-                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.can_continue, canContinue);
-                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.start, start);
-                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.stop, stop);
-                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.tick, tick);
-                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.drop, drop);
-                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.user, MemorySegment.ofAddress(user));
-                    MemorySegment out = s.alloc(8);
-                    int status = SoulAi.add_context_goal(Ctx.current(), s.uuid(uuid), spec, out);
-                    if (status == SoulCore.status.OK) {
-                        id[0] = out.get(JAVA_LONG, 0);
-                    } else if (status != SoulCore.status.WRONG_OWNER) {
-                        // Refused (the spec's drop ran) or no goal selector: the goal is not kept.
-                        GOALS.remove(user);
-                    }
-                    return status;
-                },
-                "MobGoals.addGoal");
+        GOALS.put(user, new Added(goal, mob, id));
+        try {
+            write(
+                    mob,
+                    () -> {
+                        var s = Native.scratch();
+                        MemorySegment spec = s.alloc(SoulAi.ContextGoalSpec.SIZE);
+                        spec.set(JAVA_INT, SoulAi.ContextGoalSpec.size, (int) SoulAi.ContextGoalSpec.SIZE);
+                        spec.set(JAVA_INT, SoulAi.ContextGoalSpec.priority, priority);
+                        spec.set(JAVA_INT, SoulAi.ContextGoalSpec.flags, flags);
+                        spec.set(JAVA_INT, SoulAi.ContextGoalSpec.target, target ? 1 : 0);
+                        spec.set(JAVA_INT, SoulAi.ContextGoalSpec.key, key);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.can_use, canUse);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.can_continue, canContinue);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.start, start);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.stop, stop);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.tick, tick);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.drop, drop);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.user, MemorySegment.ofAddress(user));
+                        MemorySegment out = s.alloc(8);
+                        int status = SoulAi.add_context_goal(Ctx.current(), s.uuid(uuid), spec, out);
+                        if (status == SoulCore.status.OK) {
+                            id[0] = out.get(JAVA_LONG, 0);
+                        }
+                        return status;
+                    },
+                    "MobGoals.addGoal");
+        } finally {
+            if (id[0] == 0) GOALS.remove(user);
+        }
     }
 
     private static List<Map.Entry<Long, Added>> added(Mob mob, Predicate<Goal<?>> which) {
@@ -345,9 +328,10 @@ public final class VMobGoals implements MobGoals {
         boolean test(Goal<?> goal, Info info);
     }
 
-    /** The mob's goals that pass {@code filter}; empty off the mob's owner. */
+    /** The mob's goals that pass {@code filter}. */
     @SuppressWarnings("unchecked")
     private static <T extends Mob> Collection<Goal<T>> list(T mob, Filter filter) {
+        if (Ctx.asyncTask() && mob instanceof VEntity v) return v.onOwner(() -> list(mob, filter));
         List<Info> infos = new ArrayList<>();
         var s = Native.scratch();
         int status = Native.forEach(
@@ -359,9 +343,7 @@ public final class VMobGoals implements MobGoals {
                         item.get(JAVA_INT, SoulAi.GoalInfo.flags),
                         item.get(JAVA_INT, SoulAi.GoalInfo.running) != 0)));
         List<Goal<T>> out = new ArrayList<>();
-        if (status != SoulCore.status.OK) {
-            return out;
-        }
+        Ctx.check(status, "MobGoals.getGoals");
         for (Info info : infos) {
             Goal<T> goal = null;
             if (info.id != 0) {

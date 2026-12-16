@@ -233,7 +233,6 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             return SoulEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4));
         };
         if (this instanceof VEntityBase base) {
-            // In an event that only lends the entity to read: in its world's next tick.
             base.write(register, "Attributable.registerAttribute");
         } else {
             Ctx.check(register.getAsInt(), "Attributable.registerAttribute");
@@ -245,14 +244,14 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Vanilla's {@code invulnerableTime}: the ticks a new hit does no damage. */
     @Override
     default int getNoDamageTicks() {
-        return this instanceof VEntity v && !VEntityKinds.DETACHED.containsKey(getUniqueId())
+        return this instanceof VEntity v && VEntityKinds.detached(this) == null
                 ? (int) v.prop(SoulEntities.prop.NO_DAMAGE_TICKS, 0)
                 : VEntityKinds.integer(this, "invulnerable_time", 0);
     }
 
     @Override
     default void setNoDamageTicks(int ticks) {
-        if (this instanceof VEntity v && !VEntityKinds.DETACHED.containsKey(getUniqueId())) {
+        if (this instanceof VEntity v && VEntityKinds.detached(this) == null) {
             v.setProp(SoulEntities.prop.NO_DAMAGE_TICKS, ticks, "LivingEntity.setNoDamageTicks");
         } else {
             VEntityKinds.merge(this, "invulnerable_time", ticks);
@@ -660,10 +659,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Vanilla's {@code lastHurt}: within the no-damage ticks a hit counts only by what it deals above it. */
     @Override
     default double getLastDamage() {
-        Native.scratch();
-        int[] status = new int[1];
-        double value = Api.prop(getUniqueId(), SoulEntities.prop.LAST_DAMAGE, status);
-        return status[0] == SoulCore.status.OK ? value : 0;
+        return VEntityProps.get(this, SoulEntities.prop.LAST_DAMAGE, 0);
     }
 
     @Override
@@ -683,18 +679,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             // Vanilla's armor stand turns its body with its yaw every tick
             return getLocation().getYaw();
         }
-        Double own = this instanceof VEntity v ? v.keptValue(SoulEntities.prop.BODY_YAW) : null;
-        if (own != null) {
-            return own.floatValue();
-        }
-        Native.scratch();
-        int[] status = new int[1];
-        double value = Api.prop(getUniqueId(), SoulEntities.prop.BODY_YAW, status);
-        if (status[0] == SoulCore.status.OK) {
-            return (float) value;
-        }
-        float yaw = getLocation().getYaw();
-        return this instanceof VEntity v ? (float) v.kept(SoulEntities.prop.BODY_YAW, yaw) : yaw;
+        return (float) VEntityProps.get(
+                this,
+                SoulEntities.prop.BODY_YAW,
+                this instanceof VPlayer ? getLocation().getYaw() : 0);
     }
 
     @Override
@@ -704,14 +692,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             v.setProp(SoulEntities.prop.HEAD_YAW, yaw, "LivingEntity.setBodyYaw");
             return;
         }
-        Native.scratch();
-        int status = Api.setProp(getUniqueId(), SoulEntities.prop.BODY_YAW, yaw);
-        if (status == SoulCore.status.INVALID_ARGUMENT && this instanceof VEntity v) {
-            // a player, whose client turns its body: kept for the getter, as Paper's field
-            v.keep(SoulEntities.prop.BODY_YAW, yaw);
-        } else if (status != SoulCore.status.UNSUPPORTED) {
-            Ctx.check(status, "LivingEntity.setBodyYaw");
-        }
+        VEntityProps.set(this, SoulEntities.prop.BODY_YAW, yaw, "LivingEntity.setBodyYaw");
     }
 
     /** Vanilla's {@code knockback}: lessened by the knockback resistance, away from the given direction. */

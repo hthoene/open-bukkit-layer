@@ -85,13 +85,7 @@ final class VEntityPaper {
         if (!On.ON) {
             return vanilla;
         }
-        if (e instanceof VPlayer p) {
-            return p.get(prop, vanilla);
-        }
-        Native.scratch();
-        int[] status = new int[1];
-        double value = Api.prop(e.getUniqueId(), prop, status);
-        return status[0] == SoulCore.status.OK ? value : vanilla;
+        return VEntityProps.get(e, prop, vanilla);
     }
 
     static void set(Entity e, int prop, double value, double vanilla, String what) {

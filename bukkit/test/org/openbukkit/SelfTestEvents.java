@@ -218,10 +218,11 @@ final class SelfTestEvents {
 
     /** What the 0.1.15 plugin run found (#595): parts that need no world. */
     static void pluginRun595() throws Exception {
-        // A spawn deferred out of an event hook carries the UUID the plugin got at once.
+        // A draft keeps its identity when its saved data already has a UUID.
         java.util.UUID id = new java.util.UUID(0x0000000100000002L, 0x0000000300000004L);
         check(
                 VWorld.withUuid("", id).equals("{UUID:[I;1,2,3,4]}")
+                        && VWorld.withUuid("{UUID:[I;0,0,0,0]}", id).equals("{UUID:[I;1,2,3,4]}")
                         && VWorld.withUuid("{Item:{id:\"minecraft:stone\"}}", id)
                                 .equals("{UUID:[I;1,2,3,4],Item:{id:\"minecraft:stone\"}}"),
                 "World.spawn from an event hook: the data with the chosen UUID");

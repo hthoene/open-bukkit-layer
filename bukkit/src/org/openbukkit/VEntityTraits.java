@@ -166,9 +166,11 @@ final class VEntityTraits {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        VEntityBase.checkLiveHandle(v);
         int status = SoulEntities.get(Ctx.current(), s.uuid(e.getUniqueId()), prop, out);
-        if (status == SoulCore.status.INVALID_ARGUMENT) {
-            // none on this kind of entity (a player's jumping flag): what a plugin set, as on Paper
+        if (status == SoulCore.status.INVALID_ARGUMENT
+                && v instanceof VPlayer
+                && (prop == JUMPING || prop == NO_ACTION_TICKS)) {
             return v.kept(prop, 0);
         }
         if (v instanceof VPlayer p && (prop == PLAYER_VIEW_DISTANCE || prop == PLAYER_SIMULATION_DISTANCE)) {

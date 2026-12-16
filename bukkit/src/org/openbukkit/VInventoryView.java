@@ -226,7 +226,8 @@ public abstract class VInventoryView implements InventoryView {
         var drop = (org.bukkit.entity.Item)
                 VWorldGaps.Unspawned.create((VWorld) player.getWorld(), org.bukkit.entity.EntityType.ITEM, at, nbt);
         if (ApiEvents.call(new org.bukkit.event.player.PlayerDropItemEvent(player, drop))) {
-            VWorldGaps.Unspawned.spawn(drop, null, player.getWorld());
+            if (VWorldGaps.Unspawned.spawn(drop, null, player.getWorld()) == null && !WorldEvents.spawnCancelled())
+                throw new IllegalStateException("Could not drop item outside menu");
         }
     }
 

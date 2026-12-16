@@ -356,12 +356,16 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     /** The open menu closed (its event, or the player left). */
     void menuClosed() {
+        menuClosed(false);
+    }
+
+    private void menuClosed(boolean refreshed) {
         VInventoryView view = openView;
         if (view instanceof VMenuViews.Typed typed) typed.syncMachine(false);
-        openView = null;
         if (view != null && view.top instanceof VMenuInventory m && m.merchant != null && m.merchant.trader == this) {
-            m.merchant.trader = null;
+            m.merchant.closed(refreshed);
         }
+        openView = null;
         if (view != null && view.backing != null) {
             view.backing.viewerLeft(this);
         }
@@ -403,7 +407,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
                         view != null ? view : getOpenInventory(), reason));
             }
             if (openView == view) {
-                menuClosed();
+                menuClosed(true);
             }
         };
         if (Events.inMenuEvent || requested != null && requested.remote && WorldEvents.contextWorld() != null) {

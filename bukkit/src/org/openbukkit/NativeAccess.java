@@ -432,7 +432,7 @@ public final class NativeAccess {
         return SoulBlocks.set_biome(Ctx.current(), world(s, world), box, key);
     }
 
-    /** An entity's data as SNBT ({@code /data get entity}), null when it is gone. */
+    /** An entity's data as SNBT ({@code /data get entity}). */
     public static String entityData(Entity entity) {
         java.util.Map<String, Object> removed = entity instanceof VEntity v ? v.removedData : null;
         if (removed != null) {
@@ -440,13 +440,20 @@ public final class NativeAccess {
                 return Snbt.write(removed);
             }
         }
+        var state = VWorldGaps.Unspawned.state(entity);
+        if (state != null) return Snbt.write(state.snapshot());
+        if (entity instanceof VEntity v) v.checkSession();
         int world = VEntityTraits.asyncWorld(entity);
         if (world >= 0) {
             // a plugin's async task: read on the entity's world, as Paper answers there
             return Layer.server.scheduler.onWorldAndWait(world, () -> entityData(entity));
         }
         var s = Native.scratch();
-        return Native.readString(buf -> SoulEntities.nbt(Ctx.current(), s.uuid(entity.getUniqueId()), buf));
+        int[] status = new int[1];
+        String data = Native.readString(
+                buf -> status[0] = SoulEntities.nbt(Ctx.current(), s.uuid(entity.getUniqueId()), buf));
+        Ctx.check(status[0], "Entity data");
+        return data;
     }
 
     /** Spawns an entity as {@code /summon} does (type, position, SNBT data or empty); null when it failed. */
@@ -471,22 +478,7 @@ public final class NativeAccess {
         if (spawned.status() == SoulCore.status.OK) {
             return VEntity.create((VWorld) world, spawned.uuid());
         }
-        org.bukkit.entity.EntityType bukkitType =
-                org.bukkit.Registry.ENTITY_TYPE.get(org.bukkit.NamespacedKey.fromString(type));
-        if (spawned.status() != SoulCore.status.WRONG_OWNER || bukkitType == null) {
-            return null;
-        }
-        // An event fired while the world ticks: the entity comes in the world's next tick, with
-        // its UUID chosen now (as World.spawn in such an event).
-        UUID uuid = UUID.randomUUID();
-        String withId = VWorld.withUuid(snbt, uuid);
-        if (!deferred(
-                world,
-                spawned.status(),
-                () -> Ctx.check(spawnNow(world, kind, x, y, z, withId).status(), "spawn " + type))) {
-            return null;
-        }
-        return VEntity.pending((VWorld) world, uuid, bukkitType, new org.bukkit.Location(world, x, y, z));
+        return null;
     }
 
     /** A spawn's status and, when it succeeded, the entity's UUID. */

@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import org.bukkit.Location;
 import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulMenuStorage;
 import org.openbukkit.abi.SoulMenuTargets;
 import org.openbukkit.abi.SoulMenuTargets.MenuTarget;
 import org.openbukkit.abi.SoulMenuTargets.menu_owner;
@@ -57,6 +58,37 @@ record VMenuTarget(int kind, long world, UUID owner, Location pos, Location othe
                 other,
                 kind == menu_owner.STATION ? 0 : identity(world, pos),
                 other == null ? 0 : identity(world, other));
+    }
+
+    static boolean original(VirtualStorage.Block block) {
+        var s = Native.scratch();
+        var out = s.alloc(4);
+        int status = SoulMenuTargets.identity(
+                Ctx.current(), s.world(block.world()), s.pos(block.x(), block.y(), block.z()), out);
+        if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.NOT_LOADED) return false;
+        Ctx.check(status, "bound block identity");
+        return out.get(JAVA_INT, 0) == block.identity();
+    }
+
+    void reserve(VInventoryView view) {
+        if (!SoulMenuStorage.available()) return;
+        if (view.top instanceof VBlockInventory block && block.live()) {
+            view.fallback = new VCustomInventory[] {block.reserve(world, first)};
+        } else if (view.top instanceof VContainerState.VDoubleChest chest) {
+            view.fallback = new VCustomInventory[] {
+                ((VBlockInventory) chest.getLeftSide()).reserve(world, first),
+                ((VBlockInventory) chest.getRightSide()).reserve(world, second)
+            };
+        }
+    }
+
+    static boolean attach(VInventoryView view) {
+        if (view.checkReachable || view.fallback == null || view.target == null) return true;
+        long first = view.fallback[0].container();
+        long second = view.fallback.length == 2 ? view.fallback[1].container() : 0;
+        return SoulMenuStorage.attach(
+                        Ctx.current(), Native.scratch().uuid(view.player.getUniqueId()), view.session, first, second)
+                == SoulCore.status.OK;
     }
 
     private static int identity(long world, Location at) {

@@ -404,7 +404,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         } else if (!Ctx.current().equals(MemorySegment.NULL)) {
             callback.accept(getChunkAt(x, z));
         } else {
-            ((VServer) org.bukkit.Bukkit.getServer()).scheduler.onWorld(id, () -> callback.accept(getChunkAt(x, z)));
+            ((VServer) org.bukkit.Bukkit.getServer()).scheduler.onMain(() -> callback.accept(getChunkAt(x, z)));
         }
     }
 

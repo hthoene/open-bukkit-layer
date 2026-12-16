@@ -186,30 +186,48 @@ public abstract class VPlayerMenus extends VPlayerProps {
         }
     }
 
+    private boolean bindView(VInventoryView view) {
+        VCustomInventory custom =
+                view.top instanceof VCustomInventory c ? c : view.top instanceof VBlockInventory b ? b.backing() : null;
+        view.backing = custom;
+        if (custom != null && view.target != null) {
+            if (view.checkReachable) return false;
+            view.target = null;
+            view.session = 0;
+            view.remote = false;
+        }
+        if (view.target == null && custom == null && SoulMenuTargets.available())
+            view.target = VMenuTarget.capture(view.top);
+        if (view.target == null
+                && custom == null
+                && (view.top instanceof VBlockInventory block && block.world != getWorld()
+                        || view.top instanceof VContainerState.VDoubleChest chest
+                                && chest.getLocation().getWorld() != getWorld()
+                        || view.top instanceof VMenuInventory station
+                                && station.bound != null
+                                && station.bound.getWorld() != getWorld())) return false;
+        if (view.target == null
+                && (view.top instanceof VPlayerInventory
+                        || view.top instanceof VEnderChest e && e.getHolder() != this
+                        || view.top instanceof VMenuInventory m && m.trader != null)) return false;
+        if (view.target != null) view.target.reserve(view);
+        if (view.fallback != null
+                && view.target != null
+                && (view.fallback[0].block.identity() != view.target.first()
+                        || view.fallback.length == 2 && view.fallback[1].block.identity() != view.target.second()))
+            return false;
+        return true;
+    }
+
     private void openView(VInventoryView view) {
         VInventoryView requestedFrom = openView;
         long expected = requestedFrom == null ? 0 : requestedFrom.session;
         Runnable open = () -> {
             if (openView != requestedFrom || requestedFrom != null && expected != requestedFrom.session) return;
             view.scheduled = false;
-            VCustomInventory custom = view.top instanceof VCustomInventory c
-                    ? c
-                    : view.top instanceof VBlockInventory b ? b.backing() : null;
-            view.backing = custom;
-            if (view.target == null && custom == null && SoulMenuTargets.available())
-                view.target = VMenuTarget.capture(view.top);
-            if (view.target == null
-                    && custom == null
-                    && (view.top instanceof VBlockInventory block && block.world != getWorld()
-                            || view.top instanceof VContainerState.VDoubleChest chest
-                                    && chest.getLocation().getWorld() != getWorld()
-                            || view.top instanceof VMenuInventory station
-                                    && station.bound != null
-                                    && station.bound.getWorld() != getWorld())) return;
-            if (view.target == null
-                    && (view.top instanceof VPlayerInventory
-                            || view.top instanceof VEnderChest e && e.getHolder() != this
-                            || view.top instanceof VMenuInventory m && m.trader != null)) return;
+            if (openView == view) return;
+            if (!bindView(view)) return;
+            VCustomInventory custom = view.backing;
             VInventoryView old = openView;
             var opening = new org.bukkit.event.inventory.InventoryOpenEvent(view);
             boolean viewing = custom != null && custom.viewers.contains(this);
@@ -270,7 +288,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             org.bukkit.Location at = switch (view.top) {
                 case VMenuInventory m -> m.bound;
                 case VContainerState.VDoubleChest chest -> chest.getLeftSide().getLocation();
-                case VBlockInventory block -> block.live() ? block.getLocation() : null;
+                case VBlockInventory block -> custom == null && block.live() ? block.getLocation() : null;
                 default -> null;
             };
             if (at != null || view.top instanceof VEnderChest) {
@@ -299,6 +317,11 @@ public abstract class VPlayerMenus extends VPlayerProps {
             if (status == SoulCore.status.OK && pendingView == view) {
                 view.containerId = windowId.get(JAVA_INT, 0);
                 openView = view;
+                if (!VMenuTarget.attach(view)) {
+                    pendingView = null;
+                    closeInventory();
+                    return;
+                }
                 if (view.top instanceof VMenuInventory m) m.installInputs();
                 if (view instanceof VMenuViews.Typed typed) typed.syncMachine(true);
                 if (view.top instanceof VMenuInventory m && m.merchant != null) m.merchant.trader = (VPlayer) this;

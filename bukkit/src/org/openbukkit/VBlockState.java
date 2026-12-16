@@ -19,6 +19,7 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
     protected final int y;
     protected final int z;
     protected int state;
+    protected final int originalState;
     /** A copy ({@link #copy}): it has a location but is not placed, so it updates nothing. */
     protected boolean unplaced;
 
@@ -28,6 +29,7 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
         this.y = y;
         this.z = z;
         this.state = state;
+        this.originalState = state;
     }
 
     @Override
@@ -37,10 +39,20 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
 
     /** The state of a block: a {@link VTileState} for a block with a block entity. */
     static BlockState create(VWorld world, int x, int y, int z, int state) {
+        return create(world, x, y, z, state, false);
+    }
+
+    static BlockState create(VWorld world, int x, int y, int z, int state, boolean captured) {
         try {
             if (Materials.of(state).asBlockType() instanceof org.openbukkit.registry.VBlockType t
                     && t.hasBlockEntity()) {
-                return VTileKinds.create(world, x, y, z, state);
+                if (captured
+                        || world != null && Materials.of(NativeAccess.state(world, x, y, z)) == Materials.of(state)) {
+                    return VTileKinds.create(world, x, y, z, state);
+                }
+                var blank = new java.util.LinkedHashMap<String, Object>();
+                blank.put("id", VTileKinds.blockEntityId(Materials.of(state), java.util.Map.of()));
+                return VTileKinds.of(world, x, y, z, state, blank);
             }
             return (VBlockState) NEW.invokeExact(world, x, y, z, state);
         } catch (Throwable t) {
@@ -216,7 +228,9 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
     private BlockState copyTo(VWorld w, int bx, int by, int bz) {
         VBlockState copy;
         if (this instanceof VTileState t) {
-            copy = VTileKinds.of(w, bx, by, bz, state, Snbt.compound(Snbt.write(t.nbt())));
+            var fields = new java.util.LinkedHashMap<>(t.nbt());
+            if (t.persistentDataChanged()) fields.put(VTileState.KEY, t.persistentData());
+            copy = VTileKinds.of(w, bx, by, bz, state, Snbt.compound(Snbt.write(fields)));
         } else {
             try {
                 copy = (VBlockState) NEW.invokeExact(w, bx, by, bz, state);
@@ -240,24 +254,10 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
 
     @Override
     public boolean update(boolean force, boolean applyPhysics) {
-        return updateBlock(force, applyPhysics, false);
-    }
-
-    protected final boolean updateBlock(boolean force, boolean applyPhysics, boolean immediate) {
-        if (world == null || unplaced) {
-            // A copy, or the state of an item (BlockStateMeta): setBlockState stores it.
-            return false;
-        }
-        if (!force
-                && NativeAccess.state(world, x, y, z) != state
-                && Materials.of(NativeAccess.state(world, x, y, z)) != getType()) {
-            return false;
-        }
-        if (immediate) {
-            // A field deletion needs the current owner. Do not queue just the block replacement.
-            return NativeAccess.setStateNow(world, x, y, z, state, applyPhysics, NativeProps.skipBlockEntityDrops())
-                    == org.openbukkit.abi.SoulCore.status.OK;
-        }
-        return NativeAccess.setBukkitState(world, x, y, z, state, applyPhysics);
+        if (!isPlaced()) return true;
+        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> update(force, applyPhysics));
+        int current = NativeAccess.state(world, x, y, z);
+        if (current < 0 || !force && Materials.of(current) != Materials.of(originalState)) return false;
+        return current == state || NativeAccess.setBukkitState(world, x, y, z, state, applyPhysics);
     }
 }

@@ -249,19 +249,22 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         req.set(java.lang.foreign.ValueLayout.ADDRESS, SoulChunks.ChunkData.block_entities_out, Native.sink(s));
         Ctx.check(WorldApi.read(world.id, req), "Chunk.getTileEntities");
         java.util.List<org.bukkit.block.BlockState> out = new java.util.ArrayList<>();
-        if (BinaryNbt.read(Native.sunkBytes()).get("block_entities") instanceof java.util.List<?> list) {
-            for (Object o : list) {
-                if (o instanceof java.util.Map<?, ?> m
-                        && m.get("x") instanceof Number bx
-                        && m.get("y") instanceof Number by
-                        && m.get("z") instanceof Number bz) {
-                    Block b = world.getBlockAt(bx.intValue(), by.intValue(), bz.intValue());
-                    if (filter.test(b)) {
-                        out.add(b.getState(useSnapshot));
-                    }
-                }
-            }
+        if (!(BinaryNbt.read(Native.sunkBytes()).get("block_entities") instanceof java.util.List<?> list))
+            throw new IllegalStateException("Missing block entities");
+        for (Object o : list) {
+            if (!(o instanceof java.util.Map<?, ?> m
+                    && m.get("id") instanceof String
+                    && m.get("x") instanceof Number bx
+                    && m.get("y") instanceof Number by
+                    && m.get("z") instanceof Number bz)) throw new IllegalStateException("Invalid block entity");
+            int px = bx.intValue(), py = by.intValue(), pz = bz.intValue();
+            int state = NativeAccess.state(world, px, py, pz);
+            @SuppressWarnings("unchecked")
+            VTileState tile = VTileKinds.of(world, px, py, pz, state, (java.util.Map<String, Object>) m);
+            if (!useSnapshot) tile.bind();
+            out.add(tile);
         }
+        out.removeIf(tile -> !filter.test(tile.getBlock()));
         return out;
     }
 

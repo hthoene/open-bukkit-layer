@@ -153,6 +153,14 @@ final class SelfTest739 {
                         && !campfire.isCookingDisabled(1)
                         && refuses(() -> campfire.isCookingDisabled(4), IllegalArgumentException.class),
                 "campfire slots that do not cook");
+        ((VTileState) campfire).put("Paper.StopCooking", new byte[] {1, 0, 1, 0});
+        check(
+                !campfire.stopCooking(0)
+                        && campfire.startCooking(2)
+                        && campfire.isCookingDisabled(0)
+                        && !campfire.isCookingDisabled(2)
+                        && ((VTileState) campfire).get("Paper.StopCooking") instanceof byte[],
+                "campfire keeps captured slot flags");
         campfire.stopCooking();
         check(campfire.isCookingDisabled(3), "campfire: all slots stop");
         var creakingHeart = (org.bukkit.block.CreakingHeart) state.apply(null, "creaking_heart");
@@ -171,7 +179,8 @@ final class SelfTest739 {
         var heart = (org.bukkit.block.CreakingHeart) state.apply(world, "creaking_heart");
         var chest = (org.bukkit.block.EnderChest) state.apply(world, "ender_chest");
         check(
-                wired(placedFurnace::getCookSpeedMultiplier)
+                placedFurnace.isSnapshot()
+                        && placedFurnace.getCookSpeedMultiplier() == 1
                         && wired(jukebox::startPlaying)
                         && wired(jukebox::eject)
                         && wired(() -> pot.startWobble(org.bukkit.block.DecoratedPot.WobbleStyle.POSITIVE))

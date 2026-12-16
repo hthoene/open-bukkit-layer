@@ -164,7 +164,8 @@ public abstract class VContainerState extends VTileState implements Container {
         BlockFace side = c.getType() == org.bukkit.block.data.type.Chest.Type.LEFT
                 ? clockwise(f)
                 : clockwise(clockwise(clockwise(f)));
-        return world.getBlockAt(x + side.getModX(), y, z + side.getModZ()).getState() instanceof VContainerState o
+        return world.getBlockAt(x + side.getModX(), y, z + side.getModZ()).getState(isSnapshot())
+                                instanceof VContainerState o
                         && o.getBlockData() instanceof org.bukkit.block.data.type.Chest oc
                         && oc.getType() != c.getType()
                 ? o
@@ -273,13 +274,7 @@ public abstract class VContainerState extends VTileState implements Container {
         public boolean isBlocked() {
             return isPlaced()
                     && NativeProps.blockNumber(
-                                    getWorld(),
-                                    getX(),
-                                    getY(),
-                                    getZ(),
-                                    org.openbukkit.abi.SoulBlocks.block_prop.CHEST_BLOCKED,
-                                    0,
-                                    "Chest.isBlocked")
+                                    this, org.openbukkit.abi.SoulBlocks.block_prop.CHEST_BLOCKED, "Chest.isBlocked")
                             != 0;
         }
 

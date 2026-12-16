@@ -29,6 +29,7 @@ public abstract class VBlockInventory extends VInventory {
     /** The block state whose snapshot holds the items; null for the live inventory. */
     private final VTileState snapshot;
 
+    private VTileState bound;
     private volatile VCustomInventory reserve;
     private volatile boolean removed;
 
@@ -41,7 +42,10 @@ public abstract class VBlockInventory extends VInventory {
     private VCustomInventory independent() {
         if (snapshot != null) return snapshot.contents;
         VCustomInventory store = reserve;
-        if (store == null) return null;
+        if (store == null) {
+            if (bound != null) bound.requireTarget();
+            return null;
+        }
         if (!removed && !VMenuTarget.original(store.block)) removed = true;
         return removed ? store : null;
     }
@@ -60,6 +64,7 @@ public abstract class VBlockInventory extends VInventory {
     }
 
     boolean live() {
+        if (bound != null) bound.requireTarget();
         return snapshot == null && world != null;
     }
 
@@ -77,7 +82,7 @@ public abstract class VBlockInventory extends VInventory {
 
     /** The inventory of a block entity kind (its id, e.g. {@code minecraft:furnace}); null for a kind without one. */
     static VBlockInventory create(VTileState state, String kind, boolean live) {
-        live = state.isPlaced() && (live || state.liveInventory);
+        live = state.isPlaced() && (live || !state.isSnapshot());
         Layout l = layout(kind);
         if (l == null) {
             return null;
@@ -95,6 +100,10 @@ public abstract class VBlockInventory extends VInventory {
                             String.class,
                             VTileState.class)
                     .newInstance(state.world, state.x, state.y, state.z, l.type, l.size, l.single, live ? null : state);
+            if (!state.isSnapshot()) {
+                state.requireTarget();
+                inventory.bound = state;
+            }
             if (!live && inventory.menuType() != null) state.inventoryKey = l.single == null ? "Items" : l.single;
             return inventory;
         } catch (ReflectiveOperationException e) {
@@ -184,7 +193,8 @@ public abstract class VBlockInventory extends VInventory {
         if (snapshot != null) {
             snapshot.put(key, value);
         } else {
-            NativeAccess.mergeBlockEntityData(world, x, y, z, Map.of(key, value));
+            if (!NativeAccess.mergeBlockEntityData(world, x, y, z, Map.of(key, value)))
+                throw new IllegalStateException("Cannot write block inventory");
         }
     }
 
@@ -207,6 +217,7 @@ public abstract class VBlockInventory extends VInventory {
             return false;
         }
         int status = NativeBatch.setSlots(h, first, stacks);
+        if (bound != null && status != NativeBatch.MISSING) Ctx.check(status, "Live block slots");
         if (status == org.openbukkit.abi.SoulCore.status.WRONG_OWNER) {
             ItemStack[] copy = new ItemStack[stacks.length];
             for (int i = 0; i < stacks.length; i++) {

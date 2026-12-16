@@ -121,8 +121,15 @@ public final class NativeAccess {
         return SoulChunks.load(Ctx.current(), s.world(Api.handle(world)), x, z) == SoulCore.status.OK;
     }
 
-    /** The block state id at a position, -1 outside loaded chunks. */
+    static void requireChunk(World world, int x, int z) {
+        if (!world.isChunkLoaded(x, z) && (!loadChunk(((VWorld) world).id, x, z) || !world.isChunkLoaded(x, z))) {
+            throw new IllegalStateException("Chunk unavailable at " + x + ", " + z);
+        }
+    }
+
+    /** The block state id, or -1 outside the world. */
     public static int state(World world, int x, int y, int z) {
+        if (x < -30000000 || x >= 30000000 || z < -30000000 || z >= 30000000) return -1;
         int cached = BlockCache.state((VWorld) world, x, y, z);
         if (cached >= 0) {
             return cached;
@@ -130,14 +137,12 @@ public final class NativeAccess {
         if (Ctx.asyncTask()) {
             return Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> state(world, x, y, z));
         }
+        if (y < world.getMinHeight() || y >= world.getMaxHeight()) return -1;
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         int status = SoulBlocks.get(Ctx.current(), world(s, world), s.pos(x, y, z), out);
         if (notLoaded(status) && loadChunk(((VWorld) world).id, x >> 4, z >> 4)) {
             status = SoulBlocks.get(Ctx.current(), world(s, world), s.pos(x, y, z), out);
-        }
-        if (notLoaded(status)) {
-            return -1;
         }
         Ctx.check(status, "block read");
         return out.get(JAVA_INT, 0);
@@ -157,31 +162,18 @@ public final class NativeAccess {
     }
 
     private static boolean setState(World world, int x, int y, int z, int state, boolean physics, int bits) {
-        int status = setStateNow(world, x, y, z, state, physics, bits);
-        if (notLoaded(status)) {
-            return false;
-        }
-        if (deferred(world, status, () -> {
-            int later = setStateNow(world, x, y, z, state, physics, bits);
-            if (!notLoaded(later)) {
-                Ctx.check(later, "block write");
-            }
-        })) {
-            return true;
-        }
-        Ctx.check(status, "block write");
-        return true;
-    }
-
-    static int setStateNow(World world, int x, int y, int z, int state, boolean physics, int bits) {
         var s = Native.scratch();
-        return SoulBlocks.set(
+        MemorySegment changed = s.alloc(4);
+        int status = SoulBlocks.set(
                 Ctx.current(),
                 world(s, world),
                 s.pos(x, y, z),
                 state,
                 (physics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS) | bits,
-                s.alloc(4));
+                changed);
+        if (notLoaded(status) || status == SoulCore.status.WRONG_OWNER) return false;
+        Ctx.check(status, "block write");
+        return changed.get(JAVA_INT, 0) != 0 || state(world, x, y, z) == state;
     }
 
     /** The text of a block state id, e.g. {@code minecraft:oak_log[axis=y]}; null for an unknown id. */
@@ -350,9 +342,7 @@ public final class NativeAccess {
 
     /** Merges SNBT into the block entity at a position ({@code /data merge block}); false without one. */
     public static boolean mergeBlockEntity(World world, int x, int y, int z, String snbt) {
-        int status = mergeBlockEntityNow(world, x, y, z, snbt);
-        return status == SoulCore.status.OK
-                || deferBlock(world, x, y, z, status, () -> mergeBlockEntityNow(world, x, y, z, snbt));
+        return mergeBlockEntityNow(world, x, y, z, snbt) == SoulCore.status.OK;
     }
 
     /** The block entity at a position as binary NBT (a named root compound), null without one. */
@@ -376,8 +366,21 @@ public final class NativeAccess {
 
     /** The block entity at a position as a compound (binary NBT where the server has it), empty without one. */
     static Map<String, Object> blockEntityData(World world, int x, int y, int z) {
-        Map<String, Object> data = NativeBatch.blockEntity(world, x, y, z);
-        return data != null ? data : Snbt.compound(blockEntity(world, x, y, z));
+        if (Ctx.asyncTask())
+            return Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> blockEntityData(world, x, y, z));
+        int state = state(world, x, y, z);
+        if (state < 0
+                || !(Materials.of(state).asBlockType() instanceof org.openbukkit.registry.VBlockType t
+                        && t.hasBlockEntity())) return new java.util.LinkedHashMap<>();
+        return readTile(world, x, y, z);
+    }
+
+    static Map<String, Object> readTile(World world, int x, int y, int z) {
+        var data = NativeBatch.blockEntity(world, x, y, z);
+        if (data == null) data = Snbt.compound(blockEntity(world, x, y, z));
+        if (!(data.get("id") instanceof String id) || id.isBlank())
+            throw new IllegalStateException("Missing block entity data");
+        return data;
     }
 
     /** {@link #mergeBlockEntity} of a compound, as binary NBT where the server has it. */
@@ -386,8 +389,7 @@ public final class NativeAccess {
         if (status == NativeBatch.MISSING) {
             return mergeBlockEntity(world, x, y, z, Snbt.write(data));
         }
-        return status == SoulCore.status.OK
-                || deferBlock(world, x, y, z, status, () -> NativeBatch.mergeBlockEntity(world, x, y, z, data));
+        return status == SoulCore.status.OK;
     }
 
     private static int mergeBlockEntityNow(World world, int x, int y, int z, String snbt) {
@@ -491,6 +493,19 @@ public final class NativeAccess {
 
     /** A spawn's status and, when it succeeded, the entity's UUID. */
     private record Spawned(int status, UUID uuid) {}
+
+    static void spawnStructureEntity(World world, String type, double x, double y, double z, String snbt) {
+        int kind = Api.key(type);
+        if (kind == 0) throw new IllegalArgumentException("Unknown entity " + type);
+        Boolean outer = WorldEvents.PLUGIN_SPAWN.get();
+        WorldEvents.PLUGIN_SPAWN.set(Boolean.TRUE);
+        try {
+            Ctx.check(spawnNow(world, kind, x, y, z, snbt).status(), "Structure entity " + type);
+        } finally {
+            if (outer == null) WorldEvents.PLUGIN_SPAWN.remove();
+            else WorldEvents.PLUGIN_SPAWN.set(outer);
+        }
+    }
 
     private static Spawned spawnNow(World world, int kind, double x, double y, double z, String snbt) {
         var s = Native.scratch();

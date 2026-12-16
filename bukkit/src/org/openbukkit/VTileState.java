@@ -24,7 +24,7 @@ public abstract class VTileState
     static final String KEY = "PublicBukkitValues";
 
     private Map<String, Object> nbt;
-    boolean liveInventory;
+    private VirtualStorage.Block binding;
     VCustomInventory contents;
     String inventoryKey;
 
@@ -56,11 +56,32 @@ public abstract class VTileState
         super(world, x, y, z, state);
     }
 
-    /** The snapshot of the block entity's data (empty when the block has none). */
+    final void bind() {
+        if (!org.openbukkit.abi.SoulMenuTargets.available())
+            throw new UnsupportedOperationException("No block entity identity");
+        long handle = Api.handle(world.id);
+        binding = new VirtualStorage.Block(handle, x, y, z, VMenuTarget.identity(handle, getLocation()));
+        requireTarget();
+    }
+
+    final void requireTarget() {
+        if (binding != null && !VMenuTarget.original(binding))
+            throw new IllegalStateException("Block entity was replaced");
+        int current = NativeAccess.state(world, x, y, z);
+        if (current < 0 || Materials.of(current) != Materials.of(originalState))
+            throw new IllegalStateException("Block type changed");
+    }
+
+    private Map<String, Object> liveData() {
+        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, this::liveData);
+        requireTarget();
+        return NativeAccess.readTile(world, x, y, z);
+    }
+
+    /** Live data or the captured snapshot. */
     final Map<String, Object> nbt() {
-        if (nbt == null) {
-            nbt = NativeAccess.blockEntityData(world, x, y, z);
-        }
+        if (binding != null) return liveData();
+        if (nbt == null) throw new IllegalStateException("Missing block entity snapshot");
         saveInventory();
         return nbt;
     }
@@ -105,11 +126,22 @@ public abstract class VTileState
 
     /** Changes a value of the snapshot; {@link #update} writes it. */
     final void put(String key, Object value) {
-        nbt().put(key, value);
+        if (binding != null && !KEY.equals(key)) {
+            requireTarget();
+            if (!NativeAccess.mergeBlockEntityData(world, x, y, z, Map.of(key, value)))
+                throw new IllegalStateException("Cannot write " + key);
+            return;
+        }
+        nbt.put(key, value);
         dirty.add(key);
     }
 
     final void clearField(String key) {
+        if (binding != null) {
+            requireTarget();
+            Ctx.check(clearNow(clearProperty(key)), "Clear " + key);
+            return;
+        }
         nbt().remove(key);
         dirty.add(key);
     }
@@ -152,7 +184,7 @@ public abstract class VTileState
     @SuppressWarnings("unchecked")
     public org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer getPersistentDataContainer() {
         if (data == null) {
-            Map<String, Object> stored = nbt().get(KEY) instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+            Map<String, Object> stored = nbt.get(KEY) instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
             data = VPersistentData.fromNbt(stored);
             Map<String, Object> other = new LinkedHashMap<>();
             stored.forEach((k, v) -> {
@@ -167,8 +199,7 @@ public abstract class VTileState
 
     final boolean hasFieldChanges() {
         return !dirty.isEmpty()
-                || (data != null
-                        && !Snbt.write(nbt().getOrDefault(KEY, Map.of())).equals(Snbt.write(persistentData())));
+                || (data != null && !Snbt.write(nbt.getOrDefault(KEY, Map.of())).equals(Snbt.write(persistentData())));
     }
 
     /** Whether a plugin read the persistent data (and may have changed it). */
@@ -185,51 +216,59 @@ public abstract class VTileState
 
     @Override
     public boolean isSnapshot() {
-        return !liveInventory;
+        return binding == null;
     }
 
     @Override
     public boolean update(boolean force, boolean applyPhysics) {
-        if (inventoryKey != null && !liveInventory) {
+        if (!isPlaced()) return true;
+        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> update(force, applyPhysics));
+        if (binding != null) requireTarget();
+        if (inventoryKey != null && isSnapshot()) {
             saveInventory();
             dirty.add(inventoryKey);
-            if (!nbt.containsKey(inventoryKey))
-                nbt.put(inventoryKey, "Items".equals(inventoryKey) ? List.of() : Map.of());
-        }
-        boolean deleting = dirty.stream().anyMatch(k -> !nbt.containsKey(k));
-        if (isPlaced() && deleting && SoulBlocks.hostMinor() < 11) {
-            throw new UnsupportedOperationException("Removing block entity fields requires blocks 1.11");
-        }
-        if (!updateBlock(force, applyPhysics, deleting)) {
-            return false;
+            nbt.putIfAbsent(inventoryKey, "Items".equals(inventoryKey) ? List.of() : Map.of());
         }
         Map<String, Object> merge = new LinkedHashMap<>();
-        for (String k : dirty) {
-            if (nbt.containsKey(k)) {
-                merge.put(k, nbt.get(k));
-            } else {
-                int prop = switch (k) {
-                    case "CustomName", "custom_name" -> SoulBlocks.block_prop.CLEAR_CUSTOM_NAME;
-                    case "profile" -> SoulBlocks.block_prop.CLEAR_PROFILE;
-                    case "note_block_sound" -> SoulBlocks.block_prop.CLEAR_NOTE_BLOCK_SOUND;
-                    case "exit_portal" -> SoulBlocks.block_prop.CLEAR_EXIT_PORTAL;
-                    case "flower_pos" -> SoulBlocks.block_prop.CLEAR_FLOWER;
-                    default -> throw new IllegalStateException(k);
-                };
-                if (NativeProps.setBlockNow(world, x, y, z, prop, () -> NativeProps.flag(true)) != SoulCore.status.OK)
-                    return false;
-            }
+        int clear = 0;
+        for (String key : dirty) {
+            if (nbt.containsKey(key)) merge.put(key, nbt.get(key));
+            else if (clear == 0) clear = clearProperty(key);
+            else return false;
         }
         if (data != null) {
             var values = persistentData();
-            Object before = nbt.getOrDefault(KEY, Map.of());
-            if (!Snbt.write(before).equals(Snbt.write(values))) merge.put(KEY, values);
+            if (!Snbt.write(nbt.getOrDefault(KEY, Map.of())).equals(Snbt.write(values))) merge.put(KEY, values);
         }
-        if (!merge.isEmpty() && !NativeAccess.mergeBlockEntityData(world, x, y, z, merge)) return false;
-        // A later rename on this snapshot must not replay old item slots or persistent data.
+        if (merge.isEmpty() && clear == 0) return super.update(force, applyPhysics);
+        // The host can merge a compound or clear a field in one write. Never commit a prefix
+        // of a change that also requires a replacement or another independent write.
+        if (clear != 0 && !merge.isEmpty()
+                || Materials.of(originalState) != getType()
+                || NativeAccess.state(world, x, y, z) != state) return false;
+        if (clear != 0) {
+            if (clearNow(clear) != SoulCore.status.OK) return false;
+        } else if (!NativeAccess.mergeBlockEntityData(world, x, y, z, merge)) return false;
         if (merge.containsKey(KEY)) nbt.put(KEY, merge.get(KEY));
         dirty.clear();
         return true;
+    }
+
+    private int clearNow(int prop) {
+        return NativeProps.setBlockNow(world, x, y, z, prop, () -> NativeProps.flag(true));
+    }
+
+    private static int clearProperty(String key) {
+        if (SoulBlocks.hostMinor() < 11)
+            throw new UnsupportedOperationException("Removing block entity fields requires blocks 1.11");
+        return switch (key) {
+            case "CustomName", "custom_name" -> SoulBlocks.block_prop.CLEAR_CUSTOM_NAME;
+            case "profile" -> SoulBlocks.block_prop.CLEAR_PROFILE;
+            case "note_block_sound" -> SoulBlocks.block_prop.CLEAR_NOTE_BLOCK_SOUND;
+            case "exit_portal" -> SoulBlocks.block_prop.CLEAR_EXIT_PORTAL;
+            case "flower_pos" -> SoulBlocks.block_prop.CLEAR_FLOWER;
+            default -> throw new IllegalStateException(key);
+        };
     }
 
     // ----- Nameable and Lockable (the kinds that are take these)

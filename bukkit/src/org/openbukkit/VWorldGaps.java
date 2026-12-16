@@ -720,6 +720,7 @@ interface VWorldGaps extends World {
         if (Ctx.asyncTask()) {
             return Layer.server.scheduler.onWorldAndWait(self().id, () -> getStructures(x, z));
         }
+        NativeAccess.requireChunk(this, x, z);
         List<org.bukkit.generator.structure.GeneratedStructure> out = new ArrayList<>();
         int status =
                 Native.forEach(sink -> SoulChunks.structures(Ctx.current(), Api.world(self().id), x, z, sink), item -> {
@@ -728,7 +729,9 @@ interface VWorldGaps extends World {
                     org.bukkit.generator.structure.Structure st = key == null
                             ? null
                             : org.bukkit.Registry.STRUCTURE.get(org.bukkit.NamespacedKey.fromString(key));
-                    if (st != null) {
+                    if (st == null) {
+                        out.add(null);
+                    } else {
                         long min = SoulChunks.StructureRef.min;
                         long max = SoulChunks.StructureRef.max;
                         out.add(new Generated(
@@ -742,9 +745,8 @@ interface VWorldGaps extends World {
                                         r.get(JAVA_INT, max + SoulCore.BlockPos.z) + 1)));
                     }
                 });
-        if (status != SoulCore.status.OK && status != SoulCore.status.NOT_LOADED) {
-            Ctx.check(status, "World.getStructures");
-        }
+        Ctx.check(status, "World.getStructures");
+        if (out.contains(null)) throw new IllegalStateException("Unresolved structure in chunk");
         return out;
     }
 

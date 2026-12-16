@@ -1045,9 +1045,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         }
         for (int y = getMaxHeight() - 1; y >= getMinHeight(); y--) {
             int state = NativeAccess.state(this, x, y, z);
-            if (state < 0) {
-                break;
-            }
+            if (state < 0) throw new IllegalArgumentException("Column outside world bounds");
             org.bukkit.Material type = Materials.of(state);
             if (type.isSolid()
                     || type == org.bukkit.Material.WATER

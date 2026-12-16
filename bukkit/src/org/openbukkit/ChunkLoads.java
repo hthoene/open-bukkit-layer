@@ -74,7 +74,7 @@ final class ChunkLoads {
 
     static CompletableFuture<org.bukkit.Chunk> request(VWorld world, int x, int z, boolean generate) {
         var result = new CompletableFuture<org.bukkit.Chunk>();
-        enqueue(new Request(world, x, z, generate, result));
+        enqueue(world, x, z, generate, result);
         return result;
     }
 
@@ -89,12 +89,12 @@ final class ChunkLoads {
             RepeatedErrors.log(SoulCore.log_level.ERROR, "Chunk load or callback failed at " + x + ", " + z, e);
             return null;
         });
-        enqueue(new Request(world, x, z, generate, result));
+        enqueue(world, x, z, generate, result);
     }
 
-    private static void enqueue(Request request) {
-        ChunkLoads loads = of(request.world.id);
-        loads.inbox.add(request);
+    static void enqueue(VWorld world, int x, int z, boolean generate, CompletableFuture<org.bukkit.Chunk> result) {
+        ChunkLoads loads = of(world.id);
+        loads.inbox.add(new Request(world, x, z, generate, result));
         loads.schedule();
     }
 

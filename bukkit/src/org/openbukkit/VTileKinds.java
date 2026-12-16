@@ -453,16 +453,19 @@ final class VTileKinds {
                 if (line == null) {
                     throw new IllegalArgumentException("line cannot be null");
                 }
-                List<Component> lines = lines();
-                lines.set(index, line);
-                List<Object> messages = new ArrayList<>();
-                for (Component c : lines) {
-                    messages.add(textNbt(c));
-                }
                 Map<String, Object> d = data();
+                Object value = textNbt(line);
+                List<Object> messages = new ArrayList<>(list(d.get("messages")));
+                while (messages.size() < 4) messages.add("");
+                messages.set(index, value);
                 d.put("messages", messages);
-                // Filtered text replaces the plain text for players who filter; keep them the same.
-                d.put("filtered_messages", new ArrayList<>(messages));
+                // An absent filter uses the original lines. Keep distinct filters on untouched lines.
+                if (d.get("filtered_messages") instanceof List<?> existing && existing.size() == 4) {
+                    List<Object> filtered = new ArrayList<>(existing);
+                    filtered.set(index, value);
+                    if (filtered.equals(messages)) d.remove("filtered_messages");
+                    else d.put("filtered_messages", filtered);
+                }
                 sign.put(key, d);
             }
 

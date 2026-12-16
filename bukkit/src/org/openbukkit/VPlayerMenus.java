@@ -42,6 +42,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     /** The item in a slot of the open menu. */
     VItemStack menuSlot(int slot) {
+        requireSession();
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
         MenuStates.checkInventory(
@@ -51,6 +52,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
     }
 
     void sendMenuSlot(int slot, VItemStack stack) {
+        requireSession();
         long handle = Api.inventoryStack(VItemStack.snbt(stack));
         try {
             var s = Native.scratch();
@@ -459,6 +461,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     @Override
     public org.bukkit.inventory.ItemStack getItemOnCursor() {
+        requireSession();
         if (NmsMode.running() && NmsMode.pluginMenuView(uuid) instanceof org.bukkit.inventory.InventoryView plugin) {
             return plugin.getCursor();
         }
@@ -472,6 +475,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     @Override
     public void setItemOnCursor(org.bukkit.inventory.ItemStack item) {
+        requireSession();
         if (NmsMode.running() && NmsMode.pluginMenuView(uuid) instanceof org.bukkit.inventory.InventoryView plugin) {
             plugin.setCursor(item);
             return;

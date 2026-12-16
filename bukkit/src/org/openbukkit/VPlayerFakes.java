@@ -202,10 +202,8 @@ public interface VPlayerFakes extends Player {
 
     private void playerData(boolean save) {
         VPlayer player = (VPlayer) this;
+        player.requireSession();
         String what = save ? "Player.saveData" : "Player.loadData";
-        if (!isOnline() || player.leaving) {
-            throw new IllegalStateException(what + ": session ended");
-        }
         if (Ctx.asyncTask()) {
             Layer.server.scheduler.onWorldAndWait(player.worldId(), () -> {
                 playerData(save);

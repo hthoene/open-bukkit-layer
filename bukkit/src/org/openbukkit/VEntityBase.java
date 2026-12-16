@@ -662,6 +662,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     /** The messages of {@link IllegalStateException}s that are the API's answer itself, for a gone entity too (as Paper's). */
     private static final java.util.Set<String> ANSWERS = java.util.Set.of(
+            "Player session is no longer active",
             "Entity not leashed",
             "Cannot wakeup if not sleeping",
             "Entity not converting",

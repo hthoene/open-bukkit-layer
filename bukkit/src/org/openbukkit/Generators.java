@@ -104,6 +104,12 @@ final class Generators {
                 ADDRESS,
                 SoulSlots.GeneratorSpec.populate,
                 Native.upcall(Generators.class, "populateStep", SoulSlots.Fn.GeneratorPopulateFn));
+        if (SoulSlots.hostMinor() >= 5) {
+            spec.set(
+                    ADDRESS,
+                    SoulSlots.GeneratorSpec.populate_with_data,
+                    Native.upcall(Generators.class, "populateWithData", SoulSlots.Fn.GeneratorPopulateDataFn));
+        }
         int status = SoulSlots.generator(Native.plugin, spec);
         if (status != SoulCore.status.OK) {
             Native.log(SoulCore.log_level.WARN, "Could not register the world generator " + NAME + " (" + status + ")");
@@ -383,14 +389,20 @@ final class Generators {
     }
 
     private static int runStep(MemorySegment instance, int step, MemorySegment chunks) {
-        return runBatch(instance, step, chunks, MemorySegment.NULL);
+        return runBatch(instance, step, chunks, MemorySegment.NULL, MemorySegment.NULL);
     }
 
     private static int populateStep(MemorySegment instance, MemorySegment chunks, MemorySegment entities) {
-        return runBatch(instance, SoulSlots.gen_step.POPULATE, chunks, entities);
+        return populateWithData(instance, chunks, MemorySegment.NULL, entities);
     }
 
-    private static int runBatch(MemorySegment instance, int step, MemorySegment chunks, MemorySegment entities) {
+    private static int populateWithData(
+            MemorySegment instance, MemorySegment chunks, MemorySegment tiles, MemorySegment entities) {
+        return runBatch(instance, SoulSlots.gen_step.POPULATE, chunks, tiles, entities);
+    }
+
+    private static int runBatch(
+            MemorySegment instance, int step, MemorySegment chunks, MemorySegment tiles, MemorySegment entities) {
         Instance g = INSTANCES.get(instance.address());
         if (g == null) {
             return SoulCore.status.INVALID_ARGUMENT;
@@ -404,13 +416,27 @@ final class Generators {
             long count = all.byteSize() / SoulSlots.GenChunk.SIZE;
             for (long i = 0; i < count; i++) {
                 MemorySegment rec = all.asSlice(i * SoulSlots.GenChunk.SIZE, SoulSlots.GenChunk.SIZE);
-                g.run(
-                        step,
-                        rec.get(JAVA_INT, SoulSlots.GenChunk.x),
-                        rec.get(JAVA_INT, SoulSlots.GenChunk.z),
-                        ints(rec, SoulSlots.GenChunk.blocks),
-                        ints(rec, SoulSlots.GenChunk.biomes),
-                        entities);
+                int x = rec.get(JAVA_INT, SoulSlots.GenChunk.x);
+                int z = rec.get(JAVA_INT, SoulSlots.GenChunk.z);
+                MemorySegment blocks = ints(rec, SoulSlots.GenChunk.blocks);
+                MemorySegment biomes = ints(rec, SoulSlots.GenChunk.biomes);
+                if (step == SoulSlots.gen_step.POPULATE) {
+                    try (Arena scope = Arena.ofConfined()) {
+                        var region = VLimitedRegion.of(
+                                blocks.reinterpret(scope, null),
+                                biomes.reinterpret(scope, null),
+                                g.info.getMinHeight(),
+                                g.info.getMaxHeight() - g.info.getMinHeight(),
+                                x,
+                                z,
+                                g.ids,
+                                g.world());
+                        region.loadTiles(tiles, i, scope);
+                        g.populate(x, z, region, entities);
+                    }
+                } else {
+                    g.run(step, x, z, blocks, biomes);
+                }
             }
             return SoulCore.status.OK;
         } catch (Throwable t) {
@@ -588,11 +614,9 @@ final class Generators {
         }
 
         /** One of the generator's steps on a chunk, one call at a time unless it is parallel capable. */
-        void run(int step, int x, int z, MemorySegment blocks, MemorySegment biomeCells, MemorySegment entities) {
+        void run(int step, int x, int z, MemorySegment blocks, MemorySegment biomeCells) {
             if (step == SoulSlots.gen_step.BIOMES) {
                 fillBiomes(x, z, biomeCells);
-            } else if (step == SoulSlots.gen_step.POPULATE) {
-                populate(x, z, blocks, biomeCells, entities);
             } else if (parallel || ownMojangGenerator()) {
                 fill(step, x, z, blocks, biomeCells);
             } else {
@@ -664,16 +688,7 @@ final class Generators {
         }
 
         /** The populators on the 3×3 area around a chunk, with Bukkit's random of the chunk. */
-        void populate(int chunkX, int chunkZ, MemorySegment blocks, MemorySegment biomeCells, MemorySegment entities) {
-            VLimitedRegion region = VLimitedRegion.of(
-                    blocks,
-                    biomeCells,
-                    info.getMinHeight(),
-                    info.getMaxHeight() - info.getMinHeight(),
-                    chunkX,
-                    chunkZ,
-                    ids,
-                    world());
+        void populate(int chunkX, int chunkZ, VLimitedRegion region, MemorySegment entities) {
             long seed = info.getSeed();
             Random random = new Random(seed);
             long a = random.nextLong() / 2L * 2L + 1L;

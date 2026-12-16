@@ -18,6 +18,11 @@ final class BinaryNbt {
 
     /** The root compound; empty for no bytes. */
     static Map<String, Object> read(byte[] bytes) {
+        return read(bytes, true);
+    }
+
+    /** Network compounds omit the root name. */
+    static Map<String, Object> read(byte[] bytes, boolean named) {
         if (bytes == null || bytes.length == 0) {
             return new LinkedHashMap<>();
         }
@@ -25,7 +30,7 @@ final class BinaryNbt {
             if (in.readByte() != 10) {
                 throw new IllegalArgumentException("The NBT root is not a compound");
             }
-            in.readUTF();
+            if (named) in.readUTF();
             return compound(in);
         } catch (IOException e) {
             throw new UncheckedIOException(e);

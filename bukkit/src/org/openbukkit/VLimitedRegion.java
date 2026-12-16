@@ -2,8 +2,11 @@
 package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
+import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
@@ -26,6 +29,7 @@ import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.generator.LimitedRegion;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulSlots;
+import org.openbukkit.abi.SoulSlots.GenBlockEntity;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -57,7 +61,18 @@ public abstract class VLimitedRegion implements LimitedRegion {
     private final GenBiomes ids;
     private final World world;
 
-    private record Tile(int x, int y, int z, String nbt) {}
+    /** Borrowed input is decoded only on read. Only an explicit placement has output. */
+    record Tile(int x, int y, int z, String kind, MemorySegment input, String output) {
+        Map<String, Object> snapshot() {
+            if (output != null) return Snbt.compound(output);
+            var data = BinaryNbt.read(input.toArray(JAVA_BYTE), false);
+            data.put("id", kind);
+            data.put("x", x);
+            data.put("y", y);
+            data.put("z", z);
+            return data;
+        }
+    }
 
     private final Map<Long, Tile> tiles = new java.util.LinkedHashMap<>();
 
@@ -93,6 +108,31 @@ public abstract class VLimitedRegion implements LimitedRegion {
             return (VLimitedRegion) NEW.invokeExact(blocks, biomes, minY, height, chunkX, chunkZ, ids, world);
         } catch (Throwable t) {
             throw Native.rethrow(t);
+        }
+    }
+
+    void loadTiles(MemorySegment records, long area, Arena scope) {
+        if (records.byteSize() == 0) return;
+        long count = records.get(JAVA_LONG, SoulCore.Items.len);
+        if (count == 0) return;
+        MemorySegment base = records.get(ADDRESS, SoulCore.Items.ptr);
+        long stride =
+                Integer.toUnsignedLong(base.reinterpret(JAVA_INT.byteSize()).get(JAVA_INT, GenBlockEntity.size));
+        if (stride < GenBlockEntity.SIZE) throw new IllegalArgumentException("Short block entity record");
+        var all = base.reinterpret(Math.multiplyExact(count, stride));
+        for (long tileIndex = 0; tileIndex < count; tileIndex++) {
+            var rec = all.asSlice(tileIndex * stride, stride);
+            if (Integer.toUnsignedLong(rec.get(JAVA_INT, GenBlockEntity.area)) != area) continue;
+            int x = rec.get(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.x);
+            int y = rec.get(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.y);
+            int z = rec.get(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.z);
+            long key = index(x, y, z);
+            if (key < 0) throw new IllegalArgumentException("Block entity outside population area");
+            String kind = Native.string(rec.asSlice(GenBlockEntity.kind, SoulCore.Str.SIZE));
+            var bytes = rec.get(ADDRESS, GenBlockEntity.nbt + SoulCore.Bytes.ptr)
+                    .reinterpret(rec.get(JAVA_LONG, GenBlockEntity.nbt + SoulCore.Bytes.len), scope, null);
+            if (tiles.putIfAbsent(key, new Tile(x, y, z, kind, bytes.asReadOnly(), null)) != null)
+                throw new IllegalArgumentException("Duplicate population block entity");
         }
     }
 
@@ -218,11 +258,15 @@ public abstract class VLimitedRegion implements LimitedRegion {
                 : ((VBlockData) VBlockData.parse(data.getAsString())).stateId();
     }
 
-    /** The block there as a state of no world (the chunk is still generating, its block entities are not made yet). */
+    /** A detached snapshot. Only setBlockState writes it into the generating area. */
     @Override
     public BlockState getBlockState(int x, int y, int z) {
         Tile tile = tiles.get(index(x, y, z));
-        if (tile != null) return VTileKinds.of(null, x, y, z, stateAt(x, y, z), Snbt.compound(tile.nbt()));
+        if (tile != null) {
+            var state = VTileKinds.of(null, x, y, z, stateAt(x, y, z), tile.snapshot());
+            state.populationSource = tile;
+            return state;
+        }
         return blockState(x, y, z, stateAt(x, y, z));
     }
 
@@ -245,9 +289,19 @@ public abstract class VLimitedRegion implements LimitedRegion {
     public void setBlockState(int x, int y, int z, BlockState state) {
         VEntityKinds.notNull(state, "State");
         if (state instanceof VTileState tile) {
+            Tile source = tile.populationSource;
+            boolean same = source != null && source.x() == x && source.y() == y && source.z() == z;
+            if (same && source != tiles.get(index(x, y, z))) {
+                throw new IllegalStateException("Stale population block entity");
+            }
+            if (same && !tile.hasFieldChanges()) {
+                set(x, y, z, tile.stateId());
+                return;
+            }
             var nbt = new java.util.LinkedHashMap<>(tile.nbt());
             if (tile.persistentDataChanged()) nbt.put(VTileState.KEY, tile.persistentData());
             placeTile(x, y, z, tile.stateId(), nbt);
+            if (same) tile.populationSource = tiles.get(index(x, y, z));
         } else if (state instanceof org.bukkit.block.TileState) {
             throw new IllegalArgumentException("Unknown block entity state");
         } else if (state instanceof VBlockState v) {
@@ -272,7 +326,7 @@ public abstract class VLimitedRegion implements LimitedRegion {
         nbt.put("x", x);
         nbt.put("y", y);
         nbt.put("z", z);
-        Tile tile = new Tile(x, y, z, Snbt.write(nbt));
+        Tile tile = new Tile(x, y, z, id, MemorySegment.NULL, Snbt.write(nbt));
         set(x, y, z, block);
         tiles.put(index(x, y, z), tile);
     }
@@ -438,10 +492,11 @@ public abstract class VLimitedRegion implements LimitedRegion {
     }
 
     void finish(MemorySegment sink) {
+        tiles.values().removeIf(t -> t.output() == null);
         if (spawned.isEmpty() && tiles.isEmpty()) return;
         if (!tiles.isEmpty() && SoulSlots.hostMinor() < 4) {
             for (Tile tile : tiles.values()) {
-                var fields = Snbt.compound(tile.nbt());
+                var fields = Snbt.compound(tile.output());
                 fields.keySet().removeAll(List.of("id", "x", "y", "z"));
                 if (!fields.isEmpty())
                     throw new UnsupportedOperationException("Generating block entities requires slots 1.4");
@@ -456,7 +511,7 @@ public abstract class VLimitedRegion implements LimitedRegion {
         MemorySegment write = rec.get(ADDRESS, SoulCore.ByteSink.write);
         MemorySegment state = rec.get(ADDRESS, SoulCore.ByteSink.state);
         for (Tile tile : tiles.values()) {
-            emit(write, state, "{cx:" + chunkX + ",cz:" + chunkZ + ",block_entity:" + tile.nbt() + "}");
+            emit(write, state, "{cx:" + chunkX + ",cz:" + chunkZ + ",block_entity:" + tile.output() + "}");
         }
         tiles.clear();
         for (Entity entity : spawned.values()) {

@@ -4,6 +4,7 @@ package org.openbukkit;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
@@ -16,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.openbukkit.abi.*;
@@ -279,19 +281,25 @@ final class Commands {
         Ctx.set(ctx);
         Native.epoch++;
         try {
-            MemorySegment req = request.reinterpret(SoulCommands.SuggestRequest.SIZE);
+            long size = Integer.toUnsignedLong(
+                    request.reinterpret(JAVA_INT.byteSize()).get(JAVA_INT, 0));
+            if (size < SoulCommands.SuggestRequest.has_rotation) {
+                return SoulCore.status.INVALID_ARGUMENT;
+            }
+            MemorySegment req = request.reinterpret(Math.min(size, SoulCommands.SuggestRequest.SIZE));
             int number = req.get(JAVA_INT, SoulCommands.SuggestRequest.provider);
             String remaining = Events.str(req, SoulCommands.SuggestRequest.remaining);
             CommandSender who = sender(req.get(ADDRESS, SoulCommands.SuggestRequest.sender));
             if (who == null) {
                 return SoulCore.status.OK;
             }
+            Location at = suggestionLocation(req);
             List<String> found;
             String prefix = "";
             if (number > PROVIDERS) {
-                found = CommandTrees.suggest(number, who, remaining, req);
+                found = CommandTrees.suggest(number, who, remaining, req, at);
             } else if (number >= 1 && number <= LABELS.size()) {
-                found = complete(who, LABELS.get(number - 1) + " " + remaining);
+                found = complete(who, LABELS.get(number - 1) + " " + remaining, at);
                 int lastSpace = remaining.lastIndexOf(' ');
                 prefix = lastSpace < 0 ? "" : remaining.substring(0, lastSpace + 1);
             } else {
@@ -323,13 +331,33 @@ final class Commands {
         return SoulCore.status.OK;
     }
 
+    /** The command source in this request, after sender validation. Providers have no world access. */
+    static Location suggestionLocation(MemorySegment req) {
+        if (req.byteSize() < SoulCommands.SuggestRequest.SIZE
+                || req.get(JAVA_INT, SoulCommands.SuggestRequest.has_rotation) == 0) {
+            return null;
+        }
+        MemorySegment sender =
+                req.get(ADDRESS, SoulCommands.SuggestRequest.sender).reinterpret(SoulCommands.Sender.SIZE);
+        VWorld world = Events.world(sender, SoulCommands.Sender.world);
+        if (world == null || world.handle != Native.handle(sender, SoulCommands.Sender.world)) {
+            return null;
+        }
+        return new Location(
+                world,
+                sender.get(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.x),
+                sender.get(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.y),
+                sender.get(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.z),
+                req.get(JAVA_FLOAT, SoulCommands.SuggestRequest.yaw),
+                req.get(JAVA_FLOAT, SoulCommands.SuggestRequest.pitch));
+    }
+
     /**
      * Tab completion as on Paper: {@code AsyncTabCompleteEvent} first (a handler that sets it
      * handled answers), else the command's completer and {@code TabCompleteEvent}.
      */
-    private static List<String> complete(CommandSender who, String line) {
-        org.bukkit.Location at = who instanceof org.bukkit.entity.Entity e ? e.getLocation() : null;
-        var async = new com.destroystokyo.paper.event.server.AsyncTabCompleteEvent(who, "/" + line, true, at);
+    static List<String> complete(CommandSender who, String line, Location at) {
+        var async = new com.destroystokyo.paper.event.server.AsyncTabCompleteEvent(who, "/" + line, true, null);
         Layer.server.pluginManager.callEvent(async);
         if (async.isCancelled()) {
             return List.of();
@@ -337,7 +365,7 @@ final class Commands {
         if (async.isHandled()) {
             return async.getCompletions();
         }
-        List<String> found = Layer.server.commandMap.tabComplete(who, line);
+        List<String> found = Layer.server.commandMap.tabComplete(who, line, at == null ? null : at.clone());
         var event = new org.bukkit.event.server.TabCompleteEvent(
                 who, "/" + line, found == null ? new ArrayList<>() : new ArrayList<>(found), true, at);
         Layer.server.pluginManager.callEvent(event);

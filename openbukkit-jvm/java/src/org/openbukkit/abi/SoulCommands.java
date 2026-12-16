@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.commands 1.5: its constants, records and functions. */
+/** Interface soulshale.commands 1.6: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulCommands {
     private SoulCommands() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 5;
+    public static final int VERSION_MINOR = 6;
 
     /** Constants node. */
     public static final class node {
@@ -241,18 +241,25 @@ public final class SoulCommands {
     /** Record SuggestRequest: layout, size and field offsets. */
     public static final class SuggestRequest {
         private SuggestRequest() {}
-        public static final long SIZE = 48;
+        public static final long SIZE = 64;
         public static final long size = 0;
         public static final long provider = 4;
         public static final long sender = 8;
         public static final long remaining = 16;
         public static final long args = 32;
+        public static final long has_rotation = 48;
+        public static final long yaw = 52;
+        public static final long pitch = 56;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("provider"),
             ADDRESS.withName("sender"),
             SoulCore.Str.LAYOUT.withName("remaining"),
-            SoulCore.Items.LAYOUT.withName("args")).withName("SuggestRequest");
+            SoulCore.Items.LAYOUT.withName("args"),
+            JAVA_INT.withName("has_rotation"),
+            JAVA_FLOAT.withName("yaw"),
+            JAVA_FLOAT.withName("pitch"),
+            MemoryLayout.paddingLayout(4)).withName("SuggestRequest");
     }
 
     /** Descriptors of the callback types (for upcall stubs). */
@@ -265,7 +272,7 @@ public final class SoulCommands {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.commands";
     public static final int MAJOR = 1;
-    public static final int MINOR = 5;
+    public static final int MINOR = 6;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

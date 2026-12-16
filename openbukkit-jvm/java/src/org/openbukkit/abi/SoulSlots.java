@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.slots 1.5: its constants, records and functions. */
+/** Interface soulshale.slots 1.6: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulSlots {
     private SoulSlots() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 5;
+    public static final int VERSION_MINOR = 6;
 
     /** Constants gen_stage. */
     public static final class gen_stage {
@@ -224,6 +224,7 @@ public final class SoulSlots {
         public static final FunctionDescriptor GeneratorBiomesFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Items.LAYOUT, SoulCore.Items.LAYOUT);
         public static final FunctionDescriptor PopulateFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, SoulCore.Items.LAYOUT);
         public static final FunctionDescriptor PermissionFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS);
+        public static final FunctionDescriptor PermissionWithLocationFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS, ADDRESS);
         public static final FunctionDescriptor PlayerDataOpenFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
         public static final FunctionDescriptor PlayerDataReadFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS);
         public static final FunctionDescriptor PlayerDataWriteFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, SoulCore.Bytes.LAYOUT);
@@ -234,7 +235,7 @@ public final class SoulSlots {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.slots";
     public static final int MAJOR = 1;
-    public static final int MINOR = 5;
+    public static final int MINOR = 6;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -304,6 +305,21 @@ public final class SoulSlots {
         Native.bump();
         try {
             return (int) H_player_data.H.invokeExact(plugin, spec);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_permissions_with_location {
+        static final MethodHandle H = Native.link(T.TABLE, "slots.permissions_with_location", 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS), false);
+    }
+    /** slots.permissions_with_location [host] (normal). */
+    public static int permissions_with_location(int plugin, MemorySegment provider, MemorySegment user) {
+        Native.bump();
+        try {
+            return (int) H_permissions_with_location.H.invokeExact(plugin, provider, user);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

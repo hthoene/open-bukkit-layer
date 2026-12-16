@@ -327,8 +327,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return null;
         }
         checkSession();
-        if (this instanceof VPlayer player && Ctx.mine()) {
-            Location at = player.movedFrom;
+        if (this instanceof VPlayer player) {
+            Location at = Commands.origin(player);
+            if (at == null && Ctx.mine()) at = player.movedFrom;
             if (at != null) {
                 into.setWorld(at.getWorld());
                 into.set(at.getX(), at.getY(), at.getZ());

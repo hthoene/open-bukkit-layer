@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 1.18: its constants, records and functions. */
+/** Interface soulshale.players 1.19: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulPlayers {
     private SoulPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 18;
+    public static final int VERSION_MINOR = 19;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -394,7 +394,7 @@ public final class SoulPlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 1;
-    public static final int MINOR = 18;
+    public static final int MINOR = 19;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1241,6 +1241,21 @@ public final class SoulPlayers {
         Native.bump();
         try {
             return (int) H_move_now.H.invokeExact(ctx, player, to);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_hidden_by_default {
+        static final MethodHandle H = Native.link(T.TABLE, "players.hidden_by_default", 448, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** players.hidden_by_default [global] -> Each<Uuid> (normal). */
+    public static int hidden_by_default(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_hidden_by_default.H.invokeExact(plugin, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

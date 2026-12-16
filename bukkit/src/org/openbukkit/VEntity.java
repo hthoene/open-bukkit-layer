@@ -801,6 +801,10 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     /** Whether players see the entity unless a plugin shows or hides it for one (ABI 1.1). */
     @Override
     public boolean isVisibleByDefault() {
+        if (this instanceof VPlayer player) {
+            Boolean visible = Commands.visibleByDefault(player);
+            if (visible != null) return visible;
+        }
         return prop(SoulEntities.prop.VISIBLE_BY_DEFAULT, 1) != 0;
     }
 

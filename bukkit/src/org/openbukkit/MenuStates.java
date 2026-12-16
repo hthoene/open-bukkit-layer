@@ -27,6 +27,16 @@ import org.openbukkit.abi.*;
 final class MenuStates {
     private MenuStates() {}
 
+    private static Menu current;
+
+    /** A listener exception can be caught by the plugin manager. Still reject the native move. */
+    static void checkInventory(int status, String operation) {
+        if (status != SoulCore.status.OK && Ctx.mine() && current != null) {
+            current.failed = true;
+        }
+        Ctx.check(status, operation);
+    }
+
     // ----- Menus
 
     /** The view of a player's menu event: the plugin's when it opened it, else the server menu's. */
@@ -114,6 +124,7 @@ final class MenuStates {
 
     private abstract static class Menu extends Events.State {
         final Event event;
+        private boolean failed;
 
         Menu(MemorySegment header, Event event) {
             super(header);
@@ -126,18 +137,21 @@ final class MenuStates {
 
         @Override
         void stage(EventPriority p) {
+            Menu outer = current;
+            current = this;
             boolean was = Events.inMenuEvent;
             Events.inMenuEvent = true;
             try {
                 Layer.server.pluginManager.call(event, p);
             } finally {
+                current = outer;
                 Events.inMenuEvent = was;
             }
             // No dupes: a click or drag over a container a plugin wrote in this event, the write
             // queued after it, does not happen (the plugin's write does).
             if (p != EventPriority.MONITOR
                     && event instanceof org.bukkit.event.inventory.InventoryInteractEvent ie
-                    && wroteShownContainer(ie.getView())) {
+                    && (failed || wroteShownContainer(ie.getView()))) {
                 ie.setCancelled(true);
             }
             if (p != EventPriority.MONITOR && event instanceof org.bukkit.event.Cancellable c) {
@@ -348,11 +362,6 @@ final class MenuStates {
             }
             if (slot < 0) {
                 event.setCurrentItem(current);
-            } else if (!(view.top instanceof VCustomInventory)) {
-                view.eventItem(slot, current);
-            } else if (slot >= view.top.getSize()) {
-                // a plugin inventory's view hands out null for an empty slot
-                view.eventItem(slot, current == null || current.isEmpty() ? null : current);
             }
             return new Click(e, player, view, event);
         }

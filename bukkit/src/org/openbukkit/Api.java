@@ -134,6 +134,24 @@ public final class Api {
                 : SoulCore.item_stack.EMPTY;
     }
 
+    static long inventoryStack(String snbt) {
+        if (snbt == null || snbt.isEmpty() || snbt.equals("{}")) return SoulCore.item_stack.EMPTY;
+        var s = Native.scratchKept();
+        MemorySegment out = s.alloc(8);
+        MenuStates.checkInventory(SoulItems.from_snbt(Native.plugin, s.str(snbt), out), "Inventory item");
+        long stack = out.get(JAVA_LONG, 0);
+        if (stack == SoulCore.item_stack.EMPTY)
+            MenuStates.checkInventory(SoulCore.status.INVALID_ARGUMENT, "Inventory item");
+        return stack;
+    }
+
+    static String takeInventory(long stack) {
+        String text = take(stack);
+        if (stack != SoulCore.item_stack.EMPTY && text.isEmpty())
+            MenuStates.checkInventory(SoulCore.status.ERROR, "Inventory item");
+        return text;
+    }
+
     /** The SNBT of a stack handle; empty for the empty stack. */
     public static String snbt(long stack) {
         if (stack == SoulCore.item_stack.EMPTY) {

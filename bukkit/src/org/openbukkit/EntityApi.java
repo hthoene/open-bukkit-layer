@@ -52,7 +52,7 @@ final class EntityApi {
         MemorySegment out = s.alloc(8);
         int status = SoulInventories.slot(Ctx.current(), s.uuid(holder), s.str(slot), out);
         if (status == SoulCore.status.OK) {
-            String text = Api.take(out.get(JAVA_LONG, 0));
+            String text = Api.takeInventory(out.get(JAVA_LONG, 0));
             snbt[0] = text.isEmpty() ? "{}" : text;
         }
         return status;
@@ -60,7 +60,7 @@ final class EntityApi {
 
     /** Puts a stack (SNBT; empty or {@code {}} for none) into a slot of an entity; the call's status. */
     static int setSlot(UUID holder, String slot, String snbt) {
-        long stack = snbt == null || snbt.isEmpty() || snbt.equals("{}") ? SoulCore.item_stack.EMPTY : Api.stack(snbt);
+        long stack = Api.inventoryStack(snbt);
         try {
             var s = Native.scratch();
             return SoulInventories.set_slot(Ctx.current(), s.uuid(holder), s.str(slot), stack);

@@ -176,9 +176,6 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public ItemStack getItem(int slot) {
-        if (slot == eventSlot && Events.depth > 0) {
-            return eventItem;
-        }
         if (slot >= countSlots()) {
             // as Paper: the menu has no such slot
             throw new IndexOutOfBoundsException("Index " + slot + " out of bounds for length " + countSlots());
@@ -198,9 +195,6 @@ public abstract class VInventoryView implements InventoryView {
         if (slot >= countSlots()) {
             // as Paper: the menu has no such slot
             throw new IndexOutOfBoundsException("Index " + slot + " out of bounds for length " + countSlots());
-        }
-        if (slot == eventSlot && Events.depth > 0) {
-            eventItem = item;
         }
         Inventory inv = getInventory(slot);
         if (inv != null) {
@@ -260,19 +254,6 @@ public abstract class VInventoryView implements InventoryView {
 
     void cursor(ItemStack item) {
         cursor = item;
-    }
-
-    /**
-     * The slot a running click event is about and its item: the player's own slots cannot be
-     * read while the core hands the click to plugins.
-     */
-    private int eventSlot = Integer.MIN_VALUE;
-
-    private ItemStack eventItem;
-
-    void eventItem(int slot, ItemStack item) {
-        eventSlot = slot;
-        eventItem = item;
     }
 
     @Override

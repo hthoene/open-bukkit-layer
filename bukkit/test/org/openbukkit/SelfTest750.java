@@ -142,7 +142,11 @@ final class SelfTest750 {
         });
         var async = new AtomicReference<AsyncTabCompleteEvent>();
         var sync = new AtomicReference<TabCompleteEvent>();
-        Listener first = listen(AsyncTabCompleteEvent.class, (l, e) -> async.set((AsyncTabCompleteEvent) e));
+        var observed = new AtomicReference<Location>();
+        Listener first = listen(AsyncTabCompleteEvent.class, (l, e) -> {
+            async.set((AsyncTabCompleteEvent) e);
+            if (Commands.origin(player) != null) observed.set(player.getLocation());
+        });
         Listener second = listen(TabCompleteEvent.class, (l, e) -> sync.set((TabCompleteEvent) e));
         try (var arena = Arena.ofConfined()) {
             var sender = arena.allocate(Sender.LAYOUT);
@@ -162,6 +166,22 @@ final class SelfTest750 {
                     Commands.complete(player, "travel tp Al", at).equals(List.of("Alex")),
                     "player name after subcommand");
             check(async.get().getLocation() == null, "async completion has no location");
+            check(
+                    at.equals(observed.get()) && Commands.origin(player) == null,
+                    "sender location during async event only");
+            var tree = io.papermc.paper.command.brigadier.Commands.literal("travel")
+                    .then(io.papermc.paper.command.brigadier.Commands.literal("tp")
+                            .requires(source -> at.equals(source.getLocation())
+                                    && at.equals(((Player) source.getSender()).getLocation()))
+                            .executes(c -> 1))
+                    .build();
+            String node = CommandTrees.of("travel", tree, "").get(1).permission();
+            check(
+                    Commands.permissionFor(player, node, at) == org.openbukkit.abi.SoulCommands.permission.ALLOW
+                            && Commands.permissionFor(player, node, at.clone().add(1, 0, 0))
+                                    == org.openbukkit.abi.SoulCommands.permission.DENY
+                            && Commands.origin(player) == null,
+                    "command requirement checks the current sender location");
             check(
                     new Location(world, 3.5, 65, -4.25, 90, -15)
                             .equals(sync.get().getLocation()),

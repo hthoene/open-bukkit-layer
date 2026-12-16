@@ -17,6 +17,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -276,6 +278,45 @@ final class Commands {
 
     private static final Map<Long, MethodHandle> ADDERS = new HashMap<>();
 
+    private static final class Origin {
+        final VPlayer player;
+        final Location at;
+        Set<UUID> hidden;
+
+        Origin(VPlayer player, Location at) {
+            this.player = player;
+            this.at = at;
+        }
+
+        boolean visibleByDefault(VPlayer target) {
+            target.requireSession();
+            if (hidden == null) {
+                List<UUID> ids = Native.uuids(out -> SoulPlayers.hidden_by_default(Native.plugin, out));
+                if (ids == null) throw new IllegalStateException("Player visibility is unavailable");
+                hidden = Set.copyOf(ids);
+            }
+            return !hidden.contains(target.getUniqueId());
+        }
+    }
+
+    private static final ScopedValue<Origin> ORIGIN = ScopedValue.newInstance();
+
+    /** Only the sender of this callback, including when a provider makes a nested query. */
+    static Location origin(VPlayer player) {
+        Origin origin = ORIGIN.isBound() ? ORIGIN.get() : null;
+        return origin != null && origin.player == player ? origin.at : null;
+    }
+
+    /** One read for all players examined by a completer. Per-viewer overrides still apply in canSee. */
+    static Boolean visibleByDefault(VPlayer target) {
+        Origin origin = ORIGIN.isBound() ? ORIGIN.get() : null;
+        return origin != null && SoulPlayers.hostMinor() >= 19 ? origin.visibleByDefault(target) : null;
+    }
+
+    private static ScopedValue.Carrier source(CommandSender who, Location at) {
+        return ScopedValue.where(ORIGIN, who instanceof VPlayer p && at != null ? new Origin(p, at.clone()) : null);
+    }
+
     private static int suggest(MemorySegment user, MemorySegment ctx, MemorySegment request, MemorySegment sink) {
         MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
@@ -297,7 +338,7 @@ final class Commands {
             List<String> found;
             String prefix = "";
             if (number > PROVIDERS) {
-                found = CommandTrees.suggest(number, who, remaining, req, at);
+                found = source(who, at).call(() -> CommandTrees.suggest(number, who, remaining, req, at));
             } else if (number >= 1 && number <= LABELS.size()) {
                 found = complete(who, LABELS.get(number - 1) + " " + remaining, at);
                 int lastSpace = remaining.lastIndexOf(' ');
@@ -357,6 +398,10 @@ final class Commands {
      * handled answers), else the command's completer and {@code TabCompleteEvent}.
      */
     static List<String> complete(CommandSender who, String line, Location at) {
+        return source(who, at).call(() -> completeLine(who, line, at));
+    }
+
+    private static List<String> completeLine(CommandSender who, String line, Location at) {
         var async = new com.destroystokyo.paper.event.server.AsyncTabCompleteEvent(who, "/" + line, true, null);
         Layer.server.pluginManager.callEvent(async);
         if (async.isCancelled()) {
@@ -374,8 +419,14 @@ final class Commands {
 
     /** The native permission provider: Bukkit's permissibles (with permission plugins) decide set nodes. */
     static void providePermissions() {
-        var fn = Native.upcall(Commands.class, "permission", SoulSlots.Fn.PermissionFn);
-        int status = SoulSlots.permissions(Native.plugin, fn, MemorySegment.NULL);
+        int status;
+        if (SoulSlots.hostMinor() >= 6) {
+            var fn = Native.upcall(Commands.class, "permissionWithLocation", SoulSlots.Fn.PermissionWithLocationFn);
+            status = SoulSlots.permissions_with_location(Native.plugin, fn, MemorySegment.NULL);
+        } else {
+            var fn = Native.upcall(Commands.class, "permission", SoulSlots.Fn.PermissionFn);
+            status = SoulSlots.permissions(Native.plugin, fn, MemorySegment.NULL);
+        }
         if (status != SoulCore.status.OK) {
             Native.log(
                     SoulCore.log_level.WARN,
@@ -385,28 +436,51 @@ final class Commands {
     }
 
     private static int permission(MemorySegment user, MemorySegment uuid, MemorySegment node, MemorySegment out) {
+        return permissionWithLocation(user, uuid, node, MemorySegment.NULL, out);
+    }
+
+    private static int permissionWithLocation(
+            MemorySegment user, MemorySegment uuid, MemorySegment node, MemorySegment location, MemorySegment out) {
         int answer = SoulCommands.permission.UNDEFINED;
         try {
             VPlayer p = Layer.server.players.get(Native.uuid(uuid));
             if (p != null) {
-                String name = Native.string(node).toLowerCase(Locale.ROOT);
-                Boolean required = name.startsWith(CommandTrees.REQUIREMENT) ? CommandTrees.requirement(p, name) : null;
-                if (required != null) {
-                    answer = required ? SoulCommands.permission.ALLOW : SoulCommands.permission.DENY;
-                } else if (name.startsWith(NODE)) {
-                    answer = mayUse(p, name.substring(NODE.length()))
-                            ? SoulCommands.permission.ALLOW
-                            : SoulCommands.permission.DENY;
-                } else if (p.isPermissionSet(name) || Layer.server.pluginManager.getPermission(name) != null) {
-                    // a registered permission's default counts too (Paper's minecraft.command.list is for operators)
-                    answer = p.hasPermission(name) ? SoulCommands.permission.ALLOW : SoulCommands.permission.DENY;
+                Location at = null;
+                if (!location.equals(MemorySegment.NULL)) {
+                    var loc = location.reinterpret(SoulCore.Location.SIZE);
+                    VWorld world = Events.world(loc, SoulCore.Location.world);
+                    if (world == null || world.handle != Native.handle(loc, SoulCore.Location.world)) {
+                        throw new IllegalStateException("Command sender's world is unavailable");
+                    }
+                    at = Events.location(loc, 0);
                 }
+                answer = permissionFor(p, Native.string(node).toLowerCase(Locale.ROOT), at);
             }
         } catch (Throwable t) {
+            answer = SoulCommands.permission.DENY;
             Native.log(SoulCore.log_level.WARN, "Permission check failed: " + Native.trace(t));
         }
         out.reinterpret(4).set(JAVA_INT, 0, answer);
         return SoulCore.status.OK;
+    }
+
+    static int permissionFor(VPlayer p, String name, Location at) {
+        return source(p, at).call(() -> {
+            Boolean required = name.startsWith(CommandTrees.REQUIREMENT) ? CommandTrees.requirement(p, name) : null;
+            if (required != null) {
+                return required ? SoulCommands.permission.ALLOW : SoulCommands.permission.DENY;
+            }
+            if (name.startsWith(NODE)) {
+                return mayUse(p, name.substring(NODE.length()))
+                        ? SoulCommands.permission.ALLOW
+                        : SoulCommands.permission.DENY;
+            }
+            if (p.isPermissionSet(name) || Layer.server.pluginManager.getPermission(name) != null) {
+                // A registered permission's default counts too.
+                return p.hasPermission(name) ? SoulCommands.permission.ALLOW : SoulCommands.permission.DENY;
+            }
+            return SoulCommands.permission.UNDEFINED;
+        });
     }
 
     /** Paper's {@code canUse} of a Bukkit command tree: known, its plugin enabled, permitted. */

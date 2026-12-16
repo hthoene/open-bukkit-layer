@@ -66,6 +66,15 @@ items:
 """
 
 SCENARIOS = [
+    {"name": "Player interaction actions", "plugins": ["EssentialsX"], "steps": [
+        "fill -2 199 5 2 199 11 smooth_stone", "con setblock 1 200 0 stone",
+        "probe listen interaction pt00000", "a !use 1 200 0 1", "await 5 interaction_result ~ used/",
+        "a !move 0.75 200 3.5", "await 5 interaction_result ~ moved/", "probe actions interaction_result",
+    ], "expect": {"actions": [
+        r'use/false/20\.0/true', r'heal/true/20\.0', "actions/true/true/true/true",
+        r'used/3\.5/1/24/12/10\.0/1/true/true/true',
+        r'move/false/10\.0/true', r'moved/9\.5/2/8/10\.0',
+    ]}},
     {"name": "Block break statistics", "plugins": [], "steps": [
         "probe listen break_stats", "probe start break_player pt00001", "wait 1",
         "con setblock 2 200 2 coal_ore", "wait 1", "b !dig 2 200 2", "wait 1",
@@ -875,6 +884,7 @@ SCENARIOS = [
 # The fixed set: popular plugins with their main commands, run every night (CI) with the jars
 # pinned in scripts/plugins.lock.json (scripts/scenario-test.sh --suite).
 SUITE = [
+    "Player interaction actions",
     "Block break statistics", "Interaction drops",
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",

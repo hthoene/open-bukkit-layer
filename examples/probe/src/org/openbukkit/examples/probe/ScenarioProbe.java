@@ -168,6 +168,8 @@ final class ScenarioProbe implements CommandExecutor {
             case "locate" -> LocateProbe.locate(a);
             case "arrows_mode" -> ArrowProbe.mode(a);
             case "arrows_seen" -> ArrowProbe.seen();
+            case "damage_glow" ->
+                new DamageGlowProbe().run(plugin, Bukkit.getPlayerExact(a[0]).getLocation());
             case "vehicles_mode" -> VehicleProbe.mode(a);
             case "vehicles_seen" -> VehicleProbe.seen();
             case "vehicles_spawn" -> VehicleProbe.spawn(a);

@@ -74,6 +74,9 @@ SCENARIOS = [
         r"STONE/12\.0/11/13/0\.25/0\.125/true/5/4/false", "level=12", "removed=true/AIR",
         r"interact/10\.0/12/9", r"COAL_ORE/10\.0/12/9", "level=13", r"after/10\.0/13/9",
     ]}},
+    {"name": "Damage display glow", "plugins": [], "steps": [
+        "probe glow damage_glow pt00000",
+    ], "expect": {"glow": [r'^\[false, true, false, true, true\]$']}},
     {"name": "Baseline (no plugins)", "plugins": [], "steps": [
         "a /give pt00001 diamond 5", "a /tp pt00001 6.5 200 2.5", "wait 1",
         "probe give player pt00001", "b hello from b", "chat chat",
@@ -879,7 +882,7 @@ SUITE = [
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
-    "CrazyEnvoys", "Vehicle create",
+    "CrazyEnvoys", "Vehicle create", "Damage display glow",
     "GrimAC", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner",
 ]

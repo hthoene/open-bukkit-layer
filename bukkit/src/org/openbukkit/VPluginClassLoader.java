@@ -72,6 +72,20 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
         ALL.add(this);
     }
 
+    /** Construction failed before registration. Leave the shared lookup and close only our loaders. */
+    void discard(Throwable failure, boolean ownLibraries) {
+        ALL.remove(this);
+        for (ClassLoader loader : new ClassLoader[] {this, compat, ownLibraries ? libraries : null}) {
+            if (loader instanceof URLClassLoader urls) {
+                try {
+                    urls.close();
+                } catch (java.io.IOException | RuntimeException e) {
+                    failure.addSuppressed(e);
+                }
+            }
+        }
+    }
+
     /** The plugin's jar. */
     File jar() {
         return file;
@@ -190,8 +204,13 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
             if (url == null && libraries != null) {
                 url = libraries.getResource(resource);
             }
-            for (int i = 0; url == null && i < ALL.size(); i++) {
-                url = ALL.get(i).findResource(resource);
+            if (url == null) {
+                for (VPluginClassLoader other : ALL) {
+                    url = other.findResource(resource);
+                    if (url != null) {
+                        break;
+                    }
+                }
             }
             return url != null ? url.openStream() : null;
         } catch (java.io.IOException e) {

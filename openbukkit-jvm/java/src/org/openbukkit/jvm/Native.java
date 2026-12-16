@@ -20,6 +20,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.MutableCallSite;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -315,10 +316,15 @@ public final class Native {
     /** The byte unwritten scratch memory holds in {@link #CHECKS} runs. */
     public static final byte POISON = (byte) 0xA5;
 
+    private static final int LARGE = 1024 * 1024;
+
     /** Per-thread scratch memory for arguments and results of one host call. */
     public static final class Scratch {
-        private final Arena arena = Arena.ofAuto();
-        private MemorySegment buf = arena.allocate(64 * 1024, 16);
+        private static final int INITIAL = 64 * 1024;
+        private MemorySegment buf = Arena.ofAuto().allocate(INITIAL, 16);
+        // ABI records hold raw addresses. Keep earlier buffers alive through nested callbacks.
+        private ArrayList<MemorySegment> retained;
+        private boolean largeUsed;
         private long at;
         /** Where {@link #reset} starts: the end of what the host calls in progress still use. */
         private long floor;
@@ -327,8 +333,15 @@ public final class Native {
 
         /** Starts a call: everything allocated by the previous one is reused. */
         public Scratch reset() {
-            at = floor;
+            rewind();
             return this;
+        }
+
+        private void rewind() {
+            at = floor;
+            if (at == 0) {
+                retained = null;
+            }
         }
 
         /** An upcall starts: keeps everything allocated so far; returns what {@link #leave} needs. */
@@ -340,17 +353,26 @@ public final class Native {
 
         /** The upcall ended: its allocations are free again. */
         void leave(long saved) {
-            at = floor;
+            rewind();
             floor = saved;
         }
 
         public MemorySegment alloc(long size) {
             long start = (at + 15) & ~15L;
             if (start + size > buf.byteSize()) {
-                buf = arena.allocate(Math.max(buf.byteSize() * 2, start + size), 16);
+                if (at != 0) {
+                    if (retained == null) {
+                        retained = new ArrayList<>();
+                    }
+                    retained.add(buf);
+                }
+                buf = Arena.ofAuto().allocate(Math.max(buf.byteSize() * 2, start + size), 16);
                 start = 0;
             }
             at = start + size;
+            if (at > LARGE / 2) {
+                largeUsed = true;
+            }
             // abi-literal: a position in the scratch buffer, not in a record
             MemorySegment out = buf.asSlice(start, size);
             if (CHECKS) {
@@ -447,19 +469,36 @@ public final class Native {
 
     // ----- Byte sinks: the host writes results of unknown size through a callback.
 
-    private static final ThreadLocal<ByteArrayOutputStream> SINK = ThreadLocal.withInitial(ByteArrayOutputStream::new);
+    private static final class Sink extends ByteArrayOutputStream {
+        boolean largeUsed;
+        boolean read;
+
+        void append(byte[] bytes) {
+            write(bytes, 0, bytes.length);
+            read = false;
+            if (count > LARGE / 2) {
+                largeUsed = true;
+            }
+        }
+
+        void trim() {
+            if (!largeUsed && (read || count == 0) && buf.length >= LARGE) {
+                SINK.remove();
+            }
+            largeUsed = false;
+        }
+    }
+
+    private static final ThreadLocal<Sink> SINK = ThreadLocal.withInitial(Sink::new);
     private static volatile MemorySegment sinkWrite;
 
     private static void sinkWrite(MemorySegment state, MemorySegment bytes) {
         long len = bytes.get(JAVA_LONG, SoulCore.Bytes.len);
         if (len > 0) {
             SINK.get()
-                    .write(
-                            bytes.get(ADDRESS, SoulCore.Bytes.ptr)
-                                    .reinterpret(len)
-                                    .toArray(JAVA_BYTE),
-                            0,
-                            (int) len);
+                    .append(bytes.get(ADDRESS, SoulCore.Bytes.ptr)
+                            .reinterpret(len)
+                            .toArray(JAVA_BYTE));
         }
     }
 
@@ -480,12 +519,29 @@ public final class Native {
 
     /** What the host wrote into the calling thread's last {@link #sink}, as UTF-8 text. */
     public static String sunk() {
-        return SINK.get().toString(StandardCharsets.UTF_8);
+        Sink sink = SINK.get();
+        sink.read = true;
+        return sink.toString(StandardCharsets.UTF_8);
     }
 
     /** What the host wrote into the calling thread's last {@link #sink}, as bytes. */
     public static byte[] sunkBytes() {
-        return SINK.get().toByteArray();
+        Sink sink = SINK.get();
+        sink.read = true;
+        return sink.toByteArray();
+    }
+
+    /** Between calls on the owner thread, after a whole idle interval without large requests. */
+    public static void trimIdleBuffers() {
+        Scratch s = SCRATCH.get();
+        if (s.at != 0 || s.floor != 0) {
+            return;
+        }
+        if (!s.largeUsed && s.buf.byteSize() >= LARGE) {
+            s.buf = Arena.ofAuto().allocate(Scratch.INITIAL, 16);
+        }
+        s.largeUsed = false;
+        SINK.get().trim();
     }
 
     /** The calling thread's scratch memory, reset. */

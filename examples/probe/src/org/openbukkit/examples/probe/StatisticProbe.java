@@ -3,21 +3,77 @@ package org.openbukkit.examples.probe;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Statistic;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 
 final class StatisticProbe implements Listener {
     private static volatile List<Integer> seen = List.of();
+
+    private static final List<String> actions = new ArrayList<>();
+
+    static void breakBlock(ProbePlugin plugin, Player player) {
+        player.setLevel(11);
+        player.setFoodLevel(13);
+        player.setHealth(12);
+        player.setWalkSpeed(0.25f);
+        player.setFlySpeed(0.125f);
+        player.setFlying(true);
+        player.setViewDistance(5);
+        player.setRespawnLocation(new Location(player.getWorld(), 4, 200, 1), true);
+        // The per-player view distance takes effect on the next tick.
+        plugin.getServer()
+                .getScheduler()
+                .runTaskLater(
+                        plugin,
+                        () -> {
+                            var block = player.getWorld().getBlockAt(2, 200, 2);
+                            block.setType(Material.STONE);
+                            actions.add("removed=" + player.breakBlock(block) + "/" + block.getType());
+                        },
+                        3L);
+    }
+
+    private static void record(String event, Player player) {
+        Location respawn = player.getRespawnLocation(false);
+        actions.add(event + "/" + player.getHealth() + "/" + player.getLevel() + "/" + player.getFoodLevel()
+                + "/" + player.getWalkSpeed() + "/" + player.getFlySpeed() + "/" + player.isFlying()
+                + "/" + player.getViewDistance() + "/" + (respawn == null ? null : respawn.getBlockX())
+                + "/" + player.getCurrentInput().isForward());
+    }
+
+    @EventHandler
+    public void onInteract(PlayerInteractEvent event) {
+        if (event.getAction() == Action.LEFT_CLICK_BLOCK
+                && event.getClickedBlock() != null
+                && event.getClickedBlock().getType() == Material.COAL_ORE) {
+            record("interact", event.getPlayer());
+        }
+    }
+
+    static Object playerResult(Player player) {
+        record("after", player);
+        return List.copyOf(actions);
+    }
 
     @EventHandler
     public void onBreak(BlockBreakEvent event) {
         Player player = event.getPlayer();
         Material block = event.getBlock().getType();
+        if (block == Material.STONE || block == Material.COAL_ORE) {
+            record(block.name(), player);
+            player.giveExpLevels(1);
+            player.setFoodLevel(9);
+            player.setHealth(10);
+            actions.add("level=" + player.getLevel());
+        }
         if (block != Material.COAL_ORE) {
             return;
         }

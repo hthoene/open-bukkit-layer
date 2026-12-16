@@ -3,6 +3,7 @@ package org.openbukkit;
 
 import java.io.File;
 import java.util.UUID;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 
 /** Self test parts: API gaps, menus, registries, structures, scoreboards and block states. */
@@ -613,6 +614,22 @@ final class SelfTestApi {
                 viewer.liveMenu((VInventory) owner.getInventory()).equals("minecraft:generic_9x4")
                         && viewer.liveMenu((VInventory) owner.getEnderChest()).equals("minecraft:ender_chest"),
                 "foreign storage uses only main or ender slots");
+        var firstChest = (org.bukkit.block.Chest) VTileKinds.of(
+                null, 0, 0, 0, 0, new java.util.LinkedHashMap<>(java.util.Map.of("id", "minecraft:chest")));
+        var secondChest = (org.bukkit.block.Chest) VTileKinds.of(
+                null, 1, 0, 0, 0, new java.util.LinkedHashMap<>(java.util.Map.of("id", "minecraft:chest")));
+        var left = (VBlockInventory) firstChest.getBlockInventory();
+        var right = (VBlockInventory) secondChest.getBlockInventory();
+        var both = VContainerState.VDoubleChest.create(left, right);
+        check(
+                VPlayerMenus.liveTitle(left).equals(Component.translatable("container.chest"))
+                        && VPlayerMenus.liveTitle(both).equals(Component.translatable("container.chestDouble")),
+                "block chest titles use the client's language");
+        secondChest.customName(Component.text("Storage"));
+        check(
+                VPlayerMenus.liveTitle(right).equals(Component.text("Storage"))
+                        && VPlayerMenus.liveTitle(both).equals(Component.text("Storage")),
+                "custom chest names take precedence");
         var tile = VTileKinds.of(
                 null, 0, 0, 0, 0, new java.util.LinkedHashMap<>(java.util.Map.of("id", "minecraft:furnace")));
         var first = (VBlockInventory) ((org.bukkit.block.Furnace) tile).getSnapshotInventory();

@@ -59,7 +59,7 @@ public abstract class VWorldActions extends VWorldRules {
         if (type == null || !type.isSpawnable() || type == org.bukkit.entity.EntityType.PLAYER) {
             throw new IllegalArgumentException("Cannot spawn an entity of type " + type);
         }
-        Spawned spawned = spawnNow(loc, type, nbt, null);
+        Spawned spawned = spawnNow(loc, type, nbt, null, 0);
         if (spawned.status != SoulCore.status.OK && WorldEvents.spawnCancelled()) {
             // Paper: a spawn a listener cancelled still returns the entity, never added (isValid false).
             return VWorldGaps.Unspawned.create(
@@ -71,8 +71,8 @@ public abstract class VWorldActions extends VWorldRules {
 
     record DropSource(VPlayer player, int slot, String expected, int count) {}
 
-    boolean addDraft(Location loc, Entity entity, String nbt, DropSource source) {
-        Spawned spawned = spawnNow(loc, entity.getType(), nbt, source);
+    boolean addDraft(Location loc, Entity entity, String nbt, DropSource source, long prepared) {
+        Spawned spawned = spawnNow(loc, entity.getType(), nbt, source, prepared);
         if (spawned.status != SoulCore.status.OK) return false;
         if (!entity.getUniqueId().equals(spawned.uuid)) {
             Ctx.check(
@@ -83,13 +83,14 @@ public abstract class VWorldActions extends VWorldRules {
         return true;
     }
 
-    private Spawned spawnNow(Location loc, org.bukkit.entity.EntityType type, String nbt, DropSource source) {
+    private Spawned spawnNow(
+            Location loc, org.bukkit.entity.EntityType type, String nbt, DropSource source, long prepared) {
         int kind = Api.key(type.getKey().toString());
         WorldEvents.spawnStarts();
         Boolean outer = WorldEvents.PLUGIN_SPAWN.get();
         WorldEvents.PLUGIN_SPAWN.set(true);
         try {
-            return spawnNative(loc, kind, nbt, source);
+            return spawnNative(loc, kind, nbt, source, prepared);
         } finally {
             if (outer == null) WorldEvents.PLUGIN_SPAWN.remove();
             else WorldEvents.PLUGIN_SPAWN.set(outer);
@@ -110,14 +111,14 @@ public abstract class VWorldActions extends VWorldRules {
         state.busy = true;
         state.source = source;
         try {
+            if (data.isEmpty() && source == null) state.prepare(entity, target);
             init.accept(entity);
-            state.busy = false;
             if (state.removed) return source == null ? entity : null;
-            if (VWorldGaps.Unspawned.spawn(entity, null, this) != null) return entity;
+            if (VWorldGaps.Unspawned.insert(entity, null, this, state) != null) return entity;
             if (WorldEvents.spawnCancelled()) return source == null ? entity : null;
             throw new IllegalStateException("Could not spawn " + type);
         } finally {
-            if (source != null) state.removed = true;
+            if (source != null || state.prepared != 0) state.discard();
             state.busy = false;
         }
     }
@@ -126,7 +127,7 @@ public abstract class VWorldActions extends VWorldRules {
     private record Spawned(int status, UUID uuid) {}
 
     /** Spawns an entity of a kind with its data as SNBT. */
-    private Spawned spawnNative(Location loc, int kind, String nbt, DropSource source) {
+    private Spawned spawnNative(Location loc, int kind, String nbt, DropSource source, long prepared) {
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SoulEntities.SpawnSpec.SIZE);
         spec.set(JAVA_INT, SoulEntities.SpawnSpec.size, (int) SoulEntities.SpawnSpec.SIZE);
@@ -139,7 +140,9 @@ public abstract class VWorldActions extends VWorldRules {
         MemorySegment.copy(s.str(nbt), 0, spec, SoulEntities.SpawnSpec.nbt, SoulCore.Str.SIZE);
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         int status;
-        if (source == null) {
+        if (prepared != 0) {
+            status = SoulEntities.spawn_prepared(Ctx.current(), nativeWorld(), prepared, spec, out);
+        } else if (source == null) {
             status = SoulEntities.spawn(Ctx.current(), nativeWorld(), spec, out);
         } else {
             ((VEntity) source.player).checkSession();

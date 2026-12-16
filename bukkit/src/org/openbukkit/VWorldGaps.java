@@ -90,7 +90,9 @@ interface VWorldGaps extends World {
         if (type == null || !type.isSpawnable() || type == EntityType.PLAYER) {
             throw new IllegalArgumentException("Cannot create an entity for " + clazz.getName());
         }
-        return clazz.cast(Unspawned.create(self(), type, location, Map.of()));
+        T entity = clazz.cast(Unspawned.create(self(), type, location, Map.of()));
+        if (entity instanceof org.bukkit.entity.Mob) Unspawned.state(entity).fresh = entity;
+        return entity;
     }
 
     @Override
@@ -108,9 +110,8 @@ interface VWorldGaps extends World {
     }
 
     /**
-     * Entities a plugin created that are in no world yet: their data lives in the layer (as for
-     * {@link VEntityKinds#DETACHED}) until they are spawned; an entity object the plugin drops
-     * takes its data with it.
+     * A fresh mob keeps its finalized state in the server until insertion. Additional
+     * spawn data and entities made from snapshots keep their original NBT here.
      */
     final class Unspawned {
         private Unspawned() {}
@@ -119,9 +120,53 @@ interface VWorldGaps extends World {
             final VPersistentData data;
             final Map<String, Object> nbt;
             boolean persistent = true;
-            boolean removed;
+            volatile boolean removed;
             volatile boolean busy;
             VWorldActions.DropSource source;
+            private Entity fresh;
+            volatile long prepared;
+            private java.lang.ref.Cleaner.Cleanable cleanup;
+
+            synchronized long handle() {
+                if (fresh != null && !removed) {
+                    prepare(fresh, fresh.getLocation());
+                    if (prepared != 0) fresh = null;
+                }
+                return prepared;
+            }
+
+            void prepare(Entity entity, Location at) {
+                if (!(entity instanceof org.bukkit.entity.Mob)
+                        || Ctx.current().equals(MemorySegment.NULL)
+                        || SoulEntities.hostMinor() < 20) return;
+                int kind = Api.key(entity.getType().getKey().toString());
+                var s = Native.scratchKept();
+                MemorySegment out = s.alloc(Long.BYTES);
+                int status = SoulEntities.prepare_mob(
+                        Ctx.current(),
+                        ((VWorld) entity.getWorld()).nativeWorld(),
+                        kind,
+                        s.vec3(at.getX(), at.getY(), at.getZ()),
+                        out);
+                Ctx.check(status, "World.createEntity");
+                long handle = out.get(JAVA_LONG, 0);
+                prepared = handle;
+                cleanup = ClientApi.CLEANER.register(this, () -> SoulEntities.discard_prepared(Native.plugin, handle));
+            }
+
+            synchronized void discard() {
+                removed = true;
+                if (cleanup != null) cleanup.clean();
+            }
+
+            private boolean nativeProperty(int property) {
+                return (property == SoulEntities.prop.HEALTH
+                                || property == SoulEntities.prop.MAX_HEALTH
+                                || property == SoulEntities.prop.INVISIBLE
+                                || property == SoulEntities.prop.PERSISTENT
+                                || property == SoulEntities.prop.SAVED)
+                        && handle() != 0;
+            }
 
             private static String key(int property) {
                 return switch (property) {
@@ -144,6 +189,12 @@ interface VWorldGaps extends World {
             }
 
             double property(int property, double fallback) {
+                if (nativeProperty(property)) {
+                    var out = Native.scratch().alloc(Double.BYTES);
+                    Ctx.check(
+                            SoulEntities.prepared_property(Native.plugin, prepared, property, out), "Entity property");
+                    return out.get(JAVA_DOUBLE, 0);
+                }
                 String name = key(property);
                 if (name != null && nbt.get(name) instanceof Number n) return n.doubleValue();
                 if (name == null || property == SoulEntities.prop.HEALTH) {
@@ -153,6 +204,12 @@ interface VWorldGaps extends World {
             }
 
             void setProperty(int property, double value) {
+                if (nativeProperty(property)) {
+                    Ctx.check(
+                            SoulEntities.set_prepared_property(Native.plugin, prepared, property, value),
+                            "Set entity property");
+                    return;
+                }
                 String name = key(property);
                 if (name == null)
                     throw new UnsupportedOperationException("Property unavailable before spawn: " + property);
@@ -175,6 +232,16 @@ interface VWorldGaps extends World {
             }
 
             Map<String, Object> snapshot() {
+                var copy = spawnData();
+                if (prepared != 0) {
+                    String fields = Native.readString(out -> SoulEntities.prepared_data(Native.plugin, prepared, out));
+                    if (fields == null) throw new IllegalStateException("Prepared mob data unavailable");
+                    copy.putAll(VEntityKinds.compound(fields));
+                }
+                return copy;
+            }
+
+            Map<String, Object> spawnData() {
                 Map<String, Object> copy = new LinkedHashMap<>(nbt);
                 if (data.isEmpty()) copy.remove("BukkitValues");
                 else copy.put("BukkitValues", data.toNbt());
@@ -219,8 +286,15 @@ interface VWorldGaps extends World {
             State state = state(e);
             if (state == null || state.removed) return null;
             synchronized (state) {
-                if (state.busy || state(e) != state) return null;
+                if (state.busy || state.removed || state(e) != state) return null;
                 state.busy = true;
+            }
+            return insert(e, at, world, state);
+        }
+
+        static Entity insert(Entity e, Location at, World world, State state) {
+            synchronized (state) {
+                state.fresh = null;
             }
             try {
                 if (e.getType() == EntityType.LIGHTNING_BOLT
@@ -228,19 +302,20 @@ interface VWorldGaps extends World {
                         || e instanceof org.bukkit.entity.Creeper creeper && creeper.getIgniter() != null) {
                     throw new UnsupportedOperationException("Cannot preserve this entity's spawn data");
                 }
-                Map<String, Object> data = state.snapshot();
+                Map<String, Object> data = state.spawnData();
                 data.remove("Pos");
                 VEntityKinds.requireSpawnData(data);
                 Location target = at == null ? e.getLocation() : at;
                 if (at != null) data.put("Rotation", List.of(at.getYaw(), at.getPitch()));
                 String snbt = VWorld.withUuid(Snbt.write(data), e.getUniqueId());
                 VWorld destination = (VWorld) world;
-                if (!destination.addDraft(target, e, snbt, state.source)) return null;
+                if (!destination.addDraft(target, e, snbt, state.source, state.prepared)) return null;
                 VEntity v = (VEntity) e;
                 v.world = destination;
                 v.draft = null;
                 return e;
             } finally {
+                if (state.prepared != 0) state.discard();
                 state.busy = false;
             }
         }

@@ -11,6 +11,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 import net.kyori.adventure.key.Key;
 import org.bukkit.NamespacedKey;
@@ -133,8 +134,29 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         return ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
     }
 
+    /** Entity.remove retains the server's NBT before the UUID leaves the world. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> removedValues(Map<String, Object> data) {
+        Object values = data.get("BukkitValues");
+        return values == null ? Map.of() : (Map<String, Object>) values;
+    }
+
     /** The stored primitive value of a key; null when there is none. */
     private Object read(NamespacedKey key) {
+        var removed = entity.removedData;
+        if (removed != null) {
+            synchronized (removed) {
+                Object value = removedValues(removed).get(key.toString());
+                return switch (value) {
+                    case byte[] a -> a.clone();
+                    case int[] a -> a.clone();
+                    case long[] a -> a.clone();
+                    case Map<?, ?> m -> new Nested(Snbt.parse(Snbt.write(m)));
+                    case java.util.List<?> l -> new Nested(Snbt.parse(Snbt.write(l)));
+                    case null, default -> value;
+                };
+            }
+        }
         if (Ctx.asyncTask()) {
             // An async task (LevelledMobs' nametags): Paper reads there; the entity's world answers.
             return entity.onOwner(() -> read(key));
@@ -234,6 +256,12 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public Set<NamespacedKey> getKeys() {
+        var removed = entity.removedData;
+        if (removed != null) {
+            synchronized (removed) {
+                return keys(removedValues(removed).keySet());
+            }
+        }
         if (Ctx.asyncTask()) {
             return entity.onOwner(this::getKeys);
         }
@@ -245,6 +273,10 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
                         sink -> SoulEntities.data_keys(Ctx.current(), s.uuid(entity.getUniqueId()), sink),
                         item -> names.add(Native.string(item))),
                 "PersistentDataContainer.getKeys");
+        return keys(names);
+    }
+
+    private static Set<NamespacedKey> keys(Iterable<String> names) {
         Set<NamespacedKey> keys = new LinkedHashSet<>();
         for (String line : names) {
             NamespacedKey k = line.isEmpty() ? null : NamespacedKey.fromString(line);

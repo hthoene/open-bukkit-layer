@@ -122,7 +122,7 @@ final class ApiEvents {
 
     // ----- Removal
 
-    /** Entities a plugin removed whose events the layer fired in the call; the server's come later. */
+    /** Plugin removals whose server event may arrive during the native call or later. */
     private static final Set<java.util.UUID> REMOVED_NOW = Collections.newSetFromMap(new LinkedHashMap<>() {
         @Override
         protected boolean removeEldestEntry(Map.Entry<java.util.UUID, Boolean> eldest) {
@@ -130,12 +130,21 @@ final class ApiEvents {
         }
     });
 
-    /** A plugin removes {@code entity}: Paper's removal events now, cause {@code PLUGIN}. */
-    static void removed(Entity entity) {
-        VEntityBody.removed(entity, SoulEvents.remove_cause.PLUGIN);
+    static void removing(Entity entity, Runnable remove) {
         synchronized (REMOVED_NOW) {
             REMOVED_NOW.add(entity.getUniqueId());
         }
+        try {
+            remove.run();
+        } catch (RuntimeException | Error failure) {
+            removedNow(entity);
+            throw failure;
+        }
+    }
+
+    /** A plugin removes {@code entity}: Paper's removal events now, cause {@code PLUGIN}. */
+    static void removed(Entity entity) {
+        VEntityBody.removed(entity, SoulEvents.remove_cause.PLUGIN);
         if (Events.listens(EntityRemoveFromWorldEvent.class)) {
             call(new EntityRemoveFromWorldEvent(entity, entity.getWorld()));
         }
@@ -144,7 +153,7 @@ final class ApiEvents {
         }
     }
 
-    /** Whether the layer fired the removal events of {@code entity} in a plugin's call already (once). */
+    /** Whether a plugin call handles the removal events of {@code entity} (once). */
     static boolean removedNow(Entity entity) {
         synchronized (REMOVED_NOW) {
             return REMOVED_NOW.remove(entity.getUniqueId());

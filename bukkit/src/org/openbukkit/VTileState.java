@@ -59,7 +59,7 @@ public abstract class VTileState
     final void bind() {
         if (!org.openbukkit.abi.SoulMenuTargets.available())
             throw new UnsupportedOperationException("No block entity identity");
-        long handle = Api.handle(world.id);
+        long handle = world.handle;
         binding = new VirtualStorage.Block(handle, x, y, z, VMenuTarget.identity(handle, getLocation()));
         requireTarget();
     }
@@ -223,32 +223,38 @@ public abstract class VTileState
     public boolean update(boolean force, boolean applyPhysics) {
         if (!isPlaced()) return true;
         if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> update(force, applyPhysics));
-        if (binding != null) requireTarget();
+        boolean atomic = SoulBlocks.hostMinor() >= 12;
+        if (binding != null && !atomic) requireTarget();
         if (inventoryKey != null && isSnapshot()) {
             saveInventory();
             dirty.add(inventoryKey);
             nbt.putIfAbsent(inventoryKey, "Items".equals(inventoryKey) ? List.of() : Map.of());
         }
         Map<String, Object> merge = new LinkedHashMap<>();
-        int clear = 0;
+        Set<String> remove = new LinkedHashSet<>();
         for (String key : dirty) {
             if (nbt.containsKey(key)) merge.put(key, nbt.get(key));
-            else if (clear == 0) clear = clearProperty(key);
-            else return false;
+            else remove.add(key);
         }
         if (data != null) {
             var values = persistentData();
             if (!Snbt.write(nbt.getOrDefault(KEY, Map.of())).equals(Snbt.write(values))) merge.put(KEY, values);
         }
-        if (merge.isEmpty() && clear == 0) return super.update(force, applyPhysics);
-        // The host can merge a compound or clear a field in one write. Never commit a prefix
-        // of a change that also requires a replacement or another independent write.
-        if (clear != 0 && !merge.isEmpty()
-                || Materials.of(originalState) != getType()
-                || NativeAccess.state(world, x, y, z) != state) return false;
-        if (clear != 0) {
-            if (clearNow(clear) != SoulCore.status.OK) return false;
-        } else if (!NativeAccess.mergeBlockEntityData(world, x, y, z, merge)) return false;
+        if (atomic) {
+            if ((!merge.isEmpty() || !remove.isEmpty())
+                    && Materials.of(originalState) != getType()
+                    && !VTileKinds.blockEntityId(getType(), Map.of()).equals(nbt.get("id"))) return false;
+            if (!NativeBatch.updateState(this, force, applyPhysics, binding, merge, remove)) return false;
+        } else {
+            if (merge.isEmpty() && remove.isEmpty()) return super.update(force, applyPhysics);
+            if (remove.size() > 1
+                    || !remove.isEmpty() && !merge.isEmpty()
+                    || Materials.of(originalState) != getType()
+                    || NativeAccess.state(world, x, y, z) != state) return false;
+            if (!remove.isEmpty()) {
+                if (clearNow(clearProperty(remove.iterator().next())) != SoulCore.status.OK) return false;
+            } else if (!NativeAccess.mergeBlockEntityData(world, x, y, z, merge)) return false;
+        }
         if (merge.containsKey(KEY)) nbt.put(KEY, merge.get(KEY));
         dirty.clear();
         return true;

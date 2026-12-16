@@ -405,12 +405,12 @@ public interface VPlayerGaps extends Player {
 
     @Override
     default boolean breakBlock(org.bukkit.block.Block block) {
-        Objects.requireNonNull(block, "Block cannot be null");
-        if (!block.getWorld().equals(getWorld())) {
-            throw new IllegalArgumentException("Cannot break blocks across worlds");
-        }
-        // The host can only enqueue a later dig, which could break a replacement block.
-        return false;
+        if (block == null) throw new IllegalArgumentException("Block cannot be null");
+        if (this instanceof VPlayer player && !player.isValid()) return false;
+        if (block.getWorld() != getWorld()) throw new IllegalArgumentException("Cannot break blocks across worlds");
+        if (!Ctx.mine()) return false;
+        return NativeBatch.breakBlock(
+                (VWorld) block.getWorld(), block.getX(), block.getY(), block.getZ(), getUniqueId());
     }
 
     @Override

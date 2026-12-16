@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import org.bukkit.Location;
@@ -260,9 +259,8 @@ final class StructureEvents {
             double x = ((Number) pos.get(0)).doubleValue();
             double y = ((Number) pos.get(1)).doubleValue();
             double z = ((Number) pos.get(2)).doubleValue();
-            UUID uuid = UUID.randomUUID();
-            Entity entity = VWorldGaps.Unspawned.create(world, type, new Location(world, x, y, z), nbt, uuid);
-            String start = Snbt.write(VEntityKinds.DETACHED.get(uuid));
+            Entity entity = VWorldGaps.Unspawned.create(world, type, new Location(world, x, y, z), nbt);
+            String start = Snbt.write(VEntityKinds.nbt(entity));
             boolean allowed = true;
             try {
                 for (EntityTransformer t : entities) {
@@ -272,10 +270,10 @@ final class StructureEvents {
             } finally {
                 nbt = VWorldGaps.Unspawned.release(entity);
             }
-            if (!allowed) {
+            if (!allowed || nbt == null) {
                 return null;
             }
-            if (nbt == null || Snbt.write(nbt).equals(start)) {
+            if (Snbt.write(nbt).equals(start)) {
                 return snbt;
             }
             nbt.put("id", id);

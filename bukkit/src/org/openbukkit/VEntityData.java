@@ -40,16 +40,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public <P, C> void set(NamespacedKey key, PersistentDataType<P, C> type, C value) {
-        if (Ctx.asyncTask()) {
-            // An async task (LevelledMobs' spawn queue): Paper writes there; the entity's world does.
-            entity.onOwner(
-                    () -> {
-                        set(key, type, value);
-                        return null;
-                    },
-                    null);
-            return;
-        }
+        entity.checkSession();
         Object p = type.toPrimitive(value, this);
         int kind;
         byte[] bytes;
@@ -104,6 +95,10 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
                 bytes = Snbt.write(nbt).getBytes(StandardCharsets.UTF_8);
             }
         }
+        entity.write(() -> store(key, kind, bytes), "PersistentDataContainer.set");
+    }
+
+    private int store(NamespacedKey key, int kind, byte[] bytes) {
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(bytes.length, 1));
         MemorySegment.copy(bytes, 0, data, JAVA_BYTE, 0, bytes.length);
@@ -112,22 +107,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         rec.set(JAVA_INT, SoulCore.DataValue.kind, kind);
         rec.set(ADDRESS, SoulCore.DataValue.bytes + SoulCore.Bytes.ptr, data);
         rec.set(JAVA_LONG, SoulCore.DataValue.bytes + SoulCore.Bytes.len, bytes.length);
-        int status = SoulEntities.set_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()), rec);
-        if (!deferred(status, () -> set(key, type, value))) {
-            Ctx.check(status, "PersistentDataContainer.set");
-        }
-    }
-
-    /**
-     * A write the running callback may not make (a {@code CreatureSpawnEvent}, which sees its
-     * world read-only): Paper allows it, so it is made on the world's owner right after.
-     */
-    private boolean deferred(int status, Runnable write) {
-        if (status != SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
-            return false;
-        }
-        Layer.server.scheduler.onWorld(entity.worldId(), write);
-        return true;
+        return SoulEntities.set_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()), rec);
     }
 
     /** A nested container or list as NBT (a compound or a list), as an item's container holds it. */
@@ -157,8 +137,9 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     private Object read(NamespacedKey key) {
         if (Ctx.asyncTask()) {
             // An async task (LevelledMobs' nametags): Paper reads there; the entity's world answers.
-            return entity.onOwner(() -> read(key), null);
+            return entity.onOwner(() -> read(key));
         }
+        entity.checkSession();
         var s = Native.scratch();
         int[] kind = new int[1];
         byte[][] value = new byte[1][];
@@ -173,10 +154,11 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
                                     .reinterpret(len)
                                     .toArray(JAVA_BYTE);
                 });
-        if (status == SoulCore.status.NOT_FOUND || value[0] == null) {
+        if (status == SoulCore.status.NOT_FOUND && !getKeys().contains(key)) {
             return null;
         }
         Ctx.check(status, "PersistentDataContainer.get");
+        if (value[0] == null) throw new IllegalStateException("Missing persistent data payload");
         ByteBuffer b = ByteBuffer.wrap(value[0]).order(ByteOrder.LITTLE_ENDIAN);
         return switch (kind[0]) {
             case SoulCore.data_type.BYTE -> b.get();
@@ -199,7 +181,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
             }
             case SoulCore.data_type.COMPOUND, SoulCore.data_type.LIST ->
                 new Nested(Snbt.parse(new String(b.array(), StandardCharsets.UTF_8)));
-            default -> null;
+            default -> throw new IllegalStateException("Unknown persistent data type " + kind[0]);
         };
     }
 
@@ -242,28 +224,21 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public void remove(NamespacedKey key) {
-        if (Ctx.asyncTask()) {
-            entity.onOwner(
-                    () -> {
-                        remove(key);
-                        return null;
-                    },
-                    null);
-            return;
-        }
-        var s = Native.scratch();
-        int status = SoulEntities.remove_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()));
-        if (!deferred(status, () -> remove(key))) {
-            Ctx.check(status, "PersistentDataContainer.remove");
-        }
+        entity.write(
+                () -> {
+                    var s = Native.scratch();
+                    return SoulEntities.remove_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()));
+                },
+                "PersistentDataContainer.remove");
     }
 
     @Override
     public Set<NamespacedKey> getKeys() {
         if (Ctx.asyncTask()) {
-            return entity.onOwner(this::getKeys, Set.of());
+            return entity.onOwner(this::getKeys);
         }
         var s = Native.scratch();
+        entity.checkSession();
         java.util.List<String> names = new java.util.ArrayList<>();
         Ctx.check(
                 Native.forEach(

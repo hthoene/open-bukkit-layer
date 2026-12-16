@@ -25,9 +25,11 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Pose;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.Event;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.entity.EntityPoseChangeEvent;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
 
 /**
@@ -78,21 +80,17 @@ final class PaperEvents {
         VWorld w = Events.world(e, SoulEvents.BlockDropEvent.world);
         Player player = Layer.server.players.get(Events.uuid(e, SoulEvents.BlockDropEvent.player));
         int[] p = WorldEvents.pos(e, SoulEvents.BlockDropEvent.pos);
-        if (w != null && !BREAK_EXPERIENCE.isEmpty()) {
-            Integer xp = BREAK_EXPERIENCE.remove(w.getBlockAt(p[0], p[1], p[2]));
-            if (xp != null) {
-                e.set(JAVA_INT, SoulEvents.BlockDropEvent.experience, Math.max(0, xp));
-            }
-        }
-        if (w != null && !NO_DROPS.isEmpty() && NO_DROPS.remove(w.getBlockAt(p[0], p[1], p[2]))) {
-            WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BlockDropEvent.drops_out), List.of());
-            return null;
-        }
         if (w == null || player == null || !Events.listens(BlockDropItemEvent.class)) {
             return null;
         }
         Block block = WorldEvents.block(w, p);
-        BlockState state = VBlockState.create(w, p[0], p[1], p[2], e.get(JAVA_INT, SoulEvents.BlockDropEvent.state));
+        int id = e.get(JAVA_INT, SoulEvents.BlockDropEvent.state);
+        String nbt = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.BlockDropEvent.SIZE
+                ? Events.str(e, SoulEvents.BlockDropEvent.block_entity)
+                : "";
+        BlockState state = nbt.isEmpty()
+                ? VBlockState.create(w, p[0], p[1], p[2], id)
+                : VTileKinds.of(w, p[0], p[1], p[2], id, Snbt.compound(nbt));
         Location at = new Location(w, p[0] + 0.5, p[1] + 0.5, p[2] + 0.5);
         List<ItemStack> stacks = WorldEvents.stacks(e, SoulEvents.BlockDropEvent.drops);
         List<Item> items = new ArrayList<>();
@@ -101,33 +99,25 @@ final class PaperEvents {
         }
         List<Item> before = List.copyOf(items);
         BlockDropItemEvent event = new BlockDropItemEvent(block, state, player, items);
-        return EventStates.Fire.of(e, event, () -> {
-            List<ItemStack> now = new ArrayList<>();
-            for (Item i : event.getItems()) {
-                now.add(i.getItemStack());
+        return new Events.State(e) {
+            private boolean changed;
+
+            @Override
+            void stage(EventPriority priority) {
+                Layer.server.pluginManager.call(event, priority);
+                if (priority == EventPriority.MONITOR) return;
+                // Cancelling the item list leaves the native event's experience intact.
+                List<ItemStack> now = new ArrayList<>();
+                if (!event.isCancelled()) {
+                    for (Item item : event.getItems()) now.add(item.getItemStack());
+                }
+                boolean modified = event.isCancelled() || !event.getItems().equals(before) || !now.equals(stacks);
+                if (changed || modified) {
+                    WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BlockDropEvent.drops_out), now);
+                }
+                changed = modified;
             }
-            if (!event.getItems().equals(before) || !now.equals(stacks)) {
-                WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BlockDropEvent.drops_out), now);
-            }
-        });
-    }
-
-    /**
-     * The experience {@code BlockBreakEvent} listeners set (Paper's {@code setExpToDrop}), until
-     * the block's {@code BLOCK_DROP} drops it in its place: per block, as one break follows the other.
-     */
-    private static final java.util.Map<Block, Integer> BREAK_EXPERIENCE =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
-    static void breakExperience(Block block, int experience) {
-        BREAK_EXPERIENCE.put(block, experience);
-    }
-
-    /** The blocks whose {@code BlockBreakEvent} turned their drops off, until their {@code BLOCK_DROP}. */
-    private static final java.util.Set<Block> NO_DROPS = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-    static void noDrops(Block block) {
-        NO_DROPS.add(block);
+        };
     }
 
     /** A stand-in for an item entity that does not exist yet: its stack, type, world and place. */

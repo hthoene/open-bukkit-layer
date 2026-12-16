@@ -31,7 +31,6 @@ import org.bukkit.entity.ThrownExpBottle;
 import org.bukkit.entity.ThrownPotion;
 import org.bukkit.entity.Trident;
 import org.bukkit.entity.WitherSkull;
-import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.util.Vector;
 
 /**
@@ -40,9 +39,7 @@ import org.bukkit.util.Vector;
  * ({@code shootFromRotation}: the throw's power and spread of the item that throws it, plus the
  * thrower's own movement), fireballs, spit, bullets and rockets from the eyes. The projectile is
  * added as {@code /summon} adds it, owned by the entity; a given velocity replaces the throw's.
- * The plugin's function runs just after it entered the world, as for {@code World.spawn}; then
- * {@link ProjectileLaunchEvent} fires as Paper's {@code addFreshEntity} fires it, and a cancelled
- * launch removes the projectile again. Players also cast a fishing hook as a fishing rod does.
+ * The plugin initializes the projectile before its launch event and world insertion.
  */
 public interface VEntityLaunch extends LivingEntity {
     /** Degrees to radians as Vanilla's {@code Mth.DEG_TO_RAD}. */
@@ -129,23 +126,10 @@ public interface VEntityLaunch extends LivingEntity {
         nbt.put("Motion", List.of(motion.getX(), motion.getY(), motion.getZ()));
         at.setYaw(yaw);
         at.setPitch(pitch);
-        T launched = (T) ((VWorld) getWorld()).spawnType(at, type, Snbt.write(nbt), false);
-        if (function != null) {
-            function.accept(launched);
-        }
-        fireLaunch(launched);
-        return launched;
-    }
-
-    /** {@link ProjectileLaunchEvent} of a projectile a plugin launched; a cancelled launch removes it. */
-    static void fireLaunch(Projectile launched) {
-        if (Events.listens(ProjectileLaunchEvent.class) && launched.isValid()) {
-            ProjectileLaunchEvent event = new ProjectileLaunchEvent(launched);
-            org.bukkit.Bukkit.getPluginManager().callEvent(event);
-            if (event.isCancelled()) {
-                launched.remove();
-            }
-        }
+        VWorld world = (VWorld) getWorld();
+        return function == null
+                ? (T) world.spawnType(at, type, Snbt.write(nbt))
+                : world.configured(at, type, nbt, projectile, function, null);
     }
 
     /** Where {@code FishingHook}'s constructor puts a player's hook: 0.3 blocks aside of the eyes along the yaw. */

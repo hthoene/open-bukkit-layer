@@ -896,10 +896,7 @@ final class VEntityObjects {
         @Override
         default void setItemStack(ItemStack item) {
             if (item == null || item.isEmpty()) {
-                // as Paper: an item entity without an item is gone in the next tick
-                if (this instanceof VEntity v) {
-                    Layer.server.scheduler.onWorld(v.worldId(), this::remove);
-                }
+                remove();
                 return;
             }
             merge(this, "Item", VEntityKinds.itemNbt(item));

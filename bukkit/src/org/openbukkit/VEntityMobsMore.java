@@ -161,9 +161,8 @@ final class VEntityMobsMore {
         if (contents.get("custom_effects") instanceof List<?> list) {
             for (Object o : list) {
                 PotionEffect e = o instanceof Map<?, ?> m ? VComponents.effect(m) : null;
-                if (e != null) {
-                    out.add(e);
-                }
+                if (e == null) throw new IllegalStateException("Unreadable custom potion effect");
+                out.add(e);
             }
         }
         return out;
@@ -181,7 +180,7 @@ final class VEntityMobsMore {
         List<PotionEffect> effects = customEffects(contents);
         for (int i = 0; i < effects.size(); i++) {
             if (effects.get(i).getType().equals(effect.getType())) {
-                if (!overwrite) {
+                if (!overwrite || effects.get(i).equals(effect)) {
                     return false;
                 }
                 effects.set(i, effect);
@@ -217,20 +216,18 @@ final class VEntityMobsMore {
         default boolean addCustomEffect(PotionEffect effect, boolean overwrite) {
             Map<String, Object> c = contents();
             boolean changed = addEffect(c, effect, overwrite);
-            if (changed) {
-                write(c);
-            }
-            return changed;
+            if (!changed) return false;
+            write(c);
+            return customEffects(contents()).equals(customEffects(c));
         }
 
         @Override
         default boolean removeCustomEffect(PotionEffectType type) {
             Map<String, Object> c = contents();
             boolean changed = removeEffect(c, type);
-            if (changed) {
-                write(c);
-            }
-            return changed;
+            if (!changed) return false;
+            write(c);
+            return customEffects(contents()).equals(customEffects(c));
         }
 
         /** The custom particle, else Vanilla's default: the potion's entity effect. */
@@ -297,20 +294,18 @@ final class VEntityMobsMore {
         default boolean addCustomEffect(PotionEffect effect, boolean overwrite) {
             Map<String, Object> c = contents();
             boolean changed = addEffect(c, effect, overwrite);
-            if (changed) {
-                write(c);
-            }
-            return changed;
+            if (!changed) return false;
+            write(c);
+            return customEffects(contents()).equals(customEffects(c));
         }
 
         @Override
         default boolean removeCustomEffect(PotionEffectType type) {
             Map<String, Object> c = contents();
             boolean changed = removeEffect(c, type);
-            if (changed) {
-                write(c);
-            }
-            return changed;
+            if (!changed) return false;
+            write(c);
+            return customEffects(contents()).equals(customEffects(c));
         }
 
         @Override
@@ -355,22 +350,25 @@ final class VEntityMobsMore {
          */
         @Override
         default void resetOffers() {
-            merge(this, "Offers", Map.of("Recipes", List.of()));
-            // A wandering trader has no levels: the server refuses the call, its offers stay empty.
-            VEntityActions.act(
-                    this,
-                    org.openbukkit.abi.SoulEntities.entity_action.VILLAGER_ADD_TRADES,
-                    1,
-                    null,
-                    null,
-                    org.openbukkit.jvm.Native.scratch().alloc(org.openbukkit.abi.SoulCore.Value.SIZE));
+            VEntityBase.checkLiveHandle(this);
+            setRecipes(List.of());
+            if (this instanceof org.bukkit.entity.Villager) {
+                VEntityActions.act(
+                        this,
+                        org.openbukkit.abi.SoulEntities.entity_action.VILLAGER_ADD_TRADES,
+                        1,
+                        null,
+                        null,
+                        "Villager.resetOffers");
+            }
         }
 
         @Override
         default List<MerchantRecipe> getRecipes() {
-            List<MerchantRecipe> read = NativeBatch.offers(NativeBatch.Holder.entity(getUniqueId()));
-            if (read != null) {
-                return read;
+            if (VEntityKinds.detached(this) == null
+                    && !(this instanceof VEntity v && v.removedData != null)
+                    && NativeBatch.hasOffers()) {
+                return NativeBatch.offers(NativeBatch.Holder.entity(getUniqueId()));
             }
             List<MerchantRecipe> out = new ArrayList<>();
             if (nbt(this).get("Offers") instanceof Map<?, ?> offers && offers.get("Recipes") instanceof List<?> list) {
@@ -386,8 +384,12 @@ final class VEntityMobsMore {
         @Override
         default void setRecipes(List<MerchantRecipe> recipes) {
             // A trading player's menu gets the new offers at once, its result slot empties.
-            if (NativeBatch.setOffers(NativeBatch.Holder.entity(getUniqueId()), recipes)
-                    == org.openbukkit.abi.SoulCore.status.OK) {
+            if (VEntityKinds.detached(this) == null
+                    && !(this instanceof VEntity v && v.removedData != null)
+                    && NativeBatch.hasOffers()) {
+                Ctx.check(
+                        NativeBatch.setOffers(NativeBatch.Holder.entity(getUniqueId()), recipes),
+                        "Merchant.setRecipes");
                 return;
             }
             List<Object> list = new ArrayList<>();

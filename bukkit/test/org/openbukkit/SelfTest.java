@@ -383,7 +383,7 @@ public final class SelfTest {
                 Layer.server.getPluginManager() instanceof org.bukkit.plugin.SimplePluginManager,
                 "plugin manager is a SimplePluginManager");
         Api.publishWorlds(new long[] {0L});
-        World world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld", "world");
+        World world = (VWorld) VWorld.NEW.invokeExact(0L, "minecraft:overworld", "world");
         check(world.getName().equals("world") && world.getEnvironment() == World.Environment.NORMAL, "world name");
         Block block = world.getBlockAt(1, 2, 3);
         check(block.getRelative(org.bukkit.block.BlockFace.UP).getY() == 3, "block relative");
@@ -773,26 +773,27 @@ public final class SelfTest {
                 });
     }
 
-    /**
-     * A player's position read by a thread outside the layer's callbacks (#613, Simple Voice Chat's
-     * UDP thread): the one its world published, not a position cached at some earlier read.
-     */
+    /** A thread outside callbacks cannot use a cached location from an expired player session. */
     static void offThreadLocation(VWorld world) throws InterruptedException {
         VPlayer player = VPlayer.create(world, UUID.randomUUID(), "Steve");
         player.cacheLocation(new org.bukkit.Location(world, 0.5, 64, 0.5));
-        ((VEntity) player).published = new org.bukkit.Location(world, 300.5, 150, 0.5, 90, 10);
+        var at = new org.bukkit.Location(world, 300.5, 150, 0.5, 90, 10);
+        var draft = world.createEntity(at, org.bukkit.entity.Zombie.class);
+        boolean[] rejected = new boolean[1];
         org.bukkit.Location[] seen = new org.bukkit.Location[1];
-        Thread reader = new Thread(() -> seen[0] = player.getLocation(), "voice reader");
+        Thread reader = new Thread(
+                () -> {
+                    try {
+                        player.getLocation();
+                    } catch (IllegalStateException expected) {
+                        rejected[0] = true;
+                    }
+                    seen[0] = draft.getLocation();
+                },
+                "voice reader");
         reader.start();
         reader.join();
-        check(
-                seen[0] != null
-                        && seen[0].getWorld() == world
-                        && seen[0].getX() == 300.5
-                        && seen[0].getY() == 150
-                        && seen[0].getYaw() == 90
-                        && seen[0].getPitch() == 10,
-                "another thread reads a player's published position: " + seen[0]);
+        check(rejected[0] && at.equals(seen[0]), "off-thread position requires a live session or detached data");
     }
 
     /** A warden's anger as AngerManagement keeps it (#587): per suspect, at most 150, the level by the highest. */

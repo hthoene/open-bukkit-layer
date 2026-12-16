@@ -127,6 +127,15 @@ public final class Api {
         handles = current;
     }
 
+    static synchronized void forgetWorld(long handle) {
+        int id = Native.index(handle);
+        if (id < handles.length && handles[id] == handle) {
+            long[] next = handles.clone();
+            next[id] = -1;
+            handles = next;
+        }
+    }
+
     /** A {@code WorldHandle} record of the world with this index, in the thread's scratch. */
     public static MemorySegment world(int index) {
         return Native.scratchKept().world(handle(index));

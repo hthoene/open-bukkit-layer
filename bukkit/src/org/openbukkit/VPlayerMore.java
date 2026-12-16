@@ -607,9 +607,12 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
      * direction), picked up after 2 seconds, the player its thrower.
      */
     @Override
-    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
-    @SuppressWarnings("IdentityBinaryExpression")
     default Item dropItem(ItemStack item, boolean throwRandomly, Consumer<Item> function) {
+        return drop(item, throwRandomly, function, null);
+    }
+
+    @SuppressWarnings("IdentityBinaryExpression")
+    private Item drop(ItemStack item, boolean throwRandomly, Consumer<Item> function, VWorldActions.DropSource source) {
         if (item == null || item.isEmpty()) {
             return null;
         }
@@ -632,14 +635,19 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         }
         at.setY(at.getY() + getEyeHeight() - 0.3);
         UUID self = getUniqueId();
-        return getWorld().dropItem(at, item.clone(), e -> {
-            e.setPickupDelay(40);
-            e.setThrower(self);
-            e.setVelocity(velocity);
-            if (function != null) {
-                function.accept(e);
-            }
-        });
+        return ((VWorld) getWorld())
+                .drop(
+                        at,
+                        item.clone(),
+                        e -> {
+                            e.setPickupDelay(40);
+                            e.setThrower(self);
+                            e.setVelocity(velocity);
+                            if (function != null) {
+                                function.accept(e);
+                            }
+                        },
+                        source);
     }
 
     @Override
@@ -652,31 +660,23 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (in == null || in.isEmpty() || amount <= 0) {
             return null;
         }
-        int n = Math.min(amount, in.getAmount());
-        ItemStack dropped = in.asQuantity(n);
-        in.setAmount(in.getAmount() - n);
-        inventory.setItem(slot, in.getAmount() <= 0 ? null : in);
-        return dropItem(dropped, throwRandomly, function);
+        if (org.openbukkit.abi.SoulEntities.hostMinor() < 19) {
+            throw new UnsupportedOperationException("Inventory drops require entities 1.19");
+        }
+        int count = Math.min(amount, in.getAmount());
+        var source = new VWorldActions.DropSource((VPlayer) this, slot, VItemStack.snbt(in), count);
+        return drop(in.asQuantity(count), throwRandomly, function, source);
     }
 
     @Override
     default Item dropItem(EquipmentSlot slot, int amount, boolean throwRandomly, Consumer<Item> function) {
-        var inventory = getInventory();
-        ItemStack in = inventory.getItem(slot);
-        if (in == null || in.isEmpty() || amount <= 0) {
-            return null;
-        }
-        int n = Math.min(amount, in.getAmount());
-        ItemStack dropped = in.asQuantity(n);
-        in.setAmount(in.getAmount() - n);
-        inventory.setItem(slot, in.getAmount() <= 0 ? null : in);
-        return dropItem(dropped, throwRandomly, function);
+        int index = slot == EquipmentSlot.HAND ? getInventory().getHeldItemSlot() : VHumanInventory.index(slot);
+        return dropItem(index, amount, throwRandomly, function);
     }
 
     /** Drops the held item (one, or the whole stack), as the drop key does. */
     @Override
     default boolean dropItem(boolean dropAll) {
-        ItemStack held = getInventory().getItemInMainHand();
-        return !held.isEmpty() && dropItem(EquipmentSlot.HAND, dropAll ? held.getAmount() : 1, false, null) != null;
+        return dropItem(EquipmentSlot.HAND, dropAll ? Integer.MAX_VALUE : 1, false, null) != null;
     }
 }

@@ -727,7 +727,7 @@ final class SelfTestKinds {
                         && SelfTest.refuses(() -> Layer.server.getRecipe(key), UnsupportedOperationException.class)
                         && SelfTest.refuses(() -> Layer.server.hasRecipe(key), UnsupportedOperationException.class)
                         && SelfTest.refuses(() -> Layer.server.removeRecipe(key), UnsupportedOperationException.class),
-                "without a server, recipe registration fails and lookups and removal report unavailable recipes");
+                "without a recipe registry the server rejects additions and cannot report or remove recipes");
         boolean console = false;
         for (net.kyori.adventure.audience.Audience a : Layer.server.audiences()) {
             console |= a == Layer.server.getConsoleSender();

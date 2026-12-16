@@ -122,10 +122,6 @@ final class WorldEvents {
         if (kinds.contains(SoulEvents.event.PLAYER_COMMAND)) {
             kinds.add(SoulEvents.event.SERVER_COMMAND);
         }
-        // BlockBreakEvent's experience drops with the block's drops.
-        if (kinds.contains(SoulEvents.event.BLOCK_BREAK)) {
-            kinds.add(SoulEvents.event.BLOCK_DROP);
-        }
         // PlayerPickupArrowEvent shares the handler list of PlayerPickupItemEvent (the item kind).
         if (kinds.contains(SoulEvents.event.ENTITY_PICKUP_ITEM)) {
             kinds.add(SoulEvents.event.PLAYER_PICKUP_ARROW);
@@ -138,6 +134,7 @@ final class WorldEvents {
         // PlayerLaunchProjectileEvent takes the stack of the throw before the launch.
         if (kinds.contains(SoulEvents.event.PROJECTILE_LAUNCH)) {
             kinds.add(SoulEvents.event.PLAYER_LAUNCH_PROJECTILE);
+            kinds.add(SoulEvents.event.ENTITY_SPAWN);
         }
         if (kinds.contains(SoulEvents.event.INVENTORY_CLICK)
                 || kinds.contains(SoulEvents.event.INVENTORY_DRAG)
@@ -1125,6 +1122,7 @@ final class WorldEvents {
             EntityType type = VEntity.typeOf(key(e, SoulEvents.EntitySpawnEvent.kind));
             CreatureSpawnEvent.SpawnReason reason = reason(e.get(JAVA_INT, SoulEvents.EntitySpawnEvent.reason));
             if (aborted(at, type, reason)) {
+                CANCELLED.set(true);
                 e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
                 return null;
             }
@@ -1142,7 +1140,7 @@ final class WorldEvents {
                         : null;
             }
             // Paper: a projectile's spawn is its launch (a thrown one's comes with the server's
-            // launch event; a plugin's spawn fires it here unless the plugin call fires its own),
+            // launch event; a plugin's spawn fires it here),
             // a vehicle's (any spawn) its VehicleCreateEvent, and lightning has only its strike event.
             Boolean plugin = PLUGIN_SPAWN.get();
             if (entity instanceof org.bukkit.entity.Projectile projectile) {
@@ -1184,10 +1182,7 @@ final class WorldEvents {
         Spawn.CANCELLED.remove();
     }
 
-    /**
-     * Set while a plugin's spawn runs on this thread: true when its spawn event of a projectile
-     * is the launch event, false when the plugin call fires that itself ({@code launchProjectile}).
-     */
+    /** Set while a plugin's spawn runs on this thread. */
     static final ThreadLocal<Boolean> PLUGIN_SPAWN = new ThreadLocal<>();
 
     /** Whether listeners cancelled the spawn event of the plugin's spawn that just ran. */

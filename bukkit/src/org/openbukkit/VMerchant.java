@@ -23,6 +23,8 @@ final class VMerchant implements Merchant {
     /** The player trading now, null for none. */
     volatile VPlayer trader;
 
+    private boolean unavailable;
+
     VMerchant(Component title) {
         this.title = title;
     }
@@ -55,43 +57,62 @@ final class VMerchant implements Merchant {
 
     /** The offers as the server's merchant menu takes them. */
     synchronized String offersSnbt() {
+        refresh();
         StringBuilder b = new StringBuilder("[");
         for (MerchantRecipe r : recipes) {
             String one = TradeEvents.snbt(r);
-            if (!one.isEmpty()) {
-                if (b.length() > 1) {
-                    b.append(',');
-                }
-                b.append(one);
-            }
+            if (one.isEmpty()) throw new IllegalArgumentException("Invalid merchant recipe");
+            if (b.length() > 1) b.append(',');
+            b.append(one);
         }
         return b.append(']').toString();
     }
 
-    /** Takes the uses the trading player's menu counted. */
-    synchronized void refresh() {
+    private VPlayer activeTrader() {
         VPlayer p = trader;
-        if (p == null || !(p.openView != null && p.openView.top instanceof VMenuInventory m && m.merchant == this)) {
+        if (p != null
+                && (!p.isOnline()
+                        || p.openView == null
+                        || !(p.openView.top instanceof VMenuInventory m)
+                        || m.merchant != this)) throw new IllegalStateException("Merchant session unavailable");
+        return p;
+    }
+
+    synchronized void refresh() {
+        VPlayer p = activeTrader();
+        if (p == null) {
+            if (unavailable) throw new IllegalStateException("Final merchant uses unavailable");
             return;
         }
         int[] counted = NativeBatch.offerUses(NativeBatch.Holder.menu(p.getUniqueId()));
-        if (counted != null) {
-            for (int i = 0; i < Math.min(counted.length, recipes.size()); i++) {
-                recipes.get(i).setUses(counted[i]);
-            }
-            return;
-        }
-        String text = Native.readString(buf ->
-                SoulInventories.menu_offers(Ctx.current(), Native.scratch().uuid(p.getUniqueId()), buf));
-        if (text == null || text.isEmpty()) {
-            return;
-        }
-        if (Snbt.compound("{o:" + text + "}").get("o") instanceof List<?> offers) {
-            for (int i = 0; i < Math.min(offers.size(), recipes.size()); i++) {
-                if (offers.get(i) instanceof Map<?, ?> o && o.get("uses") instanceof Number uses) {
-                    recipes.get(i).setUses(uses.intValue());
+        if (counted == null) {
+            var s = Native.scratch();
+            int[] status = new int[1];
+            String text = Native.readString(
+                    buf -> status[0] = SoulInventories.menu_offers(Ctx.current(), s.uuid(p.getUniqueId()), buf));
+            Ctx.check(status[0], "Merchant.getRecipes");
+            if (!(Snbt.parse(text) instanceof List<?> offers))
+                throw new IllegalStateException("Missing merchant offers");
+            counted = new int[offers.size()];
+            for (int i = 0; i < offers.size(); i++) {
+                if (!(offers.get(i) instanceof Map<?, ?> o) || !(o.get("uses") instanceof Number uses)) {
+                    throw new IllegalStateException("Missing merchant uses");
                 }
+                counted[i] = uses.intValue();
             }
+        }
+        if (counted.length != recipes.size()) throw new IllegalStateException("Merchant offers changed");
+        for (int i = 0; i < counted.length; i++) recipes.get(i).setUses(counted[i]);
+        unavailable = false;
+    }
+
+    synchronized void closed(boolean refreshed) {
+        try {
+            if (!refreshed) refresh();
+        } catch (IllegalStateException | UnsupportedOperationException e) {
+            unavailable = true;
+        } finally {
+            trader = null;
         }
     }
 
@@ -103,8 +124,14 @@ final class VMerchant implements Merchant {
 
     @Override
     public synchronized void setRecipes(List<MerchantRecipe> recipes) {
+        var copy = List.copyOf(recipes);
+        VPlayer p = activeTrader();
+        if (p != null) {
+            Ctx.check(NativeBatch.setOffers(NativeBatch.Holder.menu(p.getUniqueId()), copy), "Merchant.setRecipes");
+        }
         this.recipes.clear();
-        this.recipes.addAll(recipes);
+        this.recipes.addAll(copy);
+        unavailable = false;
     }
 
     @Override
@@ -115,11 +142,14 @@ final class VMerchant implements Merchant {
 
     @Override
     public synchronized void setRecipe(int i, MerchantRecipe recipe) {
-        recipes.set(i, recipe);
+        List<MerchantRecipe> copy = new ArrayList<>(getRecipes());
+        copy.set(i, recipe);
+        setRecipes(copy);
     }
 
     @Override
     public synchronized int getRecipeCount() {
+        refresh();
         return recipes.size();
     }
 

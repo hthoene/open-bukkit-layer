@@ -18,8 +18,8 @@ import org.openbukkit.jvm.Native;
 
 /** What plugins do in a world: lightning, spawning, explosions, dropped items, falling blocks, arrows and ray traces. */
 public abstract class VWorldActions extends VWorldRules {
-    protected VWorldActions(int id, String key) {
-        super(id, key);
+    protected VWorldActions(long handle, String key) {
+        super(handle, key);
     }
 
     // ----- Effects in the world
@@ -41,14 +41,13 @@ public abstract class VWorldActions extends VWorldRules {
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         Ctx.check(
                 SoulWorlds.strike_lightning(
-                        Ctx.current(), Api.world(id), s.vec3(loc.getX(), loc.getY(), loc.getZ()), flags, out),
+                        Ctx.current(), nativeWorld(), s.vec3(loc.getX(), loc.getY(), loc.getZ()), flags, out),
                 what);
         return (org.bukkit.entity.LightningStrike)
                 VEntity.create((VWorld) this, Native.uuid(out), org.bukkit.entity.EntityType.LIGHTNING_BOLT);
     }
 
-    // ----- Spawning. The host adds an entity at once: a plugin's function runs on the entity
-    // just after it entered the world, not before as on Paper.
+    // ----- Spawning
 
     /** Spawns an entity of a type as {@code /summon} does, turned as the location. */
     private Entity spawnType(Location loc, org.bukkit.entity.EntityType type) {
@@ -57,60 +56,77 @@ public abstract class VWorldActions extends VWorldRules {
 
     /** Spawns an entity as {@code /summon} does, with its data as SNBT (empty for none). */
     Entity spawnType(Location loc, org.bukkit.entity.EntityType type, String nbt) {
-        return spawnType(loc, type, nbt, true);
-    }
-
-    /**
-     * {@link #spawnType(Location, org.bukkit.entity.EntityType, String)}; {@code launch} false
-     * when the caller fires a projectile's {@code ProjectileLaunchEvent} itself.
-     */
-    Entity spawnType(Location loc, org.bukkit.entity.EntityType type, String nbt, boolean launch) {
         if (type == null || !type.isSpawnable() || type == org.bukkit.entity.EntityType.PLAYER) {
             throw new IllegalArgumentException("Cannot spawn an entity of type " + type);
         }
-        int kind = Api.key(type.getKey().toString());
-        WorldEvents.spawnStarts();
-        Boolean outer = WorldEvents.PLUGIN_SPAWN.get();
-        WorldEvents.PLUGIN_SPAWN.set(launch);
-        Spawned spawned;
-        try {
-            spawned = spawnNative(loc, kind, nbt);
-        } finally {
-            if (outer == null) {
-                WorldEvents.PLUGIN_SPAWN.remove();
-            } else {
-                WorldEvents.PLUGIN_SPAWN.set(outer);
-            }
-        }
+        Spawned spawned = spawnNow(loc, type, nbt, null);
         if (spawned.status != SoulCore.status.OK && WorldEvents.spawnCancelled()) {
             // Paper: a spawn a listener cancelled still returns the entity, never added (isValid false).
             return VWorldGaps.Unspawned.create(
                     (VWorld) this, type, loc, nbt.isEmpty() ? java.util.Map.of() : Snbt.compound(nbt));
         }
-        if (spawned.status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
-            // An event fired while the world ticks, which only reads it: the entity comes in the
-            // world's next tick, with its UUID chosen now so that the plugin gets it at once.
-            UUID uuid = UUID.randomUUID();
-            String withId = withUuid(nbt, uuid);
-            Layer.server.scheduler.onWorld(
-                    id, () -> Ctx.check(spawnNative(loc, kind, withId).status, "World.spawn " + type.getKey()));
-            return VEntity.pending((VWorld) this, uuid, type, loc);
-        }
         Ctx.check(spawned.status, "World.spawn " + type.getKey());
-        Entity entity = VEntity.create((VWorld) this, spawned.uuid, type);
-        if (entity instanceof VEntity v) {
-            // Where it entered the world: what it answers if it is gone before the first read (its chunk unloaded).
-            v.cacheLocation(
-                    new Location((VWorld) this, loc.getX(), loc.getY(), loc.getZ(), loc.getYaw(), loc.getPitch()));
+        return VEntity.create((VWorld) this, spawned.uuid, type);
+    }
+
+    record DropSource(VPlayer player, int slot, String expected, int count) {}
+
+    boolean addDraft(Location loc, Entity entity, String nbt, DropSource source) {
+        Spawned spawned = spawnNow(loc, entity.getType(), nbt, source);
+        if (spawned.status != SoulCore.status.OK) return false;
+        if (!entity.getUniqueId().equals(spawned.uuid)) {
+            Ctx.check(
+                    SoulEntities.remove(Ctx.current(), Native.scratch().uuid(spawned.uuid)),
+                    "Discard mismatched spawn");
+            throw new IllegalStateException("Spawn returned a different UUID");
         }
-        return entity;
+        return true;
+    }
+
+    private Spawned spawnNow(Location loc, org.bukkit.entity.EntityType type, String nbt, DropSource source) {
+        int kind = Api.key(type.getKey().toString());
+        WorldEvents.spawnStarts();
+        Boolean outer = WorldEvents.PLUGIN_SPAWN.get();
+        WorldEvents.PLUGIN_SPAWN.set(true);
+        try {
+            return spawnNative(loc, kind, nbt, source);
+        } finally {
+            if (outer == null) WorldEvents.PLUGIN_SPAWN.remove();
+            else WorldEvents.PLUGIN_SPAWN.set(outer);
+        }
+    }
+
+    <T extends Entity> T configured(
+            Location at,
+            org.bukkit.entity.EntityType type,
+            Map<String, Object> data,
+            Class<? extends T> api,
+            java.util.function.Consumer<? super T> init,
+            DropSource source) {
+        Location target = at.clone();
+        target.setWorld((VWorld) this);
+        T entity = api.cast(VWorldGaps.Unspawned.create((VWorld) this, type, target, data));
+        var state = VWorldGaps.Unspawned.state(entity);
+        state.busy = true;
+        state.source = source;
+        try {
+            init.accept(entity);
+            state.busy = false;
+            if (state.removed) return source == null ? entity : null;
+            if (VWorldGaps.Unspawned.spawn(entity, null, this) != null) return entity;
+            if (WorldEvents.spawnCancelled()) return source == null ? entity : null;
+            throw new IllegalStateException("Could not spawn " + type);
+        } finally {
+            if (source != null) state.removed = true;
+            state.busy = false;
+        }
     }
 
     /** A spawn's status and, when it succeeded, the entity's UUID. */
     private record Spawned(int status, UUID uuid) {}
 
     /** Spawns an entity of a kind with its data as SNBT. */
-    private Spawned spawnNative(Location loc, int kind, String nbt) {
+    private Spawned spawnNative(Location loc, int kind, String nbt, DropSource source) {
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SoulEntities.SpawnSpec.SIZE);
         spec.set(JAVA_INT, SoulEntities.SpawnSpec.size, (int) SoulEntities.SpawnSpec.SIZE);
@@ -122,20 +138,38 @@ public abstract class VWorldActions extends VWorldRules {
         spec.set(JAVA_FLOAT, SoulEntities.SpawnSpec.pitch, loc.getPitch());
         MemorySegment.copy(s.str(nbt), 0, spec, SoulEntities.SpawnSpec.nbt, SoulCore.Str.SIZE);
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
-        int status = SoulEntities.spawn(Ctx.current(), Api.world(id), spec, out);
+        int status;
+        if (source == null) {
+            status = SoulEntities.spawn(Ctx.current(), nativeWorld(), spec, out);
+        } else {
+            ((VEntity) source.player).checkSession();
+            long expected = Api.inventoryStack(source.expected);
+            try {
+                status = SoulEntities.drop_slot(
+                        Ctx.current(),
+                        s.uuid(source.player.getUniqueId()),
+                        source.slot,
+                        expected,
+                        source.count,
+                        spec,
+                        out);
+            } finally {
+                Api.release(expected);
+            }
+        }
         return new Spawned(status, status == SoulCore.status.OK ? Native.uuid(out) : null);
     }
 
     /** Entity data as SNBT with its {@code UUID} set (as {@code /summon} takes it). */
     static String withUuid(String nbt, UUID uuid) {
-        long m = uuid.getMostSignificantBits();
-        long l = uuid.getLeastSignificantBits();
-        String id = "UUID:[I;" + (int) (m >> 32) + "," + (int) m + "," + (int) (l >> 32) + "," + (int) l + "]";
-        String body = nbt == null ? "" : nbt.strip();
-        if (body.isEmpty() || body.equals("{}")) {
-            return "{" + id + "}";
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("UUID", VEntityKinds.uuidNbt(uuid));
+        if (nbt != null && !nbt.isBlank()) {
+            Map<String, Object> supplied = VEntityKinds.compound(nbt);
+            supplied.remove("UUID");
+            data.putAll(supplied);
         }
-        return "{" + id + "," + body.substring(1);
+        return Snbt.write(data);
     }
 
     static org.bukkit.entity.EntityType typeOf(Class<?> clazz) {
@@ -163,14 +197,12 @@ public abstract class VWorldActions extends VWorldRules {
             throw new IllegalArgumentException("Location and entity class cannot be null");
         }
         org.bukkit.entity.EntityType type = typeOf(clazz);
-        if (type == null) {
+        if (type == null || !type.isSpawnable() || type == org.bukkit.entity.EntityType.PLAYER) {
             throw new IllegalArgumentException("Cannot spawn an entity for " + clazz.getName());
         }
-        T entity = clazz.cast(spawnType(loc, type));
-        if (function != null) {
-            function.accept(entity);
-        }
-        return entity;
+        return function == null
+                ? clazz.cast(spawnType(loc, type))
+                : configured(loc, type, Map.of(), clazz, function, null);
     }
 
     @Override
@@ -222,7 +254,7 @@ public abstract class VWorldActions extends VWorldRules {
                 spec,
                 SoulWorlds.ExplosionSpec.source,
                 SoulCore.Uuid.SIZE);
-        return SoulWorlds.explode(Ctx.current(), Api.world(id), spec) == SoulCore.status.OK;
+        return SoulWorlds.explode(Ctx.current(), nativeWorld(), spec) == SoulCore.status.OK;
     }
 
     @Override
@@ -346,7 +378,7 @@ public abstract class VWorldActions extends VWorldRules {
         ray.set(JAVA_INT, SoulWorlds.RaySpec.flags, flags);
         MemorySegment hit = s.alloc(SoulWorlds.RayHit.SIZE);
         hit.set(JAVA_INT, SoulWorlds.RayHit.size, (int) SoulWorlds.RayHit.SIZE);
-        Ctx.check(SoulWorlds.raytrace(Ctx.current(), Api.world(id), ray, hit), "World.rayTraceBlocks");
+        Ctx.check(SoulWorlds.raytrace(Ctx.current(), nativeWorld(), ray, hit), "World.rayTraceBlocks");
         if (hit.get(JAVA_INT, SoulWorlds.RayHit.kind) != SoulWorlds.ray_hit.BLOCK) {
             return null;
         }
@@ -372,10 +404,11 @@ public abstract class VWorldActions extends VWorldRules {
     // ----- Items, falling blocks and arrows
 
     /** An item entity as Vanilla drops one: a little upward motion and the drop's pickup delay. */
-    private org.bukkit.entity.Item drop(
+    org.bukkit.entity.Item drop(
             Location at,
             org.bukkit.inventory.ItemStack item,
-            java.util.function.Consumer<? super org.bukkit.entity.Item> function) {
+            java.util.function.Consumer<? super org.bukkit.entity.Item> function,
+            DropSource source) {
         if (item == null || item.isEmpty()) {
             throw new IllegalArgumentException("Cannot drop an empty item");
         }
@@ -387,12 +420,10 @@ public abstract class VWorldActions extends VWorldRules {
         // Vanilla's item entity starts with a random yaw, whatever the location's
         Location turned = at.clone();
         turned.setYaw(random.nextFloat() * 360);
-        org.bukkit.entity.Item entity =
-                (org.bukkit.entity.Item) spawnType(turned, org.bukkit.entity.EntityType.ITEM, Snbt.write(nbt));
-        if (function != null) {
-            function.accept(entity);
-        }
-        return entity;
+        return function == null
+                ? (org.bukkit.entity.Item) spawnType(turned, org.bukkit.entity.EntityType.ITEM, Snbt.write(nbt))
+                : configured(
+                        turned, org.bukkit.entity.EntityType.ITEM, nbt, org.bukkit.entity.Item.class, function, source);
     }
 
     @Override
@@ -400,7 +431,7 @@ public abstract class VWorldActions extends VWorldRules {
             Location location,
             org.bukkit.inventory.ItemStack item,
             java.util.function.Consumer<? super org.bukkit.entity.Item> function) {
-        return drop(location, item, function);
+        return drop(location, item, function, null);
     }
 
     /** Drops an item at a random place within the block of {@code location}. */
@@ -415,7 +446,7 @@ public abstract class VWorldActions extends VWorldRules {
                         random.nextDouble() * 0.5 - 0.25,
                         random.nextDouble() * 0.5 - 0.25,
                         random.nextDouble() * 0.5 - 0.25);
-        return drop(at, item, function);
+        return drop(at, item, function, null);
     }
 
     @Override
@@ -463,8 +494,6 @@ public abstract class VWorldActions extends VWorldRules {
                         : org.bukkit.entity.Trident.class.isAssignableFrom(clazz)
                                 ? org.bukkit.entity.Trident.class
                                 : org.bukkit.entity.Arrow.class;
-        @SuppressWarnings("unchecked")
-        T arrow = (T) spawn(location, kind);
         java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
         double deviation = 0.0172275 * spread;
         org.bukkit.util.Vector motion = direction
@@ -475,10 +504,14 @@ public abstract class VWorldActions extends VWorldRules {
                         deviation * (random.nextDouble() - random.nextDouble()),
                         deviation * (random.nextDouble() - random.nextDouble())))
                 .multiply(speed);
-        arrow.setVelocity(motion);
+        motion.checkFinite();
         double horizontal = Math.sqrt(motion.getX() * motion.getX() + motion.getZ() * motion.getZ());
-        arrow.setRotation((float) Math.toDegrees(Math.atan2(motion.getX(), motion.getZ())), (float)
-                Math.toDegrees(Math.atan2(motion.getY(), horizontal)));
+        Location at = location.clone();
+        at.setYaw((float) Math.toDegrees(Math.atan2(motion.getX(), motion.getZ())));
+        at.setPitch((float) Math.toDegrees(Math.atan2(motion.getY(), horizontal)));
+        @SuppressWarnings("unchecked")
+        T arrow = (T) spawnType(
+                at, typeOf(kind), Snbt.write(Map.of("Motion", List.of(motion.getX(), motion.getY(), motion.getZ()))));
         return arrow;
     }
 

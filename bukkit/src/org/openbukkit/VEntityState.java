@@ -69,8 +69,7 @@ final class VEntityState {
      * to {@link #CONVERSION_TIME}. Layer-only entities (the self test's) count as in such a world.
      */
     static boolean converting(org.bukkit.entity.Mob e) {
-        boolean zombify = VEntityKinds.DETACHED.containsKey(e.getUniqueId())
-                || e.getWorld() instanceof VWorld w && w.piglinsZombify();
+        boolean zombify = VEntityKinds.detached(e) != null || e.getWorld() instanceof VWorld w && w.piglinsZombify();
         return zombify && !bool(e, "IsImmuneToZombification") && !bool(e, "NoAI");
     }
 

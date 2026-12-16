@@ -46,6 +46,7 @@ final class VEntityActions {
 
     /** Runs an action writing its {@code Value} to {@code out}; the call's status. */
     static int act(Entity entity, int action, long arg, UUID target, Location pos, MemorySegment out) {
+        VEntityBase.checkLiveHandle(entity);
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SoulEntities.ActionSpec.SIZE);
         spec.fill((byte) 0);
@@ -88,9 +89,7 @@ final class VEntityActions {
 
         @Override
         default boolean readyToBeSheared() {
-            int[] status = new int[1];
-            double ready = Api.prop(getUniqueId(), SoulEntities.prop.READY_TO_SHEAR, status);
-            return status[0] == SoulCore.status.OK && ready != 0;
+            return VEntityProps.flag(this, SoulEntities.prop.READY_TO_SHEAR);
         }
     }
 

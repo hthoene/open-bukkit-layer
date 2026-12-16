@@ -22,6 +22,8 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     /** The menu the player has open (null: its own inventory), and one being opened by a plugin. */
     VInventoryView openView;
+    /** A block inventory is already viewed during its open event and still viewed during close. */
+    VInventory eventTop;
 
     /** Why a plugin closes the menu while the core closes it ({@code InventoryCloseEvent.getReason}). */
     org.bukkit.event.inventory.InventoryCloseEvent.Reason closeReason;
@@ -238,9 +240,12 @@ public abstract class VPlayerMenus extends VPlayerProps {
             var opening = new org.bukkit.event.inventory.InventoryOpenEvent(view);
             boolean viewing = custom != null && custom.viewers.contains(this);
             if (custom != null && !viewing) custom.viewers.add(this);
+            VInventory before = eventTop;
+            eventTop = view.top;
             try {
                 Layer.server.pluginManager.callEvent(opening);
             } finally {
+                eventTop = before;
                 if (custom != null && !viewing && (openView == null || openView.backing != custom))
                     custom.viewerLeft(this);
             }

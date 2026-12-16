@@ -108,6 +108,7 @@ final class MenuStates {
                 && c.getInventory() instanceof VInventory inv
                 && inv.getType() == m.getType()
                 && inv.getSize() == m.getSize()) {
+            if (!closing && inv instanceof VContainerState.VDoubleChest chest) m.chest = chest;
             return VInventoryView.create(player, inv, view.title);
         }
         return view;
@@ -139,11 +140,19 @@ final class MenuStates {
         void stage(EventPriority p) {
             Menu outer = current;
             current = this;
+            VInventoryView view = switch (event) {
+                case InventoryOpenEvent open -> (VInventoryView) open.getView();
+                case InventoryCloseEvent close -> (VInventoryView) close.getView();
+                default -> null;
+            };
+            VInventory before = view == null ? null : view.player.eventTop;
+            if (view != null) view.player.eventTop = view.top;
             boolean was = Events.inMenuEvent;
             Events.inMenuEvent = true;
             try {
                 Layer.server.pluginManager.call(event, p);
             } finally {
+                if (view != null) view.player.eventTop = before;
                 current = outer;
                 Events.inMenuEvent = was;
             }
@@ -174,17 +183,6 @@ final class MenuStates {
                     ? null
                     : block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos))
                             .getLocation();
-        }
-
-        @Override
-        void stage(EventPriority p) {
-            VPlayer before = VBlockInventory.OPENING.get();
-            VBlockInventory.OPENING.set(player);
-            try {
-                super.stage(p);
-            } finally {
-                VBlockInventory.OPENING.set(before);
-            }
         }
 
         static MenuOpen of(MemorySegment e) {
@@ -285,18 +283,6 @@ final class MenuStates {
             super(e, new InventoryCloseEvent(blockView(player, e, view, true), reason));
             this.player = player;
             this.view = view;
-        }
-
-        @Override
-        void stage(EventPriority p) {
-            // the closing player still views the block's inventory, as on Paper
-            VPlayer before = VBlockInventory.OPENING.get();
-            VBlockInventory.OPENING.set(player);
-            try {
-                super.stage(p);
-            } finally {
-                VBlockInventory.OPENING.set(before);
-            }
         }
 
         static MenuClose of(MemorySegment e) {

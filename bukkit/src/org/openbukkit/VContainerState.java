@@ -500,7 +500,7 @@ public abstract class VContainerState extends VTileState implements Container {
 
         @Override
         public List<HumanEntity> getViewers() {
-            return List.of();
+            return VBlockInventory.viewers(this);
         }
 
         @Override

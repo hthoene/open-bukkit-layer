@@ -521,6 +521,7 @@ SCENARIOS = [
         # out in the click event; nothing may be doubled.
         "con setblock 5 200 -2 chest[facing=south,type=right]", "con setblock 6 200 -2 chest[facing=south,type=left]",
         "run dfill ct fill 5 200 -2 DIAMOND 4", "run dtotal ct total DIAMOND 5 200 -2 6 200 -2",
+        "run viewers ct viewers 5 200 -2 pt00000 pt00001",
         "con ct guard 5 200 -2", "b !use 5 200 -2 3", "wait 1", "b !click 0", "wait 1", "b !shift 2", "wait 1",
         "b !click 53", "wait 1", "b !close", "con ct guard off", "wait 1",
         "run dtotal_click ct total DIAMOND 5 200 -2 6 200 -2", "run dget ct get 5 200 -2",
@@ -547,7 +548,10 @@ SCENARIOS = [
         # Height maps of the platform and of generated terrain; particles and a sound; known players.
         "run top_platform ct top 0 0", "run top_terrain ct top 40 40",
         "run effects ct effects", "run offline ct offline",
-    ]},
+    ], "expect": {"console:viewers": [
+        r"open \[pt00000\]/1/1, open \[pt00000, pt00001\]/2/2, both \[pt00000, pt00001\]/2/2, "
+        r"close \[pt00000, pt00001\]/2/2, one \[pt00001\]/1/1, close \[pt00001\]/1/1, closed \[\]/0/0"
+    ]}},
     # Dialogs: the internals plugin shows one built from Paper's Impl classes (NpcPlugin) and lets
     # SimplePets' dialog library (UniDialog) answer its custom click; the library reads the inputs
     # from the compound of PaperDialogResponseView's payload field by reflection.

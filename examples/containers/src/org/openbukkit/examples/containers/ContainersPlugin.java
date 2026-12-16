@@ -32,6 +32,9 @@ import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.inventory.DoubleChestInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Merchant;
@@ -73,6 +76,7 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
     private static final int FAR = 4000;
 
     private Block guarded;
+    private List<String> viewing;
     private Merchant merchant;
     private Villager villager;
 
@@ -128,6 +132,23 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
                 }
                 inv.setContents(items);
                 yield describe(inv);
+            }
+            case "viewers" -> {
+                DoubleChestInventory chest = (DoubleChestInventory) inventory(block(a, 0));
+                Player first = Bukkit.getPlayerExact(a[3]);
+                Player second = Bukkit.getPlayerExact(a[4]);
+                viewing = new ArrayList<>();
+                try {
+                    first.openInventory(chest);
+                    second.openInventory(chest);
+                    viewing.add("both " + viewers(chest));
+                    first.closeInventory();
+                    viewing.add("one " + viewers(chest));
+                    second.closeInventory();
+                    yield String.join(", ", viewing) + ", closed " + viewers(chest);
+                } finally {
+                    viewing = null;
+                }
             }
             case "total" -> total(Material.valueOf(a[0]), Arrays.copyOfRange(a, 1, a.length));
             case "guard" -> {
@@ -361,6 +382,24 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
         }
         BlockState now = b.getState();
         return "broken " + broken + ", second write " + second + ", block " + now.getType();
+    }
+
+    private static String viewers(DoubleChestInventory chest) {
+        return chest.getViewers().stream().map(Entity::getName).sorted().toList() + "/"
+                + chest.getLeftSide().getViewers().size() + "/"
+                + chest.getRightSide().getViewers().size();
+    }
+
+    @EventHandler
+    public void onOpen(InventoryOpenEvent event) {
+        if (viewing != null && event.getInventory() instanceof DoubleChestInventory chest)
+            viewing.add("open " + viewers(chest));
+    }
+
+    @EventHandler
+    public void onClose(InventoryCloseEvent event) {
+        if (viewing != null && event.getInventory() instanceof DoubleChestInventory chest)
+            viewing.add("close " + viewers(chest));
     }
 
     /** A plugin moving the clicked stack out of the guarded container in the click event. */

@@ -487,8 +487,8 @@ final class ClientApi {
         ok(SoulClient.chat_completions(Native.plugin, s.uuid(player), action, strings(s, entries)));
     }
 
-    static void tabListed(UUID viewer, UUID player, boolean listed) {
+    static boolean tabListed(UUID viewer, UUID player, boolean listed) {
         var s = Native.scratch();
-        ok(SoulClient.tab_listed(Native.plugin, s.uuid(viewer), s.uuid(player), listed ? 1 : 0));
+        return ok(SoulClient.tab_listed(Native.plugin, s.uuid(viewer), s.uuid(player), listed ? 1 : 0));
     }
 }

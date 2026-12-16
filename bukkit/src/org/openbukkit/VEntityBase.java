@@ -331,14 +331,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return null;
         }
         if (this instanceof VPlayer player && Ctx.mine()) {
-            Location to = player.pendingTeleport();
-            if (to != null) {
-                into.setWorld(to.getWorld());
-                into.set(to.getX(), to.getY(), to.getZ());
-                into.setYaw(to.getYaw());
-                into.setPitch(to.getPitch());
-                return into;
-            }
             Location at = player.movedFrom;
             if (at != null) {
                 into.setWorld(at.getWorld());

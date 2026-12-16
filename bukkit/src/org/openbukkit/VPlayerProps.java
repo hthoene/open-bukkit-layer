@@ -9,7 +9,7 @@ import org.bukkit.entity.Player;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
-/** A player's properties as the server keeps them (read, cached and written), its statistics, food, experience and hands. */
+/** A player's properties as the server keeps them (read and written), its statistics, food, experience and hands. */
 public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player {
     protected VPlayerProps(VWorld world, UUID uuid) {
         super(world, uuid);
@@ -21,12 +21,62 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     @Override
     public abstract org.bukkit.entity.Player.Spigot spigot();
 
-    /** What the server knows about the player (on any thread); null while it is in no world. */
+    /** Global roster data for this session. Keep any scratch arguments of the caller. */
     MemorySegment info() {
-        var s = Native.scratch();
+        requireSession();
+        var s = Native.scratchKept();
         MemorySegment info = s.alloc(SoulPlayers.PlayerInfo.SIZE);
         info.set(JAVA_INT, SoulPlayers.PlayerInfo.size, (int) SoulPlayers.PlayerInfo.SIZE);
-        return SoulPlayers.info(Native.plugin, s.uuid(uuid), info) == SoulCore.status.OK ? info : null;
+        Ctx.check(SoulPlayers.info(Native.plugin, s.uuid(uuid), info), "Player info");
+        requireSession();
+        return info;
+    }
+
+    void requireSession() {
+        if (leaving || !isOnline()) {
+            throw new IllegalStateException("Player session is no longer active");
+        }
+    }
+
+    /** Keep a read-modify-write operation together on the owner, including the session check. */
+    <T> T live(java.util.function.Supplier<T> action) {
+        requireSession();
+        if (Ctx.asyncTask()) {
+            int id = worldId();
+            return Layer.server.scheduler.onWorldAndWait(id, () -> {
+                if (worldId() != id) {
+                    throw new IllegalStateException("Player changed worlds");
+                }
+                requireSession();
+                return action.get();
+            });
+        }
+        return action.get();
+    }
+
+    void change(Runnable action) {
+        live(() -> {
+            action.run();
+            return null;
+        });
+    }
+
+    /** A client request may run later, but only for its original session and world. */
+    void request(java.util.function.IntSupplier call, String what) {
+        requireSession();
+        if (Ctx.mine()) {
+            int status = call.getAsInt();
+            if (status != SoulCore.status.WRONG_OWNER) {
+                Ctx.check(status, what);
+                return;
+            }
+        }
+        int id = worldId();
+        Layer.server.scheduler.onWorld(id, () -> {
+            if (!leaving && isOnline() && worldId() == id) {
+                Ctx.check(call.getAsInt(), what);
+            }
+        });
     }
 
     /** What the client last reported in {@code client_information}; null before it said. */
@@ -102,9 +152,11 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     @Override
     public void resetPlayerWeather() {
-        if (getPlayerWeather() != null) {
-            set(SoulEntities.prop.PLAYER_WEATHER, 0);
-        }
+        change(() -> {
+            if (getPlayerWeather() != null) {
+                set(SoulEntities.prop.PLAYER_WEATHER, 0);
+            }
+        });
     }
 
     /**
@@ -112,171 +164,83 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
      * and tasks on other threads (AuthMe's restore after quit) still see the player online.
      */
     volatile boolean leaving;
-    /**
-     * The last value read per property. While the player's own action fires an event (breaking,
-     * placing, using), the core lends the player out and its properties cannot be read; handlers
-     * then see the last known value (Vanilla's defaults before the first read).
-     */
-    private final java.util.concurrent.ConcurrentHashMap<Integer, Double> lastProps =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** Vanilla's values of a new player, for properties not read yet. */
-    private static final java.util.Map<Integer, Double> PROP_DEFAULTS = java.util.Map.of(
-            SoulEntities.prop.HEALTH,
-            20.0,
-            SoulEntities.prop.MAX_HEALTH,
-            20.0,
-            SoulEntities.prop.PLAYER_FOOD,
-            20.0,
-            SoulEntities.prop.PLAYER_SATURATION,
-            5.0,
-            SoulEntities.prop.PLAYER_FLY_SPEED,
-            0.05,
-            SoulEntities.prop.PLAYER_WALK_SPEED,
-            0.1,
-            SoulEntities.prop.AIR,
-            300.0);
-
-    private double lastProp(int prop) {
-        Double last = lastProps.get(prop);
-        return last != null ? last : PROP_DEFAULTS.getOrDefault(prop, 0.0);
-    }
-
-    /** Values set where the world could not be written (plugin commands, other threads), until the world takes them. */
-    private final java.util.concurrent.ConcurrentHashMap<Integer, Double> pendingProps =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** A property the server may lack: where it cannot be read now (an async task), the last value read, else {@code fallback}. */
-    double get(int prop, double fallback) {
-        Double pending = pendingProps.get(prop);
-        if (pending != null) {
-            return pending;
-        }
-        Native.scratch();
-        int[] status = new int[1];
-        double v = Api.prop(uuid, prop, status);
-        if (status[0] == SoulCore.status.OK) {
-            lastProps.put(prop, v);
-            return v;
-        }
-        Double last = lastProps.get(prop);
-        return last != null ? last : fallback;
-    }
 
     double get(int prop) {
-        Double pending = pendingProps.get(prop);
-        if (pending != null) {
-            return pending;
-        }
-        Native.scratch();
-        int[] status = new int[1];
-        double v = Api.prop(uuid, prop, status);
-        if (status[0] == SoulCore.status.OK) {
-            lastProps.put(prop, v);
-            return v;
-        }
-        // INVALID_ARGUMENT: in the event of its own action (a move, a click) the player is not
-        // readable as a player. NOT_FOUND: the player is in no world right now (left or leaving,
-        // dead and not respawned, between worlds); Paper's player object still answers then
-        // (WorldGuard's heal flag reads the health of every online player in a sync task).
-        if (status[0] == SoulCore.status.INVALID_ARGUMENT
-                || status[0] == SoulCore.status.NOT_FOUND
-                || (Events.depth > 0 || leaving || !isOnline()) && status[0] == SoulCore.status.WRONG_OWNER) {
-            return lastProp(prop);
-        }
-        if (status[0] == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
-            // Not on the player's world (a plugin command, an async task): the last value read.
-            return lastProp(prop);
-        }
-        Ctx.check(status[0], "Player property " + prop);
-        return 0;
+        return live(() -> {
+            Native.scratch();
+            int[] status = new int[1];
+            double value = Api.prop(uuid, prop, status);
+            Ctx.check(status[0], "Player property " + prop);
+            return value;
+        });
     }
 
     void set(int prop, double value) {
         set(prop, value, false);
     }
 
-    /** Sets a property; {@code refusable}: a refusal of the server (a cancelled event) is no error. */
     void set(int prop, double value, boolean refusable) {
-        int w = worldId();
-        Native.scratch();
-        int status = Api.setProp(uuid, prop, value);
-        if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
-            // Not on the player's world (a plugin command, an async task): the world takes the
-            // change in its next tick; until then the getters see the new value.
-            Double mine = value;
-            pendingProps.put(prop, mine);
-            lastProps.put(prop, value);
-            Layer.server.scheduler.onWorld(w, () -> {
-                try {
-                    if (isOnline()) {
-                        Native.scratch();
-                        Ctx.check(Api.setProp(uuid, prop, value), "Player property " + prop);
-                    }
-                } finally {
-                    pendingProps.remove(prop, mine);
-                }
-            });
-            return;
-        }
-        if (status == SoulCore.status.NOT_FOUND) {
-            // A player in no world right now: left or leaving (AuthMe restores its flight in the
-            // quit event or a task after it), dead and not respawned, between worlds. The change
-            // is kept for the getters, as Paper's player object keeps it.
-            lastProps.put(prop, value);
-            return;
-        }
-        if (refusable && status == SoulCore.status.ERROR) {
-            return;
-        }
-        if (status == SoulCore.status.INVALID_ARGUMENT) {
-            // a value the server refuses (negative no-damage ticks): Paper's field takes it
-            lastProps.put(prop, value);
-            return;
-        }
-        Ctx.check(status, "Player property " + prop);
+        change(() -> {
+            Native.scratch();
+            int status = Api.setProp(uuid, prop, value);
+            if (!refusable || status != SoulCore.status.ERROR) {
+                Ctx.check(status, "Player property " + prop);
+            }
+        });
+    }
+
+    /** The base entity of a lent player can lack its survival data, including the mandatory XP level. */
+    java.util.Map<String, Object> savedPlayer() {
+        return live(() -> {
+            String snbt = NativeAccess.entityData(this);
+            if (snbt == null
+                    || !(Snbt.parse(snbt) instanceof java.util.Map<?, ?> data)
+                    || !data.containsKey("XpLevel")) {
+                throw new IllegalStateException("Player data is unavailable");
+            }
+            @SuppressWarnings("unchecked")
+            var result = (java.util.Map<String, Object>) data;
+            return result;
+        });
     }
 
     // ----- Statistics
 
     private int statistic(String criteria) {
-        if (Ctx.asyncTask()) {
-            // Paper reads the statistics from any thread (placeholders of leaderboards in async
-            // tasks): the player's world answers here.
-            return Layer.server.scheduler.onWorldAndWait(worldId(), () -> statistic(criteria));
-        }
-        var s = Native.scratch();
-        MemorySegment out = s.alloc(4);
-        Ctx.check(
-                SoulPlayers.statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), out),
-                "Player statistic " + criteria);
-        return out.get(JAVA_INT, 0);
+        return live(() -> {
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(4);
+            Ctx.check(
+                    SoulPlayers.statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), out),
+                    "Player statistic " + criteria);
+            return out.get(JAVA_INT, 0);
+        });
     }
 
     private void statistic(String criteria, int value) {
         if (value < 0) {
             throw new IllegalArgumentException("Value must be greater than or equal to 0");
         }
-        write(
-                () -> {
-                    var s = Native.scratch();
-                    return SoulPlayers.set_statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), value);
-                },
-                "Player statistic " + criteria);
+        change(() -> {
+            var s = Native.scratch();
+            Ctx.check(
+                    SoulPlayers.set_statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), value),
+                    "Player statistic " + criteria);
+        });
     }
 
     private void add(String criteria, int amount) {
         if (amount <= 0) {
             throw new IllegalArgumentException("Amount must be greater than 0");
         }
-        statistic(criteria, (int) Math.min(Integer.MAX_VALUE, (long) statistic(criteria) + amount));
+        change(() -> statistic(criteria, (int) Math.min(Integer.MAX_VALUE, (long) statistic(criteria) + amount)));
     }
 
     private void subtract(String criteria, int amount) {
         if (amount <= 0) {
             throw new IllegalArgumentException("Amount must be greater than 0");
         }
-        statistic(criteria, statistic(criteria) - amount);
+        change(() -> statistic(criteria, statistic(criteria) - amount));
     }
 
     @Override
@@ -380,7 +344,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     @Override
     public void setSaturation(float value) {
-        set(SoulEntities.prop.PLAYER_SATURATION, Math.max(0, Math.min(value, getFoodLevel())));
+        change(() -> set(SoulEntities.prop.PLAYER_SATURATION, Math.max(0, Math.min(value, getFoodLevel()))));
     }
 
     @Override
@@ -419,9 +383,12 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     /** Vanilla's giveExperiencePoints: level and progress, and the death screen score grows by the points. */
     @Override
     public void giveExp(int amount, boolean applyMending) {
-        if (amount != 0) {
-            setDeathScreenScore(getDeathScreenScore() + amount);
-        }
+        change(() -> givePoints(amount));
+    }
+
+    private void givePoints(int amount) {
+        int score = getDeathScreenScore();
+        int total = Math.clamp((long) getTotalExperience() + amount, 0, Integer.MAX_VALUE);
         int level = getLevel();
         float progress = getExp() + (float) amount / xpNeeded(level);
         while (progress < 0) {
@@ -431,6 +398,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
                 progress = 1 + points / xpNeeded(level);
             } else {
                 progress = 0;
+                total = 0;
             }
         }
         while (progress >= 1) {
@@ -438,15 +406,22 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             level++;
             progress /= xpNeeded(level);
         }
+        setDeathScreenScore(score + amount);
+        setTotalExperience(total);
         setLevel(level);
         set(SoulEntities.prop.PLAYER_XP_PROGRESS, progress);
     }
 
     @Override
     public void giveExpLevels(int amount) {
-        int level = getLevel() + amount;
+        change(() -> addLevels(amount));
+    }
+
+    private void addLevels(int amount) {
+        int level = (int) Math.min((long) getLevel() + amount, Integer.MAX_VALUE);
         if (level < 0) {
             setLevel(0);
+            setTotalExperience(0);
             set(SoulEntities.prop.PLAYER_XP_PROGRESS, 0);
         } else {
             setLevel(level);
@@ -490,8 +465,8 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     @Override
     public int getPing() {
-        MemorySegment info = info();
-        return info == null ? 0 : info.get(JAVA_INT, SoulPlayers.PlayerInfo.ping);
+        Native.scratch();
+        return info().get(JAVA_INT, SoulPlayers.PlayerInfo.ping);
     }
 
     @Override

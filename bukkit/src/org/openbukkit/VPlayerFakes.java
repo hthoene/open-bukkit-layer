@@ -241,16 +241,7 @@ public interface VPlayerFakes extends Player {
      * task on the world (the call builds its arguments again there).
      */
     private void onWorld(IntSupplier call, String what) {
-        int status = call.getAsInt();
-        if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
-            Layer.server.scheduler.onWorld(((VPlayer) this).worldId(), () -> {
-                if (isOnline()) {
-                    Ctx.check(call.getAsInt(), what);
-                }
-            });
-        } else {
-            Ctx.check(status, what);
-        }
+        ((VPlayer) this).request(call, what);
     }
 
     // ----- Item cooldowns
@@ -264,27 +255,32 @@ public interface VPlayerFakes extends Player {
     }
 
     private int cooldown(String group) {
-        var s = Native.scratch();
-        MemorySegment out = s.alloc(4);
-        Ctx.check(SoulPlayers.cooldown(Ctx.current(), s.uuid(getUniqueId()), s.str(group), out), "Player.getCooldown");
-        return out.get(JAVA_INT, 0);
+        return ((VPlayer) this).live(() -> {
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(4);
+            Ctx.check(
+                    SoulPlayers.cooldown(Ctx.current(), s.uuid(getUniqueId()), s.str(group), out),
+                    "Player.getCooldown");
+            return out.get(JAVA_INT, 0);
+        });
     }
 
     private void cooldown(org.bukkit.Material material, String group, int ticks) {
         if (ticks < 0) {
             throw new IllegalArgumentException("Cannot have negative cooldown");
         }
-        int set = ApiEvents.cooldown(this, material, group, ticks);
-        if (set < 0) {
-            return;
-        }
-        UUID uuid = getUniqueId();
-        onWorld(
-                () -> {
-                    var s = Native.scratch();
-                    return SoulPlayers.set_cooldown(Ctx.current(), s.uuid(uuid), s.str(group), set);
-                },
-                "Player.setCooldown");
+        VPlayer player = (VPlayer) this;
+        player.change(() -> {
+            int set = ApiEvents.cooldown(this, material, group, ticks);
+            if (set < 0) {
+                return;
+            }
+            player.requireSession();
+            var s = Native.scratch();
+            Ctx.check(
+                    SoulPlayers.set_cooldown(Ctx.current(), s.uuid(getUniqueId()), s.str(group), set),
+                    "Player.setCooldown");
+        });
     }
 
     private static String group(Material material) {
@@ -381,6 +377,9 @@ public interface VPlayerFakes extends Player {
         Objects.requireNonNull(side, "side");
         if (!ApiEvents.signOpened(this, sign, side)) {
             return;
+        }
+        if (sign.getWorld() != getWorld()) {
+            throw new IllegalStateException("Player changed worlds while opening the sign");
         }
         openSign(sign.getX(), sign.getY(), sign.getZ(), side);
     }

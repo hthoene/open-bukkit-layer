@@ -445,8 +445,31 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         var future = new java.util.concurrent.CompletableFuture<Boolean>();
         if (this instanceof VPlayer player) {
-            boolean moved = player.teleport(location, cause, false);
-            Layer.server.scheduler.onMain(() -> future.complete(moved));
+            Location to = location.clone();
+            to.checkFinite();
+            var options = flags.clone();
+            if (!player.isValid() || !(to.getWorld() instanceof VWorld target) || player.getWorld() != target) {
+                return java.util.concurrent.CompletableFuture.completedFuture(false);
+            }
+            try {
+                ChunkLoads.request(target, to.getBlockX() >> 4, to.getBlockZ() >> 4, () -> {
+                    if (future.isDone()) {
+                        return;
+                    }
+                    try {
+                        future.complete(player.isValid()
+                                && player.getWorld() == target
+                                && target.isChunkLoaded(to.getBlockX() >> 4, to.getBlockZ() >> 4)
+                                && (options.length == 0
+                                        ? player.teleport(to, cause)
+                                        : player.teleport(to, cause, options)));
+                    } catch (RuntimeException e) {
+                        future.completeExceptionally(e);
+                    }
+                });
+            } catch (RuntimeException e) {
+                future.completeExceptionally(e);
+            }
             return future;
         }
         Layer.server.scheduler.onMain(() -> {
@@ -480,7 +503,9 @@ public abstract class VEntityCommon extends VEntityBase {
         at.setYaw(yaw);
         at.setPitch(pitch);
         if (this instanceof VPlayer player) {
-            player.teleport(at, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN, false);
+            if (!player.teleport(at, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN)) {
+                throw new IllegalStateException("Player rotation was refused");
+            }
             return;
         }
         // Turned in place, also with passengers or in a vehicle; a living entity's head with it,

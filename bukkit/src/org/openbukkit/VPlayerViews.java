@@ -12,7 +12,6 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
-import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.jvm.Native;
 
@@ -54,50 +53,38 @@ public interface VPlayerViews extends Player {
         if (entity.getUniqueId().equals(getUniqueId())) {
             return;
         }
-        // Visible by default: plugins hide it; hidden by default: plugins show it.
-        boolean add = hide == entity.isVisibleByDefault();
-        Set<Object> by = inverters(entity.getUniqueId(), add);
-        if (!add && by.isEmpty()) {
-            return;
-        }
-        boolean before = by.isEmpty();
-        if (add) {
-            by.add(plugin);
-        } else {
-            by.remove(plugin);
-        }
-        if (before != by.isEmpty()) {
-            var inverted = INVERTED.get(getUniqueId());
-            if (by.isEmpty() && inverted != null) {
-                inverted.remove(entity.getUniqueId());
+        ((VPlayer) this).change(() -> {
+            if (entity instanceof VPlayer target) {
+                target.requireSession();
             }
-            var unlisted = UNLISTED.get(getUniqueId());
-            if (hide && unlisted != null) {
-                unlisted.remove(entity.getUniqueId());
+            boolean add = hide == entity.isVisibleByDefault();
+            Set<Object> by = inverters(entity.getUniqueId(), add);
+            if (add == by.contains(plugin)) {
+                return;
             }
-            boolean hidden = !canSee(entity);
-            if (!hidden && entity instanceof VPlayer shown && NmsMode.running()) {
-                // Skin plugins change the profile of the player's mirror, then hide and show it.
-                NmsMode.syncProfile(shown);
-            }
-            setHidden(entity.getUniqueId(), hidden);
-            ClientEvents.visibility((Player) this, entity, hidden);
-        }
-    }
-
-    /** Tells the server, on the player's world (the change comes from any thread). */
-    private void setHidden(UUID entity, boolean hidden) {
-        UUID viewer = getUniqueId();
-        Native.scratch();
-        if (send(viewer, entity, hidden) == SoulCore.status.WRONG_OWNER
-                || Ctx.current().address() == 0) {
-            Layer.server.scheduler.onWorld(((VPlayer) this).worldId(), () -> {
-                if (isOnline()) {
-                    Native.scratch();
-                    Ctx.check(send(viewer, entity, hidden), "Player.hideEntity");
+            boolean changed = add ? by.isEmpty() : by.size() == 1;
+            if (changed) {
+                if (!hide && entity instanceof VPlayer shown && NmsMode.running()) {
+                    NmsMode.syncProfile(shown);
                 }
-            });
-        }
+                Ctx.check(send(getUniqueId(), entity.getUniqueId(), hide), "Player visibility");
+            }
+            if (add) {
+                by.add(plugin);
+            } else {
+                by.remove(plugin);
+            }
+            if (changed) {
+                if (by.isEmpty()) {
+                    INVERTED.get(getUniqueId()).remove(entity.getUniqueId());
+                }
+                var unlisted = UNLISTED.get(getUniqueId());
+                if (hide && unlisted != null) {
+                    unlisted.remove(entity.getUniqueId());
+                }
+                ClientEvents.visibility(this, entity, hide);
+            }
+        });
     }
 
     private static int send(UUID viewer, UUID entity, boolean hidden) {
@@ -148,37 +135,43 @@ public interface VPlayerViews extends Player {
     @Override
     default boolean unlistPlayer(Player other) {
         Objects.requireNonNull(other, "other");
-        if (!isOnline()
-                || !canSee(other)
-                || !UNLISTED.computeIfAbsent(getUniqueId(), k -> ConcurrentHashMap.newKeySet())
-                        .add(other.getUniqueId())) {
-            return false;
-        }
-        sendListed(other.getUniqueId(), false);
-        return true;
+        return listed(other, false);
     }
 
     @Override
     default boolean listPlayer(Player other) {
-        Objects.requireNonNull(other, "other");
-        if (!canSee(other)) {
-            throw new IllegalStateException("Player cannot see the player being listed");
-        }
-        Set<UUID> unlisted = UNLISTED.get(getUniqueId());
-        if (unlisted == null || !unlisted.remove(other.getUniqueId())) {
+        return listed(Objects.requireNonNull(other, "other"), true);
+    }
+
+    private boolean listed(Player other, boolean listed) {
+        if (!isValid() || !other.isValid()) {
             return false;
         }
-        sendListed(other.getUniqueId(), true);
-        return true;
+        return ((VPlayer) this).live(() -> {
+            if (!other.isValid()) {
+                return false;
+            }
+            if (!canSee(other)) {
+                if (listed) {
+                    throw new IllegalStateException("Player cannot see the player being listed");
+                }
+                return false;
+            }
+            Set<UUID> unlisted = UNLISTED.computeIfAbsent(getUniqueId(), k -> ConcurrentHashMap.newKeySet());
+            UUID id = other.getUniqueId();
+            if (unlisted.contains(id) != listed || !sendListed(id, listed)) {
+                return false;
+            }
+            return listed ? unlisted.remove(id) : unlisted.add(id);
+        });
     }
 
     /** {@code player_info_update} with only {@code UPDATE_LISTED} (action 3 of 8: one bit set byte). */
-    private void sendListed(UUID other, boolean listed) {
+    private boolean sendListed(UUID other, boolean listed) {
         if (ClientApi.on()) {
-            ClientApi.tabListed(getUniqueId(), other, listed);
-            return;
+            return ClientApi.tabListed(getUniqueId(), other, listed);
         }
-        ClientPackets.send(
+        return ClientPackets.send(
                 getUniqueId(),
                 ClientPackets.of(
                         "minecraft:player_info_update",

@@ -189,6 +189,21 @@ public final class VMenuTypes {
                 throw new IllegalArgumentException("Menus open for players: " + human);
             }
             String path = type.key.getKey();
+            if (location != null && location.getWorld() == player.getWorld() && merchant == null && checkReachable) {
+                var state = location.getBlock().getState();
+                if (state instanceof org.bukkit.inventory.InventoryHolder holder
+                        && holder.getInventory() instanceof VInventory top
+                        && type.key.toString().equals(player.liveMenu(top))) {
+                    return VInventoryView.create(
+                            player, top, title != null ? title : top.getType().defaultTitle());
+                }
+                if (path.equals("beacon") && state instanceof org.bukkit.block.Beacon) {
+                    VMenuInventory inv = VMenuInventory.create(player, type.key.toString());
+                    inv.bound = location.getBlock().getLocation();
+                    return VInventoryView.create(
+                            player, inv, title != null ? title : InventoryType.BEACON.defaultTitle());
+                }
+            }
             Object[] storage = storage(path);
             if (storage != null) {
                 VCustomInventory inv =

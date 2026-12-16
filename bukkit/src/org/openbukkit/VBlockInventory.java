@@ -29,6 +29,23 @@ public abstract class VBlockInventory extends VInventory {
     /** The block state whose snapshot holds the items; null for the live inventory. */
     private final VTileState snapshot;
 
+    String menuType() {
+        return switch (type) {
+            case LECTERN -> "minecraft:lectern";
+            case CRAFTER -> "minecraft:crafter_3x3";
+            case FURNACE -> "minecraft:furnace";
+            case BLAST_FURNACE -> "minecraft:blast_furnace";
+            case SMOKER -> "minecraft:smoker";
+            case BREWING -> "minecraft:brewing_stand";
+            case CHEST, BARREL, SHULKER_BOX, DISPENSER, DROPPER, HOPPER -> VCustomInventory.menuType(type.name(), size);
+            default -> null;
+        };
+    }
+
+    boolean live() {
+        return snapshot == null && world != null;
+    }
+
     protected VBlockInventory(
             VWorld world, int x, int y, int z, InventoryType type, int size, String single, VTileState snapshot) {
         this.world = world;

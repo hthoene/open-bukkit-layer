@@ -31,8 +31,11 @@ public abstract class VInventoryView implements InventoryView {
     static VInventoryView create(VPlayer player, VInventory top, Component title) {
         try {
             @SuppressWarnings("unchecked")
-            Class<VInventoryView> typed =
-                    top instanceof VMenuInventory m ? (Class<VInventoryView>) VMenuViews.viewClass(m.menuType) : null;
+            Class<VInventoryView> typed = top instanceof VMenuInventory m
+                    ? (Class<VInventoryView>) VMenuViews.viewClass(m.menuType)
+                    : top instanceof VBlockInventory block && block.live() && block.menuType() != null
+                            ? (Class<VInventoryView>) VMenuViews.viewClass(block.menuType())
+                            : null;
             VInventoryView view = Impl.of(typed != null ? typed : VInventoryView.class)
                     .getDeclaredConstructor(VPlayer.class, VInventory.class, Component.class)
                     .newInstance(player, top, title);

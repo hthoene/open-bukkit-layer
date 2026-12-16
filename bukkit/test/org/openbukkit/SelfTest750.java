@@ -117,9 +117,11 @@ final class SelfTest750 {
     }
 
     /** Player suggestions must reach the completer even in a callback without world access. */
-    static void commandSuggestions(VWorld world, Player player) {
+    static void commandSuggestions(VWorld world, VPlayer player) {
         var worlds = Layer.server.worlds;
         Layer.server.worlds = List.of(world);
+        Layer.server.players.put(player.getUniqueId(), player);
+        Layer.server.joinOrder.add(player);
         var commands = Layer.server.commandMap.getKnownCommands();
         commands.put("travel", new Command("travel") {
             @Override
@@ -130,7 +132,12 @@ final class SelfTest750 {
             @Override
             public List<String> tabComplete(CommandSender sender, String label, String[] args, Location at) {
                 if (at != null) at.setYaw(0);
-                return List.of(args).equals(List.of("tp", "Al")) ? List.of(sender.getName()) : List.of();
+                if (!List.of(args).equals(List.of("tp", "Al"))) return List.of();
+                return Layer.server.getOnlinePlayers().stream()
+                        .filter(Player::isOnline)
+                        .map(Player::getName)
+                        .filter(name -> name.startsWith(args[1]))
+                        .toList();
             }
         });
         var async = new AtomicReference<AsyncTabCompleteEvent>();
@@ -169,6 +176,8 @@ final class SelfTest750 {
             HandlerList.unregisterAll(first);
             HandlerList.unregisterAll(second);
             commands.remove("travel");
+            Layer.server.joinOrder.remove(player);
+            Layer.server.players.remove(player.getUniqueId(), player);
             Layer.server.worlds = worlds;
         }
     }

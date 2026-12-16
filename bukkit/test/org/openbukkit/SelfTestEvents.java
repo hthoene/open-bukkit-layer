@@ -1073,8 +1073,13 @@ final class SelfTestEvents {
         calls.put("setWardenWarningLevel", () -> player.setWardenWarningLevel(1));
         calls.put("setEnchantmentSeed", () -> player.setEnchantmentSeed(1));
         calls.put("getSentChunkKeys", player::getSentChunkKeys);
-        calls.forEach((name, call) -> check(SelfTest.wired(call), name + " reaches the server"));
-        check(player.getVirtualHost() == null, "no virtual host from an older server");
+        Layer.server.players.put(player.getUniqueId(), (VPlayer) player);
+        try {
+            calls.forEach((name, call) -> check(SelfTest.wired(call), name + " reaches the server"));
+            check(player.getVirtualHost() == null, "no virtual host from an older server");
+        } finally {
+            Layer.server.players.remove(player.getUniqueId(), player);
+        }
     }
 
     /** Particles and level events as Vanilla takes them (#529). */

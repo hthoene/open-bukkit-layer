@@ -348,6 +348,13 @@ typedef struct SoulMapUpdate SoulMapUpdate;
 typedef struct SoulServerLink SoulServerLink;
 typedef struct SoulPlaceSpec SoulPlaceSpec;
 typedef struct SoulTemplateInfo SoulTemplateInfo;
+typedef struct SoulTrimWorld SoulTrimWorld;
+typedef struct SoulTrimRegion SoulTrimRegion;
+typedef struct SoulTrimChunk SoulTrimChunk;
+typedef struct SoulTrimArea SoulTrimArea;
+typedef struct SoulTrimRemoved SoulTrimRemoved;
+typedef struct SoulTrimRestored SoulTrimRestored;
+typedef struct SoulTrimRun SoulTrimRun;
 typedef struct SoulLifecycle SoulLifecycle;
 typedef struct SoulData SoulData;
 typedef struct SoulEvents SoulEvents;
@@ -376,6 +383,7 @@ typedef struct SoulMaps SoulMaps;
 typedef struct SoulWorldgen SoulWorldgen;
 typedef struct SoulClient SoulClient;
 typedef struct SoulStructures SoulStructures;
+typedef struct SoulTrim SoulTrim;
 
 /**
  * Result of a call: `status::OK` or an error code of `status`.
@@ -488,6 +496,9 @@ typedef struct SoulItems_i64 { const int64_t *ptr; size_t len; } SoulItems_i64;
 
 /** An array the caller passes. */
 typedef struct SoulItems_u32 { const uint32_t *ptr; size_t len; } SoulItems_u32;
+
+/** An array the caller passes. */
+typedef struct SoulItems_u64 { const uint64_t *ptr; size_t len; } SoulItems_u64;
 
 /** An array the caller passes. */
 typedef struct SoulItems_u8 { const uint8_t *ptr; size_t len; } SoulItems_u8;
@@ -614,6 +625,15 @@ typedef struct SoulListSink_StructureRef { uint32_t size; void *state; void (*pu
 
 /** Receives a list one element after another. */
 typedef struct SoulListSink_TeamInfo { uint32_t size; void *state; void (*push)(void *state, const SoulTeamInfo *item); } SoulListSink_TeamInfo;
+
+/** Receives a list one element after another. */
+typedef struct SoulListSink_TrimArea { uint32_t size; void *state; void (*push)(void *state, const SoulTrimArea *item); } SoulListSink_TrimArea;
+
+/** Receives a list one element after another. */
+typedef struct SoulListSink_TrimChunk { uint32_t size; void *state; void (*push)(void *state, const SoulTrimChunk *item); } SoulListSink_TrimChunk;
+
+/** Receives a list one element after another. */
+typedef struct SoulListSink_TrimRegion { uint32_t size; void *state; void (*push)(void *state, const SoulTrimRegion *item); } SoulListSink_TrimRegion;
 
 /** Receives a list one element after another. */
 typedef struct SoulListSink_Uuid { uint32_t size; void *state; void (*push)(void *state, const SoulUuid *item); } SoulListSink_Uuid;
@@ -783,6 +803,13 @@ typedef SoulStatus (*SoulGeneratorStepsFn)(void *instance, SoulGenStepMask *out)
  * batch of chunks.
  */
 typedef SoulStatus (*SoulGeneratorStepFn)(void *instance, uint32_t step, SoulItems_GenChunk chunks);
+
+/**
+ * Since 1.3. Replaces the POPULATE call to `run_step`. Each synchronous sink write
+ * on the calling thread adds one entity as UTF-8 SNBT with id and absolute Pos
+ * inside a supplied area. The sink is valid only during the call.
+ */
+typedef SoulStatus (*SoulGeneratorPopulateFn)(void *instance, SoulItems_GenChunk chunks, const SoulByteSink *entities);
 
 /**
  * Writes the biomes the plugin's biome step gives at `positions` to `out` (one
@@ -9908,6 +9935,10 @@ struct SoulGeneratorSpec {
      * have none.
      */
     SoulGeneratorBiomesFn biomes;
+    /**
+     * Since 1.3. Optional population with entities. Older records use `run_step`.
+     */
+    SoulGeneratorPopulateFn populate;
 };
 
 /**
@@ -10799,12 +10830,192 @@ struct SoulTemplateInfo {
 };
 
 /**
+ * A world as a trim needs it (`Trim::world`).
+ */
+struct SoulTrimWorld {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * One of `trim_format`: the format of the records in an undo store.
+     */
+    uint32_t format;
+    /**
+     * The world's view distance in chunks.
+     */
+    int32_t view_distance;
+    /**
+     * Non-zero when a plugin generator makes its chunks: it may not make removed chunks
+     * the same way again, so the server removes none (`Trim::generator`).
+     */
+    SoulBool plugin_generator;
+    /**
+     * Bytes free on the disk of the undo stores; `u64::MAX` when the system does not
+     * tell.
+     */
+    uint64_t free_bytes;
+    /**
+     * Non-zero when backups are set up: `Trim::backup` makes one.
+     */
+    SoulBool backups;
+};
+
+/**
+ * A region of a dimension (32 by 32 chunks).
+ */
+struct SoulTrimRegion {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Region x.
+     */
+    int32_t x;
+    /**
+     * Region z.
+     */
+    int32_t z;
+};
+
+/**
+ * A stored chunk as a scan found it (`Trim::scan_region`).
+ */
+struct SoulTrimChunk {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Chunk x.
+     */
+    int32_t x;
+    /**
+     * Chunk z.
+     */
+    int32_t z;
+    /**
+     * One of `trim_keep`: why the rules keep it, `trim_keep::NONE` when they do not.
+     */
+    uint32_t keep;
+    /**
+     * The ticks players spent near it (`InhabitedTime`), 0 when unreadable.
+     */
+    int64_t inhabited_ticks;
+    /**
+     * Bytes of its records (chunk, entities, POI).
+     */
+    uint64_t bytes;
+    /**
+     * A fingerprint of its records, never 0: `Trim::remove` removes the chunk only
+     * while its records still have it (a stamp of 0 there: whatever they hold now,
+     * judged again).
+     */
+    uint64_t stamp;
+};
+
+/**
+ * Chunks that stay whatever they hold: the square of `radius` chunks around a chunk.
+ */
+struct SoulTrimArea {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Chunk x of the centre.
+     */
+    int32_t x;
+    /**
+     * Chunk z of the centre.
+     */
+    int32_t z;
+    /**
+     * Chebyshev radius in chunks, 0 to 64.
+     */
+    int32_t radius;
+    /**
+     * One of `trim_keep`: why they stay.
+     */
+    uint32_t keep;
+};
+
+/**
+ * What `Trim::remove` did.
+ */
+struct SoulTrimRemoved {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Chunks removed (each is in the undo store).
+     */
+    uint64_t removed;
+    /**
+     * Bytes the record files shrank by.
+     */
+    uint64_t freed;
+    /**
+     * Non-zero when the world's owner is gone (the server stops, the world unloaded):
+     * nothing was removed; the chunks it wrote into the undo store stay in the world as
+     * well.
+     */
+    SoulBool gone;
+};
+
+/**
+ * What `Trim::restore` did.
+ */
+struct SoulTrimRestored {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Chunks put back.
+     */
+    uint64_t restored;
+    /**
+     * Chunks left as they are: generated again meanwhile, loaded or with players near.
+     */
+    uint64_t present;
+    /**
+     * Non-zero when the undo file is damaged and was skipped.
+     */
+    SoulBool damaged;
+    /**
+     * Non-zero when the world's owner is gone: nothing was put back.
+     */
+    SoulBool gone;
+};
+
+/**
+ * A trim in the undo store of a world (`Trim::runs`).
+ */
+struct SoulTrimRun {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * When it was made, in seconds since 1970.
+     */
+    uint64_t created;
+    /**
+     * Bytes of its undo store.
+     */
+    uint64_t bytes;
+};
+
+/**
  * The plugin's folder, the other plugins and services.
  */
 /* Tier: core. */
 #define SOUL_LIFECYCLE_NAME "soulshale.lifecycle"
 #define SOUL_LIFECYCLE_MAJOR 1
-#define SOUL_LIFECYCLE_MINOR 0
+#define SOUL_LIFECYCLE_MINOR 1
 struct SoulLifecycle {
     uint32_t size;
     uint16_t major;
@@ -10831,6 +11042,12 @@ struct SoulLifecycle {
      * The newest table offered under a name; `status::NOT_FOUND` when nobody offers it.
      */
     SoulStatus (*find_service)(SoulPluginId plugin, SoulStr name, SoulServiceInfo *out);
+    /**
+     * Since 1.1. Holds an empty server awake (`performance.sleep`) while `awake` is true:
+     * for work of a plugin that a sleep would interrupt (a running job), also of a plugin
+     * that is otherwise `sleep-safe`. A disabled plugin holds nothing.
+     */
+    SoulStatus (*keep_awake)(SoulPluginId plugin, SoulBool awake);
 };
 
 /**
@@ -10981,7 +11198,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 32
+#define SOUL_EVENTS_MINOR 33
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -11025,6 +11242,16 @@ struct SoulEvents {
      */
     /* Tier: extension. */
     SoulStatus (*take_stages)(SoulPluginId plugin, SoulContext *ctx, SoulBool *out);
+    /**
+     * Since 1.33. Fires a voice chat event (`kind` one of `event::VOICE_CONNECTED`,
+     * `event::VOICE_DISCONNECTED` and `event::VOICE_SPEAK`, `VoiceEvent`) for
+     * `player` to the handlers of every plugin, on the calling thread and on no owner:
+     * the voice chat plugin tells the others about its players. Writes whether a handler
+     * cancelled it (only `VOICE_SPEAK` may be). Costs one mask check while no plugin
+     * listens. `crate::status::INVALID_ARGUMENT` for another kind.
+     */
+    /* Tier: extension. */
+    SoulStatus (*fire_voice)(SoulPluginId plugin, uint32_t kind, SoulUuid player, SoulBool whispering, SoulBool *out);
 };
 
 /**
@@ -11134,7 +11361,7 @@ struct SoulCommands {
 /* Tier: core. */
 #define SOUL_PLAYERS_NAME "soulshale.players"
 #define SOUL_PLAYERS_MAJOR 1
-#define SOUL_PLAYERS_MINOR 16
+#define SOUL_PLAYERS_MINOR 17
 struct SoulPlayers {
     uint32_t size;
     uint16_t major;
@@ -11436,6 +11663,18 @@ struct SoulPlayers {
      * `status::INVALID` for another length.
      */
     SoulStatus (*delete_chat)(SoulPluginId plugin, SoulUuid player, SoulBytes signature);
+    /**
+     * Since 1.17. Sends the open menu, including the carried stack, again.
+     */
+    SoulStatus (*resend_inventory)(SoulContext *ctx, SoulUuid player);
+    /**
+     * Since 1.17. Requests a dead player's respawn through the normal client request path.
+     */
+    SoulStatus (*request_respawn)(SoulContext *ctx, SoulUuid player);
+    /**
+     * Since 1.17. Entity the player spectates, `NOT_FOUND` for the player's own view.
+     */
+    SoulStatus (*spectator_target)(SoulContext *ctx, SoulUuid player, SoulUuid *out);
 };
 
 /**
@@ -12072,7 +12311,7 @@ struct SoulAi {
 /* Tier: core. */
 #define SOUL_WORLDS_NAME "soulshale.worlds"
 #define SOUL_WORLDS_MAJOR 1
-#define SOUL_WORLDS_MINOR 17
+#define SOUL_WORLDS_MINOR 18
 struct SoulWorlds {
     uint32_t size;
     uint16_t major;
@@ -12317,7 +12556,9 @@ struct SoulWorlds {
     SoulStatus (*plugin_data)(SoulContext *ctx, SoulWorldHandle world, uint32_t scope, int32_t x, int32_t z, const SoulByteSink *out);
     /**
      * Since 1.8. Replaces that plugin data (an empty compound removes it); saved with the
-     * world or the chunk.
+     * world or the chunk. A chunk's also inside the in-tick events whose world lends its
+     * level (block change and fluid flow events included, see the crate docs); the
+     * world's there answers `status::WRONG_OWNER`.
      */
     SoulStatus (*set_plugin_data)(SoulContext *ctx, SoulWorldHandle world, uint32_t scope, int32_t x, int32_t z, SoulBytes nbt);
     /**
@@ -12366,6 +12607,13 @@ struct SoulWorlds {
      * them.
      */
     SoulStatus (*play_sound)(SoulPluginId plugin, SoulWorldHandle world, const SoulSoundSpec *sound, const SoulBroadcast *to);
+    /**
+     * Since 1.18. Plans a seeded feature on a generator's 3 by 3 chunk area, without
+     * touching the live world. `min` is the lowest block corner. `states` contains the
+     * numeric block states in generator order (X fastest, then Z, then Y). Returns
+     * each position once with its final state, or no blocks if placement failed.
+     */
+    SoulStatus (*plan_feature)(SoulPluginId plugin, const SoulFeatureSpec *spec, SoulBlockPos min, SoulItems_u32 states, const SoulListSink_FeatureBlock *out);
 };
 
 /**
@@ -13057,7 +13305,7 @@ struct SoulInventories {
 /* Tier: common. */
 #define SOUL_RECIPES_NAME "soulshale.recipes"
 #define SOUL_RECIPES_MAJOR 1
-#define SOUL_RECIPES_MINOR 3
+#define SOUL_RECIPES_MINOR 4
 struct SoulRecipes {
     uint32_t size;
     uint16_t major;
@@ -13313,7 +13561,7 @@ struct SoulNetwork {
 /* Tier: common. */
 #define SOUL_SLOTS_NAME "soulshale.slots"
 #define SOUL_SLOTS_MAJOR 1
-#define SOUL_SLOTS_MINOR 2
+#define SOUL_SLOTS_MINOR 3
 struct SoulSlots {
     uint32_t size;
     uint16_t major;
@@ -13838,6 +14086,124 @@ struct SoulStructures {
      * with `forget_flag::DELETE` also deletes its file in `generated/`.
      */
     SoulStatus (*forget)(SoulPluginId plugin, SoulStr key, uint32_t flags);
+};
+
+/**
+ * The world storage of trims: region index, chunk records with their inhabited time,
+ * removal by the world's owner after the undo store has the chunks, the undo store, and
+ * the backup before a first trim.
+ *
+ * Every function is `[global]` and may block for a long time (it reads and writes files
+ * and waits for the world's owner): call it from a thread of the plugin's own, never from
+ * a callback. The undo stores are `trim/` in the server folder, one folder per trim with
+ * the plugin's `run.json` (written through `Trim::run_write`) and the records the
+ * server wrote. Worlds whose chunks a plugin generator makes are refused with
+ * `status::UNSUPPORTED`.
+ */
+/* Tier: extension. */
+#define SOUL_TRIM_NAME "soulshale.trim"
+#define SOUL_TRIM_MAJOR 1
+#define SOUL_TRIM_MINOR 0
+struct SoulTrim {
+    uint32_t size;
+    uint16_t major;
+    uint16_t minor;
+    /**
+     * Facts about a world for a trim.
+     */
+    SoulStatus (*world)(SoulPluginId plugin, SoulWorldHandle world, SoulTrimWorld *out);
+    /**
+     * The id of the plugin generator that makes the world's chunks; empty for the
+     * server's own generation.
+     */
+    SoulStatus (*generator)(SoulPluginId plugin, SoulWorldHandle world, SoulStrBuf *out);
+    /**
+     * The world's dimension key, e.g. `minecraft:overworld` (it names the world's undo
+     * stores).
+     */
+    SoulStatus (*dimension)(SoulPluginId plugin, SoulWorldHandle world, SoulStrBuf *out);
+    /**
+     * The regions of the world with a file in `folder` (`trim_folder`), sorted.
+     */
+    SoulStatus (*regions)(SoulPluginId plugin, SoulWorldHandle world, uint32_t folder, const SoulListSink_TrimRegion *out);
+    /**
+     * Every stored chunk of a region with what the rules say about it: chunks players
+     * spent more than `max_inhabited_ticks` near, and chunks with block entities or
+     * entities of players, unknown or unreadable data are kept. Changes nothing.
+     */
+    SoulStatus (*scan_region)(SoulPluginId plugin, SoulWorldHandle world, int32_t x, int32_t z, int64_t max_inhabited_ticks, const SoulListSink_TrimChunk *out);
+    /**
+     * The chunks that stay around places of players and the spawn: the last positions,
+     * respawn points and death locations of the player files (`protect_radius`), the world
+     * spawn (`spawn_radius`; in the End 0 0) and the players in the world now (the view
+     * distance and two chunks).
+     */
+    SoulStatus (*places)(SoulPluginId plugin, SoulWorldHandle world, int32_t protect_radius, int32_t spawn_radius, const SoulListSink_TrimArea *out);
+    /**
+     * The chunks that stay around the lit portals and lodestones of a POI region
+     * (`protect_radius`), and POI chunks that cannot be read (radius 0).
+     */
+    SoulStatus (*poi_places)(SoulPluginId plugin, SoulWorldHandle world, int32_t x, int32_t z, int32_t protect_radius, const SoulListSink_TrimArea *out);
+    /**
+     * Makes a new trim in the world's undo store and writes its id.
+     */
+    SoulStatus (*run_create)(SoulPluginId plugin, SoulWorldHandle world, SoulStrBuf *out);
+    /**
+     * The ids of the trims in the world's undo store, oldest first, one per line (an id
+     * sorts by its start).
+     */
+    SoulStatus (*runs)(SoulPluginId plugin, SoulWorldHandle world, SoulStrBuf *out);
+    /**
+     * When trim `run` was made and the size of its undo store.
+     */
+    SoulStatus (*run_info)(SoulPluginId plugin, SoulWorldHandle world, SoulStr run, SoulTrimRun *out);
+    /**
+     * A trim's `run.json` (UTF-8 JSON); `status::NOT_FOUND` for an unknown trim.
+     */
+    SoulStatus (*run_read)(SoulPluginId plugin, SoulWorldHandle world, SoulStr run, const SoulByteSink *out);
+    /**
+     * Replaces a trim's `run.json` atomically with a JSON object (at most 64 MiB); the
+     * server keeps its own keys in it (`format`). `status::INVALID_ARGUMENT` for anything
+     * but a JSON object.
+     */
+    SoulStatus (*run_write)(SoulPluginId plugin, SoulWorldHandle world, SoulStr run, SoulBytes json);
+    /**
+     * Deletes a trim's undo store: its chunks can no longer be put back.
+     */
+    SoulStatus (*run_remove)(SoulPluginId plugin, SoulWorldHandle world, SoulStr run);
+    /**
+     * Removes `chunks` (all of one region, each packed as Vanilla's `ChunkPos.toLong`: x in
+     * the low 32 bits, z in the high ones) of the world into trim `run`: reads their
+     * records again and keeps every chunk whose fingerprint differs from its entry in
+     * `stamps` (the same length; `TrimChunk::stamp` of the scan) or that the rules keep
+     * now (`max_inhabited_ticks`), writes the others into the undo store and syncs it, then,
+     * on the world's owner, deletes those that are not loaded, have no player within the
+     * view distance and two chunks and that nobody wrote since they were read; then it
+     * compacts the region's files. `status::INVALID_ARGUMENT` for chunks of more than one
+     * region, more than 1024 chunks or `stamps` of another length.
+     */
+    SoulStatus (*remove)(SoulPluginId plugin, SoulWorldHandle world, SoulStr run, SoulItems_i64 chunks, SoulItems_u64 stamps, int64_t max_inhabited_ticks, SoulTrimRemoved *out);
+    /**
+     * The number of undo files of trim `run` (one per region it removed chunks of).
+     */
+    SoulStatus (*undo_files)(SoulPluginId plugin, SoulWorldHandle world, SoulStr run, uint32_t *out);
+    /**
+     * Puts back the chunks of undo file `index` of trim `run` where the world holds none
+     * now, on the world's owner, where they are not loaded and have no player near.
+     * `status::ERROR` when the world's format changed since the trim.
+     */
+    SoulStatus (*restore)(SoulPluginId plugin, SoulWorldHandle world, SoulStr run, uint32_t index, SoulTrimRestored *out);
+    /**
+     * Makes a named backup (`label`: `a-z`, `0-9`, `-`, at most 32 bytes) and returns once
+     * it is written; when a backup runs already, waits for that one instead.
+     * `status::UNSUPPORTED` when backups are not set up (`backup.interval`),
+     * `status::ERROR` when it failed or a plugin cancelled it.
+     */
+    SoulStatus (*backup)(SoulPluginId plugin, SoulStr label);
+    /**
+     * Whether the last ticks used most of their time: a trim waits then.
+     */
+    SoulStatus (*busy)(SoulPluginId plugin, SoulBool *out);
 };
 
 /**
@@ -15723,6 +16089,7 @@ struct SoulStructures {
 #define SOUL_RECIPE_TYPE_STONECUTTING 8u
 #define SOUL_RECIPE_TYPE_SMITHING_TRANSFORM 9u
 #define SOUL_RECIPE_TYPE_SMITHING_TRIM 10u
+#define SOUL_RECIPE_TYPE_BREWING 11u
 
 /**
  * Recipe book categories, as the recipe files name them.
@@ -16017,6 +16384,31 @@ struct SoulStructures {
  * Special palette indices (`PlaceSpec::palette`).
  */
 #define SOUL_PALETTE_RANDOM -1
+
+/**
+ * Why a chunk stays (`TrimChunk::keep`, `TrimArea::keep`).
+ */
+#define SOUL_TRIM_KEEP_NONE 0u
+#define SOUL_TRIM_KEEP_INHABITED 1u
+#define SOUL_TRIM_KEEP_BLOCK_ENTITY 2u
+#define SOUL_TRIM_KEEP_ENTITY 3u
+#define SOUL_TRIM_KEEP_PROTECTED 4u
+#define SOUL_TRIM_KEEP_SPAWN 5u
+#define SOUL_TRIM_KEEP_PLAYER 6u
+#define SOUL_TRIM_KEEP_UNKNOWN_DATA 7u
+#define SOUL_TRIM_KEEP_UNREADABLE 8u
+
+/**
+ * The record folders of a dimension (`Trim::regions`).
+ */
+#define SOUL_TRIM_FOLDER_REGION 0u
+#define SOUL_TRIM_FOLDER_POI 1u
+
+/**
+ * World formats (`TrimWorld::format`).
+ */
+#define SOUL_TRIM_FORMAT_ANVIL 0u
+#define SOUL_TRIM_FORMAT_SOULSHALE 1u
 
 #ifdef __cplusplus
 }

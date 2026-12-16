@@ -4,6 +4,8 @@ package org.openbukkit;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
+import io.papermc.paper.datacomponent.DataComponentType;
+import io.papermc.paper.datacomponent.DataComponentTypes;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +24,86 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     /** CraftBukkit's type ({@code CraftPersistentDataContainer}): plugins built against it link to that descriptor. */
     @Override
     public org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer getPersistentDataContainer() {
-        return VEntityData.of(this);
+        var state = VWorldGaps.Unspawned.state(this);
+        return state == null ? VEntityData.of(this) : state.data;
+    }
+
+    @Override
+    public <T> T getDataOrDefault(DataComponentType.Valued<? extends T> type, T fallback) {
+        T value = getData(type);
+        return value == null ? fallback : value;
+    }
+
+    @Override
+    public boolean hasData(DataComponentType type) {
+        return type instanceof DataComponentType.Valued<?> valued && getData(valued) != null;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T> T getData(DataComponentType.Valued<T> type) {
+        if (type == DataComponentTypes.CUSTOM_NAME) return (T) customName();
+        if (type == DataComponentTypes.WOLF_VARIANT && this instanceof org.bukkit.entity.Wolf e)
+            return (T) e.getVariant();
+        if (type == DataComponentTypes.CHICKEN_VARIANT && this instanceof org.bukkit.entity.Chicken e)
+            return (T) e.getVariant();
+        if (type == DataComponentTypes.COW_VARIANT && this instanceof org.bukkit.entity.Cow e)
+            return (T) e.getVariant();
+        if (type == DataComponentTypes.PIG_VARIANT && this instanceof org.bukkit.entity.Pig e)
+            return (T) e.getVariant();
+        if (type == DataComponentTypes.FROG_VARIANT && this instanceof org.bukkit.entity.Frog e)
+            return (T) e.getVariant();
+        if (type == DataComponentTypes.AXOLOTL_VARIANT && this instanceof org.bukkit.entity.Axolotl e)
+            return (T) e.getVariant();
+        if (type == DataComponentTypes.PARROT_VARIANT && this instanceof org.bukkit.entity.Parrot e)
+            return (T) e.getVariant();
+        if (type == DataComponentTypes.ZOMBIE_NAUTILUS_VARIANT && this instanceof org.bukkit.entity.ZombieNautilus e)
+            return (T) e.getVariant();
+        if (type == DataComponentTypes.MOOSHROOM_VARIANT && this instanceof org.bukkit.entity.MushroomCow e)
+            return (T) e.getVariant();
+        if (type == DataComponentTypes.SALMON_SIZE && this instanceof org.bukkit.entity.Salmon e)
+            return (T) e.getVariant();
+        if (type == DataComponentTypes.HORSE_VARIANT && this instanceof org.bukkit.entity.Horse e)
+            return (T) e.getColor();
+        if (type == DataComponentTypes.LLAMA_VARIANT && this instanceof org.bukkit.entity.Llama e)
+            return (T) e.getColor();
+        if (type == DataComponentTypes.PAINTING_VARIANT && this instanceof org.bukkit.entity.Painting e)
+            return (T) e.getArt();
+        if (type == DataComponentTypes.RABBIT_VARIANT && this instanceof org.bukkit.entity.Rabbit e)
+            return (T) e.getRabbitType();
+        if (type == DataComponentTypes.FOX_VARIANT && this instanceof org.bukkit.entity.Fox e)
+            return (T) e.getFoxType();
+        if (type == DataComponentTypes.VILLAGER_VARIANT && this instanceof org.bukkit.entity.Villager e)
+            return (T) e.getVillagerType();
+        if (type == DataComponentTypes.VILLAGER_VARIANT && this instanceof org.bukkit.entity.ZombieVillager e)
+            return (T) e.getVillagerType();
+        if (type == DataComponentTypes.CAT_VARIANT && this instanceof org.bukkit.entity.Cat e)
+            return (T) e.getCatType();
+        if (type == DataComponentTypes.SHEEP_COLOR && this instanceof org.bukkit.entity.Sheep e)
+            return (T) e.getColor();
+        if (type == DataComponentTypes.SHULKER_COLOR && this instanceof org.bukkit.entity.Shulker e)
+            return (T) e.getColor();
+        if (type == DataComponentTypes.WOLF_COLLAR && this instanceof org.bukkit.entity.Wolf e)
+            return (T) e.getCollarColor();
+        if (type == DataComponentTypes.CAT_COLLAR && this instanceof org.bukkit.entity.Cat e)
+            return (T) e.getCollarColor();
+        if (type == DataComponentTypes.TROPICAL_FISH_PATTERN && this instanceof org.bukkit.entity.TropicalFish e)
+            return (T) e.getPattern();
+        if (type == DataComponentTypes.TROPICAL_FISH_PATTERN_COLOR && this instanceof org.bukkit.entity.TropicalFish e)
+            return (T) e.getPatternColor();
+        if (type == DataComponentTypes.TROPICAL_FISH_BASE_COLOR && this instanceof org.bukkit.entity.TropicalFish e)
+            return (T) e.getBodyColor();
+        if (type == DataComponentTypes.WOLF_SOUND_VARIANT && this instanceof org.bukkit.entity.Wolf e)
+            return (T) e.getSoundVariant();
+        if (type == DataComponentTypes.CAT_SOUND_VARIANT && this instanceof org.bukkit.entity.Cat e)
+            return (T) e.getSoundVariant();
+        if (type == DataComponentTypes.CHICKEN_SOUND_VARIANT && this instanceof org.bukkit.entity.Chicken e)
+            return (T) e.getSoundVariant();
+        if (type == DataComponentTypes.COW_SOUND_VARIANT && this instanceof org.bukkit.entity.Cow e)
+            return (T) e.getSoundVariant();
+        if (type == DataComponentTypes.PIG_SOUND_VARIANT && this instanceof org.bukkit.entity.Pig e)
+            return (T) e.getSoundVariant();
+        return null;
     }
 
     // ----- What LivingEntity asks often (plain public methods, see VEntityBase)

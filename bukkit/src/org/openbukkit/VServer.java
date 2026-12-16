@@ -506,7 +506,7 @@ public abstract class VServer extends VServerWorlds {
         return new io.papermc.paper.configuration.ServerConfiguration() {
             @Override
             public boolean isProxyOnlineMode() {
-                return false;
+                return getOnlineMode();
             }
 
             @Override
@@ -1370,6 +1370,11 @@ public abstract class VServer extends VServerWorlds {
     }
 
     private final Spigot spigot = new Spigot() {
+        @Override
+        public void restart() {
+            VServer.this.restart();
+        }
+
         private org.bukkit.configuration.file.YamlConfiguration load(String file) {
             return ConfigFiles.load(new File(file));
         }

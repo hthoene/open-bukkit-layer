@@ -8,28 +8,48 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
 
 /**
- * {@link org.bukkit.Server#getPotionBrewer}: the effects of potion types. The server brews only
- * Vanilla's mixes; plugin mixes are not there yet.
+ * Potion effects and the custom brewing recipes registered through this brewer.
  */
 final class VPotionBrewer implements org.bukkit.potion.PotionBrewer {
     static final VPotionBrewer INSTANCE = new VPotionBrewer();
 
     private VPotionBrewer() {}
 
-    @Override
-    public void addPotionMix(io.papermc.paper.potion.PotionMix mix) {
-        throw new UnsupportedOperationException("Open Bukkit Layer: PotionBrewer.addPotionMix is not implemented yet");
+    private final java.util.Set<org.bukkit.NamespacedKey> mixes = new java.util.HashSet<>();
+
+    record Mix(io.papermc.paper.potion.PotionMix mix) implements org.bukkit.inventory.Recipe, org.bukkit.Keyed {
+        @Override
+        public org.bukkit.NamespacedKey getKey() {
+            return mix.getKey();
+        }
+
+        @Override
+        public org.bukkit.inventory.ItemStack getResult() {
+            return mix.getResult();
+        }
     }
 
     @Override
-    public void removePotionMix(org.bukkit.NamespacedKey key) {
-        throw new UnsupportedOperationException(
-                "Open Bukkit Layer: PotionBrewer.removePotionMix is not implemented yet");
+    public synchronized void addPotionMix(io.papermc.paper.potion.PotionMix mix) {
+        if (org.openbukkit.abi.SoulRecipes.hostMinor() < 4) {
+            throw new UnsupportedOperationException("Potion mixes require recipes 1.4");
+        }
+        if (!VRecipes.add(new Mix(mix))) throw new IllegalArgumentException("Duplicate recipe " + mix.getKey());
+        mixes.add(mix.getKey());
     }
 
-    /** No plugin mixes are ever added, so Vanilla's are all there is. */
     @Override
-    public void resetPotionMixes() {}
+    public synchronized void removePotionMix(org.bukkit.NamespacedKey key) {
+        if (mixes.contains(key)) {
+            VRecipes.remove(key);
+            mixes.remove(key);
+        }
+    }
+
+    @Override
+    public synchronized void resetPotionMixes() {
+        for (var key : List.copyOf(mixes)) removePotionMix(key);
+    }
 
     @Override
     public PotionEffect createEffect(PotionEffectType type, int duration, int amplifier) {

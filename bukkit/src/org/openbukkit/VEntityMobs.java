@@ -1053,6 +1053,16 @@ final class VEntityMobs {
 
     public interface KSheep extends Sheep {
         @Override
+        default DyeColor getColor() {
+            return dye(nbt(this).get("Color"), DyeColor.WHITE);
+        }
+
+        @Override
+        default void setColor(DyeColor color) {
+            merge(this, "Color", (byte) VEntityKinds.notNull(color, "Color").ordinal());
+        }
+
+        @Override
         default boolean isSheared() {
             return bool(this, "Sheared");
         }

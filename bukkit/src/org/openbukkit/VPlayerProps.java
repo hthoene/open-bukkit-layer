@@ -471,11 +471,6 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     }
 
     @Override
-    public void updateInventory() {
-        // The server keeps the client's inventory in sync after every change a plugin makes.
-    }
-
-    @Override
     public String getScoreboardEntryName() {
         return name;
     }

@@ -34,12 +34,12 @@ while (($# > 0)); do
     shift
 done
 OUT="$BUILD/plugin-index"
-rm -rf "$OUT" "$BUILD/internals/report.md"
+rm -rf "$OUT" "$BUILD/internals/report.md" "$BUILD/internals/api-"*.tsv
 mkdir -p "$OUT" "$STATE"
 
 python3 scripts/internals_scan.py --cache "$CACHE" --out "$OUT" --pin "$TOP"
 scripts/internals-scan.sh || true
-if [[ ! -s "$BUILD/internals/report.md" ]]; then
+if [[ ! -s "$BUILD/internals/report.md" || ! -s "$BUILD/internals/api-calls.tsv" ]]; then
     echo "the internals scan did not finish" >&2
     exit 1
 fi
@@ -64,6 +64,8 @@ cp "$STATE/lock.json" "$OUT/previous-lock.json"
 cp scripts/internals-plugins.lock.json "$STATE/lock.json"
 cp "$BUILD/internals/refs.txt" "$STATE/refs.txt"
 cp "$BUILD/internals/report.md" "$STATE/report.md"
+cp "$BUILD/internals/api-gaps.tsv" "$STATE/api-gaps.tsv"
+cp "$BUILD/internals/api-calls.tsv" "$BUILD/internals/api-gaps.tsv" "$OUT/"
 if ! python3 scripts/internals_scan.py --cache "$CACHE" --out "$OUT" --clean --max-mb "$MAX_MB"; then
     printf 'error\tplugin-index:cache-cap\tPlugin index: the plugin cache is over its cap of %s MiB\tSee the log of the weekly run; raise --max-mb or delete %s/manual.\n' \
         "$MAX_MB" "${SOULSHALE_PLUGIN_CACHE:-$HOME/.cache/soulshale/plugins}" >>"$OUT/signals.tsv"

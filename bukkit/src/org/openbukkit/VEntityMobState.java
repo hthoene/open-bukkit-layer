@@ -953,6 +953,40 @@ final class VEntityMobState {
         default Entity getEntity() {
             return (Entity) this;
         }
+
+        @Override
+        default org.bukkit.loot.LootTable getLootTable() {
+            return VTrialBlocks.lootTable(VEntityKinds.nbt(getEntity()).get("LootTable"));
+        }
+
+        @Override
+        default void setLootTable(org.bukkit.loot.LootTable table) {
+            VEntityKinds.merge(
+                    getEntity(),
+                    "LootTable",
+                    table == null ? (byte) 0 : table.getKey().toString());
+        }
+
+        @Override
+        default void setLootTable(org.bukkit.loot.LootTable table, long seed) {
+            VEntityKinds.merge(
+                    getEntity(),
+                    java.util.Map.of(
+                            "LootTable",
+                            table == null ? (byte) 0 : table.getKey().toString(),
+                            "LootTableSeed",
+                            seed));
+        }
+
+        @Override
+        default long getSeed() {
+            return VEntityKinds.longOf(getEntity(), "LootTableSeed", 0);
+        }
+
+        @Override
+        default void setSeed(long seed) {
+            VEntityKinds.merge(getEntity(), "LootTableSeed", seed);
+        }
     }
 
     /** The name the command block of the minecart runs its command as ({@code CustomName}, as Vanilla saves it). */

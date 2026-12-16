@@ -72,6 +72,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         final boolean repeating;
         long nativeId;
         volatile boolean cancelled;
+        volatile boolean running;
 
         Task(Plugin plugin, Runnable body, boolean sync, boolean repeating) {
             this.id = IDS.incrementAndGet();
@@ -190,6 +191,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         Native.epoch++;
         long start = System.nanoTime();
         try {
+            task.running = true;
             task.body.run();
         } catch (Throwable t) {
             RepeatedErrors.log(
@@ -198,6 +200,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                             + " threw",
                     t);
         } finally {
+            task.running = false;
             long took = (System.nanoTime() - start) / 1_000_000;
             // The server names only the layer: which plugin's task it was. The layer's own tasks
             // (commands, conversations, chunk callbacks) run what Paper runs inline, unannounced.
@@ -279,8 +282,10 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                     Worker worker = new Worker(task.id, task.plugin, Thread.currentThread());
                     WORKERS.add(worker);
                     try {
+                        task.running = true;
                         body.run();
                     } finally {
+                        task.running = false;
                         WORKERS.remove(worker);
                     }
                     if (period > 0) {
@@ -420,7 +425,8 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
 
     @Override
     public boolean isCurrentlyRunning(int id) {
-        return false;
+        Task task = TASKS.get(id);
+        return task != null && task.running;
     }
 
     // ----- Consumer forms, futures and executors

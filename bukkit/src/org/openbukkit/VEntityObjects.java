@@ -82,6 +82,11 @@ final class VEntityObjects {
         VEntityKinds.register(Minecart.class, VEntityMinecarts.KMinecart.class);
         VEntityKinds.register(CommandMinecart.class, VEntityMinecarts.KCommandMinecart.class);
         VEntityKinds.register(PoweredMinecart.class, VEntityMinecarts.KPoweredMinecart.class);
+        VEntityKinds.register(
+                org.bukkit.entity.minecart.StorageMinecart.class, VEntityMinecarts.KStorageMinecart.class);
+        VEntityKinds.register(org.bukkit.entity.ChestBoat.class, VEntityMinecarts.KChestBoat.class);
+        VEntityKinds.register(
+                org.bukkit.entity.minecart.SpawnerMinecart.class, VEntityMinecarts.KSpawnerMinecart.class);
         VEntityKinds.register(HopperMinecart.class, VEntityMinecarts.KHopperMinecart.class);
         VEntityKinds.register(ExplosiveMinecart.class, VEntityMinecarts.KExplosiveMinecart.class);
         VEntityKinds.register(Painting.class, KPainting.class);

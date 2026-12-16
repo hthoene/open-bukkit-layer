@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import java.lang.foreign.MemorySegment;
@@ -8,6 +9,8 @@ import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -17,16 +20,19 @@ import org.bukkit.block.Biome;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.generator.LimitedRegion;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.jvm.Native;
 
 /**
  * The {@link LimitedRegion} a {@code BlockPopulator} gets: the server's arrays of the 3×3 chunks
  * around the populated one after the features step (blocks {@code ((y - minY) * 48 + z) * 48 + x},
  * biome cells {@code ((qy * 12) + qz) * 12 + qx}, from the area's lowest corner), no copy; the
- * server keeps what changed. Coordinates are world coordinates. Entities and block entities are
- * not part of the area: there are none, and spawning or placing them is not supported.
+ * server keeps what changed. Coordinates are world coordinates. Spawns stay detached
+ * until all populators have edited them and the generator takes their final data.
  */
 public abstract class VLimitedRegion implements LimitedRegion {
     private static final MethodHandle NEW = Impl.constructor(
@@ -173,6 +179,27 @@ public abstract class VLimitedRegion implements LimitedRegion {
     }
 
     @Override
+    public boolean hasCollisionsIn(org.bukkit.util.BoundingBox box) {
+        int x0 = Math.max(originX(), org.bukkit.util.NumberConversions.floor(box.getMinX()) - 1);
+        int y0 = Math.max(minY, org.bukkit.util.NumberConversions.floor(box.getMinY()) - 1);
+        int z0 = Math.max(originZ(), org.bukkit.util.NumberConversions.floor(box.getMinZ()) - 1);
+        int x1 = Math.min(originX() + W, org.bukkit.util.NumberConversions.ceil(box.getMaxX()) + 1);
+        int y1 = Math.min(minY + height, org.bukkit.util.NumberConversions.ceil(box.getMaxY()) + 1);
+        int z1 = Math.min(originZ() + W, org.bukkit.util.NumberConversions.ceil(box.getMaxZ()) + 1);
+        for (int y = y0; y < y1; y++) {
+            for (int z = z0; z < z1; z++) {
+                for (int x = x0; x < x1; x++) {
+                    if (getType(x, y, z).isAir()) continue;
+                    if (getBlockData(x, y, z)
+                            .getCollisionShape(new Location(world, x, y, z))
+                            .overlaps(box.clone().shift(-x, -y, -z))) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    @Override
     public void setBlockData(int x, int y, int z, BlockData data) {
         set(
                 x,
@@ -186,7 +213,10 @@ public abstract class VLimitedRegion implements LimitedRegion {
     /** The block there as a state of no world (the chunk is still generating, its block entities are not made yet). */
     @Override
     public BlockState getBlockState(int x, int y, int z) {
-        int state = stateAt(x, y, z);
+        return blockState(x, y, z, stateAt(x, y, z));
+    }
+
+    private static BlockState blockState(int x, int y, int z, int state) {
         Material type = Materials.of(state);
         if (type.asBlockType() instanceof org.openbukkit.registry.VBlockType t && t.hasBlockEntity()) {
             java.util.Map<String, Object> nbt = new java.util.LinkedHashMap<>();
@@ -293,22 +323,137 @@ public abstract class VLimitedRegion implements LimitedRegion {
     }
 
     @Override
+    public boolean generateTree(Location at, java.util.Random random, org.bukkit.TreeType type) {
+        return generateTree(at, random, type, (java.util.function.Predicate<BlockState>) null);
+    }
+
+    @Override
+    @SuppressWarnings("overloads")
+    public boolean generateTree(
+            Location at, java.util.Random random, org.bukkit.TreeType type, Consumer<? super BlockState> consumer) {
+        return generateTree(at, random, type, state -> {
+            consumer.accept(state);
+            return true;
+        });
+    }
+
+    @Override
+    @SuppressWarnings("overloads")
+    public boolean generateTree(
+            Location at,
+            java.util.Random random,
+            org.bukkit.TreeType type,
+            java.util.function.Predicate<? super BlockState> predicate) {
+        if (!isInRegion(at)) throw new IllegalArgumentException("Tree outside population area");
+        var changes = Trees.plan(null, at, random, type, true, blocks, originX(), minY, originZ());
+        for (var p : changes) {
+            BlockState state = blockState(p.x(), p.y(), p.z(), p.state());
+            if (predicate == null || predicate.test(state)) setBlockState(p.x(), p.y(), p.z(), state);
+        }
+        return !changes.isEmpty();
+    }
+
+    private static final MethodHandle WRITE =
+            java.lang.foreign.Linker.nativeLinker().downcallHandle(SoulCore.BYTE_SINK_WRITE);
+    private final Map<java.util.UUID, Entity> spawned = new java.util.LinkedHashMap<>();
+
+    @Override
+    public <T extends Entity> T createEntity(Location at, Class<T> type) {
+        return type.cast(create(at, VWorld.typeOf(type)));
+    }
+
+    private Entity create(Location at, EntityType type) {
+        at.checkFinite();
+        if (type == null || !type.isSpawnable() || type == EntityType.PLAYER || !isInRegion(at)) {
+            throw new IllegalArgumentException("Cannot generate " + type + " at " + at);
+        }
+        Location here = at.clone();
+        here.setWorld(world);
+        return VWorldGaps.Unspawned.create(world instanceof VWorld w ? w : null, type, here, Map.of());
+    }
+
+    @Override
+    public <T extends Entity> T addEntity(T entity) {
+        var state = VWorldGaps.Unspawned.state(entity);
+        if (state == null
+                || state.removed
+                || !isInRegion(entity.getLocation())
+                || spawned.putIfAbsent(entity.getUniqueId(), entity) != null) {
+            throw new IllegalArgumentException("Entity already added, removed or outside region");
+        }
+        return entity;
+    }
+
+    @Override
+    public Entity spawnEntity(Location at, EntityType type, boolean randomizeData) {
+        return addEntity(create(at, type));
+    }
+
+    @Override
+    public <T extends Entity> T spawn(Location at, Class<T> type, Consumer<? super T> before, SpawnReason reason) {
+        return spawn(at, type, true, before);
+    }
+
+    @Override
+    public <T extends Entity> T spawn(Location at, Class<T> type, boolean randomizeData, Consumer<? super T> before) {
+        T entity = createEntity(at, type);
+        if (before != null) before.accept(entity);
+        var state = VWorldGaps.Unspawned.state(entity);
+        if (state != null && state.removed) return entity;
+        return addEntity(entity);
+    }
+
+    void finish(MemorySegment sink) {
+        if (spawned.isEmpty()) return;
+        if (sink.address() == 0) {
+            throw new UnsupportedOperationException("Generating entities requires slots 1.3");
+        }
+        MemorySegment rec = sink.reinterpret(SoulCore.ByteSink.SIZE);
+        MemorySegment write = rec.get(ADDRESS, SoulCore.ByteSink.write);
+        MemorySegment state = rec.get(ADDRESS, SoulCore.ByteSink.state);
+        for (Entity entity : spawned.values()) {
+            Map<String, Object> nbt = VWorldGaps.Unspawned.release(entity);
+            if (nbt == null) continue;
+            nbt.put("id", entity.getType().getKey().toString());
+            nbt.put("UUID", VEntityKinds.uuidNbt(entity.getUniqueId()));
+            MemorySegment bytes = Native.scratch().str(Snbt.write(nbt));
+            try {
+                WRITE.invokeExact(write, state, bytes);
+            } catch (Throwable t) {
+                throw Native.rethrow(t);
+            }
+        }
+        spawned.clear();
+    }
+
+    @Override
     public List<Entity> getEntities() {
-        return new ArrayList<>();
+        List<Entity> result = new ArrayList<>();
+        for (Entity entity : spawned.values()) {
+            var state = VWorldGaps.Unspawned.state(entity);
+            if (state != null && !state.removed) result.add(entity);
+        }
+        return result;
     }
 
     @Override
     public List<LivingEntity> getLivingEntities() {
-        return new ArrayList<>();
+        return new ArrayList<>(getEntitiesByClass(LivingEntity.class));
     }
 
     @Override
     public <T extends Entity> Collection<T> getEntitiesByClass(Class<T> type) {
-        return new ArrayList<>();
+        List<T> result = new ArrayList<>();
+        for (Entity entity : getEntities()) {
+            if (type.isInstance(entity)) result.add(type.cast(entity));
+        }
+        return result;
     }
 
     @Override
     public Collection<Entity> getEntitiesByClasses(Class<?>... types) {
-        return new ArrayList<>();
+        List<Entity> result = getEntities();
+        result.removeIf(e -> java.util.Arrays.stream(types).noneMatch(t -> t.isInstance(e)));
+        return result;
     }
 }

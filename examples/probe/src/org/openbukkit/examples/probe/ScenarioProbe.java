@@ -102,7 +102,7 @@ final class ScenarioProbe implements CommandExecutor {
             case "break_stats_result" -> StatisticProbe.result(Bukkit.getPlayerExact(a[0]));
             case "async_stat" -> asyncStatistic(a[0]);
             case "async_stat_result" -> ASYNC_STATISTICS.get(a[0]);
-            case "exact" -> exactRecipe(a[0]);
+            case "exact" -> exactRecipe(a);
             case "perm" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 yield p == null ? null : p.hasPermission(a[1]);
@@ -313,9 +313,21 @@ final class ScenarioProbe implements CommandExecutor {
      * the recipe a crafting grid finds for that stack (also as a stack of 5), for a plain diamond
      * and for a diamond of another name, and what crafting the gem gives.
      */
-    private static Object exactRecipe(String mode) {
+    private static Object exactRecipe(String[] args) {
         org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey("openbukkitprobe", "exact_gem");
-        if (mode.equals("add")) {
+        if (args[0].equals("book")) {
+            Player player = Bukkit.getPlayerExact(args[1]);
+            List<org.bukkit.NamespacedKey> keys = List.of(key, key);
+            return List.of(
+                    player.discoverRecipes(keys),
+                    player.hasDiscoveredRecipe(key),
+                    player.discoverRecipe(key),
+                    player.undiscoverRecipe(key),
+                    player.discoverRecipe(key),
+                    player.undiscoverRecipes(keys),
+                    player.getDiscoveredRecipes().contains(key));
+        }
+        if (args[0].equals("add")) {
             org.bukkit.inventory.ShapedRecipe r =
                     new org.bukkit.inventory.ShapedRecipe(key, new ItemStack(org.bukkit.Material.EMERALD, 3));
             r.shape("G");

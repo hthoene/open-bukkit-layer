@@ -80,7 +80,7 @@ public final class VMoreComponents {
     }
 
     /** Vanilla's name of an equipment slot. */
-    private static String slot(EquipmentSlot s) {
+    static String slot(EquipmentSlot s) {
         return switch (s) {
             case HAND -> "mainhand";
             case OFF_HAND -> "offhand";

@@ -393,6 +393,44 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
         return spec;
     }
 
+    @Override
+    public void playSound(net.kyori.adventure.sound.Sound sound) {
+        playSound(sound, this);
+    }
+
+    @Override
+    public void playSound(net.kyori.adventure.sound.Sound sound, net.kyori.adventure.sound.Sound.Emitter emitter) {
+        Location at = emitter instanceof org.bukkit.entity.Entity entity ? entity.getLocation() : getLocation();
+        playSound(sound, at.getX(), at.getY(), at.getZ());
+    }
+
+    @Override
+    public void playSound(net.kyori.adventure.sound.Sound sound, double x, double y, double z) {
+        sound(
+                sound.name().asString(),
+                sound.source().ordinal(),
+                x,
+                y,
+                z,
+                sound.volume(),
+                sound.pitch(),
+                sound.seed()
+                        .orElseGet(() ->
+                                java.util.concurrent.ThreadLocalRandom.current().nextLong()));
+    }
+
+    @Override
+    public void stopSound(net.kyori.adventure.sound.SoundStop stop) {
+        var s = Native.scratch();
+        SoulPlayers.stop_sound(
+                Native.plugin,
+                s.uuid(uuid),
+                s.str(stop.sound() == null ? "" : stop.sound().asString()),
+                stop.source() == null
+                        ? SoulPlayers.sound_source.ANY
+                        : stop.source().ordinal());
+    }
+
     static String soundKey(org.bukkit.Sound sound) {
         return sound.key().asString();
     }

@@ -30,7 +30,17 @@ final class VTileMachines {
     // ----- Spawners
 
     /** A monster spawner: what it spawns and its timing and ranges. */
-    public abstract static class VSpawner extends VTileState implements org.bukkit.block.CreatureSpawner {
+    public abstract static class VSpawner extends VTileState implements org.bukkit.block.CreatureSpawner, VSpawnerData {
+        @Override
+        public Object spawnTag(String key) {
+            return get(key);
+        }
+
+        @Override
+        public void spawnTag(String key, Object value) {
+            put(key, value);
+        }
+
         protected VSpawner(VWorld world, int x, int y, int z, int state) {
             super(world, x, y, z, state);
         }

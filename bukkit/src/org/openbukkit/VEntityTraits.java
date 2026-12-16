@@ -734,6 +734,32 @@ final class VEntityTraits {
 
     public interface KHangingFacing extends Hanging {
         @Override
+        default void setFacingDirection(BlockFace face) {
+            setFacingDirection(face, false);
+        }
+
+        @Override
+        default BlockFace getAttachedFace() {
+            if (this instanceof org.bukkit.entity.LeashHitch) return BlockFace.SELF;
+            if (this instanceof ItemFrame) {
+                return switch (VEntityKinds.integer(this, "Facing", 2)) {
+                    case 0 -> BlockFace.UP;
+                    case 1 -> BlockFace.DOWN;
+                    case 3 -> BlockFace.NORTH;
+                    case 4 -> BlockFace.EAST;
+                    case 5 -> BlockFace.WEST;
+                    default -> BlockFace.SOUTH;
+                };
+            }
+            return switch (VEntityKinds.integer(this, "facing", 0)) {
+                case 1 -> BlockFace.EAST;
+                case 2 -> BlockFace.SOUTH;
+                case 3 -> BlockFace.WEST;
+                default -> BlockFace.NORTH;
+            };
+        }
+
+        @Override
         default boolean setFacingDirection(BlockFace face, boolean force) {
             VEntityKinds.notNull(face, "Face");
             if (this instanceof org.bukkit.entity.LeashHitch) {

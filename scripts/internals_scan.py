@@ -521,6 +521,17 @@ def order_gaps(args):
     pt.log(f"{args.gaps}: {len(gaps)} lines")
 
 
+def api_gaps(report):
+    """API findings in plugin count order. Literal returns can be intentional."""
+    path = report and os.path.join(os.path.dirname(report), "api-gaps.tsv")
+    if not path or not os.path.isfile(path):
+        return {}
+    with open(path) as fh:
+        next(fh)
+        return {(status, method): int(count) for count, method, status, *_ in
+                (line.split("\t") for line in fh)}
+
+
 def summary(args):
     """What changed since the last run: plugins, versions, references and gaps."""
     old = plugin_lock.load(args.old_lock) if args.old_lock and os.path.exists(args.old_lock) else {}
@@ -533,6 +544,10 @@ def summary(args):
     old_refs, new_refs = read_refs(args.old_refs), read_refs(args.refs)
     new_ref_keys = sorted(set(new_refs) - set(old_refs), key=lambda r: -new_refs[r][0])
     old_gaps, new_gaps = read_gaps(args.old_report), read_gaps(args.report)
+    previous, current = api_gaps(args.old_report), api_gaps(args.report)
+    new_api = [f"{current[k]} {k[0]} `{k[1]}`" for k in current if k not in previous]
+    gone_api = [f"{previous[k]} {k[0]} `{k[1]}`" for k in previous if k not in current]
+    missing_api = any(k[0] in ("missing", "partial") and k not in previous for k in current)
     rank = ref_ranks(args.refs, args.lock)
     opened = sorted(set(new_gaps) - set(old_gaps), key=lambda r: -new_gaps[r])
     opened_top = [r for r in opened if rank.get(r, 0) <= TOP_BAND]
@@ -553,6 +568,7 @@ def summary(args):
              f"{skipped('manual')} manual, {skipped('failed')} failed.",
              f"Downloads: {progress.get('downloaded', 0)} new jars, {progress.get('cached', 0)} from the cache.",
              f"Plugins: {len(added)} new, {len(updated)} new versions, {len(dropped)} dropped.",
+             f"API calls to review: {len(current)}, {len(new_api)} new, {len(gone_api)} no longer flagged.",
              f"References: {len(new_refs)} (last run {len(old_refs)}), {len(new_ref_keys)} new.",
              f"Gaps: {len(new_gaps)} (last run {len(old_gaps)}): {len(opened)} new, {len(closed)} closed; "
              f"{len(missing)} missing and not in scripts/internals-gaps.txt.",
@@ -561,6 +577,8 @@ def summary(args):
     sections = (("New plugins", added),
                 ("New versions", [f"{k} {o[k].get('version')} -> {n[k].get('version')}" for k in updated]),
                 ("Dropped plugins", dropped),
+                ("New API findings by plugin count", new_api),
+                ("API findings no longer flagged", gone_api),
                 (f"New gaps, top {TOP_BAND}", [f"{new_gaps[r]} `{r}`" for r in opened_top]),
                 (f"New gaps, rank {TOP_BAND + 1}+", [f"{new_gaps[r]} `{r}`" for r in opened_low]),
                 ("Closed gaps", [f"{old_gaps[r]} `{r}`" for r in closed]),
@@ -575,14 +593,14 @@ def summary(args):
     with open(os.path.join(args.out, "summary.md"), "w") as fh:
         fh.write(text)
     with open(os.path.join(args.out, "signals.tsv"), "w") as fh:
-        if added or updated or dropped or new_ref_keys or opened or closed or missing:
-            digest = hashlib.sha256("\n".join(added + updated + dropped + new_ref_keys + opened + closed).encode())
+        if added or updated or dropped or new_ref_keys or opened or closed or missing or new_api or gone_api:
+            digest = hashlib.sha256("\n".join(added + updated + dropped + new_ref_keys + opened + closed + new_api + gone_api).encode())
             head = (f"{len(added)} new plugins, {len(updated)} new versions, {len(dropped)} dropped, "
                     f"{len(opened_top)} new top {TOP_BAND} gaps, {len(opened_low)} new rank {TOP_BAND + 1}+ gaps, "
-                    f"{len(closed)} closed gaps")
-            body = "\\n".join(lines[2:8] + [x for t, items in sections[:6] for x in [f"{t}: " + ", ".join(
+                    f"{len(closed)} closed gaps, {len(new_api)} new API findings")
+            body = "\\n".join(lines[2:9] + [x for t, items in sections[:8] for x in [f"{t}: " + ", ".join(
                 str(i) for i in items[:15])] if items])
-            fh.write(f"{'warn' if opened_top or missing_top else 'info'}\tplugin-index:{digest.hexdigest()[:12]}\t"
+            fh.write(f"{'warn' if opened_top or missing_top or missing_api else 'info'}\tplugin-index:{digest.hexdigest()[:12]}\t"
                      f"Plugin index: {head}\t{body}\n")
     print(text)
 

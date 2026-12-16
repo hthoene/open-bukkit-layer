@@ -64,6 +64,19 @@ final class Trees {
      * random is the world's without {@code random}, else seeded from it.
      */
     static List<Placed> place(VWorld world, Location at, java.util.Random random, TreeType type, boolean capture) {
+        return plan(world, at, random, type, capture, null, 0, 0, 0);
+    }
+
+    static List<Placed> plan(
+            VWorld world,
+            Location at,
+            java.util.Random random,
+            TreeType type,
+            boolean capture,
+            MemorySegment blocks,
+            int x,
+            int y,
+            int z) {
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SoulWorlds.FeatureSpec.SIZE);
         spec.fill((byte) 0);
@@ -80,7 +93,10 @@ final class Trees {
         spec.set(JAVA_INT, SoulWorlds.FeatureSpec.flags, flags);
         List<Placed> out = new ArrayList<>();
         int status = Native.forEach(
-                sink -> SoulWorlds.place_feature(Ctx.current(), Api.world(world.id), spec, sink),
+                sink -> blocks == null
+                        ? SoulWorlds.place_feature(Ctx.current(), Api.world(world.id), spec, sink)
+                        : SoulWorlds.plan_feature(
+                                Native.plugin, spec, s.pos(x, y, z), s.items(blocks, blocks.byteSize() / 4), sink),
                 item -> out.add(new Placed(
                         item.get(JAVA_INT, SoulWorlds.FeatureBlock.pos + SoulCore.BlockPos.x),
                         item.get(JAVA_INT, SoulWorlds.FeatureBlock.pos + SoulCore.BlockPos.y),

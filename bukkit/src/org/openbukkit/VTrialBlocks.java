@@ -463,7 +463,21 @@ final class VTrialBlocks {
      * One configuration of a trial spawner; a change makes it inline (a copy of the registry's
      * entry with the change), like Vanilla's spawner data that holds an inline configuration.
      */
-    public abstract static class VTrialConfig implements org.bukkit.spawner.TrialSpawnerConfiguration {
+    public abstract static class VTrialConfig implements org.bukkit.spawner.TrialSpawnerConfiguration, VSpawnerData {
+        @Override
+        public Object spawnTag(String tag) {
+            Object entries = config().get("spawn_potentials");
+            if (tag.equals("SpawnPotentials")) return entries;
+            var list = VTileState.list(entries);
+            return !list.isEmpty() && list.getFirst() instanceof Map<?, ?> first ? first.get("data") : null;
+        }
+
+        @Override
+        public void spawnTag(String tag, Object value) {
+            if (!tag.equals("SpawnPotentials")) throw new IllegalArgumentException(tag);
+            set("spawn_potentials", value);
+        }
+
         private static final java.lang.invoke.MethodHandle NEW =
                 Impl.constructor(VTrialConfig.class, VTrialSpawner.class, String.class);
 

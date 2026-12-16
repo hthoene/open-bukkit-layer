@@ -55,6 +55,7 @@ final class VPathfinder implements Pathfinder {
     }
 
     private UUID uuid() {
+        VEntityBase.checkLiveHandle(mob);
         return mob.getUniqueId();
     }
 
@@ -65,6 +66,7 @@ final class VPathfinder implements Pathfinder {
 
     /** The points of a path result; null when there is none. */
     private PathResult points(java.util.function.Function<MemorySegment, Integer> call, Location target) {
+        if (!Ctx.mine()) throw new IllegalStateException("Path query requires the mob's world");
         World world = mob.getWorld();
         List<Location> points = new ArrayList<>();
         int[] next = {-1};

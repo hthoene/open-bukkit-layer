@@ -218,7 +218,10 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default org.bukkit.entity.EntitySnapshot createSnapshot() {
-        if (this instanceof VEntity v && Ctx.asyncTask() && v.draft == null) return v.onOwner(this::createSnapshot);
+        if (this instanceof VEntity v
+                && Ctx.asyncTask()
+                && VEntityKinds.detached(this) == null
+                && v.removedData == null) return v.onOwner(this::createSnapshot);
         if (this instanceof VEntity v
                 && (v.removedData != null
                         || v.kept(VEntity.KEPT_CONVERTED, 0) != 0

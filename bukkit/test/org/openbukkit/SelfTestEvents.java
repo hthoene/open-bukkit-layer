@@ -840,10 +840,14 @@ final class SelfTestEvents {
                 VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ZOMBIE);
         var pathfinder = zombie.getPathfinder();
         check(
-                pathfinder.getEntity() == zombie
-                        && pathfinder.findPath(new org.bukkit.Location(world, 0, 64, 0)) == null
-                        && Layer.server.getMobGoals() == VMobGoals.INSTANCE,
-                "mob pathfinder and mob goals (off a callback: no path)");
+                pathfinder.getEntity() == zombie && Layer.server.getMobGoals() == VMobGoals.INSTANCE,
+                "mob pathfinder and mob goals");
+        try {
+            pathfinder.findPath(new org.bukkit.Location(world, 0, 64, 0));
+            throw new AssertionError("A path query for an unavailable mob must fail");
+        } catch (IllegalStateException expected) {
+            // An unavailable mob is distinct from a successful search without a path.
+        }
         var input = new VPlayerMore.Input(
                 org.openbukkit.abi.SoulPlayers.input_key.FORWARD | org.openbukkit.abi.SoulPlayers.input_key.SHIFT);
         check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");

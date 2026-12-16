@@ -280,12 +280,12 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public boolean isConnected() {
-        return isValid();
+        return !leaving && isOnline();
     }
 
     @Override
     public boolean isValid() {
-        return !leaving && isOnline();
+        return (!leaving || Events.quitting(this)) && isOnline();
     }
 
     @Override

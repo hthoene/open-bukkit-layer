@@ -28,6 +28,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerHarvestBlockEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.structure.Structure;
@@ -45,6 +46,8 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
     private final AtomicInteger tickStarts = new AtomicInteger();
     private final AtomicInteger tickEnds = new AtomicInteger();
     private final List<String> seen = new ArrayList<>();
+    private Player departing;
+    private String quitState;
 
     @Override
     public void onEnable() {
@@ -85,6 +88,15 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         }
         synchronized (seen) {
             seen.add("harvest " + e.getHarvestedBlock().getType().getKey() + " " + e.getHand() + " " + items);
+        }
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+    public void quit(PlayerQuitEvent event) {
+        Player p = event.getPlayer();
+        if (p == departing) {
+            quitState = p.getWorld().getName() + " " + p.getGameMode() + " " + p.getLevel() + " " + p.getWalkSpeed()
+                    + " " + p.getHealth() + " " + p.getFoodLevel();
         }
     }
 
@@ -252,6 +264,14 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                     player("pt00000").getInventory().setItemInMainHand(null);
                     getLogger().info("bush planted");
                 }
+                case "preparequit" -> {
+                    departing = player("pt00001");
+                    departing.setLevel(11);
+                    departing.setWalkSpeed(0.3f);
+                    departing.setFoodLevel(13);
+                    departing.setHealth(7);
+                }
+                case "quit" -> getLogger().info("quit: " + quitState + ", online after: " + departing.isOnline());
                 case "seen" -> {
                     synchronized (seen) {
                         getLogger().info("seen: " + seen);

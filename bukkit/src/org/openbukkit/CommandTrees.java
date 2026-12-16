@@ -259,7 +259,8 @@ public final class CommandTrees {
      * The suggestions of provider {@code number} for the argument text {@code remaining}, each
      * the argument's whole new text; null when the number is not a provider of this class.
      */
-    static List<String> suggest(int number, CommandSender who, String remaining, MemorySegment request) {
+    static List<String> suggest(
+            int number, CommandSender who, String remaining, MemorySegment request, org.bukkit.Location at) {
         if (!(numbered(number) instanceof Provider p)) {
             return null;
         }
@@ -290,7 +291,7 @@ public final class CommandTrees {
         int start = line.length();
         line.append(remaining);
         String full = line.toString();
-        var parse = PaperCommands.DISPATCHER.parse(full, PaperCommands.Source.of(who));
+        var parse = PaperCommands.DISPATCHER.parse(full, PaperCommands.Source.of(who, at));
         Suggestions found;
         try {
             found = PaperCommands.DISPATCHER.getCompletionSuggestions(parse).get(1, TimeUnit.SECONDS);

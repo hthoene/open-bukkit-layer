@@ -448,6 +448,7 @@ public final class SelfTest {
         SelfTest746.run((VWorld) world);
         SelfTest748.run((VWorld) world);
         SelfTest750.run();
+        SelfTest750.commandSuggestions((VWorld) world, player);
         SelfTest752.run();
         SelfTest790.run((VWorld) world);
         SelfTest824.run();

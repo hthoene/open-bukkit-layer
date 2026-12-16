@@ -326,6 +326,11 @@ public final class PaperCommands {
                     : Layer.server.getWorlds().isEmpty()
                             ? null
                             : Layer.server.getWorlds().getFirst().getSpawnLocation();
+            return of(sender, at);
+        }
+
+        static CommandSourceStack of(CommandSender sender, Location at) {
+            Entity e = sender instanceof Entity entity ? entity : null;
             if (NmsMode.running()) {
                 return NmsMode.paperSource(sender, at, e);
             }
@@ -472,6 +477,11 @@ public final class PaperCommands {
             @Override
             public List<String> tabComplete(CommandSender sender, String used, String[] args) {
                 return List.copyOf(basic.suggest(Source.of(sender), args));
+            }
+
+            @Override
+            public List<String> tabComplete(CommandSender sender, String used, String[] args, Location at) {
+                return List.copyOf(basic.suggest(Source.of(sender, at), args));
             }
 
             @Override

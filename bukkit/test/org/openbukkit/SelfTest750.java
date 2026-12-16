@@ -1,15 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import com.destroystokyo.paper.event.player.PlayerHandshakeEvent;
+import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
 import io.papermc.paper.event.player.AsyncChatCommandDecorateEvent;
+import java.lang.foreign.Arena;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Location;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.server.TabCompleteEvent;
 import org.bukkit.plugin.EventExecutor;
+import org.openbukkit.abi.SoulCommands.Sender;
+import org.openbukkit.abi.SoulCommands.SuggestRequest;
+import org.openbukkit.abi.SoulCore;
 
 /**
  * #750: Paper's {@code PlayerHandshakeEvent} of a login and {@code AsyncChatCommandDecorateEvent} of the
@@ -97,6 +113,63 @@ final class SelfTest750 {
                     "decorate: only chat commands");
         } finally {
             HandlerList.unregisterAll(listener);
+        }
+    }
+
+    /** Player suggestions must reach the completer even in a callback without world access. */
+    static void commandSuggestions(VWorld world, Player player) {
+        var worlds = Layer.server.worlds;
+        Layer.server.worlds = List.of(world);
+        var commands = Layer.server.commandMap.getKnownCommands();
+        commands.put("travel", new Command("travel") {
+            @Override
+            public boolean execute(CommandSender sender, String label, String[] args) {
+                return true;
+            }
+
+            @Override
+            public List<String> tabComplete(CommandSender sender, String label, String[] args, Location at) {
+                if (at != null) at.setYaw(0);
+                return List.of(args).equals(List.of("tp", "Al")) ? List.of(sender.getName()) : List.of();
+            }
+        });
+        var async = new AtomicReference<AsyncTabCompleteEvent>();
+        var sync = new AtomicReference<TabCompleteEvent>();
+        Listener first = listen(AsyncTabCompleteEvent.class, (l, e) -> async.set((AsyncTabCompleteEvent) e));
+        Listener second = listen(TabCompleteEvent.class, (l, e) -> sync.set((TabCompleteEvent) e));
+        try (var arena = Arena.ofConfined()) {
+            var sender = arena.allocate(Sender.LAYOUT);
+            sender.set(JAVA_INT, Sender.size, (int) Sender.SIZE);
+            sender.set(JAVA_INT, Sender.kind, org.openbukkit.abi.SoulCommands.sender.PLAYER);
+            sender.set(JAVA_DOUBLE, Sender.pos + SoulCore.Vec3.x, 3.5);
+            sender.set(JAVA_DOUBLE, Sender.pos + SoulCore.Vec3.y, 65);
+            sender.set(JAVA_DOUBLE, Sender.pos + SoulCore.Vec3.z, -4.25);
+            var req = arena.allocate(SuggestRequest.LAYOUT);
+            req.set(ADDRESS, SuggestRequest.sender, sender);
+            req.set(JAVA_INT, SuggestRequest.size, (int) SuggestRequest.SIZE);
+            req.set(JAVA_INT, SuggestRequest.has_rotation, 1);
+            req.set(JAVA_FLOAT, SuggestRequest.yaw, 90);
+            req.set(JAVA_FLOAT, SuggestRequest.pitch, -15);
+            var at = Commands.suggestionLocation(req);
+            check(
+                    Commands.complete(player, "travel tp Al", at).equals(List.of("Alex")),
+                    "player name after subcommand");
+            check(async.get().getLocation() == null, "async completion has no location");
+            check(
+                    new Location(world, 3.5, 65, -4.25, 90, -15)
+                            .equals(sync.get().getLocation()),
+                    "sync completion keeps the source location");
+            var old = Commands.suggestionLocation(req.asSlice(0, SuggestRequest.has_rotation));
+            check(
+                    old == null
+                            && Commands.complete(player, "travel tp Al", old).equals(List.of("Alex"))
+                            && sync.get().getLocation() == null,
+                    "old requests complete without a location");
+        } finally {
+            HandlerList.unregisterAll(first);
+            HandlerList.unregisterAll(second);
+            commands.remove("travel");
+            Layer.server.worlds = worlds;
         }
     }
 }

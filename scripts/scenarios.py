@@ -92,7 +92,11 @@ SCENARIOS = [
     ], "expect": {"data": [r'^\["PLUGIN/true/true/42", "PLUGIN/false/false/null"\]$']}},
     {"name": "Damage display glow", "plugins": [], "steps": [
         "probe glow damage_glow pt00000",
-    ], "expect": {"glow": [r'^\[false, true, false, true, true\]$']}},
+        "probe husk husk_damage pt00000",
+    ], "expect": {
+        "glow": [r'^\[false, true, false, true, true\]$'],
+        "husk": [r'^\[0\.94, 3\.0, -0\.06, 2\.94, 17\.06\]$'],
+    }},
     {"name": "Baseline (no plugins)", "plugins": [], "steps": [
         "a /give pt00001 diamond 5", "a /tp pt00001 6.5 200 2.5", "wait 1",
         "probe give player pt00001", "b hello from b", "chat chat",

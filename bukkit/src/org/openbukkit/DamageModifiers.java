@@ -25,8 +25,6 @@ import org.bukkit.tag.DamageTypeTags;
 final class DamageModifiers {
     private DamageModifiers() {}
 
-    private static final Function<Double, Double> SAME = d -> d;
-
     private static final Double ZERO = -0.0;
     private static final Function<Double, Double> NONE = d -> ZERO;
 
@@ -81,7 +79,8 @@ final class DamageModifiers {
             float protection,
             double absorption) {
         Map<DamageModifier, Function<Double, Double>> f = new EnumMap<>(DamageModifier.class);
-        f.put(DamageModifier.BASE, SAME);
+        // setDamage starts at the base amount and adds each function's result, including BASE.
+        f.put(DamageModifier.BASE, NONE);
         f.put(DamageModifier.HARD_HAT, helmet ? d -> -(d - (double) ((float) (double) d * 0.75f)) : NONE);
         f.put(DamageModifier.BLOCKING, NONE);
         f.put(DamageModifier.ARMOR, armor ? d -> -(d - afterArmor((float) (double) d, points, toughness)) : NONE);

@@ -26,9 +26,13 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Husk;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageModifier;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -59,6 +63,36 @@ final class ScenarioProbe implements CommandExecutor {
 
     ScenarioProbe(ProbePlugin plugin) {
         this.plugin = plugin;
+    }
+
+    private static final class HuskDamage implements Listener {
+        private final List<Double> values = new ArrayList<>();
+        private Husk husk;
+
+        List<Double> run(ProbePlugin plugin, Player player) {
+            husk = player.getWorld().spawn(player.getLocation(), Husk.class, false, null);
+            try {
+                Bukkit.getPluginManager().registerEvents(this, plugin);
+                husk.damage(1, player);
+                values.add(round(husk.getHealth()));
+                return values;
+            } finally {
+                HandlerList.unregisterAll(this);
+                husk.remove();
+            }
+        }
+
+        @EventHandler
+        @SuppressWarnings("removal")
+        public void onDamage(EntityDamageByEntityEvent event) {
+            if (event.getEntity().getUniqueId().equals(husk.getUniqueId())) {
+                values.add(round(event.getFinalDamage()));
+                event.setDamage(3);
+                values.add(event.getDamage());
+                values.add(round(event.getDamage(DamageModifier.ARMOR)));
+                values.add(round(event.getFinalDamage()));
+            }
+        }
     }
 
     private static final class DeathAttributes implements Listener {
@@ -209,6 +243,7 @@ final class ScenarioProbe implements CommandExecutor {
                 new RemovalDataProbe().run(plugin, Bukkit.getPlayerExact(a[0]).getLocation());
             case "damage_glow" ->
                 new DamageGlowProbe().run(plugin, Bukkit.getPlayerExact(a[0]).getLocation());
+            case "husk_damage" -> new HuskDamage().run(plugin, Bukkit.getPlayerExact(a[0]));
             case "vehicles_mode" -> VehicleProbe.mode(a);
             case "vehicles_seen" -> VehicleProbe.seen();
             case "vehicles_spawn" -> VehicleProbe.spawn(a);

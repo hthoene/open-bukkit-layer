@@ -47,13 +47,24 @@ final class StatisticProbe implements Listener {
                 + "/" + player.getWalkSpeed() + "/" + player.getFlySpeed() + "/" + player.isFlying()
                 + "/" + player.getViewDistance() + "/" + (respawn == null ? null : respawn.getBlockX())
                 + "/" + player.getCurrentInput().isForward());
+        recordRespawn(event, player);
+    }
+
+    private static void recordRespawn(String event, Player player) {
+        Location validated = player.getRespawnLocation();
+        actions.add(event + "/respawn="
+                + (validated == null ? null : validated.getX() + "/" + validated.getY() + "/" + validated.getZ()));
     }
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
-        if (event.getAction() == Action.LEFT_CLICK_BLOCK
-                && event.getClickedBlock() != null
-                && event.getClickedBlock().getType() == Material.COAL_ORE) {
+        if (event.getAction() != Action.LEFT_CLICK_BLOCK || event.getClickedBlock() == null) {
+            return;
+        }
+        Material block = event.getClickedBlock().getType();
+        if (block == Material.DIRT) {
+            recordRespawn("interact", event.getPlayer());
+        } else if (block == Material.COAL_ORE) {
             record("interact", event.getPlayer());
         }
     }
@@ -67,7 +78,9 @@ final class StatisticProbe implements Listener {
     public void onBreak(BlockBreakEvent event) {
         Player player = event.getPlayer();
         Material block = event.getBlock().getType();
-        if (block == Material.STONE || block == Material.COAL_ORE) {
+        if (block == Material.DIRT) {
+            recordRespawn(block.name(), player);
+        } else if (block == Material.STONE || block == Material.COAL_ORE) {
             record(block.name(), player);
             player.giveExpLevels(1);
             player.setFoodLevel(9);

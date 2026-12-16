@@ -27,16 +27,19 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Rabbit;
+import org.bukkit.entity.Snowball;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.player.PlayerHarvestBlockEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.structure.Structure;
 import org.bukkit.structure.StructureManager;
 import org.bukkit.util.BlockVector;
+import org.bukkit.util.Vector;
 
 /**
  * Server calls plugins use, step by step from the console ({@code sa <step>}): structure
@@ -69,6 +72,32 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
             spawns++;
             complete = configured(mob);
             if (spawns == 2) event.setCancelled(true);
+        }
+    }
+
+    private static boolean projectile(World world) {
+        Player shooter = player("pt00000");
+        var key = new NamespacedKey("scenario", "damage");
+        var ball = world.spawn(new Location(world, 2.5, 202, 2.5), Snowball.class, snowball -> {
+            snowball.setItem(new ItemStack(Material.ICE));
+            snowball.setShooter(shooter);
+            snowball.setGravity(false);
+            snowball.setPersistent(false);
+            snowball.getPersistentDataContainer().set(key, PersistentDataType.DOUBLE, 3.5);
+        });
+        try {
+            var velocity = new Vector(0.5, 0, 0);
+            ball.setVelocity(velocity);
+            return world.getEntity(ball.getUniqueId()) instanceof Snowball live
+                    && !live.isPersistent()
+                    && !live.hasGravity()
+                    && shooter.equals(live.getShooter())
+                    && live.getItem().getType() == Material.ICE
+                    && live.getVelocity().equals(velocity)
+                    && Double.valueOf(3.5)
+                            .equals(live.getPersistentDataContainer().get(key, PersistentDataType.DOUBLE));
+        } finally {
+            ball.remove();
         }
     }
 
@@ -217,6 +246,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         File file = new File(getDataFolder(), "house.nbt");
         try {
             switch (args[0]) {
+                case "projectile" -> getLogger().info("temporary projectile " + projectile(w));
                 case "creatures" -> getLogger().info("prepared creatures " + creatures(w));
                 case "build" -> {
                     for (int x = 0; x < 3; x++) {

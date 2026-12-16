@@ -67,9 +67,13 @@ items:
 
 SCENARIOS = [
     {"name": "Block break statistics", "plugins": [], "steps": [
-        "probe listen break_stats", "con setblock 2 200 2 coal_ore", "wait 1",
-        "b !dig 2 200 2", "wait 1", "probe counts break_stats_result pt00001",
-    ]},
+        "probe listen break_stats", "probe start break_player pt00001", "wait 1",
+        "con setblock 2 200 2 coal_ore", "wait 1", "b !dig 2 200 2", "wait 1",
+        "probe counts break_stats_result pt00001", "probe actions break_player_result pt00001",
+    ], "expect": {"actions": [
+        r"STONE/12\.0/11/13/0\.25/0\.125/true/5/4/false", "level=12", "removed=true/AIR",
+        r"interact/10\.0/12/9", r"COAL_ORE/10\.0/12/9", "level=13", r"after/10\.0/13/9",
+    ]}},
     {"name": "Baseline (no plugins)", "plugins": [], "steps": [
         "a /give pt00001 diamond 5", "a /tp pt00001 6.5 200 2.5", "wait 1",
         "probe give player pt00001", "b hello from b", "chat chat",

@@ -372,28 +372,49 @@ public abstract class VBlockInventory extends VInventory {
         return size;
     }
 
-    /** The player whose {@code InventoryOpenEvent} of a block's menu runs: Paper counts it as a viewer already. */
-    static final ThreadLocal<VPlayer> OPENING = new ThreadLocal<>();
-
     @Override
     public List<HumanEntity> getViewers() {
         if (snapshot != null && snapshot.contents != null) return snapshot.contents.getViewers();
-        if (snapshot != null || world == null) {
-            return List.of();
-        }
-        List<HumanEntity> out = new java.util.ArrayList<>();
-        for (VPlayer p : Layer.server.players.values()) {
-            if (p == OPENING.get()
-                    || p.openView != null && at(p.openView.getTopInventory().getLocation())) {
-                out.add(p);
+        if (snapshot != null || world == null) return List.of();
+        return viewers(this);
+    }
+
+    static List<HumanEntity> viewers(VInventory inventory) {
+        List<HumanEntity> out = new ArrayList<>();
+        for (VPlayer player : Layer.server.players.values()) {
+            VInventoryView view = player.openView;
+            if (shows(player.eventTop, inventory) || view != null && shows(view.top, inventory)) {
+                out.add(player);
             }
         }
         return out;
     }
 
-    /** Whether a menu's location is this block's. */
-    private boolean at(org.bukkit.Location l) {
-        return l != null && l.getWorld() == world && l.getBlockX() == x && l.getBlockY() == y && l.getBlockZ() == z;
+    private static boolean shows(VInventory top, VInventory inventory) {
+        if (top instanceof VMenuInventory menu && menu.chest != null) top = menu.chest;
+        if (top == inventory) return true;
+        if (!(inventory instanceof VBlockInventory block)) return false;
+        if (top instanceof VContainerState.VDoubleChest chest) {
+            return block.sameBlock((VBlockInventory) chest.getLeftSide())
+                    || block.sameBlock((VBlockInventory) chest.getRightSide());
+        }
+        if (top instanceof VBlockInventory other) return block.sameBlock(other);
+        if (!(top instanceof VMenuInventory menu)) return false;
+        org.bukkit.Location l = menu.opener != null ? menu.opener : menu.bound;
+        return l != null
+                && l.getWorld() == block.world
+                && l.getBlockX() == block.x
+                && l.getBlockY() == block.y
+                && l.getBlockZ() == block.z;
+    }
+
+    private boolean sameBlock(VBlockInventory other) {
+        if (this == other) return true;
+        if (other.snapshot != null || other.world != world || other.x != x || other.y != y || other.z != z)
+            return false;
+        if (reserve != null && other.reserve != null) return reserve.block.equals(other.reserve.block);
+        return (reserve == null || VMenuTarget.original(reserve.block))
+                && (other.reserve == null || VMenuTarget.original(other.reserve.block));
     }
 
     @Override

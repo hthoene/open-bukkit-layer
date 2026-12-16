@@ -36,6 +36,8 @@ public abstract class VMenuInventory extends VInventory {
     org.bukkit.entity.AbstractVillager trader;
     /** The block the server opened this menu for (a chest, a furnace, a crafting table, ...), null for none. */
     Location opener;
+    /** A compound inventory belongs to this opening, while its halves also have independent viewers. */
+    VContainerState.VDoubleChest chest;
 
     private final InventoryType type;
     private final int size;
@@ -195,7 +197,7 @@ public abstract class VMenuInventory extends VInventory {
 
     @Override
     public List<HumanEntity> getViewers() {
-        return List.of(player);
+        return chest == null ? List.of(player) : chest.getViewers();
     }
 
     @Override

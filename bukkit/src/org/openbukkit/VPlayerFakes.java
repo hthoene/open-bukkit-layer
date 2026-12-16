@@ -190,48 +190,34 @@ public interface VPlayerFakes extends Player {
 
     // ----- Saved data
 
-    /**
-     * Paper's {@code loadData}: the player's data file read again over the online player
-     * ({@code players.load_data}: its items, health, food, experience, effects, position and
-     * the rest of what the file holds of the entity); nothing for a player without one. From
-     * an async task it waits for the player's world.
-     */
     @Override
     default void loadData() {
-        if (!isOnline()) {
-            return;
-        }
-        if (Ctx.asyncTask()) {
-            Layer.server.scheduler.onWorldAndWait(((VPlayer) this).worldId(), () -> {
-                loadData();
-                return null;
-            });
-            return;
-        }
-        UUID uuid = getUniqueId();
-        onWorld(() -> SoulPlayers.load_data(Ctx.current(), Native.scratch().uuid(uuid)), "Player.loadData");
+        playerData(false);
     }
 
-    /**
-     * Paper's {@code saveData}: the player's data file written from its live state now
-     * ({@code players.save_live}, without statistics and advancements); a {@link #loadData}
-     * after it reads that state. Nothing for a player that is not online. From an async task it
-     * waits for the player's world.
-     */
     @Override
     default void saveData() {
-        if (!isOnline()) {
-            return;
+        playerData(true);
+    }
+
+    private void playerData(boolean save) {
+        VPlayer player = (VPlayer) this;
+        String what = save ? "Player.saveData" : "Player.loadData";
+        if (!isOnline() || player.leaving) {
+            throw new IllegalStateException(what + ": session ended");
         }
         if (Ctx.asyncTask()) {
-            Layer.server.scheduler.onWorldAndWait(((VPlayer) this).worldId(), () -> {
-                saveData();
+            Layer.server.scheduler.onWorldAndWait(player.worldId(), () -> {
+                playerData(save);
                 return null;
             });
             return;
         }
-        UUID uuid = getUniqueId();
-        onWorld(() -> SoulPlayers.save_live(Ctx.current(), Native.scratch().uuid(uuid)), "Player.saveData");
+        if (!Ctx.mine()) {
+            throw new IllegalStateException(what + ": no owner context");
+        }
+        var uuid = Native.scratch().uuid(getUniqueId());
+        Ctx.check(save ? SoulPlayers.save_live(Ctx.current(), uuid) : SoulPlayers.load_data(Ctx.current(), uuid), what);
     }
 
     // ----- Calls on the player's world

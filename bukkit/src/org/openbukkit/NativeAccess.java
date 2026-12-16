@@ -319,27 +319,27 @@ public final class NativeAccess {
         };
     }
 
-    /**
-     * Captures a chunk on its world's owner (this thread runs its callback): the handle for
-     * {@link #chunkCaptureNbt}; 0 when it is not allowed here (another world's task).
-     */
+    /** Captures a chunk for exactly one call to {@link #chunkCaptureNbt}. */
     public static long chunkCapture(World world, int x, int z) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        if (SoulChunks.capture(Ctx.current(), world(s, world), x, z, out) != SoulCore.status.OK) {
-            return 0;
-        }
-        return out.get(JAVA_LONG, 0);
+        Ctx.check(SoulChunks.capture(Ctx.current(), world(s, world), x, z, out), "Chunk capture");
+        long handle = out.get(JAVA_LONG, 0);
+        if (handle == 0) throw new IllegalStateException("Missing chunk capture");
+        return handle;
     }
 
-    /** Completes a capture (any thread but a world's owner): Vanilla's chunk NBT, null for a chunk never saved. */
+    /** Completes a capture off the owner. Only a missing record has no bytes. */
     public static byte[] chunkCaptureNbt(long handle) {
+        if (handle == 0) throw new IllegalArgumentException("Invalid chunk capture");
         var s = Native.scratch();
         MemorySegment sink = Native.sink(s);
-        if (SoulChunks.capture_nbt(Native.plugin, handle, sink) != SoulCore.status.OK) {
-            return null;
-        }
-        return Native.sunkBytes();
+        int status = SoulChunks.capture_nbt(Native.plugin, handle, sink);
+        if (status == SoulCore.status.NOT_FOUND) return null;
+        Ctx.check(status, "Chunk capture NBT");
+        byte[] bytes = Native.sunkBytes();
+        if (bytes.length == 0) throw new IllegalStateException("Empty chunk capture");
+        return bytes;
     }
 
     /** The block entity at a position as SNBT ({@code /data get block}), null without one. */
@@ -395,18 +395,23 @@ public final class NativeAccess {
         return SoulBlocks.merge_entity_nbt(Ctx.current(), world(s, world), s.pos(x, y, z), s.str(snbt));
     }
 
-    /** The biome at a position, e.g. {@code minecraft:plains}; null outside loaded chunks. */
+    /** The biome at a position, e.g. {@code minecraft:plains}. */
     public static String biome(World world, int x, int y, int z) {
         if (Ctx.asyncTask() && world instanceof VWorld w) {
             // a plugin's async task: read on the world, as Paper answers there
             return Layer.server.scheduler.onWorldAndWait(w.id, () -> biome(world, x, y, z));
         }
+        VWorld owner = (VWorld) world;
+        if (!owner.isChunkLoaded(x >> 4, z >> 4) && !loadChunk(owner.id, x >> 4, z >> 4)) {
+            throw new IllegalStateException("Block.getBiome: chunk is unavailable");
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        if (SoulBlocks.biome(Ctx.current(), world(s, world), s.pos(x, y, z), out) != SoulCore.status.OK) {
-            return null;
-        }
-        return Api.keyName(out.get(JAVA_INT, 0));
+        int status = SoulBlocks.biome(Ctx.current(), world(s, world), s.pos(x, y, z), out);
+        Ctx.check(status, "Block.getBiome");
+        String name = Api.keyName(out.get(JAVA_INT, 0));
+        if (name == null) throw new IllegalStateException("Block.getBiome: unknown biome key");
+        return name;
     }
 
     /** Sets the biome of a box ({@code /fillbiome}); false when it failed. */
@@ -415,9 +420,14 @@ public final class NativeAccess {
         if (key == 0) {
             return false;
         }
-        int status = setBiomeNow(world, x0, y0, z0, x1, y1, z1, key);
-        return status == SoulCore.status.OK
-                || deferred(world, status, () -> setBiomeNow(world, x0, y0, z0, x1, y1, z1, key));
+        if (Ctx.asyncTask() && world instanceof VWorld w) {
+            return Layer.server.scheduler.onWorldAndWait(w.id, () -> setBiome(world, x0, y0, z0, x1, y1, z1, biome));
+        }
+        VWorld owner = (VWorld) world;
+        if (x0 == x1 && z0 == z1 && !owner.isChunkLoaded(x0 >> 4, z0 >> 4) && !loadChunk(owner.id, x0 >> 4, z0 >> 4)) {
+            return false;
+        }
+        return setBiomeNow(world, x0, y0, z0, x1, y1, z1, key) == SoulCore.status.OK;
     }
 
     private static int setBiomeNow(World world, int x0, int y0, int z0, int x1, int y1, int z1, int key) {

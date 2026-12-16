@@ -142,12 +142,14 @@ final class VSenders {
                     && command.getInt("TrackOutput", 1) != 0) {
                 command.lastOutput(message);
                 if (command.isPlaced()) {
-                    NativeAccess.mergeBlockEntityData(
+                    if (!NativeAccess.mergeBlockEntityData(
                             block.getWorld(),
                             block.getX(),
                             block.getY(),
                             block.getZ(),
-                            java.util.Map.of("LastOutput", command.get("LastOutput")));
+                            java.util.Map.of("LastOutput", command.get("LastOutput")))) {
+                        throw new IllegalStateException("Cannot update command block output");
+                    }
                 }
             }
         }

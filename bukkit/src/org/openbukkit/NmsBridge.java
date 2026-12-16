@@ -632,19 +632,9 @@ final class NmsBridge implements NmsHost {
     public java.util.concurrent.CompletableFuture<byte[]> chunkNbt(String dimension, int x, int z) {
         VWorld w = world(dimension);
         var result = new java.util.concurrent.CompletableFuture<byte[]>();
-        long now = Ctx.mine() ? NativeAccess.chunkCapture(w, x, z) : 0;
-        if (now != 0) {
-            ChunkLoads.CHUNK_READS.execute(() -> result.complete(NativeAccess.chunkCaptureNbt(now)));
-            return result;
-        }
-        Layer.server.scheduler.onWorld(w.id, () -> {
-            long handle = NativeAccess.chunkCapture(w, x, z);
-            if (handle == 0) {
-                result.complete(null);
-            } else {
-                ChunkLoads.CHUNK_READS.execute(() -> result.complete(NativeAccess.chunkCaptureNbt(handle)));
-            }
-        });
+        Runnable capture = () -> ChunkLoads.read(w, x, z, java.util.function.Function.identity(), result);
+        if (Ctx.mine()) capture.run();
+        else Layer.server.scheduler.onWorld(w.id, capture);
         return result;
     }
 

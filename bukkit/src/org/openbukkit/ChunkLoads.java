@@ -43,16 +43,20 @@ final class ChunkLoads {
                 return t;
             });
 
-    private record Request(int x, int z, Runnable done) {}
+    private record Request(VWorld world, int x, int z, boolean generate, CompletableFuture<org.bukkit.Chunk> result) {
+        void loaded() {
+            result.complete(VChunk.create(world, x, z));
+        }
+    }
 
-    private record StateCheck(int x, int z, CompletableFuture<ChunkGenerationState> result) {}
+    private record StateCheck(VWorld world, int x, int z, CompletableFuture<ChunkGenerationState> result) {}
 
     private final int world;
     private final ConcurrentLinkedQueue<Request> inbox = new ConcurrentLinkedQueue<>();
     private final ConcurrentLinkedQueue<StateCheck> checks = new ConcurrentLinkedQueue<>();
     private final AtomicBoolean scheduled = new AtomicBoolean();
     /** Chunks waiting for their load with the callbacks to run (the global owner, or the world while it ticks). */
-    private final Map<Long, List<Runnable>> waiting = new HashMap<>();
+    private final Map<Long, List<Request>> waiting = new HashMap<>();
     /** Chunks with plugin tickets and the plugins holding them (the global owner, or the world while it ticks). */
     private final Map<Long, Set<org.bukkit.plugin.Plugin>> pluginTickets = new HashMap<>();
 
@@ -68,10 +72,29 @@ final class ChunkLoads {
         return ((long) x << 32) | (z & 0xFFFFFFFFL);
     }
 
-    /** Loads (generating if needed) a chunk and runs {@code done} on the global owner once it is loaded. */
-    static void request(VWorld world, int x, int z, Runnable done) {
-        ChunkLoads loads = of(world.id);
-        loads.inbox.add(new Request(x, z, done));
+    static CompletableFuture<org.bukkit.Chunk> request(VWorld world, int x, int z, boolean generate) {
+        var result = new CompletableFuture<org.bukkit.Chunk>();
+        enqueue(new Request(world, x, z, generate, result));
+        return result;
+    }
+
+    static void callback(
+            VWorld world,
+            int x,
+            int z,
+            boolean generate,
+            java.util.function.Consumer<? super org.bukkit.Chunk> callback) {
+        var result = new CompletableFuture<org.bukkit.Chunk>();
+        result.thenAccept(callback).exceptionally(e -> {
+            RepeatedErrors.log(SoulCore.log_level.ERROR, "Chunk load or callback failed at " + x + ", " + z, e);
+            return null;
+        });
+        enqueue(new Request(world, x, z, generate, result));
+    }
+
+    private static void enqueue(Request request) {
+        ChunkLoads loads = of(request.world.id);
+        loads.inbox.add(request);
         loads.schedule();
     }
 
@@ -101,16 +124,19 @@ final class ChunkLoads {
             loads.pluginTickets.put(key, holders);
             return true;
         }
-        if (holders == null || !holders.remove(plugin)) {
+        if (!loads.release(key, holders, plugin)) return false;
+        if (holders.isEmpty()) loads.pluginTickets.remove(key);
+        return true;
+    }
+
+    private boolean release(long key, Set<org.bukkit.plugin.Plugin> holders, org.bukkit.plugin.Plugin plugin) {
+        if (holders == null || !holders.contains(plugin)) return false;
+        if (holders.size() == 1
+                && !waiting.containsKey(key)
+                && ticket(world, (int) (key >> 32), (int) key, false) != SoulCore.status.OK) {
             return false;
         }
-        if (holders.isEmpty()) {
-            loads.pluginTickets.remove(key);
-            if (!loads.waiting.containsKey(key)) {
-                ticket(world.id, x, z, false);
-            }
-        }
-        return true;
+        return holders.remove(plugin);
     }
 
     /** The plugins holding a ticket on a chunk. */
@@ -141,12 +167,11 @@ final class ChunkLoads {
                             loads.pluginTickets.entrySet().iterator();
                     it.hasNext(); ) {
                 var e = it.next();
-                if (e.getValue().remove(plugin) && e.getValue().isEmpty()) {
-                    it.remove();
-                    long key = e.getKey();
-                    if (!loads.waiting.containsKey(key)) {
-                        ticket(loads.world, (int) (key >> 32), (int) key, false);
+                if (e.getValue().contains(plugin)) {
+                    if (!loads.release(e.getKey(), e.getValue(), plugin)) {
+                        throw new IllegalStateException("Cannot release plugin chunk ticket");
                     }
+                    if (e.getValue().isEmpty()) it.remove();
                 }
             }
         }
@@ -159,7 +184,13 @@ final class ChunkLoads {
 
     private void schedule() {
         if (scheduled.compareAndSet(false, true)) {
-            ((VServer) org.bukkit.Bukkit.getServer()).scheduler.onMain(this::pump);
+            try {
+                ((VServer) org.bukkit.Bukkit.getServer()).scheduler.onMain(this::pump);
+            } catch (RuntimeException e) {
+                scheduled.set(false);
+                for (Request r; (r = inbox.poll()) != null; ) r.result.completeExceptionally(e);
+                for (StateCheck c; (c = checks.poll()) != null; ) c.result.completeExceptionally(e);
+            }
         }
     }
 
@@ -168,11 +199,20 @@ final class ChunkLoads {
         scheduled.set(false);
         finishLoaded();
         for (StateCheck c; (c = checks.poll()) != null; ) {
-            check(c);
+            try {
+                check(c);
+            } catch (RuntimeException e) {
+                c.result.completeExceptionally(e);
+            }
         }
         boolean asked = false;
         for (Request r; (r = inbox.poll()) != null; ) {
-            asked |= start(r);
+            if (r.result.isDone()) continue;
+            try {
+                asked |= start(r);
+            } catch (RuntimeException e) {
+                r.result.completeExceptionally(e);
+            }
         }
         if (!asked && !waiting.isEmpty()) {
             // Asking again for a chunk this layer already holds changes nothing but tells an
@@ -188,13 +228,17 @@ final class ChunkLoads {
     /** Starts a load; whether it asked the server for a ticket. */
     private boolean start(Request r) {
         long key = key(r.x, r.z);
-        List<Runnable> callbacks = waiting.get(key);
-        if (callbacks != null) {
-            callbacks.add(r.done);
+        if (loaded(r.x, r.z)) {
+            r.loaded();
             return false;
         }
-        if (loaded(r.x, r.z)) {
-            run(r.done);
+        if (!r.generate && !r.world.isChunkGenerated(r.x, r.z)) {
+            r.result.complete(null);
+            return false;
+        }
+        List<Request> callbacks = waiting.get(key);
+        if (callbacks != null) {
+            callbacks.add(r);
             return false;
         }
         boolean ticketed;
@@ -204,46 +248,42 @@ final class ChunkLoads {
             ticketed = false;
         }
         if (!ticketed) {
-            // A server without chunk tickets: the world waits for the chunk.
-            NativeAccess.loadChunk(world, r.x, r.z);
-            run(r.done);
+            if (!NativeAccess.loadChunk(world, r.x, r.z) || !loaded(r.x, r.z)) {
+                throw new IllegalStateException("Chunk load failed at " + r.x + ", " + r.z);
+            }
+            r.loaded();
             return false;
         }
         callbacks = new ArrayList<>(1);
-        callbacks.add(r.done);
+        callbacks.add(r);
         waiting.put(key, callbacks);
         return true;
     }
 
     /** Runs the callbacks of the chunks that are loaded now and lets their tickets go. */
     private void finishLoaded() {
-        for (Iterator<Map.Entry<Long, List<Runnable>>> it = waiting.entrySet().iterator(); it.hasNext(); ) {
+        for (Iterator<Map.Entry<Long, List<Request>>> it = waiting.entrySet().iterator(); it.hasNext(); ) {
             var entry = it.next();
             long key = entry.getKey();
             int x = (int) (key >> 32);
             int z = (int) key;
-            if (!loaded(x, z)) {
-                continue;
+            List<Request> requests = entry.getValue();
+            try {
+                if (!requests.isEmpty() && !loaded(x, z)) continue;
+                for (Request r : requests) r.loaded();
+            } catch (RuntimeException e) {
+                for (Request r : requests) r.result.completeExceptionally(e);
             }
-            it.remove();
-            for (Runnable done : entry.getValue()) {
-                run(done);
-            }
-            if (!pluginTickets.containsKey(key)) {
-                ticket(world, x, z, false);
-            }
+            requests.clear();
+            if (pluginTickets.containsKey(key) || ticket(world, x, z, false) == SoulCore.status.OK) it.remove();
         }
     }
 
     private boolean loaded(int x, int z) {
-        return loaded(world, x, z);
-    }
-
-    private static boolean loaded(int world, int x, int z) {
         var s = org.openbukkit.jvm.Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SoulChunks.state(Ctx.current(), Api.world(world), x, z, out) == SoulCore.status.OK
-                && out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != SoulChunks.chunk_state.UNLOADED;
+        Ctx.check(SoulChunks.state(Ctx.current(), Api.world(world), x, z, out), "Chunk state");
+        return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != SoulChunks.chunk_state.UNLOADED;
     }
 
     /**
@@ -254,7 +294,7 @@ final class ChunkLoads {
     static CompletableFuture<ChunkGenerationState> generationState(VWorld world, int x, int z) {
         var result = new CompletableFuture<ChunkGenerationState>();
         ChunkLoads loads = of(world.id);
-        loads.checks.add(new StateCheck(x, z, result));
+        loads.checks.add(new StateCheck(world, x, z, result));
         loads.schedule();
         return result;
     }
@@ -264,69 +304,55 @@ final class ChunkLoads {
             c.result.complete(ChunkGenerationState.GENERATED);
             return;
         }
-        long handle = capture(world, c.x, c.z);
-        if (handle == 0) {
-            c.result.complete(ChunkGenerationState.NOT_GENERATED);
-            return;
-        }
-        CHUNK_READS.execute(() -> c.result.complete(state(NativeAccess.chunkCaptureNbt(handle))));
+        read(c.world, c.x, c.z, ChunkLoads::state, c.result);
     }
 
-    private static long capture(int world, int x, int z) {
-        var s = org.openbukkit.jvm.Native.scratch();
-        MemorySegment out = s.alloc(8);
-        if (SoulChunks.capture(Ctx.current(), Api.world(world), x, z, out) != SoulCore.status.OK) {
-            return 0;
+    static <T> void read(
+            VWorld world, int x, int z, java.util.function.Function<byte[], T> decode, CompletableFuture<T> result) {
+        try {
+            long handle = NativeAccess.chunkCapture(world, x, z);
+            CHUNK_READS.execute(() -> {
+                try {
+                    result.complete(decode.apply(NativeAccess.chunkCaptureNbt(handle)));
+                } catch (RuntimeException | Error e) {
+                    result.completeExceptionally(e);
+                }
+            });
+        } catch (RuntimeException e) {
+            result.completeExceptionally(e);
         }
-        return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
     }
 
     /** {@link #generationState} for a caller that waits: on the world's owner it reads the record itself. */
     static ChunkGenerationState generationStateNow(VWorld world, int x, int z) {
-        if (Ctx.current().equals(MemorySegment.NULL)) {
-            return generationState(world, x, z).join();
-        }
-        if (loaded(world.id, x, z)) {
-            return ChunkGenerationState.GENERATED;
-        }
-        long handle = NativeAccess.chunkCapture(world, x, z);
-        if (handle == 0) {
-            return ChunkGenerationState.NOT_GENERATED;
-        }
-        return CompletableFuture.supplyAsync(() -> state(NativeAccess.chunkCaptureNbt(handle)), CHUNK_READS)
-                .join();
+        if (Ctx.asyncTask())
+            return Layer.server.scheduler.onWorldAndWait(world.id, () -> generationStateNow(world, x, z));
+        if (world.isChunkLoaded(x, z)) return ChunkGenerationState.GENERATED;
+        var result = new CompletableFuture<ChunkGenerationState>();
+        read(world, x, z, ChunkLoads::state, result);
+        return result.join();
     }
 
-    /**
-     * {@code InhabitedTime} of a chunk's record (the chunk as it is now when loaded), 0 for a
-     * chunk never saved; read on the world's owner, the record off its thread.
-     */
     static long inhabitedTime(VWorld world, int x, int z) {
-        long handle = NativeAccess.chunkCapture(world, x, z);
-        if (handle == 0) {
-            return 0;
-        }
-        return CompletableFuture.supplyAsync(
-                        () -> {
-                            byte[] nbt = NativeAccess.chunkCaptureNbt(handle);
-                            if (nbt == null) {
-                                return 0L;
-                            }
-                            try {
-                                return topLevelLong(
-                                        new DataInputStream(new ByteArrayInputStream(nbt)), "InhabitedTime");
-                            } catch (IOException e) {
-                                return 0L;
-                            }
-                        },
-                        CHUNK_READS)
-                .join();
+        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> inhabitedTime(world, x, z));
+        var result = new CompletableFuture<Long>();
+        read(world, x, z, ChunkLoads::inhabitedTime, result);
+        return result.join();
     }
 
-    /** A long entry of the root compound of binary NBT, 0 without one. */
+    private static long inhabitedTime(byte[] nbt) {
+        if (nbt == null) return 0L;
+        try {
+            return topLevelLong(new DataInputStream(new ByteArrayInputStream(nbt)), "InhabitedTime");
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** The required long entry of the root compound. */
     private static long topLevelLong(DataInputStream in, String name) throws IOException {
         if (in.readByte() != 10) {
-            return 0;
+            throw new IOException("Invalid chunk root");
         }
         in.skipNBytes(in.readUnsignedShort());
         for (int type; (type = in.readByte()) != 0; ) {
@@ -336,7 +362,7 @@ final class ChunkLoads {
             }
             skip(in, type);
         }
-        return 0;
+        throw new IOException("Missing " + name);
     }
 
     /** The state of a saved chunk record (Vanilla's chunk NBT; null when never saved). */
@@ -346,29 +372,41 @@ final class ChunkLoads {
         }
         String status;
         try {
-            status = topLevelString(new DataInputStream(new ByteArrayInputStream(nbt)), "Status");
+            status = chunkStatus(new DataInputStream(new ByteArrayInputStream(nbt)));
         } catch (IOException e) {
-            return ChunkGenerationState.PARTIAL;
+            throw new java.io.UncheckedIOException(e);
         }
-        return status == null || status.equals("minecraft:full") || status.equals("full")
-                ? ChunkGenerationState.GENERATED
-                : ChunkGenerationState.PARTIAL;
+        return switch (status.startsWith("minecraft:") ? status.substring(10) : status) {
+            case "full" -> ChunkGenerationState.GENERATED;
+            case "empty",
+                    "structure_starts",
+                    "structure_references",
+                    "noise_biomes",
+                    "biomes",
+                    "terrain",
+                    "features",
+                    "initialize_light",
+                    "light",
+                    "spawn" -> ChunkGenerationState.PARTIAL;
+            default -> throw new IllegalStateException("Unknown chunk status " + status);
+        };
     }
 
-    /** A string entry of the root compound of binary NBT, null without one. */
-    private static String topLevelString(DataInputStream in, String name) throws IOException {
-        if (in.readByte() != 10) {
-            return null;
-        }
+    private static String chunkStatus(DataInputStream in) throws IOException {
+        if (in.readByte() != 10) throw new IOException("Invalid chunk root");
         in.skipNBytes(in.readUnsignedShort());
+        String legacy = null;
         for (int type; (type = in.readByte()) != 0; ) {
             String key = in.readUTF();
-            if (type == 8 && key.equals(name)) {
+            if (key.equals("status")) {
+                if (type != 8) throw new IOException("Invalid chunk status");
                 return in.readUTF();
             }
-            skip(in, type);
+            if (type == 8 && key.equals("Status")) legacy = in.readUTF();
+            else skip(in, type);
         }
-        return null;
+        if (legacy == null) throw new IOException("Missing chunk status");
+        return legacy;
     }
 
     /** Skips the payload of a binary NBT tag. */
@@ -395,14 +433,6 @@ final class ChunkLoads {
             case 11 -> in.skipNBytes(4L * in.readInt());
             case 12 -> in.skipNBytes(8L * in.readInt());
             default -> throw new IOException("Unknown NBT tag " + type);
-        }
-    }
-
-    private static void run(Runnable done) {
-        try {
-            done.run();
-        } catch (Throwable t) {
-            RepeatedErrors.log(SoulCore.log_level.WARN, "A chunk load callback threw", t);
         }
     }
 }

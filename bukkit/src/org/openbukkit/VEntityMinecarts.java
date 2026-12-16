@@ -127,7 +127,50 @@ final class VEntityMinecarts {
         }
     }
 
+    public interface KSpawnerMinecart extends org.bukkit.entity.minecart.SpawnerMinecart, VSpawnerData {
+        @Override
+        default Object spawnTag(String key) {
+            return nbt(this).get(key);
+        }
+
+        @Override
+        default void spawnTag(String key, Object value) {
+            merge(this, key, value);
+        }
+
+        @Override
+        default org.bukkit.entity.EntityType getSpawnedType() {
+            var snapshot = getSpawnedEntity();
+            return snapshot == null ? null : snapshot.getEntityType();
+        }
+
+        @Override
+        default void setSpawnedType(org.bukkit.entity.EntityType type) {
+            if (type != null && !type.isSpawnable()) throw new IllegalArgumentException("Not spawnable: " + type);
+            setSpawnedEntity(type == null ? null : new VEntityMore.Snapshot(type, "{}"));
+        }
+    }
+
+    public interface KStorageMinecart extends org.bukkit.entity.minecart.StorageMinecart {
+        @Override
+        default org.bukkit.inventory.Inventory getInventory() {
+            return VMobInventory.create(this);
+        }
+    }
+
+    public interface KChestBoat extends org.bukkit.entity.ChestBoat {
+        @Override
+        default org.bukkit.inventory.Inventory getInventory() {
+            return VMobInventory.create(this);
+        }
+    }
+
     public interface KHopperMinecart extends HopperMinecart {
+        @Override
+        default org.bukkit.inventory.Inventory getInventory() {
+            return VMobInventory.create(this);
+        }
+
         @Override
         default boolean isEnabled() {
             return VEntityKinds.bool(this, "Enabled", true);

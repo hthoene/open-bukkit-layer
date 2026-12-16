@@ -104,6 +104,7 @@ final class VRecipes {
     /** The ingredients of a recipe other than a shaped one, in the order of its record. */
     private static List<RecipeChoice> choicesOf(Recipe recipe) {
         return switch (recipe) {
+            case VPotionBrewer.Mix r -> List.of(r.mix().getInput(), r.mix().getIngredient());
             case ShapelessRecipe r -> r.getChoiceList();
             case TransmuteRecipe r -> Arrays.asList(r.getInput(), r.getMaterial());
             case CookingRecipe<?> r -> Arrays.asList(r.getInputChoice());
@@ -219,6 +220,10 @@ final class VRecipes {
         rec.set(JAVA_INT, SoulRecipes.Recipe.show_notification, 1);
         int type;
         switch (recipe) {
+            case VPotionBrewer.Mix r -> {
+                type = SoulRecipes.recipe_type.BREWING;
+                ingredients(s, rec, choicesOf(r), exact);
+            }
             case ShapedRecipe r -> {
                 type = SoulRecipes.recipe_type.SHAPED;
                 rec.set(JAVA_INT, SoulRecipes.Recipe.category, category(r.getCategory()));

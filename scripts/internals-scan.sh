@@ -7,6 +7,8 @@
 # nms/paper.txt and checks the result against the layer's classes. Fails when a referenced member
 # is missing and not a known gap (scripts/internals-gaps.txt, with its reason) or a known gap is
 # there now. Output in build/internals/: refs.txt, report.md (ranked gaps), plugins.txt.
+# api-calls.tsv lists calls by plugin count (~ marks a literal reflective lookup, all overloads).
+# api-gaps.tsv includes empty/constant returns and conditional exceptions for review.
 # --write: also stores the scan as scripts/internals-refs.txt, the list the quick check holds the
 # layer to (without downloads). --refresh renews the catalogue. Nightly: plugin-suite.yml.
 # SPDX-License-Identifier: Apache-2.0
@@ -36,6 +38,7 @@ if ((${#PIN[@]} > 0)); then
 fi
 python3 scripts/internals_scan.py --cache "$CACHE" --out "$OUT" >"$OUT/plugins.txt"
 "$JAVA" -Xmx2g scripts/InternalsScan.java scan "$CLASSPATH_LIBS" "$PAPER_SERVER_JAR" "$OUT/refs.txt" "@$OUT/plugins.txt"
+CLASSPATH_LIBS="$CLASSPATH_LIBS" scripts/api-coverage.sh --calls "$OUT"
 if [[ -n "$WRITE" ]]; then
     cp "$OUT/refs.txt" scripts/internals-refs.txt
 fi

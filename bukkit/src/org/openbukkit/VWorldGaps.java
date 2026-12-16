@@ -116,7 +116,24 @@ interface VWorldGaps extends World {
         private Unspawned() {}
 
         private static final Cleaner CLEANER = Cleaner.create();
-        private static final Map<UUID, EntityType> TYPES = new java.util.concurrent.ConcurrentHashMap<>();
+
+        static final class State {
+            final VPersistentData data;
+            boolean persistent = true;
+            boolean removed;
+
+            State(Map<String, Object> nbt) {
+                this.data = nbt.get("BukkitValues") instanceof Map<?, ?> values
+                        ? VPersistentData.fromNbt(Snbt.compound(Snbt.write(values)))
+                        : new VPersistentData();
+            }
+        }
+
+        static State state(Entity entity) {
+            return STATES.isEmpty() ? null : STATES.get(entity.getUniqueId());
+        }
+
+        private static final Map<UUID, State> STATES = new java.util.concurrent.ConcurrentHashMap<>();
 
         /** A new entity of {@code type} at {@code at} with {@code data} (its summon data). */
         static Entity create(VWorld world, EntityType type, Location at, Map<String, Object> data) {
@@ -129,11 +146,12 @@ interface VWorldGaps extends World {
             nbt.put("Pos", List.of(at.getX(), at.getY(), at.getZ()));
             nbt.putIfAbsent("Rotation", List.of(at.getYaw(), at.getPitch()));
             VEntityKinds.DETACHED.put(id, nbt);
-            TYPES.put(id, type);
-            Entity e = VEntity.create(world, id, type);
+            STATES.put(id, new State(nbt));
+            VEntity e = (VEntity) VEntity.create(world, id, type);
+            e.cacheLocation(at);
             CLEANER.register(e, () -> {
                 VEntityKinds.DETACHED.remove(id);
-                TYPES.remove(id);
+                STATES.remove(id);
             });
             return e;
         }
@@ -141,12 +159,16 @@ interface VWorldGaps extends World {
         /** Forgets an entity that is never added (a structure's entity after its transformers): its data then. */
         static Map<String, Object> release(Entity e) {
             UUID id = e.getUniqueId();
-            TYPES.remove(id);
-            return VEntityKinds.DETACHED.remove(id);
+            State state = STATES.remove(id);
+            Map<String, Object> data = VEntityKinds.DETACHED.remove(id);
+            if (state == null || state.removed || data == null) return null;
+            if (state.data.isEmpty()) data.remove("BukkitValues");
+            else data.put("BukkitValues", state.data.toNbt());
+            return data;
         }
 
         static boolean isUnspawned(Entity e) {
-            return !TYPES.isEmpty() && TYPES.containsKey(e.getUniqueId());
+            return !STATES.isEmpty() && STATES.containsKey(e.getUniqueId());
         }
 
         /**
@@ -155,9 +177,9 @@ interface VWorldGaps extends World {
          */
         static Entity spawn(Entity e, Location at, World world) {
             UUID id = e.getUniqueId();
-            EntityType type = TYPES.remove(id);
-            Map<String, Object> nbt = VEntityKinds.DETACHED.remove(id);
-            if (type == null || nbt == null) {
+            EntityType type = e.getType();
+            Map<String, Object> nbt = release(e);
+            if (nbt == null) {
                 return null;
             }
             Map<String, Object> data = new LinkedHashMap<>(nbt);

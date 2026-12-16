@@ -1232,6 +1232,32 @@ final class VTileKinds {
 
     /** Suspicious sand or gravel: the item in it. */
     public abstract static class VBrushable extends VTileState implements org.bukkit.block.BrushableBlock {
+        @Override
+        public org.bukkit.loot.LootTable getLootTable() {
+            return VTrialBlocks.lootTable(get("LootTable"));
+        }
+
+        @Override
+        public void setLootTable(org.bukkit.loot.LootTable table) {
+            put("LootTable", table == null ? (byte) 0 : table.getKey().toString());
+        }
+
+        @Override
+        public void setLootTable(org.bukkit.loot.LootTable table, long seed) {
+            setLootTable(table);
+            setSeed(seed);
+        }
+
+        @Override
+        public long getSeed() {
+            return get("LootTableSeed") instanceof Number n ? n.longValue() : 0;
+        }
+
+        @Override
+        public void setSeed(long seed) {
+            put("LootTableSeed", seed);
+        }
+
         protected VBrushable(VWorld world, int x, int y, int z, int state) {
             super(world, x, y, z, state);
         }

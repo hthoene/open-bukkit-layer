@@ -145,6 +145,17 @@ public abstract class VProfile implements PlayerProfile {
     }
 
     @Override
+    public java.util.concurrent.CompletableFuture<PlayerProfile> update() {
+        PlayerProfile copy = clone();
+        copy.complete(true);
+        var online = copy.getId() == null ? null : Layer.server.getPlayer(copy.getId());
+        if (online != null) {
+            copy.setProperties(online.getPlayerProfile().getProperties());
+        }
+        return java.util.concurrent.CompletableFuture.completedFuture(copy);
+    }
+
+    @Override
     public PlayerProfile clone() {
         PlayerProfile copy = create(id, name);
         copy.setProperties(properties);

@@ -88,6 +88,16 @@ final class VEntityMonsters {
 
     public interface KPiglinAbstract extends PiglinAbstract {
         @Override
+        default boolean getAgeLock() {
+            return VEntityKinds.bool(this, "AgeLocked");
+        }
+
+        @Override
+        default void setAgeLock(boolean lock) {
+            VEntityKinds.merge(this, "AgeLocked", VEntityKinds.b(lock));
+        }
+
+        @Override
         default boolean isImmuneToZombification() {
             return bool(this, "IsImmuneToZombification");
         }
@@ -237,6 +247,17 @@ final class VEntityMonsters {
     }
 
     public interface KShulker extends Shulker {
+        @Override
+        default org.bukkit.DyeColor getColor() {
+            int color = VEntityKinds.integer(this, "Color", 16);
+            return color < 0 || color >= 16 ? null : org.bukkit.DyeColor.values()[color];
+        }
+
+        @Override
+        default void setColor(org.bukkit.DyeColor color) {
+            VEntityKinds.merge(this, "Color", (byte) (color == null ? 16 : color.ordinal()));
+        }
+
         @Override
         default float getPeek() {
             return integer(this, "Peek", 0) / 100f;
@@ -389,6 +410,11 @@ final class VEntityMonsters {
     }
 
     public interface KAllay extends Allay {
+        @Override
+        default org.bukkit.inventory.Inventory getInventory() {
+            return VMobInventory.create(this);
+        }
+
         @Override
         default long getDuplicationCooldown() {
             return VEntityKinds.longOf(this, "DuplicationCooldown", 0);

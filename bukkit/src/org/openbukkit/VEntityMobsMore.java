@@ -44,7 +44,7 @@ final class VEntityMobsMore {
         VEntityKinds.register(Cat.class, KCatCollar.class);
         VEntityKinds.register(Husk.class, KHusk.class);
         VEntityKinds.register(TNTPrimed.class, KTntYield.class);
-        VEntityKinds.register(LargeFireball.class, KLargeFireballYield.class);
+        VEntityKinds.register(org.bukkit.entity.Fireball.class, KFireballYield.class);
         VEntityKinds.register(AbstractHorse.class, KHorseEating.class);
         VEntityKinds.register(AreaEffectCloud.class, KCloudContents.class);
         VEntityKinds.register(Arrow.class, KArrowContents.class);
@@ -115,15 +115,19 @@ final class VEntityMobsMore {
         }
     }
 
-    public interface KLargeFireballYield extends LargeFireball {
+    public interface KFireballYield extends org.bukkit.entity.Fireball {
+        int KEPT_YIELD = -7;
+
         @Override
         default float getYield() {
-            return VEntityKinds.integer(this, "ExplosionPower", FIREBALL_POWER);
+            if (this instanceof LargeFireball) return VEntityKinds.integer(this, "ExplosionPower", FIREBALL_POWER);
+            return (float) ((VEntity) this).kept(KEPT_YIELD, this instanceof org.bukkit.entity.WitherSkull ? 1 : 0);
         }
 
         @Override
         default void setYield(float yield) {
-            merge(this, "ExplosionPower", (byte) (int) yield);
+            if (this instanceof LargeFireball) merge(this, "ExplosionPower", (byte) (int) yield);
+            else ((VEntity) this).keep(KEPT_YIELD, yield);
         }
     }
 

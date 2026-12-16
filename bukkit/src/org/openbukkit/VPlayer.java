@@ -1234,6 +1234,32 @@ public abstract class VPlayer extends VPlayerDisplay
 
     private final Player.Spigot spigot = new Player.Spigot() {
         @Override
+        public void respawn() {
+            if (SoulPlayers.hostMinor() < 17) {
+                throw new UnsupportedOperationException("Requesting a respawn requires players 1.17");
+            }
+            int status =
+                    SoulPlayers.request_respawn(Ctx.current(), Native.scratch().uuid(uuid));
+            if (status == SoulCore.status.WRONG_OWNER || status == SoulCore.status.NOT_FOUND) {
+                Layer.server.scheduler.onWorld(
+                        worldId(),
+                        () -> SoulPlayers.request_respawn(
+                                Ctx.current(), Native.scratch().uuid(uuid)));
+            } else {
+                Ctx.check(status, "Player.Spigot.respawn");
+            }
+        }
+
+        @Override
+        public java.util.Set<Player> getHiddenPlayers() {
+            java.util.Set<Player> hidden = new java.util.HashSet<>();
+            for (Player other : Layer.server.getOnlinePlayers()) {
+                if (!VPlayer.this.canSee(other)) hidden.add(other);
+            }
+            return java.util.Set.copyOf(hidden);
+        }
+
+        @Override
         public java.net.InetSocketAddress getRawAddress() {
             return getAddress();
         }

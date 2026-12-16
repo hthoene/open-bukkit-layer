@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 1.17: its constants, records and functions. */
+/** Interface soulshale.worlds 1.18: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulWorlds {
     private SoulWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 17;
+    public static final int VERSION_MINOR = 18;
 
     /** Constants world_prop. */
     public static final class world_prop {
@@ -530,7 +530,7 @@ public final class SoulWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 1;
-    public static final int MINOR = 17;
+    public static final int MINOR = 18;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1335,6 +1335,21 @@ public final class SoulWorlds {
         Native.bump();
         try {
             return (int) H_play_sound.H.invokeExact(plugin, world, sound, to);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_plan_feature {
+        static final MethodHandle H = Native.link(T.TABLE, "worlds.plan_feature", 432, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, SoulCore.BlockPos.LAYOUT, SoulCore.Items.LAYOUT, ADDRESS), false);
+    }
+    /** worlds.plan_feature [global] -> Each<FeatureBlock> (normal). */
+    public static int plan_feature(int plugin, MemorySegment spec, MemorySegment min, MemorySegment states, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_plan_feature.H.invokeExact(plugin, spec, min, states, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

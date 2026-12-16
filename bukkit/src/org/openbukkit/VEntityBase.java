@@ -347,7 +347,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             }
         }
         boolean mine = Ctx.mine();
-        if (mine && lastEpoch == Native.epoch && lastWorld != null) {
+        if (lastWorld != null && (mine && lastEpoch == Native.epoch || VWorldGaps.Unspawned.isUnspawned(this))) {
             // Nothing could have moved it since the last read (same read epoch).
             into.setWorld(lastWorld);
             into.set(lastX, lastY, lastZ);

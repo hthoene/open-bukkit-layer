@@ -370,10 +370,23 @@ public abstract class VPlayerMenus extends VPlayerProps {
         return (org.bukkit.inventory.EntityEquipment) getInventory();
     }
 
-    /** The entity a spectator watches through; the server does not report it yet, so none. */
+    @Override
+    public void updateInventory() {
+        if (SoulPlayers.hostMinor() < 17) {
+            broadcastChanges();
+            return;
+        }
+        atOnceOrAfter(() ->
+                SoulPlayers.resend_inventory(Ctx.current(), Native.scratch().uuid(uuid)));
+    }
+
     @Override
     public org.bukkit.entity.Entity getSpectatorTarget() {
-        return null;
+        if (SoulPlayers.hostMinor() < 17) return null;
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
+        int status = SoulPlayers.spectator_target(Ctx.current(), s.uuid(uuid), out);
+        return status == SoulCore.status.OK ? Layer.server.getEntity(Native.uuid(out)) : null;
     }
 
     @Override

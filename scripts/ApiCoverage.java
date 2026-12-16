@@ -51,7 +51,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class ApiCoverage {
-    record Method(String name, String desc, int flags, boolean returns, String signature, List<String> calls) {
+    record Method(
+            String name, String desc, int flags, boolean returns, String issue, String signature, List<String> calls) {
         String key() {
             return name + desc.substring(0, desc.indexOf(')') + 1);
         }
@@ -122,8 +123,13 @@ public class ApiCoverage {
             }
         }
         Map<String, String> families = new HashMap<>();
+        Path callsDir = null;
         boolean check = false;
         for (int i = 3; i < args.length; i++) {
+            if (args[i].equals("--calls")) {
+                callsDir = Path.of(args[++i]);
+                continue;
+            }
             if (args[i].equals("--check")) {
                 check = true;
                 continue;
@@ -215,7 +221,9 @@ public class ApiCoverage {
         Files.createDirectories(out);
         Files.writeString(out.resolve("coverage.md"), md.toString());
         writeTsv(rows, out);
-        if (!check) {
+        if (callsDir != null) {
+            pluginCalls(callsDir, types, serving, families, rows);
+        } else if (!check) {
             System.out.print(md);
         }
         System.out.printf(
@@ -482,7 +490,7 @@ public class ApiCoverage {
 
     /** All supertypes (classes and interfaces, the type itself included) that are known. */
     static Set<String> supertypes(Map<String, Type> types, String name) {
-        Set<String> out = new HashSet<>();
+        Set<String> out = new LinkedHashSet<>();
         Deque<String> work = new ArrayDeque<>(List.of(name));
         while (!work.isEmpty()) {
             String n = work.pop();
@@ -561,6 +569,172 @@ public class ApiCoverage {
         return null;
     }
 
+    // Plugin calls use the binary owner and full descriptor, including inherited methods,
+    // default methods, constructors and calls compiled against a different API version.
+    static void pluginCalls(
+            Path dir,
+            Map<String, Type> types,
+            Map<String, List<Type>> serving,
+            Map<String, String> families,
+            List<Row> rows)
+            throws IOException {
+        Set<String> loaded = new HashSet<>();
+        for (String type : List.copyOf(types.keySet())) loadParents(types, type, loaded);
+        Set<String> supplied = new HashSet<>();
+        for (Type type : types.values()) {
+            if (type.api && (type.flags & ClassFile.ACC_ABSTRACT) == 0) supplied.addAll(supertypes(types, type.name));
+        }
+        Map<String, String> indirect = new HashMap<>();
+        for (Row row : rows) {
+            if (row.status.equals("indirect")) {
+                indirect.put(row.pkg.replace('.', '/') + "/" + row.type.replace('.', '$') + "." + row.method, row.via);
+            }
+        }
+        List<String> lines = Files.readAllLines(dir.resolve("api-refs.tsv"));
+        lines.sort(java.util.Comparator.comparingInt(
+                        (String line) -> Integer.parseInt(line.substring(0, line.indexOf('\t'))))
+                .reversed());
+        StringBuilder report = new StringBuilder("plugins\tmethod\tstatus\tvia\tusers\n");
+        StringBuilder gaps = new StringBuilder(report);
+        Map<String, Integer> counts = new TreeMap<>();
+        Map<String, List<String>> candidates = new HashMap<>();
+        for (String line : lines) {
+            String[] fields = line.split("\t", 3);
+            String call = fields[1];
+            int dot = call.indexOf('.');
+            String owner = call.substring(0, dot);
+            String signature = call.substring(dot + 1);
+            loadParents(types, owner, loaded);
+            List<String> receivers = candidates.computeIfAbsent(owner, k -> {
+                List<String> names = new ArrayList<>();
+                Set<String> supers = supertypes(types, k);
+                for (Type t : serving.getOrDefault(k, List.of())) names.add(t.name);
+                // Generated families also inherit the mixins of the parent API interfaces.
+                for (String parent : supers) {
+                    if (parent.equals(k)) continue;
+                    for (Type t : serving.getOrDefault(parent, List.of())) {
+                        if ((t.isInterface() || supers.contains("org/bukkit/block/TileState"))
+                                && t.interfaces.contains(parent)) names.add(t.name);
+                    }
+                }
+                families.forEach((base, root) -> {
+                    if (supers.contains(root)) names.add(base);
+                });
+                return names;
+            });
+            String[] result = inspect(types, owner, signature, receivers, indirect, supplied);
+            if (owner.equals("org/bukkit/RegionAccessor")) {
+                Method region = find(types, "org/openbukkit/VLimitedRegion", signature, true);
+                if (region == null) result = new String[] {"partial", "org/openbukkit/VLimitedRegion"};
+            }
+            counts.merge(result[0], 1, Integer::sum);
+            int start = report.length();
+            report.append(fields[0])
+                    .append('\t')
+                    .append(call)
+                    .append('\t')
+                    .append(result[0])
+                    .append('\t')
+                    .append(result[1])
+                    .append('\t')
+                    .append(fields[2])
+                    .append('\n');
+            switch (result[0]) {
+                case "missing", "partial", "throws", "empty", "constant", "conditional" ->
+                    gaps.append(report, start, report.length());
+                default -> {}
+            }
+        }
+        Files.writeString(dir.resolve("api-gaps.tsv"), gaps);
+        Files.writeString(dir.resolve("api-calls.tsv"), report);
+        System.out.println("Plugin API calls: " + counts);
+    }
+
+    // Read dependencies (including Adventure and the JDK) as class files, never load plugin code.
+    static void loadParents(Map<String, Type> types, String name, Set<String> seen) throws IOException {
+        if (name == null || !seen.add(name)) return;
+        Type type = types.get(name);
+        if (type == null) {
+            try (var stream = ClassLoader.getSystemResourceAsStream(name + ".class")) {
+                if (stream == null) return;
+                type = read(stream.readAllBytes(), true);
+                types.put(name, type);
+            }
+        }
+        loadParents(types, type.superName, seen);
+        for (String parent : type.interfaces) loadParents(types, parent, seen);
+    }
+
+    static String[] inspect(
+            Map<String, Type> types,
+            String owner,
+            String signature,
+            List<String> receivers,
+            Map<String, String> indirect,
+            Set<String> supplied) {
+        Deque<String> queue = new ArrayDeque<>(List.of(owner));
+        Set<String> seen = new HashSet<>();
+        while (!queue.isEmpty()) {
+            String name = queue.removeFirst();
+            Type type = types.get(name);
+            if (type == null || !seen.add(name)) continue;
+            for (Method method : type.methods) {
+                if (!(method.name + method.desc).equals(signature)) continue;
+                String key = name + "." + signature;
+                if (indirect.containsKey(key)) return new String[] {"indirect", indirect.get(key)};
+                boolean abs = (method.flags & ClassFile.ACC_ABSTRACT) != 0;
+                String[] best = null;
+                if ((method.flags & ClassFile.ACC_STATIC) == 0 && !signature.startsWith("<")) {
+                    for (String cls : receivers) {
+                        Method impl = find(types, cls, signature, true);
+                        if (impl == null || impl == method) continue;
+                        String issue = impl.issue;
+                        if (issue.isEmpty()) return new String[] {"implemented", cls};
+                        best = new String[] {issue, cls};
+                    }
+                }
+                if (best != null) return best;
+                if (!abs) return new String[] {method.issue.isEmpty() ? "api" : method.issue, name};
+                if (isObjectMethod(method)
+                        || supplied.contains(owner)
+                        || PLUGIN_SIDE.stream().anyMatch(owner::equals)
+                        || receivers.isEmpty()) return new String[] {"external", name};
+                if (method.name.equals("clone")
+                        && receivers.stream().anyMatch(c -> find(types, c, method.key()) != null))
+                    return new String[] {"implemented", "generated clone"};
+                return new String[] {"missing", name};
+            }
+            if (!signature.startsWith("<")) {
+                if (type.superName != null) queue.addFirst(type.superName);
+                queue.addAll(type.interfaces);
+            }
+        }
+        return new String[] {"unresolved", owner};
+    }
+
+    // Empty bodies and literal returns are review candidates, not proof of missing behaviour.
+    static String issue(CodeModel code) {
+        int count = 0;
+        boolean returns = false;
+        boolean constant = false;
+        boolean unsupported = false;
+        for (var element : code) {
+            if (element instanceof java.lang.classfile.Instruction) {
+                count++;
+                if (element instanceof ReturnInstruction) returns = true;
+                if (element instanceof java.lang.classfile.instruction.ConstantInstruction) constant = true;
+                if (element instanceof InvokeInstruction call
+                        && call.owner().asInternalName().equals("java/lang/UnsupportedOperationException"))
+                    unsupported = true;
+            }
+        }
+        if (!returns) return "throws";
+        if (unsupported) return "conditional";
+        if (count == 1) return "empty";
+        if (count == 2 && constant) return "constant";
+        return "";
+    }
+
     static Type read(byte[] bytes, boolean api) {
         ClassModel c = ClassFile.of().parse(bytes);
         List<Method> methods = new ArrayList<>();
@@ -568,9 +742,9 @@ public class ApiCoverage {
         boolean isPublicType = (c.flags().flagsMask() & ClassFile.ACC_PUBLIC) != 0;
         for (MethodModel m : c.methods()) {
             int flags = m.flags().flagsMask();
-            boolean returns = m.findAttribute(Attributes.code())
-                    .map(code -> ((CodeModel) code).elementStream().anyMatch(e -> e instanceof ReturnInstruction))
-                    .orElse(false);
+            String problem =
+                    m.code().map(ApiCoverage::issue).orElse((flags & ClassFile.ACC_NATIVE) == 0 ? "abstract" : "");
+            boolean returns = !problem.equals("throws") && !problem.equals("abstract");
             String sig = m.findAttribute(Attributes.signature())
                     .map(s -> s.signature().stringValue())
                     .orElse(null);
@@ -584,8 +758,8 @@ public class ApiCoverage {
                             }
                         }));
             }
-            methods.add(
-                    new Method(m.methodName().stringValue(), m.methodType().stringValue(), flags, returns, sig, calls));
+            methods.add(new Method(
+                    m.methodName().stringValue(), m.methodType().stringValue(), flags, returns, problem, sig, calls));
             if (api && isPublicType && (flags & (ClassFile.ACC_PUBLIC | ClassFile.ACC_PROTECTED)) != 0) {
                 String desc = m.methodType().stringValue();
                 refs(desc.substring(desc.indexOf(')') + 1), referenced);

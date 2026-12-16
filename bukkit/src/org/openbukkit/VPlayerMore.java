@@ -27,7 +27,7 @@ import org.openbukkit.jvm.Native;
 /**
  * What a player answers besides {@link VPlayer}'s members (#529): the attack cooldown and input
  * from the server's player state, what Vanilla saves of a player (last death, respawn point,
- * sleep, recipes, warden warnings, ...), bans and the whitelist, drops, resource packs and
+ * sleep, warden warnings, ...), bans and the whitelist, drops, resource packs and
  * cookies. VPlayer's own members win over these.
  */
 public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEntityBody.KPlayer, VPlayerPaper {
@@ -231,7 +231,8 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         }
         if (!setRespawn(respawn)) {
             // an older server or not on the player's world: Vanilla's command (always forced)
-            command("execute in " + world.getKey() + " run spawnpoint " + getUniqueId() + " " + location.getBlockX()
+            command("execute as " + getUniqueId() + " in " + world.getKey() + " run spawnpoint @s "
+                    + location.getBlockX()
                     + " " + location.getBlockY() + " " + location.getBlockZ() + " " + location.getYaw() + " "
                     + location.getPitch());
         }
@@ -281,20 +282,11 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         return warden("ticks_since_last_warning");
     }
 
-    // ----- Recipes (the recipe book as Vanilla saves it; changed with /recipe)
+    // ----- Recipes
 
     @Override
     default Set<NamespacedKey> getDiscoveredRecipes() {
-        Set<NamespacedKey> out = new java.util.HashSet<>();
-        if (saved().get("recipeBook") instanceof Map<?, ?> book && book.get("recipes") instanceof List<?> recipes) {
-            for (Object r : recipes) {
-                NamespacedKey k = r instanceof String s ? NamespacedKey.fromString(s) : null;
-                if (k != null) {
-                    out.add(k);
-                }
-            }
-        }
-        return out;
+        return Set.copyOf(VRecipes.discovered(getUniqueId()));
     }
 
     @Override
@@ -302,13 +294,10 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         return getDiscoveredRecipes().contains(recipe);
     }
 
-    /** Runs {@code /recipe give|take} for the recipes that change: their number. */
     private int recipes(Collection<NamespacedKey> recipes, boolean give) {
-        Set<NamespacedKey> known = getDiscoveredRecipes();
         int changed = 0;
-        for (NamespacedKey r : recipes) {
-            if (known.contains(r) != give) {
-                command("recipe " + (give ? "give " : "take ") + getUniqueId() + " " + r);
+        for (NamespacedKey r : new java.util.LinkedHashSet<>(recipes)) {
+            if (give ? discoverRecipe(r) : undiscoverRecipe(r)) {
                 changed++;
             }
         }
@@ -333,7 +322,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         command(
                 entity == null
                         ? "execute as " + getUniqueId() + " run spectate"
-                        : "spectate " + entity.getUniqueId() + " " + getUniqueId());
+                        : "execute as " + getUniqueId() + " run spectate " + entity.getUniqueId() + " @s");
     }
 
     /** A console command, at once where this callback owns the world (as Paper's setters), else in its next tick. */

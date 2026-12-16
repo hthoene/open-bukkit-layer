@@ -33,6 +33,8 @@ import java.lang.classfile.constantpool.MemberRefEntry;
 import java.lang.classfile.constantpool.PoolEntry;
 import java.lang.classfile.constantpool.StringEntry;
 import java.lang.classfile.constantpool.Utf8Entry;
+import java.lang.classfile.instruction.ConstantInstruction;
+import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.classfile.instruction.ReturnInstruction;
 import java.lang.reflect.AccessFlag;
 import java.nio.file.Files;
@@ -119,6 +121,9 @@ public final class InternalsScan {
 
     /** What one plugin references, and its own classes (left out). */
     static final class Found {
+        final Set<String> calls = new HashSet<>();
+        final Set<String> reflective = new HashSet<>();
+        int skipped;
         final Set<String> refs = new HashSet<>();
         /** The refs the plugin's bytecode links to (the others it only looks up by name). */
         final Set<String> linked = new HashSet<>();
@@ -129,6 +134,7 @@ public final class InternalsScan {
     private static void scan(ClassPath paper, ClassPath api, Path out, Map<String, Path> plugins) throws IOException {
         Map<String, Set<String>> users = new TreeMap<>();
         Map<String, Set<String>> notInPaper = new TreeMap<>();
+        Map<String, Set<String>> calls = new TreeMap<>();
         int jars = 0;
         int using = 0;
         for (var e : plugins.entrySet()) {
@@ -140,6 +146,24 @@ public final class InternalsScan {
                 continue;
             }
             jars++;
+            for (String call : found.calls) {
+                calls.computeIfAbsent(call, k -> new TreeSet<>()).add(e.getKey());
+            }
+            for (String lookup : found.reflective) {
+                int dot = lookup.indexOf('.');
+                String owner = lookup.substring(0, dot);
+                ClassModel model = api.get(owner);
+                if (model == null) continue;
+                for (MethodModel method : model.methods()) {
+                    if (method.methodName().equalsString(lookup.substring(dot + 1))) {
+                        String call = lookup + method.methodType().stringValue();
+                        if (!found.calls.contains(call)) {
+                            calls.computeIfAbsent(call, k -> new TreeSet<>()).add(e.getKey() + BY_NAME);
+                        }
+                    }
+                }
+            }
+            if (found.skipped != 0) System.err.println(e.getKey() + ": " + found.skipped + " unreadable classes");
             boolean uses = false;
             for (String ref : found.refs) {
                 String owner = ref.split(" ")[1];
@@ -173,6 +197,14 @@ public final class InternalsScan {
         }
         Files.createDirectories(out.toAbsolutePath().getParent());
         Files.writeString(out, sb);
+        StringBuilder methods = new StringBuilder();
+        calls.forEach((call, names) -> methods.append(names.size())
+                .append('\t')
+                .append(call)
+                .append('\t')
+                .append(String.join(",", names))
+                .append('\n'));
+        Files.writeString(out.resolveSibling("api-refs.tsv"), methods);
         System.out.printf(
                 "%d plugin jars scanned, %d use Paper internals, %d references (%d more that Paper does not"
                         + " resolve: other versions)%n",
@@ -192,13 +224,11 @@ public final class InternalsScan {
         }
         found.ownClasses.addAll(classes.keySet());
         for (var e : classes.entrySet()) {
-            if (oldAdapter(e.getKey())) {
-                continue;
-            }
+            boolean old = oldAdapter(e.getKey());
             try {
-                readClass(ClassFile.of().parse(e.getValue()), found);
+                readClass(ClassFile.of().parse(e.getValue()), found, old);
             } catch (IllegalArgumentException ex) {
-                // Not a class file of a version this JDK reads: nothing to find in it.
+                found.skipped++;
             }
         }
     }
@@ -213,8 +243,20 @@ public final class InternalsScan {
         return false;
     }
 
-    private static void readClass(ClassModel cm, Found found) {
+    private static void readClass(ClassModel cm, Found found, boolean old) {
+        boolean reflects = false;
         for (PoolEntry pe : cm.constantPool()) {
+            if (pe instanceof MemberRefEntry member && member.tag() != PoolEntry.TAG_FIELDREF) {
+                String type = member.owner().asInternalName();
+                if (type.equals("java/lang/Class") && member.name().equalsString("getMethod")) reflects = true;
+                if (apiOwner(type)) {
+                    found.calls.add(type + "." + member.name().stringValue()
+                            + member.type().stringValue());
+                }
+            }
+            if (old) {
+                continue;
+            }
             switch (pe) {
                 case ClassEntry c -> addClass(found, c.asInternalName(), true);
                 case MemberRefEntry m -> {
@@ -236,6 +278,41 @@ public final class InternalsScan {
                     }
                 }
                 default -> {}
+            }
+        }
+        if (reflects) reflectedCalls(cm, found);
+    }
+
+    private static boolean apiOwner(String type) {
+        return !type.startsWith(CRAFT)
+                && (type.startsWith("org/bukkit/")
+                        || type.startsWith("io/papermc/")
+                        || type.startsWith("com/destroystokyo/")
+                        || type.startsWith("net/kyori/")
+                        || type.startsWith("org/spigotmc/"));
+    }
+
+    // Literal ApiType.class.getMethod("name", ...). Keep every overload as a candidate.
+    private static void reflectedCalls(ClassModel cm, Found found) {
+        for (MethodModel method : cm.methods()) {
+            if (method.code().isEmpty()) continue;
+            String owner = null;
+            String lookup = null;
+            for (var element : method.code().orElseThrow()) {
+                if (element instanceof ConstantInstruction.LoadConstantInstruction load) {
+                    if (load.constantEntry() instanceof StringEntry text && owner != null) {
+                        lookup = owner + "." + text.stringValue();
+                    }
+                    owner = load.constantEntry() instanceof ClassEntry c && apiOwner(c.asInternalName())
+                            ? c.asInternalName()
+                            : null;
+                } else if (element instanceof InvokeInstruction call) {
+                    if (lookup != null
+                            && call.owner().asInternalName().equals("java/lang/Class")
+                            && call.name().equalsString("getMethod")) found.reflective.add(lookup);
+                    lookup = null;
+                    owner = null;
+                }
             }
         }
     }

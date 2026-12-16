@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 1.16: its constants, records and functions. */
+/** Interface soulshale.players 1.17: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulPlayers {
     private SoulPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 16;
+    public static final int VERSION_MINOR = 17;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -394,7 +394,7 @@ public final class SoulPlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 1;
-    public static final int MINOR = 16;
+    public static final int MINOR = 17;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1181,6 +1181,51 @@ public final class SoulPlayers {
         Native.bump();
         try {
             return (int) H_delete_chat.H.invokeExact(plugin, player, signature);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_resend_inventory {
+        static final MethodHandle H = Native.link(T.TABLE, "players.resend_inventory", 416, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT), false);
+    }
+    /** players.resend_inventory [write(player)] (normal). */
+    public static int resend_inventory(MemorySegment ctx, MemorySegment player) {
+        Native.bump();
+        try {
+            return (int) H_resend_inventory.H.invokeExact(ctx, player);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_request_respawn {
+        static final MethodHandle H = Native.link(T.TABLE, "players.request_respawn", 424, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT), false);
+    }
+    /** players.request_respawn [write(player)] (normal). */
+    public static int request_respawn(MemorySegment ctx, MemorySegment player) {
+        Native.bump();
+        try {
+            return (int) H_request_respawn.H.invokeExact(ctx, player);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_spectator_target {
+        static final MethodHandle H = Native.link(T.TABLE, "players.spectator_target", 432, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** players.spectator_target [read(player)] -> Uuid (normal). */
+    public static int spectator_target(MemorySegment ctx, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_spectator_target.H.invokeExact(ctx, player, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

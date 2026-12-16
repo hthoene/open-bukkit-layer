@@ -7,19 +7,19 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 1.32: its constants, records and functions. */
+/** Interface soulshale.events 1.33: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEvents extends SoulEventsPart1 {
     private SoulEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 32;
+    public static final int VERSION_MINOR = 33;
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 1;
-    public static final int MINOR = 32;
+    public static final int MINOR = 33;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -119,6 +119,21 @@ public final class SoulEvents extends SoulEventsPart1 {
         Native.bump();
         try {
             return (int) H_take_stages.H.invokeExact(plugin, ctx, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_fire_voice {
+        static final MethodHandle H = Native.link(T.TABLE, "events.fire_voice", 56, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** events.fire_voice [host] -> Bool (normal). */
+    public static int fire_voice(int plugin, int kind, MemorySegment player, int whispering, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_fire_voice.H.invokeExact(plugin, kind, player, whispering, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

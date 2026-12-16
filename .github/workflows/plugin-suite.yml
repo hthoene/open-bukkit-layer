@@ -139,4 +139,5 @@ jobs:
             build/scenario-test-older-1.21.11/run/*/*/logs/latest.log
             build/internals/report.md
             build/internals/refs.txt
+            build/internals/api-*.tsv
           if-no-files-found: warn

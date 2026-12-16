@@ -205,12 +205,18 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean isPersistent() {
-        return prop(SoulEntities.prop.SAVED, 1) != 0;
+        var state = VWorldGaps.Unspawned.state(this);
+        return state == null ? prop(SoulEntities.prop.SAVED, 1) != 0 : state.persistent;
     }
 
     /** Whether the entity is saved with its chunk (a mob's despawning is {@code setPersistenceRequired}). */
     @Override
     public void setPersistent(boolean persistent) {
+        var state = VWorldGaps.Unspawned.state(this);
+        if (state != null) {
+            state.persistent = persistent;
+            return;
+        }
         setProp(SoulEntities.prop.SAVED, persistent ? 1 : 0, "Entity.setPersistent");
     }
 
@@ -336,7 +342,11 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean isTicking() {
-        return true;
+        if (!isValid()) return false;
+        Location at = getLocation();
+        return at.getWorld() instanceof VWorld world
+                && VChunk.state(world, at.getBlockX() >> 4, at.getBlockZ() >> 4)
+                        == SoulChunks.chunk_state.ENTITY_TICKING;
     }
 
     // ----- Motion, teleports, removal
@@ -460,6 +470,12 @@ public abstract class VEntityCommon extends VEntityBase {
         if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) {
             throw new IllegalArgumentException(Float.isFinite(yaw) ? "pitch not finite" : "yaw not finite");
         }
+        if (VWorldGaps.Unspawned.isUnspawned(this)) {
+            lastYaw = Location.normalizeYaw(yaw);
+            lastPitch = Location.normalizePitch(pitch);
+            VEntityKinds.merge(this, java.util.Map.of("Rotation", List.of(lastYaw, lastPitch)));
+            return;
+        }
         Location at = getLocation();
         at.setYaw(yaw);
         at.setPitch(pitch);
@@ -493,6 +509,11 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public void remove() {
+        var state = VWorldGaps.Unspawned.state(this);
+        if (state != null) {
+            state.removed = true;
+            return;
+        }
         Object[] before = dataNow();
         if (before == null && removedData == null) {
             before = dyingData;

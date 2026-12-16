@@ -11,18 +11,19 @@ import org.openbukkit.abi.SoulCore;
 import org.openbukkit.jvm.Native;
 
 /**
- * The 8 slots of a villager's or wandering trader's own inventory ({@code AbstractVillager.getInventory}),
- * read from and written to the server as {@code /item} names them ({@code mob.inventory.<n>}).
+ * Entity inventories backed by the server's container slots or {@code mob.inventory.<n>}.
  */
 public abstract class VMobInventory extends VInventory {
     private static final MethodHandle NEW = Impl.constructor(VMobInventory.class, Entity.class);
-    /** {@code AbstractVillager}'s {@code SimpleContainer} size. */
-    private static final int SIZE = 8;
+    private final NativeBatch.Holder container;
 
     private final Entity mob;
 
     protected VMobInventory(Entity mob) {
         this.mob = mob;
+        container = mob instanceof org.bukkit.entity.ChestBoat || mob instanceof org.bukkit.entity.Minecart
+                ? NativeBatch.Holder.entity(mob.getUniqueId())
+                : null;
     }
 
     static VMobInventory create(Entity mob) {
@@ -35,8 +36,10 @@ public abstract class VMobInventory extends VInventory {
 
     @Override
     VItemStack slot(int index) {
-        String[] snbt = new String[1];
-        if (EntityApi.slot(mob.getUniqueId(), "mob.inventory." + index, snbt) != SoulCore.status.OK) {
+        String[] snbt = container == null ? new String[1] : NativeBatch.slots(container, index, 1);
+        if (snbt == null
+                || container == null
+                        && EntityApi.slot(mob.getUniqueId(), "mob.inventory." + index, snbt) != SoulCore.status.OK) {
             return null;
         }
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
@@ -45,6 +48,12 @@ public abstract class VMobInventory extends VInventory {
 
     @Override
     void put(int index, VItemStack stack) {
+        if (container != null) {
+            Ctx.check(
+                    NativeBatch.setSlots(container, index, new org.bukkit.inventory.ItemStack[] {stack}),
+                    "Inventory.setItem");
+            return;
+        }
         Ctx.check(
                 EntityApi.setSlot(mob.getUniqueId(), "mob.inventory." + index, stack == null ? "{}" : stack.toSnbt()),
                 "Inventory.setItem");
@@ -52,7 +61,9 @@ public abstract class VMobInventory extends VInventory {
 
     @Override
     public int getSize() {
-        return SIZE;
+        if (mob instanceof org.bukkit.entity.Allay) return 1;
+        if (container == null) return 8;
+        return mob instanceof org.bukkit.entity.minecart.HopperMinecart ? 5 : 27;
     }
 
     @Override
@@ -72,6 +83,6 @@ public abstract class VMobInventory extends VInventory {
 
     @Override
     public InventoryType getType() {
-        return InventoryType.CHEST;
+        return mob instanceof org.bukkit.entity.minecart.HopperMinecart ? InventoryType.HOPPER : InventoryType.CHEST;
     }
 }

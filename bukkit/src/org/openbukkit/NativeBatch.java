@@ -87,13 +87,17 @@ final class NativeBatch {
 
     /** The SNBT of slots {@code 0..count} of a holder ({@code ""} for an empty slot); null when the server refused. */
     static String[] slots(Holder holder, int count) {
+        return slots(holder, 0, count);
+    }
+
+    static String[] slots(Holder holder, int first, int count) {
         if (!Has.HOLDERS) {
             return null;
         }
         var s = Native.scratch();
         MemorySegment data = s.alloc(8L * Math.max(count, 1));
         data.fill((byte) 0);
-        int status = SoulInventories.slots(Ctx.current(), holder.record(s), 0, s.items(data, count));
+        int status = SoulInventories.slots(Ctx.current(), holder.record(s), first, s.items(data, count));
         if (status != SoulCore.status.OK) {
             return null;
         }

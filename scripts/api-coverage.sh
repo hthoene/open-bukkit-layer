@@ -4,17 +4,23 @@
 # (every counted method with its status: implemented, throws, missing).
 # --check <classes dir>: only fails when a layer method serves an API method with another return
 # type (the quick check; the classes are compiled already).
-# Usage: scripts/api-coverage.sh [--no-compile | --check <classes dir>]
+# Usage: scripts/api-coverage.sh [--no-compile | --check <classes dir> | --calls <scan dir>]
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
-fetch_libraries
+if [[ "${1:-}" != --calls || -z "${CLASSPATH_LIBS:-}" ]]; then
+    fetch_libraries
+fi
 CLASSES="$BUILD/coverage/bukkit"
 OUT="$BUILD/api-coverage"
-CHECK=""
+CHECK=()
 if [[ "${1:-}" == --check ]]; then
     CLASSES="$2"
     OUT="$BUILD/check/api-coverage"
-    CHECK=--check
+    CHECK=(--check)
+elif [[ "${1:-}" == --calls ]]; then
+    CLASSES="$BUILD/classes/bukkit"
+    OUT="$2"
+    CHECK=(--calls "$OUT")
 elif [[ "${1:-}" != --no-compile ]]; then
     fetch_minecraft
     compile_java "$BUILD/coverage/jvm" "" openbukkit-jvm/java/src
@@ -23,7 +29,7 @@ elif [[ "${1:-}" != --no-compile ]]; then
 fi
 PAPER_API="$(tr ':' '\n' <<<"$CLASSPATH_LIBS" | grep '/paper-api-')"
 # Family bases: the layer makes their subclasses for every subinterface at run time (Impl.of).
-"$JAVA" scripts/ApiCoverage.java "$PAPER_API" "$CLASSES" "$OUT" $CHECK \
+"$JAVA" -cp "$CLASSPATH_LIBS" scripts/ApiCoverage.java "$PAPER_API" "$CLASSES" "$OUT" "${CHECK[@]}" \
     org.openbukkit.VEntity=org.bukkit.entity.Entity \
     org.openbukkit.VItemMeta=org.bukkit.inventory.meta.ItemMeta \
     org.openbukkit.VBlockData=org.bukkit.block.data.BlockData \

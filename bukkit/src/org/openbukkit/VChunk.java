@@ -123,17 +123,15 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     /** Loads the chunk now, generating it when it never was. */
     @Override
     public boolean load() {
-        Native.scratch();
-        return SoulChunks.load(Ctx.current(), Api.world(world.id), x, z) == SoulCore.status.OK;
+        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> load());
+        return isLoaded() || (NativeAccess.loadChunk(world.id, x, z) && isLoaded());
     }
 
     /** Loads the chunk now; without {@code generate} only a chunk that was generated in full. */
     @Override
     public boolean load(boolean generate) {
-        if (!generate && !isLoaded() && !isGenerated()) {
-            return false;
-        }
-        return load();
+        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> load(generate));
+        return (generate || isGenerated()) && load();
     }
 
     /** Whether the chunk was generated in full (it is loaded, or saved as a full chunk). */

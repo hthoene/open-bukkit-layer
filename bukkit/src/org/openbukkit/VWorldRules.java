@@ -141,7 +141,23 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
         var s = Native.scratch();
         MemorySegment world = Api.world(id);
         MemorySegment rule = s.str(name);
-        return Native.readString(buf -> SoulWorlds.game_rule(Native.plugin, world, rule, buf));
+        MemorySegment out = s.strBuf(64);
+        int status = SoulWorlds.game_rule(Native.plugin, world, rule, out);
+        if (status == SoulCore.status.NOT_FOUND) {
+            WorldApi.info(id);
+            return null;
+        }
+        Ctx.check(status, "World game rule " + name);
+        String value = Native.string(out, true);
+        if (value == null || value.isBlank()) throw new IllegalStateException("Missing game rule value");
+        return value;
+    }
+
+    boolean booleanRule(String name) {
+        String value = ruleText(name);
+        if ("true".equals(value)) return true;
+        if ("false".equals(value)) return false;
+        throw new IllegalStateException("Missing or invalid world rule " + name);
     }
 
     @Override
@@ -215,11 +231,6 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
 
     /** The border warning time a plugin set last in ticks (Paper keeps ticks, the server whole seconds); -1 for none. */
     volatile int borderWarningTicks = -1;
-    /** The border as last read on the world's owner ({@code BorderInfo} bytes) and when (nanoTime), for other threads. */
-    volatile byte[] borderLast;
-
-    volatile long borderLastNanos;
-
     /** An entry of a data-driven registry as its JSON; empty when the server does not have it. */
     static com.google.gson.JsonObject registryEntry(String registry, String key) {
         var s = Native.scratch();
@@ -231,27 +242,13 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
         return new com.google.gson.JsonObject();
     }
 
-    /**
-     * The world's dimension type: the one named like the world, else the one of its environment
-     * (Vanilla's {@code overworld}, {@code the_nether}, {@code the_end}).
-     */
     private com.google.gson.JsonObject dimension() {
         com.google.gson.JsonObject d = dimension;
         if (d == null) {
-            d = registryEntry("minecraft:dimension_type", key);
-            if (d.isEmpty()) {
-                d = registryEntry(
-                        "minecraft:dimension_type",
-                        switch (getEnvironment()) {
-                            case NETHER -> "minecraft:the_nether";
-                            case THE_END -> "minecraft:the_end";
-                            default -> "minecraft:overworld";
-                        });
-            }
-            if (!d.isEmpty()) {
-                // not before the server has its data packs (an early call answers the defaults)
-                dimension = d;
-            }
+            String type = WorldApi.info(id).dimensionType();
+            d = registryEntry("minecraft:dimension_type", type);
+            if (d.isEmpty()) throw new IllegalStateException("Unavailable dimension type " + type);
+            dimension = d;
         }
         return d;
     }
@@ -387,7 +384,8 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
         com.google.gson.JsonElement e = registryEntry(
                         "minecraft:worldgen/biome", getBiome(x, y, z).getKey().toString())
                 .get("temperature");
-        return e != null && e.isJsonPrimitive() ? e.getAsDouble() : 0;
+        if (e == null || !e.isJsonPrimitive()) throw new IllegalStateException("Unavailable biome temperature");
+        return e.getAsDouble();
     }
 
     /** The downfall of the biome at a position (its data pack entry). */
@@ -396,6 +394,7 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
         com.google.gson.JsonElement e = registryEntry(
                         "minecraft:worldgen/biome", getBiome(x, y, z).getKey().toString())
                 .get("downfall");
-        return e != null && e.isJsonPrimitive() ? e.getAsDouble() : 0;
+        if (e == null || !e.isJsonPrimitive()) throw new IllegalStateException("Unavailable biome downfall");
+        return e.getAsDouble();
     }
 }

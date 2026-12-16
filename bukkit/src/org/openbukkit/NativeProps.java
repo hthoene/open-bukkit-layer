@@ -350,17 +350,14 @@ final class NativeProps {
 
     static void setWorld(World world, int prop, Supplier<MemorySegment> value, String what) {
         worlds(what);
-        int status = setWorldNow(world, prop, value);
-        if (status == SoulCore.status.WRONG_OWNER && Ctx.asyncTask()) {
+        if (Ctx.asyncTask()) {
             Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> {
                 setWorld(world, prop, value, what);
                 return null;
             });
             return;
         }
-        if (!NativeAccess.defer(world, status, () -> setWorldNow(world, prop, value))) {
-            Ctx.check(status, what);
-        }
+        Ctx.check(setWorldNow(world, prop, value), what);
     }
 
     private static int setWorldNow(World world, int prop, Supplier<MemorySegment> value) {

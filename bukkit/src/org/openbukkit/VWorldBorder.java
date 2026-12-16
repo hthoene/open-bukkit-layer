@@ -30,51 +30,18 @@ public abstract class VWorldBorder implements WorldBorder {
         }
     }
 
-    /** How long other threads read the border as last read on the world's owner: one tick. */
-    private static final long FRESH_NANOS = 50_000_000L;
-
-    /**
-     * The border's values. Outside the callbacks (Paper allows other threads) the world's border
-     * as last read on its owner, at most a tick old, else read there (map renderers read it for
-     * every block, Pl3xMap).
-     */
     private MemorySegment read() {
-        var s = Native.scratch();
-        MemorySegment info = s.alloc(SoulWorlds.BorderInfo.SIZE);
-        if (Ctx.current().equals(MemorySegment.NULL)) {
-            byte[] b = world.borderLast;
-            if (b == null || System.nanoTime() - world.borderLastNanos > FRESH_NANOS) {
-                b = readOnMain();
-            }
-            MemorySegment.copy(b, 0, info, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, b.length);
+        if (Ctx.asyncTask()) {
+            byte[] copy = Layer.server.scheduler.onWorldAndWait(
+                    world.id, () -> read().toArray(java.lang.foreign.ValueLayout.JAVA_BYTE));
+            MemorySegment info = Native.scratch().alloc(SoulWorlds.BorderInfo.SIZE);
+            info.copyFrom(MemorySegment.ofArray(copy));
             return info;
         }
+        MemorySegment info = Native.scratch().alloc(SoulWorlds.BorderInfo.SIZE);
         info.set(JAVA_INT, SoulWorlds.BorderInfo.size, (int) SoulWorlds.BorderInfo.SIZE);
         Ctx.check(SoulWorlds.border(Ctx.current(), Api.world(world.id), info), "WorldBorder");
-        world.borderLastNanos = System.nanoTime();
-        world.borderLast = info.toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
         return info;
-    }
-
-    /** Reads the border on the world's owner for a thread outside the callbacks, waiting for it. */
-    private byte[] readOnMain() {
-        var future = new java.util.concurrent.CompletableFuture<byte[]>();
-        Layer.server.scheduler.onWorld(world.id, () -> {
-            try {
-                read();
-                future.complete(world.borderLast);
-            } catch (RuntimeException e) {
-                future.completeExceptionally(e);
-            }
-        });
-        try {
-            return future.get(5, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("WorldBorder: interrupted", e);
-        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
-            throw new IllegalStateException("WorldBorder: not readable from this thread", e);
-        }
     }
 
     @Override
@@ -142,6 +109,13 @@ public abstract class VWorldBorder implements WorldBorder {
 
     /** Changes the border (on the world's owner): the current values, changed by {@code change}, set at once. */
     private void change(java.util.function.Consumer<MemorySegment> change) {
+        if (Ctx.asyncTask()) {
+            Layer.server.scheduler.onWorldAndWait(world.id, () -> {
+                change(change);
+                return null;
+            });
+            return;
+        }
         MemorySegment info = read();
         MemorySegment next = Native.scratchKept().alloc(SoulWorlds.BorderInfo.SIZE);
         MemorySegment.copy(info, 0, next, 0, SoulWorlds.BorderInfo.SIZE);
@@ -152,7 +126,6 @@ public abstract class VWorldBorder implements WorldBorder {
             throw new IllegalArgumentException("WorldBorder: a value is outside the border's limits");
         }
         Ctx.check(status, "WorldBorder");
-        world.borderLast = null;
     }
 
     /** A size that stays (no movement). */

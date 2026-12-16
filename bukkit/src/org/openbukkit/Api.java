@@ -91,7 +91,10 @@ public final class Api {
         }
         refreshWorlds();
         known = handles;
-        return index >= 0 && index < known.length && known[index] != -1 ? known[index] : Integer.toUnsignedLong(index);
+        if (index < 0 || index >= known.length || known[index] == -1) {
+            throw new IllegalStateException("Missing world handle " + index);
+        }
+        return known[index];
     }
 
     /** Reads the loaded worlds' handles again (a world was loaded or unloaded). */
@@ -99,10 +102,14 @@ public final class Api {
         if (Native.host.byteSize() == 0) {
             return;
         }
+        handles = readWorlds();
+    }
+
+    static long[] readWorlds() {
         long[] next = new long[Math.max(handles.length, 8)];
         java.util.Arrays.fill(next, -1);
         long[][] box = {next};
-        Native.forEach(sink -> SoulWorlds.list(Native.plugin, sink), item -> {
+        int status = Native.forEach(sink -> SoulWorlds.list(Native.plugin, sink), item -> {
             long h = Native.handle(item, 0);
             int i = Native.index(h);
             if (i >= box[0].length) {
@@ -112,7 +119,12 @@ public final class Api {
             }
             box[0][i] = h;
         });
-        handles = box[0];
+        Ctx.check(status, "Server world handles");
+        return box[0];
+    }
+
+    static synchronized void publishWorlds(long[] current) {
+        handles = current;
     }
 
     /** A {@code WorldHandle} record of the world with this index, in the thread's scratch. */

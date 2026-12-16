@@ -398,7 +398,7 @@ interface VWorldGaps extends World {
     @Override
     default void setBiome(int x, int y, int z, org.bukkit.block.Biome biome) {
         VEntityKinds.notNull(biome, "Biome");
-        NativeAccess.setBiome(self(), x, y, z, x, y, z, biome.getKey().toString());
+        self().getBlockAt(x, y, z).setBiome(biome);
     }
 
     /** The features of the enabled data packs, {@code minecraft:vanilla} always. */
@@ -422,7 +422,7 @@ interface VWorldGaps extends World {
     @SuppressWarnings("deprecation")
     default void setBiome(int x, int z, org.bukkit.block.Biome biome) {
         VEntityKinds.notNull(biome, "Biome");
-        NativeAccess.setBiome(
+        if (!NativeAccess.setBiome(
                 self(),
                 x,
                 getMinHeight(),
@@ -430,7 +430,9 @@ interface VWorldGaps extends World {
                 x,
                 getMaxHeight() - 1,
                 z,
-                biome.getKey().toString());
+                biome.getKey().toString())) {
+            throw new IllegalStateException("World.setBiome failed");
+        }
     }
 
     /**

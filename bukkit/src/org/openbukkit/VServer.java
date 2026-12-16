@@ -842,12 +842,18 @@ public abstract class VServer extends VServerWorlds {
         if (player != null) {
             return player;
         }
+        if (Ctx.asyncTask()) return scheduler.onWorldAndWait(VScheduler.GLOBAL, () -> getEntity(id));
+        RuntimeException failure = null;
         for (VWorld w : worlds) {
-            org.bukkit.entity.Entity e = w == null ? null : w.getEntity(id);
-            if (e != null) {
-                return e;
+            if (w == null) continue;
+            try {
+                org.bukkit.entity.Entity e = w.getEntity(id);
+                if (e != null) return e;
+            } catch (IllegalStateException | UnsupportedOperationException e) {
+                failure = e;
             }
         }
+        if (failure != null) throw failure;
         return null;
     }
 

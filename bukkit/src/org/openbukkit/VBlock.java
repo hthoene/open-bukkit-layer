@@ -96,12 +96,6 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
         set(((VBlockData) data).state, applyPhysics, "Block.setBlockData");
     }
 
-    /**
-     * Sets the block: now when the running callback owns its world, else in the world's next tick
-     * (an event fired while the world ticks, which only reads it).
-     */
-    // ReturnValueIgnored: the write is retried for its effect; a status after the event has no caller to go to.
-    @SuppressWarnings("ReturnValueIgnored")
     private void set(int state, boolean applyPhysics, String what) {
         // CraftBukkit removes the old block entity first: no contents, experience, record or book drop.
         int mode = (applyPhysics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS)
@@ -114,10 +108,6 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
         // Paper loads the chunk of a block a plugin sets (VoxelBench's chunk ticking test).
         if (status == SoulCore.status.NOT_LOADED && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
             status = call.getAsInt();
-        }
-        if (status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
-            Layer.server.scheduler.onWorld(world.id, call::getAsInt);
-            return;
         }
         Ctx.check(status, what);
     }
@@ -179,7 +169,8 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
         String key = NativeAccess.biome(world, x, y, z);
         org.bukkit.NamespacedKey k = key == null ? null : org.bukkit.NamespacedKey.fromString(key);
         org.bukkit.block.Biome b = k == null ? null : org.bukkit.Registry.BIOME.get(k);
-        return b != null ? b : org.bukkit.block.Biome.PLAINS;
+        if (b == null) throw new IllegalStateException("Unknown biome " + key);
+        return b;
     }
 
     @Override
@@ -340,7 +331,9 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
 
     @Override
     public void setBiome(org.bukkit.block.Biome biome) {
-        NativeAccess.setBiome(world, x, y, z, x, y, z, biome.getKey().toString());
+        if (!NativeAccess.setBiome(world, x, y, z, x, y, z, biome.getKey().toString())) {
+            throw new IllegalStateException("Block.setBiome failed");
+        }
     }
 
     // ----- Metadata (Metadatable): per block position, kept for the server's lifetime as

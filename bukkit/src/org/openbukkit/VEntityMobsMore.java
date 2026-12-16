@@ -284,14 +284,11 @@ final class VEntityMobsMore {
 
         @Override
         default void setColor(org.bukkit.Color color) {
-            Map<String, Object> c = contents();
             if (color == null) {
-                if (c.containsKey("custom_color")) {
-                    throw new UnsupportedOperationException(
-                            "Open Bukkit Layer: an arrow's color cannot be cleared yet");
-                }
+                VEntityKinds.removeField(this, "item", "components", "minecraft:potion_contents", "custom_color");
                 return;
             }
+            Map<String, Object> c = contents();
             c.put("custom_color", color.asARGB());
             write(c);
         }
@@ -327,14 +324,11 @@ final class VEntityMobsMore {
 
         @Override
         default void setBasePotionType(PotionType type) {
-            Map<String, Object> c = contents();
             if (type == null) {
-                if (c.containsKey("potion")) {
-                    throw new UnsupportedOperationException(
-                            "Open Bukkit Layer: an arrow's base potion cannot be cleared yet");
-                }
+                VEntityKinds.removeField(this, "item", "components", "minecraft:potion_contents", "potion");
                 return;
             }
+            Map<String, Object> c = contents();
             c.put("potion", type.getKey().toString());
             write(c);
         }

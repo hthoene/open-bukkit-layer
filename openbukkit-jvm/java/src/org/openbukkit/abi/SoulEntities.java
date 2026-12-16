@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 1.17: its constants, records and functions. */
+/** Interface soulshale.entities 1.18: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 17;
+    public static final int VERSION_MINOR = 18;
 
     /** Constants prop. */
     public static final class prop {
@@ -251,6 +251,10 @@ public final class SoulEntities {
         public static final int XP_ORB_TRIGGER = 283;
         public static final int SNIFFER_CAN_DIG = 284;
         public static final int HURT_DIRECTION = 285;
+        public static final int CLEAR_POTION_COLOR = 286;
+        public static final int CLEAR_BASE_POTION = 287;
+        public static final int FORGET_MEMORY = 288;
+        public static final int CREEPER_IGNITER = 289;
     }
 
     /** Constants xp_orb_reason. */
@@ -489,7 +493,7 @@ public final class SoulEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 17;
+    public static final int MINOR = 18;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

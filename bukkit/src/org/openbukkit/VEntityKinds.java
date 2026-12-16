@@ -3,6 +3,7 @@ package org.openbukkit;
 
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
+import java.lang.foreign.MemorySegment;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -202,6 +203,71 @@ public final class VEntityKinds {
         if (status != SoulCore.status.NOT_FOUND
                 && !(status == SoulCore.status.INVALID_ARGUMENT && e instanceof org.bukkit.entity.Player)) {
             Ctx.check(status, "Entity data");
+        }
+    }
+
+    static void removeField(Entity entity, String... path) {
+        if (VEntity.editRemoved(entity, data -> removeFrom(data, path, 0))) return;
+        Map<String, Object> detached = DETACHED.get(entity.getUniqueId());
+        if (detached != null) {
+            removeFrom(detached, path, 0);
+            return;
+        }
+        removeLive(entity, path, true);
+    }
+
+    private static void removeLive(Entity entity, String[] path, boolean allowQueue) {
+        if (!fieldOperations()) {
+            throw new UnsupportedOperationException("Removing entity fields requires entities 1.18");
+        }
+        String field = path[path.length - 1];
+        int prop = switch (field) {
+            case "potion" -> SoulEntities.prop.CLEAR_BASE_POTION;
+            case "custom_color" -> SoulEntities.prop.CLEAR_POTION_COLOR;
+            default -> SoulEntities.prop.FORGET_MEMORY;
+        };
+        MemorySegment value;
+        if (prop == SoulEntities.prop.FORGET_MEMORY) {
+            int key = Api.key(field);
+            value = VEntityGameActs.record(SoulCore.value_tag.KEY);
+            value.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulCore.Value.key, key);
+        } else {
+            Native.scratch();
+            value = NativeProps.flag(true);
+        }
+        int status = SoulEntities.set(Ctx.current(), Native.scratchKept().uuid(entity.getUniqueId()), prop, value);
+        if (allowQueue
+                && entity instanceof VEntity v
+                && ((status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0)
+                        || (status == SoulCore.status.NOT_FOUND && v.awaitsSpawn()))) {
+            Layer.server.scheduler.onWorld(v.worldId(), () -> removeLive(entity, path, false));
+            return;
+        }
+        if (status == SoulCore.status.NOT_FOUND
+                && entity instanceof VEntity v
+                && !(v instanceof org.bukkit.entity.Player)) {
+            v.detachData();
+            VEntity.editRemoved(v, data -> removeFrom(data, path, 0));
+            return;
+        }
+        Ctx.check(status, "Remove " + field);
+    }
+
+    static boolean fieldOperations() {
+        return SoulEntities.hostMinor() >= 18;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void removeFrom(Map<String, Object> data, String[] path, int i) {
+        String key = path[i];
+        if (i == path.length - 1) {
+            data.remove(key);
+        } else if (data.get(key) instanceof Map<?, ?> nested) {
+            var copy = new LinkedHashMap<>((Map<String, Object>) nested);
+            removeFrom(copy, path, i + 1);
+            data.put(key, copy);
+        } else if (data.get(key) instanceof String && i == path.length - 2 && path[i + 1].equals("potion")) {
+            data.remove(key);
         }
     }
 

@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.slots 1.3: its constants, records and functions. */
+/** Interface soulshale.slots 1.4: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulSlots {
     private SoulSlots() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 3;
+    public static final int VERSION_MINOR = 4;
 
     /** Constants gen_stage. */
     public static final class gen_stage {
@@ -49,6 +49,7 @@ public final class SoulSlots {
     public static final class generator_flag {
         private generator_flag() {}
         public static final int REPLACE = 1;
+        public static final int BLOCK_ENTITIES = 2;
     }
 
     /** Record GenWorld: layout, size and field offsets. */
@@ -212,7 +213,7 @@ public final class SoulSlots {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.slots";
     public static final int MAJOR = 1;
-    public static final int MINOR = 3;
+    public static final int MINOR = 4;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

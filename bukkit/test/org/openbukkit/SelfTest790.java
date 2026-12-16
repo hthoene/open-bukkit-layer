@@ -50,7 +50,64 @@ final class SelfTest790 {
 
     static void run(VWorld world) throws Throwable {
         blocks(world);
+        population(world);
         entities(world);
+    }
+
+    private static void population(VWorld world) throws Throwable {
+        int[] ids = states(Material.STONE, Material.CHEST);
+        var region = VLimitedRegion.of(
+                java.lang.foreign.MemorySegment.ofArray(new int[48 * 48 * 16]),
+                java.lang.foreign.MemorySegment.NULL,
+                64,
+                16,
+                0,
+                0,
+                null,
+                world);
+        var chest = VTileKinds.of(
+                null,
+                0,
+                64,
+                0,
+                ids[1],
+                Snbt.compound("{id:'minecraft:chest',Items:[{id:'minecraft:stone',count:3,Slot:0b}]}"));
+        region.setBlockState(-16, 64, 31, chest);
+        chest.put("Items", List.of());
+        var saved = (VTileState) region.getBlockState(-16, 64, 31);
+        check(
+                saved.getInt("x", 0) == -16
+                        && saved.getInt("z", 0) == 31
+                        && VTileState.list(saved.get("Items")).size() == 1,
+                "generation owns one independent copy at the target position");
+        region.setBlockState(-16, 64, 31, saved);
+        check(region.getTileEntities().size() == 1, "repeated placement replaces the staged block entity");
+        try {
+            region.setBlockState(-17, 64, 31, chest);
+            check(false, "outside population area");
+        } catch (IllegalArgumentException expected) {
+            check(region.getTileEntities().size() == 1, "outside write leaves the area intact");
+        }
+        region.setBlockState(-16, 64, 31, block(0, 64, 0, ids[0]));
+        check(region.getTileEntities().isEmpty(), "replaced chest is not emitted");
+        var template = new VStructures.VStructure();
+        template.palettes.add(List.of());
+        template.entities.add(
+                new VStructures.EntityEntry(0.5, 0, 0.5, 0, 0, 0, java.util.Map.of("id", "minecraft:witch")));
+        template.place(
+                region,
+                new org.bukkit.util.BlockVector(0, 64, 0),
+                true,
+                org.bukkit.block.structure.StructureRotation.NONE,
+                org.bukkit.block.structure.Mirror.NONE,
+                0,
+                1,
+                new java.util.Random(0));
+        check(
+                region.getEntities().size() == 1
+                        && region.getEntities().getFirst().getType() == EntityType.WITCH,
+                "one structure entity in the generating region");
+        VWorldGaps.Unspawned.release(region.getEntities().getFirst());
     }
 
     private static void blocks(VWorld world) throws Throwable {

@@ -178,6 +178,7 @@ interface VWorldGaps extends World {
         static Entity spawn(Entity e, Location at, World world) {
             UUID id = e.getUniqueId();
             EntityType type = e.getType();
+            Entity igniter = e instanceof org.bukkit.entity.Creeper creeper ? creeper.getIgniter() : null;
             Map<String, Object> nbt = release(e);
             if (nbt == null) {
                 return null;
@@ -195,6 +196,7 @@ interface VWorldGaps extends World {
             if (spawned == null) {
                 return null;
             }
+            if (igniter != null && spawned instanceof org.bukkit.entity.Creeper creeper) creeper.ignite(igniter);
             if (e instanceof VEntity v && spawned.getUniqueId().equals(id)) {
                 v.world = (VWorld) world;
                 return e;

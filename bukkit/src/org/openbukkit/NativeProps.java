@@ -334,7 +334,7 @@ final class NativeProps {
         return true;
     }
 
-    private static int setBlockNow(World world, int x, int y, int z, int prop, Supplier<MemorySegment> value) {
+    static int setBlockNow(World world, int x, int y, int z, int prop, Supplier<MemorySegment> value) {
         var s = Native.scratch();
         MemorySegment handle = s.world(Api.handle(((VWorld) world).id));
         MemorySegment pos = s.pos(x, y, z);

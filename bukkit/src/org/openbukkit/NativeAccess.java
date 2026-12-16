@@ -173,7 +173,7 @@ public final class NativeAccess {
         return true;
     }
 
-    private static int setStateNow(World world, int x, int y, int z, int state, boolean physics, int bits) {
+    static int setStateNow(World world, int x, int y, int z, int state, boolean physics, int bits) {
         var s = Native.scratch();
         return SoulBlocks.set(
                 Ctx.current(),

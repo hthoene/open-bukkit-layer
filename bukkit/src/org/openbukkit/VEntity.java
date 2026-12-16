@@ -885,25 +885,60 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         mergeNbt("{ExplosionRadius:" + radius + "b}");
     }
 
+    private Entity detachedIgniter;
+
     public boolean isIgnited() {
-        return Boolean.TRUE.equals(nbt().get("ignited")) || number(nbt().get("ignited")) != 0;
+        Object value = VEntityKinds.nbt(this).get("ignited");
+        return Boolean.TRUE.equals(value) || number(value) != 0;
     }
 
     public void setIgnited(boolean ignited) {
-        mergeNbt("{ignited:" + ignited + "}");
+        ignition(ignited, null);
+    }
+
+    private void ignition(boolean ignited, Entity source) {
+        if (removedData != null || VEntityKinds.DETACHED.containsKey(getUniqueId())) {
+            VEntityKinds.merge(this, java.util.Map.of("ignited", ignited));
+            detachedIgniter = source;
+        } else if (VEntityKinds.fieldOperations()) {
+            UUID id = source == null ? null : source.getUniqueId();
+            int status = setIgnition(ignited, id);
+            if ((status == SoulCore.status.NOT_FOUND && awaitsSpawn())
+                    || (status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0)) {
+                Layer.server.scheduler.onWorld(
+                        worldId(), () -> Ctx.check(setIgnition(ignited, id), "Creeper ignition"));
+                return;
+            }
+            Ctx.check(status, "Creeper ignition");
+        } else if (source == null) {
+            mergeNbt("{ignited:" + ignited + "}");
+        } else {
+            throw new UnsupportedOperationException("Creeper ignition source requires entities 1.18");
+        }
+    }
+
+    private int setIgnition(boolean ignited, UUID source) {
+        var s = Native.scratch();
+        return SoulEntities.set(
+                Ctx.current(),
+                s.uuid(getUniqueId()),
+                SoulEntities.prop.CREEPER_IGNITER,
+                ignited ? NativeProps.uuid(source) : NativeProps.flag(false));
     }
 
     public void ignite() {
         setIgnited(true);
     }
 
-    public void ignite(org.bukkit.entity.Entity igniter) {
-        setIgnited(true);
+    public void ignite(Entity igniter) {
+        ignition(true, igniter);
     }
 
-    /** Who lit the creeper: the server does not record it (as Vanilla), so none. */
-    public org.bukkit.entity.Entity getIgniter() {
-        return null;
+    public Entity getIgniter() {
+        if (removedData != null || VEntityKinds.DETACHED.containsKey(getUniqueId())) return detachedIgniter;
+        if (!VEntityKinds.fieldOperations()) return null;
+        var id = NativeProps.uuidOf(VEntityGameActs.value(this, SoulEntities.prop.CREEPER_IGNITER, "Creeper igniter"));
+        return id == null ? null : org.bukkit.Bukkit.getEntity(id);
     }
 
     // ----- Firework rockets (NBT Life, LifeTime, FireworksItem, ShotAtAngle)

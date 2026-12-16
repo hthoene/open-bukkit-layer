@@ -89,10 +89,13 @@ public abstract class VServerExtra implements Server, VServerPaper {
         Commands.updateAll();
     }
 
-    /** The layer runs plugin code only while the server ticks, so it never sees the server paused. */
+    static boolean serverFlag(int flag) {
+        return SoulServer.hostMinor() >= 7 && (VTickManager.state() & flag) != 0;
+    }
+
     @Override
     public boolean isPaused() {
-        return false;
+        return serverFlag(SoulServer.tick_flag.PAUSED);
     }
 
     // ----- Recipes (VRecipes): the server's recipe manager; the recipes plugins added come back as they added them.

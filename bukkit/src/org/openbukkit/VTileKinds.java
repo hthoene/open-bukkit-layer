@@ -625,10 +625,7 @@ final class VTileKinds {
         @Override
         public void setProfile(io.papermc.paper.datacomponent.item.ResolvableProfile profile) {
             if (profile == null) {
-                if (get("profile") != null) {
-                    throw new UnsupportedOperationException(
-                            "Open Bukkit Layer: clearing a head's profile is not implemented yet");
-                }
+                clearField("profile");
                 return;
             }
             put("profile", VComponents.write("minecraft:profile", profile));
@@ -655,10 +652,7 @@ final class VTileKinds {
         @Override
         public void setNoteBlockSound(NamespacedKey sound) {
             if (sound == null) {
-                if (get("note_block_sound") != null) {
-                    throw new UnsupportedOperationException(
-                            "Open Bukkit Layer: clearing a head's note block sound is not implemented yet");
-                }
+                clearField("note_block_sound");
                 return;
             }
             put("note_block_sound", sound.toString());
@@ -711,7 +705,8 @@ final class VTileKinds {
 
         @Override
         public void customName(Component name) {
-            put("custom_name", textNbt(name));
+            if (name == null) clearField("custom_name");
+            else put("custom_name", textNbt(name));
         }
     }
 
@@ -906,10 +901,7 @@ final class VTileKinds {
         @Override
         public void setExitLocation(Location location) {
             if (location == null) {
-                if (get("exit_portal") != null) {
-                    throw new UnsupportedOperationException(
-                            "Open Bukkit Layer: clearing an end gateway's exit is not implemented yet");
-                }
+                clearField("exit_portal");
                 return;
             }
             if (location.getWorld() != null && !location.getWorld().equals(world)) {
@@ -1046,10 +1038,7 @@ final class VTileKinds {
         @Override
         public void setFlower(Location location) {
             if (location == null) {
-                if (get("flower_pos") != null) {
-                    throw new UnsupportedOperationException(
-                            "Open Bukkit Layer: clearing a beehive's flower is not implemented yet");
-                }
+                clearField("flower_pos");
                 return;
             }
             if (location.getWorld() != null && !location.getWorld().equals(world)) {

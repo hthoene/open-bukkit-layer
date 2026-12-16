@@ -560,9 +560,7 @@ final class VEntityProjectiles {
         @Override
         default void setColor(Color color) {
             if (color == null) {
-                if (nbt(this).get("potion_contents") instanceof Map<?, ?> p && p.containsKey("custom_color")) {
-                    throw new UnsupportedOperationException("Open Bukkit Layer: a cloud's color cannot be cleared yet");
-                }
+                VEntityKinds.removeField(this, "potion_contents", "custom_color");
                 return;
             }
             merge(this, "potion_contents", new LinkedHashMap<>(Map.of("custom_color", color.asARGB())));
@@ -571,10 +569,7 @@ final class VEntityProjectiles {
         @Override
         default void setBasePotionType(PotionType type) {
             if (type == null) {
-                if (nbt(this).get("potion_contents") instanceof Map<?, ?> p && p.containsKey("potion")) {
-                    throw new UnsupportedOperationException(
-                            "Open Bukkit Layer: a cloud's base potion cannot be cleared yet");
-                }
+                VEntityKinds.removeField(this, "potion_contents", "potion");
                 return;
             }
             merge(

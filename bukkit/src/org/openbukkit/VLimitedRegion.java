@@ -25,6 +25,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.generator.LimitedRegion;
 import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulSlots;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -55,6 +56,10 @@ public abstract class VLimitedRegion implements LimitedRegion {
     private final int chunkZ;
     private final GenBiomes ids;
     private final World world;
+
+    private record Tile(int x, int y, int z, String nbt) {}
+
+    private final Map<Long, Tile> tiles = new java.util.LinkedHashMap<>();
 
     protected VLimitedRegion(
             MemorySegment blocks,
@@ -130,6 +135,9 @@ public abstract class VLimitedRegion implements LimitedRegion {
             throw new IllegalArgumentException(
                     "Position " + x + " " + y + " " + z + " is outside the region of chunk " + chunkX + " " + chunkZ);
         }
+        if (tiles.containsKey(i) && Materials.of(state) != Materials.of(blocks.getAtIndex(JAVA_INT, i))) {
+            tiles.remove(i);
+        }
         blocks.setAtIndex(JAVA_INT, i, state);
     }
 
@@ -201,18 +209,20 @@ public abstract class VLimitedRegion implements LimitedRegion {
 
     @Override
     public void setBlockData(int x, int y, int z, BlockData data) {
-        set(
-                x,
-                y,
-                z,
-                data instanceof VBlockData v
-                        ? v.stateId()
-                        : ((VBlockData) VBlockData.parse(data.getAsString())).stateId());
+        set(x, y, z, stateId(data));
+    }
+
+    private static int stateId(BlockData data) {
+        return data instanceof VBlockData v
+                ? v.stateId()
+                : ((VBlockData) VBlockData.parse(data.getAsString())).stateId();
     }
 
     /** The block there as a state of no world (the chunk is still generating, its block entities are not made yet). */
     @Override
     public BlockState getBlockState(int x, int y, int z) {
+        Tile tile = tiles.get(index(x, y, z));
+        if (tile != null) return VTileKinds.of(null, x, y, z, stateAt(x, y, z), Snbt.compound(tile.nbt()));
         return blockState(x, y, z, stateAt(x, y, z));
     }
 
@@ -231,22 +241,40 @@ public abstract class VLimitedRegion implements LimitedRegion {
         return getBlockState(location.getBlockX(), location.getBlockY(), location.getBlockZ());
     }
 
-    /**
-     * Sets the state's block. Block entity data cannot go along: the generating chunk carries
-     * block states only, so a state with such data is refused rather than placed without it.
-     */
     @Override
     public void setBlockState(int x, int y, int z, BlockState state) {
         VEntityKinds.notNull(state, "State");
         if (state instanceof VTileState tile) {
-            java.util.Map<String, Object> nbt = new java.util.LinkedHashMap<>(tile.nbt());
-            nbt.keySet().removeAll(java.util.List.of("id", "x", "y", "z", "components"));
-            if (!nbt.isEmpty() || !tile.getPersistentDataContainer().isEmpty()) {
-                throw new UnsupportedOperationException(
-                        "Open Bukkit Layer: block entity data cannot be set in a generating region");
-            }
+            var nbt = new java.util.LinkedHashMap<>(tile.nbt());
+            if (tile.persistentDataChanged()) nbt.put(VTileState.KEY, tile.persistentData());
+            placeTile(x, y, z, tile.stateId(), nbt);
+        } else if (state instanceof org.bukkit.block.TileState) {
+            throw new IllegalArgumentException("Unknown block entity state");
+        } else if (state instanceof VBlockState v) {
+            set(x, y, z, v.stateId());
+        } else {
+            setBlockData(x, y, z, state.getBlockData());
         }
-        setBlockData(x, y, z, state.getBlockData());
+    }
+
+    void placeTile(int x, int y, int z, BlockData block, Map<String, Object> data) {
+        placeTile(x, y, z, stateId(block), data);
+    }
+
+    private void placeTile(int x, int y, int z, int block, Map<String, Object> data) {
+        if (!isInRegion(x, y, z)) throw new IllegalArgumentException("Block outside population area");
+        // The host checks the id against the final block, including writes by later populators.
+        String id = data.get("id") instanceof String given
+                ? given
+                : VTileKinds.blockEntityId(Materials.of(block), Map.of());
+        var nbt = new java.util.LinkedHashMap<>(data);
+        nbt.put("id", id);
+        nbt.put("x", x);
+        nbt.put("y", y);
+        nbt.put("z", z);
+        Tile tile = new Tile(x, y, z, Snbt.write(nbt));
+        set(x, y, z, block);
+        tiles.put(index(x, y, z), tile);
     }
 
     @Override
@@ -309,7 +337,9 @@ public abstract class VLimitedRegion implements LimitedRegion {
 
     @Override
     public List<BlockState> getTileEntities() {
-        return new ArrayList<>();
+        List<BlockState> result = new ArrayList<>();
+        for (Tile tile : tiles.values()) result.add(getBlockState(tile.x(), tile.y(), tile.z()));
+        return result;
     }
 
     @Override
@@ -363,13 +393,17 @@ public abstract class VLimitedRegion implements LimitedRegion {
     }
 
     private Entity create(Location at, EntityType type) {
+        return create(at, type, Map.of());
+    }
+
+    Entity create(Location at, EntityType type, Map<String, Object> data) {
         at.checkFinite();
         if (type == null || !type.isSpawnable() || type == EntityType.PLAYER || !isInRegion(at)) {
             throw new IllegalArgumentException("Cannot generate " + type + " at " + at);
         }
         Location here = at.clone();
         here.setWorld(world);
-        return VWorldGaps.Unspawned.create(world instanceof VWorld w ? w : null, type, here, Map.of());
+        return VWorldGaps.Unspawned.create(world instanceof VWorld w ? w : null, type, here, data);
     }
 
     @Override
@@ -404,26 +438,52 @@ public abstract class VLimitedRegion implements LimitedRegion {
     }
 
     void finish(MemorySegment sink) {
-        if (spawned.isEmpty()) return;
+        if (spawned.isEmpty() && tiles.isEmpty()) return;
+        if (!tiles.isEmpty() && SoulSlots.hostMinor() < 4) {
+            for (Tile tile : tiles.values()) {
+                var fields = Snbt.compound(tile.nbt());
+                fields.keySet().removeAll(List.of("id", "x", "y", "z"));
+                if (!fields.isEmpty())
+                    throw new UnsupportedOperationException("Generating block entities requires slots 1.4");
+            }
+            tiles.clear();
+            if (spawned.isEmpty()) return;
+        }
         if (sink.address() == 0) {
             throw new UnsupportedOperationException("Generating entities requires slots 1.3");
         }
         MemorySegment rec = sink.reinterpret(SoulCore.ByteSink.SIZE);
         MemorySegment write = rec.get(ADDRESS, SoulCore.ByteSink.write);
         MemorySegment state = rec.get(ADDRESS, SoulCore.ByteSink.state);
+        for (Tile tile : tiles.values()) {
+            emit(write, state, "{cx:" + chunkX + ",cz:" + chunkZ + ",block_entity:" + tile.nbt() + "}");
+        }
+        tiles.clear();
         for (Entity entity : spawned.values()) {
             Map<String, Object> nbt = VWorldGaps.Unspawned.release(entity);
             if (nbt == null) continue;
+            if (!(nbt.get("Pos") instanceof List<?> pos)
+                    || pos.size() != 3
+                    || !isInRegion(new Location(
+                            world,
+                            ((Number) pos.get(0)).doubleValue(),
+                            ((Number) pos.get(1)).doubleValue(),
+                            ((Number) pos.get(2)).doubleValue()))) {
+                throw new IllegalArgumentException("Entity moved outside population area");
+            }
             nbt.put("id", entity.getType().getKey().toString());
             nbt.put("UUID", VEntityKinds.uuidNbt(entity.getUniqueId()));
-            MemorySegment bytes = Native.scratch().str(Snbt.write(nbt));
-            try {
-                WRITE.invokeExact(write, state, bytes);
-            } catch (Throwable t) {
-                throw Native.rethrow(t);
-            }
+            emit(write, state, Snbt.write(nbt));
         }
         spawned.clear();
+    }
+
+    private static void emit(MemorySegment write, MemorySegment state, String record) {
+        try {
+            WRITE.invokeExact(write, state, Native.scratch().str(record));
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
     }
 
     @Override

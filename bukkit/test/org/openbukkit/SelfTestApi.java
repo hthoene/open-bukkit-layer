@@ -950,6 +950,35 @@ final class SelfTestApi {
     static void blockStates() throws Throwable {
         VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld", "world");
         java.util.function.Function<String, java.util.Map<String, Object>> nbt = s -> Snbt.compound(s);
+        var head = (org.bukkit.block.Skull)
+                VTileKinds.of(
+                        world,
+                        0,
+                        64,
+                        0,
+                        1,
+                        nbt.apply(
+                                "{id:'minecraft:skull',profile:{name:'Alex'},custom_name:'abc',note_block_sound:'minecraft:bell'}"));
+        head.setProfile(null);
+        ((VTileState) head).customName(null);
+        head.setNoteBlockSound(null);
+        check(
+                !head.hasOwner() && ((VTileState) head).customName() == null && head.getNoteBlockSound() == null,
+                "clear skull fields");
+        head.setNoteBlockSound(org.bukkit.NamespacedKey.minecraft("bell"));
+        check(head.getNoteBlockSound() != null, "a new sound cancels removal");
+        var hive = (org.bukkit.block.Beehive)
+                VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:'minecraft:beehive',flower_pos:[I;1,2,3]}"));
+        hive.setFlower(null);
+        var gate = (org.bukkit.block.EndGateway)
+                VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:'minecraft:end_gateway',exit_portal:[I;1,2,3]}"));
+        gate.setExitLocation(null);
+        check(hive.getFlower() == null && gate.getExitLocation() == null, "clear block entity targets");
+        var named = VTileKinds.of(
+                world, 0, 64, 0, 1, nbt.apply("{id:'minecraft:chest',CustomName:'box',Items:[{Slot:0b}]}"));
+        named.customName(null);
+        check(named.customName() == null && named.get("Items") != null, "clear name without touching inventory");
+        check(!Layer.server.isPaused() && !Layer.server.getServerConfig().isProxyEnabled(), "offline status");
         var sign = VTileKinds.of(
                 world,
                 0,

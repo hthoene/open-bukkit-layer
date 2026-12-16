@@ -9,6 +9,8 @@ import java.util.Set;
 import net.kyori.adventure.text.Component;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.TileState;
+import org.openbukkit.abi.SoulBlocks;
+import org.openbukkit.abi.SoulCore;
 
 /**
  * The state of a block with a block entity, as Bukkit's {@link TileState}: a snapshot of the
@@ -83,6 +85,11 @@ public abstract class VTileState
         dirty.add(key);
     }
 
+    final void clearField(String key) {
+        nbt().remove(key);
+        dirty.add(key);
+    }
+
     /** A text value of the snapshot (Vanilla's text in NBT), null without one. */
     final Component text(String key) {
         return textOf(get(key));
@@ -153,19 +160,39 @@ public abstract class VTileState
 
     @Override
     public boolean update(boolean force, boolean applyPhysics) {
-        if (!super.update(force, applyPhysics)) {
+        boolean deleting = dirty.stream().anyMatch(k -> !nbt.containsKey(k));
+        if (isPlaced() && deleting && SoulBlocks.hostMinor() < 11) {
+            throw new UnsupportedOperationException("Removing block entity fields requires blocks 1.11");
+        }
+        if (!updateBlock(force, applyPhysics, deleting)) {
             return false;
         }
         Map<String, Object> merge = new LinkedHashMap<>();
         for (String k : dirty) {
-            merge.put(k, nbt.get(k));
+            if (nbt.containsKey(k)) {
+                merge.put(k, nbt.get(k));
+            } else {
+                int prop = switch (k) {
+                    case "CustomName", "custom_name" -> SoulBlocks.block_prop.CLEAR_CUSTOM_NAME;
+                    case "profile" -> SoulBlocks.block_prop.CLEAR_PROFILE;
+                    case "note_block_sound" -> SoulBlocks.block_prop.CLEAR_NOTE_BLOCK_SOUND;
+                    case "exit_portal" -> SoulBlocks.block_prop.CLEAR_EXIT_PORTAL;
+                    case "flower_pos" -> SoulBlocks.block_prop.CLEAR_FLOWER;
+                    default -> throw new IllegalStateException(k);
+                };
+                if (NativeProps.setBlockNow(world, x, y, z, prop, () -> NativeProps.flag(true)) != SoulCore.status.OK)
+                    return false;
+            }
         }
         if (data != null) {
-            merge.put(KEY, persistentData());
+            var values = persistentData();
+            Object before = nbt.getOrDefault(KEY, Map.of());
+            if (!Snbt.write(before).equals(Snbt.write(values))) merge.put(KEY, values);
         }
-        if (!merge.isEmpty()) {
-            NativeAccess.mergeBlockEntityData(world, x, y, z, merge);
-        }
+        if (!merge.isEmpty() && !NativeAccess.mergeBlockEntityData(world, x, y, z, merge)) return false;
+        // A later rename on this snapshot must not replay old item slots or persistent data.
+        if (merge.containsKey(KEY)) nbt.put(KEY, merge.get(KEY));
+        dirty.clear();
         return true;
     }
 
@@ -177,11 +204,7 @@ public abstract class VTileState
 
     public void customName(Component name) {
         if (name == null) {
-            if (get("CustomName") != null) {
-                // A merge into the block entity only adds and replaces keys.
-                throw new UnsupportedOperationException(
-                        "Open Bukkit Layer: removing a block's custom name is not implemented yet");
-            }
+            clearField("CustomName");
             return;
         }
         put("CustomName", textNbt(name));

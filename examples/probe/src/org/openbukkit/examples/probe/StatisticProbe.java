@@ -7,8 +7,11 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Statistic;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.ExperienceOrb;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -18,6 +21,31 @@ final class StatisticProbe implements Listener {
     private static volatile List<Integer> seen = List.of();
 
     private static final List<String> actions = new ArrayList<>();
+
+    static final class CoalExperience implements Listener {
+        @EventHandler(priority = EventPriority.LOWEST)
+        public void onBreak(BlockBreakEvent event) {
+            if (event.getBlock().getType() == Material.COAL_ORE) {
+                event.setExpToDrop(2);
+            }
+        }
+    }
+
+    static Object coal(Player player) {
+        int drops = 0;
+        int xp = player.getTotalExperience();
+        for (var stack : player.getInventory().all(Material.COAL).values()) {
+            drops += stack.getAmount();
+        }
+        for (var entity : player.getNearbyEntities(8, 8, 8)) {
+            if (entity instanceof Item item && item.getItemStack().getType() == Material.COAL) {
+                drops += item.getItemStack().getAmount();
+            } else if (entity instanceof ExperienceOrb orb) {
+                xp += orb.getExperience() * orb.getCount();
+            }
+        }
+        return List.of(drops, xp, player.getStatistic(Statistic.MINE_BLOCK, Material.COAL_ORE));
+    }
 
     static void breakBlock(ProbePlugin plugin, Player player) {
         player.setLevel(11);

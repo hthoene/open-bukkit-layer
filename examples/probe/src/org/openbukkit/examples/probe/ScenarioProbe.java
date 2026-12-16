@@ -123,6 +123,11 @@ final class ScenarioProbe implements CommandExecutor {
                 yield "started";
             }
             case "interaction_result" -> interaction.result();
+            case "coal_xp" -> {
+                Bukkit.getPluginManager().registerEvents(new StatisticProbe.CoalExperience(), plugin);
+                yield "started";
+            }
+            case "coal" -> StatisticProbe.coal(Bukkit.getPlayerExact(a[0]));
             case "break_stats" -> {
                 Bukkit.getPluginManager().registerEvents(new StatisticProbe(), plugin);
                 yield "started";

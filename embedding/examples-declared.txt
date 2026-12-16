@@ -4,6 +4,7 @@ soulshale.lifecycle.plugins
 soulshale.lifecycle.provide_service
 soulshale.lifecycle.withdraw_service
 soulshale.lifecycle.find_service
+soulshale.lifecycle.keep_awake
 soulshale.data.*
 soulshale.events.*
 soulshale.commands.*
@@ -31,3 +32,4 @@ soulshale.maps.*
 soulshale.worldgen.*
 soulshale.client.*
 soulshale.structures.*
+soulshale.trim.*

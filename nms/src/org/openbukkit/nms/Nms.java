@@ -457,6 +457,11 @@ public final class Nms {
     static synchronized ReloadableServerResources resources() {
         if (resources == null) {
             resources = pending.get();
+            Fields.set(
+                    resources.getRecipeManager(),
+                    net.minecraft.world.item.crafting.RecipeManager.class,
+                    "openbukkitFeatures",
+                    features);
             pending = null;
         }
         return resources;

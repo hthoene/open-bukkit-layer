@@ -12,6 +12,21 @@ import org.bukkit.map.MapView;
 public abstract class CraftMapView implements MapView {
     protected CraftMapView() {}
 
+    private net.minecraft.world.level.saveddata.maps.MapItemSavedData worldMap;
+
+    /** Plugins mark pixels dirty here after drawing into the canvas buffer (NMS mode). */
+    @SuppressWarnings("deprecation")
+    public void mirrorBuffer(byte[] pixels) {
+        if (worldMap == null) {
+            var dimension = getWorld() instanceof org.bukkit.craftbukkit.CraftWorld world
+                    ? world.getHandle().dimension()
+                    : net.minecraft.world.level.Level.OVERWORLD;
+            worldMap = net.minecraft.world.level.saveddata.maps.MapItemSavedData.createForClient(
+                    getScale().getValue(), isLocked(), dimension);
+        }
+        worldMap.colors = pixels;
+    }
+
     /** The map as its renderers draw it for {@code player} now, with their cursors. */
     public abstract RenderData render(CraftPlayer player);
 

@@ -352,12 +352,12 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
     }
 
     /** {@code half}: top/bottom (stairs, trapdoors) or upper/lower (doors, tall plants). */
-    public Bisected.Half getHalf() {
+    protected Bisected.Half getHalf() {
         String v = prop("half");
         return v.equals("top") || v.equals("upper") ? Bisected.Half.TOP : Bisected.Half.BOTTOM;
     }
 
-    public void setHalf(Bisected.Half half) {
+    protected void setHalf(Bisected.Half half) {
         if (half == null) {
             throw new IllegalArgumentException("half cannot be null");
         }
@@ -377,11 +377,11 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         return max("dusted");
     }
 
-    public BlockFace getFacing() {
+    protected BlockFace getFacing() {
         return enumValue("facing", BlockFace.class);
     }
 
-    public void setFacing(BlockFace facing) {
+    protected void setFacing(BlockFace facing) {
         if (facing == null) {
             throw new IllegalArgumentException("facing cannot be null");
         }
@@ -397,11 +397,11 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         return enumValues("facing", BlockFace.class);
     }
 
-    public FaceAttachable.AttachedFace getAttachedFace() {
+    protected FaceAttachable.AttachedFace getAttachedFace() {
         return enumValue("face", FaceAttachable.AttachedFace.class);
     }
 
-    public void setAttachedFace(FaceAttachable.AttachedFace face) {
+    protected void setAttachedFace(FaceAttachable.AttachedFace face) {
         enumValue("face", face);
     }
 
@@ -481,11 +481,11 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         bool("open", open);
     }
 
-    public Axis getAxis() {
+    protected Axis getAxis() {
         return enumValue("axis", Axis.class);
     }
 
-    public void setAxis(Axis axis) {
+    protected void setAxis(Axis axis) {
         if (!values("axis").contains(axis.name().toLowerCase(Locale.ROOT))) {
             throw new IllegalArgumentException("Invalid axis, only " + values("axis") + " are allowed for this block");
         }
@@ -524,11 +524,11 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         BlockFace.SOUTH_SOUTH_EAST
     };
 
-    public BlockFace getRotation() {
+    protected BlockFace getRotation() {
         return ROTATIONS[integer("rotation") & 15];
     }
 
-    public void setRotation(BlockFace rotation) {
+    protected void setRotation(BlockFace rotation) {
         for (int i = 0; i < ROTATIONS.length; i++) {
             if (ROTATIONS[i] == rotation) {
                 integer("rotation", i);
@@ -559,11 +559,11 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         return min(segmentKey());
     }
 
-    public SideChaining.ChainPart getSideChain() {
+    protected SideChaining.ChainPart getSideChain() {
         return enumValue("side_chain", SideChaining.ChainPart.class);
     }
 
-    public void setSideChain(SideChaining.ChainPart part) {
+    protected void setSideChain(SideChaining.ChainPart part) {
         enumValue("side_chain", part);
     }
 
@@ -585,19 +585,19 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
 
     // ----- org.bukkit.block.data.type
 
-    public Bamboo.Leaves getLeaves() {
+    protected Bamboo.Leaves getLeaves() {
         return enumValue("leaves", Bamboo.Leaves.class);
     }
 
-    public void setLeaves(Bamboo.Leaves leaves) {
+    protected void setLeaves(Bamboo.Leaves leaves) {
         enumValue("leaves", leaves);
     }
 
-    public Bed.Part getPart() {
+    protected Bed.Part getPart() {
         return enumValue("part", Bed.Part.class);
     }
 
-    public void setPart(Bed.Part part) {
+    protected void setPart(Bed.Part part) {
         enumValue("part", part);
     }
 
@@ -621,19 +621,19 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         return max("honey_level");
     }
 
-    public Bell.Attachment getAttachment() {
+    protected Bell.Attachment getAttachment() {
         return enumValue("attachment", Bell.Attachment.class);
     }
 
-    public void setAttachment(Bell.Attachment attachment) {
+    protected void setAttachment(Bell.Attachment attachment) {
         enumValue("attachment", attachment);
     }
 
-    public BigDripleaf.Tilt getTilt() {
+    protected BigDripleaf.Tilt getTilt() {
         return enumValue("tilt", BigDripleaf.Tilt.class);
     }
 
-    public void setTilt(BigDripleaf.Tilt tilt) {
+    protected void setTilt(BigDripleaf.Tilt tilt) {
         enumValue("tilt", tilt);
     }
 
@@ -749,19 +749,19 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         bool("conditional", conditional);
     }
 
-    public CopperGolemStatue.Pose getCopperGolemPose() {
+    protected CopperGolemStatue.Pose getCopperGolemPose() {
         return enumValue("copper_golem_pose", CopperGolemStatue.Pose.class);
     }
 
-    public void setCopperGolemPose(CopperGolemStatue.Pose pose) {
+    protected void setCopperGolemPose(CopperGolemStatue.Pose pose) {
         enumValue("copper_golem_pose", pose);
     }
 
-    public Orientation getOrientation() {
+    protected Orientation getOrientation() {
         return enumValue("orientation", Orientation.class);
     }
 
-    public void setOrientation(Orientation orientation) {
+    protected void setOrientation(Orientation orientation) {
         enumValue("orientation", orientation);
     }
 
@@ -781,11 +781,11 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         bool("triggered", triggered);
     }
 
-    public CreakingHeart.State getCreakingHeartState() {
+    protected CreakingHeart.State getCreakingHeartState() {
         return enumValue("creaking_heart_state", CreakingHeart.State.class);
     }
 
-    public void setCreakingHeartState(CreakingHeart.State state) {
+    protected void setCreakingHeartState(CreakingHeart.State state) {
         enumValue("creaking_heart_state", state);
     }
 
@@ -813,11 +813,11 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         bool("cracked", cracked);
     }
 
-    public Door.Hinge getHinge() {
+    protected Door.Hinge getHinge() {
         return enumValue("hinge", Door.Hinge.class);
     }
 
-    public void setHinge(Door.Hinge hinge) {
+    protected void setHinge(Door.Hinge hinge) {
         enumValue("hinge", hinge);
     }
 
@@ -971,7 +971,7 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
      * ({@code block.note_block.<value>} or {@code block.note_block.imitate.<value>}); the one
      * without a sound for a value with none ({@code custom_head}).
      */
-    public org.bukkit.Instrument getInstrument() {
+    protected org.bukkit.Instrument getInstrument() {
         String value = prop("instrument");
         org.bukkit.Instrument soundless = null;
         for (org.bukkit.Instrument i : org.bukkit.Instrument.values()) {
@@ -988,7 +988,7 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         throw new IllegalStateException("Unknown note block instrument " + value);
     }
 
-    public void setInstrument(org.bukkit.Instrument instrument) {
+    protected void setInstrument(org.bukkit.Instrument instrument) {
         String v = instrumentValue(instrument);
         if (v == null) {
             java.util.Set<String> known = new java.util.HashSet<>();
@@ -1013,11 +1013,11 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         return path.substring(path.lastIndexOf('.') + 1);
     }
 
-    public org.bukkit.block.data.type.PotentSulfur.State getPotentSulfurState() {
+    protected org.bukkit.block.data.type.PotentSulfur.State getPotentSulfurState() {
         return enumValue("potent_sulfur_state", org.bukkit.block.data.type.PotentSulfur.State.class);
     }
 
-    public void setPotentSulfurState(org.bukkit.block.data.type.PotentSulfur.State state) {
+    protected void setPotentSulfurState(org.bukkit.block.data.type.PotentSulfur.State state) {
         enumValue("potent_sulfur_state", state);
     }
 
@@ -1102,11 +1102,11 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         bool("bloom", bloom);
     }
 
-    public SculkSensor.Phase getSculkSensorPhase() {
+    protected SculkSensor.Phase getSculkSensorPhase() {
         return enumValue("sculk_sensor_phase", SculkSensor.Phase.class);
     }
 
-    public void setSculkSensorPhase(SculkSensor.Phase phase) {
+    protected void setSculkSensorPhase(SculkSensor.Phase phase) {
         enumValue("sculk_sensor_phase", phase);
     }
 
@@ -1158,19 +1158,19 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         return min("layers");
     }
 
-    public Speleothem.Thickness getThickness() {
+    protected Speleothem.Thickness getThickness() {
         return enumValue("thickness", Speleothem.Thickness.class);
     }
 
-    public void setThickness(Speleothem.Thickness thickness) {
+    protected void setThickness(Speleothem.Thickness thickness) {
         enumValue("thickness", thickness);
     }
 
-    public BlockFace getVerticalDirection() {
+    protected BlockFace getVerticalDirection() {
         return enumValue("vertical_direction", BlockFace.class);
     }
 
-    public void setVerticalDirection(BlockFace direction) {
+    protected void setVerticalDirection(BlockFace direction) {
         enumValue("vertical_direction", direction);
     }
 
@@ -1186,11 +1186,11 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         bool("unstable", unstable);
     }
 
-    public TrialSpawner.State getTrialSpawnerState() {
+    protected TrialSpawner.State getTrialSpawnerState() {
         return enumValue("trial_spawner_state", TrialSpawner.State.class);
     }
 
-    public void setTrialSpawnerState(TrialSpawner.State state) {
+    protected void setTrialSpawnerState(TrialSpawner.State state) {
         enumValue("trial_spawner_state", state);
     }
 
@@ -1226,11 +1226,11 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         return min("eggs");
     }
 
-    public Vault.State getVaultState() {
+    protected Vault.State getVaultState() {
         return enumValue("vault_state", Vault.State.class);
     }
 
-    public void setVaultState(Vault.State state) {
+    protected void setVaultState(Vault.State state) {
         enumValue("vault_state", state);
     }
 }

@@ -4,7 +4,7 @@ package org.openbukkit;
 import java.awt.Color;
 import java.awt.Image;
 import java.util.Arrays;
-import org.bukkit.map.MapCanvas;
+import org.bukkit.craftbukkit.map.CraftMapCanvas;
 import org.bukkit.map.MapCursorCollection;
 import org.bukkit.map.MapFont;
 import org.bukkit.map.MapPalette;
@@ -14,7 +14,7 @@ import org.bukkit.map.MapView;
  * One renderer's drawing on a map: 128 by 128 map colour ids, {@link #UNSET} where it draws
  * nothing (what the renderers before it drew shows through). It keeps its pixels between renders.
  */
-final class VMapCanvas implements MapCanvas {
+final class VMapCanvas extends CraftMapCanvas {
     static final int SIZE = 128;
     /** A pixel the renderer left alone. */
     private static final byte UNSET = -1;
@@ -29,6 +29,14 @@ final class VMapCanvas implements MapCanvas {
     VMapCanvas(VMapView view) {
         this.view = view;
         Arrays.fill(pixels, UNSET);
+    }
+
+    @Override
+    public byte[] getBuffer() {
+        if (NmsMode.running()) {
+            view.mirrorBuffer(pixels);
+        }
+        return pixels;
     }
 
     /** All pixels from {@code colors} (the world renderer). */

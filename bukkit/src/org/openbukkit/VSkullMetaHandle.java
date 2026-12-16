@@ -21,13 +21,17 @@ public abstract class VSkullMetaHandle extends org.bukkit.craftbukkit.inventory.
             setPlayerProfile(null);
             return;
         }
+        setPlayerProfile(bukkitProfile(profile));
+    }
+
+    static PlayerProfile bukkitProfile(com.mojang.authlib.GameProfile profile) {
         UUID id = profile.id() == null || profile.id().equals(NIL) ? null : profile.id();
         String name = profile.name() == null || profile.name().isEmpty() ? null : profile.name();
         PlayerProfile p = VProfile.create(id, name);
         for (com.mojang.authlib.properties.Property prop : profile.properties().values()) {
             p.setProperty(new ProfileProperty(prop.name(), prop.value(), prop.signature()));
         }
-        setPlayerProfile(p);
+        return p;
     }
 
     /** Paper's setter of the owner as Mojang's resolvable profile (its partial profile counts). */

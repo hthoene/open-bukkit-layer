@@ -543,7 +543,10 @@ public abstract class VEntityCommon extends VEntityBase {
         if (!isValid()) return;
         getLocation();
         Object[] before = dataNow();
-        Ctx.check(SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove");
+        ApiEvents.removing(
+                this,
+                () -> Ctx.check(
+                        SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove"));
         if (before != null) keepData(before);
         NmsMode.removed(uuid);
         ApiEvents.removed(this);

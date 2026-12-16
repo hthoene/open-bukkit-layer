@@ -140,6 +140,9 @@ SCENARIOS = [
     ]},
     {"name": "Interaction drops", "plugins": [], "steps": [
         "con tp pt00001 7.5 200 3.5", "con gamemode survival pt00000", "con setblock 2 200 -2 stone", "a !slot 2",
+        "con setblock 3 200 1 note_block", "probe arm_break interaction_drop break pass",
+        "a !dig 3 200 1", "wait 1.5", "a !finish 3 200 1", "wait 1",
+        "probe break_drop interaction_drop check pt00000 total", "con kill @e[type=item]", "con clear pt00000",
         "con item replace entity pt00000 weapon.mainhand with emerald 4",
         "probe arm_pc interaction_drop player cancel", "a !use 2 200 -2 1",
         "probe player_cancelled interaction_drop check pt00000",
@@ -149,7 +152,7 @@ SCENARIOS = [
         "probe world_drop interaction_drop check pt00000",
         "probe arm_p interaction_drop player pass", "a !use 2 200 -2 1",
         "probe player_drop interaction_drop check pt00000",
-    ]},
+    ], "expect": {"break_drop": [r'"items": \["GOLD_INGOT x1"\]']}},
     # EntityDropItemEvent of a sheep a dispenser shears (cancelled: no wool drops, the sheep is
     # shorn all the same; then allowed) and Paper's PlayerPickBlockEvent of a middle click on a
     # block (cancelled: nothing changes; then moved to the last hotbar slot) and PlayerPickEntityEvent

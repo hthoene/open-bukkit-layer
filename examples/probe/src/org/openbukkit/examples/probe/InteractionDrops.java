@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.examples.probe;
 
+import java.util.Arrays;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Item;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -32,9 +36,13 @@ final class InteractionDrops implements Listener {
         }
         if (result == null) throw new IllegalStateException("Missing interaction drop result");
         var player = Bukkit.getPlayerExact(args[1]);
-        var items = player.getWorld().getNearbyEntities(player.getLocation(), 16, 8, 16).stream()
+        var ground = player.getWorld().getNearbyEntities(player.getLocation(), 16, 8, 16).stream()
                 .filter(Item.class::isInstance)
-                .map(e -> ((Item) e).getItemStack())
+                .map(e -> ((Item) e).getItemStack());
+        var stacks = args.length > 2 && args[2].equals("total")
+                ? Stream.concat(ground, Arrays.stream(player.getInventory().getContents()))
+                : ground;
+        var items = stacks.filter(i -> i != null && !i.getType().isAir())
                 .map(i -> i.getType().name() + " x" + i.getAmount())
                 .sorted()
                 .toList();
@@ -44,6 +52,17 @@ final class InteractionDrops implements Listener {
                 "items", items,
                 "playerDrops", playerDrops,
                 "spawns", spawns);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void replaceDrop(BlockBreakEvent event) {
+        if (!"break".equals(action)) return;
+        event.setDropItems(false);
+        var block = event.getBlock();
+        result = block.getWorld()
+                .dropItemNaturally(block.getLocation(), new ItemStack(Material.GOLD_INGOT))
+                .isValid();
+        action = null;
     }
 
     @EventHandler
@@ -57,7 +76,7 @@ final class InteractionDrops implements Listener {
                 ? player.dropItem(false)
                 : player.getWorld()
                         .dropItem(
-                                event.getClickedBlock().getLocation().add(0, 2, 0), new ItemStack(Material.DIAMOND, 2))
+                                event.getClickedBlock().getLocation().add(2, 2, 0), new ItemStack(Material.DIAMOND, 2))
                         .isValid();
         action = null;
     }

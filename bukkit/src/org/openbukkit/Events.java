@@ -241,7 +241,7 @@ final class Events {
                                 : SoulEvents.subscribe_flag.NESTED);
                 for (int i = PRIORITIES.length - 1; i >= 0; i--) {
                     EventPriority p = PRIORITIES[i];
-                    spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, nativePriority(p));
+                    spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, nativePriority(kind, p));
                     spec.set(ADDRESS, SoulEvents.SubscribeSpec.user, MemorySegment.ofAddress(p.ordinal()));
                     int status = SoulEvents.subscribe(Native.plugin, spec, out);
                     if (status != SoulCore.status.OK && p == EventPriority.MONITOR) {
@@ -260,14 +260,16 @@ final class Events {
         }
     }
 
-    private static int nativePriority(EventPriority p) {
+    private static int nativePriority(int kind, EventPriority p) {
         return switch (p) {
             case LOWEST -> SoulCore.priority.LOWEST;
             case LOW -> SoulCore.priority.LOW;
             case NORMAL -> SoulCore.priority.NORMAL;
             case HIGH -> SoulCore.priority.HIGH;
             case HIGHEST -> SoulCore.priority.HIGHEST;
-            case MONITOR -> SoulCore.priority.MONITOR;
+            // Block break listeners still replace drops here. Finish before read-only native monitors.
+            case MONITOR ->
+                kind == SoulEvents.event.BLOCK_BREAK ? SoulCore.priority.MONITOR - 1 : SoulCore.priority.MONITOR;
         };
     }
 
@@ -1128,8 +1130,7 @@ final class Events {
                 event.setDropItems(header.get(JAVA_INT, SoulEvents.PlayerBlockEvent.drop_items) != 0);
             }
             Layer.server.pluginManager.call(event, p);
-            if (p == EventPriority.MONITOR) return;
-            cancel(event.isCancelled());
+            if (p != EventPriority.MONITOR) cancel(event.isCancelled());
             if (extended) {
                 header.set(JAVA_INT, SoulEvents.PlayerBlockEvent.experience, Math.max(0, event.getExpToDrop()));
                 header.set(JAVA_INT, SoulEvents.PlayerBlockEvent.drop_items, event.isDropItems() ? 1 : 0);

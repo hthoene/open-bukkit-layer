@@ -289,6 +289,10 @@ final class ScenarioProbe implements CommandExecutor {
 
     private Object inventoryQuery(String kind, String[] a) {
         return switch (kind) {
+            case "active_hand" -> {
+                Player player = Bukkit.getPlayerExact(a[0]);
+                yield player.hasActiveItem() ? player.getActiveItemHand().name() : "idle";
+            }
             case "async_item" -> {
                 Player player = Bukkit.getPlayerExact(a[0]);
                 int slot = Integer.parseInt(a[1]);

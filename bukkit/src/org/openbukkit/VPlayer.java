@@ -296,7 +296,7 @@ public abstract class VPlayer extends VPlayerDisplay
     @Override
     public boolean hasPlayedBefore() {
         long[] t = VOfflinePlayer.playTimes(uuid);
-        return t == null || t[0] != 0;
+        return t != null && t[0] != 0;
     }
 
     @Override
@@ -413,7 +413,8 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public boolean performCommand(String command) {
-        return Layer.server.dispatchCommand(this, command);
+        if (command == null) throw new IllegalArgumentException("command cannot be null");
+        return Layer.server.commandMap.dispatch(this, command) || VanillaDispatch.run(this, command, true);
     }
 
     /** As Paper: a command line runs as the player's command, other text is said in chat. */

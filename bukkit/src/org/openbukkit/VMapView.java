@@ -96,7 +96,7 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulMaps.MapInfo.SIZE);
         out.set(JAVA_INT, SoulMaps.MapInfo.size, (int) SoulMaps.MapInfo.SIZE);
-        if (SoulMaps.info(Native.plugin, id, out) != SoulCore.status.OK) {
+        if (!Ctx.found(SoulMaps.info(Native.plugin, id, out), "map lookup")) {
             return null;
         }
         return new int[] {
@@ -287,19 +287,17 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
     }
 
     private void renderForHolders() {
-        List<UUID> holders = EntityApi.uuids(sink -> SoulMaps.holders(Native.plugin, id, sink), new int[1]);
+        int[] status = new int[1];
+        List<UUID> holders = EntityApi.uuids(sink -> SoulMaps.holders(Native.plugin, id, sink), status);
+        Ctx.check(status[0], "map holders");
         sent.keySet().retainAll(holders);
         if (holders.isEmpty()) {
             return;
         }
         worldColors = null;
-        boolean locked = false;
-        byte scale = 0;
-        int[] info = info(id);
-        if (info != null) {
-            locked = (info[0] & SoulMaps.map_flag.LOCKED) != 0;
-            scale = (byte) info[1];
-        }
+        int[] info = info();
+        boolean locked = (info[0] & SoulMaps.map_flag.LOCKED) != 0;
+        byte scale = (byte) info[1];
         for (UUID uuid : holders) {
             Player player = Bukkit.getPlayer(uuid);
             if (player == null) {
@@ -313,13 +311,9 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
 
     /** {@code Player.sendMap}: the whole map as the renderers draw it for {@code player}, at once. */
     void sendTo(Player player) {
-        boolean locked = false;
-        byte scale = 0;
-        int[] info = info(id);
-        if (info != null) {
-            locked = (info[0] & SoulMaps.map_flag.LOCKED) != 0;
-            scale = (byte) info[1];
-        }
+        int[] info = info();
+        boolean locked = (info[0] & SoulMaps.map_flag.LOCKED) != 0;
+        byte scale = (byte) info[1];
         worldColors = null;
         byte[] image = draw(player);
         sent.put(player.getUniqueId(), image);
@@ -419,9 +413,8 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
             MemorySegment items = s.alloc(SoulCore.Items.SIZE);
             items.set(ADDRESS, SoulCore.Items.ptr, buf);
             items.set(JAVA_LONG, SoulCore.Items.len, out.length);
-            if (SoulMaps.colors(Native.plugin, id, items) == SoulCore.status.OK) {
-                MemorySegment.copy(buf, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, out, 0, out.length);
-            }
+            Ctx.check(SoulMaps.colors(Native.plugin, id, items), "map colors");
+            MemorySegment.copy(buf, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, out, 0, out.length);
             worldColors = out;
         }
         return worldColors;

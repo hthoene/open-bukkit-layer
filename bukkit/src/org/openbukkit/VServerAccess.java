@@ -55,8 +55,7 @@ public abstract class VServerAccess extends VServerSystems {
     }
 
     private static void console(String line, String what) {
-        var s = Native.scratch();
-        Ctx.check(SoulCommands.run_console(Native.plugin, s.str(line)), what);
+        VanillaDispatch.apply(line, what);
     }
 
     // ----- Maps
@@ -89,7 +88,7 @@ public abstract class VServerAccess extends VServerSystems {
     }
 
     /** The players on an access list ({@link SoulServer.access_list}). */
-    private Set<OfflinePlayer> onList(int list, String what) {
+    final Set<OfflinePlayer> onList(int list, String what) {
         Set<UUID> ids = new LinkedHashSet<>();
         Native.scratch();
         Ctx.check(
@@ -153,20 +152,11 @@ public abstract class VServerAccess extends VServerSystems {
         console("setidletimeout " + Math.max(minutes, 0), "Server.setIdleTimeout");
     }
 
-    /** {@code player-idle-timeout} as server.properties holds it now ({@code /setidletimeout} writes it). */
     @Override
     public int getIdleTimeout() {
-        java.util.Properties now = new java.util.Properties();
-        try (var in = java.nio.file.Files.newBufferedReader(java.nio.file.Path.of("server.properties"))) {
-            now.load(in);
-        } catch (java.io.IOException e) {
-            return intSetting("player-idle-timeout", 0);
-        }
-        try {
-            return Integer.parseInt(now.getProperty("player-idle-timeout", "0").strip());
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+        var out = Native.scratch().alloc(4);
+        Ctx.check(SoulServer.idle_timeout(Native.plugin, out), "Server.getIdleTimeout");
+        return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
     }
 
     /** A known player's UUID by name: online, seen before, or the offline UUID in offline mode; null otherwise. */

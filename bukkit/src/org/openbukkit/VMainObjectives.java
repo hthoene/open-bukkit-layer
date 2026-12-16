@@ -96,7 +96,7 @@ final class VMainObjectives {
     /** Every objective of the main scoreboard. */
     static List<Info> objectives() {
         List<Info> out = new ArrayList<>();
-        Native.forEach(sink -> SoulScoreboard.objectives(Native.plugin, sink), rec -> {
+        int status = Native.forEach(sink -> SoulScoreboard.objectives(Native.plugin, sink), rec -> {
             List<Integer> slots = new ArrayList<>();
             MemorySegment items = rec.asSlice(SoulScoreboard.ObjectiveInfo.slots, SoulCore.Items.SIZE);
             long n = items.get(JAVA_LONG, SoulCore.Items.len);
@@ -116,6 +116,7 @@ final class VMainObjectives {
                             str(rec, SoulScoreboard.ObjectiveInfo.format_value)),
                     slots));
         });
+        Ctx.check(status, "list objectives");
         return out;
     }
 
@@ -133,7 +134,7 @@ final class VMainObjectives {
     static List<ScoreInfo> scores(String objective) {
         List<ScoreInfo> out = new ArrayList<>();
         var s = Native.scratch();
-        Native.forEach(
+        int status = Native.forEach(
                 sink -> SoulScoreboard.scores(Native.plugin, s.str(objective), sink),
                 rec -> out.add(new ScoreInfo(
                         str(rec, SoulScoreboard.ScoreInfo.holder),
@@ -143,13 +144,13 @@ final class VMainObjectives {
                         format(
                                 rec.get(JAVA_INT, SoulScoreboard.ScoreInfo.number_format),
                                 str(rec, SoulScoreboard.ScoreInfo.format_value)))));
+        Ctx.check(status, "list scores");
         return out;
     }
 
     /** Every holder with a score. */
     static List<String> holders() {
-        List<String> out = Native.strings(sink -> SoulScoreboard.holders(Native.plugin, sink));
-        return out == null ? List.of() : out;
+        return Ctx.strings(sink -> SoulScoreboard.holders(Native.plugin, sink), "list score holders");
     }
 
     /** The display slot of a slot id; null for an unknown one. */
@@ -423,7 +424,9 @@ final class VMainObjectives {
             objective.info();
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
-            return SoulScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), out) == SoulCore.status.OK
+            return Ctx.found(
+                            SoulScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), out),
+                            "score lookup")
                     ? out.get(JAVA_INT, 0)
                     : 0;
         }
@@ -438,8 +441,9 @@ final class VMainObjectives {
         public boolean isScoreSet() {
             objective.info();
             var s = Native.scratch();
-            return SoulScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), s.alloc(4))
-                    == SoulCore.status.OK;
+            return Ctx.found(
+                    SoulScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), s.alloc(4)),
+                    "score lookup");
         }
 
         @Override

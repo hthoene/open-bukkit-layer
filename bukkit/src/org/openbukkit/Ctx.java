@@ -77,6 +77,19 @@ public final class Ctx {
                             || f.getClassName().startsWith("jdk."))
                     .orElse(false));
 
+    static boolean found(int status, String what) {
+        if (status == SoulCore.status.NOT_FOUND) return false;
+        check(status, what);
+        return true;
+    }
+
+    static java.util.List<String> strings(java.util.function.Function<MemorySegment, Integer> call, String what) {
+        Native.scratch();
+        java.util.List<String> out = new java.util.ArrayList<>();
+        check(Native.forEach(call, item -> out.add(Native.string(item))), what);
+        return out;
+    }
+
     /** Throws for a failed owner-bound call. */
     public static void check(int status, String what) {
         if (status == SoulCore.status.OK) {

@@ -593,9 +593,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         });
     }
 
-    /** As {@code /waypoint modify}, at once where this callback owns the world (as Paper's setter), else in its next tick. */
+    /** As {@code /waypoint modify}, on the entity's world owner. */
     private void waypoint(String change) {
-        VanillaDispatch.run(Layer.server.getConsoleSender(), "waypoint modify " + getUniqueId() + " " + change);
+        VanillaDispatch.apply(
+                ((VWorld) getWorld()).id, "waypoint modify " + getUniqueId() + " " + change, "waypoint change");
     }
 
     /**

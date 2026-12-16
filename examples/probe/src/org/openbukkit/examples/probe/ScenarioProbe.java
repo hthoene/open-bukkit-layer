@@ -100,6 +100,12 @@ final class ScenarioProbe implements CommandExecutor {
                 Bukkit.getPluginManager().registerEvents(new StatisticProbe(), plugin);
                 yield "started";
             }
+            case "break_player" -> {
+                Player player = Bukkit.getPlayerExact(a[0]);
+                Bukkit.getScheduler().runTask(plugin, () -> StatisticProbe.breakBlock(plugin, player));
+                yield "scheduled";
+            }
+            case "break_player_result" -> StatisticProbe.playerResult(Bukkit.getPlayerExact(a[0]));
             case "break_stats_result" -> StatisticProbe.result(Bukkit.getPlayerExact(a[0]));
             case "game_mode" -> {
                 gameMode = new GameModeProbe();

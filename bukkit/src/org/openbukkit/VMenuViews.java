@@ -36,6 +36,7 @@ import org.bukkit.inventory.view.LoomView;
 import org.bukkit.inventory.view.MerchantView;
 import org.bukkit.inventory.view.StonecutterView;
 import org.bukkit.potion.PotionEffectType;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulData;
 import org.openbukkit.abi.SoulEvents;
 import org.openbukkit.abi.SoulInventories;
@@ -97,7 +98,11 @@ final class VMenuViews {
                     "InventoryView data");
         };
         if (Events.inMenuEvent) {
-            Layer.server.scheduler.onWorld(p.worldId(), send);
+            VInventoryView view = p.openView;
+            long session = view == null ? 0 : view.session;
+            Layer.server.scheduler.onWorld(p.worldId(), () -> {
+                if (p.openView == view && (view == null || view.session == session)) send.run();
+            });
         } else {
             send.run();
         }
@@ -140,15 +145,40 @@ final class VMenuViews {
 
     /** A view whose top inventory is a server menu's. */
     abstract static class Typed extends VInventoryView {
+        private final int[] machine;
+
         protected Typed(VPlayer player, VInventory top, Component title) {
             super(player, top, title);
+            machine = top instanceof VBlockInventory b
+                    ? b.machineData()
+                    : top.getType() == org.bukkit.event.inventory.InventoryType.BEACON && top instanceof VMenuInventory
+                            ? new int[3]
+                            : null;
+        }
+
+        void syncMachine(boolean opening) {
+            if (machine == null || top instanceof VMenuInventory m && m.bound != null) return;
+            for (int i = 0; i < machine.length; i++) {
+                if (opening) VMenuViews.setData(player, i, machine[i]);
+                else {
+                    var s = Native.scratch();
+                    var out = s.alloc(4);
+                    if (SoulInventories.menu_data(Ctx.current(), s.uuid(player.getUniqueId()), i, out)
+                            == SoulCore.status.OK) machine[i] = out.get(JAVA_INT, 0);
+                }
+            }
         }
 
         int data(int index) {
+            if (machine != null && player.openView != this) return machine[index];
             return VMenuViews.data(player, index);
         }
 
         void setData(int index, int value) {
+            if (machine != null) {
+                machine[index] = value;
+                if (player.openView != this) return;
+            }
             VMenuViews.setData(player, index, value);
         }
     }

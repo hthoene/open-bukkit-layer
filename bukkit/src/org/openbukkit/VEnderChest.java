@@ -61,7 +61,10 @@ public abstract class VEnderChest extends VInventory {
 
     @Override
     public List<HumanEntity> getViewers() {
-        return List.of();
+        List<HumanEntity> viewers = new java.util.ArrayList<>();
+        for (VPlayer p : Layer.server.players.values())
+            if (p.openView != null && p.openView.top == this) viewers.add(p);
+        return viewers;
     }
 
     @Override

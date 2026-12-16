@@ -136,6 +136,7 @@ final class InventorySlots {
         @Override
         default org.bukkit.inventory.Merchant getMerchant() {
             VMenuInventory self = (VMenuInventory) this;
+            if (self.trader != null) return self.trader;
             if (self.merchant != null) {
                 return self.merchant;
             }

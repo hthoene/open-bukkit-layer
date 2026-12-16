@@ -157,7 +157,9 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
 
     @Override
     public org.bukkit.block.BlockState getState(boolean useSnapshot) {
-        return getState();
+        var state = getState();
+        if (!useSnapshot && state instanceof VTileState tile) tile.liveInventory = true;
+        return state;
     }
 
     @Override

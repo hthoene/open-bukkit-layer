@@ -592,18 +592,72 @@ final class SelfTestApi {
         } catch (IllegalArgumentException expected) {
             check(true, "a chest is no anvil");
         }
-        // Building views needs InventoryType, which needs the server's registries: only the type mapping here.
+        // The native registry of block ids is unavailable in this test.
         check(
                 VMenuTypes.workstation("anvil").equals("container.repair")
                         && VMenuTypes.workstation("furnace") == null
                         && VMenuTypes.workstation("generic_9x3") == null,
                 "workstations plugins may open");
-        try {
-            furnace.create(player, net.kyori.adventure.text.Component.empty());
-            check(false, "plugins cannot make furnace menus");
-        } catch (UnsupportedOperationException expected) {
-            check(true, "plugins cannot make furnace menus");
-        }
+        check(
+                furnace.getInventoryViewClass() == org.bukkit.inventory.view.FurnaceView.class
+                        && VCustomInventory.menuType("FURNACE", 3).equals("minecraft:furnace")
+                        && VCustomInventory.menuType("SMOKER", 3).equals("minecraft:smoker")
+                        && VCustomInventory.menuType("BLAST_FURNACE", 3).equals("minecraft:blast_furnace")
+                        && VCustomInventory.menuType("BREWING", 5).equals("minecraft:brewing_stand")
+                        && VCustomInventory.menuType("LECTERN", 1).equals("minecraft:lectern")
+                        && VCustomInventory.menuType("CRAFTER", 9).equals("minecraft:crafter_3x3"),
+                "virtual machine menu types");
+        VPlayer viewer = (VPlayer) player;
+        VPlayer owner = VPlayer.create(viewer.world, java.util.UUID.randomUUID(), "Owner");
+        check(
+                viewer.liveMenu((VInventory) owner.getInventory()).equals("minecraft:generic_9x4")
+                        && viewer.liveMenu((VInventory) owner.getEnderChest()).equals("minecraft:ender_chest"),
+                "foreign storage uses only main or ender slots");
+        var tile = VTileKinds.of(
+                null, 0, 0, 0, 0, new java.util.LinkedHashMap<>(java.util.Map.of("id", "minecraft:furnace")));
+        var first = (VBlockInventory) ((org.bukkit.block.Furnace) tile).getSnapshotInventory();
+        var second = (VBlockInventory) ((org.bukkit.block.Furnace) tile).getInventory();
+        check(
+                !first.live()
+                        && first.backing() == second.backing()
+                        && first.backing().getSize() == 3,
+                "snapshot aliases share their own storage");
+        var furnaceView = (org.bukkit.inventory.view.FurnaceView) VInventoryView.create(viewer, first, null);
+        furnaceView.setCookTime(5, 10);
+        check(furnaceView.getCookTime() == 0.5F, "detached machine data belongs to its view");
+        var view = VInventoryView.create(viewer, (VInventory) owner.getInventory(), null);
+        check(
+                view.countSlots() == 72
+                        && view.convertSlot(35) == 35
+                        && view.convertSlot(36) == 9
+                        && view.convertSlot(71) == 8,
+                "player menu row boundaries");
+        var station = VMenuInventory.create(viewer, "minecraft:crafting");
+        station.bound = new org.bukkit.Location(viewer.world, 1, 2, 3);
+        viewer.openView = VInventoryView.create(viewer, station, null);
+        viewer.menuClosed();
+        check(viewer.openView == null, "bound workbench closes without merchant data");
+        var merchant = (org.bukkit.entity.Villager)
+                VEntity.create(viewer.world, java.util.UUID.randomUUID(), org.bukkit.entity.EntityType.VILLAGER);
+        var title = net.kyori.adventure.text.Component.text("Trade");
+        VInventoryView trades = (VInventoryView)
+                new VMenuTypes.Builder(new VMenuTypes.Type(org.bukkit.NamespacedKey.minecraft("merchant")))
+                        .title(title)
+                        .merchant(merchant)
+                        .checkReachable(true)
+                        .copy()
+                        .build(viewer);
+        check(
+                trades instanceof VMenuViews.Merchants v
+                        && v.getMerchant() == merchant
+                        && v.getTopInventory().getMerchant() == merchant
+                        && trades.checkReachable
+                        && trades.title().equals(title)
+                        && viewer.openView == null,
+                "merchant builder keeps the trader and does not claim it");
+        VMenuInventory tradeSlots = (VMenuInventory) trades.top;
+        tradeSlots.put(0, null);
+        check(tradeSlots.slot(0) == null, "unopened trader payments are detached");
     }
 
     /** Registry entry builders of the data-driven registries (#550) as Vanilla's data pack JSON. */

@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.openbukkit;
+
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+import java.lang.foreign.MemorySegment;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
+import org.bukkit.Location;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulMenuTargets;
+import org.openbukkit.abi.SoulMenuTargets.MenuTarget;
+import org.openbukkit.abi.SoulMenuTargets.menu_owner;
+import org.openbukkit.jvm.Native;
+
+/** Captured before the opening event. Coordinates alone would bind a replacement chest. */
+record VMenuTarget(int kind, long world, UUID owner, Location pos, Location other, int first, int second) {
+    private static final AtomicLong NEXT = new AtomicLong();
+
+    static VMenuTarget capture(VInventory top) {
+        if (top instanceof VMenuInventory m && m.trader != null) {
+            return entity(menu_owner.TRADER, m.trader);
+        }
+        if (top instanceof VPlayerInventory p) return entity(menu_owner.PLAYER, p.getHolder());
+        if (top instanceof VEnderChest e) return entity(menu_owner.ENDER, (VPlayer) e.getHolder());
+        if (top instanceof VContainerState.VDoubleChest chest) {
+            return block(
+                    menu_owner.DOUBLE,
+                    chest.getLeftSide().getLocation(),
+                    chest.getRightSide().getLocation());
+        }
+        if (top instanceof VBlockInventory b && b.live()) return block(menu_owner.BLOCK, b.getLocation(), null);
+        if (top instanceof VMenuInventory m && m.bound != null) {
+            return block(
+                    m.getType() == org.bukkit.event.inventory.InventoryType.BEACON
+                            ? menu_owner.BLOCK
+                            : menu_owner.STATION,
+                    m.bound.clone(),
+                    null);
+        }
+        return null;
+    }
+
+    private static VMenuTarget entity(int kind, org.bukkit.entity.Entity entity) {
+        return new VMenuTarget(
+                kind, Api.handle(((VWorld) entity.getWorld()).id), entity.getUniqueId(), null, null, 0, 0);
+    }
+
+    private static VMenuTarget block(int kind, Location pos, Location other) {
+        long world = Api.handle(((VWorld) pos.getWorld()).id);
+        return new VMenuTarget(
+                kind,
+                world,
+                null,
+                pos,
+                other,
+                kind == menu_owner.STATION ? 0 : identity(world, pos),
+                other == null ? 0 : identity(world, other));
+    }
+
+    private static int identity(long world, Location at) {
+        var s = Native.scratch();
+        var out = s.alloc(4);
+        Ctx.check(
+                SoulMenuTargets.identity(
+                        Ctx.current(), s.world(world), s.pos(at.getBlockX(), at.getBlockY(), at.getBlockZ()), out),
+                "menu block entity");
+        return out.get(JAVA_INT, 0);
+    }
+
+    int open(VInventoryView view, String name, String title, MemorySegment out) {
+        var s = Native.scratchKept();
+        var target = s.alloc(MenuTarget.SIZE);
+        target.fill((byte) 0);
+        target.set(JAVA_INT, MenuTarget.size, (int) MenuTarget.SIZE);
+        target.set(JAVA_INT, MenuTarget.kind, kind);
+        target.asSlice(MenuTarget.world, SoulCore.WorldHandle.SIZE).copyFrom(s.world(world));
+        if (owner != null) target.asSlice(MenuTarget.entity, SoulCore.Uuid.SIZE).copyFrom(s.uuid(owner));
+        if (pos != null)
+            target.asSlice(MenuTarget.pos, SoulCore.BlockPos.SIZE)
+                    .copyFrom(s.pos(pos.getBlockX(), pos.getBlockY(), pos.getBlockZ()));
+        if (other != null)
+            target.asSlice(MenuTarget.other, SoulCore.BlockPos.SIZE)
+                    .copyFrom(s.pos(other.getBlockX(), other.getBlockY(), other.getBlockZ()));
+        target.set(JAVA_INT, MenuTarget.first, first);
+        target.set(JAVA_INT, MenuTarget.second, second);
+        target.set(JAVA_INT, MenuTarget.reachable, view.checkReachable ? 1 : 0);
+        long session = NEXT.incrementAndGet();
+        target.set(JAVA_LONG, MenuTarget.session, session);
+        view.remote = (int) world != view.player.worldId();
+        int status = view.remote
+                ? SoulMenuTargets.open_remote(
+                        Ctx.current(),
+                        s.uuid(view.player.getUniqueId()),
+                        target,
+                        s.str(name),
+                        EntityApi.json(s, title),
+                        out)
+                : SoulMenuTargets.open_target(
+                        Ctx.current(),
+                        s.uuid(view.player.getUniqueId()),
+                        target,
+                        s.str(name),
+                        EntityApi.json(s, title),
+                        out);
+        if (status == SoulCore.status.OK) view.session = session;
+        return status;
+    }
+}

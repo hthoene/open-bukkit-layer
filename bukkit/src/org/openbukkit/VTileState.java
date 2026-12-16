@@ -24,6 +24,28 @@ public abstract class VTileState
     static final String KEY = "PublicBukkitValues";
 
     private Map<String, Object> nbt;
+    boolean liveInventory;
+    VCustomInventory contents;
+    String inventoryKey;
+
+    private void saveInventory() {
+        if (contents == null) return;
+        if ("Items".equals(inventoryKey)) {
+            var list = new java.util.ArrayList<Object>();
+            for (int i = 0; i < contents.getSize(); i++) {
+                VItemStack item = contents.slot(i);
+                if (item == null || item.isEmpty()) continue;
+                var entry = new LinkedHashMap<String, Object>();
+                entry.put("Slot", (byte) i);
+                entry.putAll(itemNbt(item));
+                list.add(entry);
+            }
+            nbt.put(inventoryKey, list);
+        } else {
+            nbt.put(inventoryKey, itemNbt(contents.slot(0)));
+        }
+    }
+
     VLimitedRegion.Tile populationSource;
     private final Set<String> dirty = new LinkedHashSet<>();
     private VPersistentData data;
@@ -39,6 +61,7 @@ public abstract class VTileState
         if (nbt == null) {
             nbt = NativeAccess.blockEntityData(world, x, y, z);
         }
+        saveInventory();
         return nbt;
     }
 
@@ -162,11 +185,17 @@ public abstract class VTileState
 
     @Override
     public boolean isSnapshot() {
-        return true;
+        return !liveInventory;
     }
 
     @Override
     public boolean update(boolean force, boolean applyPhysics) {
+        if (inventoryKey != null && !liveInventory) {
+            saveInventory();
+            dirty.add(inventoryKey);
+            if (!nbt.containsKey(inventoryKey))
+                nbt.put(inventoryKey, "Items".equals(inventoryKey) ? List.of() : Map.of());
+        }
         boolean deleting = dirty.stream().anyMatch(k -> !nbt.containsKey(k));
         if (isPlaced() && deleting && SoulBlocks.hostMinor() < 11) {
             throw new UnsupportedOperationException("Removing block entity fields requires blocks 1.11");

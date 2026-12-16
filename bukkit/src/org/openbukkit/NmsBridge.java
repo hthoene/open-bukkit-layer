@@ -847,29 +847,9 @@ final class NmsBridge implements NmsHost {
                 choice(r.additionIngredient())));
     }
 
-    /** A recipe choice of a Mojang ingredient: its exact stacks ({@code Ingredient.ofStacks}), else its items. */
     private static org.bukkit.inventory.RecipeChoice choice(
             java.util.Optional<net.minecraft.world.item.crafting.Ingredient> ingredient) {
-        if (ingredient.isEmpty()) {
-            return org.bukkit.inventory.RecipeChoice.empty();
-        }
-        List<ItemStack> stacks = org.openbukkit.nms.PaperBridge.stacks(ingredient.get());
-        if (stacks != null && !stacks.isEmpty()) {
-            return new org.bukkit.inventory.RecipeChoice.ExactChoice(
-                    stacks.stream().map(st -> toBukkit(st, false)).toList());
-        }
-        List<org.bukkit.Material> materials = ingredient
-                .get()
-                .items()
-                .map(item -> item.unwrapKey()
-                        .map(k ->
-                                org.bukkit.Material.matchMaterial(k.identifier().toString()))
-                        .orElse(null))
-                .filter(java.util.Objects::nonNull)
-                .toList();
-        return materials.isEmpty()
-                ? org.bukkit.inventory.RecipeChoice.empty()
-                : new org.bukkit.inventory.RecipeChoice.MaterialChoice(materials);
+        return org.bukkit.craftbukkit.inventory.CraftRecipe.toChoice(ingredient.orElse(null));
     }
 
     /** A world a Bukkit plugin generates: CraftBukkit's wrapper of the Vanilla generator, which plugins look for (Iris). */

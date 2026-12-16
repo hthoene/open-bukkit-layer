@@ -415,11 +415,20 @@ final class SelfTestApi {
                 "moving pistons are block states");
         check(
                 !java.lang.reflect.Modifier.isAbstract(
-                                BlockProperties.class.getMethod("getInstrument").getModifiers())
-                        && !java.lang.reflect.Modifier.isAbstract(BlockProperties.class
-                                .getMethod("getPotentSulfurState")
-                                .getModifiers()),
+                                Impl.of(VBlockData.class, org.bukkit.block.data.type.NoteBlock.class)
+                                        .getMethod("getInstrument")
+                                        .getModifiers())
+                        && !java.lang.reflect.Modifier.isAbstract(
+                                Impl.of(VBlockData.class, org.bukkit.block.data.type.PotentSulfur.class)
+                                        .getMethod("getPotentSulfurState")
+                                        .getModifiers()),
                 "note block instruments and potent sulfur states");
+        Class<?> directional = Impl.of(VBlockData.class, org.bukkit.block.data.Directional.class);
+        check(
+                directional.getMethod("getFacing").getDeclaringClass() == directional
+                        && java.util.Arrays.stream(directional.getMethods())
+                                .noneMatch(m -> m.getName().equals("getRotation")),
+                "reflective block property discovery sees only applicable enum properties");
     }
 
     /** Block facts (#550): faces as the plugin ABI numbers them, collision shapes relative to the block. */

@@ -333,7 +333,8 @@ public final class LegacyNames {
     /** {@code valueOf(String)} of the renamed enums, which Paper reroutes to know the old names. */
     private static final Map<String, String> VALUE_OF = Map.of(
             "org/bukkit/entity/EntityType", "entityType",
-            "org/bukkit/Particle", "particle");
+            "org/bukkit/Particle", "particle",
+            "org/bukkit/inventory/ItemFlag", "itemFlag");
 
     private static boolean enumValueOf(MethodRefEntry m) {
         String owner = m.owner().asInternalName();
@@ -350,6 +351,10 @@ public final class LegacyNames {
     /** {@code Particle.valueOf} for plugins: the current name, else the old one ({@code REDSTONE}). */
     public static org.bukkit.Particle particle(String name) {
         return valueOf(org.bukkit.Particle.class, "org/bukkit/Particle", name);
+    }
+
+    public static org.bukkit.inventory.ItemFlag itemFlag(String name) {
+        return valueOf(org.bukkit.inventory.ItemFlag.class, "org/bukkit/inventory/ItemFlag", name);
     }
 
     private static <E extends Enum<E>> E valueOf(Class<E> type, String owner, String name) {

@@ -154,7 +154,8 @@ final class VTileKinds {
 
     /** NMS mode: the class of a kind's states under its CraftBukkit name. */
     private static Class<?> named(String id, Kind kind) {
-        return Impl.named(kind.base(), craftName(id), org.bukkit.craftbukkit.block.CraftBlockState.class, kind.api());
+        Class<?> base = kind.base() == VSkull.class ? VSkullHandle.class : kind.base();
+        return Impl.named(base, craftName(id), org.bukkit.craftbukkit.block.CraftBlockState.class, kind.api());
     }
 
     /**
@@ -198,6 +199,17 @@ final class VTileKinds {
         try {
             VTileState s = (VTileState) make.invokeExact(world, x, y, z, state);
             s.snapshot(nbt);
+            // These are read directly by plugins through CraftBlockEntityState's fields.
+            if (NmsMode.running() && (s instanceof VSkullHandle || s instanceof VTileMachines.VSpawner)) {
+                if (s.isPlaced()) {
+                    s.getTileEntity();
+                }
+                if (s instanceof VSkullHandle skull) {
+                    skull.readProfile();
+                } else {
+                    s.getSnapshot();
+                }
+            }
             if (s instanceof VContainerState c) {
                 c.kind = id;
             }
@@ -511,6 +523,38 @@ final class VTileKinds {
     }
 
     // ----- Heads
+
+    /** NMS plugins set the profile on the generated CraftSkull and then call update. */
+    public abstract static class VSkullHandle extends VSkull {
+        @Impl.Mirrored
+        public net.minecraft.world.item.component.ResolvableProfile profile;
+
+        protected VSkullHandle(VWorld world, int x, int y, int z, int state) {
+            super(world, x, y, z, state);
+        }
+
+        void readProfile() {
+            if (getSnapshot() instanceof net.minecraft.world.level.block.entity.SkullBlockEntity skull) {
+                profile = skull.getOwnerProfile();
+                Impl.mirror(this);
+            }
+        }
+
+        @Override
+        public boolean update(boolean force, boolean applyPhysics) {
+            try {
+                var reflected = (net.minecraft.world.item.component.ResolvableProfile)
+                        getClass().getDeclaredField("profile").get(this);
+                if (reflected != null && reflected != profile) {
+                    setPlayerProfile(VSkullMetaHandle.bukkitProfile(reflected.partialProfile()));
+                    profile = reflected;
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+            return super.update(force, applyPhysics);
+        }
+    }
 
     /** A head: its owner's profile, the note block sound, its rotation and kind. */
     public abstract static class VSkull extends VTileState implements org.bukkit.block.Skull {

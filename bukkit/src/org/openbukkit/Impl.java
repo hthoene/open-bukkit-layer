@@ -374,7 +374,7 @@ public final class Impl {
                     }
                 }
             }
-            mirrorMethods(cb, base);
+            mirrorMethods(cb, base, extra);
             boolean handleConstructor = open != null && !open.equals(BASE_CONSTRUCTORS);
             if (handleConstructor) {
                 ClassDesc server = ClassDesc.of(SERVER);
@@ -521,7 +521,18 @@ public final class Impl {
     }
 
     /** Methods that call the inherited {@link Mirrored} one, declared on the generated class itself. */
-    private static void mirrorMethods(java.lang.classfile.ClassBuilder cb, Class<?> base) {
+    private static void mirrorMethods(
+            java.lang.classfile.ClassBuilder cb, Class<?> base, java.util.List<Class<?>> extra) {
+        // Plugins discover enum properties by reflection. Expose only those on this block's data interface.
+        Set<String> properties = Set.of();
+        if (BlockProperties.class.isAssignableFrom(base)) {
+            properties = new HashSet<>();
+            for (Class<?> data : extra) {
+                for (Method property : data.getMethods()) {
+                    properties.add(key(property));
+                }
+            }
+        }
         for (Class<?> c = base; c != null; c = c.getSuperclass()) {
             if (facade(c)) {
                 // Read from the class file: the signatures name Mojang's types (CraftServer.getServer()),
@@ -546,7 +557,11 @@ public final class Impl {
                 continue;
             }
             for (Method m : c.getDeclaredMethods()) {
-                if (m.isAnnotationPresent(Mirrored.class) && !Modifier.isAbstract(m.getModifiers())) {
+                if ((m.isAnnotationPresent(Mirrored.class)
+                                || (c == BlockProperties.class
+                                        && Modifier.isProtected(m.getModifiers())
+                                        && properties.contains(key(m))))
+                        && !Modifier.isAbstract(m.getModifiers())) {
                     MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes())
                             .describeConstable()
                             .orElseThrow();

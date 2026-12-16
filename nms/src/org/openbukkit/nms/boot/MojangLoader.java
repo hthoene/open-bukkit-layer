@@ -1026,7 +1026,7 @@ public final class MojangLoader extends URLClassLoader {
             add(
                     "net/minecraft/world/item/crafting/RecipeManager",
                     List.of(call("addRecipe", "(Lnet/minecraft/world/item/crafting/RecipeHolder;)V", "addRecipe")),
-                    List.of()),
+                    List.of(new Field("openbukkitFeatures", "Lnet/minecraft/world/flag/FeatureFlagSet;"))),
             add("net/minecraft/network/syncher/SynchedEntityData", List.of(markDirty()), List.of()),
             // getEntities(): public on Paper (Axiom lists a level's entities with it).
             // Paper's isChunkLoaded on the chunk source (Orebfuscator): the shadow level's chunk lookup.

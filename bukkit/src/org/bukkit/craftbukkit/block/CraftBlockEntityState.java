@@ -12,6 +12,9 @@ import org.openbukkit.NmsMode;
  */
 public abstract class CraftBlockEntityState<T extends net.minecraft.world.level.block.entity.BlockEntity>
         extends org.openbukkit.VBlockState {
+    private T tileEntity;
+    private T snapshot;
+
     protected CraftBlockEntityState(org.openbukkit.VWorld world, int x, int y, int z, int state) {
         super(world, x, y, z, state);
     }
@@ -35,7 +38,8 @@ public abstract class CraftBlockEntityState<T extends net.minecraft.world.level.
     @SuppressWarnings("unchecked")
     public T getTileEntity() {
         NmsMode.require("CraftBlockEntityState.getTileEntity");
-        return (T) getWorldHandle().getBlockEntity(getPosition());
+        tileEntity = (T) getWorldHandle().getBlockEntity(getPosition());
+        return tileEntity;
     }
 
     /** A block entity made from the snapshot's data, not placed in the world. */
@@ -43,8 +47,9 @@ public abstract class CraftBlockEntityState<T extends net.minecraft.world.level.
     public T getSnapshot() {
         NmsMode.require("CraftBlockEntityState.getSnapshot");
         net.minecraft.nbt.CompoundTag tag = getSnapshotNBT();
-        return (T) net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
+        snapshot = (T) net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
                 getPosition(), getHandle(), tag, (net.minecraft.core.HolderGetter.Provider) NmsMode.registries());
+        return snapshot;
     }
 
     /** The snapshot's data as Mojang's tag, with its {@code id}. */

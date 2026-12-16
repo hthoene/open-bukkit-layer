@@ -204,8 +204,7 @@ public final class VMenuTypes {
                 if (state instanceof org.bukkit.inventory.InventoryHolder holder
                         && holder.getInventory() instanceof VInventory top
                         && type.key.toString().equals(player.liveMenu(top))) {
-                    return VInventoryView.create(
-                            player, top, title != null ? title : top.getType().defaultTitle());
+                    return VInventoryView.create(player, top, title != null ? title : VPlayerMenus.liveTitle(top));
                 }
                 if (path.equals("beacon") && state instanceof org.bukkit.block.Beacon) {
                     VMenuInventory inv = VMenuInventory.create(player, type.key.toString());

@@ -119,16 +119,30 @@ public abstract class VPlayerMenus extends VPlayerProps {
             return openView;
         }
         if (inventory instanceof VInventory top && liveMenu(top) != null) {
-            Component title = top.getType().defaultTitle();
-            if (top.getHolder() instanceof org.bukkit.Nameable named && named.customName() != null) {
-                title = named.customName();
-            }
-            VInventoryView view = VInventoryView.create((VPlayer) this, top, title);
+            VInventoryView view = VInventoryView.create((VPlayer) this, top, liveTitle(top));
             openView(view);
             return view.scheduled || openView == view ? view : null;
         }
         if (!(inventory instanceof VInventory)) throw new ClassCastException("Inventory has no server container");
         throw new UnsupportedOperationException("This inventory has no menu provider");
+    }
+
+    private static Component customTitle(org.bukkit.inventory.Inventory inventory) {
+        return inventory.getHolder() instanceof org.bukkit.Nameable named ? named.customName() : null;
+    }
+
+    static Component liveTitle(VInventory top) {
+        if (top instanceof VContainerState.VDoubleChest chest) {
+            Component name = customTitle(chest.getLeftSide());
+            if (name == null) name = customTitle(chest.getRightSide());
+            return name != null ? name : Component.translatable("container.chestDouble");
+        }
+        Component name = customTitle(top);
+        if (name != null) return name;
+        if (top instanceof VBlockInventory && top.getType() == org.bukkit.event.inventory.InventoryType.CHEST) {
+            return Component.translatable("container.chest");
+        }
+        return top.getType().defaultTitle();
     }
 
     final String liveMenu(VInventory top) {

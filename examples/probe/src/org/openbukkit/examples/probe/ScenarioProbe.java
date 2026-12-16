@@ -48,6 +48,7 @@ import org.bukkit.plugin.RegisteredServiceProvider;
 final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private final ProbePlugin plugin;
+    private GameModeProbe gameMode;
 
     ScenarioProbe(ProbePlugin plugin) {
         this.plugin = plugin;
@@ -100,6 +101,12 @@ final class ScenarioProbe implements CommandExecutor {
                 yield "started";
             }
             case "break_stats_result" -> StatisticProbe.result(Bukkit.getPlayerExact(a[0]));
+            case "game_mode" -> {
+                gameMode = new GameModeProbe();
+                gameMode.start(plugin, Bukkit.getPlayerExact(a[0]));
+                yield "started";
+            }
+            case "game_mode_result" -> gameMode.result();
             case "async_stat" -> asyncStatistic(a[0]);
             case "async_stat_result" -> ASYNC_STATISTICS.get(a[0]);
             case "exact" -> exactRecipe(a);

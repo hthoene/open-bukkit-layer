@@ -78,7 +78,12 @@ SCENARIOS = [
         "run list list", "chat end",
         # A plugin's own thread reads positions (voice chat plugins on their UDP thread).
         "probe near thread_pos pt00001", "con tp pt00001 300.5 200 0.5", "wait 1", "probe far thread_pos pt00001",
-    ], "mask": [r"(?<=online: ).*"]},
+        "probe start game_mode pt00000", "await 5 game_mode_result ~ CREATIVE", "probe modes game_mode_result",
+    ], "mask": [r"(?<=online: ).*"], "expect": {"modes": [
+        r'^\[\["CREATIVE", "SURVIVAL", "PLUGIN", true, 7, 13, "APPLE", 3\], "SURVIVAL", '
+        r'\["SURVIVAL", "CREATIVE", "PLUGIN", true, 7, 13, "APPLE", 3\], "CREATIVE", '
+        r'\["CREATIVE", "SURVIVAL", "PLUGIN", true, 7, 13, "APPLE", 3\], "CREATIVE"\]$',
+    ]}},
     {"name": "EssentialsX", "plugins": ["EssentialsX", "Vault"], "mask": [r"\d+ seconds?"], "steps": [
         "a /sethome base", "con tp pt00000 20.5 200 20.5", "a /home base", "wait 2",
         "probe home player pt00000", "chat homes",

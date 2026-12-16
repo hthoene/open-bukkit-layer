@@ -75,7 +75,10 @@ final class Generators {
                 SoulSlots.GeneratorSpec.name + SoulCore.Str.ptr,
                 Arena.global().allocateFrom(java.lang.foreign.ValueLayout.JAVA_BYTE, name));
         spec.set(JAVA_LONG, SoulSlots.GeneratorSpec.name + SoulCore.Str.len, name.length);
-        spec.set(JAVA_INT, SoulSlots.GeneratorSpec.flags, 0);
+        spec.set(
+                JAVA_INT,
+                SoulSlots.GeneratorSpec.flags,
+                SoulSlots.hostMinor() < 4 ? 0 : SoulSlots.generator_flag.BLOCK_ENTITIES);
         spec.set(ADDRESS, SoulSlots.GeneratorSpec.user, MemorySegment.NULL);
         spec.set(
                 ADDRESS,

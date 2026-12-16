@@ -166,11 +166,11 @@ final class VStructures implements StructureManager {
                 int palette,
                 float integrity,
                 Random random) {
-            if (!(region instanceof World world)) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: structures placed into a limited region");
+            if (!(region instanceof World || region instanceof VLimitedRegion)) {
+                throw new IllegalArgumentException("Unknown region accessor");
             }
             placeIn(
-                    world,
+                    region,
                     location.getBlockX(),
                     location.getBlockY(),
                     location.getBlockZ(),
@@ -208,7 +208,7 @@ final class VStructures implements StructureManager {
 
         /** {@code StructureTemplate.placeInWorld} with a {@code BlockRotProcessor} for the integrity. */
         void placeIn(
-                World world,
+                RegionAccessor region,
                 int ox,
                 int oy,
                 int oz,
@@ -228,7 +228,8 @@ final class VStructures implements StructureManager {
                 return;
             }
             int chosen = palette == -1 ? random.nextInt(palettes.size()) : palette;
-            if (StructuresApi.on()
+            if (region instanceof World world
+                    && StructuresApi.on()
                     && placeNative(world, ox, oy, oz, includeEntities, rotation, mirror, chosen, integrity, random)) {
                 return;
             }
@@ -244,6 +245,13 @@ final class VStructures implements StructureManager {
                 BlockData d = b.data().clone();
                 d.mirror(mirror);
                 d.rotate(rotation);
+                if (region instanceof VLimitedRegion limited) {
+                    if (!limited.isInRegion(x, y, z)) continue;
+                    if (b.nbt() != null) limited.placeTile(x, y, z, d, b.nbt());
+                    else limited.setBlockData(x, y, z, d);
+                    continue;
+                }
+                World world = (World) region;
                 world.setBlockData(x, y, z, d);
                 if (b.nbt() != null) {
                     Map<String, Object> nbt = new LinkedHashMap<>(b.nbt());
@@ -282,7 +290,16 @@ final class VStructures implements StructureManager {
                     };
                     nbt.put("Rotation", List.of(rotated + mirrored - y0, r.get(1)));
                 }
-                NativeAccess.spawn(world, type, ox + p[0], oy + e.y(), oz + p[1], Snbt.write(nbt));
+                if (region instanceof VLimitedRegion limited) {
+                    Location at = new Location(limited.getWorld(), ox + p[0], oy + e.y(), oz + p[1]);
+                    if (!limited.isInRegion(at)) continue;
+                    NamespacedKey key = NamespacedKey.fromString(type);
+                    var kind = key == null ? null : org.bukkit.Registry.ENTITY_TYPE.get(key);
+                    if (kind == null) throw new IllegalArgumentException("Unknown entity " + type);
+                    limited.addEntity(limited.create(at, kind, nbt));
+                } else {
+                    NativeAccess.spawn((World) region, type, ox + p[0], oy + e.y(), oz + p[1], Snbt.write(nbt));
+                }
             }
         }
 

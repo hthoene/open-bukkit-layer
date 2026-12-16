@@ -396,9 +396,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     default <T> void setMemory(org.bukkit.entity.memory.MemoryKey<T> key, T value) {
         String id = key.getKey().toString();
         if (value == null) {
-            if (getMemory(key) != null) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: a brain memory cannot be cleared yet");
-            }
+            VEntityKinds.removeField(this, "Brain", "memories", id);
             return;
         }
         if (!(value instanceof Boolean

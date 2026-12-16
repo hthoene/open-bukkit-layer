@@ -732,6 +732,41 @@ final class SelfTestEvents {
                 "attribute modifier display bridge");
     }
 
+    private static void clearedFields(VWorld world) {
+        var here = new org.bukkit.Location(world, 1, 2, 3);
+        var arrow = world.createEntity(here, org.bukkit.entity.Arrow.class);
+        var cloud = world.createEntity(here, org.bukkit.entity.AreaEffectCloud.class);
+        var creeper = world.createEntity(here, org.bukkit.entity.Creeper.class);
+        try {
+            VEntityKinds.merge(
+                    arrow,
+                    Snbt.compound(
+                            "{item:{components:{'minecraft:potion_contents':{potion:'minecraft:water',custom_color:42,custom_name:'test'}}}}"));
+            arrow.setColor(null);
+            check(
+                    arrow.getColor() == null
+                            && Snbt.write(VEntityKinds.nbt(arrow)).contains("minecraft:water"),
+                    "clear arrow color only");
+            arrow.setBasePotionType(null);
+            String data = Snbt.write(VEntityKinds.nbt(arrow));
+            check(!data.contains("minecraft:water") && data.contains("custom_name"), "clear arrow potion only");
+            VEntityKinds.merge(cloud, java.util.Map.of("potion_contents", "minecraft:water"));
+            cloud.setBasePotionType(null);
+            check(!VEntityKinds.nbt(cloud).containsKey("potion_contents"), "clear short potion");
+            cloud.setColor(org.bukkit.Color.BLUE);
+            cloud.setColor(null);
+            check(!Snbt.write(VEntityKinds.nbt(cloud)).contains("custom_color"), "clear cloud color");
+            creeper.ignite(arrow);
+            check(creeper.getIgniter() == arrow && creeper.isIgnited(), "creeper ignition source");
+            creeper.setIgnited(false);
+            check(creeper.getIgniter() == null && !creeper.isIgnited(), "clear ignition source");
+        } finally {
+            VWorldGaps.Unspawned.release(arrow);
+            VWorldGaps.Unspawned.release(cloud);
+            VWorldGaps.Unspawned.release(creeper);
+        }
+    }
+
     /**
      * Entity, living entity and player members of #529 that need no server: brain memories and
      * entity data as Vanilla saves them, and a player's input keys.
@@ -753,6 +788,7 @@ final class SelfTestEvents {
                         && VEntityTraits.distance(distant, view, org.openbukkit.abi.SoulCore.status.NOT_FOUND, 0)
                                 == null,
                 "a player's view distance read on a network thread is the last read (BetterView)");
+        clearedFields(world);
         // #588: an entity created outside the world keeps its data in the layer until it is added.
         var created = world.createEntity(new org.bukkit.Location(world, 1, 2, 3), org.bukkit.entity.Zombie.class);
         check(
@@ -780,6 +816,11 @@ final class SelfTestEvents {
                             && villager.getMemory(org.bukkit.entity.memory.MemoryKey.GOLEM_DETECTED_RECENTLY)
                             && villager.getMemory(org.bukkit.entity.memory.MemoryKey.HOME) == null,
                     "brain memories as Vanilla saves them: " + Snbt.write(data));
+            villager.setMemory(org.bukkit.entity.memory.MemoryKey.LAST_SLEPT, null);
+            check(
+                    villager.getMemory(org.bukkit.entity.memory.MemoryKey.LAST_SLEPT) == null
+                            && villager.getMemory(org.bukkit.entity.memory.MemoryKey.GOLEM_DETECTED_RECENTLY),
+                    "clear one memory");
             villager.setNoDamageTicks(7);
             villager.setInvulnerableTime(3);
             check(

@@ -240,6 +240,10 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
 
     @Override
     public boolean update(boolean force, boolean applyPhysics) {
+        return updateBlock(force, applyPhysics, false);
+    }
+
+    protected final boolean updateBlock(boolean force, boolean applyPhysics, boolean immediate) {
         if (world == null || unplaced) {
             // A copy, or the state of an item (BlockStateMeta): setBlockState stores it.
             return false;
@@ -248,6 +252,11 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
                 && NativeAccess.state(world, x, y, z) != state
                 && Materials.of(NativeAccess.state(world, x, y, z)) != getType()) {
             return false;
+        }
+        if (immediate) {
+            // A field deletion needs the current owner. Do not queue just the block replacement.
+            return NativeAccess.setStateNow(world, x, y, z, state, applyPhysics, NativeProps.skipBlockEntityDrops())
+                    == org.openbukkit.abi.SoulCore.status.OK;
         }
         return NativeAccess.setBukkitState(world, x, y, z, state, applyPhysics);
     }

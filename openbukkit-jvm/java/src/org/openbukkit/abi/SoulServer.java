@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.server 1.6: its constants, records and functions. */
+/** Interface soulshale.server 1.7: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulServer {
     private SoulServer() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 6;
+    public static final int VERSION_MINOR = 7;
 
     /** Constants tick_flag. */
     public static final class tick_flag {
@@ -22,6 +22,8 @@ public final class SoulServer {
         public static final int FROZEN = 1;
         public static final int SPRINTING = 2;
         public static final int STEPPING = 4;
+        public static final int PAUSED = 8;
+        public static final int PROXY_ENABLED = 16;
     }
 
     /** Constants access_list. */
@@ -76,7 +78,7 @@ public final class SoulServer {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.server";
     public static final int MAJOR = 1;
-    public static final int MINOR = 6;
+    public static final int MINOR = 7;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

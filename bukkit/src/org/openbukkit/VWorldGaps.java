@@ -119,7 +119,6 @@ interface VWorldGaps extends World {
         static final class State {
             final VPersistentData data;
             final Map<String, Object> nbt;
-            boolean persistent = true;
             volatile boolean removed;
             volatile boolean busy;
             VWorldActions.DropSource source;
@@ -171,6 +170,7 @@ interface VWorldGaps extends World {
             private static String key(int property) {
                 return switch (property) {
                     case SoulEntities.prop.INVULNERABLE -> "Invulnerable";
+                    case SoulEntities.prop.SAVED -> "Bukkit.persist";
                     case SoulEntities.prop.NO_GRAVITY -> "NoGravity";
                     case SoulEntities.prop.GLOWING -> "Glowing";
                     case SoulEntities.prop.CUSTOM_NAME_VISIBLE -> "CustomNameVisible";
@@ -298,7 +298,6 @@ interface VWorldGaps extends World {
             }
             try {
                 if (e.getType() == EntityType.LIGHTNING_BOLT
-                        || !state.persistent
                         || e instanceof org.bukkit.entity.Creeper creeper && creeper.getIgniter() != null) {
                     throw new UnsupportedOperationException("Cannot preserve this entity's spawn data");
                 }

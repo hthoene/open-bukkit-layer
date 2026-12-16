@@ -205,18 +205,12 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean isPersistent() {
-        var state = VWorldGaps.Unspawned.state(this);
-        return state != null && state.handle() == 0 ? state.persistent : prop(SoulEntities.prop.SAVED, 1) != 0;
+        return prop(SoulEntities.prop.SAVED, 1) != 0;
     }
 
     /** Whether the entity is saved with its chunk (a mob's despawning is {@code setPersistenceRequired}). */
     @Override
     public void setPersistent(boolean persistent) {
-        var state = VWorldGaps.Unspawned.state(this);
-        if (state != null && state.handle() == 0) {
-            state.persistent = persistent;
-            return;
-        }
         setProp(SoulEntities.prop.SAVED, persistent ? 1 : 0, "Entity.setPersistent");
     }
 

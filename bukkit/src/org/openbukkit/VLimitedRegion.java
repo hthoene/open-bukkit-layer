@@ -116,11 +116,12 @@ public abstract class VLimitedRegion implements LimitedRegion {
         long count = records.get(JAVA_LONG, SoulCore.Items.len);
         if (count == 0) return;
         MemorySegment base = records.get(ADDRESS, SoulCore.Items.ptr);
-        long stride = Integer.toUnsignedLong(base.reinterpret(4).get(JAVA_INT, GenBlockEntity.size));
+        long stride =
+                Integer.toUnsignedLong(base.reinterpret(JAVA_INT.byteSize()).get(JAVA_INT, GenBlockEntity.size));
         if (stride < GenBlockEntity.SIZE) throw new IllegalArgumentException("Short block entity record");
         var all = base.reinterpret(Math.multiplyExact(count, stride));
-        for (long i = 0; i < count; i++) {
-            var rec = all.asSlice(i * stride, stride);
+        for (long tileIndex = 0; tileIndex < count; tileIndex++) {
+            var rec = all.asSlice(tileIndex * stride, stride);
             if (Integer.toUnsignedLong(rec.get(JAVA_INT, GenBlockEntity.area)) != area) continue;
             int x = rec.get(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.x);
             int y = rec.get(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.y);

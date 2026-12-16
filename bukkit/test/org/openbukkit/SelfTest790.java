@@ -126,8 +126,9 @@ final class SelfTest790 {
             network[0] = named[0];
             var kind = scope.allocateFrom("minecraft:chest");
             var data = scope.allocateFrom(JAVA_BYTE, network);
-            long stride = GenBlockEntity.SIZE + 8;
-            var recs = scope.allocate(2 * stride, 8);
+            var extended = java.lang.foreign.MemoryLayout.structLayout(GenBlockEntity.LAYOUT, JAVA_LONG);
+            long stride = extended.byteSize();
+            var recs = scope.allocate(extended, 2);
             var rec = recs.asSlice(stride, stride);
             recs.set(JAVA_INT, GenBlockEntity.size, (int) stride);
             rec.set(JAVA_INT, GenBlockEntity.size, (int) stride);

@@ -106,6 +106,26 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         return p;
     }
 
+    private static boolean liveMenu(Player player, org.bukkit.inventory.Inventory inventory) {
+        var view = player.openInventory(inventory);
+        if (view == null) {
+            return false;
+        }
+        try {
+            var top = view.getTopInventory();
+            int slot = top.getSize() - 1;
+            if (top.getItem(slot) != null) {
+                return false;
+            }
+            top.setItem(slot, new ItemStack(Material.STONE));
+            boolean shared = inventory.contains(Material.STONE);
+            inventory.clear(slot);
+            return shared && top.getItem(slot) == null;
+        } finally {
+            player.closeInventory();
+        }
+    }
+
     private String chest(World w, int x, int y, int z) {
         return w.getBlockAt(x, y, z).getState() instanceof Chest c
                 ? String.valueOf(c.getBlockInventory().all(Material.DIAMOND).values().stream()
@@ -140,6 +160,24 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                     getLogger().info("built");
                 }
                 case "capture" -> {
+                    var p = player("pt00000");
+                    var built = org.bukkit.inventory.MenuType.GENERIC_9X3
+                            .builder()
+                            .location(w.getBlockAt(1, 206, -2).getLocation())
+                            .checkReachable(true)
+                            .build(p);
+                    sender.sendMessage("Bound view " + built.getTopInventory().contains(Material.DIAMOND));
+                    var inventory = ((Chest) w.getBlockAt(1, 206, -2).getState()).getInventory();
+                    sender.sendMessage(
+                            "Live inventories " + liveMenu(p, inventory) + " " + liveMenu(p, p.getEnderChest()));
+                    sender.sendMessage("Difficulty "
+                            + org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.EXPLOSION)
+                                    .build()
+                                    .scalesWithDifficulty()
+                            + " "
+                            + org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.FALL)
+                                    .build()
+                                    .scalesWithDifficulty());
                     Structure s = structures.createStructure();
                     s.fill(new Location(w, 0, 205, -3), new BlockVector(3, 3, 3), false);
                     getDataFolder().mkdirs();

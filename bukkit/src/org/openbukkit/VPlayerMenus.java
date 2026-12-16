@@ -114,13 +114,41 @@ public abstract class VPlayerMenus extends VPlayerProps {
         if (NmsMode.running() && inventory instanceof VMojangInventory mojang) {
             return NmsMode.openMenu((VPlayer) this, mojang);
         }
-        if (!(inventory instanceof VCustomInventory custom)) {
-            throw new UnsupportedOperationException(
-                    "Open Bukkit Layer: only inventories made by Bukkit.createInventory can be opened yet");
+        if (inventory instanceof VCustomInventory custom) {
+            VInventoryView view = VInventoryView.create((VPlayer) this, custom, custom.title);
+            openView(view);
+            return view;
         }
-        VInventoryView view = VInventoryView.create((VPlayer) this, custom, custom.title);
-        openView(view);
-        return view;
+        if (inventory instanceof VMenuInventory menu
+                && menu.player == this
+                && openView != null
+                && openView.top == menu) {
+            return openView;
+        }
+        if (inventory instanceof VInventory top && liveMenu(top) != null) {
+            Component title = top.getType().defaultTitle();
+            if (top.getHolder() instanceof org.bukkit.Nameable named && named.customName() != null) {
+                title = named.customName();
+            }
+            VInventoryView view = VInventoryView.create((VPlayer) this, top, title);
+            openView(view);
+            return Events.inMenuEvent || openView == view ? view : null;
+        }
+        throw new UnsupportedOperationException("This inventory has no live menu on the player's world");
+    }
+
+    final String liveMenu(VInventory top) {
+        if (top instanceof VEnderChest ender && ender.getHolder() == this) {
+            return "minecraft:ender_chest";
+        }
+        if (top instanceof VContainerState.VDoubleChest chest) {
+            return chest.getLeftSide() instanceof VBlockInventory block && block.world == getWorld() && block.live()
+                    ? "minecraft:generic_9x6"
+                    : null;
+        }
+        return top instanceof VBlockInventory block && block.world == getWorld() && block.live()
+                ? block.menuType()
+                : null;
     }
 
     @Override
@@ -138,10 +166,12 @@ public abstract class VPlayerMenus extends VPlayerProps {
             closeInventory();
             return;
         }
-        if (view instanceof VInventoryView v && v.top instanceof VCustomInventory) {
+        if (view instanceof VInventoryView v && (v.top instanceof VCustomInventory || liveMenu(v.top) != null)) {
             openView(VInventoryView.create((VPlayer) this, v.top, v.title));
         } else if (view instanceof VInventoryView w
-                && (VMenuTypes.pluginWorkstation(view) || w.top instanceof VMenuInventory m && m.merchant != null)
+                && (VMenuTypes.pluginWorkstation(view)
+                        || w.top instanceof VMenuInventory m
+                                && (m.merchant != null || m.bound != null && m.bound.getWorld() == getWorld()))
                 && w.player == this) {
             // a workstation's menu or a plugin merchant's trades
             openView(w);
@@ -175,14 +205,22 @@ public abstract class VPlayerMenus extends VPlayerProps {
             if (custom != null && !viewing) {
                 custom.viewers.remove(this);
             }
-            if (opening.isCancelled()) {
+            if (opening.isCancelled()
+                    || view.top instanceof VMenuInventory bound
+                            && bound.bound != null
+                            && bound.bound.getWorld() != getWorld()) {
                 if (old != null) {
                     SoulInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
                 }
                 return;
             }
             // Serialising the title may use the scratch arena itself: build every text before it.
-            String menuType = custom != null ? custom.menuType() : ((VMenuInventory) view.top).menuType;
+            String menuType = custom != null
+                    ? custom.menuType()
+                    : view.top instanceof VMenuInventory m ? m.menuType : liveMenu(view.top);
+            if (menuType == null) {
+                return;
+            }
             String title = Texts.json(view.title);
             long container = custom != null ? custom.container() : 0;
             if (custom != null && container == 0) {
@@ -202,22 +240,25 @@ public abstract class VPlayerMenus extends VPlayerProps {
                     SoulInventories.MenuSpec.items,
                     SoulCore.Items.SIZE);
             spec.set(JAVA_LONG, SoulInventories.MenuSpec.container, container);
-            if (view.top instanceof VMenuInventory m) {
-                if (m.bound != null) {
-                    spec.set(JAVA_INT, SoulInventories.MenuSpec.bound, 1);
-                    spec.set(JAVA_INT, SoulInventories.MenuSpec.block + SoulCore.BlockPos.x, m.bound.getBlockX());
-                    spec.set(JAVA_INT, SoulInventories.MenuSpec.block + SoulCore.BlockPos.y, m.bound.getBlockY());
-                    spec.set(JAVA_INT, SoulInventories.MenuSpec.block + SoulCore.BlockPos.z, m.bound.getBlockZ());
-                }
-                if (m.merchant != null) {
-                    MemorySegment.copy(
-                            s.str(m.merchant.offersSnbt()),
-                            0,
-                            spec,
-                            SoulInventories.MenuSpec.offers,
-                            SoulCore.Str.SIZE);
-                    m.merchant.trader = (VPlayer) this;
-                }
+            org.bukkit.Location at = switch (view.top) {
+                case VMenuInventory m -> m.bound;
+                case VContainerState.VDoubleChest chest -> chest.getLeftSide().getLocation();
+                case VBlockInventory block -> block.getLocation();
+                default -> null;
+            };
+            if (at != null || view.top instanceof VEnderChest) {
+                spec.set(JAVA_INT, SoulInventories.MenuSpec.bound, 1);
+            }
+            if (at != null) {
+                spec.set(JAVA_INT, SoulInventories.MenuSpec.block + SoulCore.BlockPos.x, at.getBlockX());
+                spec.set(JAVA_INT, SoulInventories.MenuSpec.block + SoulCore.BlockPos.y, at.getBlockY());
+                spec.set(JAVA_INT, SoulInventories.MenuSpec.block + SoulCore.BlockPos.z, at.getBlockZ());
+            }
+            if (view.top instanceof VMenuInventory m
+                    && (m.merchant != null || m.bound != null && m.bound.getWorld() == getWorld())) {
+                MemorySegment.copy(
+                        s.str(m.merchant.offersSnbt()), 0, spec, SoulInventories.MenuSpec.offers, SoulCore.Str.SIZE);
+                m.merchant.trader = (VPlayer) this;
             }
             pendingView = view;
             if (custom != null) {
@@ -256,7 +297,10 @@ public abstract class VPlayerMenus extends VPlayerProps {
     void menuClosed() {
         VInventoryView view = openView;
         openView = null;
-        if (view != null && view.top instanceof VMenuInventory m && m.merchant != null && m.merchant.trader == this) {
+        if (view != null
+                && view.top instanceof VMenuInventory m
+                && (m.merchant != null || m.bound != null && m.bound.getWorld() == getWorld())
+                && m.merchant.trader == this) {
             m.merchant.trader = null;
         }
         if (view != null && view.top instanceof VCustomInventory custom) {
@@ -271,7 +315,9 @@ public abstract class VPlayerMenus extends VPlayerProps {
                 return;
             }
             VInventoryView view = openView;
-            if (view != null && view.top instanceof VMenuInventory m && m.merchant != null) {
+            if (view != null
+                    && view.top instanceof VMenuInventory m
+                    && (m.merchant != null || m.bound != null && m.bound.getWorld() == getWorld())) {
                 // The trades' uses, read while the menu is still open.
                 m.merchant.refresh();
             }

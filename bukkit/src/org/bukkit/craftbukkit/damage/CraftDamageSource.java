@@ -76,7 +76,12 @@ public class CraftDamageSource implements DamageSource {
 
     @Override
     public boolean scalesWithDifficulty() {
-        return false;
+        return switch (type.getDamageScaling()) {
+            case ALWAYS -> true;
+            case NEVER -> false;
+            case WHEN_CAUSED_BY_LIVING_NON_PLAYER ->
+                causing instanceof org.bukkit.entity.LivingEntity && !(causing instanceof org.bukkit.entity.Player);
+        };
     }
 
     @Override

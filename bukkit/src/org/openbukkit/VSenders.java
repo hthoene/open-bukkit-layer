@@ -125,17 +125,31 @@ final class VSenders {
 
         @Override
         public String getName() {
-            return "@";
+            return LegacyComponentSerializer.legacySection().serialize(name());
         }
 
         @Override
         public Component name() {
-            return Component.text("@");
+            return block != null && block.getState() instanceof org.bukkit.block.CommandBlock command
+                    ? command.name()
+                    : Component.text("@");
         }
 
         @Override
         public void sendMessage(Component message) {
-            // Command blocks keep their last output in the block; the layer does not write it.
+            if (block != null
+                    && block.getState() instanceof VTileMachines.VCommandBlock command
+                    && command.getInt("TrackOutput", 1) != 0) {
+                command.lastOutput(message);
+                if (command.isPlaced()) {
+                    NativeAccess.mergeBlockEntityData(
+                            block.getWorld(),
+                            block.getX(),
+                            block.getY(),
+                            block.getZ(),
+                            java.util.Map.of("LastOutput", command.get("LastOutput")));
+                }
+            }
         }
     }
 

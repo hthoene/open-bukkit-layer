@@ -1052,12 +1052,23 @@ final class SelfTestApi {
                 campfire.getCookTime(0) == 9 && campfire.getCookTime(3) == 4 && campfire.getCookTimeTotal(1) == 6,
                 "campfire cooking times");
         var command = (org.bukkit.block.CommandBlock) VTileKinds.of(
-                world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:command_block\",Command:\"say hi\",SuccessCount:2}"));
+                null, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:command_block\",Command:\"say hi\",SuccessCount:2}"));
         check(
                 command.getCommand().equals("say hi")
                         && command.getName().equals("@")
                         && command.getSuccessCount() == 2,
                 "command block state");
+        command.name(net.kyori.adventure.text.Component.text("Counter"));
+        var block = (org.bukkit.block.Block) java.lang.reflect.Proxy.newProxyInstance(
+                SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.block.Block.class},
+                (proxy, method, args) -> method.getName().equals("getState") ? command : null);
+        var sender = VSenders.block(block);
+        sender.sendMessage(net.kyori.adventure.text.Component.text("ready"));
+        check(
+                sender.getName().equals("Counter")
+                        && command.lastOutput().equals(net.kyori.adventure.text.Component.text("ready")),
+                "command block feedback");
         check(
                 VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:ender_chest\"}"))
                                 instanceof org.bukkit.block.EnderChest

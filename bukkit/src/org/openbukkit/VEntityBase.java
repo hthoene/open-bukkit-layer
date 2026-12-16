@@ -209,7 +209,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     static EntityType typeOf(String key) {
         if (key.startsWith("minecraft:")) {
             // the server's own keys, as events carry them: valid by construction
-            EntityType t = BY_NAME.get(key.substring("minecraft:".length()));
+            EntityType t = BY_NAME.get(key);
             if (t != null) {
                 return t;
             }
@@ -228,7 +228,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         java.util.Map<String, EntityType> m = new java.util.HashMap<>();
         for (EntityType t : EntityType.values()) {
             if (t != EntityType.UNKNOWN) {
-                m.putIfAbsent(t.name().toLowerCase(java.util.Locale.ROOT), t);
+                String name = t.name().toLowerCase(java.util.Locale.ROOT);
+                m.putIfAbsent(name, t);
+                m.putIfAbsent("minecraft:" + name, t);
             }
         }
         return java.util.Map.copyOf(m);

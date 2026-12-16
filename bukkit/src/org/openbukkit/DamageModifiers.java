@@ -27,8 +27,13 @@ final class DamageModifiers {
 
     private static final Function<Double, Double> SAME = d -> d;
 
-    /** A modifier that does not apply. */
-    private static final Function<Double, Double> NONE = d -> -0.0;
+    private static final Double ZERO = -0.0;
+    private static final Function<Double, Double> NONE = d -> ZERO;
+
+    // Events keep the functions for setDamage. Only the stateless ones can be shared.
+    private static final Map<DamageModifier, Function<Double, Double>> DEFAULTS =
+            java.util.Collections.unmodifiableMap(functions(false, false, 0f, 0f, null, false, 0f, 0.0));
+    private static final DamageModifier[] ORDER = DEFAULTS.keySet().toArray(DamageModifier[]::new);
 
     record Modifiers(Map<DamageModifier, Double> values, Map<DamageModifier, Function<Double, Double>> functions) {}
 
@@ -37,39 +42,57 @@ final class DamageModifiers {
      * protect it by {@code protection} ({@code EnchantmentHelper.getDamageProtection}).
      */
     static Modifiers of(LivingEntity victim, DamageType type, double amount, float protection) {
-        Map<DamageModifier, Function<Double, Double>> f = new EnumMap<>(DamageModifier.class);
         boolean helmet = type != null && DamageTypeTags.DAMAGES_HELMET.isTagged(type) && hasHelmet(victim);
-        f.put(DamageModifier.BASE, SAME);
-        f.put(DamageModifier.HARD_HAT, helmet ? d -> -(d - (double) ((float) (double) d * 0.75f)) : NONE);
-        f.put(DamageModifier.BLOCKING, NONE);
         boolean armor = type == null || !DamageTypeTags.BYPASSES_ARMOR.isTagged(type);
         float points = armor ? (float) value(victim, Attribute.ARMOR) : 0f;
         float toughness = armor ? (float) value(victim, Attribute.ARMOR_TOUGHNESS) : 0f;
-        f.put(DamageModifier.ARMOR, armor ? d -> -(d - afterArmor((float) (double) d, points, toughness)) : NONE);
         boolean effects = type == null || !DamageTypeTags.BYPASSES_EFFECTS.isTagged(type);
         PotionEffect resistance = effects && (type == null || !DamageTypeTags.BYPASSES_RESISTANCE.isTagged(type))
                 ? effect(victim, PotionEffectType.RESISTANCE)
                 : null;
+        boolean enchants =
+                effects && protection > 0f && (type == null || !DamageTypeTags.BYPASSES_ENCHANTMENTS.isTagged(type));
+        double absorption = absorption(victim);
+        var f = helmet || armor || resistance != null || enchants || absorption != 0.0
+                ? functions(helmet, armor, points, toughness, resistance, enchants, protection, absorption)
+                : DEFAULTS;
+        Map<DamageModifier, Double> v = new EnumMap<>(DamageModifier.class);
+        v.put(DamageModifier.BASE, amount);
+        double left = amount;
+        for (DamageModifier modifier : ORDER) {
+            if (modifier == DamageModifier.BASE) {
+                continue;
+            }
+            var function = f.get(modifier);
+            Double reduction = function == NONE ? ZERO : function.apply(left);
+            v.put(modifier, reduction);
+            left += reduction;
+        }
+        return new Modifiers(v, f);
+    }
+
+    private static Map<DamageModifier, Function<Double, Double>> functions(
+            boolean helmet,
+            boolean armor,
+            float points,
+            float toughness,
+            PotionEffect resistance,
+            boolean enchants,
+            float protection,
+            double absorption) {
+        Map<DamageModifier, Function<Double, Double>> f = new EnumMap<>(DamageModifier.class);
+        f.put(DamageModifier.BASE, SAME);
+        f.put(DamageModifier.HARD_HAT, helmet ? d -> -(d - (double) ((float) (double) d * 0.75f)) : NONE);
+        f.put(DamageModifier.BLOCKING, NONE);
+        f.put(DamageModifier.ARMOR, armor ? d -> -(d - afterArmor((float) (double) d, points, toughness)) : NONE);
         f.put(
                 DamageModifier.RESISTANCE,
                 resistance == null ? NONE : d -> -(d - afterResistance((float) (double) d, resistance.getAmplifier())));
-        boolean enchants =
-                effects && protection > 0f && (type == null || !DamageTypeTags.BYPASSES_ENCHANTMENTS.isTagged(type));
         f.put(
                 DamageModifier.MAGIC,
                 enchants ? d -> d <= 0 ? -0.0 : -(d - afterProtection((float) (double) d, protection)) : NONE);
-        double absorption = absorption(victim);
         f.put(DamageModifier.ABSORPTION, d -> -Math.max(d - Math.max(d - absorption, 0.0), 0.0));
-        Map<DamageModifier, Double> v = new EnumMap<>(DamageModifier.class);
-        double left = amount;
-        for (var e : f.entrySet()) {
-            double m = e.getKey() == DamageModifier.BASE ? amount : e.getValue().apply(left);
-            v.put(e.getKey(), m);
-            if (e.getKey() != DamageModifier.BASE) {
-                left += m;
-            }
-        }
-        return new Modifiers(v, f);
+        return f;
     }
 
     /** {@code CombatRules.getDamageAfterAbsorb}. */

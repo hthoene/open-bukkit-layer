@@ -8,8 +8,10 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
 import com.sk89q.worldedit.world.block.BlockTypesCache;
+import java.io.ByteArrayOutputStream;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.util.concurrent.ConcurrentHashMap;
 import org.openbukkit.Api;
 import org.openbukkit.Ctx;
 import org.openbukkit.abi.*;
@@ -111,6 +113,33 @@ final class BatchChunks {
         return SoulChunks.read_queued(Native.plugin, Api.world(0), d) == SoulCore.status.WRONG_OWNER;
     }
 
+    // A queued read calls the sink on the world's owner, not on the thread waiting for the result.
+    private static final ConcurrentHashMap<Long, ByteArrayOutputStream> READS = new ConcurrentHashMap<>();
+    private static final MemorySegment RECEIVE = Native.upcall(BatchChunks.class, "receive", SoulCore.Fn.ByteSinkFn);
+
+    private static void receive(MemorySegment state, MemorySegment bytes) {
+        long len = bytes.get(JAVA_LONG, SoulCore.Bytes.len);
+        ByteArrayOutputStream out = READS.get(state.address());
+        if (out != null && len > 0) {
+            out.writeBytes(
+                    bytes.get(ADDRESS, SoulCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE));
+        }
+    }
+
+    private static int readWithBlockEntities(int world, MemorySegment data, ByteArrayOutputStream out) {
+        MemorySegment sink = Native.scratch().alloc(SoulCore.ByteSink.SIZE);
+        sink.set(JAVA_INT, SoulCore.ByteSink.size, (int) SoulCore.ByteSink.SIZE);
+        sink.set(ADDRESS, SoulCore.ByteSink.state, sink);
+        sink.set(ADDRESS, SoulCore.ByteSink.write, RECEIVE);
+        data.set(ADDRESS, SoulChunks.ChunkData.block_entities_out, sink);
+        READS.put(sink.address(), out);
+        try {
+            return call(false, world, data);
+        } finally {
+            READS.remove(sink.address());
+        }
+    }
+
     /** Reads every section of a chunk; null when it is not loaded (and {@code load} is false). */
     static Snapshot read(
             OpenBukkitFaweAdapter adapter,
@@ -131,17 +160,17 @@ final class BatchChunks {
             items(r, SoulChunks.ChunkSection.indices, b.indices.asSlice(2L * VOLUME * i), VOLUME);
             items(r, SoulChunks.ChunkSection.biomes, b.biomes.asSlice(4L * BIOMES * i), BIOMES);
         }
-        var s = Native.scratch();
         MemorySegment d = header(b, x, z, load ? SoulChunks.batch_flag.LOAD : 0, count);
-        if (blockEntities) {
-            d.set(ADDRESS, SoulChunks.ChunkData.block_entities_out, Native.sink(s));
-        }
-        int status = call(false, world, d);
+        ByteArrayOutputStream outNbt = blockEntities ? new ByteArrayOutputStream() : null;
+        int status = blockEntities ? readWithBlockEntities(world, d, outNbt) : call(false, world, d);
         if (status == SoulCore.status.NOT_LOADED || status == SoulCore.status.NOT_FOUND) {
             return null;
         }
         if (status != SoulCore.status.OK) {
             throw new IllegalStateException("chunks.read failed with status " + status);
+        }
+        if (blockEntities && outNbt.size() == 0) {
+            throw new IllegalStateException("Missing block entity data for chunk " + x + "," + z);
         }
         char[][] blocks = new char[count][];
         boolean[] nonEmpty = new boolean[count];
@@ -169,7 +198,7 @@ final class BatchChunks {
             MemorySegment.copy(b.biomes, JAVA_INT, 4L * BIOMES * i, cells, 0, BIOMES);
             biomes[i] = cells;
         }
-        return new Snapshot(blocks, nonEmpty, biomes, blockEntities ? Native.sunkBytes() : null);
+        return new Snapshot(blocks, nonEmpty, biomes, blockEntities ? outNbt.toByteArray() : null);
     }
 
     /** Per thread: palette slot plus one by FAWE ordinal (0: not in the palette yet). */

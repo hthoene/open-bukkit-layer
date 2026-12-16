@@ -227,7 +227,8 @@ SCENARIOS = [
      "expect": {"biome": ["gold_block"], "cut": ["minecraft:air"],
                 "console:copied": ["Slot: 4b", "minecraft:diamond", "count: 9"],
                 "console:restored": ["Slot: 4b", "minecraft:diamond", "count: 9"],
-                "console:clipboard": ["Slot: 4b", "minecraft:diamond", "count: 9"]}, "steps": [
+                "console:clipboard": ["Slot: 4b", "minecraft:diamond", "count: 9"],
+                "console:helmet": ["minecraft:diamond_helmet"]}, "steps": [
         "a //pos1 0,205,5", "a //pos2 2,207,7", "a //set stone", "wait 6",
         "probe set blocks world 0 205 5 2 207 7",
         "a //replace stone oak_planks", "wait 6", "probe replace blocks world 0 205 5 2 207 7",
@@ -241,9 +242,14 @@ SCENARIOS = [
         "con execute if biome 16 204 4 minecraft:desert run setblock 16 210 5 gold_block", "wait 1",
         "probe biome blocks world 16 210 5 16 210 5", "chat biomes",
         "run copied data get block 16 204 4 Items",
+        'con summon armor_stand 1.5 205 4.5 {NoGravity:1b,Tags:["equipped"]}',
+        "con item replace entity @e[type=armor_stand,tag=equipped,limit=1] armor.head with diamond_helmet",
         "a //cut -e -b", "wait 6", "probe cut blocks world 0 204 4 0 204 4",
+        "con tp pt00000 48.5 200 0.5", "wait 1", "a //paste -e -b", "wait 6",
+        "run helmet data get entity @e[type=armor_stand,tag=equipped,x=33,y=205,z=4,distance=..2,limit=1] equipment.head",
+        "a //undo", "wait 6",
         "a //undo", "wait 6", "run restored data get block 0 204 4 Items",
-        "con tp pt00000 48.5 200 0.5", "wait 1", "a //paste", "wait 6",
+        "a //paste", "wait 6",
         "run clipboard data get block 32 204 4 Items",
     ]},
     {"name": "WorldGuard", "plugins": ["WorldEdit", "WorldGuard"], "drop": [r"background saved"], "steps": [

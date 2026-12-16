@@ -244,6 +244,18 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
         return savedEntities != null ? savedEntities : adapter.chunkEntities(world, chunkX, chunkZ);
     }
 
+    // BukkitEntity holds only a weak reference. Our wrappers are created per query and must
+    // survive until the edit has read their location and state.
+    private static final class EditEntity extends BukkitEntity {
+        @SuppressWarnings("unused")
+        private final org.bukkit.entity.Entity handle;
+
+        EditEntity(org.bukkit.entity.Entity handle) {
+            super(handle);
+            this.handle = handle;
+        }
+    }
+
     @Override
     public Set<Entity> getFullEntities() {
         if (savedEntities != null) {
@@ -251,7 +263,7 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
         }
         Set<Entity> out = new HashSet<>();
         for (org.bukkit.entity.Entity e : adapter.bukkitEntities(world, chunkX, chunkZ)) {
-            out.add(new BukkitEntity(e));
+            out.add(new EditEntity(e));
         }
         return out;
     }

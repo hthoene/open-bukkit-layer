@@ -68,7 +68,10 @@ final class ScenarioProbe implements CommandExecutor {
         public void onDeath(EntityDeathEvent event) {
             if (event.getEntity() instanceof org.bukkit.entity.Pig pig) {
                 var health = pig.getAttribute(Attribute.MAX_HEALTH);
-                result = List.of(health.getBaseValue(), health.getValue(), health.getModifiers().size());
+                result = List.of(
+                        health.getBaseValue(),
+                        health.getValue(),
+                        health.getModifiers().size());
             }
         }
     }

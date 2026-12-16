@@ -86,7 +86,7 @@ final class VEntityPaper {
             return vanilla;
         }
         if (e instanceof VPlayer p) {
-            return p.get(prop, vanilla);
+            return p.get(prop);
         }
         Native.scratch();
         int[] status = new int[1];

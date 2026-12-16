@@ -38,37 +38,56 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
 
     @Override
     default void setWardenWarningLevel(int warningLevel) {
-        NativeProps.setProp(this, SoulEntities.prop.PLAYER_WARDEN_LEVEL, warningLevel, "Player.setWardenWarningLevel");
+        ((VPlayer) this)
+                .change(() -> NativeProps.setProp(
+                        this, SoulEntities.prop.PLAYER_WARDEN_LEVEL, warningLevel, "Player.setWardenWarningLevel"));
     }
 
     @Override
     default void setWardenWarningCooldown(int cooldown) {
-        NativeProps.setProp(
-                this, SoulEntities.prop.PLAYER_WARDEN_COOLDOWN, cooldown, "Player.setWardenWarningCooldown");
+        ((VPlayer) this)
+                .change(() -> NativeProps.setProp(
+                        this, SoulEntities.prop.PLAYER_WARDEN_COOLDOWN, cooldown, "Player.setWardenWarningCooldown"));
     }
 
     @Override
     default void setWardenTimeSinceLastWarning(int time) {
-        NativeProps.setProp(
-                this, SoulEntities.prop.PLAYER_WARDEN_SINCE_WARNING, time, "Player.setWardenTimeSinceLastWarning");
+        ((VPlayer) this)
+                .change(() -> NativeProps.setProp(
+                        this,
+                        SoulEntities.prop.PLAYER_WARDEN_SINCE_WARNING,
+                        time,
+                        "Player.setWardenTimeSinceLastWarning"));
     }
 
     /** Vanilla's {@code WardenSpawnTracker.increaseWarningLevel}: at most level 4, with the cooldown. */
     @Override
     default void increaseWardenWarningLevel() {
-        NativeProps.act(
-                this, SoulEntities.entity_action.WARDEN_WARN, 0, null, null, "Player.increaseWardenWarningLevel");
+        ((VPlayer) this)
+                .change(() -> NativeProps.act(
+                        this,
+                        SoulEntities.entity_action.WARDEN_WARN,
+                        0,
+                        null,
+                        null,
+                        "Player.increaseWardenWarningLevel"));
     }
 
     @Override
     default void setEnchantmentSeed(int seed) {
-        NativeProps.setProp(this, SoulEntities.prop.PLAYER_ENCHANTMENT_SEED, seed, "Player.setEnchantmentSeed");
+        ((VPlayer) this)
+                .change(() -> NativeProps.setProp(
+                        this, SoulEntities.prop.PLAYER_ENCHANTMENT_SEED, seed, "Player.setEnchantmentSeed"));
     }
 
     @Override
     default void setHasSeenWinScreen(boolean hasSeenWinScreen) {
-        NativeProps.setProp(
-                this, SoulEntities.prop.PLAYER_SEEN_CREDITS, hasSeenWinScreen ? 1 : 0, "Player.setHasSeenWinScreen");
+        ((VPlayer) this)
+                .change(() -> NativeProps.setProp(
+                        this,
+                        SoulEntities.prop.PLAYER_SEEN_CREDITS,
+                        hasSeenWinScreen ? 1 : 0,
+                        "Player.setHasSeenWinScreen"));
     }
 
     // ----- Combat and movement
@@ -367,7 +386,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     /** The host and port the client connected to (its handshake). */
     @Override
     default InetSocketAddress getVirtualHost() {
-        if (!NativeProps.hasPlayers()) {
+        if (!isValid() || !NativeProps.hasPlayers()) {
             return null;
         }
         var s = Native.scratch();
@@ -379,7 +398,9 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
             }
         });
         String h = host[0];
-        if (status != SoulCore.status.OK || h == null || h.isEmpty()) {
+        Ctx.check(status, "Player.getVirtualHost");
+        ((VPlayer) this).requireSession();
+        if (h == null || h.isEmpty()) {
             return null;
         }
         int colon = h.lastIndexOf(':');

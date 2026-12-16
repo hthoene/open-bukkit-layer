@@ -42,25 +42,7 @@ public abstract class VPlayer extends VPlayerDisplay
     private String displayName;
     private Component displayComponent;
     private String listName;
-    private PlayerTeleportEvent.TeleportCause teleportCause;
     private final long joined = System.currentTimeMillis();
-    /** The player's own view and simulation distance as last read (index 0, 1); MIN_VALUE before the first read. */
-    final int[] lastDistances = {Integer.MIN_VALUE, Integer.MIN_VALUE};
-
-    /**
-     * Reads the player's own view and simulation distance at its join: a network thread asking
-     * before any other read gets these ({@link VEntityTraits#distance}).
-     */
-    void readDistances() {
-        if (VEntityTraits.on()) {
-            try {
-                getViewDistance();
-                getSimulationDistance();
-            } catch (RuntimeException e) {
-                // not readable here; the next read on a world thread keeps them
-            }
-        }
-    }
 
     @SuppressWarnings("this-escape")
     protected VPlayer(VWorld world, UUID uuid, String name) {
@@ -79,32 +61,22 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     protected int worldId() {
-        // Callers evaluate this between their own scratch allocations: keep those.
-        var s = Native.scratchKept();
-        MemorySegment out = s.alloc(SoulPlayers.PlayerInfo.SIZE);
-        out.set(JAVA_INT, SoulPlayers.PlayerInfo.size, (int) SoulPlayers.PlayerInfo.SIZE);
-        if (SoulPlayers.info(Native.plugin, s.uuid(uuid), out) == SoulCore.status.OK) {
-            int id = EntityApi.worldIndex(out, SoulPlayers.PlayerInfo.world);
-            if (world == null || id != world.id) {
-                VWorld w = Layer.server.world(id);
-                if (w != null) {
-                    world = w;
-                }
-            }
+        return currentWorld().id;
+    }
+
+    private VWorld currentWorld() {
+        int id = EntityApi.worldIndex(info(), SoulPlayers.PlayerInfo.world);
+        VWorld current = Layer.server.world(id);
+        if (current == null) {
+            throw new IllegalStateException("Player has no loaded world");
         }
-        return world == null ? 0 : world.id;
+        world = current;
+        return current;
     }
 
     @Override
     public org.bukkit.World getWorld() {
-        if (teleportedTo != null) {
-            Location to = pendingTeleport();
-            if (to != null) {
-                return to.getWorld();
-            }
-        }
-        worldId();
-        return world;
+        return currentWorld();
     }
 
     /** NMS mode: the player's last mirror ({@code CraftPlayer.getHandle()}), kept after quit. */
@@ -161,18 +133,9 @@ public abstract class VPlayer extends VPlayerDisplay
      * without, only the latter (after a plugin sent its own respawn packet).
      */
     public void refresh(boolean respawn) {
-        int status = SoulPlayers.refresh(Ctx.current(), Native.scratch().uuid(uuid), respawn ? 1 : 0);
-        if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
-            Layer.server.scheduler.onWorld(worldId(), () -> {
-                if (isOnline()) {
-                    Ctx.check(
-                            SoulPlayers.refresh(Ctx.current(), Native.scratch().uuid(uuid), respawn ? 1 : 0),
-                            "Player.refreshPlayer");
-                }
-            });
-        } else if (status != SoulCore.status.NOT_FOUND) {
-            Ctx.check(status, "Player.refreshPlayer");
-        }
+        request(
+                () -> SoulPlayers.refresh(Ctx.current(), Native.scratch().uuid(uuid), respawn ? 1 : 0),
+                "Player.refreshPlayer");
     }
 
     /**
@@ -180,12 +143,7 @@ public abstract class VPlayer extends VPlayerDisplay
      * the server's teleport id) without a {@code PlayerTeleportEvent}.
      */
     public boolean teleportSilently(Location to) {
-        teleportsFired.incrementAndGet();
-        if (!teleport(to, PlayerTeleportEvent.TeleportCause.PLUGIN, false)) {
-            teleportsFired.updateAndGet(n -> Math.max(0, n - 1));
-            return false;
-        }
-        return true;
+        return teleport(to, PlayerTeleportEvent.TeleportCause.PLUGIN, false);
     }
 
     @Override
@@ -322,12 +280,12 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public boolean isConnected() {
-        return isOnline();
+        return isValid();
     }
 
     @Override
     public boolean isValid() {
-        return isOnline();
+        return !leaving && isOnline();
     }
 
     @Override
@@ -489,15 +447,17 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public InetSocketAddress getAddress() {
+        if (leaving || !isOnline()) {
+            return address;
+        }
         var s = Native.scratch();
         String[] text = new String[1];
         int status = Native.forEach(
                 sink -> SoulPlayers.client(Native.plugin, s.uuid(uuid), sink),
                 info -> text[0] = Native.string(info.asSlice(SoulPlayers.ClientInfo.address, SoulCore.Str.SIZE)));
-        if (status != SoulCore.status.OK || text[0] == null || text[0].isEmpty()) {
-            return address;
-        }
-        address = socketAddress(text[0]);
+        Ctx.check(status, "Player.getAddress");
+        requireSession();
+        address = text[0] == null || text[0].isEmpty() ? null : socketAddress(text[0]);
         return address;
     }
 
@@ -593,12 +553,23 @@ public abstract class VPlayer extends VPlayerDisplay
         if (Native.host.byteSize() == 0) {
             return false;
         }
-        MemorySegment info = info();
-        return info != null && info.get(JAVA_INT, SoulPlayers.PlayerInfo.op_level) >= 1;
+        var s = Native.scratch();
+        if (!isValid()) {
+            MemorySegment out = s.alloc(4);
+            Ctx.check(
+                    SoulServer.access_get(
+                            Native.plugin, SoulServer.access_list.OPERATOR, s.uuid(uuid), s.str(name), out),
+                    "Player.isOp");
+            return out.get(JAVA_INT, 0) != 0;
+        }
+        return info().get(JAVA_INT, SoulPlayers.PlayerInfo.op_level) >= 1;
     }
 
     @Override
     public void setOp(boolean value) {
+        if (!isValid() && Layer.server.joining(uuid) != this) {
+            throw new IllegalStateException("Player session is no longer active");
+        }
         if (value != isOp()) {
             // at once and without the commands' broadcast, as Paper
             VOfflinePlayer.setOnList(SoulServer.access_list.OPERATOR, uuid, name, value, "");
@@ -607,35 +578,12 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public org.bukkit.Location getRespawnLocation(boolean loadLocationAndValidate) {
-        String snbt = NativeAccess.entityData(this);
-        return snbt == null
-                ? null
-                : VOfflinePlayer.respawn(Snbt.compound(snbt).get("respawn"), loadLocationAndValidate);
+        return VOfflinePlayer.respawn(savedPlayer().get("respawn"), loadLocationAndValidate);
     }
 
-    /**
-     * The player's respawn point (bed, respawn anchor or {@code /spawnpoint}) as saved in its
-     * data ({@code respawn}), without checking that the bed or anchor is still there; null
-     * without one or when its world is not loaded.
-     */
     @Override
     public org.bukkit.Location getPotentialRespawnLocation() {
-        String snbt = NativeAccess.entityData(this);
-        if (snbt == null
-                || !(Snbt.compound(snbt).get("respawn") instanceof java.util.Map<?, ?> respawn)
-                || !(respawn.get("dimension") instanceof String dimension)
-                || !(respawn.get("pos") instanceof int[] pos)
-                || pos.length != 3) {
-            return null;
-        }
-        for (org.bukkit.World w : Layer.server.getWorlds()) {
-            if (((VWorld) w).dimensionKey().equals(dimension)) {
-                float yaw = respawn.get("yaw") instanceof Number n ? n.floatValue() : 0;
-                float pitch = respawn.get("pitch") instanceof Number n ? n.floatValue() : 0;
-                return new Location(w, pos[0], pos[1], pos[2], yaw, pitch);
-            }
-        }
-        return null;
+        return getRespawnLocation(false);
     }
 
     /** The status the client reported last for a resource pack, null before any. */
@@ -720,10 +668,14 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setFlySpeed(float value) {
+        if (Ctx.asyncTask()) {
+            change(() -> setFlySpeed(value));
+            return;
+        }
         if (value < -1 || value > 1) {
             throw new IllegalArgumentException(value + " is not between -1 and 1");
         }
-        if (Math.abs(value / 2 - get(SoulEntities.prop.PLAYER_FLY_SPEED)) > 1e-6) {
+        if (value / 2 != get(SoulEntities.prop.PLAYER_FLY_SPEED)) {
             set(SoulEntities.prop.PLAYER_FLY_SPEED, value / 2);
         }
     }
@@ -735,10 +687,14 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setWalkSpeed(float value) {
+        if (Ctx.asyncTask()) {
+            change(() -> setWalkSpeed(value));
+            return;
+        }
         if (value < -1 || value > 1) {
             throw new IllegalArgumentException(value + " is not between -1 and 1");
         }
-        if (Math.abs(value / 2 - get(SoulEntities.prop.PLAYER_WALK_SPEED)) > 1e-6) {
+        if (value / 2 != get(SoulEntities.prop.PLAYER_WALK_SPEED)) {
             set(SoulEntities.prop.PLAYER_WALK_SPEED, value / 2);
         }
     }
@@ -812,6 +768,10 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setPlayerTime(long time, boolean relative) {
+        if (Ctx.asyncTask()) {
+            change(() -> setPlayerTime(time, relative));
+            return;
+        }
         // Plugins call this on every move (PlotMe): an unchanged time costs nothing.
         if (time == getPlayerTimeOffset() && relative == isPlayerTimeRelative()) {
             return;
@@ -831,6 +791,10 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setPlayerWeather(org.bukkit.WeatherType type) {
+        if (Ctx.asyncTask()) {
+            change(() -> setPlayerWeather(type));
+            return;
+        }
         if (type == getPlayerWeather()) {
             return;
         }
@@ -858,21 +822,9 @@ public abstract class VPlayer extends VPlayerDisplay
 
     // ----- Game state
 
-    private volatile boolean sleepingIgnored;
-
     @Override
     public void setSleepingIgnored(boolean ignored) {
-        sleepingIgnored = ignored;
-        Native.scratch();
-        int status = Api.setProp(uuid, SoulEntities.prop.PLAYER_SLEEPING_IGNORED, ignored ? 1 : 0);
-        if (status == SoulCore.status.WRONG_OWNER) {
-            Layer.server.scheduler.onWorld(worldId(), () -> {
-                if (isOnline() && sleepingIgnored == ignored) {
-                    Native.scratch();
-                    Api.setProp(uuid, SoulEntities.prop.PLAYER_SLEEPING_IGNORED, ignored ? 1 : 0);
-                }
-            });
-        }
+        set(SoulEntities.prop.PLAYER_SLEEPING_IGNORED, ignored ? 1 : 0);
     }
 
     /** Bukkit's compass target; null: the world spawn. Kept by the layer, not sent to the client. */
@@ -904,7 +856,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public boolean isSleepingIgnored() {
-        return sleepingIgnored;
+        return get(SoulEntities.prop.PLAYER_SLEEPING_IGNORED) != 0;
     }
     /** A player's custom name: kept here (the server has none for players; clients do not show it). */
     private volatile net.kyori.adventure.text.Component playerCustomName;
@@ -922,22 +874,27 @@ public abstract class VPlayer extends VPlayerDisplay
     @Override
     public GameMode getGameMode() {
         // players.info answers on any thread (LuckPerms reads the game mode asynchronously).
-        MemorySegment info = info();
-        if (info == null) {
+        if (!isOnline() && Layer.server.joining(uuid) == this) {
             // Before the player is in a world (pre-login, login): the mode a new player gets.
             return Bukkit.getDefaultGameMode();
         }
-        int mode = info.get(JAVA_INT, SoulPlayers.PlayerInfo.game_mode);
+        Native.scratch();
+        int mode = info().get(JAVA_INT, SoulPlayers.PlayerInfo.game_mode);
         return switch (mode) {
             case 1 -> GameMode.CREATIVE;
             case 2 -> GameMode.ADVENTURE;
             case 3 -> GameMode.SPECTATOR;
-            default -> GameMode.SURVIVAL;
+            case 0 -> GameMode.SURVIVAL;
+            default -> throw new IllegalStateException("Unknown player game mode " + mode);
         };
     }
 
     @Override
     public void setGameMode(GameMode mode) {
+        if (Ctx.asyncTask()) {
+            change(() -> setGameMode(mode));
+            return;
+        }
         if (mode == null) {
             throw new IllegalArgumentException("GameMode cannot be null");
         }
@@ -994,6 +951,10 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setHealth(double health) {
+        if (Ctx.asyncTask()) {
+            change(() -> setHealth(health));
+            return;
+        }
         if (health != 0) {
             set(SoulEntities.prop.HEALTH, health);
             return;
@@ -1039,6 +1000,10 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setFlying(boolean value) {
+        if (Ctx.asyncTask()) {
+            change(() -> setFlying(value));
+            return;
+        }
         if (value && !getAllowFlight()) {
             throw new IllegalArgumentException("Player is not allowed to fly (check #getAllowFlight())");
         }
@@ -1064,15 +1029,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     // ----- Teleports
 
-    /** Teleports of plugins whose {@code PlayerTeleportEvent} fired in the call, not yet moved by the server. */
-    final java.util.concurrent.atomic.AtomicInteger teleportsFired = new java.util.concurrent.atomic.AtomicInteger();
-
-    /** The cause of a teleport this layer started, for its {@code PlayerTeleportEvent}. */
-    PlayerTeleportEvent.TeleportCause takeTeleportCause() {
-        PlayerTeleportEvent.TeleportCause c = teleportCause;
-        teleportCause = null;
-        return c;
-    }
+    boolean localTeleport;
 
     @Override
     public boolean teleport(Location location) {
@@ -1084,77 +1041,74 @@ public abstract class VPlayer extends VPlayerDisplay
         return teleport(location, cause, true);
     }
 
-    /**
-     * A teleport whose {@code PlayerTeleportEvent} fires in the call ({@code fireNow}) or, as Paper's
-     * rotations and asynchronous teleports, when the server moves the player.
-     */
-    boolean teleport(Location location, PlayerTeleportEvent.TeleportCause cause, boolean fireNow) {
+    boolean teleport(Location location, PlayerTeleportEvent.TeleportCause cause, boolean fireEvent) {
         if (location == null || location.getWorld() == null) {
-            // as Paper's player: a location and its world are required
             throw new IllegalArgumentException("location" + (location == null ? "" : ".world") + " cannot be null");
         }
-        if (!isOnline()) {
+        location.checkFinite();
+        if (!isValid()
+                || !Ctx.mine()
+                || !(location.getWorld() instanceof VWorld target)
+                || currentWorld() != target
+                || teleportId() == null) {
             return false;
         }
-        Location to = location;
-        // As Paper: the event fires in the call; the server moves the player later and its own
-        // event for this teleport is not fired again.
-        boolean fired = fireNow && Events.listens(PlayerTeleportEvent.class);
-        if (fired) {
-            PlayerTeleportEvent event = new PlayerTeleportEvent(this, getLocation(), to.clone(), cause);
+        Location to = location.clone();
+        if (fireEvent && Events.listens(PlayerTeleportEvent.class)) {
+            PlayerTeleportEvent event = new PlayerTeleportEvent(this, getLocation(), to, cause);
             if (!ApiEvents.call(event) || event.getTo() == null) {
                 return false;
             }
-            to = event.getTo().getWorld() == null ? event.getTo().clone() : event.getTo();
+            to = event.getTo().clone();
             if (to.getWorld() == null) {
-                to.setWorld(getWorld());
+                to.setWorld(target);
             }
+            to.checkFinite();
         }
-        org.bukkit.util.Vector before = super.getVelocity();
-        double[] motion = {before.getX(), before.getY(), before.getZ()};
-        var s = Native.scratch();
-        MemorySegment loc = EntityApi.location(s, to, worldId());
-        teleportCause = cause;
-        org.bukkit.World from = getWorld();
-        int status = SoulPlayers.move_to(Native.plugin, s.uuid(uuid), loc);
-        if (status != SoulCore.status.OK) {
-            teleportCause = null;
+        if (to.getWorld() != target || !isValid() || currentWorld() != target) {
             return false;
         }
-        if (fired) {
-            teleportsFired.incrementAndGet();
+        int x = to.getBlockX() >> 4;
+        int z = to.getBlockZ() >> 4;
+        if (!target.isChunkLoaded(x, z) && !NativeAccess.loadChunk(target.id, x, z)) {
+            return false;
+        }
+        if (!isValid() || currentWorld() != target || !target.isChunkLoaded(x, z)) {
+            return false;
+        }
+        Integer before = teleportId();
+        if (before == null) {
+            return false;
+        }
+        var s = Native.scratch();
+        MemorySegment loc = EntityApi.location(s, to, target.id);
+        boolean previous = localTeleport;
+        localTeleport = true;
+        try {
+            if (SoulEntities.teleport(Ctx.current(), s.uuid(uuid), loc) != SoulCore.status.OK) {
+                return false;
+            }
+        } finally {
+            localTeleport = previous;
+        }
+        // Older hosts also return OK when a native listener cancelled the move.
+        Integer after = teleportId();
+        if (after == null || after < 0 || after.equals(before)) {
+            return false;
         }
         movedFrom = null;
-        if (to.getWorld() != from) {
-            teleportedTo = to.clone();
-            teleportTick = Layer.server.getCurrentTick();
-        }
-        teleportMotion = new double[] {Layer.server.getCurrentTick(), motion[0], motion[1], motion[2]};
         return true;
     }
 
-    /**
-     * The tick of the last teleport and the server's motion when it was asked for: Paper's
-     * teleport stops the player at once, the server when it moves the player.
-     */
-    private volatile double[] teleportMotion;
-
-    /** Whether {@code motion} is still the one before a teleport of this tick: Paper answers no motion then. */
-    boolean stoppedByTeleport(double x, double y, double z) {
-        double[] t = teleportMotion;
-        return t != null && t[0] == Layer.server.getCurrentTick() && t[1] == x && t[2] == y && t[3] == z;
-    }
-
-    @Override
-    public org.bukkit.util.Vector getVelocity() {
-        org.bukkit.util.Vector v = super.getVelocity();
-        return stoppedByTeleport(v.getX(), v.getY(), v.getZ()) ? new org.bukkit.util.Vector() : v;
-    }
-
-    @Override
-    public void setVelocity(org.bukkit.util.Vector velocity) {
-        super.setVelocity(velocity);
-        teleportMotion = null;
+    private Integer teleportId() {
+        var s = Native.scratch();
+        MemorySegment state = s.alloc(SoulPlayers.PlayerState.SIZE);
+        state.set(JAVA_INT, SoulPlayers.PlayerState.size, (int) SoulPlayers.PlayerState.SIZE);
+        if (SoulPlayers.state(Ctx.current(), s.uuid(uuid), state) != SoulCore.status.OK
+                || (state.get(JAVA_INT, SoulPlayers.PlayerState.flags) & SoulPlayers.player_flag.DETAILED) == 0) {
+            return null;
+        }
+        return state.get(JAVA_INT, SoulPlayers.PlayerState.teleport_id);
     }
 
     /**
@@ -1170,31 +1124,6 @@ public abstract class VPlayer extends VPlayerDisplay
     Location moveEventAt;
     /** Where the last movement packet took the player: a next move from elsewhere was moved by the server. */
     Location movePacketTo;
-
-    /** A teleport to another world that the server applies in a later tick; null when none waits. */
-    private Location teleportedTo;
-
-    private int teleportTick;
-
-    /**
-     * Where a teleport to another world goes while the server has not moved the player yet:
-     * Paper moves it at once, so reads right after the teleport answer the target.
-     */
-    Location pendingTeleport() {
-        Location to = teleportedTo;
-        if (to == null) {
-            return null;
-        }
-        var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulCore.Location.SIZE);
-        boolean arrived = SoulEntities.location(Ctx.current(), s.uuid(uuid), out) == SoulCore.status.OK
-                && Layer.server.world(EntityApi.worldIndex(out, SoulCore.Location.world)) == to.getWorld();
-        if (arrived || !isOnline() || Layer.server.getCurrentTick() > teleportTick + 100) {
-            teleportedTo = null;
-            return null;
-        }
-        return to;
-    }
 
     @Override
     public boolean teleport(org.bukkit.entity.Entity destination) {
@@ -1217,16 +1146,10 @@ public abstract class VPlayer extends VPlayerDisplay
             if (SoulPlayers.hostMinor() < 17) {
                 throw new UnsupportedOperationException("Requesting a respawn requires players 1.17");
             }
-            int status =
-                    SoulPlayers.request_respawn(Ctx.current(), Native.scratch().uuid(uuid));
-            if (status == SoulCore.status.WRONG_OWNER || status == SoulCore.status.NOT_FOUND) {
-                Layer.server.scheduler.onWorld(
-                        worldId(),
-                        () -> SoulPlayers.request_respawn(
-                                Ctx.current(), Native.scratch().uuid(uuid)));
-            } else {
-                Ctx.check(status, "Player.Spigot.respawn");
-            }
+            request(
+                    () -> SoulPlayers.request_respawn(
+                            Ctx.current(), Native.scratch().uuid(uuid)),
+                    "Player.Spigot.respawn");
         }
 
         @Override

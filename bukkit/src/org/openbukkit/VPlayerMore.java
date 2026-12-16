@@ -33,31 +33,41 @@ import org.openbukkit.jvm.Native;
 public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEntityBody.KPlayer, VPlayerPaper {
     // ----- The server's player state (attack strength, input)
 
-    /** The player's state record; null when the player is not on the calling thread's world or gone. */
     private MemorySegment state() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulPlayers.PlayerState.SIZE);
         out.set(JAVA_INT, SoulPlayers.PlayerState.size, (int) SoulPlayers.PlayerState.SIZE);
-        return SoulPlayers.state(Ctx.current(), s.uuid(getUniqueId()), out) == SoulCore.status.OK ? out : null;
+        Ctx.check(SoulPlayers.state(Ctx.current(), s.uuid(getUniqueId()), out), "Player state");
+        if ((out.get(JAVA_INT, SoulPlayers.PlayerState.flags) & SoulPlayers.player_flag.DETAILED) == 0) {
+            throw new IllegalStateException("Detailed player state unavailable");
+        }
+        return out;
     }
 
     /** Vanilla's {@code getAttackStrengthScale(0.5)}: 1 once the weapon is charged. */
     @Override
     default float getAttackCooldown() {
-        MemorySegment st = state();
-        return st == null ? 1 : st.get(JAVA_FLOAT, SoulPlayers.PlayerState.attack_strength);
+        return ((VPlayer) this).live(() -> state().get(JAVA_FLOAT, SoulPlayers.PlayerState.attack_strength));
     }
 
     /** Vanilla's {@code getCurrentItemAttackStrengthDelay}: the ticks to charge an attack. */
     @Override
     default float getCooldownPeriod() {
-        var speed = VEntity.attributeQuiet(this, org.bukkit.attribute.Attribute.ATTACK_SPEED);
-        return (float) (1 / (speed == null ? 4 : speed.getValue()) * 20);
+        return ((VPlayer) this).live(() -> {
+            var speed = VEntity.attributeQuiet(this, org.bukkit.attribute.Attribute.ATTACK_SPEED);
+            if (speed == null) {
+                throw new IllegalStateException("Player attack speed unavailable");
+            }
+            return (float) (1 / speed.getValue() * 20);
+        });
     }
 
     /** The attack strength {@code adjustTicks} after now (the server reports it half a tick ahead). */
     @Override
     default float getCooledAttackStrength(float adjustTicks) {
+        if (Ctx.asyncTask()) {
+            return ((VPlayer) this).live(() -> getCooledAttackStrength(adjustTicks));
+        }
         float period = getCooldownPeriod();
         float scale = getAttackCooldown();
         if (scale >= 1) {
@@ -70,8 +80,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     /** The movement keys the client last sent. */
     @Override
     default org.bukkit.Input getCurrentInput() {
-        MemorySegment st = state();
-        return new Input(st == null ? 0 : st.get(JAVA_INT, SoulPlayers.PlayerState.input));
+        return ((VPlayer) this).live(() -> new Input(state().get(JAVA_INT, SoulPlayers.PlayerState.input)));
     }
 
     /** The keys of a player's input packet ({@link SoulPlayers.input_key} bits). */
@@ -134,12 +143,12 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     // ----- What Vanilla saves of a player
 
     private Map<String, Object> saved() {
-        return VEntityKinds.nbt(this);
+        return ((VPlayer) this).savedPlayer();
     }
 
     @Override
     default int getSleepTicks() {
-        return VEntityKinds.integer(this, "SleepTimer", 0);
+        return saved().get("SleepTimer") instanceof Number n ? n.intValue() : 0;
     }
 
     @Override
@@ -177,12 +186,15 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
             throw new IllegalStateException("Not sleeping");
         }
         Location at = VEntityKinds.pos(this, saved().get("sleeping_pos"));
-        return at != null ? at : getLocation().getBlock().getLocation();
+        if (at == null) {
+            throw new IllegalStateException("Sleeping position unavailable");
+        }
+        return at;
     }
 
     @Override
     default int getEnchantmentSeed() {
-        return VEntityKinds.integer(this, "XpSeed", 0);
+        return (int) ((VPlayer) this).get(SoulEntities.prop.PLAYER_ENCHANTMENT_SEED);
     }
 
     @Override
@@ -206,10 +218,15 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default void setRespawnLocation(Location location, boolean force) {
+        VPlayer player = (VPlayer) this;
+        if (Ctx.asyncTask()) {
+            Location copy = location == null ? null : location.clone();
+            player.change(() -> setRespawnLocation(copy, force));
+            return;
+        }
+        player.requireSession();
         if (location == null) {
-            if (getPotentialRespawnLocation() != null && !setRespawn(Map.of())) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: a respawn point cannot be cleared yet");
-            }
+            setRespawn(Map.of());
             return;
         }
         if (location.getWorld() == null) {
@@ -229,20 +246,15 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (force) {
             respawn.put("forced", (byte) 1);
         }
-        if (!setRespawn(respawn)) {
-            // an older server or not on the player's world: Vanilla's command (always forced)
-            command("execute as " + getUniqueId() + " in " + world.getKey() + " run spawnpoint @s "
-                    + location.getBlockX()
-                    + " " + location.getBlockY() + " " + location.getBlockZ() + " " + location.getYaw() + " "
-                    + location.getPitch());
-        }
+        setRespawn(respawn);
     }
 
-    /** Sets the player's {@code respawn} data (empty: none) at once; false where it cannot (an older server, another thread). */
-    private boolean setRespawn(Map<String, Object> respawn) {
+    private void setRespawn(Map<String, Object> respawn) {
+        ((VPlayer) this).requireSession();
         var s = Native.scratch();
         String snbt = Snbt.write(Map.of("respawn", respawn));
-        return SoulEntities.merge_nbt(Ctx.current(), s.uuid(getUniqueId()), s.str(snbt)) == SoulCore.status.OK;
+        Ctx.check(
+                SoulEntities.merge_nbt(Ctx.current(), s.uuid(getUniqueId()), s.str(snbt)), "Player.setRespawnLocation");
     }
 
     @Override
@@ -253,33 +265,27 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default int getDeathScreenScore() {
-        return VEntityKinds.integer(this, "Score", 0);
+        return (int) ((VPlayer) this).get(VEntityTraits.PLAYER_DEATH_SCORE);
     }
 
     @Override
     default boolean hasSeenWinScreen() {
-        return VEntityKinds.bool(this, "seenCredits");
-    }
-
-    private int warden(String key) {
-        return saved().get("warden_spawn_tracker") instanceof Map<?, ?> m && m.get(key) instanceof Number n
-                ? n.intValue()
-                : 0;
+        return ((VPlayer) this).get(SoulEntities.prop.PLAYER_SEEN_CREDITS) != 0;
     }
 
     @Override
     default int getWardenWarningLevel() {
-        return warden("warning_level");
+        return (int) ((VPlayer) this).get(SoulEntities.prop.PLAYER_WARDEN_LEVEL);
     }
 
     @Override
     default int getWardenWarningCooldown() {
-        return warden("cooldown_ticks");
+        return (int) ((VPlayer) this).get(SoulEntities.prop.PLAYER_WARDEN_COOLDOWN);
     }
 
     @Override
     default int getWardenTimeSinceLastWarning() {
-        return warden("ticks_since_last_warning");
+        return (int) ((VPlayer) this).get(SoulEntities.prop.PLAYER_WARDEN_SINCE_WARNING);
     }
 
     // ----- Recipes
@@ -339,41 +345,48 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default String getClientBrandName() {
+        if (!isValid()) {
+            return null;
+        }
         var s = Native.scratch();
         String[] brand = new String[1];
         int status = Native.forEach(
                 sink -> SoulPlayers.client(Native.plugin, s.uuid(getUniqueId()), sink),
                 info -> brand[0] = Native.string(info.asSlice(SoulPlayers.ClientInfo.brand, SoulCore.Str.SIZE)));
         String b = brand[0];
-        return status != SoulCore.status.OK || b == null || b.isEmpty() ? null : b;
+        Ctx.check(status, "Player.getClientBrandName");
+        ((VPlayer) this).requireSession();
+        return b == null || b.isEmpty() ? null : b;
     }
 
     /** The player's own view distance (Paper's {@code setViewDistance}), else its world's. */
     @Override
     default int getViewDistance() {
-        int own = VEntityTraits.on()
-                ? (int) VEntityTraits.number(this, VEntityTraits.PLAYER_VIEW_DISTANCE, "Player.getViewDistance")
-                : -1;
-        return own < 0 ? getWorld().getViewDistance() : own;
+        return ((VPlayer) this).live(() -> {
+            VEntityTraits.need("Player.getViewDistance");
+            int own = (int) ((VPlayer) this).get(VEntityTraits.PLAYER_VIEW_DISTANCE);
+            return own == -1 ? getWorld().getViewDistance() : own;
+        });
     }
 
     /** The player's own view distance ({@code setSendViewDistance}: Soulshale sends what it shows), else its world's. */
     @Override
     default int getSendViewDistance() {
-        int own = VEntityTraits.on()
-                ? (int) VEntityTraits.number(this, VEntityTraits.PLAYER_VIEW_DISTANCE, "Player.getSendViewDistance")
-                : -1;
-        return own < 0 ? getWorld().getSendViewDistance() : own;
+        return ((VPlayer) this).live(() -> {
+            VEntityTraits.need("Player.getSendViewDistance");
+            int own = (int) ((VPlayer) this).get(VEntityTraits.PLAYER_VIEW_DISTANCE);
+            return own == -1 ? getWorld().getSendViewDistance() : own;
+        });
     }
 
     /** The player's own simulation distance (Paper's {@code setSimulationDistance}), else its world's. */
     @Override
     default int getSimulationDistance() {
-        int own = VEntityTraits.on()
-                ? (int) VEntityTraits.number(
-                        this, VEntityTraits.PLAYER_SIMULATION_DISTANCE, "Player.getSimulationDistance")
-                : -1;
-        return own < 0 ? getWorld().getSimulationDistance() : own;
+        return ((VPlayer) this).live(() -> {
+            VEntityTraits.need("Player.getSimulationDistance");
+            int own = (int) ((VPlayer) this).get(VEntityTraits.PLAYER_SIMULATION_DISTANCE);
+            return own == -1 ? getWorld().getSimulationDistance() : own;
+        });
     }
 
     @Override

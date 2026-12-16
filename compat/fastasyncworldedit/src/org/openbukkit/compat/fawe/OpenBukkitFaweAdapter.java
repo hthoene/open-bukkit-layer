@@ -511,22 +511,31 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
     }
 
     private static FaweCompoundTag entityTag(Entity e) {
-        String snbt = NativeAccess.entityData(e);
+        return FaweCompoundTag.of(entityData(e, NativeAccess.entityData(e)).toBuilder()
+                .put("id", LinStringTag.of(e.getType().getKey().toString()))
+                .build());
+    }
+
+    private static LinCompoundTag entityData(Entity e, String snbt) {
         LinCompoundTag tag = snbt == null ? null : tag(snbt);
         if (tag == null) {
             throw new IllegalStateException("Missing entity data for " + e.getUniqueId());
         }
-        return FaweCompoundTag.of(tag.toBuilder()
-                .put("id", LinStringTag.of(e.getType().getKey().toString()))
-                .build());
+        return tag;
     }
 
     private record Spawn(UUID id, String type, double x, double y, double z, String snbt) {
         static Spawn parse(FaweCompoundTag data) {
             LinCompoundTag tag = data.linTag();
             LinStringTag type = tag.findTag("id", LinTagType.stringTag());
+            if (type == null) {
+                type = tag.findTag("Id", LinTagType.stringTag());
+            }
             LinListTag<LinDoubleTag> pos = tag.findListTag("Pos", LinTagType.doubleTag());
-            if (type == null || pos == null || pos.value().size() != 3) {
+            if (type == null
+                    || type.value().isBlank()
+                    || pos == null
+                    || pos.value().size() != 3) {
                 throw new IllegalArgumentException("Missing entity type or position");
             }
             double x = pos.get(0).valueAsDouble();
@@ -550,7 +559,7 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
                     "UUID",
                     org.enginehub.linbus.tree.LinIntArrayTag.of(
                             (int) (high >> 32), (int) high, (int) (low >> 32), (int) low));
-            for (String k : List.of("Pos", "id", "UUIDMost", "UUIDLeast")) {
+            for (String k : List.of("Pos", "id", "Id", "UUIDMost", "UUIDLeast")) {
                 b.remove(k);
             }
             return new Spawn(id, type.value(), x, y, z, LinStringIO.writeToString(b.build()));
@@ -663,10 +672,10 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
             throw new IllegalStateException("Unknown entity type " + entity.getType());
         }
         String snbt = onOwner(() -> NativeAccess.entityData(entity));
-        LinCompoundTag tag = snbt == null ? null : tag(snbt);
-        if (tag == null) {
-            throw new IllegalStateException("Missing entity data for " + entity.getUniqueId());
-        }
+        // The disk clipboard reconstructs BaseEntity from "Id", while queued spawns use "id".
+        LinStringTag id = LinStringTag.of(type.id());
+        LinCompoundTag tag =
+                entityData(entity, snbt).toBuilder().put("id", id).put("Id", id).build();
         return new BaseEntity(type, LazyReference.computed(tag));
     }
 
@@ -676,7 +685,8 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
         String snbt = "";
         if (tag != null) {
             LinCompoundTag.Builder b = tag.toBuilder();
-            for (String k : List.of("UUID", "Pos", "id", "UUIDMost", "UUIDLeast", "WorldUUIDMost", "WorldUUIDLeast")) {
+            for (String k :
+                    List.of("UUID", "Pos", "id", "Id", "UUIDMost", "UUIDLeast", "WorldUUIDMost", "WorldUUIDLeast")) {
                 b.remove(k);
             }
             b.put(

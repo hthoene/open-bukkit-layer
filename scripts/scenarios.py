@@ -937,8 +937,13 @@ SCENARIOS = [
         "await 5 async_item_result ~ APPLE", "probe stack async_item_result",
         "con item replace entity pt00001 hotbar.7 with emerald 5", "probe reread async_item pt00001 7",
         "await 5 async_item_result ~ EMERALD", "probe changed async_item_result",
+        "b !slot 1", "b !slot 0",
+        "con item replace entity pt00001 weapon.mainhand with shield", "b !useitem",
+        "await 5 active_hand pt00001 ~ HAND", "probe raised active_hand pt00001",
+        "b !release", "await 5 active_hand pt00001 ~ idle", "b !slot 1", "probe released active_hand pt00001",
     ],
-     "expect": {"stack": [r'^"APPLE x3"$'], "changed": [r'^"EMERALD x5"$']},
+     "expect": {"stack": [r'^"APPLE x3"$'], "changed": [r'^"EMERALD x5"$'],
+                "raised": [r'^"HAND"$'], "released": [r'^"idle"$']},
      "deviations": {"chat:profile": {
          "why": "Paper 26.4 has no ArgumentTypeInfos, so cloud's entity selector (shaded in GrimAC) fails there with"
                 " an internal error; the layer's stand-in parses it with Paper's selector",

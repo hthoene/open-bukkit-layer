@@ -698,6 +698,7 @@ public final class Layer implements JvmPlugin {
         javaAgent(c);
         NmsMode.beforeLoad(c.file);
         ClassLoader libraries = null;
+        boolean ownLibraries = true;
         File data = new File(c.file.getParentFile(), description.getName());
         if (c.loader != null) {
             libraries = PaperBootstrap.libraries(c.file, description, data, c.loader);
@@ -705,6 +706,7 @@ public final class Layer implements JvmPlugin {
             if (libraryLoader == null) {
                 libraryLoader = new LibraryLoader(logger("LibraryLoader"));
             }
+            ownLibraries = LibraryLoader.LIBRARY_LOADER_FACTORY == null;
             libraries = libraryLoader.createLoader(description);
         }
         Logger pluginLogger = logger(description.getPrefix() != null ? description.getPrefix() : description.getName());
@@ -720,15 +722,16 @@ public final class Layer implements JvmPlugin {
                         PaperBootstrap.libraryLoader(description.getName(), libraries))
                 : new VPluginClassLoader(
                         c.file, description, data, pluginLogger, Layer.class.getClassLoader(), libraries);
-        if (!c.file.getParentFile().getName().equals("compat")) {
-            attachCompat(description.getName(), loader);
-            loader.adaptToApi(server.getMinecraftVersion());
-        }
         Thread thread = Thread.currentThread();
         ClassLoader previous = thread.getContextClassLoader();
-        thread.setContextClassLoader(loader);
-        Set<java.net.URL> own = new HashSet<>(List.of(loader.getURLs()));
+        boolean registering = false;
         try {
+            if (!c.file.getParentFile().getName().equals("compat")) {
+                attachCompat(description.getName(), loader);
+                loader.adaptToApi(server.getMinecraftVersion());
+            }
+            thread.setContextClassLoader(loader);
+            Set<java.net.URL> own = new HashSet<>(List.of(loader.getURLs()));
             PaperBootstrap bootstrap = c.bootstrapper != null
                     ? PaperBootstrap.bootstrap(loader, c.file, description, data, c.bootstrapper)
                     : null;
@@ -750,6 +753,7 @@ public final class Layer implements JvmPlugin {
             if (bootstrap != null) {
                 bootstrap.handOver(plugin);
             }
+            registering = true;
             server.pluginManager.instances.loadPlugin(plugin);
             if (c.paper) {
                 server.pluginManager.paperPlugins.add(description.getName());
@@ -769,6 +773,11 @@ public final class Layer implements JvmPlugin {
                 }
             }
             return new Created(c, plugin, loader);
+        } catch (Exception | Error failure) {
+            if (!registering) {
+                loader.discard(failure, ownLibraries);
+            }
+            throw failure;
         } finally {
             thread.setContextClassLoader(previous);
         }
@@ -1094,12 +1103,22 @@ public final class Layer implements JvmPlugin {
             server.pluginManager.dirtyPermissibles();
             WarmUp.start();
             NmsMode.collectBootstrapGarbage();
+            if (!bare) {
+                server.scheduler.sync(null, this::trimIdle, 400, 400, VScheduler.GLOBAL);
+            }
             IdleGc.schedule(server);
             ClassCache.schedule(server);
             return SoulCore.status.OK;
         } finally {
             Ctx.set(previous);
             Native.epoch++;
+        }
+    }
+
+    private void trimIdle() {
+        if (server.players.isEmpty() && !Generators.busy(15_000)) {
+            Native.trimIdleBuffers();
+            BlockCache.trimIdle();
         }
     }
 

@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.util.UUID;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.PluginDescriptionFile;
+import org.openbukkit.jvm.Native;
 
 /** Self test parts: event kinds, dialogs, item metas and components, and the calls that reach the server. */
 final class SelfTestEvents {
@@ -174,6 +175,29 @@ final class SelfTestEvents {
                 PlayerEvents.gameMode(3) == org.bukkit.GameMode.SPECTATOR
                         && PlayerEvents.gameMode(0) == org.bukkit.GameMode.SURVIVAL,
                 "game modes by their ids");
+    }
+
+    static void scratchGrowth() throws Throwable {
+        var descriptor = java.lang.foreign.FunctionDescriptor.ofVoid();
+        var callback = Native.upcall(SelfTestEvents.class, "growScratch", descriptor);
+        var s = Native.scratch();
+        var text = s.str("outer");
+        Native.LINKER.downcallHandle(callback, descriptor).invokeExact();
+        check(Native.string(text).equals("outer"), "nested growth preserves the outer call");
+        var large = s.reset().alloc(16);
+        s.reset();
+        Native.trimIdleBuffers();
+        check(s.alloc(16).scope() == large.scope(), "recently used large scratch stays available");
+        s.reset();
+        Native.trimIdleBuffers();
+        check(s.alloc(16).scope() != large.scope(), "idle large scratch is retired");
+        s.reset();
+    }
+
+    private static void growScratch() {
+        Native.scratch().alloc(2 * 1024 * 1024);
+        Native.scratch().alloc(128);
+        Native.trimIdleBuffers();
     }
 
     /**

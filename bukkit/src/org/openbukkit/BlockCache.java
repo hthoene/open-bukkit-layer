@@ -66,12 +66,28 @@ final class BlockCache {
     /** {@link Native#epoch} when the key was last confirmed; the cache is current while it is unchanged. */
     private long confirmed = -1;
 
+    private long checked = -1;
+    private int allocated;
     private boolean valid;
     /** Misses read straight from the server before the next fill. */
     private int direct;
 
     private int fills;
     private int hits;
+
+    /** Only the owner may retire its cache. Each callback advances the epoch before any read. */
+    static void trimIdle() {
+        BlockCache c = last;
+        if (c == null || c.thread != Thread.currentThread()) {
+            return;
+        }
+        if (c.allocated >= SLOTS / 4 && c.checked == c.confirmed) {
+            CACHES.remove();
+            last = null;
+        } else {
+            c.checked = c.confirmed;
+        }
+    }
 
     BlockCache(Source source) {
         this.source = source;
@@ -148,6 +164,7 @@ final class BlockCache {
         if (into == null) {
             into = new short[4096];
             states[slot] = into;
+            allocated++;
         }
         keys[slot] = EMPTY;
         if (!source.section(w, sx, sy, sz, into)) {

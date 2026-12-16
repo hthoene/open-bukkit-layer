@@ -83,6 +83,9 @@ public final class Boot {
         } catch (Throwable t) {
             Native.log(SoulCore.log_level.ERROR, "openbukkit-jvm: the Java plugin failed to load: " + Native.trace(t));
             return SoulCore.status.ERROR;
+        } finally {
+            // JNI load has no upcall guard to rewind its last arguments.
+            Native.scratch();
         }
     }
 

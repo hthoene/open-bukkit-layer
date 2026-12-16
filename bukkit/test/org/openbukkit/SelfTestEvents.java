@@ -1087,6 +1087,19 @@ final class SelfTestEvents {
         } finally {
             Layer.server.players.remove(player.getUniqueId(), player);
         }
+        check(
+                SelfTest.refuses(() -> Layer.server.setRespawnWorld(world), IllegalStateException.class),
+                "setRespawnWorld rejects an unloaded world");
+        var worlds = Layer.server.worlds;
+        try {
+            Layer.server.worlds = java.util.List.of(world);
+            Layer.server.setRespawnWorld(world);
+            throw new AssertionError("setRespawnWorld succeeded without a server");
+        } catch (UnsupportedOperationException e) {
+            check(e.getMessage().contains("worlds.spawn"), "setRespawnWorld reads the loaded world's spawn");
+        } finally {
+            Layer.server.worlds = worlds;
+        }
     }
 
     /** Particles and level events as Vanilla takes them (#529). */

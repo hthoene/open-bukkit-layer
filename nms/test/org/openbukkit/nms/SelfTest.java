@@ -16,6 +16,7 @@ import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -914,6 +915,36 @@ public final class SelfTest {
                                 instanceof net.minecraft.network.PacketEncoder<?>
                         && Taps.channel(other).pipeline().get("unbundler") != null,
                 "the encoder and bundle unpacker are back after finish_configuration");
+        creativeSlot(seen, tester, other);
+    }
+
+    private static void creativeSlot(List<String> seen, UUID tester, UUID other) {
+        FakeHost host = (FakeHost) Nms.host();
+        host.creative = tester;
+        var packet =
+                new ServerboundSetCreativeModeSlotPacket(36, new ItemStack(net.minecraft.world.item.Items.STONE, 3));
+        var buf = io.netty.buffer.Unpooled.buffer();
+        Nms.bindServerbound(Taps.channel(tester)).codec().encode(buf, packet);
+        byte[] body = io.netty.buffer.ByteBufUtil.getBytes(buf);
+        buf.release();
+        seen.clear();
+        RECEIVED.clear();
+        byte[] truncated = java.util.Arrays.copyOf(body, body.length - 1);
+        check(
+                Taps.packet(Taps.SERVERBOUND, Taps.PLAY, 21, other, null, body, null) == null
+                        && Taps.packet(Taps.SERVERBOUND, Taps.PLAY, 20, tester, null, truncated, null) == null
+                        && seen.isEmpty()
+                        && Taps.packet(Taps.SERVERBOUND, Taps.PLAY, 20, tester, null, body, null) == null
+                        && seen.equals(List.of("in ServerboundSetCreativeModeSlotPacket"))
+                        && RECEIVED.isEmpty(),
+                "only the creative player passes a slot object once, even after a malformed body");
+        host.creative = null;
+        seen.clear();
+        check(
+                Taps.packet(Taps.SERVERBOUND, Taps.PLAY, 20, tester, null, body, null) == null
+                        && seen.isEmpty()
+                        && RECEIVED.isEmpty(),
+                "the same connection respects a change back to survival");
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -940,6 +971,7 @@ public final class SelfTest {
     /** A host with three worlds and one player at (1.5, 70, 1.5); records sent packets. */
     static final class FakeHost implements NmsHost {
         private int nextId = 1_000_000;
+        volatile UUID creative;
 
         @Override
         public void log(int level, String message) {
@@ -1010,7 +1042,21 @@ public final class SelfTest {
 
         @Override
         public Player player(UUID uuid) {
-            return new Player(uuid, "Tester", 42, "minecraft:overworld", 1.5, 70, 1.5, 0, 0, 0, 20, null, null, 12);
+            return new Player(
+                    uuid,
+                    "Tester",
+                    42,
+                    "minecraft:overworld",
+                    1.5,
+                    70,
+                    1.5,
+                    0,
+                    0,
+                    uuid.equals(creative) ? 1 : 0,
+                    20,
+                    null,
+                    null,
+                    12);
         }
 
         @Override

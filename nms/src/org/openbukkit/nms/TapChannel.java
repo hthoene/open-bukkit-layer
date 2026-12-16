@@ -38,6 +38,7 @@ import net.minecraft.network.PacketDecoder;
 import net.minecraft.network.PacketEncoder;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.ProtocolInfo;
+import net.minecraft.network.SkipPacketDecoderException;
 import net.minecraft.network.UnconfiguredPipelineHandler;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.BundlerInfo;
@@ -86,8 +87,8 @@ final class TapChannel extends AbstractChannel {
     static final String ENCODING = "openbukkit_encoding";
     /** Mojang's and the tap's outbound handlers between the encoder and {@code packet_handler}. */
     private static final Set<String> MOJANG_OUTBOUND = Set.of("unbundler", "hackfix", ENCODING, DEFERRED);
-    /** Packet ids (per state and direction) Mojang's codec could not read once: they pass as bytes. */
-    private static final Set<String> UNREADABLE = ConcurrentHashMap.newKeySet();
+    /** Only the warning is per packet id. A later body may be readable. */
+    private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
 
     final long id;
     final InlineLoop loop = new InlineLoop();
@@ -96,6 +97,7 @@ final class TapChannel extends AbstractChannel {
     private final SocketAddress remote;
     private final SocketAddress local;
     volatile UUID player;
+    private ProtocolInfo<?> playServerbound;
     /** The connection's state ({@link Taps#HANDSHAKE} ... {@link Taps#PLAY}), as the last packet had it. */
     volatile int state = Taps.HANDSHAKE;
     /** The protocol version of the client's handshake; -1 before it (a connection tapped late). */
@@ -174,6 +176,9 @@ final class TapChannel extends AbstractChannel {
             });
         }
         loop.call(() -> {
+            if (state == Taps.PLAY) {
+                playServerbound = Nms.bindServerbound(this);
+            }
             decoder();
             if (state == Taps.CONFIGURATION || state == Taps.PLAY) {
                 encoder();
@@ -416,7 +421,7 @@ final class TapChannel extends AbstractChannel {
             case Taps.LOGIN -> serverbound ? LoginProtocols.SERVERBOUND : null;
             case Taps.CONFIGURATION ->
                 serverbound ? ConfigurationProtocols.SERVERBOUND : ConfigurationProtocols.CLIENTBOUND;
-            case Taps.PLAY -> serverbound ? Nms.serverbound() : Nms.clientbound();
+            case Taps.PLAY -> serverbound ? playServerbound : Nms.clientbound();
             default -> null;
         };
     }
@@ -427,10 +432,6 @@ final class TapChannel extends AbstractChannel {
         if (info == null || body.length == 0) {
             return null;
         }
-        String key = state + (serverbound ? "/serverbound/" : "/clientbound/") + Taps.packetId(body);
-        if (UNREADABLE.contains(key)) {
-            return null;
-        }
         ByteBuf buf = Unpooled.wrappedBuffer(body);
         String why = "bytes left over";
         try {
@@ -439,16 +440,21 @@ final class TapChannel extends AbstractChannel {
             if (!buf.isReadable()) {
                 return packet;
             }
+        } catch (SkipPacketDecoderException e) {
+            return null;
         } catch (RuntimeException e) {
             why = e.toString();
         }
         if (state == Taps.LOGIN && clientProtocol != -1 && clientProtocol != SharedConstants.getProtocolVersion()) {
             // A client of an older version that Soulshale translates logs in in its own form:
             // what this version's codec cannot read (the RSA key answer before 26.4) passes as
-            // bytes, without marking the packet unreadable for clients of this version.
+            // bytes without a warning.
             return null;
         }
-        if (UNREADABLE.add(key)) {
+        int id = Taps.packetId(body);
+        String key =
+                state + (serverbound ? "/serverbound/" : "/clientbound/") + (id >= 0 && id <= 255 ? id : "unknown");
+        if (WARNED.add(key)) {
             Nms.host()
                     .log(
                             NmsHost.WARN,

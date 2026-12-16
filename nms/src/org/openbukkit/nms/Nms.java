@@ -48,6 +48,7 @@ import net.minecraft.server.players.PlayerList;
 import net.minecraft.tags.TagLoader;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -187,18 +188,7 @@ public final class Nms {
         }
         addRawChatType();
         clientbound = GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(registries));
-        serverbound = GameProtocols.SERVERBOUND_TEMPLATE.bind(
-                RegistryFriendlyByteBuf.decorator(registries), new GameProtocols.Context() {
-                    @Override
-                    public boolean hasInfiniteMaterials() {
-                        return false;
-                    }
-
-                    @Override
-                    public boolean canUseCommandBlocks() {
-                        return false;
-                    }
-                });
+        serverbound = bindServerbound(null);
         ShadowServer s = (ShadowServer) allocate();
         Fields.set(s, MinecraftServer.class, "registries", layers);
         // Plugins wait for the server thread (Iris's shutdown boundary); the layer starts on it.
@@ -482,6 +472,23 @@ public final class Nms {
 
     static ProtocolInfo<ClientGamePacketListener> clientbound() {
         return clientbound;
+    }
+
+    static ProtocolInfo<ServerGamePacketListener> bindServerbound(TapChannel channel) {
+        return GameProtocols.SERVERBOUND_TEMPLATE.bind(
+                RegistryFriendlyByteBuf.decorator(registries), new GameProtocols.Context() {
+                    @Override
+                    public boolean hasInfiniteMaterials() {
+                        UUID uuid = channel == null ? null : channel.player;
+                        NmsHost.Player player = uuid == null ? null : host.player(uuid);
+                        return player != null && player.gameMode() == GameType.CREATIVE.getId();
+                    }
+
+                    @Override
+                    public boolean canUseCommandBlocks() {
+                        return false;
+                    }
+                });
     }
 
     static ProtocolInfo<ServerGamePacketListener> serverbound() {

@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
+import java.util.function.BiPredicate;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulInventories;
 import org.openbukkit.abi.SoulItems;
@@ -107,7 +107,7 @@ final class VirtualStorage {
             while (lease.returned < deposits.size()) {
                 Deposit deposit = deposits.get(lease.returned);
                 String stack = portion(lease.handle, deposit);
-                if (stopping || !give(deposit.owner, stack)) save(directory(deposit.owner), stack);
+                if (stopping || !give(deposit.owner, stack, null)) save(directory(deposit.owner), stack);
                 lease.returned++;
             }
             Ctx.check(SoulInventories.release_container(Native.plugin, lease.handle), "release virtual inventory");
@@ -135,13 +135,22 @@ final class VirtualStorage {
         }
     }
 
-    private static boolean give(UUID player, String item) {
-        if (!Layer.server.players.containsKey(player)) return false;
+    private static boolean give(UUID player, String item, UUID receipt) {
+        if (receipt == null && !Layer.server.players.containsKey(player)) return false;
         long stack = Api.stack(item);
-        if (stack == SoulCore.item_stack.EMPTY) return false;
+        if (stack == SoulCore.item_stack.EMPTY) {
+            if (receipt != null) throw new IllegalStateException("Unreadable saved deposit " + receipt);
+            return false;
+        }
         try {
             var s = Native.scratch();
             var out = s.alloc(4);
+            if (receipt != null) {
+                Ctx.check(
+                        SoulMenuStorage.restore_saved(Ctx.current(), s.uuid(player), stack, s.uuid(receipt), out),
+                        "restore saved deposit " + receipt);
+                return out.get(JAVA_INT, 0) != 0;
+            }
             return SoulMenuStorage.restore(Ctx.current(), s.uuid(player), stack, out) == SoulCore.status.OK
                     && out.get(JAVA_INT, 0) != 0;
         } finally {
@@ -160,23 +169,39 @@ final class VirtualStorage {
         Files.move(file, file.resolveSibling(file.getFileName() + ".pending"), StandardCopyOption.ATOMIC_MOVE);
     }
 
-    /** Claim before giving. A failed delivery is retryable; failed cleanup cannot give twice. */
-    static void deliver(Path folder, Predicate<String> give) throws IOException {
-        if (!Files.isDirectory(folder)) return;
-        try (var files = Files.newDirectoryStream(folder, "*.pending")) {
+    /** Main thread only. Resolve the last receipt before allowing another to replace it. */
+    static void deliver(Path folder, BiPredicate<UUID, String> give) throws IOException {
+        Path active = null;
+        var pending = new java.util.ArrayList<Path>();
+        try (var files = Files.newDirectoryStream(folder)) {
             for (Path file : files) {
-                String item = Files.readString(file);
-                Path claim = file.resolveSibling(file.getFileName() + ".claimed");
-                Files.move(file, claim, StandardCopyOption.ATOMIC_MOVE);
-                boolean given = false;
-                try {
-                    given = give.test(item);
-                } finally {
-                    if (given) Files.delete(claim);
-                    else Files.move(claim, file, StandardCopyOption.ATOMIC_MOVE);
+                String name = file.getFileName().toString();
+                if (name.endsWith(".returning")) {
+                    if (active != null) throw new IOException("Multiple active returns in " + folder);
+                    active = file;
+                } else if (name.endsWith(".pending")) {
+                    pending.add(file);
+                } else if (name.endsWith(".claimed")) {
+                    Native.log(SoulCore.log_level.ERROR, "Legacy deposit without receipt, check manually: " + file);
                 }
             }
         }
+        if (active != null) {
+            String name = active.getFileName().toString();
+            UUID receipt = UUID.fromString(name.substring(0, name.length() - ".returning".length()));
+            settle(active, receipt, give);
+        }
+        for (Path file : pending) {
+            UUID receipt = UUID.randomUUID();
+            Path claim = Files.move(file, folder.resolve(receipt + ".returning"), StandardCopyOption.ATOMIC_MOVE);
+            settle(claim, receipt, give);
+        }
+    }
+
+    private static void settle(Path claim, UUID receipt, BiPredicate<UUID, String> give) throws IOException {
+        // Only a definite "no room" permits requeueing. An interrupted call keeps its ID.
+        if (give.test(receipt, Files.readString(claim))) Files.delete(claim);
+        else Files.move(claim, claim.resolveSibling(receipt + ".pending"), StandardCopyOption.ATOMIC_MOVE);
     }
 
     static void joined(UUID player) {
@@ -185,8 +210,10 @@ final class VirtualStorage {
         if (!Files.isDirectory(folder)) return;
         Layer.server.scheduler.onMain(() -> {
             try {
-                deliver(folder, stack -> give(player, stack));
-            } catch (IOException ex) {
+                if (SoulMenuStorage.hostMinor() < 1) throw new IOException("Saved deposits require menu_storage 1.1");
+                if (Layer.server.players.containsKey(player))
+                    deliver(folder, (receipt, stack) -> give(player, stack, receipt));
+            } catch (IOException | RuntimeException ex) {
                 Native.log(SoulCore.log_level.ERROR, "Delivering virtual inventory: " + ex);
             }
         });

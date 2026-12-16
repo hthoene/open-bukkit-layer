@@ -446,10 +446,6 @@ final class WorldEvents {
             // A step on a pressure plate or farmland uses no hand (Paper: none).
             EquipmentSlot hand = action == Action.PHYSICAL ? null : off ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
             var event = new PlayerInteractEvent(player, action, item, block, face, hand, cursor(e));
-            if (action != Action.PHYSICAL) {
-                // The inventory is lent out to the interaction: its hand reads see the event's item.
-                player.eventHand(off ? "weapon.offhand" : "weapon.mainhand", item);
-            }
             return new Interact(e, event, onBlock);
         }
 
@@ -457,7 +453,6 @@ final class WorldEvents {
         void stage(EventPriority p) {
             Layer.server.pluginManager.call(event, p);
             if (p == EventPriority.MONITOR) {
-                ((VPlayer) event.getPlayer()).eventHand(null, null);
                 return;
             }
             boolean deny = event.useItemInHand() == Event.Result.DENY;

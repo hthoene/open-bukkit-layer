@@ -103,14 +103,16 @@ public abstract class VCustomInventory extends VInventory {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        if (SoulInventories.create_container(Native.plugin, items.length, out) != SoulCore.status.OK) {
-            return 0;
-        }
+        MenuStates.checkInventory(SoulInventories.create_container(Native.plugin, items.length, out), "Inventory.open");
         container = out.get(JAVA_LONG, 0);
-        for (int i = 0; i < items.length; i++) {
-            if (items[i] != null && !items[i].isEmpty()) {
-                write(i, items[i]);
+        try {
+            for (int i = 0; i < items.length; i++) {
+                if (items[i] != null && !items[i].isEmpty()) write(i, items[i]);
             }
+        } catch (RuntimeException e) {
+            SoulInventories.release_container(Native.plugin, container);
+            container = 0;
+            throw e;
         }
         if (virtual && org.openbukkit.abi.SoulMenuStorage.available()) {
             Layer.server.virtualStorage.retain(this, container);
@@ -132,9 +134,9 @@ public abstract class VCustomInventory extends VInventory {
 
     private long version() {
         MemorySegment out = Native.scratch().alloc(8);
-        return SoulInventories.container_version(Native.plugin, container, out) == SoulCore.status.OK
-                ? out.get(JAVA_LONG, 0)
-                : seen;
+        MenuStates.checkInventory(
+                SoulInventories.container_version(Native.plugin, container, out), "Inventory.version");
+        return out.get(JAVA_LONG, 0);
     }
 
     /** Reads the container's slots again when clicks or other changes changed them. */
@@ -145,19 +147,21 @@ public abstract class VCustomInventory extends VInventory {
         }
         for (int i = 0; i < items.length; i++) {
             MemorySegment out = Native.scratch().alloc(8);
-            if (SoulInventories.container_slot(Native.plugin, container, i, out) == SoulCore.status.OK) {
-                String snbt = Api.take(out.get(JAVA_LONG, 0));
-                items[i] = snbt.isEmpty() ? null : VItemStack.fromSnbt(snbt);
-            }
+            MenuStates.checkInventory(
+                    SoulInventories.container_slot(Native.plugin, container, i, out), "Inventory.getItem");
+            String snbt = Api.takeInventory(out.get(JAVA_LONG, 0));
+            items[i] = snbt.isEmpty() ? null : VItemStack.fromSnbt(snbt);
         }
+        if (v != version()) MenuStates.checkInventory(SoulCore.status.ERROR, "Inventory changed during read");
         seen = v;
     }
 
     private void write(int index, VItemStack stack) {
         String snbt = stack == null || stack.isEmpty() ? "" : stack.toSnbt();
-        long handle = Api.stack(snbt);
+        long handle = Api.inventoryStack(snbt);
         try {
-            SoulInventories.set_container_slot(Native.plugin, container, index, handle);
+            MenuStates.checkInventory(
+                    SoulInventories.set_container_slot(Native.plugin, container, index, handle), "Inventory.setItem");
         } finally {
             Api.release(handle);
         }

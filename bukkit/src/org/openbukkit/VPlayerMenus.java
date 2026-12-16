@@ -36,33 +36,25 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     VInventoryView pendingView;
 
-    /** The item in a slot of the open menu, null when no menu is open. */
+    /** The item in a slot of the open menu. */
     VItemStack menuSlot(int slot) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        if (SoulInventories.menu_slot(Ctx.current(), s.uuid(uuid), slot, out) != SoulCore.status.OK) {
-            return null;
-        }
-        String snbt = Api.take(out.get(JAVA_LONG, 0));
+        MenuStates.checkInventory(
+                SoulInventories.menu_slot(Ctx.current(), s.uuid(uuid), slot, out), "InventoryView.getItem");
+        String snbt = Api.takeInventory(out.get(JAVA_LONG, 0));
         return VItemStack.fromSnbt(snbt.isEmpty() ? "{}" : snbt);
     }
 
-    /**
-     * Puts an item into a slot of the open menu: at once, also inside the player's own click
-     * event (the server lends it the menu); after the event where the server cannot.
-     */
     void sendMenuSlot(int slot, VItemStack stack) {
-        String snbt = stack == null || stack.isEmpty() ? "" : stack.toSnbt();
-        java.util.function.IntSupplier send = () -> {
-            long handle = Api.stack(snbt);
-            try {
-                var s = Native.scratch();
-                return SoulInventories.set_menu_slot(Ctx.current(), s.uuid(uuid), slot, handle);
-            } finally {
-                Api.release(handle);
-            }
-        };
-        atOnceOrAfter(send);
+        long handle = Api.inventoryStack(VItemStack.snbt(stack));
+        try {
+            var s = Native.scratch();
+            MenuStates.checkInventory(
+                    SoulInventories.set_menu_slot(Ctx.current(), s.uuid(uuid), slot, handle), "InventoryView.setItem");
+        } finally {
+            Api.release(handle);
+        }
     }
 
     /**
@@ -262,13 +254,12 @@ public abstract class VPlayerMenus extends VPlayerProps {
                 return;
             }
             String title = Texts.json(view.title);
-            if (custom != null) custom.viewers.add(this);
             long container = custom != null ? custom.container() : 0;
             if (custom != null && container == 0) {
-                custom.viewerLeft(this);
                 Native.log(SoulCore.log_level.WARN, "Could not make the menu's container for " + name);
                 return;
             }
+            if (custom != null) custom.viewers.add(this);
             String offers = view.top instanceof VMenuInventory merchant && merchant.merchant != null
                     ? merchant.merchant.offersSnbt()
                     : null;
@@ -448,11 +439,9 @@ public abstract class VPlayerMenus extends VPlayerProps {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        // Where the server cannot lend the player to an event: the event's cursor (or one set since).
-        if (SoulInventories.menu_cursor(Ctx.current(), s.uuid(uuid), out) != SoulCore.status.OK) {
-            return openView != null ? openView.cachedCursor() : VItemStack.empty();
-        }
-        String snbt = Api.take(out.get(JAVA_LONG, 0));
+        MenuStates.checkInventory(
+                SoulInventories.menu_cursor(Ctx.current(), s.uuid(uuid), out), "InventoryView.getCursor");
+        String snbt = Api.takeInventory(out.get(JAVA_LONG, 0));
         return snbt.isEmpty() ? VItemStack.empty() : VItemStack.fromSnbt(snbt);
     }
 
@@ -462,19 +451,17 @@ public abstract class VPlayerMenus extends VPlayerProps {
             plugin.setCursor(item);
             return;
         }
-        if (openView != null) {
-            openView.cursor(item);
-        }
         String snbt = item == null || item.isEmpty() ? "" : VItemStack.of(item).toSnbt();
-        atOnceOrAfter(() -> {
-            long handle = Api.stack(snbt);
-            try {
-                return SoulInventories.set_menu_cursor(
-                        Ctx.current(), Native.scratch().uuid(uuid), handle);
-            } finally {
-                Api.release(handle);
-            }
-        });
+        long handle = Api.inventoryStack(snbt);
+        try {
+            MenuStates.checkInventory(
+                    SoulInventories.set_menu_cursor(
+                            Ctx.current(), Native.scratch().uuid(uuid), handle),
+                    "InventoryView.setCursor");
+        } finally {
+            Api.release(handle);
+        }
+        if (openView != null) openView.cursor(item);
     }
 
     @Override

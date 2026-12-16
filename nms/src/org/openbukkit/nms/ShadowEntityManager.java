@@ -25,13 +25,20 @@ final class ShadowEntityManager extends PersistentEntitySectionManager<Entity> {
         throw new AssertionError("allocated, never constructed");
     }
 
-    static ShadowEntityManager create() {
-        return Fields.allocate(ShadowEntityManager.class);
+    private ShadowLevel level;
+
+    static ShadowEntityManager create(ShadowLevel level) {
+        ShadowEntityManager manager = Fields.allocate(ShadowEntityManager.class);
+        manager.level = level;
+        return manager;
     }
 
     @Override
     public boolean addNewEntity(Entity entity) {
-        if (entity instanceof ServerPlayer || entity.isRemoved() || !(entity.level() instanceof ShadowLevel level)) {
+        if (entity instanceof ServerPlayer
+                || entity.isRemoved()
+                || entity.level() != level
+                || isLoaded(entity.getUUID())) {
             return false;
         }
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
@@ -46,29 +53,40 @@ final class ShadowEntityManager extends PersistentEntitySectionManager<Entity> {
         if (info == null) {
             return false;
         }
-        Mirrors.adopt(entity, info);
-        entity.setLevelCallback(new Callback(info.uuid()));
-        Nms.host().adopted(entity);
         for (Entity rider : entity.getPassengers()) {
-            Nms.host().mount(rider.getUUID(), info.uuid());
+            if (!Nms.host().mount(rider.getUUID(), info.uuid())) {
+                Nms.host().removeEntity(info.uuid());
+                return false;
+            }
         }
+        Mirrors.adopt(entity, info);
+        entity.setLevelCallback(new Callback(entity, info.uuid()));
+        Nms.host().adopted(entity);
         return true;
     }
 
     @Override
     public boolean isLoaded(UUID uuid) {
-        return Mirrors.byUuid(uuid) != null;
+        return level.getEntity(uuid) != null;
     }
 
     /** The plugin removed the entity: Soulshale's goes too. */
-    private record Callback(UUID uuid) implements EntityInLevelCallback {
+    private record Callback(Entity entity, UUID uuid) implements EntityInLevelCallback {
         @Override
         public void onMove() {}
 
         @Override
         public void onRemove(Entity.RemovalReason reason) {
-            Mirrors.removed(uuid);
-            Nms.host().removeEntity(uuid);
+            if (Mirrors.byUuid(uuid) != entity) {
+                return;
+            }
+            try {
+                Nms.host().removeEntity(uuid);
+            } catch (RuntimeException failure) {
+                // Entity.setRemoved marks the mirror before notifying its level.
+                Fields.set(entity, Entity.class, "removalReason", null);
+                throw failure;
+            }
         }
     }
 }

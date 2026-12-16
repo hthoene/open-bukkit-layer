@@ -184,6 +184,20 @@ public final class NativeAccess {
                 s.alloc(4));
     }
 
+    /** Replaces a block now without dropping container contents. Only an actual change succeeds. */
+    public static boolean replaceState(World world, int x, int y, int z, int state, boolean physics) {
+        var s = Native.scratch();
+        MemorySegment changed = s.alloc(4);
+        int mode = (physics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS)
+                | NativeProps.skipBlockEntityDrops();
+        int status = SoulBlocks.set(Ctx.current(), world(s, world), s.pos(x, y, z), state, mode, changed);
+        if (notLoaded(status) || status == SoulCore.status.WRONG_OWNER) {
+            return false;
+        }
+        Ctx.check(status, "block replacement");
+        return changed.get(JAVA_INT, 0) != 0;
+    }
+
     /** The text of a block state id, e.g. {@code minecraft:oak_log[axis=y]}; null for an unknown id. */
     public static String stateName(int state) {
         String[] table = names;
@@ -344,15 +358,22 @@ public final class NativeAccess {
 
     /** The block entity at a position as SNBT ({@code /data get block}), null without one. */
     public static String blockEntity(World world, int x, int y, int z) {
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> blockEntity(world, x, y, z));
+        }
         var s = Native.scratch();
-        return Native.readString(buf -> SoulBlocks.entity_nbt(Ctx.current(), world(s, world), s.pos(x, y, z), buf));
+        int[] status = new int[1];
+        String nbt = Native.readString(
+                buf -> status[0] = SoulBlocks.entity_nbt(Ctx.current(), world(s, world), s.pos(x, y, z), buf));
+        if (status[0] != SoulCore.status.NOT_FOUND) {
+            Ctx.check(status[0], "block entity read");
+        }
+        return nbt;
     }
 
     /** Merges SNBT into the block entity at a position ({@code /data merge block}); false without one. */
     public static boolean mergeBlockEntity(World world, int x, int y, int z, String snbt) {
-        int status = mergeBlockEntityNow(world, x, y, z, snbt);
-        return status == SoulCore.status.OK
-                || deferBlock(world, x, y, z, status, () -> mergeBlockEntityNow(world, x, y, z, snbt));
+        return mergeBlockEntityNow(world, x, y, z, snbt) == SoulCore.status.OK;
     }
 
     /** The block entity at a position as binary NBT (a named root compound), null without one. */
@@ -471,22 +492,7 @@ public final class NativeAccess {
         if (spawned.status() == SoulCore.status.OK) {
             return VEntity.create((VWorld) world, spawned.uuid());
         }
-        org.bukkit.entity.EntityType bukkitType =
-                org.bukkit.Registry.ENTITY_TYPE.get(org.bukkit.NamespacedKey.fromString(type));
-        if (spawned.status() != SoulCore.status.WRONG_OWNER || bukkitType == null) {
-            return null;
-        }
-        // An event fired while the world ticks: the entity comes in the world's next tick, with
-        // its UUID chosen now (as World.spawn in such an event).
-        UUID uuid = UUID.randomUUID();
-        String withId = VWorld.withUuid(snbt, uuid);
-        if (!deferred(
-                world,
-                spawned.status(),
-                () -> Ctx.check(spawnNow(world, kind, x, y, z, withId).status(), "spawn " + type))) {
-            return null;
-        }
-        return VEntity.pending((VWorld) world, uuid, bukkitType, new org.bukkit.Location(world, x, y, z));
+        return null;
     }
 
     /** A spawn's status and, when it succeeded, the entity's UUID. */

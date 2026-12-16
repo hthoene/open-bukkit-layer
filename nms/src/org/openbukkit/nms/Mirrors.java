@@ -155,6 +155,10 @@ final class Mirrors {
     /** The mirror of a non-player entity; null for a type Mojang's code cannot create here. */
     static Entity entity(NmsHost.Entity info) {
         Entity e = ENTITIES.get(info.uuid());
+        if (e != null && e.getId() != info.entityId()) {
+            removed(info.uuid());
+            e = null;
+        }
         if (e == null) {
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(info.type()));
             // The entity exists already: no spawn checks (they read the difficulty of a world this thread may not own).

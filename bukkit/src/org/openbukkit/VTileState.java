@@ -24,6 +24,7 @@ public abstract class VTileState
     static final String KEY = "PublicBukkitValues";
 
     private Map<String, Object> nbt;
+    VLimitedRegion.Tile populationSource;
     private final Set<String> dirty = new LinkedHashSet<>();
     private VPersistentData data;
     /** Values under keys that are no namespaced key (other tools write them); written back as they were. */
@@ -139,6 +140,12 @@ public abstract class VTileState
             foreign = other;
         }
         return data;
+    }
+
+    final boolean hasFieldChanges() {
+        return !dirty.isEmpty()
+                || (data != null
+                        && !Snbt.write(nbt().getOrDefault(KEY, Map.of())).equals(Snbt.write(persistentData())));
     }
 
     /** Whether a plugin read the persistent data (and may have changed it). */

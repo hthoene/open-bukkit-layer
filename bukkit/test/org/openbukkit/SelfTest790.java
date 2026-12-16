@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Material;
@@ -8,6 +15,8 @@ import org.bukkit.block.BlockState;
 import org.bukkit.entity.EntityType;
 import org.bukkit.util.BlockTransformer;
 import org.bukkit.util.EntityTransformer;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulSlots.GenBlockEntity;
 
 /**
  * #790: the transformers of {@code AsyncStructureGenerateEvent} as the server runs them on a
@@ -56,15 +65,9 @@ final class SelfTest790 {
 
     private static void population(VWorld world) throws Throwable {
         int[] ids = states(Material.STONE, Material.CHEST);
+        existingTiles(world, ids[1]);
         var region = VLimitedRegion.of(
-                java.lang.foreign.MemorySegment.ofArray(new int[48 * 48 * 16]),
-                java.lang.foreign.MemorySegment.NULL,
-                64,
-                16,
-                0,
-                0,
-                null,
-                world);
+                MemorySegment.ofArray(new int[48 * 48 * 16]), MemorySegment.NULL, 64, 16, 0, 0, null, world);
         var chest = VTileKinds.of(
                 null,
                 0,
@@ -108,6 +111,83 @@ final class SelfTest790 {
                         && region.getEntities().getFirst().getType() == EntityType.WITCH,
                 "one structure entity in the generating region");
         VWorldGaps.Unspawned.release(region.getEntities().getFirst());
+    }
+
+    private static void existingTiles(VWorld world, int chest) {
+        try (var scope = Arena.ofConfined()) {
+            int[] blocks = new int[48 * 48 * 16];
+            blocks[47 * 48] = chest;
+            var region =
+                    VLimitedRegion.of(MemorySegment.ofArray(blocks), MemorySegment.NULL, 64, 16, 0, 0, null, world);
+            var expected = Snbt.compound(
+                    "{id:'minecraft:chest',Items:[{id:'minecraft:stone',count:3,Slot:4b}],CustomName:'Box',extra:[I;1,2]}");
+            byte[] named = BinaryNbt.write(expected);
+            byte[] network = java.util.Arrays.copyOfRange(named, 2, named.length);
+            network[0] = named[0];
+            var kind = scope.allocateFrom("minecraft:chest");
+            var data = scope.allocateFrom(JAVA_BYTE, network);
+            long stride = GenBlockEntity.SIZE + 8;
+            var recs = scope.allocate(2 * stride, 8);
+            var rec = recs.asSlice(stride, stride);
+            recs.set(JAVA_INT, GenBlockEntity.size, (int) stride);
+            rec.set(JAVA_INT, GenBlockEntity.size, (int) stride);
+            rec.set(JAVA_INT, GenBlockEntity.area, 1);
+            rec.set(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.x, -16);
+            rec.set(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.y, 64);
+            rec.set(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.z, 31);
+            rec.set(ADDRESS, GenBlockEntity.kind + SoulCore.Str.ptr, kind);
+            rec.set(JAVA_LONG, GenBlockEntity.kind + SoulCore.Str.len, kind.byteSize() - 1);
+            rec.set(ADDRESS, GenBlockEntity.nbt + SoulCore.Bytes.ptr, data);
+            rec.set(JAVA_LONG, GenBlockEntity.nbt + SoulCore.Bytes.len, data.byteSize());
+            var items = scope.allocate(SoulCore.Items.LAYOUT);
+            items.set(JAVA_LONG, SoulCore.Items.len, 2);
+            items.set(ADDRESS, SoulCore.Items.ptr, recs);
+            region.loadTiles(items, 1, scope);
+            var list = region.getTileEntities();
+            check(
+                    list.size() == 1 && list.getFirst() instanceof org.bukkit.block.Chest,
+                    "only this area's chest is visible");
+            var first = (VTileState) list.getFirst();
+            check(
+                    first.getX() == -16
+                            && first.getZ() == 31
+                            && "Box".equals(((org.bukkit.block.Chest) first).getCustomName())
+                            && VTileState.list(first.get("Items")).size() == 1,
+                    "existing contents and coordinates come from the generating chunk");
+            first.put("Items", List.of());
+            ((int[]) first.get("extra"))[0] = 9;
+            var another = (VTileState) region.getBlockState(-16, 64, 31);
+            check(
+                    ((int[]) another.get("extra"))[0] == 1
+                            && VTileState.list(another.get("Items")).size() == 1,
+                    "reading creates independent snapshots");
+            region.setBlockState(-16, 64, 31, another);
+            region.finish(MemorySegment.NULL);
+            rec.set(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.x, -17);
+            try {
+                region.loadTiles(items, 1, scope);
+                check(false, "out-of-area block entity");
+            } catch (IllegalArgumentException expectedFailure) {
+                check(region.getTileEntities().isEmpty(), "an outside record remains inaccessible");
+            }
+            rec.set(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.x, -16);
+            region.loadTiles(items, 1, scope);
+            var stale = (VTileState) region.getBlockState(-16, 64, 31);
+            stale.put("Items", List.of());
+            var fresh = (VTileState) region.getBlockState(-16, 64, 31);
+            fresh.put("CustomName", "New");
+            region.setBlockState(-16, 64, 31, fresh);
+            try {
+                region.setBlockState(-16, 64, 31, stale);
+                check(false, "old slots must not replace the changed state");
+            } catch (IllegalStateException expectedFailure) {
+                var current = (VTileState) region.getBlockState(-16, 64, 31);
+                check(
+                        "New".equals(current.get("CustomName"))
+                                && VTileState.list(current.get("Items")).size() == 1,
+                        "stale snapshot leaves the current contents intact");
+            }
+        }
     }
 
     private static void blocks(VWorld world) throws Throwable {

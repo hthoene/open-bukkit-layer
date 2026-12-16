@@ -846,16 +846,18 @@ SCENARIOS = [
         "wait 2", "probe api floodgate pt00000", "probe api_b floodgate pt00001",
         "b hello from java", "wait 1", "chat chat",
     ]},
-    # VeinMiner changes the block break speed attribute of a digging player in BlockDamageEvent and
-    # takes it back in BlockDamageAbortEvent and BlockBreakEvent: events that lend the player only
-    # to read, whose attribute writes the world makes in its next tick.
+    # Mining a vein after an aborted dig must award drops, experience and statistics just once.
     {"name": "VeinMiner", "plugins": ["VeinMiner"], "steps": [
         "con gamemode survival pt00001", "con give pt00001 diamond_pickaxe", "wait 2",
-        "con setblock 4 200 2 coal_ore", "con setblock 4 201 2 coal_ore", "wait 1",
+        "probe listen coal_xp", "con setblock 4 200 2 coal_ore", "con setblock 4 201 2 coal_ore", "wait 1",
         "b !sneak", "b !dig 4 200 2", "wait 0.3", "b !abort 4 200 2", "wait 1",
+        "probe intact blocks world 4 200 2 4 201 2", "probe aborted coal pt00001",
+        "b !dig 4 200 2", "wait 1.5", "b !finish 4 200 2", "wait 3",
+        "probe vein blocks world 4 200 2 4 201 2", "probe mined coal pt00001",
         "b !unsneak", "con setblock 5 200 1 dirt", "b !dig 5 200 1", "wait 1.5", "b !finish 5 200 1", "wait 2",
         "probe dug blocks world 4 200 1 5 201 2",
-    ]},
+    ], "expect": {"intact": [r'"minecraft:coal_ore": 2'], "aborted": [r"^\[0, 0, 0\]$"],
+                  "vein": [r'"minecraft:air": 2'], "mined": [r"^\[2, 4, 2\]$"]}},
     {"name": "CoreProtect", "plugins": ["CoreProtect"], "mask": NUMBERS,
      "reference_gap": "CoreProtect 25.0 disables itself on Minecraft 26.4 (not supported)",
      "expect": {"death": [r"^\[31\.0, 35\.0, 1\]$"], "loot": ["minecraft:porkchop"],

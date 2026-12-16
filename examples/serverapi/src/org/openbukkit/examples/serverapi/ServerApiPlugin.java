@@ -19,14 +19,17 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Chest;
 import org.bukkit.block.structure.Mirror;
 import org.bukkit.block.structure.StructureRotation;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Rabbit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.player.PlayerHarvestBlockEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
@@ -48,6 +51,64 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
     private final List<String> seen = new ArrayList<>();
     private Player departing;
     private String quitState;
+    private java.util.UUID preparing;
+    private int spawns;
+    private boolean complete;
+
+    private static boolean configured(Rabbit mob) {
+        return mob.isInvisible()
+                && mob.getHealth() == 12
+                && mob.getMaxHealth() == 24
+                && mob.getAttribute(Attribute.MAX_HEALTH).getBaseValue() == 24
+                && mob.getEquipment().getItemInMainHand().getType() == Material.CARROT;
+    }
+
+    @EventHandler
+    public void rabbit(CreatureSpawnEvent event) {
+        if (event.getEntity() instanceof Rabbit mob && mob.getUniqueId().equals(preparing)) {
+            spawns++;
+            complete = configured(mob);
+            if (spawns == 2) event.setCancelled(true);
+        }
+    }
+
+    private boolean creatures(World world) {
+        spawns = 0;
+        var at = new Location(world, 2.5, 202, 2.5);
+        for (int i = 0; i < 2; i++) {
+            complete = false;
+            Rabbit mob = world.spawn(at, Rabbit.class, rabbit -> {
+                preparing = rabbit.getUniqueId();
+                rabbit.setInvisible(true);
+                rabbit.getEquipment().clear();
+                rabbit.getEquipment().setItemInMainHand(new ItemStack(Material.CARROT));
+                rabbit.getAttribute(Attribute.MAX_HEALTH).setBaseValue(24);
+                rabbit.setHealth(12);
+                if (rabbit.isValid() || !configured(rabbit)) throw new IllegalStateException("Incomplete mob");
+            });
+            try {
+                if (!complete || spawns != i + 1 || !mob.getUniqueId().equals(preparing)) return false;
+                if (i == 0 && (!mob.isValid() || !configured(mob))) return false;
+                if (i == 1 && (mob.isValid() || world.getEntity(preparing) != null)) return false;
+            } finally {
+                preparing = null;
+                if (mob.isValid()) mob.remove();
+            }
+        }
+        IllegalStateException abort = new IllegalStateException("Abort before insertion");
+        try {
+            world.spawn(at, Rabbit.class, rabbit -> {
+                preparing = rabbit.getUniqueId();
+                rabbit.getEquipment().setItemInMainHand(new ItemStack(Material.CARROT));
+                throw abort;
+            });
+            return false;
+        } catch (IllegalStateException failure) {
+            return failure == abort && spawns == 2 && world.getEntity(preparing) == null;
+        } finally {
+            preparing = null;
+        }
+    }
 
     @Override
     public void onEnable() {
@@ -156,6 +217,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         File file = new File(getDataFolder(), "house.nbt");
         try {
             switch (args[0]) {
+                case "creatures" -> getLogger().info("prepared creatures " + creatures(w));
                 case "build" -> {
                     for (int x = 0; x < 3; x++) {
                         for (int z = -3; z < 0; z++) {

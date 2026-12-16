@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 1.19: its constants, records and functions. */
+/** Interface soulshale.entities 1.20: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 19;
+    public static final int VERSION_MINOR = 20;
 
     /** Constants prop. */
     public static final class prop {
@@ -493,7 +493,7 @@ public final class SoulEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 19;
+    public static final int MINOR = 20;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1151,6 +1151,156 @@ public final class SoulEntities {
         Native.bump();
         try {
             return (int) H_drop_slot.H.invokeExact(ctx, player, slot, expected, count, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_prepare_mob {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.prepare_mob", 328, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, SoulCore.Vec3.LAYOUT, ADDRESS), false);
+    }
+    /** entities.prepare_mob [write(world)] -> u64 (normal). */
+    public static int prepare_mob(MemorySegment ctx, MemorySegment world, int kind, MemorySegment pos, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_prepare_mob.H.invokeExact(ctx, world, kind, pos, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_spawn_prepared {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.spawn_prepared", 336, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_LONG, ADDRESS, ADDRESS), false);
+    }
+    /** entities.spawn_prepared [write(world)] -> Uuid (normal). */
+    public static int spawn_prepared(MemorySegment ctx, MemorySegment world, long draft, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_spawn_prepared.H.invokeExact(ctx, world, draft, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_discard_prepared {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.discard_prepared", 344, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG), false);
+    }
+    /** entities.discard_prepared [global] (normal). */
+    public static int discard_prepared(int plugin, long draft) {
+        Native.bump();
+        try {
+            return (int) H_discard_prepared.H.invokeExact(plugin, draft);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_prepared_property {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.prepared_property", 352, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, ADDRESS), false);
+    }
+    /** entities.prepared_property [global] -> f64 (normal). */
+    public static int prepared_property(int plugin, long draft, int prop, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_prepared_property.H.invokeExact(plugin, draft, prop, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_prepared_property {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.set_prepared_property", 360, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, JAVA_DOUBLE), false);
+    }
+    /** entities.set_prepared_property [global] (normal). */
+    public static int set_prepared_property(int plugin, long draft, int prop, double value) {
+        Native.bump();
+        try {
+            return (int) H_set_prepared_property.H.invokeExact(plugin, draft, prop, value);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_prepared_attribute {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.prepared_attribute", 368, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, ADDRESS), false);
+    }
+    /** entities.prepared_attribute [global] -> AttributeValue (normal). */
+    public static int prepared_attribute(int plugin, long draft, int attribute, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_prepared_attribute.H.invokeExact(plugin, draft, attribute, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_prepared_base {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.set_prepared_base", 376, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, JAVA_DOUBLE), false);
+    }
+    /** entities.set_prepared_base [global] (normal). */
+    public static int set_prepared_base(int plugin, long draft, int attribute, double base) {
+        Native.bump();
+        try {
+            return (int) H_set_prepared_base.H.invokeExact(plugin, draft, attribute, base);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_prepared_slot {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.prepared_slot", 384, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, ADDRESS), false);
+    }
+    /** entities.prepared_slot [global] -> ItemStack (normal). */
+    public static int prepared_slot(int plugin, long draft, int slot, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_prepared_slot.H.invokeExact(plugin, draft, slot, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_prepared_slot {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.set_prepared_slot", 392, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, JAVA_LONG), false);
+    }
+    /** entities.set_prepared_slot [global] (normal). */
+    public static int set_prepared_slot(int plugin, long draft, int slot, long stack) {
+        Native.bump();
+        try {
+            return (int) H_set_prepared_slot.H.invokeExact(plugin, draft, slot, stack);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_prepared_data {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.prepared_data", 400, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
+    }
+    /** entities.prepared_data [global] -> Str (normal). */
+    public static int prepared_data(int plugin, long draft, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_prepared_data.H.invokeExact(plugin, draft, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

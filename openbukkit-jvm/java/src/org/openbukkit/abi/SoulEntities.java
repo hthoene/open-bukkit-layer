@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 1.18: its constants, records and functions. */
+/** Interface soulshale.entities 1.19: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 18;
+    public static final int VERSION_MINOR = 19;
 
     /** Constants prop. */
     public static final class prop {
@@ -493,7 +493,7 @@ public final class SoulEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 18;
+    public static final int MINOR = 19;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1136,6 +1136,21 @@ public final class SoulEntities {
         Native.bump();
         try {
             return (int) H_merge_nbt_bytes.H.invokeExact(ctx, entity, nbt);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_drop_slot {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.drop_slot", 320, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, JAVA_LONG, JAVA_INT, ADDRESS, ADDRESS), false);
+    }
+    /** entities.drop_slot [write(player)] -> Uuid (normal). */
+    public static int drop_slot(MemorySegment ctx, MemorySegment player, int slot, long expected, int count, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_drop_slot.H.invokeExact(ctx, player, slot, expected, count, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

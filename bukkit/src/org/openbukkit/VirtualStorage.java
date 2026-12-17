@@ -135,6 +135,10 @@ final class VirtualStorage {
         }
     }
 
+    private static final class RetryAfterSave extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+    }
+
     private static boolean give(UUID player, String item, UUID receipt) {
         if (receipt == null && !Layer.server.players.containsKey(player)) return false;
         long stack = Api.stack(item);
@@ -146,9 +150,9 @@ final class VirtualStorage {
             var s = Native.scratch();
             var out = s.alloc(4);
             if (receipt != null) {
-                Ctx.check(
-                        SoulMenuStorage.restore_saved(Ctx.current(), s.uuid(player), stack, s.uuid(receipt), out),
-                        "restore saved deposit " + receipt);
+                int status = SoulMenuStorage.restore_saved(Ctx.current(), s.uuid(player), stack, s.uuid(receipt), out);
+                if (status == SoulCore.status.DENIED) throw new RetryAfterSave();
+                Ctx.check(status, "restore saved deposit " + receipt);
                 return out.get(JAVA_INT, 0) != 0;
             }
             return SoulMenuStorage.restore(Ctx.current(), s.uuid(player), stack, out) == SoulCore.status.OK
@@ -208,14 +212,25 @@ final class VirtualStorage {
         if (!SoulMenuStorage.available()) return;
         Path folder = directory(player);
         if (!Files.isDirectory(folder)) return;
-        Layer.server.scheduler.onMain(() -> {
-            try {
-                if (SoulMenuStorage.hostMinor() < 1) throw new IOException("Saved deposits require menu_storage 1.1");
-                if (Layer.server.players.containsKey(player))
-                    deliver(folder, (receipt, stack) -> give(player, stack, receipt));
-            } catch (IOException | RuntimeException ex) {
-                Native.log(SoulCore.log_level.ERROR, "Delivering virtual inventory: " + ex);
-            }
-        });
+        VPlayer session = Layer.server.players.get(player);
+        if (session != null) Layer.server.scheduler.onMain(() -> deliverOnline(folder, player, session, 1));
+    }
+
+    private static void deliverOnline(Path folder, UUID player, VPlayer session, int delay) {
+        if (Layer.server.players.get(player) != session) return;
+        try {
+            if (SoulMenuStorage.hostMinor() < 1) throw new IOException("Saved deposits require menu_storage 1.1");
+            deliver(folder, (receipt, stack) -> give(player, stack, receipt));
+        } catch (RetryAfterSave retry) {
+            // Leave the active receipt in place until the joint save has finished.
+            Layer.server.scheduler.sync(
+                    null,
+                    () -> deliverOnline(folder, player, session, Math.min(40, delay * 2)),
+                    delay,
+                    0,
+                    VScheduler.GLOBAL);
+        } catch (IOException | RuntimeException ex) {
+            Native.log(SoulCore.log_level.ERROR, "Delivering virtual inventory: " + ex);
+        }
     }
 }

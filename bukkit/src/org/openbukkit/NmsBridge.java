@@ -267,7 +267,7 @@ final class NmsBridge implements NmsHost {
                 skipListeners ? SoulNetwork.packet_send.SKIP_LISTENERS : 0);
     }
 
-    private static MemorySegment bytes(Native.Scratch s, byte[] body) {
+    static MemorySegment bytes(Native.Scratch s, byte[] body) {
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
         MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);

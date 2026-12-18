@@ -65,6 +65,8 @@ final class ServerPackets {
             UNTRACK,
             CONDUCT,
             RECONFIGURE,
+            ConfigurePhase.EVENT,
+            ClientEvents.VALIDATE,
             "com/destroystokyo/paper/event/server/PaperServerListPingEvent",
             "com/destroystokyo/paper/event/server/AsyncTabCompleteEvent");
 
@@ -126,6 +128,15 @@ final class ServerPackets {
                     ServerPackets::reconfigured);
             reconfigureListened = true;
         }
+        ConfigurePhase.install(referred);
+        if (referred.contains(ClientEvents.VALIDATE)) {
+            ClientEvents.validatesAtFinish = listen(
+                    SoulNetwork.packet_state.CONFIGURATION,
+                    SoulNetwork.packet_direction.SERVERBOUND,
+                    "minecraft:finish_configuration",
+                    ClientEvents::configured,
+                    false);
+        }
         if (referred.contains("com/destroystokyo/paper/event/server/AsyncTabCompleteEvent")) {
             TabCompletes.subscribe();
         }
@@ -147,13 +158,22 @@ final class ServerPackets {
     }
 
     static void listen(int state, int direction, String name, Handler handler) {
+        listen(state, direction, name, handler, false);
+    }
+
+    /**
+     * Listens to a packet; {@code concurrent}: the handler runs on the network threads without
+     * the layer's lock and without a callback context (it must be thread-safe and must not wait).
+     * Whether the server took the listener.
+     */
+    static boolean listen(int state, int direction, String name, Handler handler, boolean concurrent) {
         var s = Native.scratch();
         MemorySegment idOut = s.alloc(4);
         if (SoulNetwork.packet_id(Native.plugin, state, direction, s.str(name), idOut) != SoulCore.status.OK) {
             Native.log(
                     SoulCore.log_level.WARN,
                     "The server has no packet " + name + "; its Bukkit event is not delivered");
-            return;
+            return false;
         }
         int id = idOut.get(JAVA_INT, 0);
         HANDLERS.add(handler);
@@ -164,17 +184,19 @@ final class ServerPackets {
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, state);
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, id);
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, 0);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, concurrent ? SoulNetwork.packet_listen.CONCURRENT : 0);
         spec.set(
                 ADDRESS,
                 SoulNetwork.PacketSpec.run,
-                Native.upcall(ServerPackets.class, "run", SoulNetwork.Fn.PacketFn));
+                Native.upcall(ServerPackets.class, concurrent ? "runConcurrent" : "run", SoulNetwork.Fn.PacketFn));
         spec.set(ADDRESS, SoulNetwork.PacketSpec.drop, MemorySegment.NULL);
         spec.set(ADDRESS, SoulNetwork.PacketSpec.user, MemorySegment.ofAddress(HANDLERS.size()));
         int status = SoulNetwork.subscribe(Native.plugin, spec, s.alloc(8));
         if (status != SoulCore.status.OK) {
             Native.log(SoulCore.log_level.ERROR, "Could not listen to " + name + " (status " + status + ")");
+            return false;
         }
+        return true;
     }
 
     @SuppressWarnings("unused")
@@ -183,13 +205,30 @@ final class ServerPackets {
         Ctx.set(ctx);
         Native.epoch++;
         try {
+            dispatch(user, event);
+        } finally {
+            Ctx.set(previous);
+            Native.epoch++;
+        }
+        return SoulCore.status.OK;
+    }
+
+    /** A concurrent listener's call: no context, the layer's epoch left alone (other threads run). */
+    @SuppressWarnings("unused")
+    private static int runConcurrent(MemorySegment user, MemorySegment ctx, MemorySegment event) {
+        dispatch(user, event);
+        return SoulCore.status.OK;
+    }
+
+    private static void dispatch(MemorySegment user, MemorySegment event) {
+        try {
             int index = (int) user.address() - 1;
             if (index < 0 || index >= HANDLERS.size()) {
-                return SoulCore.status.OK;
+                return;
             }
             MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
             if (ev.get(JAVA_INT, SoulNetwork.PacketEvent.cancelled) != 0) {
-                return SoulCore.status.OK;
+                return;
             }
             long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
             byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr)
@@ -206,11 +245,7 @@ final class ServerPackets {
             }
         } catch (Throwable t) {
             RepeatedErrors.log(SoulCore.log_level.ERROR, "A Bukkit network event failed", t);
-        } finally {
-            Ctx.set(previous);
-            Native.epoch++;
         }
-        return SoulCore.status.OK;
     }
 
     static void replace(MemorySegment ev, byte[] body) throws Throwable {

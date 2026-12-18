@@ -365,9 +365,10 @@ public interface VPlayerGaps extends Player {
         return v < 0 ? net.kyori.adventure.util.TriState.NOT_SET : net.kyori.adventure.util.TriState.byBoolean(v != 0);
     }
 
+    /** As Paper: -1 drops the player's own view distance, its world's applies again. */
     @Override
     default void setViewDistance(int viewDistance) {
-        if (viewDistance < 2 || viewDistance > 32) {
+        if (viewDistance != -1 && (viewDistance < 2 || viewDistance > 32)) {
             throw new IllegalArgumentException("View distance " + viewDistance + " is out of range of [2, 32]");
         }
         VEntityTraits.need("Player.setViewDistance");
@@ -380,16 +381,17 @@ public interface VPlayerGaps extends Player {
      */
     @Override
     default void setSendViewDistance(int viewDistance) {
-        if (viewDistance < 2 || viewDistance > 32) {
+        if (viewDistance != -1 && (viewDistance < 2 || viewDistance > 32)) {
             throw new IllegalArgumentException("Send view distance " + viewDistance + " is out of range of [2, 32]");
         }
         VEntityTraits.need("Player.setSendViewDistance");
         ((VPlayer) this).set(VEntityTraits.PLAYER_VIEW_DISTANCE, viewDistance);
     }
 
+    /** As Paper: -1 drops the player's own simulation distance, its world's applies again. */
     @Override
     default void setSimulationDistance(int simulationDistance) {
-        if (simulationDistance < 2 || simulationDistance > 32) {
+        if (simulationDistance != -1 && (simulationDistance < 2 || simulationDistance > 32)) {
             throw new IllegalArgumentException(
                     "Simulation distance " + simulationDistance + " is out of range of [2, 32]");
         }

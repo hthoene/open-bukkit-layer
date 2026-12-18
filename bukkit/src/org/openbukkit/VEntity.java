@@ -851,7 +851,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     @Override
     public void setVisibleByDefault(boolean visible) {
-        if (!visible && isVisibleByDefault()) {
+        if (!visible && draft == null && isVisibleByDefault()) {
             ApiEvents.hiddenByDefault(this);
         }
         setProp(SoulEntities.prop.VISIBLE_BY_DEFAULT, visible ? 1 : 0, "Entity.setVisibleByDefault");

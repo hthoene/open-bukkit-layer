@@ -742,6 +742,7 @@ SCENARIOS = [
      }},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "run projectile sa projectile", "run creatures sa creatures",
+        "run cmi sa cmi", "wait 1", "run cmiview sa cmiview",
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
         "probe source blocks world 0 205 -3 2 207 -1", "probe rotated blocks world 8 205 -3 10 207 -1",
         "probe mirrored blocks world 0 205 8 2 207 10",
@@ -759,6 +760,8 @@ SCENARIOS = [
         "con sa preparequit", "wait 1", "con kick pt00001", "wait 2", "run quit sa quit",
     ],
      "expect": {"console:projectile": [r"temporary projectile true"],
+                "console:cmi": [r"cmi: minecraft:max_health false true false 120 true false"],
+                "console:cmiview": [r"cmi view: true true"],
                 "console:creatures": [r"prepared creatures true"],
                 "console:quit": [r"quit: world CREATIVE 11 0\.3 7\.0 13, online after: false, after quit: "
                                  r"0\.2 false world CREATIVE 7\.0 \d+ STONE x5 null"]}},

@@ -76,6 +76,45 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         }
     }
 
+    /**
+     * Calls CMI makes: the attribute key by reflection on CraftBukkit's attribute class (CMILib),
+     * a player's own view and simulation distance dropped again (-1) and a chat bubble, a text
+     * display hidden by default and not saved, spawned at a player.
+     */
+    private static String cmiCalls(World world) {
+        Player a = player("pt00000");
+        try {
+            Object key = Class.forName("org.bukkit.craftbukkit.attribute.CraftAttribute")
+                    .getMethod("getKey")
+                    .invoke(Attribute.MAX_HEALTH);
+            a.setViewDistance(5);
+            a.setViewDistance(-1);
+            a.setSimulationDistance(-1);
+            var bubble = world.spawn(a.getLocation().add(0, 2.5, 0), org.bukkit.entity.TextDisplay.class, d -> {
+                d.setVisibleByDefault(false);
+                d.setInvisible(true);
+                d.setPersistent(false);
+                d.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+                d.setLineWidth(120);
+                d.setText("bubble");
+            });
+            String out = key + " " + bubble.isVisibleByDefault() + " " + bubble.isInvisible() + " "
+                    + bubble.isPersistent() + " " + bubble.getLineWidth() + " " + bubble.isValid() + " "
+                    + a.canSee(bubble);
+            bubble.remove();
+            return out;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return e.toString();
+        }
+    }
+
+    /** Whether the player's view and simulation distance are its world's again (after the reset). */
+    private static String worldDistances(World world) {
+        Player a = player("pt00000");
+        return (a.getViewDistance() == world.getViewDistance()) + " "
+                + (a.getSimulationDistance() == world.getSimulationDistance());
+    }
+
     private static boolean projectile(World world) {
         Player shooter = player("pt00000");
         var key = new NamespacedKey("scenario", "damage");
@@ -262,6 +301,8 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
             switch (args[0]) {
                 case "projectile" -> getLogger().info("temporary projectile " + projectile(w));
                 case "creatures" -> getLogger().info("prepared creatures " + creatures(w));
+                case "cmi" -> getLogger().info("cmi: " + cmiCalls(w));
+                case "cmiview" -> getLogger().info("cmi view: " + worldDistances(w));
                 case "build" -> {
                     for (int x = 0; x < 3; x++) {
                         for (int z = -3; z < 0; z++) {

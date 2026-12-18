@@ -187,7 +187,8 @@ public abstract class VServerWorlds extends VServerAccess {
         }
         int id = Native.index(handle);
         Api.refreshWorlds();
-        WorldApi.Info info = WorldApi.info(id);
+        // From a world's callback the server opens the world in its next global phase.
+        WorldApi.Info info = WorldApi.infoOf(handle);
         if (!key.equals(info.dimension())) {
             throw new IllegalStateException("Server.createWorld: unexpected dimension");
         }

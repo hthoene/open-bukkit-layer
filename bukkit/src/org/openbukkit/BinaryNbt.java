@@ -89,6 +89,30 @@ final class BinaryNbt {
         };
     }
 
+    /** A network tag (its type, then its value, no name; Vanilla's optional tag): null for none. */
+    static Object readNetwork(byte[] bytes) {
+        if (bytes == null || bytes.length == 0 || bytes[0] == 0) {
+            return null;
+        }
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
+            return value(in, in.readByte());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Any value as a network tag: its type, then its value, no name. */
+    static byte[] writeNetwork(Object tag) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            out.writeByte(type(tag));
+            writeValue(out, tag);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return bytes.toByteArray();
+    }
+
     /** The root compound as binary NBT (an unnamed root). */
     static byte[] write(Map<String, Object> root) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();

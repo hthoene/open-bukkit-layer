@@ -642,6 +642,60 @@ final class ClientEvents {
         }
     }
 
+    /** Paper's {@code PlayerConnectionValidateLoginEvent} (internal name). */
+    static final String VALIDATE = "io/papermc/paper/event/connection/PlayerConnectionValidateLoginEvent";
+
+    /** Whether the client's {@code finish_configuration} fires it ({@link #configured}). */
+    static volatile boolean validatesAtFinish;
+
+    /** Players a listener turned away when their configuration finished: the message their join is refused with. */
+    private static final Map<UUID, Component> REFUSED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The client finished its configuration (network thread, before the server handles it):
+     * Paper's {@code PlayerConnectionValidateLoginEvent} with its configuration connection, as
+     * Paper fires it then, before the player is online (AuthMe's single-session check looks the
+     * name up among the online players). A refusal kicks a player sent back to configuration and
+     * refuses the join of a new one ({@link #joinChecks}). With the network tap its configuration
+     * fires it ({@code Configuration.finish}).
+     */
+    static byte[] configured(long connection, UUID uuid, String address, byte[] body) {
+        if (uuid == null
+                || (NmsMode.attached() && NmsBridge.tapping)
+                || !Events.listens(PlayerConnectionValidateLoginEvent.class)) {
+            return null;
+        }
+        Player online = Layer.server.getPlayer(uuid);
+        Player who = online != null ? online : Layer.server.joining(uuid);
+        if (who == null) {
+            return null;
+        }
+        VConfigConnection view = new VConfigConnection(
+                VProfile.create(uuid, who.getName()),
+                ServerPackets.address(address).getAddress());
+        var event = new PlayerConnectionValidateLoginEvent(view, null);
+        Layer.server.pluginManager.callEvent(event);
+        Component kick = view.kick != null
+                ? view.kick
+                : event.isAllowed()
+                        ? null
+                        : event.getKickMessage() == null
+                                ? Component.translatable("multiplayer.disconnect.generic")
+                                : event.getKickMessage();
+        if (kick == null) {
+            return null;
+        }
+        if (online != null) {
+            Layer.server.scheduler.onMain(() -> online.kick(kick));
+        } else {
+            if (REFUSED.size() >= 4096) {
+                REFUSED.clear();
+            }
+            REFUSED.put(uuid, kick);
+        }
+        return null;
+    }
+
     /**
      * Paper's second check of a configured player right before it joins: {@code ProfileWhitelistVerifyEvent},
      * {@code PlayerServerFullCheckEvent} and {@code PlayerConnectionValidateLoginEvent} again, with the server's
@@ -675,7 +729,13 @@ final class ClientEvents {
                 return event.kickMessage();
             }
         }
-        if (validate) {
+        if (validate && validatesAtFinish) {
+            // fired when its configuration finished, before it was online
+            Component refused = REFUSED.remove(player.getUniqueId());
+            if (refused != null) {
+                return refused;
+            }
+        } else if (validate) {
             InetAddress address = player.getAddress() == null
                     ? InetAddress.getLoopbackAddress()
                     : player.getAddress().getAddress();

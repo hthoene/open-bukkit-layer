@@ -671,6 +671,21 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
         return value instanceof String id ? id : Snbt.write(value);
     }
 
+    /**
+     * The definition of an inline dialog, as the configuration's {@code show_dialog} carries it
+     * (that packet has no registry to refer to).
+     */
+    static Map<String, Object> inline(DialogLike dialog) {
+        if (Objects.requireNonNull(dialog, "dialog") instanceof InlineDialog d) {
+            return definition(d.base(), d.type());
+        }
+        throw new UnsupportedOperationException(
+                "Open Bukkit Layer: only inline dialogs can be shown during the configuration, not "
+                        + (dialog instanceof Dialog d
+                                ? d.getKey().toString()
+                                : dialog.getClass().getName()));
+    }
+
     /** A dialog as its id or its definition (a compound). */
     private static Object value(DialogLike dialog) {
         if (dialog instanceof InlineDialog d) {
@@ -910,7 +925,7 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
     }
 
     /** A text component as the SNBT value Vanilla's component codec reads. */
-    private static Object text(Component c) {
+    static Object text(Component c) {
         return plain(GsonComponentSerializer.gson().serializeToTree(c));
     }
 

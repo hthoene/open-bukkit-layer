@@ -118,6 +118,26 @@ final class ScenarioProbe implements CommandExecutor {
         }
     }
 
+    /** Where a respawning player is while {@code PlayerRespawnEvent} runs: Paper's dead player. */
+    private static final class RespawnWorld implements Listener {
+        private volatile String result;
+
+        @EventHandler
+        public void onRespawn(org.bukkit.event.player.PlayerRespawnEvent event) {
+            Player player = event.getPlayer();
+            result = player.getWorld().getEnvironment() + "/"
+                    + player.getLocation().getWorld().getEnvironment() + "/"
+                    + event.getRespawnLocation().getWorld().getEnvironment();
+        }
+    }
+
+    private RespawnWorld respawnWorld;
+
+    private String listen(Listener listener) {
+        Bukkit.getPluginManager().registerEvents(listener, plugin);
+        return "started";
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof ConsoleCommandSender) || args.length < 2) {
@@ -198,6 +218,8 @@ final class ScenarioProbe implements CommandExecutor {
                 yield "started";
             }
             case "death_attributes_result" -> deathAttributes.result;
+            case "respawn_world" -> listen(respawnWorld = new RespawnWorld());
+            case "respawn_world_result" -> respawnWorld.result;
             case "async_stat" -> asyncStatistic(a[0]);
             case "async_stat_result" -> ASYNC_STATISTICS.get(a[0]);
             case "exact" -> exactRecipe(a);

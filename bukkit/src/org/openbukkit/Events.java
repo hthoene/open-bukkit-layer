@@ -1237,15 +1237,21 @@ final class Events {
         private final PlayerRespawnEvent event;
         private final VPlayer player;
         private final Location at;
+        /** Where the player died; null when that world is gone. */
+        private final Location diedAt;
 
         private Respawn(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
+            VWorld died = world(e, SoulEvents.PlayerWorldEvent.from);
             VWorld world = world(e, SoulEvents.PlayerWorldEvent.to + SoulCore.Location.world);
             if (world != null) {
                 player.world = world;
             }
             at = player.getLocation();
+            Location last = died == null ? null : player.getLastDeathLocation();
+            diedAt =
+                    died == null ? null : last != null && died.equals(last.getWorld()) ? last : died.getSpawnLocation();
             event = new PlayerRespawnEvent(
                     player, at.clone(), false, false, false, PlayerRespawnEvent.RespawnReason.DEATH);
         }
@@ -1266,7 +1272,21 @@ final class Events {
 
         @Override
         void stage(EventPriority p) {
-            Layer.server.pluginManager.call(event, p);
+            if (diedAt == null) {
+                Layer.server.pluginManager.call(event, p);
+                return;
+            }
+            // Paper: the event's player is the dead one, still where it died (world plugins pick
+            // the respawn world from its world).
+            player.movedOnGround = player.isOnGround();
+            player.movedFrom = diedAt;
+            player.diedAt = diedAt;
+            try {
+                Layer.server.pluginManager.call(event, p);
+            } finally {
+                player.movedFrom = null;
+                player.diedAt = null;
+            }
         }
 
         @Override

@@ -105,6 +105,13 @@ SCENARIOS = [
         r"STONE/respawn=4\.5/200\.1/1\.5", r"interact/respawn=4\.5/200\.1/1\.5",
         r"COAL_ORE/respawn=4\.5/200\.1/1\.5", r"after/respawn=4\.5/200\.1/1\.5",
     ]}},
+    # Paper fires PlayerRespawnEvent for the dead player, still in the world it died in: world
+    # plugins (Multiverse) pick the respawn world from it.
+    {"name": "Respawn event world", "plugins": [], "steps": [
+        "probe listen respawn_world",
+        "con execute in minecraft:the_nether run tp pt00001 0.5 120 0.5", "wait 3",
+        "con kill pt00001", "wait 4", "probe died respawn_world_result",
+    ], "expect": {"died": [r'^"NETHER/NETHER/NORMAL"$']}},
     {"name": "Removal data", "plugins": [], "steps": [
         "probe data removal_data pt00000",
     ], "expect": {"data": [r'^\["PLUGIN/true/true/42", "PLUGIN/false/false/null"\]$']}},
@@ -1016,7 +1023,7 @@ SUITE = [
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
-    "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Bundle contents",
+    "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Respawn event world", "Bundle contents",
     "GrimAC", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
 ]

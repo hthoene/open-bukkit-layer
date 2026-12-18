@@ -876,6 +876,7 @@ method net/minecraft/server/level/WorldGenRegion getRawBrightness(Lnet/minecraft
 method net/minecraft/server/level/progress/LevelLoadListener noop()Lnet/minecraft/server/level/progress/LevelLoadListener;
 method net/minecraft/server/level/progress/LoggingLevelLoadListener <init>(ZLnet/minecraft/server/level/ServerLevel;)V
 method net/minecraft/server/network/ClientDebugInfo getBrand()Ljava/lang/String;
+method net/minecraft/server/network/ClientDebugInfo$PropertyKey compareTo(Lnet/minecraft/server/network/ClientDebugInfo$PropertyKey;)I
 method net/minecraft/server/network/EventLoopGroupHolder remote(Ljava/net/SocketAddress;Z)Lnet/minecraft/server/network/EventLoopGroupHolder;
 method net/minecraft/server/network/ServerCommonPacketListenerImpl disconnectAsync(Lnet/minecraft/network/DisconnectionDetails;)V
 method net/minecraft/server/network/ServerCommonPacketListenerImpl disconnectAsync(Lnet/minecraft/network/chat/Component;)V
@@ -1244,6 +1245,7 @@ method net/minecraft/world/entity/monster/skeleton/Bogged shear(Lnet/minecraft/s
 method net/minecraft/world/entity/monster/zombie/Zombie convertVillagerToZombieVillager(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;Lnet/minecraft/core/BlockPos;ZLorg/bukkit/event/entity/EntityTransformEvent$TransformReason;Lorg/bukkit/event/entity/CreatureSpawnEvent$SpawnReason;)Lnet/minecraft/world/entity/monster/zombie/ZombieVillager;
 method net/minecraft/world/entity/monster/zombie/Zombie setShouldBurnInDay(Z)V
 method net/minecraft/world/entity/monster/zombie/ZombieVillager startConverting(Ljava/util/UUID;IZ)V
+method net/minecraft/world/entity/monster/zombie/ZombieVillager startSeenByPlayer(Lnet/minecraft/server/level/ServerPlayer;)V
 method net/minecraft/world/entity/monster/zombie/ZombifiedPiglin setTarget(Lnet/minecraft/world/entity/LivingEntity;Lorg/bukkit/event/entity/EntityTargetEvent$TargetReason;)Z
 method net/minecraft/world/entity/npc/ClientSideMerchant getCraftMerchant()Lorg/bukkit/craftbukkit/inventory/CraftMerchant;
 method net/minecraft/world/entity/npc/villager/AbstractVillager addOffersFromItemListings(Lnet/minecraft/world/level/storage/loot/LootContext;Lnet/minecraft/world/item/trading/MerchantOffers;Lnet/minecraft/core/HolderSet;ILnet/minecraft/world/entity/npc/villager/AbstractVillager;)V

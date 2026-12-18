@@ -34,7 +34,7 @@ import zipfile
 UA = "openbukkit-plugin-test"
 # The line a host logs once it accepts players (Vanilla's "Done (<seconds>s)!").
 READY = r"Done \("
-GAME_VERSIONS = ["26.4", "26.3", "26.2", "26.1.2", "26.1.1", "26.1"]
+GAME_VERSIONS = ["26.4.1", "26.4", "26.3", "26.2", "26.1.2", "26.1.1", "26.1"]
 # The Minecraft version the layer is built for (nms/minecraft.txt).
 MINECRAFT = GAME_VERSIONS[0]
 LOADERS = ["paper", "spigot", "bukkit", "purpur", "folia"]

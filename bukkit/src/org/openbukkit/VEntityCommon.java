@@ -533,7 +533,13 @@ public abstract class VEntityCommon extends VEntityBase {
             });
             return;
         }
-        if (awaitsSpawn()) throw new IllegalStateException("Cannot remove an entity before spawn");
+        if (awaitsSpawn()) {
+            if (!(this instanceof VEntity v && v.inSpawnEvent)) {
+                throw new IllegalStateException("Cannot remove an entity before spawn");
+            }
+            v.removedInSpawnEvent = true;
+            return;
+        }
         if (!isValid()) return;
         getLocation();
         Object[] before = dataNow();

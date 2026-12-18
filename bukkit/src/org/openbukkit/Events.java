@@ -783,7 +783,11 @@ final class Events {
         @Override
         void done() {
             if (player.isOnline()) {
-                Layer.server.left(player);
+                try {
+                    ScopedValue.where(QUITTING, player).run(player::endSession);
+                } finally {
+                    Layer.server.left(player);
+                }
             }
         }
     }

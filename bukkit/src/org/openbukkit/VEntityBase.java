@@ -326,6 +326,14 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (into == null) {
             return null;
         }
+        if (this instanceof VPlayerProps p && p.ended() && lastWorld != null) {
+            // where the player was when its session ended, as Paper's player object keeps it
+            into.setWorld(lastWorld);
+            into.set(lastX, lastY, lastZ);
+            into.setYaw(lastYaw);
+            into.setPitch(lastPitch);
+            return into;
+        }
         checkSession();
         if (this instanceof VPlayer player) {
             Location at = Commands.origin(player);
@@ -512,6 +520,10 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     }
 
     protected double prop(int prop, double fallback) {
+        if (this instanceof VPlayerProps p) {
+            Double last = p.finalProp(prop);
+            if (last != null) return last;
+        }
         if (this instanceof VEntity v && v.removedData != null) return kept(prop, fallback);
         var state = VWorldGaps.Unspawned.state(this);
         if (state != null) return state.property(prop, fallback);
@@ -830,6 +842,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     }
 
     protected void setProp(int prop, double value, String what) {
+        if (this instanceof VPlayerProps p && p.keepFinal(prop, value)) {
+            return;
+        }
         if (this instanceof VEntity v && v.removedData != null) {
             keep(prop, value);
             return;

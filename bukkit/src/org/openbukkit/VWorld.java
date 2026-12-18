@@ -449,7 +449,8 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public List<Player> getPlayers() {
         List<Player> out = new ArrayList<>();
         for (VPlayer p : Layer.server.joinOrder) {
-            if (!p.leaving && p.isOnline() && p.worldId() == id) {
+            // as Paper, the quit listeners still find the leaving player in its world
+            if (p.isValid() && p.worldId() == id) {
                 out.add(p);
             }
         }

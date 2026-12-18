@@ -168,7 +168,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     private double removedBase(String attribute) {
         if (removedData != null && removedData.get("attributes") instanceof List<?> list) {
             for (Object o : list) {
-                if (o instanceof java.util.Map<?, ?> m && attribute.equals(m.get("id")) && m.get("base") instanceof Number n) {
+                if (o instanceof java.util.Map<?, ?> m
+                        && attribute.equals(m.get("id"))
+                        && m.get("base") instanceof Number n) {
                     return n.doubleValue();
                 }
             }

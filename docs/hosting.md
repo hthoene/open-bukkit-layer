@@ -54,7 +54,7 @@ interface buys.
 The layer follows the newest Minecraft release. A host of an older Minecraft version (1.21.11 is
 the one checked) can run plugins that use only the Bukkit, Spigot and Paper API; plugins that
 reach into Minecraft's internals (NMS mode, and the layer's adapters for such plugins) need a
-host of the version the layer's NMS mode is made for (`nms/minecraft.txt`, now 26.4). On an
+host of the version the layer's NMS mode is made for (`nms/minecraft.txt`, now 26.4.1). On an
 older host:
 
 - **Version:** the host reports its Minecraft version, data version and protocol through

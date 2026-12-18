@@ -321,6 +321,9 @@ SCENARIOS = [
     {"name": "Multiverse-Core", "plugins": ["Multiverse-Core"], "steps": [
         "a /mv setspawn", "wait 1",
         "con mv create scenworld normal -s 7", "wait 30", "probe worlds worlds",
+        # Destination completion: the suggestions replace only the last word.
+        "view _prelude", "a !tab /mv tp ", "wait 1", "a !tab /mv tp sc", "wait 1", "a !tab /mv tp e:", "wait 1",
+        "a !tab /mv tp pt00000 ", "wait 2", "view tab",
         "con mv tp pt00000 scenworld",
         # Multiverse sets the world's game mode a tick after the player arrived there.
         "await 30 player pt00000 ~ \"gamemode\": \"SURVIVAL\"", "probe tp player pt00000",

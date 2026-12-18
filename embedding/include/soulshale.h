@@ -7261,6 +7261,12 @@ struct SoulSuggestRequest {
      * Since 1.6. Pitch of the command source in degrees.
      */
     float pitch;
+    /**
+     * Since 1.7. Where the suggestions begin: the provider may set the byte offset into
+     * `remaining` (a character boundary, at most its length) from which its suggestions
+     * replace the typed text; 0 = the argument's start. Other values are ignored.
+     */
+    uint32_t *start;
 };
 
 /**
@@ -11430,7 +11436,7 @@ struct SoulEvents {
 /* Tier: core. */
 #define SOUL_COMMANDS_NAME "soulshale.commands"
 #define SOUL_COMMANDS_MAJOR 1
-#define SOUL_COMMANDS_MINOR 6
+#define SOUL_COMMANDS_MINOR 7
 struct SoulCommands {
     uint32_t size;
     uint16_t major;
@@ -11809,7 +11815,9 @@ struct SoulPlayers {
      * Since 1.14. Writes the online player's data file from its live state now (Paper's
      * `Player.saveData`, `PlayerDataStorage.save`): position, rotation, game mode and
      * what `load_data` reads; statistics and advancements are not part
-     * of it. Returns after the data file has been written.
+     * of it. Returns after the data file has been written; while the player's world shares
+     * unsaved changes with another world the state goes into the next joint save, which this
+     * call requests.
      * `status::NOT_FOUND` for a player not in this world.
      */
     SoulStatus (*save_live)(SoulContext *ctx, SoulUuid player);
@@ -12591,7 +12599,8 @@ struct SoulWorlds {
     SoulStatus (*create)(SoulPluginId plugin, const SoulWorldCreate *spec, SoulWorldHandle *out);
     /**
      * `create` that opens the world before it returns: an exclusive context can use it at
-     * once. Its `WORLD_LOAD` follows in the next global phase.
+     * once. Its `WORLD_LOAD` follows in the next global phase. Elsewhere (a world's
+     * callback) it is `create`.
      */
     SoulStatus (*open)(SoulContext *ctx, const SoulWorldCreate *spec, SoulWorldHandle *out);
     /**

@@ -343,6 +343,16 @@ final class Commands {
                 found = complete(who, LABELS.get(number - 1) + " " + remaining, at);
                 int lastSpace = remaining.lastIndexOf(' ');
                 prefix = lastSpace < 0 ? "" : remaining.substring(0, lastSpace + 1);
+                // As on Paper, the completions replace only the last word: from 1.7 the host
+                // takes where they begin, older hosts get the earlier words in front.
+                if (!prefix.isEmpty() && req.byteSize() >= SoulCommands.SuggestRequest.SIZE) {
+                    MemorySegment start = req.get(ADDRESS, SoulCommands.SuggestRequest.start);
+                    if (!start.equals(MemorySegment.NULL)) {
+                        start.reinterpret(JAVA_INT.byteSize())
+                                .set(JAVA_INT, 0, prefix.getBytes(StandardCharsets.UTF_8).length);
+                        prefix = "";
+                    }
+                }
             } else {
                 return SoulCore.status.OK;
             }
@@ -374,7 +384,7 @@ final class Commands {
 
     /** The command source in this request, after sender validation. Providers have no world access. */
     static Location suggestionLocation(MemorySegment req) {
-        if (req.byteSize() < SoulCommands.SuggestRequest.SIZE
+        if (req.byteSize() < SoulCommands.SuggestRequest.pitch + JAVA_FLOAT.byteSize()
                 || req.get(JAVA_INT, SoulCommands.SuggestRequest.has_rotation) == 0) {
             return null;
         }

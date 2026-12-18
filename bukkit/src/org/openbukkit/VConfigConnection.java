@@ -18,7 +18,8 @@ import org.bukkit.plugin.Plugin;
 
 /**
  * The connection of a player who is logging in, for Paper's {@code AsyncPlayerConnectionConfigureEvent}
- * (fired with the login, before the join), or of a player a plugin sent back to configuration
+ * (in its configuration, held there by the layer: {@link ConfigurePhase}; without that with the
+ * login, before the join), or of a player a plugin sent back to configuration
  * ({@code PlayerConnectionReconfigureEvent}, with its connection number). Its client options are
  * Vanilla's defaults: the client's own arrive later. A plugin's {@link #disconnect} refuses the login.
  */
@@ -27,6 +28,8 @@ final class VConfigConnection implements PlayerConfigurationConnection {
     private final InetAddress address;
     /** The connection a plugin sent back to configuration ({@code network.reconfigure}); 0 at the login. */
     final long reconfiguring;
+    /** The connection the layer holds in its first configuration ({@link ConfigurePhase}); 0 when none. */
+    final long configuring;
     /** The message of a plugin's {@link #disconnect}, null while the player may join. */
     Component kick;
 
@@ -35,14 +38,20 @@ final class VConfigConnection implements PlayerConfigurationConnection {
     }
 
     VConfigConnection(PlayerProfile profile, InetAddress address, long reconfiguring) {
+        this(profile, address, reconfiguring, 0);
+    }
+
+    VConfigConnection(PlayerProfile profile, InetAddress address, long reconfiguring, long configuring) {
         this.profile = profile;
         this.address = address;
         this.reconfiguring = reconfiguring;
+        this.configuring = configuring;
     }
 
+    /** Dialogs of a held connection; nothing reaches a connection the layer does not hold in configuration. */
     @Override
     public Audience getAudience() {
-        return Audience.empty();
+        return configuring != 0 ? ConfigurePhase.audience(configuring) : Audience.empty();
     }
 
     @Override
@@ -137,11 +146,14 @@ final class VConfigConnection implements PlayerConfigurationConnection {
     @Override
     public void disconnect(Component reason) {
         kick = reason == null ? Component.empty() : reason;
+        if (configuring != 0) {
+            ConfigurePhase.disconnect(configuring, kick);
+        }
     }
 
     @Override
     public boolean isConnected() {
-        return kick == null;
+        return kick == null && (configuring == 0 || ConfigurePhase.open(configuring));
     }
 
     @Override

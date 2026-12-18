@@ -27,12 +27,23 @@ public abstract class VEnderChest extends VInventory {
         }
     }
 
+    static final int SIZE = 27;
+
+    static String slotName(int index) {
+        return "enderchest." + index;
+    }
+
     @Override
     VItemStack slot(int index) {
+        String last = player.finalSlot(slotName(index));
+        if (last != null) {
+            // the contents when the session ended, as Paper's player object after the quit keeps them
+            VItemStack v = VItemStack.fromSnbt(last);
+            return v.isEmpty() ? null : v;
+        }
         player.requireSession();
         String[] snbt = new String[1];
-        MenuStates.checkInventory(
-                EntityApi.slot(player.getUniqueId(), "enderchest." + index, snbt), "EnderChest.getItem");
+        MenuStates.checkInventory(EntityApi.slot(player.getUniqueId(), slotName(index), snbt), "EnderChest.getItem");
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
         return v.isEmpty() ? null : v.mirror(this, index);
     }
@@ -41,13 +52,13 @@ public abstract class VEnderChest extends VInventory {
     void put(int index, VItemStack stack) {
         player.requireSession();
         MenuStates.checkInventory(
-                EntityApi.setSlot(player.getUniqueId(), "enderchest." + index, stack == null ? "{}" : stack.toSnbt()),
+                EntityApi.setSlot(player.getUniqueId(), slotName(index), stack == null ? "{}" : stack.toSnbt()),
                 "Inventory.setItem");
     }
 
     @Override
     public int getSize() {
-        return 27;
+        return SIZE;
     }
 
     @Override

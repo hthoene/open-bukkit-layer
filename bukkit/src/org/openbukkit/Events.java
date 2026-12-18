@@ -582,13 +582,18 @@ final class Events {
                     && listens(
                             io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent
                                     .class)) {
-                // Paper's configuration phase comes after the login, before the join
-                VConfigConnection connection = new VConfigConnection(profile, inet);
-                Layer.server.pluginManager.callEvent(
-                        new io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent(
-                                connection));
-                if (connection.kick != null) {
-                    login.disallow(PlayerLoginEvent.Result.KICK_OTHER, connection.kick);
+                if (ConfigurePhase.installed) {
+                    // In the connection's configuration, on a thread of its own: listeners may wait.
+                    ConfigurePhase.expect(profile, inet);
+                } else {
+                    // Paper's configuration phase comes after the login, before the join
+                    VConfigConnection connection = new VConfigConnection(profile, inet);
+                    Layer.server.pluginManager.callEvent(
+                            new io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent(
+                                    connection));
+                    if (connection.kick != null) {
+                        login.disallow(PlayerLoginEvent.Result.KICK_OTHER, connection.kick);
+                    }
                 }
             }
             boolean allowed = login.getResult() == PlayerLoginEvent.Result.ALLOWED;
@@ -778,7 +783,11 @@ final class Events {
         @Override
         void done() {
             if (player.isOnline()) {
-                Layer.server.left(player);
+                try {
+                    ScopedValue.where(QUITTING, player).run(player::endSession);
+                } finally {
+                    Layer.server.left(player);
+                }
             }
         }
     }
@@ -1177,9 +1186,6 @@ final class Events {
         @Override
         void done() {
             if (cancelled()) {
-                return;
-            }
-            if (silent) {
                 return;
             }
             VPlayer player = (VPlayer) event.getPlayer();

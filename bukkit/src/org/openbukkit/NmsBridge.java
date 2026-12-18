@@ -267,7 +267,7 @@ final class NmsBridge implements NmsHost {
                 skipListeners ? SoulNetwork.packet_send.SKIP_LISTENERS : 0);
     }
 
-    private static MemorySegment bytes(Native.Scratch s, byte[] body) {
+    static MemorySegment bytes(Native.Scratch s, byte[] body) {
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
         MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
@@ -715,8 +715,13 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
+    public boolean mayWaitForWorld() {
+        return isServerThread() || io.netty.util.internal.ThreadExecutorMap.currentExecutor() == null;
+    }
+
+    @Override
     public <T> T readWorld(String dimension, java.util.function.Supplier<T> read) {
-        if (!isServerThread() && io.netty.util.internal.ThreadExecutorMap.currentExecutor() != null) {
+        if (!mayWaitForWorld()) {
             throw new IllegalStateException("Cannot wait for a world on the network thread");
         }
         return Ctx.asyncTask() ? Layer.server.scheduler.onWorldAndWait(world(dimension).id, read) : read.get();

@@ -154,6 +154,16 @@ SCENARIOS = [
         r'\["SURVIVAL", "CREATIVE", "PLUGIN", true, 7, 13, "APPLE", 3\], "CREATIVE", '
         r'\["CREATIVE", "SURVIVAL", "PLUGIN", true, 7, 13, "APPLE", 3\], "CREATIVE"\]$',
     ]}},
+    # The voice chat handles its plugin messages in the sender's world tick and checks canSee for
+    # every online player, also one in another world (its handshake and a state change, then the
+    # probe's own message reads the same).
+    {"name": "Simple Voice Chat", "plugins": ["Simple Voice Chat"],
+     "files": {"plugins/voicechat/voicechat-server.properties": "port=-1\n"}, "steps": [
+        "con execute in minecraft:the_nether run tp pt00001 0.5 120 0.5", "wait 3",
+        "probe start visibility pt00000", "a !payload voicechat:request_secret 00000014",
+        "a !payload voicechat:update_state 00", "a !payload openbukkit:see", "wait 2",
+        "probe seen visibility_result",
+    ], "expect": {"seen": [r'^\[\["pt00000=true/true", "pt00001=true/true"\], \[\]\]$']}},
     {"name": "EssentialsX", "plugins": ["EssentialsX", "Vault"], "mask": [r"\d+ seconds?"], "steps": [
         "a /sethome base", "con tp pt00000 20.5 200 20.5", "a /home base", "wait 2",
         "probe home player pt00000", "chat homes",
@@ -757,6 +767,7 @@ SCENARIOS = [
      }},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "run projectile sa projectile", "run creatures sa creatures",
+        "run cmi sa cmi", "wait 1", "run cmiview sa cmiview",
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
         "probe source blocks world 0 205 -3 2 207 -1", "probe rotated blocks world 8 205 -3 10 207 -1",
         "probe mirrored blocks world 0 205 8 2 207 10",
@@ -771,11 +782,17 @@ SCENARIOS = [
         "probe stat_start async_stat pt00000", "wait 2", "probe stat async_stat_result pt00000",
         # A plugin recipe of an exact stack (ExactChoice): matched by item and components, not count.
         "probe exact_add exact add", "wait 1", "probe exact exact test", "probe book exact book pt00000",
+        "run edge sa edge",
         "con sa preparequit", "wait 1", "con kick pt00001", "wait 2", "run quit sa quit",
     ],
      "expect": {"console:projectile": [r"temporary projectile true"],
+                "console:cmi": [r"cmi: minecraft:max_health false true false 120 true false"],
+                "console:cmiview": [r"cmi view: true true"],
                 "console:creatures": [r"prepared creatures true"],
-                "console:quit": [r"quit: world CREATIVE 11 0\.3 7\.0 13, online after: false"]}},
+                "console:edge": [r"edge: STONE"],
+                "console:seen": [r"callback world sa_callback"],
+                "console:quit": [r"quit: world CREATIVE 11 0\.3 7\.0 13, online after: false, after quit: "
+                                 r"0\.2 false world CREATIVE 7\.0 \d+ STONE x5 null null 127\.0\.0\.1"]}},
     {"name": "Client views", "plugins": ["local:clientviews"],
      "drop": [r"view: got level_event (1025|2001) ", r"view: got health 20\.0 food=20 ",
               r"view: got (entity_event (self|other) (3|15|19|22|23|24|28)|experience 0\.00 level=0 total=0)$",
@@ -997,5 +1014,5 @@ SUITE = [
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Bundle contents",
     "GrimAC", "InteractiveChat", "TPort",
-    "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner",
+    "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
 ]

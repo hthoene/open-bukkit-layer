@@ -425,7 +425,7 @@ public abstract class VEntityCommon extends VEntityBase {
         return teleport(destination.getLocation());
     }
 
-    /** A player moves on the global owner once the destination chunk is loaded. */
+    /** A player moves on the global owner once the destination chunk is loaded, also to another world. */
     @Override
     public java.util.concurrent.CompletableFuture<Boolean> teleportAsync(
             Location location,
@@ -438,7 +438,7 @@ public abstract class VEntityCommon extends VEntityBase {
             Location to = location.clone();
             to.checkFinite();
             var options = flags.clone();
-            if (!player.isValid() || !(to.getWorld() instanceof VWorld target) || player.getWorld() != target) {
+            if (!player.isValid() || !(to.getWorld() instanceof VWorld target)) {
                 return java.util.concurrent.CompletableFuture.completedFuture(false);
             }
             int x = to.getBlockX() >> 4;
@@ -446,7 +446,7 @@ public abstract class VEntityCommon extends VEntityBase {
             var loaded = new java.util.concurrent.CompletableFuture<org.bukkit.Chunk>();
             // Register before enqueueing so even a fast load runs the teleport on the global owner.
             var move = loaded.thenApply(chunk -> player.isValid()
-                    && player.getWorld() == target
+                    && Layer.server.world(target.id) == target
                     && target.isChunkLoaded(x, z)
                     && (options.length == 0 ? player.teleport(to, cause) : player.teleport(to, cause, options)));
             try {
@@ -533,7 +533,13 @@ public abstract class VEntityCommon extends VEntityBase {
             });
             return;
         }
-        if (awaitsSpawn()) throw new IllegalStateException("Cannot remove an entity before spawn");
+        if (awaitsSpawn()) {
+            if (!(this instanceof VEntity v && v.inSpawnEvent)) {
+                throw new IllegalStateException("Cannot remove an entity before spawn");
+            }
+            v.removedInSpawnEvent = true;
+            return;
+        }
         if (!isValid()) return;
         getLocation();
         Object[] before = dataNow();

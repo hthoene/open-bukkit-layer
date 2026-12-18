@@ -999,7 +999,8 @@ public final class Layer implements JvmPlugin {
                     Integer kind = Events.KINDS.get(ce.asInternalName());
                     if (kind != null) {
                         kinds.add(kind);
-                    } else if (ServerPackets.CLASSES.contains(ce.asInternalName())) {
+                    }
+                    if (ServerPackets.CLASSES.contains(ce.asInternalName())) {
                         packetEvents.add(ce.asInternalName());
                     }
                 }

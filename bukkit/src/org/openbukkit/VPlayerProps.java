@@ -23,6 +23,10 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     /** Global roster data for this session. Keep any scratch arguments of the caller. */
     MemorySegment info() {
+        Final last = ended;
+        if (last != null) {
+            return last.info;
+        }
         requireSession();
         var s = Native.scratchKept();
         MemorySegment info = s.alloc(SoulPlayers.PlayerInfo.SIZE);
@@ -30,6 +34,96 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         Ctx.check(SoulPlayers.info(Native.plugin, s.uuid(uuid), info), "Player info");
         requireSession();
         return info;
+    }
+
+    /**
+     * What the player was when its session ended: as Paper's player object after the quit, this
+     * handle keeps answering with its final state (AuthMe and CMI read it in tasks after the quit)
+     * and takes changes that no longer reach the saved player. Null while the session runs.
+     */
+    private volatile Final ended;
+
+    private record Final(
+            MemorySegment info,
+            java.util.Map<Integer, Double> props,
+            java.util.Map<String, String> slots,
+            String brand,
+            java.net.InetSocketAddress virtualHost) {}
+
+    /** Every property the ABI knows, read once for the final state. */
+    private static final int[] PROPS = java.util.Arrays.stream(SoulEntities.prop.class.getFields())
+            .filter(f -> f.getType() == int.class && java.lang.reflect.Modifier.isStatic(f.getModifiers()))
+            .mapToInt(f -> {
+                try {
+                    return f.getInt(null);
+                } catch (IllegalAccessException e) {
+                    throw new IllegalStateException(e);
+                }
+            })
+            .distinct()
+            .toArray();
+
+    /**
+     * Takes the final state on the player's world while the server still has it (after the quit
+     * listeners, before the layer lets the player go). Properties the server does not report for
+     * a player are left out, so reads of those still fail instead of answering a made-up value.
+     */
+    final void endSession() {
+        MemorySegment info = MemorySegment.ofArray(new long[(int) ((SoulPlayers.PlayerInfo.SIZE + 7) / 8)]);
+        info.copyFrom(info().asSlice(0, SoulPlayers.PlayerInfo.SIZE));
+        var props = new java.util.concurrent.ConcurrentHashMap<Integer, Double>();
+        for (int prop : PROPS) {
+            Native.scratch();
+            int[] status = new int[1];
+            double value = Api.prop(uuid, prop, status);
+            if (status[0] == SoulCore.status.OK) {
+                props.put(prop, value);
+            }
+        }
+        var slots = new java.util.HashMap<String, String>();
+        for (String slot : VPlayerInventory.slotNames()) {
+            String[] snbt = new String[1];
+            if (EntityApi.slot(uuid, slot, snbt) == SoulCore.status.OK) {
+                slots.put(slot, snbt[0]);
+            }
+        }
+        org.bukkit.Location at = getLocation();
+        ((VEntityBase) this).remember(at.getWorld(), at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
+        // Paper keeps the client brand and the handshake host on the player object.
+        ended = new Final(info, props, java.util.Map.copyOf(slots), getClientBrandName(), getVirtualHost());
+    }
+
+    /** Whether the session ended and this handle answers from its final state. */
+    final boolean ended() {
+        return ended != null;
+    }
+
+    /**
+     * The final stack (SNBT) in a slot of an ended session; null while it runs or when it was not
+     * reported. Writes have no final state: they would reach no saved player, and a plugin that
+     * moves items out of it would duplicate them.
+     */
+    final String finalSlot(String slot) {
+        Final last = ended;
+        return last == null ? null : last.slots.get(slot);
+    }
+
+    /** The client brand of an ended session, as Paper keeps it; null while it runs. */
+    final String finalBrand() {
+        Final last = ended;
+        return last == null ? null : last.brand;
+    }
+
+    /** The handshake host of an ended session, as Paper keeps it; null while it runs. */
+    final java.net.InetSocketAddress finalVirtualHost() {
+        Final last = ended;
+        return last == null ? null : last.virtualHost;
+    }
+
+    /** The final value of a property of an ended session; null while it runs or when it was not reported. */
+    final Double finalProp(int prop) {
+        Final last = ended;
+        return last == null ? null : last.props.get(prop);
     }
 
     void requireSession() {
@@ -163,6 +257,10 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     volatile boolean leaving;
 
     double get(int prop) {
+        Double last = finalProp(prop);
+        if (last != null) {
+            return last;
+        }
         return live(() -> {
             Native.scratch();
             int[] status = new int[1];
@@ -176,7 +274,23 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         set(prop, value, false);
     }
 
+    /**
+     * Takes a change of an ended session into its final state, as Paper's player object after
+     * the quit takes it (the saved player keeps its own); false while the session runs.
+     */
+    final boolean keepFinal(int prop, double value) {
+        Final last = ended;
+        if (last == null) {
+            return false;
+        }
+        last.props.put(prop, value);
+        return true;
+    }
+
     void set(int prop, double value, boolean refusable) {
+        if (keepFinal(prop, value)) {
+            return;
+        }
         change(() -> {
             Native.scratch();
             int status = Api.setProp(uuid, prop, value);

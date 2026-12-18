@@ -462,7 +462,7 @@ public abstract class VDataEntry {
     }
 
     /** An attribute ({@code minecraft:attribute}): its default and sentiment as the game defines them. */
-    static final class VAttributeType extends VDataEntry implements org.bukkit.attribute.Attribute {
+    static final class VAttributeType extends org.bukkit.craftbukkit.attribute.CraftAttribute {
         VAttributeType(NamespacedKey key, String registry) {
             super(key, registry);
         }
@@ -474,7 +474,8 @@ public abstract class VDataEntry {
 
         @Override
         public Sentiment getSentiment() {
-            JsonElement e = builtinFacts("Attribute.getSentiment").get("sentiment");
+            JsonElement e =
+                    ((VDataEntry) this).builtinFacts("Attribute.getSentiment").get("sentiment");
             String name = e != null && e.isJsonPrimitive() ? e.getAsString() : "positive";
             return Sentiment.valueOf(name.toUpperCase(java.util.Locale.ROOT));
         }
@@ -482,7 +483,7 @@ public abstract class VDataEntry {
         @Override
         @SuppressWarnings("deprecation")
         public String getTranslationKey() {
-            return KeyedStandIn.translationKey("attribute", key);
+            return KeyedStandIn.translationKey("attribute", getKey());
         }
 
         @Override
@@ -497,7 +498,7 @@ public abstract class VDataEntry {
 
         @Override
         public String name() {
-            return key.getKey()
+            return getKey().getKey()
                     .toUpperCase(java.util.Locale.ROOT)
                     .replace('/', '_')
                     .replace('.', '_');
@@ -510,7 +511,7 @@ public abstract class VDataEntry {
 
         @Override
         public String toString() {
-            return "Attribute{" + key + "}";
+            return "Attribute{" + getKey() + "}";
         }
     }
 

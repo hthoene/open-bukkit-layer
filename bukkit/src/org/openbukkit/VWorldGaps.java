@@ -167,6 +167,17 @@ interface VWorldGaps extends World {
                         && handle() != 0;
             }
 
+            /**
+             * Properties a spawn consumer sets that have no spawn data (Paper keeps them on its
+             * entity before it is added): set once the entity is in the world, before any player
+             * tracks it, so a display hidden by default is never shown.
+             */
+            private final Map<Integer, Double> afterSpawn = new java.util.concurrent.ConcurrentHashMap<>();
+
+            private static boolean afterSpawn(int property) {
+                return property == SoulEntities.prop.VISIBLE_BY_DEFAULT || property == SoulEntities.prop.INVISIBLE;
+            }
+
             private static String key(int property) {
                 return switch (property) {
                     case SoulEntities.prop.INVULNERABLE -> "Invulnerable";
@@ -195,6 +206,7 @@ interface VWorldGaps extends World {
                             SoulEntities.prepared_property(Native.plugin, prepared, property, out), "Entity property");
                     return out.get(JAVA_DOUBLE, 0);
                 }
+                if (afterSpawn(property)) return afterSpawn.getOrDefault(property, fallback);
                 String name = key(property);
                 if (name != null && nbt.get(name) instanceof Number n) return n.doubleValue();
                 if (name == null || property == SoulEntities.prop.HEALTH) {
@@ -208,6 +220,10 @@ interface VWorldGaps extends World {
                     Ctx.check(
                             SoulEntities.set_prepared_property(Native.plugin, prepared, property, value),
                             "Set entity property");
+                    return;
+                }
+                if (afterSpawn(property)) {
+                    afterSpawn.put(property, value);
                     return;
                 }
                 String name = key(property);
@@ -312,6 +328,7 @@ interface VWorldGaps extends World {
                 VEntity v = (VEntity) e;
                 v.world = destination;
                 v.draft = null;
+                state.afterSpawn.forEach((p, value) -> v.setProp(p, value, "Entity property " + p));
                 return e;
             } finally {
                 if (state.prepared != 0) state.discard();

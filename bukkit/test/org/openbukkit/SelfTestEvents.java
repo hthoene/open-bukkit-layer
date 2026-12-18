@@ -407,6 +407,33 @@ final class SelfTestEvents {
                                         .type(io.papermc.paper.registry.data.dialog.type.DialogType.notice())))
                                 .contains("minecraft:notice"),
                 "notice dialog with Vanilla's default button");
+        // #1666: AuthMe's pre-join dialog goes out with the configuration's show_dialog (inline, network
+        // NBT) and its answer comes back as a configuration custom_click_action.
+        byte[] shown = ConfigurePhase.showDialogBody(0x12, dialog);
+        java.util.Map<String, Object> inline = VDialogs.inline(dialog);
+        byte[] clicked = {
+            0x09, 0x09, 't', 'e', 's', 't', ':', 's', 'a', 'v', 'e', 0x0e, 0x0a, 0x08, 0x00, 0x04, 'n', 'a', 'm', 'e',
+            0x00, 0x03, 'B', 'o', 'b', 0x00
+        };
+        var click = ConfigurePhase.Click.parse(clicked);
+        var none = ConfigurePhase.Click.parse(new byte[] {0x09, 0x04, 'a', ':', 'b', 'c', 0x01, 0x00});
+        byte[] tag = java.util.Arrays.copyOfRange(shown, 1, shown.length);
+        var read = (java.util.Map<?, ?>) BinaryNbt.readNetwork(tag);
+        check(
+                shown[0] == 0x12
+                        && java.util.Arrays.equals(BinaryNbt.writeNetwork(read), tag)
+                        && java.util.Arrays.equals(BinaryNbt.writeNetwork(inline), tag)
+                        && "minecraft:multi_action".equals(read.get("type"))
+                        && read.get("inputs") instanceof java.util.List<?> fields
+                        && fields.size() == 2
+                        && "test:save".equals(click.id())
+                        && "Bob".equals(VDialogs.response(click.payload()).getText("name"))
+                        && "a:bc".equals(none.id())
+                        && none.payload().isEmpty()
+                        && SelfTest.refuses(
+                                () -> VDialogs.inline(new net.kyori.adventure.dialog.DialogLike() {}),
+                                UnsupportedOperationException.class),
+                "configuration dialogs: inline show_dialog body, custom click with and without inputs");
     }
 
     /** Item metas of the kinds over item components (#529). */

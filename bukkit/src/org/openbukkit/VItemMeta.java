@@ -1059,14 +1059,19 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public String getAsString() {
-        return Snbt.write(toComponents());
+        return Snbt.write(applied());
+    }
+
+    /** The components as Paper's meta writes them onto an item ({@code applyToItem}). */
+    Map<String, Object> applied() {
+        return toComponents();
     }
 
     /** The components in the item argument's syntax ({@code [name=value,...]}), as {@code /give} takes them. */
     @Override
     public String getAsComponentString() {
         StringBuilder b = new StringBuilder("[");
-        for (var e : toComponents().entrySet()) {
+        for (var e : applied().entrySet()) {
             b.append(b.length() > 1 ? "," : "").append(e.getKey()).append('=').append(Snbt.writeSpaced(e.getValue()));
         }
         return b.append(']').toString();
@@ -1345,7 +1350,11 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     public void setBlockState(org.bukkit.block.BlockState state) {
         if (type == Material.SHIELD && state instanceof VBannerState banner) {
             banner.writeTo(unhandledTags);
-        } else if (type != Material.SHIELD && state instanceof VTileState tile) {
+        } else if (type != Material.SHIELD
+                && state instanceof VTileState tile
+                && VTileKinds.blockEntityId(tile.getType(), java.util.Map.of())
+                        .equals(VTileKinds.blockEntityId(type, java.util.Map.of()))) {
+            // as Paper: only a state of the item's own kind of block entity
             VTileKinds.toItem(tile, unhandledTags);
         } else {
             throw new IllegalArgumentException("Invalid blockState for " + type);

@@ -144,6 +144,23 @@ public final class VMetaKinds {
             }
         }
 
+        /** As Paper: a written book always writes its content, its title filterable ({@code {raw: ...}}). */
+        @Override
+        Map<String, Object> applied() {
+            Map<String, Object> out = super.applied();
+            if (!written()) {
+                return out;
+            }
+            Map<String, Object> c = content();
+            Map<String, Object> full = new LinkedHashMap<>();
+            full.put("author", c.getOrDefault("author", ""));
+            Object title = c.getOrDefault("title", "");
+            full.put("title", title instanceof Map<?, ?> ? title : Map.of("raw", title));
+            c.forEach(full::putIfAbsent);
+            out.put(WRITTEN, full);
+            return VItemMetaReading.inRegistryOrder(out);
+        }
+
         /** The raw value of a filterable value ({@code {raw: ...}} or the value itself). */
         private static Object raw(Object v) {
             return v instanceof Map<?, ?> m && m.containsKey("raw") ? m.get("raw") : v;

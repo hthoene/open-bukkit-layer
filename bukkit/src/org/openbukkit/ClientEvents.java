@@ -581,7 +581,7 @@ final class ClientEvents {
         }
         Component message = refused
                 ? fromJson(str(e, SoulEvents.LoginEvent.message))
-                : Component.text("You are not whitelisted on this server!");
+                : Component.translatable("multiplayer.disconnect.not_whitelisted");
         boolean op = profile.getId() != null
                 && Layer.server.getOfflinePlayer(profile.getId()).isOp();
         var event = new ProfileWhitelistVerifyEvent(profile, Layer.server.hasWhitelist(), !refused, op, message);
@@ -713,7 +713,7 @@ final class ClientEvents {
         }
         PlayerProfile profile = VProfile.create(player.getUniqueId(), player.getName());
         if (whitelist) {
-            Component message = Component.text("You are not whitelisted on this server!");
+            Component message = Component.translatable("multiplayer.disconnect.not_whitelisted");
             var event =
                     new ProfileWhitelistVerifyEvent(profile, Layer.server.hasWhitelist(), true, player.isOp(), message);
             Layer.server.pluginManager.callEvent(event);

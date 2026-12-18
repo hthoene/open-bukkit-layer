@@ -695,10 +695,17 @@ public abstract class VEntityCommon extends VEntityBase {
             return false;
         }
         List<Entity> riders = removedRiders;
-        if (riders != null) return riders.remove(passenger);
+        if (riders != null) {
+            riders.remove(passenger);
+            return true;
+        }
         if (Ctx.asyncTask()) return onOwner(() -> removePassenger(passenger));
         checkSession();
-        return isValid() && equals(passenger.getVehicle()) && passenger.leaveVehicle();
+        if (isValid() && equals(passenger.getVehicle())) {
+            passenger.leaveVehicle();
+        }
+        // as Paper: true also when it did not ride this entity
+        return true;
     }
 
     @Override
@@ -794,6 +801,9 @@ public abstract class VEntityCommon extends VEntityBase {
             if (!awaitsSpawn()) requirePresent();
             return null;
         }
+        // An entity a spawn event announced (a struck bolt) is not readable while the world is
+        // busy adding it: it has no name of its own yet.
+        if (status[0] == SoulCore.status.WRONG_OWNER && pendingEpoch >= 0) return null;
         Ctx.check(status[0], "Entity.customName");
         return net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
                 .deserialize(json);
@@ -1039,6 +1049,10 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     public int getAge() {
+        if (this instanceof org.bukkit.entity.Zombie) {
+            // a zombie has no age (as Paper): -1 for a baby, 0 for an adult
+            return isBaby() ? -1 : 0;
+        }
         return (int) prop(SoulEntities.prop.AGE, 0);
     }
 
@@ -1052,14 +1066,14 @@ public abstract class VEntityCommon extends VEntityBase {
         if (flag != null) {
             return Boolean.TRUE.equals(flag) || number(flag) != 0;
         }
-        return getAge() < 0;
+        return prop(SoulEntities.prop.AGE, 0) < 0;
     }
 
     public void setBaby(boolean baby) {
         if (nbt().containsKey("IsBaby")) {
             mergeNbt("{IsBaby:" + baby + "}");
-        } else if (baby != (getAge() < 0)) {
-            setAge(baby ? -24000 : 0);
+        } else if (baby != isBaby()) {
+            setProp(SoulEntities.prop.AGE, baby ? -24000 : 0, "Ageable.setAge");
         }
     }
 
@@ -1072,6 +1086,11 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     public void setAge(int age) {
+        if (this instanceof org.bukkit.entity.Zombie) {
+            // as Paper: a negative age makes a baby zombie, any other an adult
+            setBaby(age < 0);
+            return;
+        }
         setProp(SoulEntities.prop.AGE, age, "Ageable.setAge");
     }
 

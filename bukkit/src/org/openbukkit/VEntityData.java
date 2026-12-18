@@ -99,6 +99,65 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         entity.write(() -> store(key, kind, bytes), "PersistentDataContainer.set");
     }
 
+    /** Sets a value as NBT (a primitive, a compound or a list) as {@link #set} stores it. */
+    private void setNbt(NamespacedKey key, Object nbt) {
+        if (nbt instanceof java.util.Map<?, ?> || nbt instanceof java.util.List<?>) {
+            int kind = nbt instanceof java.util.Map<?, ?> ? SoulCore.data_type.COMPOUND : SoulCore.data_type.LIST;
+            byte[] bytes = Snbt.write(nbt).getBytes(StandardCharsets.UTF_8);
+            entity.write(() -> store(key, kind, bytes), "PersistentDataContainer.set");
+            return;
+        }
+        PersistentDataType<?, ?> any = switch (nbt) {
+            case Byte b -> PersistentDataType.BYTE;
+            case Short v -> PersistentDataType.SHORT;
+            case Integer v -> PersistentDataType.INTEGER;
+            case Long v -> PersistentDataType.LONG;
+            case Float v -> PersistentDataType.FLOAT;
+            case Double v -> PersistentDataType.DOUBLE;
+            case byte[] v -> PersistentDataType.BYTE_ARRAY;
+            case String v -> PersistentDataType.STRING;
+            case int[] v -> PersistentDataType.INTEGER_ARRAY;
+            case long[] v -> PersistentDataType.LONG_ARRAY;
+            default -> throw new IllegalArgumentException("Not a persistent data value: " + nbt);
+        };
+        @SuppressWarnings("unchecked")
+        PersistentDataType<Object, Object> type = (PersistentDataType<Object, Object>) any;
+        set(key, type, nbt);
+    }
+
+    /** All values as NBT, keyed by their key's string. */
+    private Map<String, Object> snapshot() {
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        for (NamespacedKey key : getKeys()) {
+            Object v = read(key);
+            if (v != null) out.put(key.toString(), v instanceof Nested n ? n.nbt() : v);
+        }
+        return out;
+    }
+
+    @Override
+    public byte[] serializeToBytes() {
+        // as Paper: the compound as uncompressed binary NBT
+        return BinaryNbt.write(snapshot());
+    }
+
+    @Override
+    public void readFromBytes(byte[] bytes, boolean clear) throws java.io.IOException {
+        Map<String, Object> nbt = VPersistentData.parse(bytes);
+        if (clear) {
+            for (NamespacedKey key : getKeys()) remove(key);
+        }
+        nbt.forEach((name, v) -> {
+            NamespacedKey key = NamespacedKey.fromString(name);
+            if (key != null) setNbt(key, v);
+        });
+    }
+
+    @Override
+    public void copyTo(PersistentDataContainer other, boolean replace) {
+        VPersistentData.fromNbt(snapshot()).copyTo(other, replace);
+    }
+
     private int store(NamespacedKey key, int kind, byte[] bytes) {
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(bytes.length, 1));

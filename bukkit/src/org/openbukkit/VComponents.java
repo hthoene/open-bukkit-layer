@@ -529,8 +529,24 @@ public final class VComponents {
             if (customColor != null) {
                 return customColor;
             }
-            throw new UnsupportedOperationException(
-                    "Open Bukkit Layer: PotionContents.computeEffectiveColor is not implemented yet");
+            // Vanilla's potion colour: the colours of the effects with particles, weighted by
+            // their level; the base potion colour without any
+            int r = 0;
+            int g = 0;
+            int b = 0;
+            int total = 0;
+            for (PotionEffect e : allEffects()) {
+                if (!e.hasParticles()) {
+                    continue;
+                }
+                Color c = e.getType().getColor();
+                int weight = e.getAmplifier() + 1;
+                r += weight * c.getRed();
+                g += weight * c.getGreen();
+                b += weight * c.getBlue();
+                total += weight;
+            }
+            return total == 0 ? Color.fromRGB(0x385DC6) : Color.fromRGB(r / total, g / total, b / total);
         }
     }
 

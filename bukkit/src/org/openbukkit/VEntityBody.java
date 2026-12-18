@@ -90,6 +90,10 @@ final class VEntityBody {
         if (world >= 0) {
             return Layer.server.scheduler.onWorldAndWait(world, () -> number(e, prop, what));
         }
+        Double kept = VEntityBase.removedKept(e, prop);
+        if (kept != null) {
+            return kept;
+        }
         return Api.number(VEntityGameActs.value(e, prop, what));
     }
 

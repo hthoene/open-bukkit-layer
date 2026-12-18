@@ -109,11 +109,19 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
         if (clear) {
             values.clear();
         }
-        try {
-            values.putAll(fromNbt(Snbt.compound(new String(bytes, StandardCharsets.UTF_8))).values);
-        } catch (RuntimeException e) {
-            throw new IOException(e);
+        values.putAll(fromNbt(parse(bytes)).values);
+    }
+
+    /** What {@link #serializeToBytes} wrote: binary NBT as Paper's, or SNBT as earlier versions of the layer wrote. */
+    static Map<String, Object> parse(byte[] bytes) throws IOException {
+        if (bytes.length > 0 && bytes[0] == '{') {
+            try {
+                return Snbt.compound(new String(bytes, StandardCharsets.UTF_8));
+            } catch (RuntimeException e) {
+                throw new IOException(e);
+            }
         }
+        return BinaryNbt.readRoot(bytes);
     }
 
     @Override
@@ -215,7 +223,18 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public void copyTo(PersistentDataContainer other, boolean replace) {
-        VPersistentData o = (VPersistentData) other;
+        if (!(other instanceof VPersistentData o)) {
+            // a stored container (a block's, an entity's, an item's): its values as one write
+            Map<String, Object> nbt = toNbt();
+            if (!replace) nbt.keySet().removeIf(k -> other.has(NamespacedKey.fromString(k)));
+            if (nbt.isEmpty()) return;
+            try {
+                other.readFromBytes(BinaryNbt.write(nbt), false);
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return;
+        }
         values.forEach((k, v) -> {
             if (replace || !o.values.containsKey(k)) {
                 o.values.put(k, v);
@@ -231,7 +250,8 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public byte[] serializeToBytes() {
-        return Snbt.write(toNbt()).getBytes(StandardCharsets.UTF_8);
+        // as Paper: the compound as uncompressed binary NBT
+        return BinaryNbt.write(toNbt());
     }
 
     @Override

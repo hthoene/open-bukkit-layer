@@ -61,30 +61,6 @@ final class ApiEvents {
 
     // ----- Potion effects
 
-    /** A plugin adds an effect; false when the event is cancelled. */
-    static boolean potionAdded(Entity entity, PotionEffect before, PotionEffect effect) {
-        if (!(entity instanceof LivingEntity living)
-                || entity instanceof Player
-                || !Events.listens(EntityPotionEffectEvent.class)) {
-            return true;
-        }
-        boolean override = before != null
-                && (effect.getAmplifier() > before.getAmplifier()
-                        || effect.getAmplifier() == before.getAmplifier() && longer(effect, before));
-        return call(new EntityPotionEffectEvent(
-                living,
-                before,
-                effect,
-                null,
-                EntityPotionEffectEvent.Cause.PLUGIN,
-                before == null ? EntityPotionEffectEvent.Action.ADDED : EntityPotionEffectEvent.Action.CHANGED,
-                override));
-    }
-
-    private static boolean longer(PotionEffect a, PotionEffect b) {
-        return !b.isInfinite() && (a.isInfinite() || a.getDuration() > b.getDuration());
-    }
-
     /** A plugin removes an effect; false when the event is cancelled. */
     static boolean potionRemoved(Entity entity, PotionEffect before) {
         if (before == null

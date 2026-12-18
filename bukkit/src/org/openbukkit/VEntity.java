@@ -131,6 +131,12 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (health <= 0) {
             throw new IllegalArgumentException("Max health amount (" + health + ") must be greater than 0");
         }
+        if (removedData != null) {
+            // Paper's removed entity keeps its attributes and health as fields
+            keep(SoulEntities.prop.MAX_HEALTH, health);
+            if (getHealth() > health) keep(SoulEntities.prop.HEALTH, health);
+            return;
+        }
         setAttributeBase(org.bukkit.attribute.Attribute.MAX_HEALTH, health);
         if (getHealth() > health) {
             setProp(SoulEntities.prop.HEALTH, health, "Damageable.setMaxHealth");
@@ -150,7 +156,26 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (amount < 0 || !Double.isFinite(amount)) {
             throw new IllegalArgumentException("amount < 0 or non-finite");
         }
+        if (removedData != null) {
+            // as on a live entity: no more than its max_absorption attribute (0 unless set)
+            keep(SoulEntities.prop.ABSORPTION, Math.min(amount, removedBase("minecraft:max_absorption")));
+            return;
+        }
         setProp(SoulEntities.prop.ABSORPTION, amount, "LivingEntity.setAbsorptionAmount");
+    }
+
+    /** The base of an attribute in a removed entity's data, 0 when it has none saved. */
+    private double removedBase(String attribute) {
+        if (removedData != null && removedData.get("attributes") instanceof List<?> list) {
+            for (Object o : list) {
+                if (o instanceof java.util.Map<?, ?> m
+                        && attribute.equals(m.get("id"))
+                        && m.get("base") instanceof Number n) {
+                    return n.doubleValue();
+                }
+            }
+        }
+        return 0;
     }
 
     public int getRemainingAir() {
@@ -244,11 +269,8 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             return false;
         }
         if (Ctx.asyncTask()) return onOwner(() -> addPotionEffect(effect));
+        // the server fires EntityPotionEffectEvent (cause PLUGIN) for every living entity
         org.bukkit.potion.PotionEffect before = getPotionEffect(effect.getType());
-        if (!ApiEvents.potionAdded(this, before, effect)) {
-            return false;
-        }
-        before = getPotionEffect(effect.getType());
         int flags = (effect.isAmbient() ? SoulEntities.effect_flag.AMBIENT : 0)
                 | (effect.hasParticles() ? 0 : SoulEntities.effect_flag.HIDE_PARTICLES)
                 | (effect.hasIcon() ? 0 : SoulEntities.effect_flag.HIDE_ICON);
@@ -632,6 +654,10 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public void setTarget(org.bukkit.entity.LivingEntity target) {
+        if (removedData != null) {
+            // as Paper's removed mob: it targets nothing (getTarget stays null)
+            return;
+        }
         UUID to = target == null ? new UUID(0, 0) : target.getUniqueId();
         write(
                 () -> {

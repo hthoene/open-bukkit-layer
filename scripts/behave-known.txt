@@ -127,6 +127,7 @@
 ^events\ kick\ missing\ PlayerConnectionCloseEvent$	open: the core fires PlayerConnectionCloseEvent on the network thread (Paper: the main thread after the quit), and the bot's LEAVE_GAME statistic already counts an earlier leave on Soulshale (core)
 ^events\ move\-cancel\ fields\ PlayerMoveEvent!\ getFrom,hasChangedOrientation$	open: the fixture's Player.teleport to the same position with yaw 0 does not turn the player on Soulshale, so the cancelled move starts from yaw 90 (Paper 0); core teleport/accept (core)
 ^events\ ride\-cart\ extra\ EntityPoseChangeEvent$	open: an extra EntityPoseChangeEvent when the bot rides the minecart
+^events inside-chat (extra EntityExhaustionEvent|fields EntityRegainHealthEvent getAmount)$|^state inside-chat pt00000\.saturation$	open: Paper exhausts no creative player on natural regeneration (causeFoodExhaustion with abilities.invulnerable), so it keeps saturation 5 and heals 0.833 per step; Vanilla 26.4 FoodData.tick calls addExhaustion directly and the core follows Vanilla (parity golden); a Paper variant outside the vanilla profile needs a decision
 ^events\ swap\-hands\ extra\ EntityEquipmentChangedEvent$	open: EntityEquipmentChangedEvent comes in another order on hand swaps
 ^events\ swap\-hands\ missing\ EntityEquipmentChangedEvent$	open: EntityEquipmentChangedEvent comes in another order on hand swaps
 ^state\ _restart\ world\.difficulty$	open: the world difficulty set by a plugin is not kept over a restart

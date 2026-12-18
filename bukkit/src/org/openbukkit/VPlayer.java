@@ -89,6 +89,10 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public org.bukkit.World getWorld() {
+        Location died = diedAt;
+        if (died != null && Ctx.mine()) {
+            return died.getWorld();
+        }
         return currentWorld();
     }
 
@@ -1189,9 +1193,12 @@ public abstract class VPlayer extends VPlayerDisplay
      * Where the player was before the movement packet whose {@code PlayerMoveEvent} runs now;
      * null outside one. As on Paper, the player's location in the event is still that one
      * (anti-cheats compare it with the event's {@code from}); the server may not have moved
-     * the player's entity for earlier packets of this tick yet.
+     * the player's entity for earlier packets of this tick yet. During a {@code PlayerRespawnEvent}:
+     * where the player died.
      */
     Location movedFrom;
+    /** Where the player died while its {@code PlayerRespawnEvent} runs (Paper's dead player is still in that world); else null. */
+    Location diedAt;
     /** With {@link #movedFrom}: the packet's {@code onGround}, which Paper has applied already. */
     boolean movedOnGround;
     /** Where the last fired {@code PlayerMoveEvent} left the player (Paper's next {@code from}); null: none. */

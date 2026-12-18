@@ -186,12 +186,18 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public <P, C> C getOrDefault(NamespacedKey key, PersistentDataType<P, C> type, C defaultValue) {
+        if (key == null || type == null) {
+            throw new IllegalArgumentException("The " + (key == null ? "key" : "type") + " cannot be null");
+        }
         C v = has(key, type) ? get(key, type) : null;
         return v != null ? v : defaultValue;
     }
 
     @Override
     public PersistentDataType<?, ?> getPrimitiveStorageType(Key key) {
+        if (key == null) {
+            throw new IllegalArgumentException("The key cannot be null");
+        }
         Object v = values.get(key instanceof NamespacedKey k ? k : new NamespacedKey(key.namespace(), key.value()));
         return switch (v) {
             case null -> null;

@@ -463,6 +463,8 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
                 out.add(p);
             }
         }
+        // as Paper: in the order the players entered this world
+        out.sort(java.util.Comparator.comparingLong(p -> ((VPlayer) p).arrival));
         return out;
     }
 

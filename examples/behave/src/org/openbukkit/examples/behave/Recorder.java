@@ -245,6 +245,7 @@ final class Recorder implements Listener {
         for (Method m : getters.computeIfAbsent(Norm.apiClass(e.getClass()), Recorder::gettersOf)) {
             Object v;
             try {
+                Fuzz.touched(m);
                 Object raw = m.invoke(e);
                 // The command list whole (it is longer than lists are kept): every command counts.
                 v = e instanceof org.bukkit.event.player.PlayerCommandSendEvent
@@ -348,6 +349,24 @@ final class Recorder implements Listener {
                 out.add(e.get("ev") + (Boolean.TRUE.equals(e.get("cancelled")) ? "!" : ""));
             }
             events.clear();
+        }
+        return out;
+    }
+
+    /** How many events were recorded since the last take. */
+    int count() {
+        synchronized (events) {
+            return events.size();
+        }
+    }
+
+    /** The names of the events recorded after the first {@code from} (kept for the scenario's recording). */
+    List<String> namesFrom(int from) {
+        List<String> out = new ArrayList<>();
+        synchronized (events) {
+            for (Map<String, Object> e : events.subList(Math.min(from, events.size()), events.size())) {
+                out.add(e.get("ev") + (Boolean.TRUE.equals(e.get("cancelled")) ? "!" : ""));
+            }
         }
         return out;
     }

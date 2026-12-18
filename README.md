@@ -92,6 +92,11 @@ Needs Rust (stable) and a JDK of the Java release `java` in `package/plugin.toml
 ```sh
 scripts/build.sh            # output in build/dist/plugins/
 scripts/api-coverage.sh     # share of the Paper API implemented, per package (build/api-coverage/)
+scripts/api-coverage.sh --audit   # every API method: implemented, partial, missing, and which tests
+                            # reach it (docs/api-coverage.md and .tsv; with a behave run's covered.txt)
+SOULSHALE_EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/behave-test.sh
+                            # behaviour comparison with Paper: scenarios, API calls, seeded stories,
+                            # save and restart (build/behave-test/report.md; scripts/behave-known.txt)
 EULA=true SERVER_CMD=<host> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh
                             # runs the most used plugins on a host (build/plugin-test/report.md)
 scripts/internals-scan.sh   # Paper internals the ~500 most used plugins use that the layer misses

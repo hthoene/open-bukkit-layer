@@ -103,6 +103,9 @@ public class ApiCoverage {
             "org/bukkit/util/BlockTransformer",
             "org/bukkit/util/EntityTransformer");
 
+    /** The issue (ApiCoverage.issue) of the layer method serving a counted row, by owner.name+descriptor. */
+    static final Map<String, String> ISSUES = new HashMap<>();
+
     static final Pattern CLASS_REF = Pattern.compile("L([\\w/$]+)[<;]");
 
     public static void main(String[] args) throws IOException {
@@ -125,7 +128,12 @@ public class ApiCoverage {
         Map<String, String> families = new HashMap<>();
         Path callsDir = null;
         boolean check = false;
+        Audit audit = new Audit();
         for (int i = 3; i < args.length; i++) {
+            if (audit.option(args, i)) {
+                i++;
+                continue;
+            }
             if (args[i].equals("--calls")) {
                 callsDir = Path.of(args[++i]);
                 continue;
@@ -186,6 +194,7 @@ public class ApiCoverage {
                 String status = result[0];
                 rows.add(new Row("interfaces", pkg, simple(i), m.name + m.desc, status, result[1]));
                 rowStatus.put(i + "." + m.key(), status);
+                ISSUES.put(i + "." + m.name + m.desc, result[2]);
             }
         }
         classRows(types, rows, rowStatus);
@@ -221,6 +230,9 @@ public class ApiCoverage {
         Files.createDirectories(out);
         Files.writeString(out.resolve("coverage.md"), md.toString());
         writeTsv(rows, out);
+        if (audit.out != null) {
+            audit.run(types, reached, apiImplemented, serving, rows);
+        }
         if (callsDir != null) {
             pluginCalls(callsDir, types, serving, families, rows);
         } else if (!check) {
@@ -353,6 +365,7 @@ public class ApiCoverage {
                 String status = result[0];
                 rows.add(new Row("classes", pkg(c), simple(c), m.name + m.desc, status, result[1]));
                 rowStatus.put(c + "." + m.key(), status);
+                ISSUES.put(c + "." + m.name + m.desc, result[2]);
             }
         }
     }
@@ -524,7 +537,7 @@ public class ApiCoverage {
             }
             if (found != null) {
                 if (found.returns) {
-                    return new String[] {"implemented", ""};
+                    return new String[] {"implemented", "", found.issue};
                 }
                 status = "throws";
             } else if (status.equals("missing") && (found = find(types, c, m.key(), false)) != null) {
@@ -532,7 +545,7 @@ public class ApiCoverage {
                 status = "mismatch";
             }
         }
-        return new String[] {status, status.equals("mismatch") ? via : ""};
+        return new String[] {status, status.equals("mismatch") ? via : "", ""};
     }
 
     /** The concrete method with the key in the class or its superclasses (layer or API), or a default method. */
@@ -792,5 +805,319 @@ public class ApiCoverage {
         while (m.find()) {
             out.add(m.group(1));
         }
+    }
+}
+
+/**
+ * The audit table (--audit): every public or protected method of every public type of the API jar,
+ * all overloads, with what serves it and which tests reach it.
+ * Status: implemented, partial (the layer's method throws UnsupportedOperationException on some
+ * path), stub (it always throws), missing (no layer method, or one with another return type),
+ * incomplete (API code that reaches a stub or missing method), api (the API's own code that
+ * reaches no server method), plugin (plugins implement it), unreached (an interface no API method
+ * hands out). Kind: server (a server-provided interface or class), delegate (API code reaching
+ * server methods), api, plugin, unreached.
+ * Tested: the test sources that reach it: static references in compiled test classes (--tests
+ * label=dir; classes under .../examples/<name>/ are labelled example:<name>) and the method keys a
+ * run recorded (--covered label=file, lines owner.name+descriptor as by the behaviour comparison).
+ */
+class Audit {
+    Path out;
+    String api = "";
+    final List<String[]> tests = new ArrayList<>();
+    final List<String[]> covered = new ArrayList<>();
+
+    /** Takes the option at args[i] and its value; false when it is none of the audit's. */
+    boolean option(String[] args, int i) {
+        switch (args[i]) {
+            case "--audit" -> {
+                out = Path.of(args[i + 1]);
+                api = Path.of(args[0]).getFileName().toString();
+            }
+            case "--tests", "--covered" -> {
+                (args[i].equals("--tests") ? tests : covered).add(args[i + 1].split("=", 2));
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    record Entry(String type, String method, String status, String kind, String note, Set<String> tested) {}
+
+    void run(
+            Map<String, ApiCoverage.Type> types,
+            Set<String> reached,
+            Set<String> apiImplemented,
+            Map<String, List<ApiCoverage.Type>> serving,
+            List<ApiCoverage.Row> rows)
+            throws IOException {
+        Map<String, ApiCoverage.Row> byKey = new HashMap<>();
+        for (ApiCoverage.Row r : rows) {
+            byKey.put(r.pkg().replace('.', '/') + "/" + r.type().replace('.', '$') + "." + r.method(), r);
+        }
+        Map<String, Set<String>> tested = new HashMap<>();
+        for (String[] t : tests) {
+            scan(types, t[0], Path.of(t[1]), tested);
+        }
+        for (String[] c : covered) {
+            if (Files.exists(Path.of(c[1]))) {
+                for (String line : Files.readAllLines(Path.of(c[1]))) {
+                    if (!line.isBlank()) {
+                        tested.computeIfAbsent(line.strip(), k -> new java.util.TreeSet<>())
+                                .add(c[0]);
+                    }
+                }
+            } else {
+                System.out.println("warning: no " + c[1] + " (methods called by a run are not counted)");
+            }
+        }
+        List<Entry> entries = new ArrayList<>();
+        for (ApiCoverage.Type t : types.values()) {
+            if (!t.api()
+                    || !t.isPublic()
+                    || t.name().endsWith("module-info")
+                    || t.name().endsWith("package-info")) {
+                continue;
+            }
+            for (ApiCoverage.Method m : t.methods()) {
+                if ((m.flags() & (ClassFile.ACC_PUBLIC | ClassFile.ACC_PROTECTED)) == 0
+                        || (m.flags() & (ClassFile.ACC_SYNTHETIC | ClassFile.ACC_BRIDGE)) != 0
+                        || m.name().startsWith("<")) {
+                    continue;
+                }
+                String key = t.name() + "." + m.name() + m.desc();
+                String[] sk = classify(t, m, byKey.get(key), reached, apiImplemented, serving);
+                entries.add(new Entry(
+                        t.name().replace('/', '.'),
+                        m.name() + m.desc(),
+                        sk[0],
+                        sk[1],
+                        sk[2],
+                        tested.getOrDefault(key, Set.of())));
+            }
+        }
+        entries.sort(java.util.Comparator.comparing(Entry::type).thenComparing(Entry::method));
+        write(entries);
+    }
+
+    /** {status, kind, note} of one API method. */
+    static String[] classify(
+            ApiCoverage.Type t,
+            ApiCoverage.Method m,
+            ApiCoverage.Row row,
+            Set<String> reached,
+            Set<String> apiImplemented,
+            Map<String, List<ApiCoverage.Type>> serving) {
+        boolean abs = (m.flags() & ClassFile.ACC_ABSTRACT) != 0;
+        if (row != null) {
+            String kind = row.kind().equals("delegates") ? "delegate" : "server";
+            return switch (row.status()) {
+                case "implemented" -> {
+                    String issue = ApiCoverage.ISSUES.getOrDefault(t.name() + "." + m.name() + m.desc(), "");
+                    yield issue.equals("conditional")
+                            ? new String[] {"partial", kind, "throws UnsupportedOperationException on some path"}
+                            : new String[] {"implemented", kind, issue.isEmpty() ? "" : issue + " body"};
+                }
+                case "throws" -> new String[] {"stub", kind, ""};
+                case "indirect" -> new String[] {"incomplete", kind, "via " + row.via()};
+                case "mismatch" -> new String[] {"missing", kind, "other return type: " + row.via()};
+                default -> new String[] {"missing", kind, ""};
+            };
+        }
+        boolean pluginSide = ApiCoverage.PLUGIN_SIDE.stream().anyMatch(t.name()::startsWith);
+        if (t.isInterface()
+                && reached.contains(t.name())
+                && !pluginSide
+                && !abs
+                && serving.getOrDefault(t.name(), List.of()).stream()
+                        .anyMatch(l -> l.methods().stream()
+                                .anyMatch(lm -> (lm.flags() & ClassFile.ACC_ABSTRACT) == 0
+                                        && lm.key().equals(m.key())))) {
+            return new String[] {"implemented", "server", "layer overrides the default method"};
+        }
+        if (!abs) {
+            return new String[] {"api", "api", ""};
+        }
+        if (pluginSide || !t.isInterface()) {
+            return new String[] {"plugin", "plugin", ""};
+        }
+        if (apiImplemented.contains(t.name()) || reached.contains(t.name())) {
+            return new String[] {"api", "api", ""};
+        }
+        return new String[] {"unreached", "unreached", ""};
+    }
+
+    /** Marks the API declarations that the compiled classes under dir reference (calls and method references). */
+    static void scan(Map<String, ApiCoverage.Type> types, String label, Path dir, Map<String, Set<String>> tested)
+            throws IOException {
+        if (!Files.isDirectory(dir)) {
+            throw new IOException("no test classes in " + dir);
+        }
+        Map<String, ApiCoverage.Type> own = new HashMap<>();
+        Map<String, List<java.lang.classfile.constantpool.MemberRefEntry>> refs = new HashMap<>();
+        try (var files = Files.walk(dir)) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".class")).toList()) {
+                byte[] bytes = Files.readAllBytes(p);
+                ApiCoverage.Type t = ApiCoverage.read(bytes, false);
+                own.put(t.name(), t);
+                List<java.lang.classfile.constantpool.MemberRefEntry> list = new ArrayList<>();
+                for (var e : ClassFile.of().parse(bytes).constantPool()) {
+                    if (e instanceof java.lang.classfile.constantpool.MethodRefEntry
+                            || e instanceof java.lang.classfile.constantpool.InterfaceMethodRefEntry) {
+                        list.add((java.lang.classfile.constantpool.MemberRefEntry) e);
+                    }
+                }
+                refs.put(t.name(), list);
+            }
+        }
+        for (var r : refs.entrySet()) {
+            Matcher ex = Pattern.compile("/examples/(\\w+)/").matcher("/" + r.getKey());
+            String lbl = ex.find() ? "example:" + ex.group(1) : label;
+            for (var e : r.getValue()) {
+                String owner = e.owner().asInternalName();
+                if (owner.startsWith("[")) {
+                    continue;
+                }
+                String decl = declaration(
+                        types, own, owner, e.name().stringValue() + e.type().stringValue());
+                if (decl != null) {
+                    tested.computeIfAbsent(decl, k -> new java.util.TreeSet<>()).add(lbl);
+                }
+            }
+        }
+    }
+
+    /** The API declaration a reference to owner.nameDesc links to, or null (not the API's). */
+    static String declaration(
+            Map<String, ApiCoverage.Type> types, Map<String, ApiCoverage.Type> own, String owner, String nameDesc) {
+        Deque<String> work = new ArrayDeque<>(List.of(owner));
+        Set<String> seen = new HashSet<>();
+        while (!work.isEmpty()) {
+            String n = work.pop();
+            ApiCoverage.Type t = own.containsKey(n) ? own.get(n) : types.get(n);
+            if (t == null || !seen.add(n)) {
+                continue;
+            }
+            for (ApiCoverage.Method m : t.methods()) {
+                if ((m.name() + m.desc()).equals(nameDesc)) {
+                    return t.api() ? n + "." + nameDesc : null;
+                }
+            }
+            if (t.superName() != null) {
+                work.add(t.superName());
+            }
+            work.addAll(t.interfaces());
+        }
+        return null;
+    }
+
+    void write(List<Entry> entries) throws IOException {
+        Files.createDirectories(out);
+        StringBuilder tsv = new StringBuilder("# Generated by scripts/api-coverage.sh --audit; do not edit.\n"
+                + "type\tmethod\tstatus\tkind\ttested\tnote\n");
+        for (Entry e : entries) {
+            tsv.append(e.type())
+                    .append('\t')
+                    .append(e.method())
+                    .append('\t')
+                    .append(e.status())
+                    .append('\t')
+                    .append(e.kind())
+                    .append('\t')
+                    .append(e.tested().isEmpty() ? "-" : String.join(",", e.tested()))
+                    .append('\t')
+                    .append(e.note())
+                    .append('\n');
+        }
+        Files.writeString(out.resolve("api-coverage.tsv"), tsv.toString());
+        Files.writeString(out.resolve("api-coverage.md"), summary(entries, api));
+        System.out.print(totals(entries));
+    }
+
+    static boolean provided(Entry e) {
+        return e.kind().equals("server") || e.kind().equals("delegate");
+    }
+
+    static String totals(List<Entry> entries) {
+        Map<String, int[]> by = new TreeMap<>();
+        for (Entry e : entries) {
+            int[] c = by.computeIfAbsent(e.status(), k -> new int[2]);
+            c[0]++;
+            c[1] += e.tested().isEmpty() ? 0 : 1;
+        }
+        StringBuilder s = new StringBuilder("| Status | Methods | Tested |\n|---|---:|---:|\n");
+        int[] all = new int[2];
+        by.forEach((k, c) -> {
+            s.append("| ")
+                    .append(k)
+                    .append(" | ")
+                    .append(c[0])
+                    .append(" | ")
+                    .append(c[1])
+                    .append(" |\n");
+            all[0] += c[0];
+            all[1] += c[1];
+        });
+        long prov = entries.stream().filter(Audit::provided).count();
+        long provTested = entries.stream()
+                .filter(e -> provided(e) && !e.tested().isEmpty())
+                .count();
+        s.append("| **Total** | ")
+                .append(all[0])
+                .append(" | ")
+                .append(all[1])
+                .append(" |\n\n")
+                .append(String.format(
+                        "Served by the layer (kind server or delegate): %d methods, %d tested (%.1f %%).%n",
+                        prov, provTested, 100.0 * provTested / Math.max(1, prov)));
+        return s.toString();
+    }
+
+    static String summary(List<Entry> entries, String api) {
+        StringBuilder s = new StringBuilder("# API coverage audit\n\n"
+                + "<!-- Generated by scripts/api-coverage.sh --audit; do not edit. -->\n\n"
+                + "Every public or protected method of the Paper API jar (" + api
+                + "; Bukkit and Paper, all overloads; the full table with descriptors is api-coverage.tsv next to this"
+                + " file): whether the layer serves it and which tests reach it. Static analysis of the class files"
+                + " plus the methods the behaviour comparison (scripts/behave-test.sh) called; see"
+                + " scripts/ApiCoverage.java for the statuses.\n\n");
+        s.append(totals(entries));
+        for (String status : List.of("missing", "stub", "partial", "incomplete")) {
+            List<Entry> list =
+                    entries.stream().filter(e -> e.status().equals(status)).toList();
+            s.append("\n## ").append(status).append(" (").append(list.size()).append(")\n\n");
+            for (Entry e : list) {
+                s.append("- `")
+                        .append(e.type())
+                        .append('.')
+                        .append(e.method())
+                        .append('`')
+                        .append(e.tested().isEmpty() ? "" : " (tested: " + String.join(", ", e.tested()) + ")")
+                        .append(e.note().isEmpty() ? "" : " — " + e.note())
+                        .append('\n');
+            }
+        }
+        Map<String, int[]> pkg = new TreeMap<>();
+        for (Entry e : entries) {
+            if (provided(e)) {
+                int[] c = pkg.computeIfAbsent(e.type().substring(0, e.type().lastIndexOf('.')), k -> new int[2]);
+                c[0]++;
+                c[1] += e.tested().isEmpty() ? 1 : 0;
+            }
+        }
+        s.append("\n"
+                + "## Untested methods the layer serves, per package\n\n"
+                + "| Package | Served | Untested |\n"
+                + "|---|---:|---:|\n");
+        pkg.forEach((k, c) -> s.append("| ")
+                .append(k)
+                .append(" | ")
+                .append(c[0])
+                .append(" | ")
+                .append(c[1])
+                .append(" |\n"));
+        return s.toString();
     }
 }

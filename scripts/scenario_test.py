@@ -346,7 +346,7 @@ class Side:
     def stop(self):
         if self.bots:
             self.bots.quit()
-        if self.server:
+        if self.server and hasattr(self.server, "proc"):
             if self.server.proc.poll() is None:
                 self.server.stop()
             else:

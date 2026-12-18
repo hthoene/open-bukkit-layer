@@ -12,7 +12,11 @@ Steps (besides those of scenario_test.py: con, a, b, wait, chat):
                       cart, item) or a bot on that server
 Policies: cancel, uncancel, set:<setter>:<pool index>, fuzz:<seed>:<calls> (random API calls inside
 the next handler of that event), call:<target>:<method>[:<arg>...] (one call inside the next handler).
+
+Besides the fixed scenarios, stories(seed, count) makes seeded connected ones (story-<seed>-<n>).
 """
+
+import random
 
 
 def give(material, slot=0):
@@ -124,7 +128,7 @@ SCENARIOS = [
     # ---------------------------------------------------------------- player
     {"name": "sneak-sprint", "steps": ["a !sneak", "a !unsneak", "a !sprint", "a !unsprint"]},
     {"name": "sneak-cancel", "steps": ["bh policy PlayerToggleSneakEvent cancel", "a !sneak", "a !unsneak"]},
-    {"name": "move", "steps": ["a !move 1.5 200 0.5 90 0", "a !move 2.5 200 0.5 90 0", "wait 1"]},
+    {"name": "move", "steps": ["a !move 1.5 200 0.5 90 0", "wait 1", "a !move 2.5 200 0.5 90 0", "wait 1"]},
     {"name": "move-cancel", "steps": ["bh policy PlayerMoveEvent cancel", "a !move 1.5 200 0.5 90 0", "wait 1"]},
     {"name": "swing", "steps": ["a !swing", "a !swing"]},
     {"name": "death", "steps": [survival(), give("STONEx5"), "bh call playerA damage 100", "wait 2"]},
@@ -224,3 +228,40 @@ SCENARIOS = [
 
 # The last scenario: a bot leaves (kicked); nothing may run after it.
 LAST = {"name": "kick", "steps": ["bh call playerB kick #0", "wait 2"]}
+
+# Episodes a story leaves out: world generators (slow, other worlds) and those whose outcome is
+# Vanilla's randomness or the harness's timing (drops flying off, random ticks, flowing water),
+# which would carry into every later step of the story.
+STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "break-survival-exp", "drop", "slime",
+              "bat-wake", "spread-grass", "lightning", "time", "tnt", "tnt-cancel", "fluid", "bucket-empty",
+              "falling-block", "coral-fade", "pig-collide"}
+# The events the fixed scenarios set policies for: the ones a story cancels at random.
+STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
+
+
+def stories(seed, count, length=6):
+    """Seeded connected scenarios: episodes (the steps of fixed scenarios) one after the other
+    without a reset between them, with random cancellations of events (policies that hold for the
+    rest of the story), seeded random API calls that build on what the steps before left (bh chain)
+    and saves with a load back (bh persist: the state after it is compared), ending with a save.
+    The same seed gives the same stories on both servers and in every run."""
+    rng = random.Random(seed)
+    pool = [s for s in SCENARIOS if s["name"] not in STORY_SKIP]
+    out = []
+    for k in range(count):
+        steps, parts = [], []
+        for _ in range(length):
+            r = rng.random()
+            if r < 0.55:
+                episode = rng.choice(pool)
+                parts.append(episode["name"])
+                steps += episode["steps"]
+            elif r < 0.7:
+                steps.append(f"bh policy {rng.choice(STORY_EVENTS)} {rng.choice(['cancel', 'cancel', 'uncancel'])}")
+            elif r < 0.9:
+                steps.append(f"bh chain {rng.randrange(1 << 31)} {rng.randint(3, 12)}")
+            else:
+                steps.append("bh persist")
+        steps.append("bh persist")
+        out.append({"name": f"story-{seed}-{k}", "steps": steps, "parts": parts})
+    return out

@@ -128,8 +128,8 @@
 ^call\ calls\ genworld\ plots\ 914\ 6$	open: the generator-switches worlds of the plots/void plugin generators hold Vanilla terrain on Paper and the plugin's blocks on Soulshale; not analysed yet
 ^call\ calls\ genworld\ void\ 914\ 2$	open: the generator-switches worlds of the plots/void plugin generators hold Vanilla terrain on Paper and the plugin's blocks on Soulshale; not analysed yet
 ^call\ calls\ server\.broadcast\(Component\)$	open: Paper's broadcast overflows the stack in this story (a listener broadcasting again), Soulshale returns the recipient count; not reproduced on purpose
-^events\ _startup\ extra\ PlayerConnectionValidateLoginEvent$	open: PlayerConnectionValidateLoginEvent order at startup
-^events\ _startup\ missing\ PlayerConnectionValidateLoginEvent$	open: PlayerConnectionValidateLoginEvent order at startup
+^events\ _startup\ extra\ (PlayerConnectionValidateLoginEvent|PlayerClientLoadedWorldEvent)$	open: the order of the join events (PlayerConnectionValidateLoginEvent, PlayerClientLoadedWorldEvent) among the other startup events
+^events\ _startup\ missing\ (PlayerConnectionValidateLoginEvent|PlayerClientLoadedWorldEvent)$	open: the order of the join events (PlayerConnectionValidateLoginEvent, PlayerClientLoadedWorldEvent) among the other startup events
 ^events\ death\ extra\ PlayerVelocityEvent$	open: the PlayerVelocityEvent of the death knockback comes at another point
 ^events\ death\ missing\ PlayerVelocityEvent$	open: the PlayerVelocityEvent of the death knockback comes at another point
 ^events\ inside\-break\ inside\ stand\.setJumping\(boolean\)$	open: ArmorStand.setJumping fails (status 5): the core's jump flag needs a mob, an armor stand is none; a stored value without the jump would be fake

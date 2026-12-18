@@ -753,7 +753,9 @@ final class Events {
             super(e);
             this.player = player;
             message = fromJson(str(e, SoulEvents.PlayerJoinEvent.message));
-            event = new PlayerQuitEvent(player, message, PlayerQuitEvent.QuitReason.DISCONNECTED);
+            event = player.kicked
+                    ? new PlayerQuitEvent(player, player.kickLeaveMessage, PlayerQuitEvent.QuitReason.KICKED)
+                    : new PlayerQuitEvent(player, message, PlayerQuitEvent.QuitReason.DISCONNECTED);
             player.leaving = true;
         }
 

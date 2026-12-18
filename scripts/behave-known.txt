@@ -13,303 +13,298 @@
 ^events teleport-nether missing InventoryCloseEvent$	Soulshale fires no InventoryCloseEvent when a teleport to another world closes the player's inventory (#1652 finding)
 ^events \S+ noise$	the set of timing events (Recorder.NOISE: chunk loads, tracking, game events) a scenario saw; their presence follows tick timing on both servers
 ^events \S+ (extra|missing) PlayerInventorySlotChangeEvent$	PlayerInventorySlotChangeEvent order relative to the other events of the same tick differs (#1652 finding, order only)
+^events teleport-nether-in-(event|swing) (extra|missing) PlayerArmSwingEvent$	A PlayerArmSwingEvent handler that teleports to another world moves the player after the event (next tick); Paper moves it inside the handler. Swing and interact events stay in their own world (project note 106), only joint input events move at once (#1696)
 
-# Found by the first full run with stories and restart (seed 1), not analysed yet (#1652)
-^before\ _restart\ pt00000$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ cart\.getDamage\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ cart\.getFallDistance\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ cart\.getFireTicks\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ cart\.getFreezeTicks\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ cart\.hasNoPhysics\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ cart\.isCustomNameVisible\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ cart\.isFrozen\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ cart\.isInvulnerable\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ cart\.isMarkedInvulnerable\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ cart\.isSilent\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ cart\.removePassenger\(Entity\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ chunk\.isForceLoaded\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ console\.getEffectivePermissions\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ item\.getFallDistance\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ item\.getFireTicks\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ item\.getFreezeTicks\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ item\.hasNoPhysics\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ item\.isCustomNameVisible\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ item\.isFrozen\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ item\.isInvulnerable\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ item\.isMarkedInvulnerable\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ item\.isSilent\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ item\.removePassenger\(Entity\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ itemFactory\.getSpawnEgg\(EntityType\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.addPotionEffect\(PotionEffect\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.addPotionEffect\(PotionEffect,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.completeUsingActiveItem\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getAbsorptionAmount\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getArrowCooldown\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getArrowsInBody\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getArrowsStuck\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getBeeStingerCooldown\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getBeeStingersInBody\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getBoostTicks\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getCurrentBoostTicks\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getDespawnInPeacefulOverride\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getMaxHealth\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getNextArrowRemoval\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getNextBeeStingerRemoval\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.getNoActionTicks\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.hasNoPhysics\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.isAggressive\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.isJumping\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.isRiptiding\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.removePassenger\(Entity\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.resetMaxHealth\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.setCurrentBoostTicks\(int\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.setMaxHealth\(double\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ pig\.setTarget\(LivingEntity\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.breakBlock\(Block\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.getSendViewDistance\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.isInvulnerable\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.isSilent\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.openCartographyTable\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.openEnchanting\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.openGrindstone\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.openInventory\(Inventory\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.openInventory\(InventoryView\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.openLoom\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.openMerchant\(Merchant,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.openSmithingTable\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.openStonecutter\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.openWorkbench\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.removePassenger\(Entity\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.setInvulnerable\(boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.setMemory\(MemoryKey,Object\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.setRotation\(float,float\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.setSilent\(boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerA\.setTicksLived\(int\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.breakBlock\(Block\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.discoverRecipe\(NamespacedKey\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.getSendViewDistance\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.hasDiscoveredRecipe\(NamespacedKey\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.isInvulnerable\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.isSilent\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.openCartographyTable\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.openEnchanting\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.openGrindstone\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.openInventory\(Inventory\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.openLoom\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.openMerchant\(Merchant,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.openSmithingTable\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.openStonecutter\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.openWorkbench\(Location,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.removePassenger\(Entity\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.setInvulnerable\(boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.setMemory\(MemoryKey,Object\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.setRotation\(float,float\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.setSilent\(boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ playerB\.setTicksLived\(int\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ sequence$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.addPotionEffect\(PotionEffect\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.addPotionEffect\(PotionEffect,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.completeUsingActiveItem\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.getAbsorptionAmount\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.getArrowCooldown\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.getArrowsInBody\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.getArrowsStuck\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.getBeeStingerCooldown\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.getBeeStingersInBody\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.getBodyYaw\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.getMaxHealth\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.getNextArrowRemoval\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.getNextBeeStingerRemoval\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.getNoActionTicks\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.hasNoPhysics\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.isJumping\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.isRiptiding\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.knockback\(double,double,double\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.remove\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.removePassenger\(Entity\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.resetMaxHealth\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ stand\.setMaxHealth\(double\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.addPotionEffect\(PotionEffect\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.addPotionEffect\(PotionEffect,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.completeUsingActiveItem\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.getAbsorptionAmount\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.getArrowCooldown\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.getArrowsInBody\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.getArrowsStuck\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.getBeeStingerCooldown\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.getBeeStingersInBody\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.getDespawnInPeacefulOverride\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.getMaxHealth\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.getNextArrowRemoval\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.getNextBeeStingerRemoval\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.getNoActionTicks\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.hasNoPhysics\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.isAggressive\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.isJumping\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.isRiptiding\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.removePassenger\(Entity\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.resetMaxHealth\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.setMaxHealth\(double\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ villager\.setTarget\(LivingEntity\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.addPotionEffect\(PotionEffect\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.addPotionEffect\(PotionEffect,boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.completeUsingActiveItem\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getAbsorptionAmount\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getAge\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getArrowCooldown\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getArrowsInBody\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getArrowsStuck\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getAsString\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getBeeStingerCooldown\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getBeeStingersInBody\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getDespawnInPeacefulOverride\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getMaxHealth\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getNextArrowRemoval\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getNextBeeStingerRemoval\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.getNoActionTicks\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.hasNoPhysics\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.isAggressive\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.isArmsRaised\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.isJumping\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.isRiptiding\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.removePassenger\(Entity\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.resetMaxHealth\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.setMaxHealth\(double\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ api\ zombie\.setTarget\(LivingEntity\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ chunk\.getPlayersSeeingChunk\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ genworld\ plots\ 914\ 6$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ genworld\ void\ 914\ 2$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ inventory\.all\(Material\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ maxHealth\.getModifier\(Key\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ maxHealth\.setBaseValue\(double\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ playerA\.discoverRecipe\(NamespacedKey\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ playerA\.getPlayer\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ playerA\.setGameMode\(GameMode\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ playerA\.setRemainingAir\(int\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ playerA\.teleport\(Location\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ playerB\.kick\(Component\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ playerInventory\.setItem\(int,ItemStack\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ calls\ sequence$	first full run 2026-12-18, to analyse (#1652)
-^call\ fuzz\ item\.setItemStack\(ItemStack\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ fuzz\ maxHealth\.getAttribute\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ fuzz\ playerA\.identity\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ fuzz\ playerA\.resetFlyingTicks\(\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ fuzz\ playerA\.sendSignChange\(Location,List\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ fuzz\ playerB\.knockback\(double,double,double\)$	first full run 2026-12-18, to analyse (#1652)
-^call\ fuzz\ sequence$	first full run 2026-12-18, to analyse (#1652)
-^call\ fuzzasync\ sequence$	first full run 2026-12-18, to analyse (#1652)
-^chat\ break\-survival\-exp$	first full run 2026-12-18, to analyse (#1652)
-^chat\ inside\-command$	first full run 2026-12-18, to analyse (#1652)
-^chat\ kick$	first full run 2026-12-18, to analyse (#1652)
-^chat\ story$	first full run 2026-12-18, to analyse (#1652)
-^events\ _startup\ extra\ PlayerClientLoadedWorldEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ _startup\ fields\ ProfileWhitelistVerifyEvent\ getKickMessage,kickMessage$	first full run 2026-12-18, to analyse (#1652)
-^events\ _startup\ missing\ PlayerClientLoadedWorldEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ death\ extra\ PlayerVelocityEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ death\ missing\ PlayerVelocityEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-break\ inside\ chunk\.setForceLoaded\(boolean\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-break\ inside\ stand\.setRightLegPose\(EulerAngle\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-chat\ inside\ air\.getTemperature\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-chat\ inside\ blockData\.setShape\(Shape\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-chat\ inside\ server\.getWaterUndergroundCreatureSpawnLimit\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-click\ inside\ blockData\.getPistonMoveReaction\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-click\ inside\ bossBar\.getTitle\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-click\ inside\ cart\.asHoverEvent\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-click\ inside\ chunk\.isEntitiesLoaded\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-click\ inside\ floor\.isLiquid\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-click\ inside\ itemFactory\.hoverContentOf\(Entity,String\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-click\ inside\ offline\.hasPlayedBefore\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-click\ inside\ server\.getAllowFlight\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-command\ inside\ air\.getType\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-command\ inside\ border\.setWarningTime\(int\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-command\ inside\ bossBar\.addPlayer\(Player\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-command\ inside\ floor\.setMetadata\(String,MetadataValue\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-command\ inside\ itemStack\.getMaxStackSize\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-command\ inside\ maxHealth\.getAttribute\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-command\ inside\ offline\.isOnline\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-command\ inside\ scoreboard\.registerNewObjective\(String,Criteria,Component\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-command\ inside\ team\.sendTitlePart\(TitlePart,Object\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-interact\ inside\ floor\.breakNaturally\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-interact\ inside\ server\.getGlobalRegionScheduler\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-interact\ missing\ EntityPickupItemEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-interact\ missing\ EntityRemoveEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-interact\ missing\ ItemSpawnEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-interact\ missing\ PlayerAttemptPickupItemEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-interact\ missing\ PlayerPickupItemEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-interact\ missing\ PlayerStatisticIncrementEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-interact\ unordered$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-place\ inside\ chest\.setType\(Material\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ inside\-place\ missing\ PlayerStatisticIncrementEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ item\-pickup\-cancel\ missing\ EntityPickupItemEvent!$	first full run 2026-12-18, to analyse (#1652)
-^events\ item\-pickup\-cancel\ missing\ PlayerAttemptPickupItemEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ item\-pickup\-cancel\ missing\ PlayerPickupItemEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ kick\ async$	first full run 2026-12-18, to analyse (#1652)
-^events\ kick\ extra\ EntityRemoveEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ kick\ extra\ PlayerKickEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ kick\ extra\ PlayerQuitEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ kick\ extra\ PlayerStatisticIncrementEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ lightning\ fields\ LightningStrikeEvent\ getLightning$	first full run 2026-12-18, to analyse (#1652)
-^events\ move\-cancel\ fields\ PlayerMoveEvent!\ getFrom,hasChangedOrientation$	first full run 2026-12-18, to analyse (#1652)
-^events\ ride\-cart\ extra\ EntityPoseChangeEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ EntityAttemptSpinAttackEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ EntityDamageByEntityEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ EntityEquipmentChangedEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ EntityExhaustionEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ EntityKnockbackByEntityEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ EntityKnockbackByEntityEvent\(paper\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ EntityPotionEffectEvent!$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ EntityRegainHealthEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ PlayerAttackEntityCooldownResetEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ PlayerChangedWorldEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ PlayerCommandSendEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ PlayerGameModeChangeEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ PlayerTeleportEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ extra\ PrePlayerAttackEntityEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ fields\ AsyncChatEvent!\ viewers$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ fields\ AsyncPlayerChatEvent!\ getRecipients$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ fields\ ChatEvent!\ viewers$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ fields\ PlayerChatEvent!\ getRecipients$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ fields\ PlayerCommandPreprocessEvent\ getRecipients$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ fields\ PlayerStatisticIncrementEvent\ getMaterial,getNewValue,getPlayer,getPreviousValue,getStatistic$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ fields\ PlayerStatisticIncrementEvent\ getNewValue,getPlayer,getPreviousValue,getStatistic$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ inside\ air\.getType\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ inside\ border\.setWarningTime\(int\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ inside\ bossBar\.addPlayer\(Player\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ inside\ floor\.setMetadata\(String,MetadataValue\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ inside\ itemStack\.getMaxStackSize\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ inside\ maxHealth\.getAttribute\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ inside\ offline\.isOnline\(\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ inside\ scoreboard\.registerNewObjective\(String,Criteria,Component\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ inside\ team\.sendTitlePart\(TitlePart,Object\)$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ missing\ EntityJumpEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ missing\ PlayerInputEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ missing\ PlayerStatisticIncrementEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ missing\ PlayerToggleSneakEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ missing\ PlayerToggleSneakEvent!$	first full run 2026-12-18, to analyse (#1652)
-^events\ story\ unordered$	first full run 2026-12-18, to analyse (#1652)
-^events\ swap\-hands\ extra\ EntityEquipmentChangedEvent$	first full run 2026-12-18, to analyse (#1652)
-^events\ swap\-hands\ missing\ EntityEquipmentChangedEvent$	first full run 2026-12-18, to analyse (#1652)
-^persist\ story\ blocks$	first full run 2026-12-18, to analyse (#1652)
-^persist\ story\ entities$	first full run 2026-12-18, to analyse (#1652)
-^persist\ story\ pt00000$	first full run 2026-12-18, to analyse (#1652)
-^state\ _restart\ _$	first full run 2026-12-18, to analyse (#1652)
-^state\ api\-give\ entities$	first full run 2026-12-18, to analyse (#1652)
-^state\ bat\-wake\ entities$	first full run 2026-12-18, to analyse (#1652)
-^state\ break\-survival\ entities$	first full run 2026-12-18, to analyse (#1652)
-^state\ break\-survival\ pt00001\.inventory$	first full run 2026-12-18, to analyse (#1652)
-^state\ break\-survival\-exp\ entities$	first full run 2026-12-18, to analyse (#1652)
-^state\ break\-survival\-exp\ pt00001\.inventory$	first full run 2026-12-18, to analyse (#1652)
-^state\ difficulty\ pt00001\.saturation$	first full run 2026-12-18, to analyse (#1652)
-^state\ gamemode\-cancel\ entities$	first full run 2026-12-18, to analyse (#1652)
-^state\ inside\-interact\ blocks$	first full run 2026-12-18, to analyse (#1652)
-^state\ inside\-interact\ pt00000\.inventory$	first full run 2026-12-18, to analyse (#1652)
-^state\ inside\-place\ blocks$	first full run 2026-12-18, to analyse (#1652)
-^state\ lightning\ blocks$	first full run 2026-12-18, to analyse (#1652)
-^state\ move\-cancel\ pt00000\.loc$	first full run 2026-12-18, to analyse (#1652)
-^state\ slime\ entities$	first full run 2026-12-18, to analyse (#1652)
-^state\ spawn\-api\ entities$	first full run 2026-12-18, to analyse (#1652)
-^state\ story\ blocks$	first full run 2026-12-18, to analyse (#1652)
-^state\ story\ entities$	first full run 2026-12-18, to analyse (#1652)
-^state\ story\ pt00000$	first full run 2026-12-18, to analyse (#1652)
-^state\ summon\ entities$	first full run 2026-12-18, to analyse (#1652)
-^state\ time\ entities$	first full run 2026-12-18, to analyse (#1652)
+# Found by the full runs with stories and restart (seed 1), one exact key each with its evidence (#1652)
+^before\ _restart\ pt00000\.inventory$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (_restart/before): Paper {"items": {"003": "item:DIAMOND_SWORDx1"}, "size": 43, "type": "PLAYER"}, Soulshale {"items": {}, "size": 43, "type": "PLAYER"}
+^call\ api\ bookMeta\.getAsComponentString\(\)$	item meta: component text of written books, potion colour, block state meta (ticket proposed); run of 2026-12-18 (api:bookMeta): Paper [minecraft:written_book_content={author: "", title: {raw: ""}}], Soulshale []
+^call\ api\ bookMeta\.getAsString\(\)$	item meta: component text of written books, potion colour, block state meta (ticket proposed); run of 2026-12-18 (api:bookMeta): Paper {"minecraft:written_book_content": {"author": "", "title": {"raw": ""}}}, Soulshale {}
+^call\ api\ cart\.getDamage\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:cart): Paper 1.0, Soulshale 0.0
+^call\ api\ cart\.getFallDistance\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:cart): Paper 0.0, Soulshale !IllegalStateException
+^call\ api\ cart\.getFireTicks\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:cart): Paper 0, Soulshale !IllegalStateException
+^call\ api\ cart\.getFreezeTicks\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:cart): Paper 0, Soulshale !IllegalStateException
+^call\ api\ cart\.hasNoPhysics\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:cart): Paper true, Soulshale false
+^call\ api\ cart\.isCustomNameVisible\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:cart): Paper false, Soulshale !IllegalStateException
+^call\ api\ cart\.isFrozen\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:cart): Paper false, Soulshale !IllegalStateException
+^call\ api\ cart\.isInvulnerable\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:cart): Paper false, Soulshale !IllegalStateException
+^call\ api\ cart\.isMarkedInvulnerable\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:cart): Paper false, Soulshale !IllegalStateException
+^call\ api\ cart\.isSilent\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:cart): Paper false, Soulshale !IllegalStateException
+^call\ api\ cart\.removePassenger\(Entity\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:cart): Paper true, Soulshale false
+^call\ api\ chestData\.copyTo\(PersistentDataContainer,boolean\)$	PersistentDataContainer: Paper writes NBT bytes and gives a separate adapter context, Soulshale writes JSON; a player's container lacks byte and copy support (ticket proposed); run of 2026-12-18 (api:chestData): Paper null, Soulshale !ClassCastException
+^call\ api\ chestData\.readFromBytes\(byte\[\]\)$	PersistentDataContainer: Paper writes NBT bytes and gives a separate adapter context, Soulshale writes JSON; a player's container lacks byte and copy support (ticket proposed); run of 2026-12-18 (api:chestData): Paper !EOFException, Soulshale null
+^call\ api\ chestData\.readFromBytes\(byte\[\],boolean\)$	PersistentDataContainer: Paper writes NBT bytes and gives a separate adapter context, Soulshale writes JSON; a player's container lacks byte and copy support (ticket proposed); run of 2026-12-18 (api:chestData): Paper !EOFException, Soulshale null
+^call\ api\ chestData\.serializeToBytes\(\)$	PersistentDataContainer: Paper writes NBT bytes and gives a separate adapter context, Soulshale writes JSON; a player's container lacks byte and copy support (ticket proposed); run of 2026-12-18 (api:chestData): Paper [10, 0, 0, 0], Soulshale [123, 125]
+^call\ api\ chestInventory\.getMaxStackSize\(\)$	differs (ticket proposed); run of 2026-12-18 (api:chestInventory): Paper 1, Soulshale 99
+^call\ api\ item\.getFallDistance\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:item): Paper 0.0, Soulshale !IllegalStateException
+^call\ api\ item\.getFireTicks\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:item): Paper 0, Soulshale !IllegalStateException
+^call\ api\ item\.getFreezeTicks\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:item): Paper 0, Soulshale !IllegalStateException
+^call\ api\ item\.hasNoPhysics\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:item): Paper true, Soulshale false
+^call\ api\ item\.isCustomNameVisible\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:item): Paper false, Soulshale !IllegalStateException
+^call\ api\ item\.isFrozen\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:item): Paper false, Soulshale !IllegalStateException
+^call\ api\ item\.isInvulnerable\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:item): Paper false, Soulshale !IllegalStateException
+^call\ api\ item\.isMarkedInvulnerable\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:item): Paper false, Soulshale !IllegalStateException
+^call\ api\ item\.isSilent\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (api:item): Paper false, Soulshale !IllegalStateException
+^call\ api\ item\.removePassenger\(Entity\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:item): Paper true, Soulshale false
+^call\ api\ itemFactory\.getSpawnEgg\(EntityType\)$	differs (ticket proposed); run of 2026-12-18 (api:itemFactory): Paper ACACIA_BOAT, Soulshale null
+^call\ api\ pig\.addPotionEffect\(PotionEffect\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper true, Soulshale true
+^call\ api\ pig\.addPotionEffect\(PotionEffect,boolean\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper false, Soulshale false
+^call\ api\ pig\.completeUsingActiveItem\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ pig\.getAbsorptionAmount\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper 0.0, Soulshale 1.0
+^call\ api\ pig\.getArrowCooldown\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper 1, Soulshale 0
+^call\ api\ pig\.getArrowsInBody\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper 1, Soulshale 0
+^call\ api\ pig\.getArrowsStuck\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper 1, Soulshale 0
+^call\ api\ pig\.getBeeStingerCooldown\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper 1, Soulshale 0
+^call\ api\ pig\.getBeeStingersInBody\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper 1, Soulshale 0
+^call\ api\ pig\.getBoostTicks\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper 1, Soulshale 0
+^call\ api\ pig\.getCurrentBoostTicks\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper 1, Soulshale 0
+^call\ api\ pig\.getDespawnInPeacefulOverride\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper NOT_SET, Soulshale null
+^call\ api\ pig\.getMaxHealth\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper 1.0, Soulshale 20.0
+^call\ api\ pig\.getNextArrowRemoval\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper 1, Soulshale 0
+^call\ api\ pig\.getNextBeeStingerRemoval\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper 1, Soulshale 0
+^call\ api\ pig\.getNoActionTicks\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper 1, Soulshale 0
+^call\ api\ pig\.hasNoPhysics\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper true, Soulshale false
+^call\ api\ pig\.isAggressive\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper true, Soulshale false
+^call\ api\ pig\.isJumping\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper true, Soulshale false
+^call\ api\ pig\.isRiptiding\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper true, Soulshale false
+^call\ api\ pig\.removePassenger\(Entity\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper true, Soulshale false
+^call\ api\ pig\.resetMaxHealth\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ pig\.setCurrentBoostTicks\(int\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper null, Soulshale !IllegalArgumentException
+^call\ api\ pig\.setMaxHealth\(double\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ pig\.setTarget\(LivingEntity\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:pig): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ playerA\.breakBlock\(Block\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper false, Soulshale false
+^call\ api\ playerA\.getSendViewDistance\(\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper 3, Soulshale 4
+^call\ api\ playerA\.isInvulnerable\(\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper true, Soulshale false
+^call\ api\ playerA\.isSilent\(\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper true, Soulshale false
+^call\ api\ playerA\.openCartographyTable\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper view:CARTOGRAPHY:Cartography Table, Soulshale view:CARTOGRAPHY:Cartography Table
+^call\ api\ playerA\.openEnchanting\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper view:ENCHANTING:Enchant, Soulshale view:ENCHANTING:Enchant
+^call\ api\ playerA\.openGrindstone\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper view:GRINDSTONE:Repair & Disenchant, Soulshale view:GRINDSTONE:Repair & Disenchant
+^call\ api\ playerA\.openInventory\(Inventory\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper view:CHEST:Behave, Soulshale view:CHEST:Behave
+^call\ api\ playerA\.openInventory\(InventoryView\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper null, Soulshale null
+^call\ api\ playerA\.openLoom\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper view:LOOM:Loom, Soulshale view:LOOM:Loom
+^call\ api\ playerA\.openMerchant\(Merchant,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper view:MERCHANT:bvillager, Soulshale view:MERCHANT:bvillager
+^call\ api\ playerA\.openSmithingTable\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper view:SMITHING:Upgrade Gear, Soulshale view:SMITHING:Upgrade Gear
+^call\ api\ playerA\.openStonecutter\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper view:STONECUTTER:Stonecutter, Soulshale view:STONECUTTER:Stonecutter
+^call\ api\ playerA\.openWorkbench\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper view:WORKBENCH:Crafting, Soulshale view:WORKBENCH:Crafting
+^call\ api\ playerA\.removePassenger\(Entity\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper true, Soulshale false
+^call\ api\ playerA\.setInvulnerable\(boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ playerA\.setMemory\(MemoryKey,Object\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper null, Soulshale !IllegalStateException
+^call\ api\ playerA\.setRotation\(float,float\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper null, Soulshale null
+^call\ api\ playerA\.setSilent\(boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ playerA\.setTicksLived\(int\)$	differs (ticket proposed); run of 2026-12-18 (api:playerA): Paper null, Soulshale !IllegalStateException
+^call\ api\ playerB\.breakBlock\(Block\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper false, Soulshale false
+^call\ api\ playerB\.discoverRecipe\(NamespacedKey\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper true, Soulshale false
+^call\ api\ playerB\.getAsString\(\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper {"AbsorptionAmount": "0.0f", "Air": "300s", "Brain": {"memories": {}}, "DataVers ..., Soulshale {"AbsorptionAmount": "0.0f", "Air": "300s", "Brain": {"memories": {}}, "DataVers ...
+^call\ api\ playerB\.getEnchantmentSeed\(\)$	the core keeps no enchantment seed per player (Soulshale 0) (ticket proposed); run of 2026-12-18 (api:playerB): Paper 64, Soulshale 0
+^call\ api\ playerB\.getSendViewDistance\(\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper 3, Soulshale 4
+^call\ api\ playerB\.hasDiscoveredRecipe\(NamespacedKey\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper false, Soulshale true
+^call\ api\ playerB\.isInvulnerable\(\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper true, Soulshale false
+^call\ api\ playerB\.isOnGround\(\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper false, Soulshale true
+^call\ api\ playerB\.isSilent\(\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper true, Soulshale false
+^call\ api\ playerB\.openCartographyTable\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper view:CARTOGRAPHY:Cartography Table, Soulshale view:CARTOGRAPHY:Cartography Table
+^call\ api\ playerB\.openEnchanting\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper view:ENCHANTING:Enchant, Soulshale view:ENCHANTING:Enchant
+^call\ api\ playerB\.openGrindstone\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper view:GRINDSTONE:Repair & Disenchant, Soulshale view:GRINDSTONE:Repair & Disenchant
+^call\ api\ playerB\.openInventory\(Inventory\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper view:CHEST:Behave, Soulshale view:CHEST:Behave
+^call\ api\ playerB\.openLoom\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper view:LOOM:Loom, Soulshale view:LOOM:Loom
+^call\ api\ playerB\.openMerchant\(Merchant,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper view:MERCHANT:bvillager, Soulshale view:MERCHANT:bvillager
+^call\ api\ playerB\.openSmithingTable\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper view:SMITHING:Upgrade Gear, Soulshale view:SMITHING:Upgrade Gear
+^call\ api\ playerB\.openStonecutter\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper view:STONECUTTER:Stonecutter, Soulshale view:STONECUTTER:Stonecutter
+^call\ api\ playerB\.openWorkbench\(Location,boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper view:WORKBENCH:Crafting, Soulshale view:WORKBENCH:Crafting
+^call\ api\ playerB\.removePassenger\(Entity\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper true, Soulshale false
+^call\ api\ playerB\.setInvulnerable\(boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ playerB\.setMemory\(MemoryKey,Object\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper null, Soulshale !IllegalStateException
+^call\ api\ playerB\.setRotation\(float,float\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper null, Soulshale null
+^call\ api\ playerB\.setSilent\(boolean\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ playerB\.setTicksLived\(int\)$	differs (ticket proposed); run of 2026-12-18 (api:playerB): Paper null, Soulshale !IllegalStateException
+^call\ api\ playerData\.copyTo\(PersistentDataContainer,boolean\)$	PersistentDataContainer: Paper writes NBT bytes and gives a separate adapter context, Soulshale writes JSON; a player's container lacks byte and copy support (ticket proposed); run of 2026-12-18 (api:playerData): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ playerData\.readFromBytes\(byte\[\]\)$	PersistentDataContainer: Paper writes NBT bytes and gives a separate adapter context, Soulshale writes JSON; a player's container lacks byte and copy support (ticket proposed); run of 2026-12-18 (api:playerData): Paper !EOFException, Soulshale !UnsupportedOperationException
+^call\ api\ playerData\.readFromBytes\(byte\[\],boolean\)$	PersistentDataContainer: Paper writes NBT bytes and gives a separate adapter context, Soulshale writes JSON; a player's container lacks byte and copy support (ticket proposed); run of 2026-12-18 (api:playerData): Paper !EOFException, Soulshale !UnsupportedOperationException
+^call\ api\ playerData\.serializeToBytes\(\)$	PersistentDataContainer: Paper writes NBT bytes and gives a separate adapter context, Soulshale writes JSON; a player's container lacks byte and copy support (ticket proposed); run of 2026-12-18 (api:playerData): Paper [10, 0, 0, 0], Soulshale !UnsupportedOperationException
+^call\ api\ potionMeta\.computeEffectiveColor\(\)$	item meta: component text of written books, potion colour, block state meta (ticket proposed); run of 2026-12-18 (api:potionMeta): Paper obj:Color, Soulshale !UnsupportedOperationException
+^call\ api\ sequence$	differs (ticket proposed); run of 2026-12-18 (api:air): Paper different call sequence, Soulshale air.getSoundGroup()
+^call\ api\ stand\.addPotionEffect\(PotionEffect\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper true, Soulshale true
+^call\ api\ stand\.addPotionEffect\(PotionEffect,boolean\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper false, Soulshale false
+^call\ api\ stand\.completeUsingActiveItem\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ stand\.getAbsorptionAmount\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper 0.0, Soulshale 1.0
+^call\ api\ stand\.getArrowCooldown\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper 1, Soulshale 0
+^call\ api\ stand\.getArrowsInBody\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper 1, Soulshale 0
+^call\ api\ stand\.getArrowsStuck\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper 1, Soulshale 0
+^call\ api\ stand\.getBeeStingerCooldown\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper 1, Soulshale 0
+^call\ api\ stand\.getBeeStingersInBody\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper 1, Soulshale 0
+^call\ api\ stand\.getBodyYaw\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper 1.0, Soulshale -5.194
+^call\ api\ stand\.getMaxHealth\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper 1.0, Soulshale 20.0
+^call\ api\ stand\.getNextArrowRemoval\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper 1, Soulshale 0
+^call\ api\ stand\.getNextBeeStingerRemoval\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper 1, Soulshale 0
+^call\ api\ stand\.getNoActionTicks\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper 1, Soulshale 0
+^call\ api\ stand\.hasNoPhysics\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper true, Soulshale false
+^call\ api\ stand\.isJumping\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper true, Soulshale false
+^call\ api\ stand\.isRiptiding\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper true, Soulshale false
+^call\ api\ stand\.knockback\(double,double,double\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper null, Soulshale null
+^call\ api\ stand\.remove\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper null, Soulshale null
+^call\ api\ stand\.removePassenger\(Entity\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper true, Soulshale false
+^call\ api\ stand\.resetMaxHealth\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ stand\.setMaxHealth\(double\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:stand): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ stateMeta\.hasBlockState\(\)$	item meta: component text of written books, potion colour, block state meta (ticket proposed); run of 2026-12-18 (api:stateMeta): Paper false, Soulshale true
+^call\ api\ stateMeta\.setBlockState\(BlockState\)$	item meta: component text of written books, potion colour, block state meta (ticket proposed); run of 2026-12-18 (api:stateMeta): Paper !IllegalArgumentException, Soulshale null
+^call\ api\ villager\.addPotionEffect\(PotionEffect\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper true, Soulshale true
+^call\ api\ villager\.addPotionEffect\(PotionEffect,boolean\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper false, Soulshale false
+^call\ api\ villager\.completeUsingActiveItem\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ villager\.getAbsorptionAmount\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper 0.0, Soulshale 1.0
+^call\ api\ villager\.getArrowCooldown\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper 1, Soulshale 0
+^call\ api\ villager\.getArrowsInBody\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper 1, Soulshale 0
+^call\ api\ villager\.getArrowsStuck\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper 1, Soulshale 0
+^call\ api\ villager\.getAsString\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper {"AbsorptionAmount": "0.0f", "Age": "0", "AgeLocked": "0b", "Air": "300s", "Brai ..., Soulshale {"AbsorptionAmount": "0.0f", "Age": "0", "AgeLocked": "0b", "Air": "300s", "Brai ...
+^call\ api\ villager\.getBeeStingerCooldown\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper 1, Soulshale 0
+^call\ api\ villager\.getBeeStingersInBody\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper 1, Soulshale 0
+^call\ api\ villager\.getDespawnInPeacefulOverride\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper NOT_SET, Soulshale null
+^call\ api\ villager\.getMaxHealth\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper 1.0, Soulshale 20.0
+^call\ api\ villager\.getNextArrowRemoval\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper 1, Soulshale 0
+^call\ api\ villager\.getNextBeeStingerRemoval\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper 1, Soulshale 0
+^call\ api\ villager\.getNoActionTicks\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper 1, Soulshale 0
+^call\ api\ villager\.hasNoPhysics\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper true, Soulshale false
+^call\ api\ villager\.isAggressive\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper true, Soulshale false
+^call\ api\ villager\.isJumping\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper true, Soulshale false
+^call\ api\ villager\.isRiptiding\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper true, Soulshale false
+^call\ api\ villager\.removePassenger\(Entity\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper true, Soulshale false
+^call\ api\ villager\.resetMaxHealth\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ villager\.setMaxHealth\(double\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ villager\.setTarget\(LivingEntity\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:villager): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ zombie\.addPotionEffect\(PotionEffect\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper true, Soulshale true
+^call\ api\ zombie\.addPotionEffect\(PotionEffect,boolean\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper false, Soulshale false
+^call\ api\ zombie\.completeUsingActiveItem\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ zombie\.getAbsorptionAmount\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper 0.0, Soulshale 1.0
+^call\ api\ zombie\.getAge\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper 0, Soulshale !IllegalStateException
+^call\ api\ zombie\.getArrowCooldown\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper 1, Soulshale 0
+^call\ api\ zombie\.getArrowsInBody\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper 1, Soulshale 0
+^call\ api\ zombie\.getArrowsStuck\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper 1, Soulshale 0
+^call\ api\ zombie\.getAsString\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper {"AbsorptionAmount": "0.0f", "Air": "300s", "Brain": {"memories": {}}, "CanBreak ..., Soulshale {"AbsorptionAmount": "0.0f", "Air": "300s", "Brain": {"memories": {}}, "CanBreak ...
+^call\ api\ zombie\.getBeeStingerCooldown\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper 1, Soulshale 0
+^call\ api\ zombie\.getBeeStingersInBody\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper 1, Soulshale 0
+^call\ api\ zombie\.getDespawnInPeacefulOverride\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper NOT_SET, Soulshale null
+^call\ api\ zombie\.getMaxHealth\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper 1.0, Soulshale 20.0
+^call\ api\ zombie\.getNextArrowRemoval\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper 1, Soulshale 0
+^call\ api\ zombie\.getNextBeeStingerRemoval\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper 1, Soulshale 0
+^call\ api\ zombie\.getNoActionTicks\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper 1, Soulshale 0
+^call\ api\ zombie\.hasNoPhysics\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper true, Soulshale false
+^call\ api\ zombie\.isAggressive\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper true, Soulshale false
+^call\ api\ zombie\.isArmsRaised\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper true, Soulshale false
+^call\ api\ zombie\.isJumping\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper true, Soulshale false
+^call\ api\ zombie\.isRiptiding\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper true, Soulshale false
+^call\ api\ zombie\.removePassenger\(Entity\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper true, Soulshale false
+^call\ api\ zombie\.resetMaxHealth\(\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ zombie\.setMaxHealth\(double\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper null, Soulshale !UnsupportedOperationException
+^call\ api\ zombie\.setTarget\(LivingEntity\)$	living entity/vehicle state: setters accepted without effect (arrows, stingers, boost, max health, jumping, riptide, passengers) or unsupported (ticket proposed); run of 2026-12-18 (api:zombie): Paper null, Soulshale !UnsupportedOperationException
+^call\ calls\ genworld\ plots\ 914\ 6$	differs (ticket proposed); run of 2026-12-18 (generator-switches/calls): Paper {"blocks": {"air": 9719817, "bedrock": 110168, "calcite": 1, "copper_ore": 2663, ..., Soulshale {"blocks": {"air": 9437184, "bedrock": 36864, "stone": 4681728}, "structures": [ ...
+^call\ calls\ genworld\ void\ 914\ 2$	differs (ticket proposed); run of 2026-12-18 (generator-switches/calls): Paper {"blocks": {"air": 1162442, "bedrock": 12326, "copper_ore": 27, "deepslate": 151 ..., Soulshale {"blocks": {"air": 1572864}, "structures": []}
+^call\ calls\ playerData\.getPrimitiveStorageType\(Key\)$	PersistentDataContainer: Paper writes NBT bytes and gives a separate adapter context, Soulshale writes JSON; a player's container lacks byte and copy support (ticket proposed); run of 2026-12-18 (story-1-4/calls): Paper !IllegalArgumentException, Soulshale !NullPointerException
+^call\ calls\ sequence$	differs (ticket proposed); run of 2026-12-18 (story-1-0/calls): Paper different call sequence, Soulshale server.getIdleTimeout()
+^call\ calls\ server\.broadcast\(Component\)$	differs (ticket proposed); run of 2026-12-18 (story-1-3/calls): Paper !StackOverflowError, Soulshale 3
+^call\ fuzz\ item\.getFireTicks\(\)$	the core keeps no fire/freeze ticks, fall distance, silent, invulnerable or name-visible state for non-living entities (status INVALID_ARGUMENT, IllegalStateException); Paper returns the value (ticket proposed); run of 2026-12-18 (fuzz:3): Paper 0, Soulshale !IllegalStateException
+^call\ fuzz\ sequence$	differs (ticket proposed); run of 2026-12-18 (fuzz:1): Paper different call sequence, Soulshale floor.getRelative(BlockFace)
+^call\ fuzz\ skullMeta\.getEnchantLevel\(Enchantment\)$	item meta: component text of written books, potion colour, block state meta (ticket proposed); run of 2026-12-18 (fuzz:3): Paper !IllegalArgumentException, Soulshale 0
+^call\ fuzzasync\ sequence$	differs (ticket proposed); run of 2026-12-18 (fuzzasync): Paper different call sequence, Soulshale floor.isValidTool(ItemStack)
+^chat\ break\-survival\-exp$	differs (ticket proposed); run of 2026-12-18 (break-survival-exp/chat): [{}, {"pt00000": ["system: chat.type.advancement.task(pt00001, chat.square_brackets(advancements.story.mine_stone.title) ...
+^chat\ story$	differs (ticket proposed); run of 2026-12-18 (story-1-1/chat): [{"pt00000": ["actionbar:"], "pt00001": ["actionbar:"]}, {}]
+^events\ _startup\ extra\ PlayerConnectionValidateLoginEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (_startup/events): extra on Soulshale
+^events\ _startup\ fields\ ProfileWhitelistVerifyEvent\ getKickMessage,kickMessage$	events differ (ticket proposed for the scenario); run of 2026-12-18 (_startup/events): getKickMessage: Paper You are not white-listed on this server!, Soulshale You are not whitelisted on this server!; kickMessage: Paper {"translate":"multiplayer.disconnect.not_whitelisted"}, Soulshale "You are not whitelisted on this server!"
+^events\ _startup\ missing\ PlayerConnectionValidateLoginEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (_startup/events): missing on Soulshale
+^events\ death\ extra\ PlayerVelocityEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (death/events): extra on Soulshale
+^events\ death\ missing\ PlayerVelocityEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (death/events): missing on Soulshale
+^events\ inside\-break\ inside\ bookMeta\.title\(Component\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-break/events): Paper {}, Soulshale !NullPointerException
+^events\ inside\-break\ inside\ chest\.isRefillEnabled\(\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-break/events): Paper false, Soulshale null
+^events\ inside\-break\ inside\ playerData\.getOrDefault\(NamespacedKey,PersistentDataType,Object\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-break/events): Paper !IllegalArgumentException, Soulshale false
+^events\ inside\-break\ inside\ server\.craftItem\(ItemStack\[\],World,Player\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-break/events): Paper !IllegalArgumentException, Soulshale true
+^events\ inside\-break\ inside\ stand\.setJumping\(boolean\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-break/events): Paper null, Soulshale {}
+^events\ inside\-break\ inside\ stateMeta\.hasUseRemainder\(\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-break/events): Paper false, Soulshale !IllegalStateException
+^events\ inside\-chat\ inside\ chestData\.readFromBytes\(byte\[\]\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-chat/events): Paper !no-target, Soulshale !IOException
+^events\ inside\-chat\ inside\ chestData\.serializeToBytes\(\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-chat/events): Paper !no-target, Soulshale [123, 125]
+^events\ inside\-chat\ inside\ chestInventory\.getHolder\(\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-chat/events): Paper !no-target, Soulshale state:minecraft:chest[facing=north,type=single,waterlogged=false]@2,200,2
+^events\ inside\-chat\ inside\ furnace\.getDrops\(ItemStack,Entity\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-chat/events): Paper !no-target, Soulshale []
+^events\ inside\-chat\ inside\ maxHealth\.setBaseValue\(double\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-chat/events): Paper null, Soulshale !IllegalStateException
+^events\ inside\-chat\ inside\ playerA\.setHasSeenWinScreen\(boolean\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-chat/events): Paper null, Soulshale !IllegalStateException
+^events\ inside\-chat\ inside\ sign\.isCollidable\(\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-chat/events): Paper !no-target, Soulshale false
+^events\ inside\-chat\ missing\ EntityRegainHealthEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (inside-chat/events): missing on Soulshale
+^events\ inside\-click\ inside\ playerInventory\.getStorageContents\(\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-click/events): Paper [null, null, null, null, null, null, null, null, null, null, null, null, null, n ..., Soulshale null
+^events\ inside\-click\ inside\ server\.sendTitlePart\(TitlePart,Object\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-click/events): Paper !IllegalArgumentException, Soulshale obj:UnsafeValues
+^events\ inside\-click\ inside\ stateMeta\.getDisplayNameComponent\(\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-click/events): Paper [], Soulshale !NullPointerException
+^events\ inside\-command\ inside\ bannerMeta\.setMaxStackSize\(Integer\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-command/events): Paper !IllegalArgumentException, Soulshale null
+^events\ inside\-command\ inside\ chunk\.setInhabitedTime\(long\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-command/events): Paper null, Soulshale !IllegalStateException
+^events\ inside\-command\ inside\ playerB\.setEnchantmentSeed\(int\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-command/events): Paper null, Soulshale !IllegalStateException
+^events\ inside\-command\ inside\ stand\.teleport\(Entity,TeleportCause\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-command/events): Paper true, Soulshale false
+^events\ inside\-interact\ inside\ chestData\.readFromBytes\(byte\[\],boolean\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-interact/events): Paper !EOFException, Soulshale null
+^events\ inside\-interact\ inside\ villager\.setInvulnerable\(boolean\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-interact/events): Paper null, Soulshale !UnsupportedOperationException
+^events\ inside\-place\ inside\ air\.setBlockData\(BlockData,boolean\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-place/events): Paper null, Soulshale false
+^events\ inside\-place\ inside\ blockData\.getSoundGroup\(\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-place/events): Paper obj:SoundGroup, Soulshale null
+^events\ inside\-place\ inside\ bossBar\.getTitle\(\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-place/events): Paper Behave, Soulshale false
+^events\ inside\-place\ inside\ server\.getMaxWorldSize\(\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-place/events): Paper 29999984, Soulshale obj:ScoreboardManager
+^events\ inside\-place\ inside\ stateMeta\.getAttributeModifiers\(EquipmentSlot\)$	a random call inside the event handler: Paper's target is gone at that time ('!no-target'), Soulshale's not, or the call differs as above; run of 2026-12-18 (inside-place/events): Paper obj:Serializable, Soulshale null
+^events\ item\-pickup\-cancel\ missing\ EntityPickupItemEvent!$	events differ (ticket proposed for the scenario); run of 2026-12-18 (item-pickup-cancel/events): missing on Soulshale
+^events\ item\-pickup\-cancel\ missing\ PlayerAttemptPickupItemEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (item-pickup-cancel/events): missing on Soulshale
+^events\ item\-pickup\-cancel\ missing\ PlayerPickupItemEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (item-pickup-cancel/events): missing on Soulshale
+^events\ kick\ async$	events differ (ticket proposed for the scenario); run of 2026-12-18 (kick/events): Paper [], Soulshale ["PlayerConnectionCloseEvent"]
+^events\ kick\ extra\ EntityRemoveEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (kick/events): extra on Soulshale
+^events\ kick\ fields\ PlayerStatisticIncrementEvent\ getNewValue,getPreviousValue$	events differ (ticket proposed for the scenario); run of 2026-12-18 (kick/events): getNewValue: Paper 1, Soulshale 2; getPreviousValue: Paper 0, Soulshale 1
+^events\ kick\ missing\ InventoryCloseEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (kick/events): missing on Soulshale
+^events\ kick\ missing\ PlayerConnectionCloseEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (kick/events): missing on Soulshale
+^events\ lightning\ fields\ LightningStrikeEvent\ getLightning$	events differ (ticket proposed for the scenario); run of 2026-12-18 (lightning/events): getLightning: Paper entity:LIGHTNING_BOLT, Soulshale !IllegalStateException
+^events\ move\-cancel\ fields\ PlayerMoveEvent!\ getFrom,hasChangedOrientation$	events differ (ticket proposed for the scenario); run of 2026-12-18 (move-cancel/events): getFrom: Paper loc:world,0.5,200.0,0.5,0.0,0.0, Soulshale loc:world,0.5,200.0,0.5,90.0,0.0; hasChangedOrientation: Paper true, Soulshale false
+^events\ ride\-cart\ extra\ EntityPoseChangeEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (ride-cart/events): extra on Soulshale
+^events\ story\ extra\ BroadcastMessageEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-3/events): extra on Soulshale
+^events\ story\ extra\ InventoryCloseEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-0/events): extra on Soulshale
+^events\ story\ extra\ PlayerChangedWorldEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-0/events): extra on Soulshale
+^events\ story\ extra\ PlayerCommandSendEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-0/events): extra on Soulshale
+^events\ story\ extra\ PlayerSetSpawnEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-4/events): extra on Soulshale
+^events\ story\ extra\ PlayerSpawnChangeEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-4/events): extra on Soulshale
+^events\ story\ fields\ PlayerTeleportEvent\ getFrom,hasChangedBlock,hasChangedPosition,hasExplicitlyChangedBlock,hasExplicitlyChangedPosition$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-0/events): getFrom: Paper loc:world,0.5,200.0,0.5,0.0,0.0, Soulshale loc:world_nether,0.5,120.0,0.5,0.0,0.0; hasChangedBlock: Paper false, Soulshale true; hasChangedPosition: Paper false, Soulshale true; hasExplicitlyChangedBlock: Paper false, Soulshale true; hasExplicitlyChangedPosition: Paper false, Soulshale true
+^events\ story\ inside\-count$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-1/events): Paper 15, Soulshale 0
+^events\ story\ missing\ ArrowBodyCountChangeEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-4/events): missing on Soulshale
+^events\ story\ missing\ BlockCanBuildEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-1/events): missing on Soulshale
+^events\ story\ missing\ BlockIgniteEvent!$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-5/events): missing on Soulshale
+^events\ story\ missing\ BlockPlaceEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-1/events): missing on Soulshale
+^events\ story\ missing\ EntityExhaustionEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-4/events): missing on Soulshale
+^events\ story\ missing\ EntityJumpEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-0/events): missing on Soulshale
+^events\ story\ missing\ EntityPoseChangeEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-0/events): missing on Soulshale
+^events\ story\ missing\ PlayerClientLoadedWorldEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-0/events): missing on Soulshale
+^events\ story\ missing\ PlayerInputEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-0/events): missing on Soulshale
+^events\ story\ missing\ PlayerInteractAtEntityEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-3/events): missing on Soulshale
+^events\ story\ missing\ PlayerInteractEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-1/events): missing on Soulshale
+^events\ story\ missing\ PlayerMoveEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-5/events): missing on Soulshale
+^events\ story\ missing\ PlayerStatisticIncrementEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-0/events): missing on Soulshale
+^events\ story\ missing\ PlayerToggleSneakEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-0/events): missing on Soulshale
+^events\ story\ missing\ PlayerToggleSneakEvent!$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-0/events): missing on Soulshale
+^events\ story\ missing\ PlayerToggleSprintEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-0/events): missing on Soulshale
+^events\ story\ missing\ VehicleEnterEvent!$	events differ (ticket proposed for the scenario); run of 2026-12-18 (story-1-3/events): missing on Soulshale
+^events\ swap\-hands\ extra\ EntityEquipmentChangedEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (swap-hands/events): extra on Soulshale
+^events\ swap\-hands\ missing\ EntityEquipmentChangedEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (swap-hands/events): missing on Soulshale
+^events\ teleport\-nether\-async\-in\-event\ missing\ PlayerClientLoadedWorldEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (teleport-nether-async-in-event/events): missing on Soulshale
+^events\ teleport\-nether\-in\-event\ extra\ PlayerArmSwingEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (teleport-nether-in-event/events): extra on Soulshale
+^events\ teleport\-nether\-in\-event\ missing\ PlayerArmSwingEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (teleport-nether-in-event/events): missing on Soulshale
+^events\ teleport\-nether\-in\-event\ missing\ PlayerClientLoadedWorldEvent$	events differ (ticket proposed for the scenario); run of 2026-12-18 (teleport-nether-in-event/events): missing on Soulshale
+^persist\ story\ blocks$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (story-1-1/persist): Paper ["-2,200,2=minecraft:oak_sign[rotation=8,waterlogged=false]", "0,200,0=minecraft ..., Soulshale ["-2,200,2=minecraft:oak_sign[rotation=8,waterlogged=false]", "2,200,2=minecraft ...
+^persist\ story\ pt00000\.food$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (story-1-4/persist): Paper 5, Soulshale 20
+^persist\ story\ pt00000\.health$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (story-1-4/persist): Paper 10.0, Soulshale 20.0
+^persist\ story\ pt00000\.inventory$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (story-1-1/persist): Paper {"items": {"000": "item:STONEx16"}, "size": 43, "type": "PLAYER"}, Soulshale {"items": {}, "size": 43, "type": "PLAYER"}
+^persist\ story\ pt00000\.loc$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (story-1-5/persist): Paper loc:world,0.5,200.0,0.5,90.0,0.0, Soulshale loc:world,0.5,200.0,0.5,0.0,0.0
+^persist\ story\ pt00000\.saturation$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (story-1-4/persist): Paper 0.0, Soulshale 5.0
+^state\ _restart\ pt00000\.inventory$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (_restart/state): Paper {"items": {"003": "item:DIAMOND_SWORDx1"}, "size": 43, "type": "PLAYER"}, Soulshale {"items": {}, "size": 43, "type": "PLAYER"}
+^state\ _restart\ world\.difficulty$	the world difficulty set by a plugin is not kept over a restart on Soulshale (ticket proposed); run of 2026-12-18 (_restart/state): Paper NORMAL, Soulshale EASY
+^state\ bat\-wake\ entities$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (bat-wake/state): Paper ["entity:ARMOR_STAND:bstand@1,200,-4 hp=20.0", "entity:BAT@0,201,-4 hp=6.0", "en ..., Soulshale ["entity:ARMOR_STAND:bstand@1,200,-4 hp=20.0", "entity:BAT@5,204,-2 hp=6.0", "en ...
+^state\ break\-survival\-exp\ entities$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (break-survival-exp/state): Paper ["entity:ARMOR_STAND:bstand@1,200,-4 hp=20.0", "entity:ITEMx1", "entity:ITEMx2", ..., Soulshale ["entity:ARMOR_STAND:bstand@1,200,-4 hp=20.0", "entity:ITEMx2", "entity:MINECART ...
+^state\ break\-survival\-exp\ pt00001\.inventory$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (break-survival-exp/state): Paper {"items": {}, "size": 43, "type": "PLAYER"}, Soulshale {"items": {"000": "item:COBBLESTONEx1"}, "size": 43, "type": "PLAYER"}
+^state\ death\-keep\ entities$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (death-keep/state): Paper ["entity:ARMOR_STAND:bstand@1,200,-4 hp=20.0", "entity:ITEMx2", "entity:MINECART ..., Soulshale ["entity:ARMOR_STAND:bstand@1,200,-4 hp=20.0", "entity:ITEMx2", "entity:ITEMx5", ...
+^state\ death\-keep\ pt00000\.inventory$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (death-keep/state): Paper {"items": {"000": "item:STONEx10"}, "size": 43, "type": "PLAYER"}, Soulshale {"items": {"000": "item:STONEx5"}, "size": 43, "type": "PLAYER"}
+^state\ difficulty\ pt00000\.saturation$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (difficulty/state): Paper 5.0, Soulshale 6.0
+^state\ difficulty\ pt00001\.saturation$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (difficulty/state): Paper 5.0, Soulshale 6.0
+^state\ ignite\ blocks$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (ignite/state): Paper ["-2,200,2=minecraft:oak_sign[rotation=8,waterlogged=false]", "1,200,1=minecraft ..., Soulshale ["-2,200,2=minecraft:oak_sign[rotation=8,waterlogged=false]", "1,200,1=minecraft ...
+^state\ inside\-break\ pt00000\.effects$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (inside-break/state): Paper ["effect:minecraft:speed,1,47"], Soulshale ["effect:minecraft:speed,1,48"]
+^state\ inside\-chat\ pt00000\.health$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (inside-chat/state): Paper 24.17, Soulshale 20.0
+^state\ inside\-command\ entities$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (inside-command/state): Paper ["entity:ARMOR_STAND:bstand@-3,200,-3 hp=20.0", "entity:ITEMx2", "entity:MINECAR ..., Soulshale ["entity:ARMOR_STAND:bstand@1,200,-4 hp=20.0", "entity:ITEMx2", "entity:MINECART ...
+^state\ inside\-place\ blocks$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (inside-place/state): Paper ["-2,200,2=minecraft:oak_sign[rotation=8,waterlogged=false]", "0,200,0=minecraft ..., Soulshale ["-2,200,2=minecraft:oak_sign[rotation=8,waterlogged=false]", "1,200,1=minecraft ...
+^state\ lightning\ blocks$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (lightning/state): Paper ["-2,200,2=minecraft:oak_sign[rotation=8,waterlogged=false]", "2,200,2=minecraft ..., Soulshale ["-2,200,2=minecraft:oak_sign[rotation=8,waterlogged=false]", "2,200,2=minecraft ...
+^state\ move\-cancel\ pt00000\.loc$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (move-cancel/state): Paper loc:world,0.5,200.0,0.5,0.0,0.0, Soulshale loc:world,0.5,200.0,0.5,90.0,0.0
+^state\ slime\ entities$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (slime/state): Paper ["entity:ARMOR_STAND:bstand@1,200,-4 hp=20.0", "entity:ITEMx2", "entity:MINECART ..., Soulshale ["entity:ARMOR_STAND:bstand@1,200,-4 hp=20.0", "entity:ITEMx2", "entity:MINECART ...
+^state\ story\ blocks$	the world/player state after the scenario differs (follows from the events of the same scenario); run of 2026-12-18 (story-1-1/state): Paper ["-2,200,2=minecraft:oak_sign[rotation=8,waterlogged=false]", "0,200,0=minecraft ..., Soulshale ["-2,200,2=minecraft:oak_sign[rotation=8,waterlogged=false]", "2,200,2=minecraft ...
+^state\ story\ pt00000\.food$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (story-1-4/state): Paper 5, Soulshale 20
+^state\ story\ pt00000\.health$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (story-1-4/state): Paper 10.0, Soulshale 20.0
+^state\ story\ pt00000\.inventory$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (story-1-1/state): Paper {"items": {"000": "item:STONEx16"}, "size": 43, "type": "PLAYER"}, Soulshale {"items": {}, "size": 43, "type": "PLAYER"}
+^state\ story\ pt00000\.loc$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (story-1-5/state): Paper loc:world,0.5,200.0,0.5,90.0,0.0, Soulshale loc:world,0.5,200.0,0.5,0.0,0.0
+^state\ story\ pt00000\.saturation$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (story-1-4/state): Paper 0.0, Soulshale 5.0

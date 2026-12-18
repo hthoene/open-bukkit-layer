@@ -71,6 +71,15 @@ public abstract class VEnderChest extends VInventory {
         return player;
     }
 
+    /**
+     * As Paper: the ender chest inventory is no block's and no entity's; null unless the player
+     * opened it at an ender chest block (whose location this layer does not know yet).
+     */
+    @Override
+    public org.bukkit.Location getLocation() {
+        return null;
+    }
+
     @Override
     public List<HumanEntity> getViewers() {
         List<HumanEntity> viewers = new java.util.ArrayList<>();

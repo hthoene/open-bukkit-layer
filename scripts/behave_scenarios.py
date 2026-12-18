@@ -139,23 +139,27 @@ SCENARIOS = [
     {"name": "teleport-api", "steps": ["bh call playerA teleport 5.5,200,5.5", "bh call playerA teleport @pig"]},
     {"name": "teleport-cancel", "steps": ["bh policy PlayerTeleportEvent cancel", "bh call playerA teleport 5.5,200,5.5",
                                           "con tp pt00000 4 200 4"]},
+    # The client loads the new world after each change of world (PlayerClientLoadedWorldEvent, at the latest
+    # after Paper's 60 ticks of waiting for it).
+    {"name": "teleport-nether-loaded", "steps": ["bh call playerA teleport 0.5,120,0.5,world_nether", "wait 4",
+                                                 "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
     {"name": "teleport-command", "steps": ["con tp pt00000 4.5 200 4.5", "con tp pt00001 pt00000"]},
     {"name": "teleport-nether", "steps": ["bh call playerA teleport 0.5,120,0.5,world_nether", "wait 2",
                                           "bh call playerA teleport 0.5,200,0.5,world", "wait 1"]},
     {"name": "teleport-nether-in-event", "steps": [
         "bh policy PlayerCommandPreprocessEvent call:playerA:teleport:0.5,120,0.5,world_nether", "a /me goes",
-        "wait 2", "bh call playerA teleport 0.5,200,0.5,world", "wait 1"]},
+        "wait 4", "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
     {"name": "teleport-nether-in-swing", "steps": [
-        "bh policy PlayerArmSwingEvent call:playerA:teleport:0.5,120,0.5,world_nether", "a !swing", "wait 2",
-        "bh call playerA teleport 0.5,200,0.5,world", "wait 1"]},
+        "bh policy PlayerArmSwingEvent call:playerA:teleport:0.5,120,0.5,world_nether", "a !swing", "wait 4",
+        "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
     {"name": "teleport-nether-async", "steps": ["bh call playerA teleportAsync 0.5,120,0.5,world_nether", "wait 2",
                                                 "bh call playerA teleportAsync 0.5,200,0.5,world", "wait 1"]},
     {"name": "teleport-nether-async-in-event", "steps": [
         "bh policy PlayerCommandPreprocessEvent call:playerA:teleportAsync:0.5,120,0.5,world_nether", "a /me goes",
-        "wait 2", "bh call playerA teleport 0.5,200,0.5,world", "wait 1"]},
+        "wait 4", "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
     {"name": "teleport-nether-async-in-swing", "steps": [
-        "bh policy PlayerArmSwingEvent call:playerA:teleportAsync:0.5,120,0.5,world_nether", "a !swing", "wait 2",
-        "bh call playerA teleport 0.5,200,0.5,world", "wait 1"]},
+        "bh policy PlayerArmSwingEvent call:playerA:teleportAsync:0.5,120,0.5,world_nether", "a !swing", "wait 4",
+        "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
     {"name": "read-other-world-in-event", "steps": [
         "bh call playerB teleport 0.5,120,0.5,world_nether", survival(), "bh call playerA setFoodLevel 10",
         give("BREADx3"), "wait 1", "bh policy PlayerItemConsumeEvent call:playerB:getLocation", "a !useitem",

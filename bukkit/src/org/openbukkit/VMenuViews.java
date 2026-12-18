@@ -108,7 +108,7 @@ final class VMenuViews {
         }
     }
 
-    private static final Map<String, List<String>> REGISTRY_IDS = new ConcurrentHashMap<>();
+    static final Map<String, List<String>> REGISTRY_IDS = new ConcurrentHashMap<>();
 
     /** The entries of a registry in id order (the numeric ids menus show). */
     static List<String> registryIds(String registry) {

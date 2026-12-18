@@ -260,11 +260,11 @@ final class NmsBridge implements NmsHost {
     @Override
     public void sendPacket(UUID player, byte[] body, boolean skipListeners) {
         var s = Native.scratch();
-        SoulNetwork.send(
-                Native.plugin,
-                s.uuid(player),
-                bytes(s, body),
-                skipListeners ? SoulNetwork.packet_send.SKIP_LISTENERS : 0);
+        int flags = skipListeners ? SoulNetwork.packet_send.SKIP_LISTENERS : 0;
+        ServerPackets.pluginSends(player, body, flags);
+        if (SoulNetwork.send(Native.plugin, s.uuid(player), bytes(s, body), flags) != SoulCore.status.OK) {
+            ServerPackets.pluginSendFailed(player, body, flags);
+        }
     }
 
     static MemorySegment bytes(Native.Scratch s, byte[] body) {

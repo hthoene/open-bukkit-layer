@@ -291,6 +291,14 @@ public final class VMetaKinds {
         }
 
         @Override
+        public net.kyori.adventure.inventory.Book asBook() {
+            Component t = title();
+            Component a = author();
+            return net.kyori.adventure.inventory.Book.book(
+                    t == null ? Component.empty() : t, a == null ? Component.empty() : a, pages());
+        }
+
+        @Override
         public BookMeta title(Component title) {
             setTitle(title == null ? null : LEGACY.serialize(title));
             return this;

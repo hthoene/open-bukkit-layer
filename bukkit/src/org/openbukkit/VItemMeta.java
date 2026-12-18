@@ -1077,7 +1077,10 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         // CraftBukkit's keys for what they cover (as Paper writes them), the other components
         // in this layer's own key (with the item type they belong to)
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("meta-type", "UNSPECIFIC");
+        out.put("meta-type", VItemMetaReading.metaType(this, type));
+        if (this instanceof org.bukkit.inventory.meta.BlockStateMeta) {
+            out.put("blockMaterial", type.name());
+        }
         Map<String, Object> rest = toComponents();
         if (displayName != null) {
             out.put("display-name", GsonComponentSerializer.gson().serialize(displayName));
@@ -1126,6 +1129,9 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     @SuppressWarnings("unchecked")
     public static ItemMeta deserialize(Map<String, Object> map) {
         Material type = map.get("item-type") instanceof String t ? Material.matchMaterial(t) : null;
+        if ((type == null || type.isAir()) && map.get("blockMaterial") instanceof String b) {
+            type = Material.matchMaterial(b);
+        }
         if (type == null || type.isAir()) {
             type = VItemMetaReading.metaTypeMaterial(String.valueOf(map.get("meta-type")));
         }

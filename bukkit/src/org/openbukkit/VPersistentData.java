@@ -225,7 +225,8 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public PersistentDataAdapterContext getAdapterContext() {
-        return this;
+        // a context of its own, as Paper's (not the container itself)
+        return this::newPersistentDataContainer;
     }
 
     @Override

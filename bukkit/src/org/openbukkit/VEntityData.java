@@ -323,7 +323,8 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public PersistentDataAdapterContext getAdapterContext() {
-        return this;
+        // a context of its own, as Paper's (not the container itself)
+        return this::newPersistentDataContainer;
     }
 
     @Override

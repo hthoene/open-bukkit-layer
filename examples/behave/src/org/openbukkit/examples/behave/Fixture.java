@@ -415,10 +415,18 @@ final class Fixture {
             e.setSoundVariant(Pig.SoundVariant.CLASSIC);
         }));
         // adult: Vanilla makes a spawned zombie a baby at random
-        entities.put("zombie", w.spawn(at(3.5, 1, -3.5), Zombie.class, e -> {
+        Zombie zombie = w.spawn(at(3.5, 1, -3.5), Zombie.class, e -> {
             still(e, "bzombie");
             e.setAdult();
-        }));
+        });
+        // Vanilla seats a spawned baby zombie on a chicken at random (a chicken jockey)
+        org.bukkit.entity.Entity mount = zombie.getVehicle();
+        if (mount != null) {
+            mount.eject();
+            mount.remove();
+            zombie.teleport(at(3.5, 1, -3.5));
+        }
+        entities.put("zombie", zombie);
         entities.put("stand", w.spawn(at(0.5, 1, -4.5), ArmorStand.class, e -> e.customName(Component.text("bstand"))));
         entities.put("villager", w.spawn(at(5.5, 1, -5.5), Villager.class, e -> still(e, "bvillager")));
         entities.put(

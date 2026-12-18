@@ -1121,6 +1121,11 @@ final class WorldEvents {
 
         @Override
         void after() {
+            if (event instanceof CreatureSpawnEvent spawn
+                    && spawn.getEntity() instanceof VEntity v
+                    && v.removedInSpawnEvent) {
+                cancel(true);
+            }
             CANCELLED.set(cancelled());
         }
 

@@ -177,8 +177,17 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         for (ItemStack i : e.getItemsHarvested()) {
             items.add(i.getType().getKey() + "x" + i.getAmount());
         }
+        // Plugins create worlds from player events; Paper returns the new world there.
+        String created;
+        try {
+            World w = Bukkit.createWorld(new org.bukkit.WorldCreator("sa_callback").type(org.bukkit.WorldType.FLAT));
+            created = w == null ? "null" : w.getName();
+        } catch (RuntimeException failed) {
+            created = "failed: " + failed;
+        }
         synchronized (seen) {
             seen.add("harvest " + e.getHarvestedBlock().getType().getKey() + " " + e.getHand() + " " + items);
+            seen.add("callback world " + created);
         }
     }
 
@@ -201,7 +210,8 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         return p.getWalkSpeed() + " " + p.isFlying() + " " + p.getWorld().getName() + " " + p.getGameMode() + " "
                 + p.getHealth() + " " + p.getLocation().getBlockY() + " "
                 + (first == null ? "none" : first.getType() + " x" + first.getAmount()) + " "
-                + p.getEnderChest().getItem(0);
+                + p.getEnderChest().getItem(0) + " " + p.getClientBrandName() + " "
+                + (p.getVirtualHost() == null ? "null" : p.getVirtualHost().getHostString());
     }
 
     @EventHandler
@@ -248,6 +258,29 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                         .mapToInt(ItemStack::getAmount)
                         .sum())
                 : "no chest";
+    }
+
+    /**
+     * A block with physics at the world's last chunk: its neighbour chunk does not exist, Paper
+     * still sets it (and physics listeners make the layer load neighbours).
+     */
+    private Material edge(World w) {
+        org.bukkit.event.Listener physics = new org.bukkit.event.Listener() {};
+        getServer()
+                .getPluginManager()
+                .registerEvent(
+                        org.bukkit.event.block.BlockPhysicsEvent.class,
+                        physics,
+                        org.bukkit.event.EventPriority.NORMAL,
+                        (l, e) -> {},
+                        this);
+        try {
+            var edge = w.getBlockAt(29_999_999, 100, 0);
+            edge.setType(Material.STONE);
+            return edge.getType();
+        } finally {
+            org.bukkit.event.HandlerList.unregisterAll(physics);
+        }
     }
 
     @Override
@@ -370,6 +403,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                     player("pt00000").getInventory().setItemInMainHand(null);
                     getLogger().info("bush planted");
                 }
+                case "edge" -> getLogger().info("edge: " + edge(w));
                 case "preparequit" -> {
                     departing = player("pt00001");
                     departing.setLevel(11);

@@ -251,6 +251,7 @@ final class ScenarioProbe implements CommandExecutor {
                 new DamageGlowProbe().run(plugin, Bukkit.getPlayerExact(a[0]).getLocation());
             case "husk_damage" -> new HuskDamage().run(plugin, Bukkit.getPlayerExact(a[0]));
             case "bundle" -> BundleProbe.run(Bukkit.getPlayerExact(a[0]), a[1]);
+            case "bundle_result" -> BundleProbe.result(Bukkit.getPlayerExact(a[0]));
             case "vehicles_mode" -> VehicleProbe.mode(a);
             case "vehicles_seen" -> VehicleProbe.seen();
             case "vehicles_spawn" -> VehicleProbe.spawn(a);

@@ -119,9 +119,12 @@ SCENARIOS = [
     # overflowing changes (Vanilla's 32-bit weight fractions) leave every entry, fitting ones keep
     # the others; the item totals before and after show nothing lost or doubled.
     {"name": "Bundle contents", "plugins": [], "steps": [
-        *(f"probe {case} bundle pt00000 {case}" for case in (
+        # The slot command runs after the probe command that dispatches it, so a second probe reads it.
+        *(step for case in (
             "refused", "fits", "replace_overflow", "append_overflow", "append", "loot_overflow",
-            "invalid_weight", "invalid_slot")),
+            "invalid_weight") for step in (
+                f"probe {case}_start bundle pt00000 {case}", f"probe {case} bundle_result pt00000")),
+        "probe invalid_slot bundle pt00000 invalid_slot",
     ], "deviations": {
         "invalid_weight": {"why": "Vanilla edits bundle contents without a valid weight as empty, so the"
                                   " plugin's fourteen stones are lost and only the dirt stays; Soulshale"

@@ -14,7 +14,9 @@ import org.bukkit.inventory.meta.BundleMeta;
 /**
  * Bundle contents written by a plugin and changed by slot commands: the entries of the bundle in
  * container.9 before and after one case, with their item total. Stones of coprime max stack sizes
- * make weights whose fractions overflow Vanilla's 32-bit arithmetic.
+ * make weights whose fractions overflow Vanilla's 32-bit arithmetic. A command dispatched inside the
+ * probe command runs after it (Vanilla queues nested commands), so {@link #result} reads the bundle in
+ * a later probe step.
  */
 final class BundleProbe {
     private static final int SLOT = 9;
@@ -23,6 +25,8 @@ final class BundleProbe {
     private static final String EMPTY_SLOTS = "{type:\"minecraft:filtered\",item_filter:{items:\"minecraft:air\"},"
             + "slot_source:" + CONTENTS + "}";
     private static final int[] COPRIME = {61, 59, 53, 47, 43, 41, 37, 31, 29, 23, 19, 17, 13, 11};
+
+    private static List<String> before;
 
     private BundleProbe() {}
 
@@ -57,10 +61,16 @@ final class BundleProbe {
         };
     }
 
-    private static Map<String, Object> command(PlayerInventory inv, ItemStack bundle, String command) {
+    private static String command(PlayerInventory inv, ItemStack bundle, String command) {
         inv.setItem(SLOT, bundle);
-        List<String> before = entries(inv.getItem(SLOT));
+        before = entries(inv.getItem(SLOT));
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+        return "started";
+    }
+
+    /** The bundle after the last case's command, with the item totals before and after. */
+    static Object result(Player player) {
+        PlayerInventory inv = player.getInventory();
         List<String> after = entries(inv.getItem(SLOT));
         inv.setItem(SLOT, null);
         return Map.of("before", before, "after", after, "total", List.of(total(before), total(after)));

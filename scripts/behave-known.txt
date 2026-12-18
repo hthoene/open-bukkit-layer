@@ -13,6 +13,7 @@
 ^events teleport-nether missing InventoryCloseEvent$	Soulshale fires no InventoryCloseEvent when a teleport to another world closes the player's inventory (#1652 finding)
 ^events \S+ noise$	the set of timing events (Recorder.NOISE: chunk loads, tracking, game events) a scenario saw; their presence follows tick timing on both servers
 ^events \S+ (extra|missing) PlayerInventorySlotChangeEvent$	PlayerInventorySlotChangeEvent order relative to the other events of the same tick differs (#1652 finding, order only)
+^events teleport-nether-in-(event|swing) (extra|missing) PlayerArmSwingEvent$	A PlayerArmSwingEvent handler that teleports to another world moves the player after the event (next tick); Paper moves it inside the handler. Swing and interact events stay in their own world (project note 106), only joint input events move at once (#1696)
 
 # Found by the full runs with stories and restart (seed 1), one exact key each with its evidence (#1652)
 ^before\ _restart\ pt00000\.inventory$	follows from Player.saveData throwing after World.save (registered above): the persist step's loadData then reads the older player file; run of 2026-12-18 (_restart/before): Paper {"items": {"003": "item:DIAMOND_SWORDx1"}, "size": 43, "type": "PLAYER"}, Soulshale {"items": {}, "size": 43, "type": "PLAYER"}

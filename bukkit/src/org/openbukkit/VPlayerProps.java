@@ -44,7 +44,11 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     private volatile Final ended;
 
     private record Final(
-            MemorySegment info, java.util.Map<Integer, Double> props, java.util.Map<String, String> slots) {}
+            MemorySegment info,
+            java.util.Map<Integer, Double> props,
+            java.util.Map<String, String> slots,
+            String brand,
+            java.net.InetSocketAddress virtualHost) {}
 
     /** Every property the ABI knows, read once for the final state. */
     private static final int[] PROPS = java.util.Arrays.stream(SoulEntities.prop.class.getFields())
@@ -85,7 +89,8 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         }
         org.bukkit.Location at = getLocation();
         ((VEntityBase) this).remember(at.getWorld(), at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
-        ended = new Final(info, props, java.util.Map.copyOf(slots));
+        // Paper keeps the client brand and the handshake host on the player object.
+        ended = new Final(info, props, java.util.Map.copyOf(slots), getClientBrandName(), getVirtualHost());
     }
 
     /** Whether the session ended and this handle answers from its final state. */
@@ -101,6 +106,18 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     final String finalSlot(String slot) {
         Final last = ended;
         return last == null ? null : last.slots.get(slot);
+    }
+
+    /** The client brand of an ended session, as Paper keeps it; null while it runs. */
+    final String finalBrand() {
+        Final last = ended;
+        return last == null ? null : last.brand;
+    }
+
+    /** The handshake host of an ended session, as Paper keeps it; null while it runs. */
+    final java.net.InetSocketAddress finalVirtualHost() {
+        Final last = ended;
+        return last == null ? null : last.virtualHost;
     }
 
     /** The final value of a property of an ended session; null while it runs or when it was not reported. */

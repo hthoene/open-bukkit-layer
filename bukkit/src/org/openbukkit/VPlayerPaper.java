@@ -386,6 +386,9 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     /** The host and port the client connected to (its handshake). */
     @Override
     default InetSocketAddress getVirtualHost() {
+        if (((VPlayer) this).ended()) {
+            return ((VPlayer) this).finalVirtualHost();
+        }
         if (!isValid() || !NativeProps.hasPlayers()) {
             return null;
         }

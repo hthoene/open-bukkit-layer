@@ -43,11 +43,16 @@ final class BinaryNbt {
      */
     static Map<String, Object> readRoot(byte[] bytes) throws IOException {
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
-            if (in.readByte() != 10) {
-                throw new IOException("Root tag must be a named compound tag");
+            // as Vanilla's NbtIo.read: the root's name and payload first, then its type
+            byte type = in.readByte();
+            if (type != 0) {
+                in.readUTF();
+                if (type == 10) {
+                    return compound(in);
+                }
+                value(in, type);
             }
-            in.readUTF();
-            return compound(in);
+            throw new IOException("Root tag must be a named compound tag");
         } catch (IllegalArgumentException | NegativeArraySizeException e) {
             throw new IOException(e);
         }

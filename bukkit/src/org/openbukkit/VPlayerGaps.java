@@ -411,6 +411,12 @@ public interface VPlayerGaps extends Player {
         if (this instanceof VPlayer player && !player.isValid()) return false;
         if (block.getWorld() != getWorld()) throw new IllegalArgumentException("Cannot break blocks across worlds");
         if (!Ctx.mine()) return false;
+        if (block.getType().isAir()) {
+            // Paper asks the break event for air too, which then breaks nothing.
+            if (this instanceof org.bukkit.entity.Player p)
+                Layer.server.pluginManager.callEvent(new org.bukkit.event.block.BlockBreakEvent(block, p));
+            return false;
+        }
         return NativeBatch.breakBlock(
                 (VWorld) block.getWorld(), block.getX(), block.getY(), block.getZ(), getUniqueId());
     }

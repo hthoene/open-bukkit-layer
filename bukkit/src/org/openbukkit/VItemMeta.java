@@ -378,6 +378,9 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public int getEnchantLevel(Enchantment ench) {
+        if (ench == null) {
+            throw new IllegalArgumentException("Enchantment cannot be null");
+        }
         return enchants.getOrDefault(ench, 0);
     }
 
@@ -984,6 +987,9 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public void setMaxStackSize(Integer max) {
+        if (max != null && (max < 1 || max > 99)) {
+            throw new IllegalArgumentException("Max stack size must be between 1 and 99, got " + max);
+        }
         maxStack = max;
     }
 

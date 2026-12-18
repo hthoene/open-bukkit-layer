@@ -285,6 +285,9 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public <P, C> C getOrDefault(NamespacedKey key, PersistentDataType<P, C> type, C defaultValue) {
+        if (key == null || type == null) {
+            throw new IllegalArgumentException("The " + (key == null ? "key" : "type") + " cannot be null");
+        }
         C v = get(key, type);
         return v == null ? defaultValue : v;
     }
@@ -358,6 +361,9 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public PersistentDataType<?, ?> getPrimitiveStorageType(Key key) {
+        if (key == null) {
+            throw new IllegalArgumentException("The key cannot be null");
+        }
         Object p = read(new NamespacedKey(key.namespace(), key.value()));
         return switch (p) {
             case null -> null;

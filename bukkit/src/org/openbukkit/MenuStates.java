@@ -300,8 +300,9 @@ final class MenuStates {
                         ? null
                         : new MenuClose(e, player, own, reason);
             }
-            if (layerOpened(player, e) == -1) {
-                // The core closing the menu the layer replaced: the layer fired its close already.
+            if (layerOpened(player, e) == -1 || player.closeReason == InventoryCloseEvent.Reason.OPEN_NEW) {
+                // The core closing the menu the layer replaced (the layer fired its close already), or
+                // one a plugin replaces with another, which closes without an event as on Paper.
                 return null;
             }
             player.closeFired = player.closeReason != null;

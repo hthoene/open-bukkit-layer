@@ -425,7 +425,8 @@ public abstract class VPlayerMenus extends VPlayerProps {
             }
             // Where the core's close event re-entered this plugin call it was dropped: fire it here.
             // With no menu open, Paper closes the player's own inventory view, with its event.
-            if (!closeFired) {
+            // A menu a plugin replaces with another closes without one, as on Paper.
+            if (!closeFired && reason != org.bukkit.event.inventory.InventoryCloseEvent.Reason.OPEN_NEW) {
                 Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
                         view != null ? view : getOpenInventory(), reason));
             }

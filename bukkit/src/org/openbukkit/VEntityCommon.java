@@ -472,7 +472,7 @@ public abstract class VEntityCommon extends VEntityBase {
         return teleport(destination.getLocation(), cause);
     }
 
-    /** Turns the entity: a player with a teleport to where it is, other entities in place. */
+    /** Turns the entity: a player with a teleport to where it is (no event), other entities in place. */
     @Override
     public void setRotation(float yaw, float pitch) {
         if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) {
@@ -488,7 +488,8 @@ public abstract class VEntityCommon extends VEntityBase {
         at.setYaw(yaw);
         at.setPitch(pitch);
         if (this instanceof VPlayer player) {
-            if (!player.teleport(at, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN)) {
+            // Paper turns the player without a teleport event.
+            if (!player.teleport(at, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN, false)) {
                 throw new IllegalStateException("Player rotation was refused");
             }
             return;

@@ -97,10 +97,11 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
     }
 
     private void set(int state, boolean applyPhysics, String what) {
-        if (applyPhysics) NativeAccess.preparePhysics(world, x, z);
+        int load = applyPhysics ? NativeAccess.preparePhysics(world, x, z) : 0;
         // CraftBukkit removes the old block entity first: no contents, experience, record or book drop.
         int mode = (applyPhysics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS)
-                | NativeProps.skipBlockEntityDrops();
+                | NativeProps.skipBlockEntityDrops()
+                | load;
         java.util.function.IntSupplier call = () -> {
             var s = Native.scratch();
             return SoulBlocks.set(Ctx.current(), Api.world(world.id), pos(s), state, mode, s.alloc(4));

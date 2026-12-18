@@ -22,8 +22,8 @@ final class BundleProbe {
     private static final int SLOT = 9;
     private static final String CONTENTS = "{type:\"minecraft:contents\",component:\"minecraft:bundle_contents\","
             + "slot_source:{type:\"minecraft:slot_range\",slots:\"container.9\"}}";
-    private static final String EMPTY_SLOTS = "{type:\"minecraft:filtered\",item_filter:{items:\"minecraft:air\"},"
-            + "slot_source:" + CONTENTS + "}";
+    private static final String EMPTY_SLOTS =
+            "{type:\"minecraft:filtered\",item_filter:{items:\"minecraft:air\"}," + "slot_source:" + CONTENTS + "}";
     private static final int[] COPRIME = {61, 59, 53, 47, 43, 41, 37, 31, 29, 23, 19, 17, 13, 11};
 
     private static List<String> before;
@@ -35,26 +35,33 @@ final class BundleProbe {
         String replace = "item replace entity " + player.getName() + " ";
         return switch (which) {
             // Two dirt for the one would overfill the bundle: refused, the 63 stones stay.
-            case "refused" -> command(inv, bundle(stack(Material.DIRT, 1, 64), stack(Material.STONE, 63, 64)),
-                    replace + CONTENTS + " with dirt 2");
+            case "refused" ->
+                command(
+                        inv,
+                        bundle(stack(Material.DIRT, 1, 64), stack(Material.STONE, 63, 64)),
+                        replace + CONTENTS + " with dirt 2");
             // A stone for the dirt fits: the stones merge into one entry.
-            case "fits" -> command(inv, bundle(stack(Material.DIRT, 1, 64), stack(Material.STONE, 63, 64)),
-                    replace + CONTENTS + " with stone 1");
+            case "fits" ->
+                command(
+                        inv,
+                        bundle(stack(Material.DIRT, 1, 64), stack(Material.STONE, 63, 64)),
+                        replace + CONTENTS + " with stone 1");
             // A stone of 41 for the first one overflows the weight: unchanged.
-            case "replace_overflow" -> command(inv, withDirt(stones(5), 61),
-                    replace + CONTENTS + " with stone[max_stack_size=41]");
+            case "replace_overflow" ->
+                command(inv, withDirt(stones(5), 61), replace + CONTENTS + " with stone[max_stack_size=41]");
             // A stone of 41 appended to five coprime stones overflows: unchanged.
-            case "append_overflow" -> command(inv, bundle(stones(5)),
-                    replace + EMPTY_SLOTS + " with stone[max_stack_size=41]");
+            case "append_overflow" ->
+                command(inv, bundle(stones(5)), replace + EMPTY_SLOTS + " with stone[max_stack_size=41]");
             // Appending what fits keeps the stored entries.
-            case "append" -> command(inv, bundle(stones(4)),
-                    replace + EMPTY_SLOTS + " with stone[max_stack_size=43]");
+            case "append" -> command(inv, bundle(stones(4)), replace + EMPTY_SLOTS + " with stone[max_stack_size=43]");
             // Loot contents of six coprime stones overflow: unchanged.
-            case "loot_overflow" -> command(inv, bundle(stones(5)),
-                    "item modify entity " + player.getName() + " container.9 " + setContents(6));
+            case "loot_overflow" ->
+                command(
+                        inv,
+                        bundle(stones(5)),
+                        "item modify entity " + player.getName() + " container.9 " + setContents(6));
             // A plugin stores fourteen coprime stones whole; a slot command leaves them alone.
-            case "invalid_weight" -> command(inv, bundle(stones(COPRIME.length)),
-                    replace + CONTENTS + " with dirt 1");
+            case "invalid_weight" -> command(inv, bundle(stones(COPRIME.length)), replace + CONTENTS + " with dirt 1");
             // A plugin write to a slot the inventory has not fails and changes nothing.
             case "invalid_slot" -> invalidSlot(inv);
             default -> throw new IllegalArgumentException("unknown case " + which);
@@ -135,8 +142,11 @@ final class BundleProbe {
         StringBuilder entries = new StringBuilder();
         for (int i = 0; i < n; i++) {
             entries.append(i == 0 ? "" : ",")
-                    .append("{type:\"minecraft:item\",name:\"minecraft:stone\",modifier:[{type:\"minecraft:set_components\",")
-                    .append("components:{\"minecraft:max_stack_size\":").append(COPRIME[i]).append("}}]}");
+                    .append(
+                            "{type:\"minecraft:item\",name:\"minecraft:stone\",modifier:[{type:\"minecraft:set_components\",")
+                    .append("components:{\"minecraft:max_stack_size\":")
+                    .append(COPRIME[i])
+                    .append("}}]}");
         }
         return "{type:\"minecraft:set_contents\",component:\"minecraft:bundle_contents\",entries:[" + entries + "]}";
     }

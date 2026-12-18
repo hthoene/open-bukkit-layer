@@ -319,7 +319,7 @@ final class ClientEvents {
                         uuid(e, SoulEvents.ConnectionCloseEvent.player),
                         str(e, SoulEvents.ConnectionCloseEvent.name),
                         new InetSocketAddress(address, 0),
-                        true));
+                        !Ctx.primary()));
     }
 
     /**

@@ -178,6 +178,48 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         return 0;
     }
 
+    /**
+     * The value of an attribute in a removed entity's data (Vanilla's order: the base plus the
+     * {@code add_value} modifiers, times one plus the {@code add_multiplied_base} ones, times each
+     * {@code add_multiplied_total} one); {@code fallback} when it has none saved.
+     */
+    double removedValue(String attribute, double fallback) {
+        if (removedData == null || !(removedData.get("attributes") instanceof List<?> list)) {
+            return fallback;
+        }
+        for (Object o : list) {
+            if (!(o instanceof java.util.Map<?, ?> m) || !attribute.equals(m.get("id"))) {
+                continue;
+            }
+            double value = m.get("base") instanceof Number n ? n.doubleValue() : fallback;
+            List<?> mods = m.get("modifiers") instanceof List<?> l ? l : List.of();
+            for (Object mod : mods) {
+                if (mod instanceof java.util.Map<?, ?> mm
+                        && "add_value".equals(mm.get("operation"))
+                        && mm.get("amount") instanceof Number a) {
+                    value += a.doubleValue();
+                }
+            }
+            double result = value;
+            for (Object mod : mods) {
+                if (mod instanceof java.util.Map<?, ?> mm && mm.get("amount") instanceof Number a) {
+                    if ("add_multiplied_base".equals(mm.get("operation"))) {
+                        result += value * a.doubleValue();
+                    }
+                }
+            }
+            for (Object mod : mods) {
+                if (mod instanceof java.util.Map<?, ?> mm
+                        && "add_multiplied_total".equals(mm.get("operation"))
+                        && mm.get("amount") instanceof Number a) {
+                    result *= 1 + a.doubleValue();
+                }
+            }
+            return result;
+        }
+        return fallback;
+    }
+
     public int getRemainingAir() {
         return (int) prop(SoulEntities.prop.AIR, 300);
     }

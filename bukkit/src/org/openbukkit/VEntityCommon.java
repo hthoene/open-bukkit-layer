@@ -1081,7 +1081,12 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     public void setBaby(boolean baby) {
-        if (nbt().containsKey("IsBaby")) {
+        // Zombies, piglins and zoglins keep IsBaby; a prepared mob's data leaves it out, so the
+        // flag is written even where it is not seen (Vanilla makes a spawned zombie a baby at random)
+        if (this instanceof org.bukkit.entity.Zombie
+                || this instanceof org.bukkit.entity.Piglin
+                || this instanceof org.bukkit.entity.Zoglin
+                || nbt().containsKey("IsBaby")) {
             mergeNbt("{IsBaby:" + baby + "}");
         } else if (baby != isBaby()) {
             setProp(SoulEntities.prop.AGE, baby ? -24000 : 0, "Ageable.setAge");

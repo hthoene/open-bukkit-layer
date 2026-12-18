@@ -279,7 +279,9 @@ final class ActionEventsMore {
         boolean standKilled =
                 a.cause() == SoulEvents.remove_cause.DEATH && a.entity() instanceof org.bukkit.entity.ArmorStand;
         // Paper removes a player (quit, world change) without an EntityRemoveEvent.
-        boolean player = a.entity() instanceof org.bukkit.entity.Player;
+        // (a quitting player's entity may already answer as a plain entity of type PLAYER).
+        boolean player = a.entity() instanceof org.bukkit.entity.Player
+                || a.entity().getType() == org.bukkit.entity.EntityType.PLAYER;
         if (!standKilled && !player && Events.listens(EntityRemoveEvent.class)) {
             EntityRemoveEvent.Cause cause = switch (a.cause()) {
                 case SoulEvents.remove_cause.DEATH -> EntityRemoveEvent.Cause.DEATH;

@@ -394,17 +394,22 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default <T> void setMemory(org.bukkit.entity.memory.MemoryKey<T> key, T value) {
         String id = key.getKey().toString();
+        if (value != null
+                && !(value instanceof Boolean
+                        || value instanceof Integer
+                        || value instanceof Long
+                        || value instanceof java.util.UUID
+                        || value instanceof org.bukkit.Location)) {
+            // as Paper: only values of the memory types map, whatever the key's own type
+            throw new UnsupportedOperationException("Do not know how to map " + value);
+        }
+        if (this instanceof org.bukkit.entity.Player) {
+            // a player's brain registers no memory: Vanilla's brain ignores it
+            return;
+        }
         if (value == null) {
             VEntityKinds.removeField(this, "Brain", "memories", id);
             return;
-        }
-        if (!(value instanceof Boolean
-                || value instanceof Integer
-                || value instanceof Long
-                || value instanceof java.util.UUID
-                || value instanceof org.bukkit.Location)) {
-            // as Paper: only values of the memory types map, whatever the key's own type
-            throw new UnsupportedOperationException("Do not know how to map " + value);
         }
         Object nbt = switch (value) {
             case Location at -> globalPosNbt(at);
@@ -677,8 +682,9 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default float getBodyYaw() {
         if (this instanceof org.bukkit.entity.ArmorStand) {
+            Double kept = VEntityBase.removedKept(this, SoulEntities.prop.BODY_YAW);
             // Vanilla's armor stand turns its body with its yaw every tick
-            return getLocation().getYaw();
+            return kept != null ? kept.floatValue() : getLocation().getYaw();
         }
         return (float) VEntityProps.get(
                 this,
@@ -689,6 +695,11 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default void setBodyYaw(float yaw) {
         if (this instanceof org.bukkit.entity.ArmorStand && this instanceof VEntity v) {
+            if (v.removedData != null) {
+                // a removed one does not tick: the body keeps the yaw set
+                v.keep(SoulEntities.prop.BODY_YAW, yaw);
+                return;
+            }
             // Vanilla's armor stand turns its head instead: its body follows its yaw
             v.setProp(SoulEntities.prop.HEAD_YAW, yaw, "LivingEntity.setBodyYaw");
             return;

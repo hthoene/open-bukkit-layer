@@ -259,6 +259,9 @@ final class Recorder implements Listener {
                 }
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
                 v = "!" + ex.getClass().getSimpleName();
+                if (TRACE) {
+                    plugin.getLogger().log(java.util.logging.Level.WARNING, name + "." + m.getName(), ex);
+                }
             }
             fields.put(m.getName(), v);
         }

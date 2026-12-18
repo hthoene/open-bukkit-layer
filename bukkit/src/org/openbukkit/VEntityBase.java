@@ -177,6 +177,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return e;
     }
 
+    /** Where the layer last saw the entity, null when never. */
+    Location lastSeen() {
+        World w = lastWorld;
+        return w == null ? null : new Location(w, lastX, lastY, lastZ, lastYaw, lastPitch);
+    }
+
     /** Remembers where the entity is (from an event): reads the server cannot answer use it. */
     public void cacheLocation(Location at) {
         if (at == null || at.getWorld() == null) {
@@ -548,6 +554,11 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     final Double keptValue(int prop) {
         java.util.Map<Integer, Double> k = kept;
         return k == null ? null : k.get(prop);
+    }
+
+    /** What a plugin set on an entity after it was removed ({@link #keep}), null when nothing: Paper's removed entity keeps its fields. */
+    static Double removedKept(Object e, int prop) {
+        return e instanceof VEntity v && v.removedData != null ? v.keptValue(prop) : null;
     }
 
     /** The server took a value of the property again: the kept one goes. */

@@ -164,6 +164,10 @@ final class VEntityTraits {
         if (!(e instanceof VEntity v)) {
             return Api.number(VEntityGameActs.value(e, prop, what));
         }
+        Double kept = VEntityBase.removedKept(e, prop);
+        if (kept != null) {
+            return kept;
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Value.SIZE);
         VEntityBase.checkLiveHandle(v);

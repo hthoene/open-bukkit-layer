@@ -146,26 +146,35 @@ final class PlayerEvents {
 
     private static Events.State kick(MemorySegment e) {
         VPlayer p = player(e, SoulEvents.KickEvent.player);
-        if (p == null || !Events.listens(PlayerKickEvent.class)) {
+        if (p == null) {
+            return null;
+        }
+        // As Paper: the leave message names the player by its plain name.
+        Component leave = Component.translatable(
+                "multiplayer.player.left",
+                net.kyori.adventure.text.format.NamedTextColor.YELLOW,
+                Component.text(p.getName()));
+        if (!Events.listens(PlayerKickEvent.class)) {
+            p.kickLeaveMessage = leave;
+            p.kicked = true;
             return null;
         }
         Component reason = Events.fromJson(str(e, SoulEvents.KickEvent.reason));
-        PlayerKickEvent event = new PlayerKickEvent(
-                p,
-                reason,
-                Component.translatable(
-                        "multiplayer.player.left",
-                        net.kyori.adventure.text.format.NamedTextColor.YELLOW,
-                        p.displayName()),
-                PlayerKickEvent.Cause.PLUGIN);
+        PlayerKickEvent event = new PlayerKickEvent(p, reason, leave, PlayerKickEvent.Cause.PLUGIN);
         return EventStates.Fire.of(e, event, () -> {
-            if (!event.reason().equals(reason)) {
-                Events.setText(
-                        e.get(ADDRESS, SoulEvents.KickEvent.reason_out),
-                        Texts.json(event.reason()),
-                        SoulCore.text_format.JSON);
-            }
-        });
+                    if (!event.reason().equals(reason)) {
+                        Events.setText(
+                                e.get(ADDRESS, SoulEvents.KickEvent.reason_out),
+                                Texts.json(event.reason()),
+                                SoulCore.text_format.JSON);
+                    }
+                })
+                .then(() -> {
+                    if (!event.isCancelled()) {
+                        p.kickLeaveMessage = event.leaveMessage();
+                        p.kicked = true;
+                    }
+                });
     }
 
     private static Events.State statistic(MemorySegment e) {

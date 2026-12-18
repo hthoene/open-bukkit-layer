@@ -212,7 +212,8 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
 
     @Override
     public PersistentDataAdapterContext getAdapterContext() {
-        return this;
+        // a context of its own, as Paper's (not the container itself)
+        return this::newPersistentDataContainer;
     }
 
     @Override

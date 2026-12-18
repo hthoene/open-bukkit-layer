@@ -256,6 +256,11 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     /** The connection has ended, but the world keeps the player until the quit handlers return. */
     volatile boolean leaving;
 
+    /** A PlayerKickEvent went through for this player: its quit is KICKED, with the kick's leave message. */
+    volatile boolean kicked;
+
+    volatile net.kyori.adventure.text.Component kickLeaveMessage;
+
     double get(int prop) {
         Double last = finalProp(prop);
         if (last != null) {

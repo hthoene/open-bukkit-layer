@@ -4,7 +4,8 @@
 # hand-written ABI record positions, no two-letter ABI name prefix, Java compiles without
 # warnings and passes Error Prone's error checks, Java is formatted (scripts/format.sh) and keeps the
 # size limits (scripts/SizeCheck.java), API signatures match, Paper's additions to Mojang's
-# classes are built or listed, Paper's internals that popular plugins use are there or listed.
+# classes are built or listed, Paper's internals that popular plugins use are there or listed, no
+# commit silently undoes commits already on main (scripts/revert-guard.py).
 # The steps run in parallel as far as they depend on each other, and every step runs (a step whose
 # input failed is skipped); the failed steps' output follows, then the time of each step.
 # Compiled classes are kept in the cache under a hash of everything the compiler reads (sources,
@@ -80,6 +81,8 @@ size_check() {
 }
 
 step provenance "" python3 scripts/provenance.py headers
+# No commit undoes commits that already landed without naming them (a stale working tree).
+step revert-guard "" python3 scripts/revert-guard.py
 step format "" bash scripts/format.sh --check
 step size "" size_check
 step names "" bash scripts/names.sh

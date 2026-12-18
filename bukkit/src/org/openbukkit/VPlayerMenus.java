@@ -473,6 +473,10 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     @Override
     public org.bukkit.inventory.ItemStack getItemOnCursor() {
+        if (ended()) {
+            // Paper: the quit closed the player's menus and returned or dropped what it held
+            return VItemStack.empty();
+        }
         requireSession();
         if (NmsMode.running() && NmsMode.pluginMenuView(uuid) instanceof org.bukkit.inventory.InventoryView plugin) {
             return plugin.getCursor();

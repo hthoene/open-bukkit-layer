@@ -58,6 +58,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
     private java.util.UUID preparing;
     private int spawns;
     private boolean complete;
+    private final DropCopies dropCopies = new DropCopies();
 
     private static boolean configured(Rabbit mob) {
         return mob.isInvisible()
@@ -182,6 +183,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(dropCopies, this);
     }
 
     @EventHandler
@@ -250,7 +252,8 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                 + p.getHealth() + " " + p.getLocation().getBlockY() + " "
                 + (first == null ? "none" : first.getType() + " x" + first.getAmount()) + " "
                 + p.getEnderChest().getItem(0) + " " + p.getClientBrandName() + " "
-                + (p.getVirtualHost() == null ? "null" : p.getVirtualHost().getHostString());
+                + (p.getVirtualHost() == null ? "null" : p.getVirtualHost().getHostString()) + " "
+                + p.getItemOnCursor().getType() + " " + (p.getPing() >= 0);
     }
 
     @EventHandler
@@ -454,6 +457,9 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                     getLogger().info("bush planted");
                 }
                 case "edge" -> getLogger().info("edge: " + edge(w));
+                case "dropcopy", "dropcopycancel" -> dropCopies.arm(args[0].equals("dropcopycancel"));
+                case "dropcopied" ->
+                    getLogger().info("drop copies: " + dropCopies.report(w, new Location(w, 6.5, 200, -2.5)));
                 case "preparequit" -> prepareQuit();
                 case "quit" ->
                     getLogger()

@@ -102,7 +102,7 @@ interface VWorldGaps extends World {
             throw new IllegalArgumentException("Entity has already been added to a world");
         }
         @SuppressWarnings("unchecked")
-        T added = (T) Unspawned.spawn(entity, null, this);
+        T added = (T) Unspawned.add(entity, null, this);
         if (added == null) {
             throw new IllegalArgumentException("Could not add " + entity.getType() + " to the world");
         }
@@ -121,6 +121,9 @@ interface VWorldGaps extends World {
             final Map<String, Object> nbt;
             volatile boolean removed;
             volatile boolean busy;
+            /** The server's status of the last insertion it refused (0 for none). */
+            volatile int refused;
+
             VWorldActions.DropSource source;
             private Entity fresh;
             volatile long prepared;
@@ -308,6 +311,24 @@ interface VWorldGaps extends World {
             return insert(e, at, world, state);
         }
 
+        /**
+         * Paper's {@code World.addEntity} of an entity made outside the world (a copy, a
+         * snapshot's entity): the entity, also when a listener cancelled its spawn (then never
+         * added, as on Paper). In an event that only reads the world (a spawn event: a plugin
+         * cancels a drop and spawns a copy of it) the entity is added on the world's next task,
+         * with what the plugin set on it meanwhile. Null when the server refused it otherwise.
+         */
+        static Entity add(Entity e, Location at, World world) {
+            State state = state(e);
+            if (state != null) state.refused = SoulCore.status.OK;
+            if (spawn(e, at, world) != null) return e;
+            if (state == null || state(e) != state) return null;
+            int refused = state.refused;
+            if (refused != SoulCore.status.OK && WorldEvents.spawnCancelled()) return e;
+            if (NativeAccess.defer(world, refused, () -> spawn(e, at, world))) return e;
+            return null;
+        }
+
         static Entity insert(Entity e, Location at, World world, State state) {
             synchronized (state) {
                 state.fresh = null;
@@ -324,7 +345,9 @@ interface VWorldGaps extends World {
                 if (at != null) data.put("Rotation", List.of(at.getYaw(), at.getPitch()));
                 String snbt = VWorld.withUuid(Snbt.write(data), e.getUniqueId());
                 VWorld destination = (VWorld) world;
-                if (!destination.addDraft(target, e, snbt, state.source, state.prepared)) return null;
+                int status = destination.addDraft(target, e, snbt, state.source, state.prepared);
+                state.refused = status;
+                if (status != SoulCore.status.OK) return null;
                 VEntity v = (VEntity) e;
                 v.world = destination;
                 v.draft = null;

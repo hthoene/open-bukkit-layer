@@ -775,6 +775,17 @@ SCENARIOS = [
                                      " every entity at its type's Vanilla range, the range the caller passes in",
                               "expect": [r"tracking: zombie 128 -> 128"]},
      }},
+    # A one-block plugin's drop toss: its ItemSpawnEvent listener cancels a block's drop and spawns a
+    # copy 0.8 higher (Entity.copy(Location)); Paper returns the copy also when the copy's own spawn
+    # event is cancelled, and no item is duplicated or lost.
+    {"name": "Drop copies", "plugins": ["local:serverapi"], "steps": [
+        "con setblock 6 200 -3 oak_log", "con sa dropcopy", "con setblock 6 200 -3 air destroy", "wait 2",
+        "run copied sa dropcopied", "con kill @e[type=item]",
+        "con setblock 6 200 -3 oak_log", "con sa dropcopycancel", "con setblock 6 200 -3 air destroy", "wait 2",
+        "run cancelled sa dropcopied",
+    ],
+     "expect": {"console:copied": [r"drop copies: \[ITEM valid true OAK_LOG x1\] lying \[OAK_LOG x1\]"],
+                "console:cancelled": [r"drop copies: \[ITEM valid false OAK_LOG x1\] lying \[\]"]}},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "run projectile sa projectile", "run creatures sa creatures",
         "run cmi sa cmi", "wait 1", "run cmiview sa cmiview",
@@ -802,7 +813,7 @@ SCENARIOS = [
                 "console:edge": [r"edge: STONE"],
                 "console:seen": [r"callback world sa_callback"],
                 "console:quit": [r"quit: world CREATIVE 11 0\.3 7\.0 13, online after: false, after quit: "
-                                 r"0\.2 false world CREATIVE 7\.0 \d+ STONE x5 null null 127\.0\.0\.1"]}},
+                                 r"0\.2 false world CREATIVE 7\.0 \d+ STONE x5 null null 127\.0\.0\.1 AIR true"]}},
     {"name": "Client views", "plugins": ["local:clientviews"],
      "drop": [r"view: got level_event (1025|2001) ", r"view: got health 20\.0 food=20 ",
               r"view: got (entity_event (self|other) (3|15|19|22|23|24|28)|experience 0\.00 level=0 total=0)$",

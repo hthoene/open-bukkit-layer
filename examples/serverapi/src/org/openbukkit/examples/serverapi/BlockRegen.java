@@ -11,7 +11,8 @@ import org.bukkit.plugin.Plugin;
  * A one-block plugin's block: a player breaks it and the plugin sets it again one tick later
  * ({@code runTaskLater(…, 1)} from the BlockBreakEvent). On Paper the task runs before the world
  * ticks after the break's packet (at the same game time), so the client gets the new block with
- * the break's acknowledgement and the player keeps standing on it.
+ * the break's acknowledgement and the player keeps standing on it. The task also sees the day
+ * time of the break: the scheduler runs before the clocks advance.
  */
 final class BlockRegen implements Listener {
     private final Plugin plugin;
@@ -33,6 +34,7 @@ final class BlockRegen implements Listener {
         armed = false;
         var block = e.getBlock();
         long broke = block.getWorld().getGameTime();
+        long day = block.getWorld().getFullTime();
         result = "not set";
         plugin.getServer()
                 .getScheduler()
@@ -41,7 +43,9 @@ final class BlockRegen implements Listener {
                         () -> {
                             block.setType(Material.STONE);
                             result = "set at the break's game time "
-                                    + (block.getWorld().getGameTime() == broke);
+                                    + (block.getWorld().getGameTime() == broke)
+                                    + " day time "
+                                    + (block.getWorld().getFullTime() == day);
                         },
                         1);
     }

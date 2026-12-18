@@ -129,6 +129,16 @@ SCENARIOS = [
         r'\["SURVIVAL", "CREATIVE", "PLUGIN", true, 7, 13, "APPLE", 3\], "CREATIVE", '
         r'\["CREATIVE", "SURVIVAL", "PLUGIN", true, 7, 13, "APPLE", 3\], "CREATIVE"\]$',
     ]}},
+    # The voice chat handles its plugin messages in the sender's world tick and checks canSee for
+    # every online player, also one in another world (its handshake and a state change, then the
+    # probe's own message reads the same).
+    {"name": "Simple Voice Chat", "plugins": ["Simple Voice Chat"],
+     "files": {"plugins/voicechat/voicechat-server.properties": "port=-1\n"}, "steps": [
+        "con execute in minecraft:the_nether run tp pt00001 0.5 120 0.5", "wait 3",
+        "probe start visibility pt00000", "a !payload voicechat:request_secret 00000014",
+        "a !payload voicechat:update_state 00", "a !payload openbukkit:see", "wait 2",
+        "probe seen visibility_result",
+    ], "expect": {"seen": [r'^\[\["pt00000=true/true", "pt00001=true/true"\], \[\]\]$']}},
     {"name": "EssentialsX", "plugins": ["EssentialsX", "Vault"], "mask": [r"\d+ seconds?"], "steps": [
         "a /sethome base", "con tp pt00000 20.5 200 20.5", "a /home base", "wait 2",
         "probe home player pt00000", "chat homes",
@@ -973,5 +983,5 @@ SUITE = [
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data",
     "GrimAC", "InteractiveChat", "TPort",
-    "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner",
+    "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
 ]

@@ -52,13 +52,15 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * pickups of {@link ArrowProbe} ({@code arrows_mode}, {@code arrows_seen}), the drops and picks of
  * {@link DropPickProbe} ({@code drops_mode}, {@code drops_seen}, {@code picks_mode}, {@code
  * picks_seen}, {@code held}, {@code item_types}), the vehicle events of
- * {@link VehicleProbe} ({@code vehicles_mode}, {@code vehicles_seen}, {@code vehicles_spawn}).
+ * {@link VehicleProbe} ({@code vehicles_mode}, {@code vehicles_seen}, {@code vehicles_spawn}), the
+ * visibility reads of {@link VisibilityProbe} ({@code visibility <viewer>}, {@code visibility_result}).
  */
 final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private final ProbePlugin plugin;
     private InteractionDrops interactionDrops;
     private GameModeProbe gameMode;
+    private VisibilityProbe visibility;
     private volatile String asyncItem;
     private DeathAttributes deathAttributes;
     private InteractionProbe interaction;
@@ -185,6 +187,11 @@ final class ScenarioProbe implements CommandExecutor {
                 yield "started";
             }
             case "game_mode_result" -> gameMode.result();
+            case "visibility" -> {
+                visibility = new VisibilityProbe(plugin, Bukkit.getPlayerExact(a[0]));
+                yield "started";
+            }
+            case "visibility_result" -> visibility.result();
             case "death_attributes" -> {
                 deathAttributes = new DeathAttributes();
                 Bukkit.getPluginManager().registerEvents(deathAttributes, plugin);

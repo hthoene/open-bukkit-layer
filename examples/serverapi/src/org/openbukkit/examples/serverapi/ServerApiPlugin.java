@@ -322,6 +322,15 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         }
     }
 
+    private void prepareQuit() {
+        departing = player("pt00001");
+        departing.setLevel(11);
+        departing.setWalkSpeed(0.3f);
+        departing.setFoodLevel(13);
+        departing.setHealth(7);
+        departing.getInventory().setItem(0, new org.bukkit.inventory.ItemStack(Material.STONE, 5));
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length != 1) {
@@ -445,14 +454,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                     getLogger().info("bush planted");
                 }
                 case "edge" -> getLogger().info("edge: " + edge(w));
-                case "preparequit" -> {
-                    departing = player("pt00001");
-                    departing.setLevel(11);
-                    departing.setWalkSpeed(0.3f);
-                    departing.setFoodLevel(13);
-                    departing.setHealth(7);
-                    departing.getInventory().setItem(0, new org.bukkit.inventory.ItemStack(Material.STONE, 5));
-                }
+                case "preparequit" -> prepareQuit();
                 case "quit" ->
                     getLogger()
                             .info("quit: " + quitState + ", online after: " + departing.isOnline() + ", after quit: "

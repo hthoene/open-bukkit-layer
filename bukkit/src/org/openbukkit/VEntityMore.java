@@ -266,7 +266,10 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
                 throw new IllegalArgumentException("Location has no world");
             }
             Entity e = createEntity(to.getWorld());
-            if (!e.spawnAt(to)) throw new IllegalArgumentException("Could not spawn " + type + " at " + to);
+            // Paper's World.addEntity: the copy also when a listener cancelled its spawn
+            if (VWorldGaps.Unspawned.add(e, to, to.getWorld()) == null) {
+                throw new IllegalArgumentException("Could not spawn " + type + " at " + to);
+            }
             return e;
         }
     }

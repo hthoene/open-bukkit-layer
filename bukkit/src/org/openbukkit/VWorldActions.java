@@ -72,16 +72,17 @@ public abstract class VWorldActions extends VWorldRules {
 
     record DropSource(VPlayer player, int slot, String expected, int count) {}
 
-    boolean addDraft(Location loc, Entity entity, String nbt, DropSource source, long prepared) {
+    /** Adds an entity made outside the world; the server's status (OK once it is in the world). */
+    int addDraft(Location loc, Entity entity, String nbt, DropSource source, long prepared) {
         Spawned spawned = spawnNow(loc, entity.getType(), nbt, source, prepared);
-        if (spawned.status != SoulCore.status.OK) return false;
+        if (spawned.status != SoulCore.status.OK) return spawned.status;
         if (!entity.getUniqueId().equals(spawned.uuid)) {
             Ctx.check(
                     SoulEntities.remove(Ctx.current(), Native.scratch().uuid(spawned.uuid)),
                     "Discard mismatched spawn");
             throw new IllegalStateException("Spawn returned a different UUID");
         }
-        return true;
+        return SoulCore.status.OK;
     }
 
     private Spawned spawnNow(

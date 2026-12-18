@@ -115,6 +115,28 @@ SCENARIOS = [
         "glow": [r'^\[false, true, false, true, true\]$'],
         "husk": [r'^\[0\.94, 3\.0, -0\.06, 2\.94, 17\.06\]$'],
     }},
+    # Bundle contents a plugin wrote, changed by slot commands and loot (#1649): refused and
+    # overflowing changes (Vanilla's 32-bit weight fractions) leave every entry, fitting ones keep
+    # the others; the item totals before and after show nothing lost or doubled.
+    {"name": "Bundle contents", "plugins": [], "steps": [
+        *(f"probe {case} bundle pt00000 {case}" for case in (
+            "refused", "fits", "replace_overflow", "append_overflow", "append", "loot_overflow",
+            "invalid_weight", "invalid_slot")),
+    ], "deviations": {
+        "invalid_weight": {"why": "Vanilla edits bundle contents without a valid weight as empty, so the"
+                                  " plugin's fourteen stones are lost and only the dirt stays; Soulshale"
+                                  " leaves them untouched",
+                           "expect": [r'"after": \["STONE:1/61", "STONE:1/59", .*"STONE:1/11"\], '
+                                      r'"before": \[.*\], "total": \[14, 14\]']},
+    }, "expect": {
+        "refused": [r'"after": \["DIRT:1/64", "STONE:63/64"\].*"total": \[64, 64\]'],
+        "fits": [r'"after": \["STONE:64/64"\].*"total": \[64, 64\]'],
+        **{label: [r'"total": \[(\d+), \1\]'] for label in (
+            "replace_overflow", "append_overflow", "loot_overflow")},
+        "append": [r'"after": \["STONE:1/61", "STONE:1/59", "STONE:1/53", "STONE:1/47", "STONE:1/43"\]'],
+        "invalid_slot": [r'"after": \["STONE:1/61", "STONE:1/59", "STONE:1/53"\], "bundles": 1, '
+                         r'"outcome": "refused"'],
+    }},
     {"name": "Baseline (no plugins)", "plugins": [], "steps": [
         "a /give pt00001 diamond 5", "a /tp pt00001 6.5 200 2.5", "wait 1",
         "probe give player pt00001", "b hello from b", "chat chat",
@@ -970,7 +992,7 @@ SUITE = [
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
-    "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data",
+    "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Bundle contents",
     "GrimAC", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner",
 ]

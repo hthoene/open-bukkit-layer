@@ -96,11 +96,16 @@ interface VServerPaper extends Server {
         var out = Native.scratch().alloc(SoulCore.Location.SIZE);
         Ctx.check(org.openbukkit.abi.SoulWorlds.spawn(Ctx.current(), Api.world(id), out), "Server.setRespawnWorld");
         var at = Events.location(out, 0);
-        VanillaDispatch.apply(
-                id,
-                "setworldspawn " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ() + " " + at.getYaw()
-                        + " " + at.getPitch(),
-                "Server.setRespawnWorld");
+        WorldSystemEvents.respawnWorldChange = true;
+        try {
+            VanillaDispatch.apply(
+                    id,
+                    "setworldspawn " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ() + " " + at.getYaw()
+                            + " " + at.getPitch(),
+                    "Server.setRespawnWorld");
+        } finally {
+            WorldSystemEvents.respawnWorldChange = false;
+        }
     }
 
     /** {@code reloadResources} with the selected data packs: recipes, advancements, tags and loot again. */

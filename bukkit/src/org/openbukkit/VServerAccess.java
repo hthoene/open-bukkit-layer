@@ -87,6 +87,9 @@ public abstract class VServerAccess extends VServerSystems {
         return (B) (type == io.papermc.paper.ban.BanListType.IP ? VBanList.IPS : VBanList.PROFILES);
     }
 
+    /** An offline player object for {@code id}, with the name known from an earlier join. */
+    abstract OfflinePlayer offlineObject(UUID id);
+
     /** The players on an access list ({@link SoulServer.access_list}). */
     final Set<OfflinePlayer> onList(int list, String what) {
         Set<UUID> ids = new LinkedHashSet<>();
@@ -95,9 +98,10 @@ public abstract class VServerAccess extends VServerSystems {
                 Native.forEach(
                         sink -> SoulServer.access_list(Native.plugin, list, sink), item -> ids.add(Native.uuid(item))),
                 what);
+        // As Paper: offline player objects, also for the players online
         Set<OfflinePlayer> out = new LinkedHashSet<>();
         for (UUID id : ids) {
-            out.add(getOfflinePlayer(id));
+            out.add(offlineObject(id));
         }
         return out;
     }
@@ -284,10 +288,10 @@ public abstract class VServerAccess extends VServerSystems {
     private record Pack(UUID getId, String getUrl, String getHash, String getPrompt, boolean isRequired)
             implements org.bukkit.packs.ResourcePack {}
 
-    /** What players see when the server stops (Paper's default message). */
+    /** What players see when the server stops: Vanilla's translatable message, as the core sends it. */
     @Override
     public Component shutdownMessage() {
-        return Component.text("Server closed");
+        return Component.translatable("multiplayer.disconnect.server_shutdown");
     }
 
     /** {@code settings.deprecated-verbose} of bukkit.yml. */

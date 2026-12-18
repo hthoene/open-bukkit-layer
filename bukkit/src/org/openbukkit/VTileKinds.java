@@ -345,6 +345,7 @@ final class VTileKinds {
 
         @Override
         public SignSide getTargetSide(Player player) {
+            VEntityKinds.notNull(player, "player");
             return getSide(getInteractableSideFor(player.getX(), player.getZ()));
         }
 
@@ -364,7 +365,13 @@ final class VTileKinds {
             } else {
                 return Side.FRONT;
             }
-            float angle = (float) Math.toDegrees(Math.atan2(pz - (z + cz), px - (x + cx))) - 90;
+            double dx = px - (x + cx);
+            double dz = pz - (z + cz);
+            if (!Double.isFinite(dx) || !Double.isFinite(dz)) {
+                // Vanilla's Mth.atan2 gives NaN for an infinite distance: the angle test fails
+                return Side.BACK;
+            }
+            float angle = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90;
             float diff = Math.abs(((angle - rot) % 360 + 540) % 360 - 180);
             return diff <= 90 ? Side.FRONT : Side.BACK;
         }

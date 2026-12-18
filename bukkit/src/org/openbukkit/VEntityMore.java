@@ -302,6 +302,9 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     @Override
     default void setInvulnerableTime(int ticks) {
         // Paper's field apart from a living entity's no-damage ticks: neither saved nor sent, kept here
+        if (ticks < 0) {
+            throw new IllegalArgumentException("ticks must be >= 0");
+        }
         if (this instanceof VEntity v) {
             v.keep(VEntity.KEPT_INVULNERABLE_TIME, ticks);
         }

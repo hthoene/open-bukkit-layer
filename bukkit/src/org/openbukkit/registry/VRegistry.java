@@ -310,6 +310,12 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
             RegistryKey<T> registryKey, TagKey<T> tagKey, List<io.papermc.paper.registry.TypedKey<T>> values)
             implements Tag<T> {
         @Override
+        public Collection<T> resolve() {
+            return resolve(
+                    io.papermc.paper.registry.RegistryAccess.registryAccess().getRegistry(registryKey()));
+        }
+
+        @Override
         public Collection<T> resolve(Registry<T> registry) {
             List<T> out = new java.util.ArrayList<>();
             for (io.papermc.paper.registry.TypedKey<T> k : values) {

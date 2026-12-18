@@ -508,44 +508,22 @@ public abstract class VServerExtra implements Server, VServerPaper {
     // ----- Spawning defaults: the server's are the main world's as it started (Vanilla's caps
     // unless configured); what plugins set on a world stays that world's, as on Paper.
 
-    /** The main world's spawn limits and spawn intervals when the server started, by category. */
-    java.util.Map<org.bukkit.entity.SpawnCategory, int[]> spawnDefaults =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** Keeps the main world's spawn settings as the server's (once its worlds are there). */
-    public void keepSpawnDefaults() {
-        if (getWorlds().isEmpty()) {
-            return;
-        }
-        for (org.bukkit.entity.SpawnCategory c : org.bukkit.entity.SpawnCategory.values()) {
-            spawnDefault(c);
-        }
-    }
-
-    private int[] spawnDefault(org.bukkit.entity.SpawnCategory category) {
+    /** As Paper: the server's spawn limit is the main world's current one. */
+    @Override
+    public int getSpawnLimit(org.bukkit.entity.SpawnCategory category) {
         if (category == null) {
             throw new IllegalArgumentException("SpawnCategory cannot be null");
         }
-        return spawnDefaults.computeIfAbsent(category, c -> {
-            org.bukkit.World w = getWorlds().getFirst();
-            try {
-                return new int[] {w.getSpawnLimit(c), (int) w.getTicksPerSpawns(c)};
-            } catch (IllegalArgumentException e) {
-                return new int[] {-1, -1};
-            }
-        });
+        return getWorlds().getFirst().getSpawnLimit(category);
     }
 
-    @Override
-    public int getSpawnLimit(org.bukkit.entity.SpawnCategory category) {
-        int[] d = spawnDefault(category);
-        return d[0] >= 0 ? d[0] : getWorlds().getFirst().getSpawnLimit(category);
-    }
-
+    /** As Paper: the server's spawn interval is the main world's current one. */
     @Override
     public int getTicksPerSpawns(org.bukkit.entity.SpawnCategory category) {
-        int[] d = spawnDefault(category);
-        return d[1] >= 0 ? d[1] : (int) getWorlds().getFirst().getTicksPerSpawns(category);
+        if (category == null) {
+            throw new IllegalArgumentException("SpawnCategory cannot be null");
+        }
+        return (int) getWorlds().getFirst().getTicksPerSpawns(category);
     }
 
     @Override

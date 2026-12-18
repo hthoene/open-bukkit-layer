@@ -49,6 +49,18 @@ public final class KeyedStandIn implements InvocationHandler {
                 break;
             case "isRegistered":
                 return true;
+            case "is":
+                if (m.getParameterCount() == 1) {
+                    return switch (args[0]) {
+                        case io.papermc.paper.registry.TypedKey<?> k ->
+                            key.asString().equals(k.key().asString());
+                        case io.papermc.paper.registry.tag.TagKey<?> t ->
+                            VTag.has(t.registryKey().key().asString(), t.key().asString(), key);
+                        case net.kyori.adventure.key.Key k -> key.asString().equals(k.asString());
+                        case null, default -> false;
+                    };
+                }
+                break;
             case "translationKey", "getTranslationKey":
                 return translationKey;
             case "equals":

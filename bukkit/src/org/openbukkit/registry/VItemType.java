@@ -20,7 +20,7 @@ import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
 /** An item type with its Vanilla facts, read once from the server ({@code data.item_type}). */
-public abstract class VItemType implements ItemType.Typed<ItemMeta> {
+public abstract class VItemType implements ItemType.Typed<ItemMeta>, KeyedElement<ItemType> {
     private static final MethodHandle NEW = Impl.constructor(VItemType.class, NamespacedKey.class, Info.class);
 
     private final NamespacedKey key;

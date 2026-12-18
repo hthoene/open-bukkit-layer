@@ -626,6 +626,10 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public List<Entity> getNearbyEntities(double x, double y, double z) {
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
+            // as Paper: Vanilla's entity lookup in a box without finite bounds finds none
+            return new ArrayList<>();
+        }
         List<Entity> result = new ArrayList<>(world.getNearbyEntities(getLocation(), x, y, z));
         result.remove(this);
         return result;
@@ -700,9 +704,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean removePassenger(Entity passenger) {
-        if (passenger == null) {
-            return false;
-        }
+        VEntityKinds.notNull(passenger, "Entity");
         List<Entity> riders = removedRiders;
         if (riders != null) {
             riders.remove(passenger);

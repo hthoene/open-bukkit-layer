@@ -391,6 +391,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public boolean addEnchant(Enchantment ench, int level, boolean ignoreLevelRestriction) {
+        VEntityKinds.notNull(ench, "Enchantment");
         if (!ignoreLevelRestriction && (level < ench.getStartLevel() || level > ench.getMaxLevel())) {
             return false;
         }
@@ -400,6 +401,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public boolean removeEnchant(Enchantment ench) {
+        VEntityKinds.notNull(ench, "Enchantment");
         return enchants.remove(ench) != null;
     }
 
@@ -1274,6 +1276,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     @Override
     public java.util.Collection<org.bukkit.attribute.AttributeModifier> getAttributeModifiers(
             org.bukkit.attribute.Attribute attribute) {
+        VEntityKinds.notNull(attribute, "Attribute");
         List<org.bukkit.attribute.AttributeModifier> out = new ArrayList<>();
         modifiers().stream().filter(e -> e.getKey().equals(attribute)).forEach(e -> out.add(e.getValue()));
         return out.isEmpty() ? null : out;
@@ -1307,6 +1310,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public boolean removeAttributeModifier(org.bukkit.attribute.Attribute attribute) {
+        VEntityKinds.notNull(attribute, "Attribute");
         List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = modifiers();
         boolean removed = all.removeIf(e -> e.getKey().equals(attribute));
         modifiers(all);

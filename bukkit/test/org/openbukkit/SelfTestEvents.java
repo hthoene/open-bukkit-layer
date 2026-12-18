@@ -638,7 +638,7 @@ final class SelfTestEvents {
                 .addEffect(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.teleportRandomlyEffect(8))
                 .addEffect(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.clearAllStatusEffects())
                 .addEffect(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.playSoundConsumeEffect(
-                        net.kyori.adventure.key.Key.key("entity.cat.ambient")))
+                        org.bukkit.Sound.ENTITY_CAT_AMBIENT))
                 .build();
         @SuppressWarnings("unchecked")
         var nbt = (java.util.Map<String, Object>) VUseComponents.write(consumable);
@@ -666,7 +666,7 @@ final class SelfTestEvents {
                         .factor(1)
                         .build())
                 .bypassedBy(fire)
-                .blockSound(net.kyori.adventure.key.Key.key("item.shield.block"))
+                .blockSound(org.bukkit.Sound.ITEM_SHIELD_BLOCK)
                 .build();
         @SuppressWarnings("unchecked")
         var blockingNbt = (java.util.Map<String, Object>) VUseComponents.write(blocking);

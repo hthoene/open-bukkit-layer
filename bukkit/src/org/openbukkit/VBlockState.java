@@ -68,6 +68,7 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
 
     @Override
     public void setType(Material type) {
+        VEntityKinds.notNull(type, "Material");
         state = Materials.state(type);
     }
 
@@ -78,6 +79,7 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
 
     @Override
     public void setBlockData(org.bukkit.block.data.BlockData data) {
+        VEntityKinds.notNull(data, "BlockData");
         state = ((VBlockData) data).state;
     }
 

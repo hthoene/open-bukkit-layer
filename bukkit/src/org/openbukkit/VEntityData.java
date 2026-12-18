@@ -41,8 +41,8 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public <P, C> void set(NamespacedKey key, PersistentDataType<P, C> type, C value) {
+        Object p = VPersistentData.primitiveOf(key, type, value, this);
         entity.checkSession();
-        Object p = type.toPrimitive(value, this);
         int kind;
         byte[] bytes;
         switch (p) {
@@ -155,6 +155,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public void copyTo(PersistentDataContainer other, boolean replace) {
+        VEntityKinds.notNull(other, "The target container");
         VPersistentData.fromNbt(snapshot()).copyTo(other, replace);
     }
 
@@ -268,6 +269,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public <P, C> C get(NamespacedKey key, PersistentDataType<P, C> type) {
+        VPersistentData.check(key, type);
         Object p = read(key);
         if (p == null) {
             return null;
@@ -294,6 +296,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public <P, C> boolean has(NamespacedKey key, PersistentDataType<P, C> type) {
+        VPersistentData.check(key, type);
         Object p = read(key);
         if (p instanceof Nested n) {
             return n.holder(key).has(key, type);
@@ -303,6 +306,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public boolean has(NamespacedKey key) {
+        VEntityKinds.notNull(key, "The NamespacedKey key");
         return read(key) != null;
     }
 

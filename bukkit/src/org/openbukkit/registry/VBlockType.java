@@ -19,7 +19,7 @@ import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
 /** A block type with its Vanilla facts, read once from the server ({@code data.block_type}). */
-public abstract class VBlockType implements BlockType.Typed<BlockData> {
+public abstract class VBlockType implements BlockType.Typed<BlockData>, KeyedElement<BlockType> {
     private static final MethodHandle NEW = Impl.constructor(VBlockType.class, NamespacedKey.class, Info.class);
 
     private final NamespacedKey key;

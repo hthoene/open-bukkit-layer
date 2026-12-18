@@ -82,7 +82,8 @@ final class ServerPing {
                 e.get(JAVA_INT, SoulEvents.ServerListPingEvent.max),
                 version,
                 protocol,
-                icon);
+                icon,
+                Bukkit.getServer().getContact());
         String sample = Events.str(e, SoulEvents.ServerListPingEvent.sample);
         if (!sample.isEmpty()) {
             for (JsonElement el : JsonParser.parseString(sample).getAsJsonArray()) {

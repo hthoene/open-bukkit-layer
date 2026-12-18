@@ -231,6 +231,11 @@ public abstract class VBlockInventory extends VInventory {
         return status == org.openbukkit.abi.SoulCore.status.OK;
     }
 
+    /** As Paper, the live contents are read from any thread: here on the world's owner. */
+    private boolean liveAsync() {
+        return snapshot == null && world != null && Ctx.asyncTask();
+    }
+
     /** All slots at once (one read of the block entity). */
     private VItemStack[] all() {
         VItemStack[] out = new VItemStack[size];
@@ -287,6 +292,9 @@ public abstract class VBlockInventory extends VInventory {
         if (index < 0 || index >= size) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
+        if (liveAsync()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, () -> slot(index));
+        }
         VCustomInventory store = independent();
         if (store != null) return store.slot(index);
         VItemStack v = all()[index];
@@ -337,6 +345,9 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     public ItemStack[] getContents() {
+        if (liveAsync()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, this::getContents);
+        }
         VCustomInventory store = independent();
         if (store != null) return store.getContents();
         VItemStack[] items = all();

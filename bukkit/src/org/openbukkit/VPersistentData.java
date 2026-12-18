@@ -96,7 +96,27 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public <P, C> void set(NamespacedKey key, PersistentDataType<P, C> type, C value) {
-        values.put(key, type.toPrimitive(value, this));
+        values.put(key, primitiveOf(key, type, value, this));
+    }
+
+    /** As Paper: the arguments checked (IllegalArgumentException), the value as its primitive type. */
+    static <P, C> P primitiveOf(
+            NamespacedKey key, PersistentDataType<P, C> type, C value, PersistentDataAdapterContext context) {
+        check(key, type);
+        VEntityKinds.notNull(value, "The provided value");
+        P p = type.toPrimitive(value, context);
+        if (!type.getPrimitiveType().isInstance(p)) {
+            throw new IllegalArgumentException(
+                    "The found tag instance (" + p.getClass().getSimpleName() + ") cannot store "
+                            + type.getPrimitiveType().getSimpleName());
+        }
+        return p;
+    }
+
+    /** As Paper: a null key or type is an IllegalArgumentException. */
+    static void check(NamespacedKey key, PersistentDataType<?, ?> type) {
+        VEntityKinds.notNull(key, "The NamespacedKey key");
+        VEntityKinds.notNull(type, "The provided type");
     }
 
     @Override
@@ -126,17 +146,20 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public <P, C> boolean has(NamespacedKey key, PersistentDataType<P, C> type) {
+        check(key, type);
         Object v = values.get(key);
         return v != null && primitive(v, type.getPrimitiveType()) != null;
     }
 
     @Override
     public boolean has(NamespacedKey key) {
+        VEntityKinds.notNull(key, "The NamespacedKey key");
         return values.containsKey(key);
     }
 
     @Override
     public <P, C> C get(NamespacedKey key, PersistentDataType<P, C> type) {
+        check(key, type);
         Object v = values.get(key);
         if (v == null) {
             return null;
@@ -229,6 +252,7 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public void copyTo(PersistentDataContainer other, boolean replace) {
+        VEntityKinds.notNull(other, "The target container");
         if (!(other instanceof VPersistentData o)) {
             // a stored container (a block's, an entity's, an item's): its values as one write
             Map<String, Object> nbt = toNbt();

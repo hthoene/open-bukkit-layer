@@ -88,6 +88,21 @@ public final class VMenuTypes {
         }
 
         @Override
+        public boolean is(io.papermc.paper.registry.TypedKey k) {
+            return k != null && is(k.key());
+        }
+
+        @Override
+        public boolean is(net.kyori.adventure.key.Key k) {
+            return k != null && key.asString().equals(k.asString());
+        }
+
+        @Override
+        public boolean is(io.papermc.paper.registry.tag.TagKey tag) {
+            return tag != null && org.openbukkit.registry.KeyedElement.tagged(this, tag);
+        }
+
+        @Override
         public InventoryView create(HumanEntity player, Component title) {
             return builder().title(title).build(player);
         }
@@ -144,6 +159,7 @@ public final class VMenuTypes {
         private Location location;
         private Merchant merchant;
         private boolean checkReachable;
+        private java.util.function.Predicate<? super HumanEntity> validator;
 
         Builder(Type type) {
             this.type = type;
@@ -156,6 +172,7 @@ public final class VMenuTypes {
             b.location = location == null ? null : location.clone();
             b.merchant = merchant;
             b.checkReachable = checkReachable;
+            b.validator = validator;
             return b;
         }
 
@@ -168,6 +185,12 @@ public final class VMenuTypes {
         @Override
         public Builder checkReachable(boolean checkReachable) {
             this.checkReachable = checkReachable;
+            return this;
+        }
+
+        @Override
+        public Builder validator(java.util.function.Predicate validator) {
+            this.validator = validator;
             return this;
         }
 
@@ -190,6 +213,7 @@ public final class VMenuTypes {
             }
             VInventoryView view = (VInventoryView) createView(player);
             view.checkReachable = checkReachable;
+            view.validator = validator;
             if (view.top instanceof VMenuInventory m) m.builder = true;
             if (location != null && org.openbukkit.abi.SoulMenuTargets.available())
                 view.target = VMenuTarget.capture(view.top);

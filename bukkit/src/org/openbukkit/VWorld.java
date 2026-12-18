@@ -473,15 +473,10 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         if (location == null || !equals(location.getWorld())) {
             throw new IllegalArgumentException("Location is from different world");
         }
+        // as Paper: the box of the API, whose corners must be finite (IllegalArgumentException)
+        org.bukkit.util.BoundingBox box = org.bukkit.util.BoundingBox.of(location, x, y, z);
         List<Entity> result = new ArrayList<>();
-        inBox(
-                location.getX() - x,
-                location.getY() - y,
-                location.getZ() - z,
-                location.getX() + x,
-                location.getY() + y,
-                location.getZ() + z,
-                result::add);
+        inBox(box.getMinX(), box.getMinY(), box.getMinZ(), box.getMaxX(), box.getMaxY(), box.getMaxZ(), result::add);
         return result;
     }
 

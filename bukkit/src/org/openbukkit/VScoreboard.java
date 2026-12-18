@@ -149,7 +149,11 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
 
     @Override
     public void resetScores(String entry) {
-        if (entry == null || entry.isEmpty()) {
+        if (entry == null) {
+            // as Paper: no entry has no scores to reset
+            return;
+        }
+        if (entry.isEmpty()) {
             throw new IllegalArgumentException("Entry cannot be null or empty");
         }
         var s = Native.scratch();

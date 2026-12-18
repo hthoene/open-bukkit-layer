@@ -137,7 +137,8 @@ public final class VComponents {
                     }
                 });
             }
-            return new Tooltip(flag(m.get("hide_tooltip")), Set.copyOf(hidden));
+            boolean split = m.get("split_lines") == null || flag(m.get("split_lines"));
+            return new Tooltip(split, flag(m.get("hide_tooltip")), Set.copyOf(hidden));
         }
         if (c == CustomModelData.class) {
             Map<?, ?> m = (Map<?, ?>) v;
@@ -225,6 +226,9 @@ public final class VComponents {
             }
             case TooltipDisplay t -> {
                 Map<String, Object> m = new LinkedHashMap<>();
+                if (!t.splitLines()) {
+                    m.put("split_lines", false);
+                }
                 if (t.hideTooltip()) {
                     m.put("hide_tooltip", true);
                 }
@@ -500,7 +504,8 @@ public final class VComponents {
         }
     }
 
-    public record Tooltip(boolean hideTooltip, Set<DataComponentType> hiddenComponents) implements TooltipDisplay {}
+    public record Tooltip(boolean splitLines, boolean hideTooltip, Set<DataComponentType> hiddenComponents)
+            implements TooltipDisplay {}
 
     public record ModelData(List<Float> floats, List<Boolean> flags, List<String> strings, List<Color> colors)
             implements CustomModelData {}

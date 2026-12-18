@@ -5,10 +5,25 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.34, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.35, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record VoiceEvent: layout, size and field offsets. */
+    public static final class VoiceEvent {
+        private VoiceEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long whispering = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("whispering"),
+            MemoryLayout.paddingLayout(4)).withName("VoiceEvent");
+    }
 
     /** Record ClientOptionsEvent: layout, size and field offsets. */
     public static final class ClientOptionsEvent {

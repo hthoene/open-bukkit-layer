@@ -56,18 +56,30 @@ final class PreLogin {
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         try {
+            boolean profiles = NativeProps.hasEvents35();
             MemorySegment e = header.reinterpret(SoulEvents.LoginEvent.SIZE);
-            Component refusal = refusal(
-                    Events.uuid(e, SoulEvents.LoginEvent.player),
-                    Events.str(e, SoulEvents.LoginEvent.name),
-                    Events.str(e, SoulEvents.LoginEvent.address),
-                    hostname(e));
+            UUID id = Events.uuid(e, SoulEvents.LoginEvent.player);
+            PlayerProfile profile = VProfile.create(id, Events.str(e, SoulEvents.LoginEvent.name));
+            if (profiles) {
+                VProfile.readProperties(profile, Events.str(e, SoulEvents.LoginEvent.properties));
+            }
+            String before = VProfile.json(profile);
+            PlayerProfile[] after = {profile};
+            Component refusal = refusal(profile, Events.str(e, SoulEvents.LoginEvent.address), hostname(e), after);
             if (refusal != null) {
                 e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
                 Events.setText(
                         e.get(ADDRESS, SoulEvents.LoginEvent.message_out),
                         Texts.json(refusal),
                         SoulCore.text_format.JSON);
+            } else if (profiles) {
+                // Paper logs the player in with the profile the handlers left (setPlayerProfile or
+                // changed in place), for this connection.
+                String changed = VProfile.json(after[0]);
+                if (!changed.equals(before)) {
+                    Events.setText(
+                            e.get(ADDRESS, SoulEvents.LoginEvent.profile_out), changed, SoulCore.text_format.PLAIN);
+                }
             }
         } catch (Throwable t) {
             Native.log(SoulCore.log_level.ERROR, "Pre-login dispatch failed: " + Native.trace(t));
@@ -85,10 +97,17 @@ final class PreLogin {
      * refusal message, or null when the login goes on.
      */
     static Component preLogin(String name, InetAddress inet, UUID id, PlayerProfile profile, String hostname) {
+        return preLogin(name, inet, id, profile, hostname, new PlayerProfile[1]);
+    }
+
+    /** {@link #preLogin}; {@code after[0]} is the profile the handlers left the event with. */
+    static Component preLogin(
+            String name, InetAddress inet, UUID id, PlayerProfile profile, String hostname, PlayerProfile[] after) {
         VLoginConnection connection = new VLoginConnection(profile, inet);
         AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(
                 name, inet, new java.net.InetSocketAddress(inet, 0), id, false, profile, hostname, connection);
         Layer.server.pluginManager.callEvent(pre);
+        after[0] = pre.getPlayerProfile();
         if (pre.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
             return pre.kickMessage();
         }
@@ -132,8 +151,19 @@ final class PreLogin {
     }
 
     /** Runs the pre-login listeners of a login: the refusal message, or null to let it go on. */
-    @SuppressWarnings("deprecation")
     static Component refusal(UUID id, String name, String address, String hostname) {
+        return refusal(VProfile.create(id, name), address, hostname, new PlayerProfile[1]);
+    }
+
+    /**
+     * {@link #refusal(UUID, String, String, String)} of a login with {@code profile} (its id, name
+     * and properties); {@code after[0]} is the profile the player logs in with.
+     */
+    @SuppressWarnings("deprecation")
+    static Component refusal(PlayerProfile profile, String address, String hostname, PlayerProfile[] after) {
+        UUID id = profile.getId();
+        String name = profile.getName();
+        after[0] = profile;
         InetAddress inet;
         try {
             inet = InetAddress.getByName(address.isEmpty() ? "127.0.0.1" : address);
@@ -145,7 +175,7 @@ final class PreLogin {
             return failed;
         }
         if (Events.listens(AsyncPlayerPreLoginEvent.class)) {
-            Component refused = preLogin(name, inet, id, VProfile.create(id, name), hostname);
+            Component refused = preLogin(name, inet, id, profile, hostname, after);
             if (refused != null) {
                 return refused;
             }

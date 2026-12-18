@@ -36,7 +36,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * {@code out.jsonl} of the data folder. Commands: {@code begin}, {@code end} (the events since
  * begin), {@code reset}, {@code state}, {@code eid <entity>}, {@code policy <event> <action>|clear},
  * {@code call <target> <method> [args]}, {@code seq <call>; <call>...} (in one tick), {@code api [target]}, {@code fuzz <seed> <n> [segment]},
- * {@code fuzzasync <seed> <n>}, {@code coverage}, {@code genworld <kind> <seed> <radius>} ({@link GenWorlds}). Players can run {@code /bcmd [args]}.
+ * {@code fuzzasync <seed> <n>}, {@code chain <seed> <n>} (random calls without a reset),
+ * {@code persist} (save and load back, then the state), {@code coverage}, {@code genworld <kind> <seed> <radius>} ({@link GenWorlds}). Players can run {@code /bcmd [args]}.
  */
 public final class BehavePlugin extends JavaPlugin {
     static BehavePlugin INSTANCE;
@@ -120,6 +121,8 @@ public final class BehavePlugin extends JavaPlugin {
             case "api" -> fuzz.battery(a.length > 0 ? a[0] : "");
             case "fuzz" ->
                 fuzz.random(Long.parseLong(a[0]), Integer.parseInt(a[1]), a.length > 2 ? Integer.parseInt(a[2]) : 25);
+            case "chain" -> fuzz.chain(Long.parseLong(a[0]), Integer.parseInt(a[1]));
+            case "persist" -> fixture.persist();
             case "coverage" -> coverage();
             case "genworld" -> GenWorlds.run(a);
             default -> Map.of("error", "unknown command " + cmd);
@@ -233,6 +236,7 @@ public final class BehavePlugin extends JavaPlugin {
         List<String> uncovered = new ArrayList<>(all);
         uncovered.removeAll(covered);
         out.put("uncovered", uncovered);
+        out.put("keys", new TreeSet<>(Fuzz.KEYS));
         return out;
     }
 

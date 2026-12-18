@@ -19,15 +19,19 @@ import org.bukkit.GameRule;
 import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
+import org.bukkit.advancement.Advancement;
+import org.bukkit.advancement.AdvancementProgress;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
+import org.bukkit.block.Furnace;
 import org.bukkit.block.Sign;
 import org.bukkit.block.data.type.Stairs;
 import org.bukkit.boss.BarColor;
@@ -49,11 +53,21 @@ import org.bukkit.inventory.ItemFactory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Merchant;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.BannerMeta;
+import org.bukkit.inventory.meta.BlockStateMeta;
+import org.bukkit.inventory.meta.BookMeta;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
+import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.Objective;
+import org.bukkit.scoreboard.Score;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 import org.bukkit.util.Vector;
@@ -115,7 +129,51 @@ final class Fixture {
         add("blockData", Stairs.class, () -> stairs);
         add("maxHealth", AttributeInstance.class, () -> a() == null ? null : a().getAttribute(Attribute.MAX_HEALTH));
         add("merchant", Merchant.class, () -> merchant);
+        // Containers, data containers, scores, advancements and the item meta kinds.
+        add(
+                "chestInventory",
+                Inventory.class,
+                () -> world().getBlockAt(2, Y, 2).getState(false) instanceof Chest c ? c.getBlockInventory() : null);
+        add("enderChest", Inventory.class, () -> a() == null ? null : a().getEnderChest());
+        add(
+                "furnace",
+                Furnace.class,
+                () -> world().getBlockAt(FURNACE, Y, -FURNACE).getState() instanceof Furnace f ? f : null);
+        add("playerData", PersistentDataContainer.class, () -> a() == null ? null : a().getPersistentDataContainer());
+        add(
+                "chestData",
+                PersistentDataContainer.class,
+                () -> world().getBlockAt(2, Y, 2).getState(false) instanceof Chest c
+                        ? c.getPersistentDataContainer()
+                        : null);
+        add(
+                "score",
+                Score.class,
+                () -> board == null || board.getObjective("bobj") == null
+                        ? null
+                        : board.getObjective("bobj").getScore(B));
+        add("advancement", Advancement.class, () -> Bukkit.getAdvancement(NamespacedKey.minecraft("story/mine_stone")));
+        add(
+                "progress",
+                AdvancementProgress.class,
+                () -> a() == null || Bukkit.getAdvancement(NamespacedKey.minecraft("story/mine_stone")) == null
+                        ? null
+                        : a().getAdvancementProgress(
+                                        Bukkit.getAdvancement(NamespacedKey.minecraft("story/mine_stone"))));
+        add("bookMeta", BookMeta.class, () -> metas.get(Material.WRITTEN_BOOK));
+        add("potionMeta", PotionMeta.class, () -> metas.get(Material.POTION));
+        add("skullMeta", SkullMeta.class, () -> metas.get(Material.PLAYER_HEAD));
+        add("leatherMeta", LeatherArmorMeta.class, () -> metas.get(Material.LEATHER_CHESTPLATE));
+        add("storageMeta", EnchantmentStorageMeta.class, () -> metas.get(Material.ENCHANTED_BOOK));
+        add("fireworkMeta", FireworkMeta.class, () -> metas.get(Material.FIREWORK_ROCKET));
+        add("bannerMeta", BannerMeta.class, () -> metas.get(Material.WHITE_BANNER));
+        add("stateMeta", BlockStateMeta.class, () -> metas.get(Material.SHULKER_BOX));
     }
+
+    /** x of the furnace at x, Y, -x. */
+    private static final int FURNACE = 7;
+
+    private final Map<Material, ItemMeta> metas = new java.util.EnumMap<>(Material.class);
 
     private void add(String name, Class<?> api, Supplier<Object> s) {
         apis.put(name, api);
@@ -337,6 +395,11 @@ final class Fixture {
             c.getBlockInventory().setItem(0, new ItemStack(Material.STONE, 5));
             c.getBlockInventory().setItem(13, Fuzz.namedSword());
         }
+        Block furnace = w.getBlockAt(FURNACE, Y, -FURNACE);
+        furnace.setType(Material.FURNACE, false);
+        if (furnace.getState() instanceof Furnace f) {
+            f.getInventory().setItem(0, new ItemStack(Material.RAW_IRON, 2));
+        }
         Block sign = w.getBlockAt(-2, Y, 2);
         sign.setType(Material.OAK_SIGN, false);
         if (sign.getState() instanceof Sign s) {
@@ -401,9 +464,50 @@ final class Fixture {
         meta = stack.getItemMeta();
         stairs = (Stairs) Bukkit.createBlockData("minecraft:oak_stairs[facing=east]");
         merchant = Bukkit.createMerchant(Component.text("Behave"));
+        metas.clear();
+        for (Material m : List.of(
+                Material.WRITTEN_BOOK,
+                Material.POTION,
+                Material.PLAYER_HEAD,
+                Material.LEATHER_CHESTPLATE,
+                Material.ENCHANTED_BOOK,
+                Material.FIREWORK_ROCKET,
+                Material.WHITE_BANNER,
+                Material.SHULKER_BOX)) {
+            metas.put(m, new ItemStack(m).getItemMeta());
+        }
     }
 
     // ------------------------------------------------------------------ state
+
+    /**
+     * What persists: saves every world and the bots' player data, loads the data back into the
+     * bots, then the state; the calls that failed are listed under "failed".
+     */
+    Map<String, Object> persist() {
+        List<String> failed = new ArrayList<>();
+        for (World w : Bukkit.getWorlds()) {
+            persistStep(failed, w.getName() + ".save", w::save);
+        }
+        for (String name : List.of(A, B)) {
+            Player p = Bukkit.getPlayerExact(name);
+            if (p != null) {
+                persistStep(failed, name + ".saveData", p::saveData);
+                persistStep(failed, name + ".loadData", p::loadData);
+            }
+        }
+        Map<String, Object> out = state();
+        out.put("failed", failed);
+        return out;
+    }
+
+    private static void persistStep(List<String> failed, String what, Runnable call) {
+        try {
+            call.run();
+        } catch (RuntimeException e) {
+            failed.add(what + " " + e.getClass().getSimpleName());
+        }
+    }
 
     /** What a scenario left behind: the bots, the test area's blocks and entities, the world. */
     Map<String, Object> state() {

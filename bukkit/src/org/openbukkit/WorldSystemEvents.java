@@ -168,9 +168,12 @@ final class WorldSystemEvents {
         });
     }
 
+    /** Set while Server.setRespawnWorld moves the respawn world: Paper fires no SpawnChangeEvent there. */
+    static boolean respawnWorldChange;
+
     private static Events.State spawn(MemorySegment e) {
         VWorld w = Events.world(e, SoulEvents.SpawnChangeEvent.world);
-        if (w == null || !Events.listens(SpawnChangeEvent.class)) {
+        if (w == null || respawnWorldChange || !Events.listens(SpawnChangeEvent.class)) {
             return null;
         }
         Location from = Events.location(e, SoulEvents.SpawnChangeEvent.from);

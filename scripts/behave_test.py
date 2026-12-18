@@ -455,7 +455,7 @@ def ignored_call(call, label=""):
 # Permission answers in random call runs: earlier random calls (addAttachment, addPermission ...)
 # break Paper's permission bookkeeping (StackOverflowError, NullPointerException), so the later
 # answers there depend on that state and not on the server under test.
-IGNORE_FUZZ_CALLS = r"\.(hasPermission|isPermissionSet|getEffectivePermissions|broadcast|broadcastMessage)\("
+IGNORE_FUZZ_CALLS = r"\.(hasPermission|isPermissionSet|permissionValue|getEffectivePermissions|broadcast|broadcastMessage)\("
 
 # Keys Paper and CraftBukkit add to entity data for their own bookkeeping (spawn origin, ticks
 # lived, update level, awareness): not Vanilla's, not compared.

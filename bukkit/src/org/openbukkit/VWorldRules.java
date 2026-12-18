@@ -271,14 +271,7 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
         io.papermc.paper.world.WorldClock clock = io.papermc.paper.registry.RegistryAccess.registryAccess()
                 .getRegistry(io.papermc.paper.registry.RegistryKey.WORLD_CLOCK)
                 .get(k);
-        return clock != null
-                ? clock
-                : new io.papermc.paper.world.WorldClock() {
-                    @Override
-                    public org.bukkit.NamespacedKey getKey() {
-                        return k;
-                    }
-                };
+        return clock != null ? clock : new org.openbukkit.registry.KeyedClock(k);
     }
 
     private boolean dimensionFlag(String field, boolean fallback) {

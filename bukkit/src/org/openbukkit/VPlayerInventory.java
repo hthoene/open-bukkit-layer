@@ -82,6 +82,30 @@ public abstract class VPlayerInventory extends VHumanInventory {
         return Ctx.asyncTask() && !player.ended() ? player.live(super::getContents) : super.getContents();
     }
 
+    /** As Paper: a negative slot fails. */
+    @Override
+    public ItemStack getItem(int index) {
+        if (index < 0) {
+            throw new ArrayIndexOutOfBoundsException(index);
+        }
+        return super.getItem(index);
+    }
+
+    /** As Paper: a negative slot fails. */
+    @Override
+    public void setItem(int index, ItemStack item) {
+        if (index < 0) {
+            throw new ArrayIndexOutOfBoundsException(index);
+        }
+        super.setItem(index, item);
+    }
+
+    /** As Paper: no array empties the storage slots, as for the armor and extra slots. */
+    @Override
+    public void setStorageContents(ItemStack[] items) {
+        super.setStorageContents(items == null ? new ItemStack[0] : items);
+    }
+
     @Override
     void put(int index, VItemStack stack) {
         if (index >= SLOTS.length && index != MAIN_HAND) {

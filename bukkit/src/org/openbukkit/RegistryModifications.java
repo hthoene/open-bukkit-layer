@@ -179,5 +179,10 @@ final class RegistryModifications {
         public <V extends Keyed> Tag<V> getOrCreateTag(TagKey<V> tag) {
             return new BootstrapEvents.TagRef(tag);
         }
+
+        @Override
+        public io.papermc.paper.registry.event.RegistryFactory factory() {
+            return RegistryHolderFactory.INSTANCE;
+        }
     }
 }

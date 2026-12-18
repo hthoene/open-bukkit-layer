@@ -638,6 +638,13 @@ public abstract class VServer extends VServerWorlds {
         }
     }
 
+    /** {@code status-contact-details}: the contact the server list shows, null when not set. */
+    @Override
+    public String getContact() {
+        String c = property("status-contact-details", "");
+        return c.isEmpty() ? null : c;
+    }
+
     /** The message of the day a plugin set, null while it is the configured one. */
     private volatile Component motd;
 
@@ -883,6 +890,16 @@ public abstract class VServer extends VServerWorlds {
         // Not stored: lookups of any UUID must not grow the server's memory.
         VOfflinePlayer o = offline.get(id);
         return o != null ? o : VOfflinePlayer.create(id, null);
+    }
+
+    @Override
+    final OfflinePlayer offlineObject(UUID id) {
+        VOfflinePlayer o = offline.get(id);
+        if (o != null) {
+            return o;
+        }
+        Player p = players.get(id);
+        return VOfflinePlayer.create(id, p != null ? p.getName() : null);
     }
 
     @Override
@@ -1183,16 +1200,19 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public boolean isOwnedByCurrentRegion(World world, int chunkX, int chunkZ) {
+        java.util.Objects.requireNonNull(world, "world");
         return isPrimaryThread();
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(World world, int chunkX, int chunkZ, int squareRadiusChunks) {
+        java.util.Objects.requireNonNull(world, "world");
         return isPrimaryThread();
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(World world, int minChunkX, int minChunkZ, int maxChunkX, int maxChunkZ) {
+        java.util.Objects.requireNonNull(world, "world");
         return isPrimaryThread();
     }
 
@@ -1311,30 +1331,6 @@ public abstract class VServer extends VServerWorlds {
         @Override
         public void restart() {
             VServer.this.restart();
-        }
-
-        private org.bukkit.configuration.file.YamlConfiguration load(String file) {
-            return ConfigFiles.load(new File(file));
-        }
-
-        @Override
-        public org.bukkit.configuration.file.YamlConfiguration getConfig() {
-            return load("spigot.yml");
-        }
-
-        @Override
-        public org.bukkit.configuration.file.YamlConfiguration getSpigotConfig() {
-            return load("spigot.yml");
-        }
-
-        @Override
-        public org.bukkit.configuration.file.YamlConfiguration getBukkitConfig() {
-            return load("bukkit.yml");
-        }
-
-        @Override
-        public org.bukkit.configuration.file.YamlConfiguration getPaperConfig() {
-            return load("paper.yml");
         }
 
         @Override

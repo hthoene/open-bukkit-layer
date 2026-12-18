@@ -341,6 +341,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             if (status == SoulCore.status.OK && pendingView == view) {
                 view.containerId = windowId.get(JAVA_INT, 0);
                 openView = view;
+                view.watchValidator();
                 if (!VMenuTarget.attach(view)) {
                     pendingView = null;
                     closeInventory();

@@ -81,7 +81,7 @@ final class BlockFacts {
         return key == SoulCore.key.NONE ? null : VEntityKinds.registry(RegistryKey.SOUND_EVENT, Api.keyName(key));
     }
 
-    /** A block sound type ({@code SoundType}) as Bukkit's and Paper's sound groups. */
+    /** A block sound type ({@code SoundType}) as Bukkit's sound group. */
     record Sounds(
             float volume,
             float pitch,
@@ -90,38 +90,7 @@ final class BlockFacts {
             Sound placeSound,
             Sound hitSound,
             Sound fallSound)
-            implements SoundGroup, com.destroystokyo.paper.block.BlockSoundGroup {
-        /** Paper's older form ({@code Block.getSoundGroup}): the sounds without volume and pitch. */
-        com.destroystokyo.paper.block.BlockSoundGroup paper() {
-            Sounds s = this;
-            return new com.destroystokyo.paper.block.BlockSoundGroup() {
-                @Override
-                public Sound getBreakSound() {
-                    return s.breakSound;
-                }
-
-                @Override
-                public Sound getStepSound() {
-                    return s.stepSound;
-                }
-
-                @Override
-                public Sound getPlaceSound() {
-                    return s.placeSound;
-                }
-
-                @Override
-                public Sound getHitSound() {
-                    return s.hitSound;
-                }
-
-                @Override
-                public Sound getFallSound() {
-                    return s.fallSound;
-                }
-            };
-        }
-
+            implements SoundGroup {
         @Override
         public float getVolume() {
             return volume;

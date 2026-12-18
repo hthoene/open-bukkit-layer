@@ -1060,7 +1060,6 @@ public final class Layer implements JvmPlugin {
             }
             if (!reload) {
                 server.discoverWorlds();
-                server.keepSpawnDefaults();
                 // As Paper: every world is initialised before the first one is loaded.
                 for (org.bukkit.World w : server.getWorlds()) {
                     server.pluginManager.callEvent(new org.bukkit.event.world.WorldInitEvent(w));

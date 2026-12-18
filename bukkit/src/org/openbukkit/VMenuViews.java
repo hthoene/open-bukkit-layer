@@ -682,6 +682,19 @@ final class VMenuViews {
         public Merchant getMerchant() {
             return merchant;
         }
+
+        /** Sends the merchant's recipes as they are now to the open menu; nothing once it is closed. */
+        @Override
+        public void updateRecipes() {
+            if (player.openView != this || merchant == null) {
+                return;
+            }
+            List<org.bukkit.inventory.MerchantRecipe> recipes =
+                    merchant instanceof VMerchant m ? m.current() : merchant.getRecipes();
+            Ctx.check(
+                    NativeBatch.setOffers(NativeBatch.Holder.menu(player.getUniqueId()), recipes),
+                    "MerchantView.updateRecipes");
+        }
     }
 
     /**

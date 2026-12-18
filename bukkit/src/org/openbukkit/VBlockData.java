@@ -230,6 +230,7 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
 
     @Override
     public boolean isPreferredTool(org.bukkit.inventory.ItemStack tool) {
+        VEntityKinds.notNull(tool, "tool");
         return BlockFacts.preferredTool(tool, state);
     }
 
@@ -242,9 +243,12 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
     /** {@code isFaceSturdy} on an empty level ({@code soulshale.blocks} 1.2). */
     @Override
     public boolean isFaceSturdy(org.bukkit.block.BlockFace face, org.bukkit.block.BlockSupport support) {
+        VEntityKinds.notNull(face, "face");
+        VEntityKinds.notNull(support, "support");
         int f = BlockFacts.face(face);
         if (f < 0) {
-            throw new IllegalArgumentException("The face must be one of the six sides of a block (" + face + ")");
+            // as Paper: a face that is no side of a block has no direction
+            throw new NullPointerException("The face must be one of the six sides of a block (" + face + ")");
         }
         int kind = switch (support) {
             case FULL -> org.openbukkit.abi.SoulBlocks.support_type.FULL;
@@ -327,7 +331,8 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
 
     @Override
     public BlockData merge(BlockData data) {
-        if (data == null || data.getMaterial() != getMaterial()) {
+        java.util.Objects.requireNonNull(data, "data");
+        if (data.getMaterial() != getMaterial()) {
             throw new IllegalArgumentException("States have different types (got " + data + ", expected " + this + ")");
         }
         return data;

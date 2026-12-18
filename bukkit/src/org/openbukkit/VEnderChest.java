@@ -35,6 +35,10 @@ public abstract class VEnderChest extends VInventory {
 
     @Override
     VItemStack slot(int index) {
+        if (index < 0 || index >= SIZE) {
+            // as Paper: a slot past either end is empty
+            return null;
+        }
         String last = player.finalSlot(slotName(index));
         if (last != null) {
             // the contents when the session ended, as Paper's player object after the quit keeps them
@@ -50,6 +54,10 @@ public abstract class VEnderChest extends VInventory {
 
     @Override
     void put(int index, VItemStack stack) {
+        if (index < 0 || index >= SIZE) {
+            // as Paper: writing past either end fails
+            throw new ArrayIndexOutOfBoundsException(index);
+        }
         player.requireSession();
         MenuStates.checkInventory(
                 EntityApi.setSlot(player.getUniqueId(), slotName(index), stack == null ? "{}" : stack.toSnbt()),

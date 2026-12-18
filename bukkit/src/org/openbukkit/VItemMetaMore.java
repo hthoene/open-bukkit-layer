@@ -196,6 +196,7 @@ public interface VItemMetaMore extends BlockDataMeta {
     @Override
     @SuppressWarnings("deprecation")
     default void setCanDestroy(Set<Material> canDestroy) {
+        VEntityKinds.notNull(canDestroy, "Set");
         setPredicateBlocks(CAN_BREAK, ids(canDestroy));
     }
 
@@ -208,6 +209,7 @@ public interface VItemMetaMore extends BlockDataMeta {
     @Override
     @SuppressWarnings("deprecation")
     default void setCanPlaceOn(Set<Material> canPlaceOn) {
+        VEntityKinds.notNull(canPlaceOn, "Set");
         setPredicateBlocks(CAN_PLACE_ON, ids(canPlaceOn));
     }
 

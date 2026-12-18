@@ -93,6 +93,7 @@ public abstract class VWorldBorder implements WorldBorder {
 
     @Override
     public boolean isInside(Location location) {
+        VEntityKinds.notNull(location, "location");
         MemorySegment info = read();
         double half = info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.diameter) / 2;
         double cx = info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_x);

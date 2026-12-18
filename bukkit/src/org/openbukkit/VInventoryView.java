@@ -30,6 +30,30 @@ public abstract class VInventoryView implements InventoryView {
     VMenuTarget target;
     VCustomInventory backing;
     VCustomInventory[] fallback;
+    /** Paper's view validator ({@code InventoryViewBuilder.validator}), null for none. */
+    java.util.function.Predicate<? super org.bukkit.entity.HumanEntity> validator;
+
+    /** Tests the validator every tick while the view is open; false closes it ({@code CANT_USE}). */
+    void watchValidator() {
+        var test = validator;
+        if (test == null) {
+            return;
+        }
+        VScheduler.Task[] task = new VScheduler.Task[1];
+        task[0] = Layer.server.scheduler.sync(
+                null,
+                () -> {
+                    if (player.openView != this) {
+                        task[0].cancel();
+                    } else if (!test.test(player)) {
+                        task[0].cancel();
+                        player.closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason.CANT_USE);
+                    }
+                },
+                1,
+                1,
+                VScheduler.GLOBAL);
+    }
 
     int topSlots() {
         return top instanceof VPlayerInventory ? 36 : top.getSize();
@@ -196,10 +220,10 @@ public abstract class VInventoryView implements InventoryView {
             // as Paper: the menu has no such slot
             throw new IndexOutOfBoundsException("Index " + slot + " out of bounds for length " + countSlots());
         }
-        Inventory inv = getInventory(slot);
-        if (inv != null) {
-            inv.setItem(convertSlot(slot), item);
+        if (slot >= 0) {
+            getInventory(slot).setItem(convertSlot(slot), item);
         } else if (item != null && !item.isEmpty()) {
+            // as Paper: any negative slot is outside, the player drops the stack
             dropOutside(item);
         }
     }

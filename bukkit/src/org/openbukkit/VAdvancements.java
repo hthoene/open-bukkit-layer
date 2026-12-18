@@ -318,6 +318,11 @@ final class VAdvancements {
     record VProgress(UUID player, Advancement getAdvancement) implements AdvancementProgress {
         /** Each criterion: obtained (epoch milliseconds) or not (null). */
         private Map<String, Long> criteria() {
+            VPlayer p = Ctx.asyncTask() ? Layer.server.players.get(player) : null;
+            if (p != null) {
+                // as Paper: read from any thread, here on the player's world
+                return p.live(this::criteria);
+            }
             Map<String, Long> out = new LinkedHashMap<>();
             var s = Native.scratch();
             Ctx.check(

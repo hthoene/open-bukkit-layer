@@ -715,7 +715,10 @@ public final class ServerPackets {
                 address(address.isEmpty() && hello != null ? hello.address() : address),
                 hello == null ? protocol : hello.protocol(),
                 hello == null ? null : InetSocketAddress.createUnresolved(hello.host(), hello.port()));
-        Ping ping = new Ping(client, motd, online, max, versionName, protocol, icon);
+        String contact = json.has("contact")
+                ? json.get("contact").getAsString()
+                : Bukkit.getServer().getContact();
+        Ping ping = new Ping(client, motd, online, max, versionName, protocol, icon, contact);
         if (players != null && players.has("sample")) {
             for (JsonElement e : players.getAsJsonArray("sample")) {
                 JsonObject p = e.getAsJsonObject();
@@ -754,10 +757,14 @@ public final class ServerPackets {
         if (ping.getServerIcon() instanceof VServerIcon i && i.getData() != null) {
             out.addProperty("favicon", i.getData());
         }
+        if (ping.getContact() != null) {
+            out.addProperty("contact", ping.getContact());
+        }
         for (Map.Entry<String, JsonElement> e : json.entrySet()) {
             if (!out.has(e.getKey())
                     && !e.getKey().equals("players")
-                    && !e.getKey().equals("favicon")) {
+                    && !e.getKey().equals("favicon")
+                    && !e.getKey().equals("contact")) {
                 out.add(e.getKey(), e.getValue());
             }
         }
@@ -818,8 +825,9 @@ public final class ServerPackets {
                 int max,
                 String version,
                 int protocol,
-                CachedServerIcon icon) {
-            super(client, motd, online, max, version, protocol, icon);
+                CachedServerIcon icon,
+                String contact) {
+            super(client, motd, online, max, version, protocol, icon, contact);
         }
 
         @Override

@@ -416,11 +416,8 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     /** A selector that names a player or an entity by its UUID (no {@code @}). */
     private static Selector readName(StringReader r, int start, boolean players) throws CommandSyntaxException {
-        String text = word(r);
-        if (text.isEmpty() || text.length() > 36) {
-            r.setCursor(start);
-            throw INVALID_NAME.createWithContext(r);
-        }
+        // As Vanilla: a (quoted or unquoted) string, a UUID or a name of at most 16 characters
+        String text = r.readString();
         UUID uuid = null;
         if (text.length() == 36 && text.chars().filter(c -> c == '-').count() == 4) {
             try {
@@ -428,6 +425,10 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
             } catch (IllegalArgumentException e) {
                 uuid = null;
             }
+        }
+        if (uuid == null && (text.isEmpty() || text.length() > 16)) {
+            r.setCursor(start);
+            throw INVALID_NAME.createWithContext(r);
         }
         if (uuid != null && players) {
             Entity e = Bukkit.getEntity(uuid);

@@ -116,6 +116,11 @@ final class VMerchant implements Merchant {
         }
     }
 
+    /** The recipes as the plugin last set or changed them, without reading the menu's uses back. */
+    synchronized List<MerchantRecipe> current() {
+        return List.copyOf(recipes);
+    }
+
     @Override
     public synchronized List<MerchantRecipe> getRecipes() {
         refresh();

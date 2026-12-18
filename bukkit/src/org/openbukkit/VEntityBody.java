@@ -412,9 +412,9 @@ final class VEntityBody {
         /** {@code ItemStack.hurtAndBreak} of the slot's stack; viewers see it break. */
         @Override
         default void damageItemStack(EquipmentSlot slot, int amount) {
-            VEntityKinds.notNull(slot, "Slot");
             EntityEquipment eq = getEquipment();
-            if (eq == null) {
+            if (slot == null || eq == null) {
+                // as Paper: no slot holds no item to damage
                 return;
             }
             ItemStack before = eq.getItem(slot);

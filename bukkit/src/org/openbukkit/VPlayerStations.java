@@ -136,6 +136,7 @@ public interface VPlayerStations extends Player {
             self.menuClosed();
         }
         self.openView = view;
+        view.watchValidator();
         return view;
     }
 }

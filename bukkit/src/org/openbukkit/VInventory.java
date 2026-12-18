@@ -65,8 +65,8 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public void setMaxStackSize(int size) {
-        if (size < 1) {
-            throw new IllegalArgumentException("Max stack size must be at least 1");
+        if (size < 0) {
+            throw new IllegalArgumentException("Max stack size cannot be negative");
         }
         maxStack = size;
     }
@@ -108,7 +108,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
     }
 
     private int limit(ItemStack item) {
-        return Math.min(getMaxStackSize(), item.getMaxStackSize());
+        return Math.max(0, Math.min(getMaxStackSize(), item.getMaxStackSize()));
     }
 
     @Override
@@ -137,7 +137,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
             }
             for (int i = 0; i < size && amount > 0; i++) {
                 VItemStack s = slot(i);
-                if (s == null || s.isEmpty()) {
+                if ((s == null || s.isEmpty()) && max > 0) {
                     int add = Math.min(max, amount);
                     VItemStack c = VItemStack.of(item).clone();
                     c.setAmount(add);
@@ -200,6 +200,9 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public boolean contains(Material material, int amount) {
+        if (material == null) {
+            throw new IllegalArgumentException("Material cannot be null");
+        }
         int found = 0;
         for (int i = 0; i < getSize(); i++) {
             VItemStack s = slot(i);
@@ -242,6 +245,9 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public HashMap<Integer, ? extends ItemStack> all(Material material) {
+        if (material == null) {
+            throw new IllegalArgumentException("Material cannot be null");
+        }
         HashMap<Integer, ItemStack> out = new HashMap<>();
         for (int i = 0; i < getSize(); i++) {
             VItemStack s = slot(i);

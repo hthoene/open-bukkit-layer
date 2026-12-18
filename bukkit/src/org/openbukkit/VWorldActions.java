@@ -37,6 +37,7 @@ public abstract class VWorldActions extends VWorldRules {
 
     /** A bolt a plugin strikes (the strike event's cause is {@code CUSTOM}, as in Paper). */
     private org.bukkit.entity.LightningStrike strike(Location loc, int flags, String what) {
+        VEntityKinds.notNull(loc, "Location");
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         Ctx.check(
@@ -499,9 +500,12 @@ public abstract class VWorldActions extends VWorldRules {
                                 : org.bukkit.entity.Arrow.class;
         java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
         double deviation = 0.0172275 * spread;
-        org.bukkit.util.Vector motion = direction
-                .clone()
-                .normalize()
+        // Vanilla's Vec3.normalize: a direction shorter than 1.0E-5 is none
+        double length = direction.length();
+        org.bukkit.util.Vector motion = (length < 1.0E-5F
+                        ? new org.bukkit.util.Vector()
+                        : new org.bukkit.util.Vector(
+                                direction.getX() / length, direction.getY() / length, direction.getZ() / length))
                 .add(new org.bukkit.util.Vector(
                         deviation * (random.nextDouble() - random.nextDouble()),
                         deviation * (random.nextDouble() - random.nextDouble()),

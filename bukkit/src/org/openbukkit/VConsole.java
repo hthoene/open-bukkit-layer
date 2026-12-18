@@ -179,6 +179,7 @@ public abstract class VConsole implements ConsoleCommandSender {
 
     @Override
     public void sendRawMessage(java.util.UUID sender, String message) {
+        java.util.Objects.requireNonNull(message, "message"); // as Paper: a NullPointerException
         sendMessage(message);
     }
 

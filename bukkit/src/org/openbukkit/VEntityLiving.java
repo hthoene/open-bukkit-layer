@@ -508,7 +508,14 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             Ctx.check(
                     org.openbukkit.abi.SoulItems.damage_item(Native.plugin, handle, amount, infinite ? 1 : 0, out),
                     "LivingEntity.damageItemStack");
-            return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));
+            ItemStack after = VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));
+            if (after.isEmpty()
+                    && this instanceof Player p
+                    && Events.listens(org.bukkit.event.player.PlayerItemBreakEvent.class)) {
+                // as Paper's hurtAndBreak: a player's stack that breaks
+                ApiEvents.call(new org.bukkit.event.player.PlayerItemBreakEvent(p, stack.clone()));
+            }
+            return after;
         } finally {
             Api.release(handle);
         }
@@ -529,7 +536,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default boolean canUseEquipmentSlot(EquipmentSlot slot) {
         if (slot == null) {
-            // as Paper: no slot is no restriction
+            // as Paper: no slot is no restriction, but the armor stand checks its disabled slots
+            if (this instanceof org.bukkit.entity.ArmorStand) {
+                throw new NullPointerException("slot");
+            }
             return true;
         }
         int id = switch (slot) {
@@ -892,14 +902,17 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default Sound getDrinkingSound(ItemStack item) {
-        return VEntityMore.sound("entity.generic.drink");
+        return getEatingSound(item);
     }
 
-    /** The sound of consuming the item: food's eating sound, else the drinking one (Vanilla's default consumables). */
+    /** As Paper, for eating and drinking: the sound of the item's consumable component, else the drinking one. */
     @Override
     default Sound getEatingSound(ItemStack item) {
-        return VEntityMore.sound(
-                item != null && item.getType().isEdible() ? "entity.generic.eat" : "entity.generic.drink");
+        var consumable =
+                item == null ? null : item.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE);
+        return consumable != null && consumable.sound() != null
+                ? consumable.sound()
+                : VEntityMore.sound("entity.generic.drink");
     }
 
     /** Vanilla's volumes: slimes by size, ghasts and the dragon loud, the others 1. */

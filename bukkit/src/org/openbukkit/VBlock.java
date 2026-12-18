@@ -635,12 +635,6 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
         return BlockFacts.of(stateId()).sound();
     }
 
-    @SuppressWarnings("deprecation")
-    @Override
-    public com.destroystokyo.paper.block.BlockSoundGroup getSoundGroup() {
-        return BlockFacts.of(stateId()).sound().paper();
-    }
-
     @Override
     public org.bukkit.block.PistonMoveReaction getPistonMoveReaction() {
         return BlockFacts.pistonReaction(stateId());

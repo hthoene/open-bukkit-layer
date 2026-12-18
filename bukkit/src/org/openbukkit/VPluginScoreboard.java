@@ -324,7 +324,10 @@ public final class VPluginScoreboard implements Scoreboard {
 
     @Override
     public synchronized void resetScores(String entry) {
-        entry(entry);
+        if (entry == null) {
+            // as Paper: no entry has no scores to reset
+            return;
+        }
         boolean any = false;
         for (Obj o : objectives.values()) {
             any |= o.scores.remove(entry) != null;

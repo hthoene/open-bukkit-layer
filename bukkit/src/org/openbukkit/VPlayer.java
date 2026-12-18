@@ -85,7 +85,15 @@ public abstract class VPlayer extends VPlayerDisplay
     @Override
     public com.destroystokyo.paper.profile.PlayerProfile getPlayerProfile() {
         com.destroystokyo.paper.profile.PlayerProfile own = profile;
-        return own != null ? own.clone() : VProfile.create(getUniqueId(), getName());
+        if (own != null) {
+            return own.clone();
+        }
+        // Paper's: the profile the player plays with, its skin included.
+        com.destroystokyo.paper.profile.PlayerProfile current = VProfile.create(getUniqueId(), getName());
+        VProfile.readProperties(
+                current,
+                VScoreboard.read((s, buf) -> SoulPlayers.profile_properties(Native.plugin, s.uuid(uuid), buf)));
+        return current;
     }
 
     /**
@@ -104,20 +112,11 @@ public abstract class VPlayer extends VPlayerDisplay
      */
     public void applyProfile(com.destroystokyo.paper.profile.PlayerProfile profile, boolean refresh) {
         VEntityKinds.notNull(profile, "Profile");
-        com.google.gson.JsonArray properties = new com.google.gson.JsonArray();
-        for (com.destroystokyo.paper.profile.ProfileProperty p : profile.getProperties()) {
-            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
-            o.addProperty("name", p.getName());
-            o.addProperty("value", p.getValue());
-            if (p.getSignature() != null) {
-                o.addProperty("signature", p.getSignature());
-            }
-            properties.add(o);
-        }
+        String properties = VProfile.propertiesJson(profile.getProperties());
         String newName = profile.getName() != null ? profile.getName() : name;
         var s = Native.scratch();
         Ctx.check(
-                SoulPlayers.set_profile(Ctx.current(), s.uuid(uuid), s.str(newName), s.str(properties.toString())),
+                SoulPlayers.set_profile(Ctx.current(), s.uuid(uuid), s.str(newName), s.str(properties)),
                 "Player.setPlayerProfile");
         this.name = newName;
         this.profile = profile.clone();

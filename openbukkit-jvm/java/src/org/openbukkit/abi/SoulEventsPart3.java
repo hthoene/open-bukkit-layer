@@ -5,10 +5,32 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.34, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.35, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record CanBuildEvent: layout, size and field offsets. */
+    public static final class CanBuildEvent {
+        private CanBuildEvent() {}
+        public static final long SIZE = 64;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long player = 24;
+        public static final long pos = 40;
+        public static final long state = 52;
+        public static final long hand = 56;
+        public static final long buildable = 60;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            JAVA_INT.withName("hand"),
+            JAVA_INT.withName("buildable")).withName("CanBuildEvent");
+    }
 
     /** Record DispenseEntityEvent: layout, size and field offsets. */
     public static final class DispenseEntityEvent {
@@ -1364,21 +1386,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             JAVA_INT.withName("z"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Items.LAYOUT.withName("entities")).withName("ChunkEntitiesEvent");
-    }
-
-    /** Record VoiceEvent: layout, size and field offsets. */
-    public static final class VoiceEvent {
-        private VoiceEvent() {}
-        public static final long SIZE = 40;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long whispering = 32;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("whispering"),
-            MemoryLayout.paddingLayout(4)).withName("VoiceEvent");
     }
 
 }

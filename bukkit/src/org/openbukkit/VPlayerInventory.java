@@ -46,13 +46,29 @@ public abstract class VPlayerInventory extends VHumanInventory {
 
     /** The stack in a slot as a mirror of it ({@link #MAIN_HAND}: the selected one), null when empty. */
     private VItemStack read(int index) {
+        String slot = name(index);
+        String last = player.finalSlot(slot);
+        if (last != null) {
+            // the contents when the session ended, as Paper's player object after the quit keeps them
+            VItemStack v = VItemStack.fromSnbt(last);
+            return v.isEmpty() ? null : v;
+        }
         if (Ctx.asyncTask()) return player.live(() -> read(index));
         player.requireSession();
-        String slot = name(index);
         String[] snbt = new String[1];
         MenuStates.checkInventory(EntityApi.slot(player.getUniqueId(), slot, snbt), "PlayerInventory.getItem");
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
         return v.isEmpty() ? null : v.mirror(this, index);
+    }
+
+    /** The slots the server keeps for a player: its inventory, the selected hand and its ender chest. */
+    static List<String> slotNames() {
+        List<String> names = new java.util.ArrayList<>(java.util.Arrays.asList(SLOTS));
+        names.add(name(MAIN_HAND));
+        for (int i = 0; i < VEnderChest.SIZE; i++) {
+            names.add(VEnderChest.slotName(i));
+        }
+        return names;
     }
 
     @Override
@@ -63,7 +79,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
 
     @Override
     public ItemStack[] getContents() {
-        return Ctx.asyncTask() ? player.live(super::getContents) : super.getContents();
+        return Ctx.asyncTask() && !player.ended() ? player.live(super::getContents) : super.getContents();
     }
 
     @Override
@@ -99,6 +115,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
 
     @Override
     public int getHeldItemSlot() {
+        if (player.ended()) return (int) player.get(SoulEntities.prop.PLAYER_SELECTED_SLOT);
         if (Ctx.asyncTask()) return player.live(this::getHeldItemSlot);
         player.requireSession();
         Native.scratch();

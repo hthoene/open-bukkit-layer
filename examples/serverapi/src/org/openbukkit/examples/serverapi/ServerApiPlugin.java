@@ -54,6 +54,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
     private final List<String> seen = new ArrayList<>();
     private Player departing;
     private String quitState;
+    private volatile String afterQuit = "not run";
     private java.util.UUID preparing;
     private int spawns;
     private boolean complete;
@@ -187,7 +188,20 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         if (p == departing) {
             quitState = p.getWorld().getName() + " " + p.getGameMode() + " " + p.getLevel() + " " + p.getWalkSpeed()
                     + " " + p.getHealth() + " " + p.getFoodLevel();
+            // AuthMe restores the walking speed here and reads it again in a task after the quit;
+            // CMI reads the flight state in a task after the quit.
+            p.setWalkSpeed(0.2f);
+            getServer().getScheduler().runTask(this, () -> afterQuit = afterQuit(p));
         }
+    }
+
+    /** What Paper's player object of a quit player still answers: its final state. */
+    private static String afterQuit(Player p) {
+        org.bukkit.inventory.ItemStack first = p.getInventory().getItem(0);
+        return p.getWalkSpeed() + " " + p.isFlying() + " " + p.getWorld().getName() + " " + p.getGameMode() + " "
+                + p.getHealth() + " " + p.getLocation().getBlockY() + " "
+                + (first == null ? "none" : first.getType() + " x" + first.getAmount()) + " "
+                + p.getEnderChest().getItem(0);
     }
 
     @EventHandler
@@ -362,8 +376,12 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                     departing.setWalkSpeed(0.3f);
                     departing.setFoodLevel(13);
                     departing.setHealth(7);
+                    departing.getInventory().setItem(0, new org.bukkit.inventory.ItemStack(Material.STONE, 5));
                 }
-                case "quit" -> getLogger().info("quit: " + quitState + ", online after: " + departing.isOnline());
+                case "quit" ->
+                    getLogger()
+                            .info("quit: " + quitState + ", online after: " + departing.isOnline() + ", after quit: "
+                                    + afterQuit);
                 case "seen" -> {
                     synchronized (seen) {
                         getLogger().info("seen: " + seen);

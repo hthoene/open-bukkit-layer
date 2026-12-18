@@ -525,6 +525,14 @@ public abstract class VEntityCommon extends VEntityBase {
             state.discard();
             return;
         }
+        if (VEntityBody.standKilledQuietly(this) && !isValid()) {
+            VEntityBody.removed(this, SoulEvents.remove_cause.PLUGIN);
+            if (Events.listens(org.bukkit.event.entity.EntityRemoveEvent.class)) {
+                ApiEvents.call(new org.bukkit.event.entity.EntityRemoveEvent(
+                        this, org.bukkit.event.entity.EntityRemoveEvent.Cause.PLUGIN));
+            }
+            return;
+        }
         if (removedData != null) return;
         checkSession();
         if (Ctx.asyncTask()) {

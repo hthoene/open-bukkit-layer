@@ -237,7 +237,17 @@ public abstract class VPlayerMenus extends VPlayerProps {
         Runnable open = () -> {
             if (openView != requestedFrom || requestedFrom != null && expected != requestedFrom.session) return;
             view.scheduled = false;
-            if (openView == view) return;
+            if (openView == view) {
+                // Paper asks the open event again for the view that is open already; it stays open.
+                VInventory before = eventTop;
+                eventTop = view.top;
+                try {
+                    Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryOpenEvent(view));
+                } finally {
+                    eventTop = before;
+                }
+                return;
+            }
             if (!bindView(view)) return;
             VCustomInventory custom = view.backing;
             VInventoryView old = openView;

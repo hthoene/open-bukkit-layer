@@ -278,7 +278,9 @@ final class ActionEventsMore {
         // Paper's ArmorStand.kill removes the stand without a cause: no EntityRemoveEvent.
         boolean standKilled =
                 a.cause() == SoulEvents.remove_cause.DEATH && a.entity() instanceof org.bukkit.entity.ArmorStand;
-        if (!standKilled && Events.listens(EntityRemoveEvent.class)) {
+        // Paper removes a player (quit, world change) without an EntityRemoveEvent.
+        boolean player = a.entity() instanceof org.bukkit.entity.Player;
+        if (!standKilled && !player && Events.listens(EntityRemoveEvent.class)) {
             EntityRemoveEvent.Cause cause = switch (a.cause()) {
                 case SoulEvents.remove_cause.DEATH -> EntityRemoveEvent.Cause.DEATH;
                 case SoulEvents.remove_cause.DESPAWN -> EntityRemoveEvent.Cause.DESPAWN;

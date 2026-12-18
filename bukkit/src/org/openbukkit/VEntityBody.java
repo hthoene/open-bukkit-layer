@@ -145,6 +145,15 @@ final class VEntityBody {
         }
     }
 
+    /**
+     * Whether Paper's armor stand died without a removal event (its kill removes it without a cause),
+     * which a plugin's {@code remove} then still fires once, with cause {@code PLUGIN}.
+     */
+    static boolean standKilledQuietly(Entity e) {
+        return e instanceof org.bukkit.entity.ArmorStand
+                && removeCause(e) == org.openbukkit.abi.SoulEvents.remove_cause.DEATH;
+    }
+
     /** The remembered cause of the entity's removal, -1 when the layer did not see it. */
     private static int removeCause(Entity e) {
         synchronized (REMOVED) {

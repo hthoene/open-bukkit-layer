@@ -110,10 +110,8 @@
 
 # Class 2, open: real differences still to fix, with what they need
 ^(before|state) _restart pt0000[01]\.(loc|saturation)$	open: Player.saveData right after World.save is deferred while the joint world save runs, so the persist step's loadData reads the older file (core)
-^events teleport-nether missing InventoryCloseEvent$	open: no InventoryCloseEvent when a teleport to another world closes the inventory (#1652)
 ^before\ _restart\ pt00000\.inventory$	open: Player.saveData right after World.save is deferred while the joint world save runs, so the persist step's loadData reads the older file (core)
 ^call\ api\ chestInventory\.getMaxStackSize\(\)$	open: Inventory.setMaxStackSize on a block container is not kept (Paper 1, Soulshale 99; needs a per-container max stack size in the core)
-^call\ api\ playerA\.openInventory\(InventoryView\)$	open: opening the view that is open already fires InventoryOpenEvent on Paper, none on Soulshale (whether Paper reopens the screen is not known yet)
 ^call\ api\ playerA\.isInvulnerable\(\)$	open: the core keeps no Invulnerable/Silent flag for players (setters unsupported); the player hurt checks and sounds need it first (gameplay core)
 ^call\ api\ playerA\.isSilent\(\)$	open: the core keeps no Invulnerable/Silent flag for players (setters unsupported); the player hurt checks and sounds need it first (gameplay core)
 ^call\ api\ playerA\.setInvulnerable\(boolean\)$	open: the core keeps no Invulnerable/Silent flag for players (setters unsupported); the player hurt checks and sounds need it first (gameplay core)
@@ -123,8 +121,7 @@
 ^call\ api\ playerB\.isSilent\(\)$	open: the core keeps no Invulnerable/Silent flag for players (setters unsupported); the player hurt checks and sounds need it first (gameplay core)
 ^call\ api\ playerB\.setInvulnerable\(boolean\)$	open: the core keeps no Invulnerable/Silent flag for players (setters unsupported); the player hurt checks and sounds need it first (gameplay core)
 ^call\ api\ playerB\.setSilent\(boolean\)$	open: the core keeps no Invulnerable/Silent flag for players (setters unsupported); the player hurt checks and sounds need it first (gameplay core)
-^call\ api\ stand\.knockback\(double,double,double\)$	open: on the armor stand the battery killed before, Paper still fires EntityKnockbackEvent/EntityRemoveEvent; Soulshale's calls on a dead entity do nothing
-^call\ api\ stand\.remove\(\)$	open: on the armor stand the battery killed before, Paper still fires EntityKnockbackEvent/EntityRemoveEvent; Soulshale's calls on a dead entity do nothing
+^call\ api\ stand\.knockback\(double,double,double\)$	open: on the armor stand the battery killed before, Paper still fires EntityKnockbackEvent; Soulshale's knockback call never reaches LivingEntity.knockback for it (not found yet)
 ^call\ calls\ genworld\ plots\ 914\ 6$	open: the generator-switches worlds of the plots/void plugin generators hold Vanilla terrain on Paper and the plugin's blocks on Soulshale; not analysed yet
 ^call\ calls\ genworld\ void\ 914\ 2$	open: the generator-switches worlds of the plots/void plugin generators hold Vanilla terrain on Paper and the plugin's blocks on Soulshale; not analysed yet
 ^call\ calls\ server\.broadcast\(Component\)$	open: Paper's broadcast overflows the stack in this story (a listener broadcasting again), Soulshale returns the recipient count; not reproduced on purpose

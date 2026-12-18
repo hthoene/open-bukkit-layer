@@ -102,7 +102,16 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         Location at = Events.location(out, 0);
         at.checkFinite();
         at.setWorld(this);
+        lastSpawn = at.clone();
         return at;
+    }
+
+    /** The spawn as {@link #getSpawnLocation} last read it, null before. */
+    private volatile Location lastSpawn;
+
+    Location lastSpawn() {
+        Location at = lastSpawn;
+        return at == null ? null : at.clone();
     }
 
     @Override
@@ -454,6 +463,8 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
                 out.add(p);
             }
         }
+        // as Paper: in the order the players entered this world
+        out.sort(java.util.Comparator.comparingLong(p -> ((VPlayer) p).arrival));
         return out;
     }
 

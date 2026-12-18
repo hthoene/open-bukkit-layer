@@ -37,6 +37,22 @@ final class BinaryNbt {
         }
     }
 
+    /**
+     * A root compound as {@code NbtIo.read} reads it: an {@link java.io.EOFException} for too
+     * few bytes, an {@link IOException} for a root that is no compound or a broken tag.
+     */
+    static Map<String, Object> readRoot(byte[] bytes) throws IOException {
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
+            if (in.readByte() != 10) {
+                throw new IOException("Root tag must be a named compound tag");
+            }
+            in.readUTF();
+            return compound(in);
+        } catch (IllegalArgumentException | NegativeArraySizeException e) {
+            throw new IOException(e);
+        }
+    }
+
     private static Map<String, Object> compound(DataInputStream in) throws IOException {
         Map<String, Object> out = new LinkedHashMap<>();
         for (byte type = in.readByte(); type != 0; type = in.readByte()) {

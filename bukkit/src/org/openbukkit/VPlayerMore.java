@@ -377,7 +377,10 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         return ((VPlayer) this).live(() -> {
             VEntityTraits.need("Player.getSendViewDistance");
             int own = (int) ((VPlayer) this).get(VEntityTraits.PLAYER_VIEW_DISTANCE);
-            return own == -1 ? getWorld().getSendViewDistance() : own;
+            int send = own == -1 ? getWorld().getSendViewDistance() : own;
+            // as Paper: no farther than the client asks for
+            int client = getClientViewDistance();
+            return client > 0 ? Math.min(send, client) : send;
         });
     }
 

@@ -43,6 +43,18 @@ public abstract class VPlayer extends VPlayerDisplay
     private Component displayComponent;
     private String listName;
     private final long joined = System.currentTimeMillis();
+    /** Counts the arrivals of players in their worlds ({@link #arrival}). */
+    private static final java.util.concurrent.atomic.AtomicLong ARRIVALS = new java.util.concurrent.atomic.AtomicLong();
+    /**
+     * When the player entered its world (join, respawn, change of world): a world lists its players
+     * in this order, as Paper's (World.getPlayers).
+     */
+    volatile long arrival = ARRIVALS.incrementAndGet();
+
+    /** The player entered its world now. */
+    void arrived() {
+        arrival = ARRIVALS.incrementAndGet();
+    }
 
     @SuppressWarnings("this-escape")
     protected VPlayer(VWorld world, UUID uuid, String name) {
@@ -70,6 +82,7 @@ public abstract class VPlayer extends VPlayerDisplay
         if (current == null) {
             throw new IllegalStateException("Player has no loaded world");
         }
+        if (current != world) arrived();
         world = current;
         return current;
     }

@@ -1249,6 +1249,7 @@ final class Events {
             // Vanilla's respawn takes the player out of the player list and adds the new one at its end
             Layer.server.joinOrder.remove(player);
             Layer.server.joinOrder.add(player);
+            player.arrived();
             Respawn r = new Respawn(e, player);
             player.resetCompassTarget();
             return r;
@@ -1298,6 +1299,7 @@ final class Events {
             }
             VWorld world = world(e, SoulEvents.PlayerWorldEvent.to + SoulCore.Location.world);
             if (world != null) {
+                if (player.world != world) player.arrived();
                 player.world = world;
             }
             return new ChangedWorld(e, new PlayerChangedWorldEvent(player, from));

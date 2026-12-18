@@ -453,6 +453,7 @@ public final class SelfTest {
         SelfTest752.run();
         SelfTest790.run((VWorld) world);
         SelfTest824.run();
+        SelfTestTracking.run((VWorld) world);
         SelfTest844.run();
         SelfTestWorldNames.run();
         SelfTest1030.run();

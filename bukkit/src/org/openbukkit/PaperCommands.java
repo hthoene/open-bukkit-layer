@@ -321,11 +321,20 @@ public final class PaperCommands {
         /** The source of a sender; in NMS mode Mojang's source as well, as on Paper (command libraries rely on it). */
         static CommandSourceStack of(CommandSender sender) {
             Entity e = sender instanceof Entity entity ? entity : null;
-            Location at = e != null
-                    ? e.getLocation()
-                    : Layer.server.getWorlds().isEmpty()
-                            ? null
-                            : Layer.server.getWorlds().getFirst().getSpawnLocation();
+            Location at;
+            try {
+                at = e != null
+                        ? e.getLocation()
+                        : Layer.server.getWorlds().isEmpty()
+                                ? null
+                                : Layer.server.getWorlds().getFirst().getSpawnLocation();
+            } catch (IllegalStateException notOwned) {
+                // an event of a command that owns no world (an unknown command, /difficulty): where
+                // the layer last saw the entity, the world's spawn as last read
+                at = e instanceof VEntityBase v
+                        ? v.lastSeen()
+                        : ((VWorld) Layer.server.getWorlds().getFirst()).lastSpawn();
+            }
             return of(sender, at);
         }
 

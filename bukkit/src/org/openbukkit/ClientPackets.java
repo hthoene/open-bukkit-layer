@@ -82,7 +82,12 @@ final class ClientPackets {
         MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
         bytes.set(java.lang.foreign.ValueLayout.ADDRESS, SoulCore.Bytes.ptr, data);
         bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulCore.Bytes.len, b.length);
-        return SoulNetwork.send(Native.plugin, s.uuid(player), bytes, flags) == SoulCore.status.OK;
+        ServerPackets.pluginSends(player, b, flags);
+        if (SoulNetwork.send(Native.plugin, s.uuid(player), bytes, flags) != SoulCore.status.OK) {
+            ServerPackets.pluginSendFailed(player, b, flags);
+            return false;
+        }
+        return true;
     }
 
     /** Packet fields in the protocol's encoding. */

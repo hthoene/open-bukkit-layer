@@ -179,6 +179,7 @@ public abstract class VServer extends VServerWorlds {
         }
         joinOrder.remove(p);
         joinOrder.add(p);
+        p.arrived();
         connectOrder.remove(p);
         connectOrder.add(p);
         offline.remove(id);

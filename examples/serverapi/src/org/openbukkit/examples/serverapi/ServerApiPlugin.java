@@ -59,6 +59,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
     private int spawns;
     private boolean complete;
     private final DropCopies dropCopies = new DropCopies();
+    private final BlockRegen blockRegen = new BlockRegen(this);
 
     private static boolean configured(Rabbit mob) {
         return mob.isInvisible()
@@ -184,6 +185,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
     public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(dropCopies, this);
+        getServer().getPluginManager().registerEvents(blockRegen, this);
     }
 
     @EventHandler
@@ -458,6 +460,8 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                 }
                 case "edge" -> getLogger().info("edge: " + edge(w));
                 case "dropcopy", "dropcopycancel" -> dropCopies.arm(args[0].equals("dropcopycancel"));
+                case "regen" -> blockRegen.arm();
+                case "regenerated" -> getLogger().info("regen: " + blockRegen.result());
                 case "dropcopied" ->
                     getLogger().info("drop copies: " + dropCopies.report(w, new Location(w, 6.5, 200, -2.5)));
                 case "preparequit" -> prepareQuit();

@@ -821,8 +821,9 @@ SCENARIOS = [
         "a !close", "wait 1", "probe closed player pt00000",
     ]},
     # SkinsRestorer sets the stored skin in the AsyncPlayerPreLoginEvent: after a rejoin the player
-    # itself and the other bot see it in their player lists.
-    {"name": "SkinsRestorer", "plugins": ["SkinsRestorer"], "steps": [
+    # itself and the other bot see it in their player lists. Its launcher warning after a join
+    # comes before or after the join message, as the timing goes.
+    {"name": "SkinsRestorer", "plugins": ["SkinsRestorer"], "drop": [r"third-party launchers"], "steps": [
         "wait 3", "a /skin set Notch", "wait 10", "probe set skin pt00000", "chat set",
         "rejoin", "wait 5", "probe rejoined skin pt00000", "a !skins", "b !skins", "wait 2", "chat rejoined",
         "a /skin clear", "wait 8", "probe cleared skin pt00000", "chat clear",

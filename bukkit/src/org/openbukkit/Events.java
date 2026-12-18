@@ -786,7 +786,16 @@ final class Events {
         void done() {
             if (player.isOnline()) {
                 try {
-                    ScopedValue.where(QUITTING, player).run(player::endSession);
+                    ScopedValue.where(QUITTING, player).run(() -> {
+                        // Paper: the quit closes the player's own inventory view after the quit event (an
+                        // open menu closes in the core and fires its own close).
+                        if (player.openView == null && listens(org.bukkit.event.inventory.InventoryCloseEvent.class)) {
+                            Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
+                                    player.getOpenInventory(),
+                                    org.bukkit.event.inventory.InventoryCloseEvent.Reason.UNLOADED));
+                        }
+                        player.endSession();
+                    });
                 } finally {
                     Layer.server.left(player);
                 }

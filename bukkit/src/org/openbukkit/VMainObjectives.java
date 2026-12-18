@@ -469,7 +469,7 @@ final class VMainObjectives {
         @Override
         public void setTriggerable(boolean triggerable) {
             if (!objective.getCriteria().equals("trigger")) {
-                throw new IllegalStateException("The objective's criteria is not trigger");
+                throw new IllegalArgumentException("The objective's criteria is not trigger");
             }
             var s = Native.scratch();
             check(

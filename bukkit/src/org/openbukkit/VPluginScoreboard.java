@@ -815,7 +815,7 @@ public final class VPluginScoreboard implements Scoreboard {
             synchronized (VPluginScoreboard.this) {
                 objective.live();
                 if (!objective.criteria.getName().equals("trigger")) {
-                    throw new IllegalStateException("The objective's criteria is not trigger");
+                    throw new IllegalArgumentException("The objective's criteria is not trigger");
                 }
                 create().locked = !triggerable;
             }

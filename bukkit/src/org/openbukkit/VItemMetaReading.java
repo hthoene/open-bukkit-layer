@@ -206,6 +206,45 @@ final class VItemMetaReading {
         return m;
     }
 
+    /** The {@code meta-type} of a {@link VItemMeta#serialize()} map: the kind of meta, as Paper names it. */
+    static String metaType(ItemMeta m, Material type) {
+        if (m instanceof org.bukkit.inventory.meta.BookMeta) {
+            return type == Material.WRITTEN_BOOK ? "BOOK_SIGNED" : "BOOK";
+        }
+        if (m instanceof org.bukkit.inventory.meta.ColorableArmorMeta) {
+            return "COLORABLE_ARMOR";
+        }
+        if (m instanceof org.bukkit.inventory.meta.LeatherArmorMeta) {
+            return "LEATHER_ARMOR";
+        }
+        if (m instanceof org.bukkit.inventory.meta.ArmorMeta) {
+            return "ARMOR";
+        }
+        return switch (m) {
+            case org.bukkit.inventory.meta.ShieldMeta x -> "SHIELD";
+            case org.bukkit.inventory.meta.BannerMeta x -> "BANNER";
+            case org.bukkit.inventory.meta.FireworkMeta x -> "FIREWORK";
+            case org.bukkit.inventory.meta.FireworkEffectMeta x -> "FIREWORK_EFFECT";
+            case org.bukkit.inventory.meta.PotionMeta x -> "POTION";
+            case org.bukkit.inventory.meta.SkullMeta x -> "SKULL";
+            case org.bukkit.inventory.meta.EnchantmentStorageMeta x -> "ENCHANTED";
+            case org.bukkit.inventory.meta.BlockStateMeta x -> "TILE_ENTITY";
+            case org.bukkit.inventory.meta.MapMeta x -> "MAP";
+            case org.bukkit.inventory.meta.CompassMeta x -> "COMPASS";
+            case org.bukkit.inventory.meta.CrossbowMeta x -> "CROSSBOW";
+            case org.bukkit.inventory.meta.BundleMeta x -> "BUNDLE";
+            case org.bukkit.inventory.meta.SuspiciousStewMeta x -> "SUSPICIOUS_STEW";
+            case org.bukkit.inventory.meta.KnowledgeBookMeta x -> "KNOWLEDGE_BOOK";
+            case org.bukkit.inventory.meta.SpawnEggMeta x -> "SPAWN_EGG";
+            case org.bukkit.inventory.meta.MusicInstrumentMeta x -> "MUSIC_INSTRUMENT";
+            case org.bukkit.inventory.meta.OminousBottleMeta x -> "OMINOUS_BOTTLE";
+            case org.bukkit.inventory.meta.AxolotlBucketMeta x -> "AXOLOTL_BUCKET";
+            case org.bukkit.inventory.meta.TropicalFishBucketMeta x -> "TROPICAL_FISH_BUCKET";
+            case com.destroystokyo.paper.inventory.meta.ArmorStandMeta x -> "ARMOR_STAND";
+            default -> "UNSPECIFIC";
+        };
+    }
+
     static Integer rgb(Object v) {
         if (v instanceof Number n) {
             return n.intValue();

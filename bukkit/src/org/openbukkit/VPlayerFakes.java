@@ -318,6 +318,18 @@ public interface VPlayerFakes extends Player {
     // ----- Books and sign editors
 
     @Override
+    default void openBook(net.kyori.adventure.inventory.Book book) {
+        Objects.requireNonNull(book, "book");
+        ItemStack item = new ItemStack(Material.WRITTEN_BOOK);
+        org.bukkit.inventory.meta.BookMeta meta = (org.bukkit.inventory.meta.BookMeta) item.getItemMeta();
+        meta.title(book.title());
+        meta.author(book.author());
+        meta.pages(book.pages());
+        item.setItemMeta(meta);
+        openBook(item);
+    }
+
+    @Override
     default void openBook(ItemStack book) {
         Objects.requireNonNull(book, "book");
         if (book.getType() != Material.WRITTEN_BOOK && book.getType() != Material.WRITABLE_BOOK) {

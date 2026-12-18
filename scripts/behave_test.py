@@ -444,6 +444,8 @@ SCENARIO = ""
 
 
 def ignored_call(call, label=""):
+    if not isinstance(call, str):
+        call = json.dumps(call, sort_keys=True)
     why = next((why for rx, why in IGNORE_CALLS.items() if re.search(rx, call)), None)
     if why is None and label.startswith("fuzz") and re.search(IGNORE_FUZZ_CALLS, call):
         why = "follows Paper's broken permission bookkeeping of earlier random calls"

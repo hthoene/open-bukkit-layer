@@ -147,13 +147,24 @@ SCENARIOS = [
     {"name": "teleport-nether", "steps": ["bh call playerA teleport 0.5,120,0.5,world_nether", "wait 2",
                                           "bh call playerA teleport 0.5,200,0.5,world", "wait 1"]},
     {"name": "teleport-nether-in-event", "steps": [
+        "bh policy PlayerCommandPreprocessEvent call:playerA:teleport:0.5,120,0.5,world_nether", "a /me goes",
+        "wait 4", "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
+    {"name": "teleport-nether-in-swing", "steps": [
         "bh policy PlayerArmSwingEvent call:playerA:teleport:0.5,120,0.5,world_nether", "a !swing", "wait 4",
         "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
     {"name": "teleport-nether-async", "steps": ["bh call playerA teleportAsync 0.5,120,0.5,world_nether", "wait 2",
                                                 "bh call playerA teleportAsync 0.5,200,0.5,world", "wait 1"]},
     {"name": "teleport-nether-async-in-event", "steps": [
+        "bh policy PlayerCommandPreprocessEvent call:playerA:teleportAsync:0.5,120,0.5,world_nether", "a /me goes",
+        "wait 4", "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
+    {"name": "teleport-nether-async-in-swing", "steps": [
         "bh policy PlayerArmSwingEvent call:playerA:teleportAsync:0.5,120,0.5,world_nether", "a !swing", "wait 4",
         "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
+    {"name": "read-other-world-in-event", "steps": [
+        "bh call playerB teleport 0.5,120,0.5,world_nether", survival(), "bh call playerA setFoodLevel 10",
+        give("BREADx3"), "wait 1", "bh policy PlayerItemConsumeEvent call:playerB:getLocation", "a !useitem",
+        "wait 2.5", "bh policy PlayerItemConsumeEvent call:playerB:getFoodLevel", "a !useitem", "wait 2.5",
+        "bh call playerB teleport 3.5,200,0.5,world", "wait 1"]},
     {"name": "gamemode", "steps": ["bh call playerA setGameMode SURVIVAL", "con gamemode adventure pt00000",
                                    "bh call playerA setGameMode SPECTATOR", "bh call playerA setGameMode CREATIVE"]},
     {"name": "gamemode-cancel", "steps": ["bh policy PlayerGameModeChangeEvent cancel",

@@ -7,19 +7,25 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.scheduler 1.0: its constants, records and functions. */
+/** Interface soulshale.scheduler 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulScheduler {
     private SoulScheduler() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
+
+    /** Constants task_flag. */
+    public static final class task_flag {
+        private task_flag() {}
+        public static final int BETWEEN_TICKS = 1;
+    }
 
     /** Record TaskSpec: layout, size and field offsets. */
     public static final class TaskSpec {
         private TaskSpec() {}
-        public static final long SIZE = 96;
+        public static final long SIZE = 104;
         public static final long size = 0;
         public static final long owner = 8;
         public static final long delay_ticks = 48;
@@ -28,6 +34,7 @@ public final class SoulScheduler {
         public static final long drop = 72;
         public static final long user = 80;
         public static final long retired = 88;
+        public static final long flags = 96;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -37,7 +44,9 @@ public final class SoulScheduler {
             ADDRESS.withName("run"),
             ADDRESS.withName("drop"),
             ADDRESS.withName("user"),
-            ADDRESS.withName("retired")).withName("TaskSpec");
+            ADDRESS.withName("retired"),
+            JAVA_INT.withName("flags"),
+            MemoryLayout.paddingLayout(4)).withName("TaskSpec");
     }
 
     /** Descriptors of the callback types (for upcall stubs). */
@@ -49,7 +58,7 @@ public final class SoulScheduler {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.scheduler";
     public static final int MAJOR = 1;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

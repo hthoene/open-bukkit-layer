@@ -244,6 +244,16 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         sync(null, body, 0, 0, GLOBAL);
     }
 
+    /**
+     * Runs {@code body} on the main thread (the global owner) as soon as the server is between
+     * ticks, as Paper's main thread runs its queued tasks while it waits for the next tick; a
+     * server without that runs it at the start of the next tick.
+     */
+    void betweenTicks(Runnable body) {
+        int flags = SoulScheduler.hostMinor() >= 1 ? SoulScheduler.task_flag.BETWEEN_TICKS : 0;
+        sync(null, body, 0, 0, GLOBAL, flags);
+    }
+
     /** Runs {@code body} in the next tick of a world, on its owner. */
     void onWorld(int world, Runnable body) {
         sync(null, body, 0, 0, world);
@@ -254,6 +264,10 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     }
 
     Task sync(Plugin plugin, Runnable body, long delay, long period, int world) {
+        return sync(plugin, body, delay, period, world, 0);
+    }
+
+    private Task sync(Plugin plugin, Runnable body, long delay, long period, int world, int flags) {
         Task task = new Task(plugin, body, true, period > 0);
         TASKS.put(task.id, task);
         var s = Native.scratch();
@@ -277,6 +291,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         spec.set(JAVA_LONG, SoulScheduler.TaskSpec.period_ticks, Math.max(period, 0));
         spec.set(ADDRESS, SoulScheduler.TaskSpec.run, RUN);
         spec.set(ADDRESS, SoulScheduler.TaskSpec.user, MemorySegment.ofAddress(task.id));
+        spec.set(JAVA_INT, SoulScheduler.TaskSpec.flags, flags);
         MemorySegment out = s.alloc(8);
         Ctx.check(SoulScheduler.schedule(Native.plugin, spec, out), "schedule");
         task.nativeId = out.get(JAVA_LONG, 0);

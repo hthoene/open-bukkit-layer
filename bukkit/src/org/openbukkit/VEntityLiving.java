@@ -720,8 +720,13 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Vanilla's {@code knockback}: lessened by the knockback resistance, away from the given direction. */
     @Override
     default void knockback(double strength, double directionX, double directionZ) {
-        var resistance = VEntity.attributeQuiet(this, org.bukkit.attribute.Attribute.KNOCKBACK_RESISTANCE);
-        strength *= 1 - (resistance == null ? 0 : resistance.getValue());
+        // as Paper: a removed entity keeps its attributes and still takes the knockback
+        if (this instanceof VEntity v && v.removedData != null) {
+            strength *= 1 - Math.clamp(v.removedValue("minecraft:knockback_resistance", 0), 0, 1);
+        } else {
+            var resistance = VEntity.attributeQuiet(this, org.bukkit.attribute.Attribute.KNOCKBACK_RESISTANCE);
+            strength *= 1 - (resistance == null ? 0 : resistance.getValue());
+        }
         if (strength <= 0) {
             return;
         }

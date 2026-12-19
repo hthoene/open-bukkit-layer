@@ -896,7 +896,8 @@ final class VEntityObjects {
         @Override
         default void setItemStack(ItemStack item) {
             if (item == null || item.isEmpty()) {
-                remove();
+                // Paper empties the item entity; it goes with its next tick.
+                merge(this, "Item", new java.util.LinkedHashMap<String, Object>());
                 return;
             }
             merge(this, "Item", VEntityKinds.itemNbt(item));

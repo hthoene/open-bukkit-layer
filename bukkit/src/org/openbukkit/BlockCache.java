@@ -33,6 +33,12 @@ final class BlockCache {
          * {@code out}; false when its chunk is not loaded.
          */
         boolean section(int world, int sx, int sy, int sz, short[] out);
+
+        /**
+         * The 256 heights of heightmap {@code map} of a chunk ({@code blocks.heights}, index
+         * {@code x + z * 16}) into {@code out}; false when its chunk is not loaded.
+         */
+        boolean heights(int world, int cx, int cz, int map, int[] out);
     }
 
     /** Cached sections: two ways per set, at most 8 KiB each (4 MiB per thread). */
@@ -58,6 +64,17 @@ final class BlockCache {
     private final short[][] states = new short[SLOTS][];
     /** Per set: the way read last (the other one is replaced first). */
     private final boolean[] recent = new boolean[SLOTS / 2];
+
+    /** Cached chunk heightmaps: direct mapped by chunk and map, 1 KiB each. */
+    private static final int HEIGHT_SLOTS = 64;
+
+    private final long[] heightKeys = new long[HEIGHT_SLOTS];
+    private final int[][] heights = new int[HEIGHT_SLOTS][];
+
+    /** The section read last and its states: consecutive reads of one section skip the lookup. */
+    private long lastKey = EMPTY;
+
+    private short[] lastStates;
 
     private final long[] key = new long[2];
     private int world = -1;
@@ -92,6 +109,7 @@ final class BlockCache {
     BlockCache(Source source) {
         this.source = source;
         Arrays.fill(keys, EMPTY);
+        Arrays.fill(heightKeys, EMPTY);
     }
 
     /**
@@ -111,6 +129,52 @@ final class BlockCache {
         return c.read(w.id, x, y, z, w.getMinHeight(), w.getMaxHeight());
     }
 
+    /**
+     * Vanilla's {@code getHeight} of heightmap {@code map} ({@code blocks.heights}) at a column of
+     * a loaded chunk as the cache has it, or {@link Integer#MIN_VALUE}: the caller asks the server.
+     * A chunk's map is read whole with one call, which answers this read too, so filling always pays.
+     */
+    static int height(VWorld w, int x, int z, int map) {
+        if (!Ctx.mine()) {
+            return Integer.MIN_VALUE;
+        }
+        BlockCache c = last;
+        if (c == null || c.thread != Thread.currentThread()) {
+            c = CACHES.get();
+            last = c;
+        }
+        return c.height(w.id, x, z, map);
+    }
+
+    int height(int w, int x, int z, int map) {
+        if (map < 0 || map > 7 || !current(w)) {
+            return Integer.MIN_VALUE;
+        }
+        int cx = x >> 4;
+        int cz = z >> 4;
+        long k = ((long) (cx & 0x3FFFFFFF) << 33) | ((long) (cz & 0x3FFFFFFF) << 3) | map;
+        int slot = (int) ((k * 0x9E3779B97F4A7C15L) >>> 58);
+        int[] into = heights[slot];
+        if (heightKeys[slot] != k) {
+            if (into == null) {
+                into = new int[256];
+                heights[slot] = into;
+            }
+            heightKeys[slot] = EMPTY;
+            if (!source.heights(w, cx, cz, map, into)) {
+                return Integer.MIN_VALUE;
+            }
+            // The read is a host call: confirm that the key is still the one the map belongs to.
+            long t = table;
+            long e = epoch;
+            if (!current(w) || table != t || epoch != e) {
+                return Integer.MIN_VALUE;
+            }
+            heightKeys[slot] = k;
+        }
+        return into[(x & 15) | ((z & 15) << 4)];
+    }
+
     int read(int w, int x, int y, int z, int minY, int maxY) {
         if (y < minY || y >= maxY || !current(w)) {
             return -1;
@@ -119,6 +183,10 @@ final class BlockCache {
         int sy = y >> 4;
         int sz = z >> 4;
         long k = pack(sx, sy, sz);
+        if (k == lastKey) {
+            hits++;
+            return lastStates[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
+        }
         int slot = slot(k);
         if (keys[slot] != k) {
             slot ^= 1;
@@ -128,7 +196,9 @@ final class BlockCache {
         }
         recent[slot >> 1] = (slot & 1) != 0;
         hits++;
-        return states[slot][((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
+        lastKey = k;
+        lastStates = states[slot];
+        return lastStates[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
     }
 
     /** Whether the cache holds world {@code w} as the server has it now; asks the key after any host call. */
@@ -152,6 +222,7 @@ final class BlockCache {
     }
 
     private int miss(int w, int sx, int sy, int sz, long k, int x, int y, int z) {
+        lastKey = EMPTY;
         if (direct > 0) {
             direct--;
             return -1;
@@ -194,6 +265,8 @@ final class BlockCache {
     private void drop() {
         if (valid) {
             Arrays.fill(keys, EMPTY);
+            Arrays.fill(heightKeys, EMPTY);
+            lastKey = EMPTY;
             valid = false;
             direct = WARM_UP;
         }
@@ -244,6 +317,18 @@ final class BlockCache {
             for (int i = 0; i < 4096; i++) {
                 out[i] = (short) buffer.getAtIndex(JAVA_INT, i);
             }
+            return true;
+        }
+
+        @Override
+        public boolean heights(int world, int cx, int cz, int map, int[] out) {
+            var s = Native.scratch();
+            int status =
+                    SoulBlocks.heights(Ctx.current(), s.world(Api.handle(world)), cx, cz, map, s.items(buffer, 256));
+            if (status != SoulCore.status.OK) {
+                return false;
+            }
+            MemorySegment.copy(buffer, JAVA_INT, 0, out, 0, 256);
             return true;
         }
     }

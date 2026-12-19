@@ -223,6 +223,23 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
         addURL(jar);
     }
 
+    /**
+     * The class of this plugin's adapter that connects it to the server's standard contracts
+     * ({@code META-INF/openbukkit/bridge} in its adapter jar), null without one.
+     */
+    String bridge() {
+        URL url = compat != null ? compat.findResource("META-INF/openbukkit/bridge") : null;
+        if (url == null) {
+            return null;
+        }
+        try (java.io.InputStream in = url.openStream()) {
+            String name = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).strip();
+            return name.isEmpty() ? null : name;
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
     /** Adds the layer's adapter jar for this plugin to its class path. */
     void addCompat(URL jar) {
         addURL(jar);

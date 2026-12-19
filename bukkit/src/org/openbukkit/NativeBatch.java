@@ -440,6 +440,10 @@ final class NativeBatch {
         if (!Has.BLOCKS) {
             return Integer.MIN_VALUE;
         }
+        int cached = BlockCache.height((VWorld) world, x, z, map);
+        if (cached != Integer.MIN_VALUE) {
+            return cached;
+        }
         int[] out = new int[1];
         int status = heights(world, x, z, map, out);
         if (status == SoulCore.status.NOT_LOADED && NativeAccess.loadChunk(((VWorld) world).id, x >> 4, z >> 4)) {

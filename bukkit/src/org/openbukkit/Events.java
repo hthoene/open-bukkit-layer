@@ -104,6 +104,12 @@ final class Events {
     private static final EventPriority[] PRIORITIES = EventPriority.values();
 
     /**
+     * All native memory, for reads at absolute addresses: the hot event paths read their records
+     * through it instead of a new segment per record and call.
+     */
+    static final MemorySegment ALL = MemorySegment.NULL.reinterpret(Long.MAX_VALUE);
+
+    /**
      * Whether the server lets a handler take the rest of its dispatch (events 1.28): when no
      * other plugin's handler comes after it, the first stage runs all six at once, one upcall
      * instead of six.
@@ -318,7 +324,8 @@ final class Events {
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         MemorySegment previous = Ctx.current();
-        Ctx.set(lentByCaller(previous, header) ? previous : ctx);
+        int kind = ALL.get(JAVA_INT, header.address() + SoulCore.EventHeader.kind);
+        Ctx.set(lentByCaller(previous, kind) ? previous : ctx);
         Native.epoch++;
         EventPriority priority = PRIORITIES[(int) user.address()];
         long key = header.address();
@@ -329,11 +336,10 @@ final class Events {
                 if (priority != EventPriority.LOWEST) {
                     return SoulCore.status.OK;
                 }
-                if (header.reinterpret(SoulCore.EventHeader.SIZE).get(JAVA_INT, SoulCore.EventHeader.kind)
-                        == SoulEvents.event.BLOCK_PHYSICS_BATCH) {
+                if (kind == SoulEvents.event.BLOCK_PHYSICS_BATCH) {
                     // Every stage of every entry runs here; later stages, if they come, find no state.
                     take(ctx);
-                    BlockSystemEvents.physicsBatch(header);
+                    BlockSystemEvents.physicsBatch(header.address());
                     return SoulCore.status.OK;
                 }
                 state = create(header);
@@ -383,10 +389,8 @@ final class Events {
      * through the caller's context, which still owns it (Paper fires it on the main thread,
      * where they may).
      */
-    private static boolean lentByCaller(MemorySegment previous, MemorySegment header) {
-        return !previous.equals(MemorySegment.NULL)
-                && header.reinterpret(SoulCore.EventHeader.SIZE).get(JAVA_INT, SoulCore.EventHeader.kind)
-                        == SoulEvents.event.PLAYER_KICK;
+    private static boolean lentByCaller(MemorySegment previous, int kind) {
+        return kind == SoulEvents.event.PLAYER_KICK && !previous.equals(MemorySegment.NULL);
     }
 
     private static State create(MemorySegment header) {

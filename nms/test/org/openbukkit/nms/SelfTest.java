@@ -43,7 +43,8 @@ public final class SelfTest {
         long t0 = System.nanoTime();
         System.gc();
         long heap0 = used();
-        Nms.bootstrap(new FakeHost());
+        FakeHost host = new FakeHost();
+        Nms.bootstrap(host);
         long t1 = System.nanoTime();
         Path packs = Files.createTempDirectory("nms-selftest");
         List<String> diff = Nms.start(packs.resolve("datapacks"), List.of("vanilla"));
@@ -101,6 +102,7 @@ public final class SelfTest {
                                 0,
                                 null));
         check(info.entries().size() == 1, "Paper's ClientboundPlayerInfoUpdatePacket(EnumSet, Entry)");
+        poseFlags(host, player, npc);
         player.connection.send(info);
         for (int i = 0; i < 100 && SENT.getOrDefault(uuid, List.of()).size() < 5; i++) {
             Thread.sleep(10);
@@ -160,6 +162,26 @@ public final class SelfTest {
                 ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
         Nms.quit(uuid);
         System.exit(0);
+    }
+
+    /**
+     * What GSit does to show a player lying: the mirror's invisible flag and glowing tag reach the
+     * server, an NPC's do not, and the mirror has the client's skin parts and main hand to copy.
+     */
+    private static void poseFlags(FakeHost host, ServerPlayer player, ServerPlayer npc) {
+        player.setInvisible(true);
+        player.setGlowingTag(false);
+        npc.setInvisible(true);
+        check(
+                host.flags.equals(
+                        List.of("invisible " + player.getUUID() + " true", "glowing " + player.getUUID() + " false")),
+                "a mirror's setInvisible and setGlowingTag reach the server, an NPC's not: " + host.flags);
+        check(player.isInvisible(), "the mirror is invisible itself");
+        check(
+                player.clientInformation().modelCustomisation() == 0x7f
+                        && player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT,
+                "the mirror has the client's skin parts and main hand");
+        host.flags.clear();
     }
 
     /** Items and texts from their SNBT and JSON forms, and Paper's members of Mojang's classes. */
@@ -1056,7 +1078,32 @@ public final class SelfTest {
                     20,
                     null,
                     null,
-                    12);
+                    12,
+                    new ClientInformation(
+                            "en_us",
+                            12,
+                            net.minecraft.world.entity.player.ChatVisiblity.FULL,
+                            true,
+                            0x7f,
+                            net.minecraft.world.entity.HumanoidArm.LEFT,
+                            false,
+                            true,
+                            net.minecraft.server.level.ParticleStatus.ALL),
+                    false,
+                    false);
+        }
+
+        /** The flags plugins set on mirrors in Mojang's way: {@code invisible <uuid> <value>}. */
+        final List<String> flags = new CopyOnWriteArrayList<>();
+
+        @Override
+        public void setInvisible(Object entity, boolean invisible) {
+            flags.add("invisible " + ((net.minecraft.world.entity.Entity) entity).getUUID() + " " + invisible);
+        }
+
+        @Override
+        public void setGlowingTag(Object entity, boolean glowing) {
+            flags.add("glowing " + ((net.minecraft.world.entity.Entity) entity).getUUID() + " " + glowing);
         }
 
         @Override

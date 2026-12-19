@@ -15,6 +15,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
@@ -97,6 +99,11 @@ final class Mirrors {
 
     static Entity byNetworkId(int id) {
         return BY_ID.get(id);
+    }
+
+    /** Whether an entity is the mirror of a player or entity (not one a plugin made for packets only). */
+    static boolean isMirror(Entity e) {
+        return byUuid(e.getUUID()) == e;
     }
 
     static Entity byUuid(UUID uuid) {
@@ -377,7 +384,31 @@ final class Mirrors {
         Fields.setInt(p.connection, ServerCommonPacketListenerImpl.class, "latency", info.ping());
         // The client's view distance (ServerPlayer.requestedViewDistance(), as Mojang's updateOptions sets it)
         Fields.setInt(p, ServerPlayer.class, "requestedViewDistance", info.viewDistance());
+        // What the client reported (its skin parts and main hand in the entity data, which GSit
+        // copies to the NPC it shows lying), as Mojang's updateOptions sets it.
+        if (info.client() != null && !info.client().equals(p.clientInformation())) {
+            p.updateOptions(info.client());
+        }
+        // The shared invisible flag and the glowing tag, set past setInvisible and setGlowingTag,
+        // which would hand them back to Soulshale.
+        Fields.set(p, Entity.class, "hasGlowingTag", info.glowingTag());
+        SynchedEntityData data = p.getEntityData();
+        byte flags = data.get(SHARED_FLAGS);
+        byte now = (byte) ((flags & ~(1 << FLAG_INVISIBLE | 1 << FLAG_GLOWING))
+                | (info.invisible() ? 1 << FLAG_INVISIBLE : 0)
+                | (info.glowingTag() ? 1 << FLAG_GLOWING : 0));
+        if (now != flags) {
+            data.set(SHARED_FLAGS, now);
+        }
     }
+
+    /** Mojang's {@code Entity.DATA_SHARED_FLAGS_ID} and its invisible and glowing bits. */
+    @SuppressWarnings("unchecked")
+    private static final EntityDataAccessor<Byte> SHARED_FLAGS =
+            (EntityDataAccessor<Byte>) Fields.get(null, Entity.class, "DATA_SHARED_FLAGS_ID");
+
+    private static final int FLAG_INVISIBLE = 5;
+    private static final int FLAG_GLOWING = 6;
 
     /** Every online player's mirror (created where missing), as {@code PlayerList.getPlayers()} shows them. */
     static List<ServerPlayer> all() {

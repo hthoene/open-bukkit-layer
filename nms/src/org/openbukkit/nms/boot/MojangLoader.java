@@ -126,7 +126,7 @@ public final class MojangLoader extends URLClassLoader {
     }
 
     /** The new name of a {@code renamed} method: {@code openbukkit$<name>}, {@code openbukkit$clinit}. */
-    private static String renamed(String name) {
+    static String renamed(String name) {
         return "openbukkit$" + (name.equals("<clinit>") ? "clinit" : name);
     }
 
@@ -1109,6 +1109,7 @@ public final class MojangLoader extends URLClassLoader {
                     "net/minecraft/commands/CommandSourceStack",
                     List.of(bridge("getBukkitSender", "org/bukkit/command/CommandSender", "bukkitSender", false)),
                     List.of()),
+            MirrorMembers.entity(),
             dataFixers());
 
     /** Classes Paper adds to Mojang's packages, built whole by internal name ({@link PaperMemberTable#classes}). */

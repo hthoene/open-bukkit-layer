@@ -89,6 +89,23 @@ public final class PaperBridge {
     }
 
     /**
+     * {@code Entity.setInvisible(invisible)} after Mojang's own: on a mirror, Soulshale's entity
+     * gets the flag, as Paper's entity would (GSit hides a player it shows lying as an NPC).
+     */
+    public static void invisible(Object entity, boolean invisible) {
+        if (Mirrors.isMirror((net.minecraft.world.entity.Entity) entity)) {
+            Nms.host().setInvisible(entity, invisible);
+        }
+    }
+
+    /** {@code Entity.setGlowingTag(glowing)} after Mojang's own: on a mirror, Soulshale's entity gets the tag. */
+    public static void glowingTag(Object entity, boolean glowing) {
+        if (Mirrors.isMirror((net.minecraft.world.entity.Entity) entity)) {
+            Nms.host().setGlowingTag(entity, glowing);
+        }
+    }
+
+    /**
      * Paper's {@code ServerGamePacketListenerImpl.handleCommand(command)}: the player runs the
      * command (with or without its slash) as if the client sent it, command events included.
      */

@@ -93,7 +93,6 @@
 ^call\ fuzz\ zombie\.damage\(double,Entity\)$	deliberate (decision 697, #1698): a plugin's lethal damage with a player as source: Paper spawns the experience orbs (EntitySpawnEvent) before the dropped item (ItemSpawnEvent); Vanilla 26.4.1's dropAllDeathLoot drops the loot table, custom loot and equipment first and dropExperience last (javap of LivingEntity), as the core does
 
 # Found once the random calls align with Paper 26.4.1 (paper-api 26.4.1): open and random differences
-^call\ api\ server\.(getMotd|motd)\(\)$	open: the core writes its own default motd into server.properties ("A Soulshale Server", Vanilla "A Minecraft Server"); whether the default stays is the user's decision
 ^events\ pig\-collide\ (extra|missing)\ (EntityJumpEvent|EntityLandEvent|VehicleBlockCollisionEvent)$	random: the pig's random stroll (Vanilla), the reverse of the registered missing VehicleBlockCollisionEvent: Soulshale's pig walked into a block this time, or Paper's jumped and landed (run of 2026-12-19); one of two runs of 2026-12-18
 ^events\ bat\-wake\ extra\ BatToggleSleepEvent$	random: a woken bat under a block rests again with a chance of 1/100 a tick and wakes when a player is near (Vanilla Bat.customServerAiStep): Soulshale's bat rested and woke again 3 ticks after waking; run of 2026-12-19
 ^state\ death\-keep\ pt00001\.inventory$	random: which bot picks up the dropped items depends on their random spread (Vanilla), as registered for death; one of two runs of 2026-12-18

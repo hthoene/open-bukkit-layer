@@ -18,8 +18,8 @@ import org.bukkit.plugin.RegisteredListener;
 /**
  * Paper's {@code PlayerTrackEntityEvent} and {@code PlayerUntrackEntityEvent} come from the spawn
  * and removal packets on a network thread, whose context owns no world: the entity is made from
- * the spawn (its UUID, type and the receiver's world), never looked up in the world (that read
- * was refused hundreds of times a minute). Here without a server, where every host call fails. A
+ * the spawn (its UUID, type, id, position and the receiver's world), never looked up in the world
+ * (that read was refused hundreds of times a minute). Here without a server, where every host call fails. A
  * spawn a plugin sent fires nothing, as on Paper.
  */
 final class SelfTestTracking {
@@ -39,16 +39,29 @@ final class SelfTestTracking {
         out.write(value);
     }
 
+    private static void u64(ByteArrayOutputStream out, long value) {
+        for (int i = 56; i >= 0; i -= 8) {
+            out.write((int) (value >>> i));
+        }
+    }
+
+    /** An {@code add_entity} body at (1.5, 64, -2.25), moving (a packed velocity with its extra scale), pitch -45, yaw 90. */
     private static byte[] spawn(int networkId, UUID id, int type) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         varInt(out, 1);
         varInt(out, networkId);
-        for (long half : new long[] {id.getMostSignificantBits(), id.getLeastSignificantBits()}) {
-            for (int i = 56; i >= 0; i -= 8) {
-                out.write((int) (half >>> i));
-            }
-        }
+        u64(out, id.getMostSignificantBits());
+        u64(out, id.getLeastSignificantBits());
         varInt(out, type);
+        for (double d : new double[] {1.5, 64, -2.25}) {
+            u64(out, Double.doubleToLongBits(d));
+        }
+        out.writeBytes(new byte[] {7, 1, 2, 3, 4, 5});
+        varInt(out, 300);
+        out.write(-32);
+        out.write(64);
+        out.write(64);
+        varInt(out, 0);
         return out.toByteArray();
     }
 
@@ -67,15 +80,25 @@ final class SelfTestTracking {
         return listener;
     }
 
-    /** Runs {@code body} on a thread outside any callback, as the network threads call. */
+    /**
+     * Runs {@code body} on a thread in a packet listener's callback whose context owns no world,
+     * as the network threads call.
+     */
     private static void onNetworkThread(Runnable body) throws InterruptedException {
         Throwable[] failed = new Throwable[1];
+        Thread owner = org.openbukkit.jvm.Native.owner;
         Thread t = new Thread(
                 () -> {
+                    Ctx.set(java.lang.foreign.MemorySegment.ofAddress(1));
+                    org.openbukkit.jvm.Native.epoch++;
                     try {
                         body.run();
                     } catch (Throwable e) {
                         failed[0] = e;
+                    } finally {
+                        Ctx.set(java.lang.foreign.MemorySegment.NULL);
+                        org.openbukkit.jvm.Native.epoch++;
+                        org.openbukkit.jvm.Native.owner = owner;
                     }
                 },
                 "soulshale-net");
@@ -89,6 +112,20 @@ final class SelfTestTracking {
         List<Event> seen = new ArrayList<>();
         var track = listen(PlayerTrackEntityEvent.getHandlerList(), seen);
         var untrack = listen(PlayerUntrackEntityEvent.getHandlerList(), seen);
+        // Emotecraft's listener: getHandle() reads the entity's position and id.
+        List<Object> read = new ArrayList<>();
+        var reader = new RegisteredListener(
+                new org.bukkit.event.Listener() {},
+                (l, event) -> {
+                    if (event instanceof PlayerTrackEntityEvent t) {
+                        read.add(t.getEntity().getLocation());
+                        read.add(t.getEntity().getEntityId());
+                    }
+                },
+                EventPriority.NORMAL,
+                track.getPlugin(),
+                false);
+        PlayerTrackEntityEvent.getHandlerList().register(reader);
         boolean recorded = ServerPackets.recordTracked;
         int addEntity = ServerPackets.addEntityId;
         ServerPackets.recordTracked = true;
@@ -106,6 +143,11 @@ final class SelfTestTracking {
                             && pig.equals(entity.getUniqueId())
                             && entity.getWorld() == world,
                     "the tracked entity is the spawned pig in the receiver's world");
+            check(
+                    read.size() == 2
+                            && read.get(0).equals(new org.bukkit.Location(world, 1.5, 64, -2.25, 90, -45))
+                            && read.get(1).equals(7),
+                    "the listener reads where the spawn shows the entity and its id: " + read);
             ByteArrayOutputStream removal = new ByteArrayOutputStream();
             varInt(removal, 2);
             varInt(removal, 1);
@@ -130,6 +172,7 @@ final class SelfTestTracking {
             ServerPackets.addEntityId = addEntity;
             ServerPackets.forget(player.getUniqueId());
             PlayerTrackEntityEvent.getHandlerList().unregister(track);
+            PlayerTrackEntityEvent.getHandlerList().unregister(reader);
             PlayerUntrackEntityEvent.getHandlerList().unregister(untrack);
         }
     }

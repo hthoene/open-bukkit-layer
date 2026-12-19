@@ -1071,6 +1071,11 @@ final class WorldEvents {
             Layer.server.pluginManager.call(event, p);
             if (p != EventPriority.MONITOR) {
                 write(header, event.getDrops(), original, event.getDroppedExp(), exp);
+            } else if (event.getEntity() instanceof org.bukkit.entity.ArmorStand stand
+                    && !event.isCancelled()
+                    && ApiEvents.killing(stand)) {
+                // as Paper: a plugin's kill of an armor stand puts it in the dying pose after its death event
+                ApiEvents.pose(stand, org.bukkit.entity.Pose.STANDING, org.bukkit.entity.Pose.DYING);
             }
         }
     }

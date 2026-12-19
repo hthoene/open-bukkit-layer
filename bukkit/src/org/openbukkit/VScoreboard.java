@@ -96,8 +96,8 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
 
     @Override
     public Team getEntryTeam(String entry) {
-        if (entry == null || entry.isEmpty()) {
-            throw new IllegalArgumentException("Entry cannot be null or empty");
+        if (entry == null) {
+            throw new IllegalArgumentException("Entry cannot be null");
         }
         String name = read((s, buf) -> SoulScoreboard.team_of(Native.plugin, s.str(entry), buf));
         return name == null ? null : VTeam.create(name);
@@ -119,7 +119,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
         if (name == null) {
             throw new IllegalArgumentException("Team name cannot be null");
         }
-        return name.isEmpty() || VTeam.info(name) == null ? null : VTeam.create(name);
+        return VTeam.info(name) == null ? null : VTeam.create(name);
     }
 
     @Override
@@ -135,8 +135,8 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
 
     @Override
     public Team registerNewTeam(String name) {
-        if (name == null || name.isEmpty()) {
-            throw new IllegalArgumentException("Team name cannot be null or empty");
+        if (name == null) {
+            throw new IllegalArgumentException("Team name cannot be null");
         }
         var s = Native.scratch();
         int status = SoulScoreboard.team_add(Native.plugin, s.str(name));
@@ -152,9 +152,6 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
         if (entry == null) {
             // as Paper: no entry has no scores to reset
             return;
-        }
-        if (entry.isEmpty()) {
-            throw new IllegalArgumentException("Entry cannot be null or empty");
         }
         var s = Native.scratch();
         Ctx.check(SoulScoreboard.score_reset(Native.plugin, s.str(""), s.str(entry)), "reset scores");
@@ -612,8 +609,8 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
 
         @Override
         public void addEntry(String entry) {
-            if (entry == null || entry.isEmpty()) {
-                throw new IllegalArgumentException("Entry cannot be null or empty");
+            if (entry == null) {
+                throw new IllegalArgumentException("Entry cannot be null");
             }
             var s = Native.scratch();
             check(SoulScoreboard.team_join(Native.plugin, s.str(name), s.str(entry)), "Team join");
@@ -646,8 +643,8 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
 
         @Override
         public boolean removeEntry(String entry) {
-            if (entry == null || entry.isEmpty()) {
-                throw new IllegalArgumentException("Entry cannot be null or empty");
+            if (entry == null) {
+                throw new IllegalArgumentException("Entry cannot be null");
             }
             if (!hasEntry(entry)) {
                 return false;

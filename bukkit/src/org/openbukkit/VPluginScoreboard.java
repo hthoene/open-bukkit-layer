@@ -184,8 +184,8 @@ public final class VPluginScoreboard implements Scoreboard {
     // ----- Objectives
 
     private static String checkName(String name, String what) {
-        if (name == null || name.isEmpty()) {
-            throw new IllegalArgumentException(what + " cannot be null or empty");
+        if (name == null) {
+            throw new IllegalArgumentException(what + " cannot be null");
         }
         if (name.length() > MAX_NAME) {
             throw new IllegalArgumentException(what + " '" + name + "' is longer than the limit of 32767 characters");
@@ -196,13 +196,7 @@ public final class VPluginScoreboard implements Scoreboard {
     @Override
     public synchronized Objective registerNewObjective(
             String name, Criteria criteria, Component displayName, RenderType renderType) {
-        // an empty name is allowed, as on Paper
-        if (name == null) {
-            throw new IllegalArgumentException("Objective name cannot be null");
-        }
-        if (!name.isEmpty()) {
-            checkName(name, "Objective name");
-        }
+        checkName(name, "Objective name");
         if (criteria == null) {
             throw new IllegalArgumentException("Criteria cannot be null");
         }

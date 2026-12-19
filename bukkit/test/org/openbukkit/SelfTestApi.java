@@ -1063,6 +1063,21 @@ final class SelfTestApi {
         check(
                 blue.removeEntry("Alex") && !blue.removeEntry("Alex") && board.getEntryTeam("Alex") == null,
                 "team entry removal");
+        var unnamed = board.registerNewTeam("");
+        var spaced = board.registerNewTeam("a b");
+        unnamed.addEntry("");
+        check(
+                board.getTeam("") == unnamed
+                        && board.getEntryTeam("") == unnamed
+                        && "a b".equals(spaced.getName())
+                        && board.registerNewObjective(
+                                        "",
+                                        org.bukkit.scoreboard.Criteria.DUMMY,
+                                        net.kyori.adventure.text.Component.text("x"))
+                                == board.getObjective("")
+                        && unnamed.removeEntry("")
+                        && !unnamed.removeEntry(""),
+                "empty and spaced team names, an empty objective name and an empty entry, as on Paper");
         ClientPackets.Buf b = new ClientPackets.Buf().component(net.kyori.adventure.text.Component.text("a"));
         check(java.util.Arrays.equals(b.out.toByteArray(), new byte[] {8, 0, 1, 'a'}), "plain text as an NBT string");
         b = new ClientPackets.Buf()

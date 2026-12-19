@@ -415,13 +415,30 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         call(event, null);
     }
 
+    /** Whether this thread runs the listeners of an asynchronous event (Paper runs them off the main thread). */
+    private static final ThreadLocal<Boolean> ASYNC_EVENT = new ThreadLocal<>();
+
+    static boolean inAsyncEvent() {
+        return ASYNC_EVENT.get() != null;
+    }
+
     /** Calls the listeners of one priority ({@code null}: all) of an event. */
     void call(Event event, EventPriority only) {
-        for (RegisteredListener listener : event.getHandlers().getRegisteredListeners()) {
-            if (only != null && listener.getPriority() != only) {
-                continue;
+        boolean async = event.isAsynchronous() && ASYNC_EVENT.get() == null;
+        if (async) {
+            ASYNC_EVENT.set(Boolean.TRUE);
+        }
+        try {
+            for (RegisteredListener listener : event.getHandlers().getRegisteredListeners()) {
+                if (only != null && listener.getPriority() != only) {
+                    continue;
+                }
+                callListener(event, listener);
             }
-            callListener(event, listener);
+        } finally {
+            if (async) {
+                ASYNC_EVENT.remove();
+            }
         }
     }
 

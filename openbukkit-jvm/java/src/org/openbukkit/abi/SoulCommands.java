@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.commands 1.7: its constants, records and functions. */
+/** Interface soulshale.commands 1.8: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulCommands {
     private SoulCommands() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 7;
+    public static final int VERSION_MINOR = 8;
 
     /** Constants node. */
     public static final class node {
@@ -55,6 +55,29 @@ public final class SoulCommands {
         public static final int GAME_MODE = 20;
         public static final int TIME = 21;
         public static final int UUID = 22;
+        public static final int WORLD = 23;
+        public static final int FINE_POSITION = 24;
+        public static final int RESOURCE = 25;
+        public static final int RESOURCE_KEY = 26;
+        public static final int NAMED_COLOR = 27;
+        public static final int HEX_COLOR = 28;
+        public static final int ITEM_PREDICATE = 29;
+        public static final int BLOCK_PREDICATE = 30;
+        public static final int INTEGER_RANGE = 31;
+        public static final int DOUBLE_RANGE = 32;
+        public static final int SIGNED_MESSAGE = 33;
+        public static final int SCOREBOARD_DISPLAY_SLOT = 34;
+        public static final int OBJECTIVE_CRITERIA = 35;
+        public static final int ANGLE = 36;
+        public static final int AXES = 37;
+        public static final int COLUMN_BLOCK_POS = 38;
+        public static final int COLUMN_FINE_POSITION = 39;
+        public static final int PLAYER_PROFILES = 40;
+        public static final int TEMPLATE_MIRROR = 41;
+        public static final int TEMPLATE_ROTATION = 42;
+        public static final int HEIGHTMAP = 43;
+        public static final int ENTITY_ANCHOR = 44;
+        public static final int STYLE = 45;
     }
 
     /** Constants sender. */
@@ -125,13 +148,14 @@ public final class SoulCommands {
     /** Record CommandSpec: layout, size and field offsets. */
     public static final class CommandSpec {
         private CommandSpec() {}
-        public static final long SIZE = 56;
+        public static final long SIZE = 72;
         public static final long size = 0;
         public static final long nodes = 8;
         public static final long execute = 24;
         public static final long suggest = 32;
         public static final long user = 40;
         public static final long flags = 48;
+        public static final long registries = 56;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -140,7 +164,8 @@ public final class SoulCommands {
             ADDRESS.withName("suggest"),
             ADDRESS.withName("user"),
             JAVA_INT.withName("flags"),
-            MemoryLayout.paddingLayout(4)).withName("CommandSpec");
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Items.LAYOUT.withName("registries")).withName("CommandSpec");
     }
 
     /** Record Sender: layout, size and field offsets. */
@@ -274,7 +299,7 @@ public final class SoulCommands {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.commands";
     public static final int MAJOR = 1;
-    public static final int MINOR = 7;
+    public static final int MINOR = 8;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

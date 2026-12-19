@@ -300,6 +300,7 @@ typedef struct SoulStructureRef SoulStructureRef;
 typedef struct SoulHolder SoulHolder;
 typedef struct SoulMerchantOffer SoulMerchantOffer;
 typedef struct SoulSlotItem SoulSlotItem;
+typedef struct SoulSlotContent SoulSlotContent;
 typedef struct SoulMenuSpec SoulMenuSpec;
 typedef struct SoulMerchantMenuInfo SoulMerchantMenuInfo;
 typedef struct SoulAnvilState SoulAnvilState;
@@ -494,6 +495,9 @@ typedef struct SoulItems_RecipeIngredient { const SoulRecipeIngredient *ptr; siz
 typedef struct SoulItems_ServerLink { const SoulServerLink *ptr; size_t len; } SoulItems_ServerLink;
 
 /** An array the caller passes. */
+typedef struct SoulItems_SlotContent { const SoulSlotContent *ptr; size_t len; } SoulItems_SlotContent;
+
+/** An array the caller passes. */
 typedef struct SoulItems_SlotItem { const SoulSlotItem *ptr; size_t len; } SoulItems_SlotItem;
 
 /** An array the caller passes. */
@@ -537,6 +541,9 @@ typedef struct SoulItemsMut_ItemStack { SoulItemStack *ptr; size_t len; } SoulIt
 
 /** A caller-owned array the callee fills. */
 typedef struct SoulItemsMut_PhysicsEntry { SoulPhysicsEntry *ptr; size_t len; } SoulItemsMut_PhysicsEntry;
+
+/** A caller-owned array the callee fills. */
+typedef struct SoulItemsMut_SlotContent { SoulSlotContent *ptr; size_t len; } SoulItemsMut_SlotContent;
 
 /** A caller-owned array the callee fills. */
 typedef struct SoulItemsMut_Value { SoulValue *ptr; size_t len; } SoulItemsMut_Value;
@@ -7154,6 +7161,12 @@ struct SoulCommandSpec {
      * Since 1.4. Bits of `command_flag` (a smaller record has none).
      */
     uint32_t flags;
+    /**
+     * Since 1.8. The registries of `arg::RESOURCE` and `arg::RESOURCE_KEY` nodes by
+     * node index, e.g. `minecraft:enchantment` (a smaller record or a shorter array has
+     * none; the entries of other nodes are ignored).
+     */
+    SoulItems_Str registries;
 };
 
 /**
@@ -9397,6 +9410,30 @@ struct SoulSlotItem {
     uint32_t slot;
     /**
      * The stack (the host copies it).
+     */
+    SoulItemStack stack;
+};
+
+/**
+ * Since 1.8. A slot of a holder as `slot_contents` reads it and `set_slot_contents`
+ * writes it: a stack without component changes by its item and count alone, any other
+ * stack as a handle.
+ */
+struct SoulSlotContent {
+    /**
+     * The item's protocol id in `minecraft:item`; 0 (`minecraft:air`) for an empty
+     * slot. Ignored when `stack` is a handle.
+     */
+    uint32_t item;
+    /**
+     * The count; with `item` 0 or a count of 0 or less the slot is empty. Writes cut
+     * counts above 99 to 99, as stacks read from NBT. Ignored when `stack` is a handle.
+     */
+    int32_t count;
+    /**
+     * `item_stack::EMPTY` for a stack of `item` and `count` without component
+     * changes; else the whole stack: reads hand out a new handle of the plugin, writes
+     * copy it.
      */
     SoulItemStack stack;
 };
@@ -11747,7 +11784,7 @@ struct SoulEvents {
 /* Tier: core. */
 #define SOUL_COMMANDS_NAME "soulshale.commands"
 #define SOUL_COMMANDS_MAJOR 1
-#define SOUL_COMMANDS_MINOR 7
+#define SOUL_COMMANDS_MINOR 8
 struct SoulCommands {
     uint32_t size;
     uint16_t major;
@@ -11756,8 +11793,8 @@ struct SoulCommands {
      * Adds a command tree, also after `load`: the server adds the trees registered during
      * a tick at its next tick and sends every player its command tree again. A top-level
      * name of a server command replaces it (the server's stays as `minecraft:<name>`), one
-     * of an earlier plugin is skipped; trees cannot be removed (hide them with a node
-     * permission the permission provider denies).
+     * of an earlier plugin is skipped. `Commands::remove` removes a tree; adding one of
+     * the name again afterwards replaces it.
      */
     SoulStatus (*add)(SoulPluginId plugin, const SoulCommandSpec *spec);
     /**
@@ -13722,7 +13759,7 @@ struct SoulItems {
 /* Tier: common. */
 #define SOUL_INVENTORIES_NAME "soulshale.inventories"
 #define SOUL_INVENTORIES_MAJOR 1
-#define SOUL_INVENTORIES_MINOR 7
+#define SOUL_INVENTORIES_MINOR 8
 struct SoulInventories {
     uint32_t size;
     uint16_t major;
@@ -13915,6 +13952,17 @@ struct SoulInventories {
      * a double chest. `status::UNSUPPORTED` as for `holder_max_stack`.
      */
     SoulStatus (*set_holder_max_stack)(SoulContext *ctx, const SoulHolder *holder, uint32_t max);
+    /**
+     * Since 1.8. The slots `first` to `first + out.len - 1` of a holder as
+     * `slots` reads them, in one call: a stack without component changes
+     * costs no handle (and no release).
+     */
+    SoulStatus (*slot_contents)(SoulContext *ctx, const SoulHolder *holder, uint32_t first, SoulItemsMut_SlotContent out);
+    /**
+     * Since 1.8. Writes the slots from `first` on as `set_slots` does.
+     * `status::INVALID_ARGUMENT` for an unknown item.
+     */
+    SoulStatus (*set_slot_contents)(SoulContext *ctx, const SoulHolder *holder, uint32_t first, SoulItems_SlotContent contents);
 };
 
 /**
@@ -16045,6 +16093,29 @@ struct SoulServices {
 #define SOUL_ARG_GAME_MODE 20u
 #define SOUL_ARG_TIME 21u
 #define SOUL_ARG_UUID 22u
+#define SOUL_ARG_WORLD 23u
+#define SOUL_ARG_FINE_POSITION 24u
+#define SOUL_ARG_RESOURCE 25u
+#define SOUL_ARG_RESOURCE_KEY 26u
+#define SOUL_ARG_NAMED_COLOR 27u
+#define SOUL_ARG_HEX_COLOR 28u
+#define SOUL_ARG_ITEM_PREDICATE 29u
+#define SOUL_ARG_BLOCK_PREDICATE 30u
+#define SOUL_ARG_INTEGER_RANGE 31u
+#define SOUL_ARG_DOUBLE_RANGE 32u
+#define SOUL_ARG_SIGNED_MESSAGE 33u
+#define SOUL_ARG_SCOREBOARD_DISPLAY_SLOT 34u
+#define SOUL_ARG_OBJECTIVE_CRITERIA 35u
+#define SOUL_ARG_ANGLE 36u
+#define SOUL_ARG_AXES 37u
+#define SOUL_ARG_COLUMN_BLOCK_POS 38u
+#define SOUL_ARG_COLUMN_FINE_POSITION 39u
+#define SOUL_ARG_PLAYER_PROFILES 40u
+#define SOUL_ARG_TEMPLATE_MIRROR 41u
+#define SOUL_ARG_TEMPLATE_ROTATION 42u
+#define SOUL_ARG_HEIGHTMAP 43u
+#define SOUL_ARG_ENTITY_ANCHOR 44u
+#define SOUL_ARG_STYLE 45u
 
 /**
  * Command senders (`Sender::kind`).

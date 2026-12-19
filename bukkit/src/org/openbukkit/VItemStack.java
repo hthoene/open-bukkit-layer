@@ -179,8 +179,7 @@ public class VItemStack extends ItemStack {
         if (!(m.get("id") instanceof String id)) {
             return empty();
         }
-        NamespacedKey key = NamespacedKey.fromString(id);
-        Material type = key == null ? null : Material.getMaterial(key.getKey().toUpperCase(Locale.ROOT));
+        Material type = material(id);
         int count = m.get("count") instanceof Number n
                 ? n.intValue()
                 : m.get("Count") instanceof Number n2 ? n2.intValue() : 1;
@@ -189,6 +188,58 @@ public class VItemStack extends ItemStack {
             v.meta = VItemMeta.fromComponents(v.type, (Map<String, Object>) c);
         }
         return v;
+    }
+
+    /** The material of an item id as SNBT names it, null for none. */
+    private static Material material(String id) {
+        NamespacedKey key = NamespacedKey.fromString(id);
+        return key == null ? null : Material.getMaterial(key.getKey().toUpperCase(Locale.ROOT));
+    }
+
+    /** The materials of the server's items by protocol id ({@code minecraft:item}), and back by ordinal (-1 for none). */
+    private record ItemIds(Material[] byId, int[] byOrdinal) {}
+
+    private static volatile ItemIds itemIds;
+
+    private static ItemIds itemIds() {
+        ItemIds ids = itemIds;
+        if (ids == null) {
+            String[] names = VChunkSnapshot.registryEntries("minecraft:item");
+            Material[] byId = new Material[names.length];
+            int[] byOrdinal = new int[Material.values().length];
+            java.util.Arrays.fill(byOrdinal, -1);
+            for (int i = 0; i < names.length; i++) {
+                Material m = material(names[i]);
+                if (m != null && byOrdinal[m.ordinal()] < 0) {
+                    byId[i] = m;
+                    byOrdinal[m.ordinal()] = i;
+                }
+            }
+            itemIds = ids = new ItemIds(byId, byOrdinal);
+        }
+        return ids;
+    }
+
+    /**
+     * The stack of {@code count} items of a protocol id without components, as {@link #fromSnbt}
+     * reads it from {@code {id, count}}; null for an id without a material (an empty stack).
+     */
+    static VItemStack ofItemId(int id, int count) {
+        Material[] byId = itemIds().byId;
+        Material type = id >= 0 && id < byId.length ? byId[id] : null;
+        return type == null ? null : create(type, count).attach();
+    }
+
+    /**
+     * The protocol id of this stack's item when its {@link #toSnbt} is {@code {id, count}} alone
+     * with a count the server reads as it is (1 to 99); -1 otherwise.
+     */
+    int plainItemId() {
+        pull();
+        if (meta != null || type.isAir() || amount < 1 || amount > 99) {
+            return -1;
+        }
+        return itemIds().byOrdinal[type.ordinal()];
     }
 
     /** The SNBT of a stack, {@code {}} for an empty one. */

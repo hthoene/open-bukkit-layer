@@ -26,7 +26,7 @@ import org.openbukkit.jvm.Native;
 
 /**
  * The host calls that read or write many values at once: the slots and offers of any holder
- * (inventories 1.6), a chunk's height map and block entity data as binary NBT (blocks 1.10),
+ * (inventories 1.6, plain stacks without handles since 1.8), a chunk's height map and block entity data as binary NBT (blocks 1.10),
  * particles and sounds for a world's players (worlds 1.17) and the players the server knows
  * (players 1.15). Each answers null, false or a failed status when the server lacks the call or
  * refuses it, so that the caller takes its older path.
@@ -38,6 +38,7 @@ final class NativeBatch {
     private static final class Has {
         static final boolean HOLDERS = on(SoulInventories.NAME, SoulInventories.MAJOR, 6);
         static final boolean MAX_STACK = on(SoulInventories.NAME, SoulInventories.MAJOR, 7);
+        static final boolean CONTENTS = on(SoulInventories.NAME, SoulInventories.MAJOR, 8);
         static final boolean BLOCKS = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 10);
         static final boolean WORLDS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 17);
         static final boolean PLAYERS = on(SoulPlayers.NAME, SoulPlayers.MAJOR, 15);
@@ -112,12 +113,66 @@ final class NativeBatch {
     }
 
     /**
+     * The stacks of slots {@code first..first + count} of a holder (null for an empty slot), new
+     * copies; null when the server refused. A stack without components comes without SNBT.
+     */
+    static VItemStack[] stacks(Holder holder, int first, int count) {
+        if (!Has.CONTENTS) {
+            String[] snbt = slots(holder, first, count);
+            if (snbt == null) {
+                return null;
+            }
+            VItemStack[] out = new VItemStack[count];
+            for (int i = 0; i < count; i++) {
+                out[i] = snbt[i].isEmpty() ? null : VItemStack.fromSnbt(snbt[i]);
+            }
+            return out;
+        }
+        var s = Native.scratch();
+        long size = SoulInventories.SlotContent.SIZE;
+        MemorySegment data = s.alloc(size * Math.max(count, 1));
+        data.fill((byte) 0);
+        int status = SoulInventories.slot_contents(Ctx.current(), holder.record(s), first, s.items(data, count));
+        if (status != SoulCore.status.OK) {
+            return null;
+        }
+        // The scratch memory is reused by the next call: the records first, in one copy each.
+        MemorySegment records = data.asSlice(0, size * count);
+        int[] ints = records.toArray(JAVA_INT);
+        long[] longs = records.toArray(JAVA_LONG);
+        int intsPer = (int) (size / 4);
+        int longsPer = (int) (size / 8);
+        int item = (int) (SoulInventories.SlotContent.item / 4);
+        int amount = (int) (SoulInventories.SlotContent.count / 4);
+        int stack = (int) (SoulInventories.SlotContent.stack / 8);
+        String[] snbt = new String[count];
+        for (int i = 0; i < count; i++) {
+            long handle = longs[i * longsPer + stack];
+            if (handle != SoulCore.item_stack.EMPTY) snbt[i] = Api.take(handle);
+        }
+        VItemStack[] out = new VItemStack[count];
+        for (int i = 0; i < count; i++) {
+            int id = ints[i * intsPer + item];
+            int n = ints[i * intsPer + amount];
+            if (snbt[i] != null) {
+                out[i] = snbt[i].isEmpty() ? null : VItemStack.fromSnbt(snbt[i]);
+            } else if (id != 0 && n > 0) {
+                out[i] = VItemStack.ofItemId(id, n);
+            }
+        }
+        return out;
+    }
+
+    /**
      * Writes slots {@code first..} of a holder as hoppers do (the block's comparator output and
      * its saving follow); the server's status, {@link #MISSING} without the call.
      */
     static int setSlots(Holder holder, int first, ItemStack[] stacks) {
         if (!Has.HOLDERS) {
             return MISSING;
+        }
+        if (Has.CONTENTS) {
+            return setContents(holder, first, stacks);
         }
         long[] handles = new long[stacks.length];
         try {
@@ -128,6 +183,51 @@ final class NativeBatch {
             MemorySegment data = s.alloc(8L * Math.max(handles.length, 1));
             MemorySegment.copy(handles, 0, data, JAVA_LONG, 0, handles.length);
             return SoulInventories.set_slots(Ctx.current(), holder.record(s), first, s.items(data, handles.length));
+        } finally {
+            for (long h : handles) {
+                Api.release(h);
+            }
+        }
+    }
+
+    /** {@link #setSlots} with a stack without components as its item and count, without SNBT. */
+    private static int setContents(Holder holder, int first, ItemStack[] stacks) {
+        int n = stacks.length;
+        int[] items = new int[n];
+        int[] counts = new int[n];
+        long[] handles = new long[n];
+        try {
+            for (int i = 0; i < n; i++) {
+                ItemStack stack = stacks[i];
+                if (stack == null || stack.isEmpty()) {
+                    continue;
+                }
+                VItemStack v = VItemStack.of(stack);
+                int id = v.plainItemId();
+                if (id > 0) {
+                    items[i] = id;
+                    counts[i] = v.getAmount();
+                } else {
+                    handles[i] = handle(stack);
+                }
+            }
+            var s = Native.scratch();
+            long size = SoulInventories.SlotContent.SIZE;
+            MemorySegment data = s.alloc(size * Math.max(n, 1));
+            // The records in one copy: ints for item and count, then the handles over them.
+            int[] ints = new int[(int) (size / 4) * n];
+            int intsPer = (int) (size / 4);
+            for (int i = 0; i < n; i++) {
+                ints[i * intsPer + (int) (SoulInventories.SlotContent.item / 4)] = items[i];
+                ints[i * intsPer + (int) (SoulInventories.SlotContent.count / 4)] = counts[i];
+            }
+            MemorySegment.copy(ints, 0, data, JAVA_INT, 0, ints.length);
+            for (int i = 0; i < n; i++) {
+                if (handles[i] != SoulCore.item_stack.EMPTY) {
+                    data.set(JAVA_LONG, i * size + SoulInventories.SlotContent.stack, handles[i]);
+                }
+            }
+            return SoulInventories.set_slot_contents(Ctx.current(), holder.record(s), first, s.items(data, n));
         } finally {
             for (long h : handles) {
                 Api.release(h);

@@ -124,6 +124,14 @@ final class Events {
     private static final boolean BATCHES =
             !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 29).equals(MemorySegment.NULL);
 
+    /**
+     * Whether the server hands a batch to the layer's first {@code BLOCK_PHYSICS} handler only
+     * (events 1.36, {@code subscribe_flag.BATCH_ONCE}): that handler runs every stage, without
+     * taking the rest of the dispatch through {@link #take}.
+     */
+    private static final boolean BATCH_ONCE =
+            BATCHES && !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 36).equals(MemorySegment.NULL);
+
     /** Events the layer fires itself, without a native event of their own. */
     private static final Set<Class<?>> LAYER_FIRED = Set.of(
             org.bukkit.event.world.WorldInitEvent.class,
@@ -243,7 +251,9 @@ final class Events {
                         JAVA_INT,
                         SoulEvents.SubscribeSpec.flags,
                         kind == SoulEvents.event.BLOCK_PHYSICS && BATCHES
-                                ? SoulEvents.subscribe_flag.NESTED | SoulEvents.subscribe_flag.BATCH
+                                ? SoulEvents.subscribe_flag.NESTED
+                                        | SoulEvents.subscribe_flag.BATCH
+                                        | (BATCH_ONCE ? SoulEvents.subscribe_flag.BATCH_ONCE : 0)
                                 : SoulEvents.subscribe_flag.NESTED);
                 for (int i = PRIORITIES.length - 1; i >= 0; i--) {
                     EventPriority p = PRIORITIES[i];
@@ -338,7 +348,9 @@ final class Events {
                 }
                 if (kind == SoulEvents.event.BLOCK_PHYSICS_BATCH) {
                     // Every stage of every entry runs here; later stages, if they come, find no state.
-                    take(ctx);
+                    if (!BATCH_ONCE) {
+                        take(ctx);
+                    }
                     BlockSystemEvents.physicsBatch(header.address());
                     return SoulCore.status.OK;
                 }

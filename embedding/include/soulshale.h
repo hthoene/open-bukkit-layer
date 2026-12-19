@@ -45,6 +45,8 @@ typedef struct SoulCustomEvent SoulCustomEvent;
 typedef struct SoulPlayerJoinEvent SoulPlayerJoinEvent;
 typedef struct SoulLoginEvent SoulLoginEvent;
 typedef struct SoulPlayerTextEvent SoulPlayerTextEvent;
+typedef struct SoulChatRendererOut SoulChatRendererOut;
+typedef struct SoulChatRenderRequest SoulChatRenderRequest;
 typedef struct SoulPlayerMove SoulPlayerMove;
 typedef struct SoulPlayersMovedEvent SoulPlayersMovedEvent;
 typedef struct SoulPlayerMoveEvent SoulPlayerMoveEvent;
@@ -246,6 +248,7 @@ typedef struct SoulEquipmentItem SoulEquipmentItem;
 typedef struct SoulResourcePackSpec SoulResourcePackSpec;
 typedef struct SoulPlayTimes SoulPlayTimes;
 typedef struct SoulPlayerPosition SoulPlayerPosition;
+typedef struct SoulClickCallbackSpec SoulClickCallbackSpec;
 typedef struct SoulKnownPlayer SoulKnownPlayer;
 typedef struct SoulTeamInfo SoulTeamInfo;
 typedef struct SoulObjectiveInfo SoulObjectiveInfo;
@@ -325,6 +328,11 @@ typedef struct SoulGenStepMask SoulGenStepMask;
 typedef struct SoulGenChunk SoulGenChunk;
 typedef struct SoulGenBlockEntity SoulGenBlockEntity;
 typedef struct SoulGeneratorSpec SoulGeneratorSpec;
+typedef struct SoulGenFeatureRule SoulGenFeatureRule;
+typedef struct SoulDensityFunctionSpec SoulDensityFunctionSpec;
+typedef struct SoulDensityInstance SoulDensityInstance;
+typedef struct SoulDensityGrid SoulDensityGrid;
+typedef struct SoulGenDensity SoulGenDensity;
 typedef struct SoulPopulatorSpec SoulPopulatorSpec;
 typedef struct SoulPlayerDataWorld SoulPlayerDataWorld;
 typedef struct SoulPlayerDataSpec SoulPlayerDataSpec;
@@ -537,6 +545,9 @@ typedef struct SoulItemsMut_ChunkSection { SoulChunkSection *ptr; size_t len; } 
 typedef struct SoulItemsMut_EnchantOffer { SoulEnchantOffer *ptr; size_t len; } SoulItemsMut_EnchantOffer;
 
 /** A caller-owned array the callee fills. */
+typedef struct SoulItemsMut_EntityInfo { SoulEntityInfo *ptr; size_t len; } SoulItemsMut_EntityInfo;
+
+/** A caller-owned array the callee fills. */
 typedef struct SoulItemsMut_ItemStack { SoulItemStack *ptr; size_t len; } SoulItemsMut_ItemStack;
 
 /** A caller-owned array the callee fills. */
@@ -547,6 +558,9 @@ typedef struct SoulItemsMut_SlotContent { SoulSlotContent *ptr; size_t len; } So
 
 /** A caller-owned array the callee fills. */
 typedef struct SoulItemsMut_Value { SoulValue *ptr; size_t len; } SoulItemsMut_Value;
+
+/** A caller-owned array the callee fills. */
+typedef struct SoulItemsMut_f32 { float *ptr; size_t len; } SoulItemsMut_f32;
 
 /** A caller-owned array the callee fills. */
 typedef struct SoulItemsMut_f64 { double *ptr; size_t len; } SoulItemsMut_f64;
@@ -601,6 +615,12 @@ typedef struct SoulListSink_FeatureBlock { uint32_t size; void *state; void (*pu
 
 /** Receives a list one element after another. */
 typedef struct SoulListSink_GameInfo { uint32_t size; void *state; void (*push)(void *state, const SoulGameInfo *item); } SoulListSink_GameInfo;
+
+/** Receives a list one element after another. */
+typedef struct SoulListSink_GenDensity { uint32_t size; void *state; void (*push)(void *state, const SoulGenDensity *item); } SoulListSink_GenDensity;
+
+/** Receives a list one element after another. */
+typedef struct SoulListSink_GenFeatureRule { uint32_t size; void *state; void (*push)(void *state, const SoulGenFeatureRule *item); } SoulListSink_GenFeatureRule;
 
 /** Receives a list one element after another. */
 typedef struct SoulListSink_GoalInfo { uint32_t size; void *state; void (*push)(void *state, const SoulGoalInfo *item); } SoulListSink_GoalInfo;
@@ -738,6 +758,19 @@ typedef SoulStatus (*SoulRegistryEntryFn)(void *user, SoulStr registry, SoulStr 
 typedef SoulStatus (*SoulEventFn)(void *user, SoulContext *ctx, SoulEventHeader *event);
 
 /**
+ * Since 1.36. Renders a chat message for one viewer (`ChatRendererOut`): sets the
+ * whole line the viewer sees through `out` (a JSON text component or plain text); a
+ * viewer whose line is not set gets the server's.
+ */
+typedef SoulStatus (*SoulChatRenderFn)(void *user, SoulContext *ctx, const SoulChatRenderRequest *request, const SoulTextOut *out);
+
+/**
+ * Since 1.36. Sets the renderer of a chat message (`ChatRendererOut`); `ctx` is the
+ * handler's context, `render` null removes it.
+ */
+typedef void (*SoulChatRendererSetFn)(void *state, SoulContext *ctx, SoulChatRenderFn render, void *user);
+
+/**
  * Runs a command; `result` receives the command's result value.
  */
 typedef SoulStatus (*SoulCommandFn)(void *user, SoulContext *ctx, const SoulCommandInvocation *invocation, int32_t *result);
@@ -746,6 +779,13 @@ typedef SoulStatus (*SoulCommandFn)(void *user, SoulContext *ctx, const SoulComm
  * Answers a custom suggestion provider of a command argument.
  */
 typedef SoulStatus (*SoulSuggestFn)(void *user, SoulContext *ctx, const SoulSuggestRequest *request, const SoulListSink_Str *sink);
+
+/**
+ * Since 1.22. Runs when a player clicks a text with the action of a click callback
+ * (`Players::click_callback`); `payload` is the click's payload as SNBT, empty
+ * without one.
+ */
+typedef SoulStatus (*SoulClickCallbackFn)(void *user, SoulContext *ctx, SoulUuid player, SoulStr payload);
 
 /**
  * Asks a plugin goal whether it should run (non-zero: yes).
@@ -855,6 +895,16 @@ typedef SoulStatus (*SoulGeneratorPopulateDataFn)(void *instance, SoulItems_GenC
 typedef SoulStatus (*SoulGeneratorBiomesFn)(void *instance, SoulItems_BlockPos positions, SoulItemsMut_u32 out);
 
 /**
+ * Since 1.10. Writes the column a new world's spawn search starts at to `out`
+ * (`ChunkGenerator.getOrigin`, the role of Bukkit's `getFixedSpawnLocation`): the
+ * host searches its chunk first, then the chunks around it, for a column a player can
+ * spawn on, as Vanilla does around the origin it finds. Only `x` and `z` are used.
+ * `status::NOT_FOUND`: the search starts at chunk 0, 0. Asked once, before the spawn
+ * search of a new world, on the thread that creates it.
+ */
+typedef SoulStatus (*SoulGeneratorSpawnFn)(void *instance, SoulBlockPos *out);
+
+/**
  * Populates a batch of generated chunks: their blocks are filled in, changes are kept.
  */
 typedef SoulStatus (*SoulPopulateFn)(void *user, const SoulGenWorld *world, SoulItems_GenChunk chunks);
@@ -904,6 +954,49 @@ typedef SoulStatus (*SoulPlayerDataKnownFn)(void *user, const SoulListSink_Uuid 
  * answers until then (also after the plugin's `disable`, which comes first).
  */
 typedef void (*SoulPlayerDataCloseFn)(void *user);
+
+/**
+ * Since 1.8. Creates the instance of a density function type for one world and writes
+ * it with its bounds to `out` (`size` set by the host). The world record is valid only
+ * during the call.
+ */
+typedef SoulStatus (*SoulDensityCreateFn)(void *user, const SoulGenWorld *world, SoulDensityInstance *out);
+
+/**
+ * Since 1.8. Destroys a density function instance.
+ */
+typedef void (*SoulDensityDestroyFn)(void *instance);
+
+/**
+ * Since 1.8. Writes the values of a density function instance at the points of `grid`
+ * to `out` (one per point, in the grid's order). Each value is a pure function of the
+ * position: the same point gives the same value in every call. Called from many world
+ * generation threads at once; the grid and `out` are valid only during the call.
+ */
+typedef SoulStatus (*SoulDensitySampleFn)(void *instance, const SoulDensityGrid *grid, SoulItemsMut_f32 out);
+
+/**
+ * Since 1.8. Pushes the named density functions of the built-in generator that plugin
+ * density functions replace for a generator instance (each `GenDensity` is copied
+ * during the push), asked once after `steps`.
+ */
+typedef SoulStatus (*SoulGeneratorDensitiesFn)(void *instance, const SoulListSink_GenDensity *out);
+
+/**
+ * Since 1.9. Pushes the rules the built-in features step of a generator instance
+ * applies to placed features (each `GenFeatureRule` is copied during the push), asked
+ * once after `steps`.
+ */
+typedef SoulStatus (*SoulGeneratorFeaturesFn)(void *instance, const SoulListSink_GenFeatureRule *out);
+
+/**
+ * Since 1.11. Writes the per-chunk factors of the feature rules of a generator instance
+ * (`GenFeatureRule::factor`) for decorating chunk (`chunk_x`, `chunk_z`) to `out`
+ * (one per factor index, prefilled with 1). Each factor is a pure function of the
+ * chunk. Called from many world generation threads at once; `out` is valid only during
+ * the call.
+ */
+typedef SoulStatus (*SoulGeneratorFeatureFactorsFn)(void *instance, int32_t chunk_x, int32_t chunk_z, SoulItemsMut_f32 out);
 
 /**
  * Since 1.2. Writes a plugin's report about a hang into `sink` (see
@@ -1860,6 +1953,75 @@ struct SoulPlayerTextEvent {
      * whole line), for commands the command line that runs (plain).
      */
     const SoulTextOut *text_out;
+    /**
+     * Since 1.36. `PLAYER_CHAT`: the online players the message may go to (Bukkit's
+     * recipients, Paper's viewers); empty for commands.
+     */
+    SoulItems_Uuid recipients;
+    /**
+     * Since 1.36. One entry per entry of `recipients`: non-zero when that player sees
+     * the message (all at first). Handlers clear an entry to hide the message from the
+     * player, or set it again. The signature stays as it is.
+     */
+    SoulItemsMut_Bool receives;
+    /**
+     * Since 1.36. `PLAYER_CHAT` (null for commands): sets a renderer (Paper's
+     * `ChatRenderer`), the last one set wins. After the handlers, unless the message is
+     * cancelled, the server calls it once per player who sees the message and once for
+     * the console (a nil `viewer`) on the handler's plugin, with no world; each line
+     * it renders goes to that viewer like `chat_format::CHAT_LINE` (the message
+     * stays signed). `user` must stay valid until the plugin is disabled.
+     */
+    const SoulChatRendererOut *renderer_out;
+};
+
+/**
+ * Since 1.36. Where a `PLAYER_CHAT` handler sets the message's renderer.
+ */
+struct SoulChatRendererOut {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Passed to `set`.
+     */
+    void *state;
+    /**
+     * Sets the renderer.
+     */
+    SoulChatRendererSetFn set;
+};
+
+/**
+ * Since 1.36. A chat message to render for one viewer (`ChatRenderFn`).
+ */
+struct SoulChatRenderRequest {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * The player who sees the line; nil for the server console.
+     */
+    SoulUuid viewer;
+    /**
+     * The player who sent the message.
+     */
+    SoulUuid player;
+    /**
+     * Its name.
+     */
+    SoulStr name;
+    /**
+     * Its name as chat shows it (a JSON text component, e.g. with its team's format).
+     */
+    SoulStr display_name;
+    /**
+     * The message as a JSON text component (a handler's replacement text, else what
+     * the player wrote).
+     */
+    SoulStr message;
 };
 
 /**
@@ -7771,6 +7933,41 @@ struct SoulPlayerPosition {
 };
 
 /**
+ * Since 1.22. A click callback (`Players::click_callback`).
+ */
+struct SoulClickCallbackSpec {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Runs on a click.
+     */
+    SoulClickCallbackFn run;
+    /**
+     * Frees `user` when the callback has ended (used up, expired, or the plugin is
+     * restarted).
+     */
+    SoulDropFn drop;
+    /**
+     * Passed to `run` and `drop`.
+     */
+    void *user;
+    /**
+     * How often it runs before it ends; 0 = any number of times.
+     */
+    uint32_t uses;
+    /**
+     * Seconds after which it ends; 0 = never.
+     */
+    uint32_t ttl_seconds;
+    /**
+     * The only player whose clicks run it; nil = any player who got the text.
+     */
+    SoulUuid player;
+};
+
+/**
  * Since 1.15. A player the server has data of (`known`).
  */
 struct SoulKnownPlayer {
@@ -7787,6 +7984,13 @@ struct SoulKnownPlayer {
      * empty when none does.
      */
     SoulStr name;
+    /**
+     * Since 1.21. When the server last saw it, in milliseconds since the Unix epoch:
+     * now for an online player, else its last login as the user cache keeps it (for a
+     * month, Vanilla's `expiresOn`); 0 when unknown. `play_times` reads the exact
+     * times from its saved data. Present when `size` covers it.
+     */
+    int64_t last_seen;
 };
 
 /**
@@ -10232,6 +10436,189 @@ struct SoulGeneratorSpec {
      * Since 1.5. Takes precedence over `populate` when present.
      */
     SoulGeneratorPopulateDataFn populate_with_data;
+    /**
+     * Since 1.8. The named density functions plugin density functions replace in the
+     * built-in parts of an instance; null: none. Only for instances with built-in
+     * parts.
+     */
+    SoulGeneratorDensitiesFn densities;
+    /**
+     * Since 1.9. Rules for the placed features of the built-in features step of an
+     * instance; null: Vanilla's features. Only for instances with built-in
+     * `DECORATIONS`.
+     */
+    SoulGeneratorFeaturesFn features;
+    /**
+     * Since 1.10. Where the spawn search of a new world starts; null: at chunk 0, 0.
+     * Records that end before this field have none.
+     */
+    SoulGeneratorSpawnFn spawn;
+    /**
+     * Since 1.11. The per-chunk factors of the feature rules that name one; null: they
+     * are 1.
+     */
+    SoulGeneratorFeatureFactorsFn feature_factors;
+};
+
+/**
+ * Since 1.9. How often the built-in features step places the placed features a rule
+ * names. Rules apply in order: a later rule overrides an earlier one for the features
+ * both name.
+ */
+struct SoulGenFeatureRule {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * A `worldgen/placed_feature` key (`minecraft:ore_diamond`) or a tag of them
+     * (`#minecraft:...`), as the biomes list them for their decoration steps.
+     */
+    SoulStr feature;
+    /**
+     * How often each placement happens compared to Vanilla (finite, at least 0): 0 skips
+     * the features, 1 keeps Vanilla's placements, 0.5 places each of Vanilla's
+     * placements with probability one half, 2.5 runs the placement twice and a third
+     * time with probability one half.
+     */
+    float scale;
+    /**
+     * Since 1.11. 0: the scale holds everywhere; `n`: in each decorated chunk the scale
+     * is multiplied by the factor at index `n - 1` of the generator's `feature_factors`
+     * (`n` at most 64). Records that end before this field have none.
+     */
+    uint32_t factor;
+};
+
+/**
+ * Since 1.8. A density function type `<plugin>:<name>`: a terrain or climate function
+ * the built-in generator samples like its own (`GenDensity`).
+ */
+struct SoulDensityFunctionSpec {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Its name in the plugin's namespace (lowercase letters, digits, `_`, `-`, `.`,
+     * `/`).
+     */
+    SoulStr name;
+    /**
+     * Passed to `create`; never freed.
+     */
+    void *user;
+    /**
+     * Creates the instance of a world.
+     */
+    SoulDensityCreateFn create;
+    /**
+     * Destroys an instance.
+     */
+    SoulDensityDestroyFn destroy;
+    /**
+     * Samples an instance on a grid of points.
+     */
+    SoulDensitySampleFn sample;
+};
+
+/**
+ * Since 1.8. The instance of a density function type for one world.
+ */
+struct SoulDensityInstance {
+    /**
+     * Size of this record in bytes (set by the host).
+     */
+    uint32_t size;
+    /**
+     * Passed to `sample` and `destroy`.
+     */
+    void *instance;
+    /**
+     * The least value it can have (finite).
+     */
+    float min;
+    /**
+     * The greatest value it can have (finite, at least `min`). The built-in generator
+     * skips sampling where the bounds show a result cannot change, so values outside
+     * them generate wrong terrain.
+     */
+    float max;
+    /**
+     * The axes its value depends on (`density_axis` bits): along the others it is
+     * sampled once per column or plane.
+     */
+    uint32_t axes;
+};
+
+/**
+ * Since 1.8. A regular grid of block positions: `count_x × count_y × count_z` points from
+ * (`min_x`, `min_y`, `min_z`) in steps of `step_x`, `step_y`, `step_z` blocks. Values are
+ * in the order Y fastest, then X, then Z: index `(z * count_x + x) * count_y + y`.
+ */
+struct SoulDensityGrid {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * X of the first point.
+     */
+    int32_t min_x;
+    /**
+     * Y of the first point.
+     */
+    int32_t min_y;
+    /**
+     * Z of the first point.
+     */
+    int32_t min_z;
+    /**
+     * Blocks between points along X (positive).
+     */
+    int32_t step_x;
+    /**
+     * Blocks between points along Y (positive).
+     */
+    int32_t step_y;
+    /**
+     * Blocks between points along Z (positive).
+     */
+    int32_t step_z;
+    /**
+     * Points along X (at least 1).
+     */
+    uint32_t count_x;
+    /**
+     * Points along Y (at least 1).
+     */
+    uint32_t count_y;
+    /**
+     * Points along Z (at least 1).
+     */
+    uint32_t count_z;
+};
+
+/**
+ * Since 1.8. A named density function of the built-in generator and the plugin density
+ * function that replaces it.
+ */
+struct SoulGenDensity {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * What it replaces: a field of the noise router (`final_density`, `depth`,
+     * `continents`, ...) or a `worldgen/density_function` entry the noise settings use
+     * (`minecraft:overworld/offset`), wherever it is used.
+     */
+    SoulStr target;
+    /**
+     * The density function type (`<plugin>:<name>`, registered with
+     * `density_function`).
+     */
+    SoulStr function;
 };
 
 /**
@@ -11885,7 +12272,7 @@ struct SoulCommands {
 /* Tier: core. */
 #define SOUL_PLAYERS_NAME "soulshale.players"
 #define SOUL_PLAYERS_MAJOR 1
-#define SOUL_PLAYERS_MINOR 20
+#define SOUL_PLAYERS_MINOR 22
 struct SoulPlayers {
     uint32_t size;
     uint16_t major;
@@ -12217,6 +12604,40 @@ struct SoulPlayers {
      * idle). Available in packet callbacks without borrowing the player's world.
      */
     SoulStatus (*item_use_hand)(SoulPluginId plugin, SoulUuid player, int32_t *out);
+    /**
+     * Since 1.21. A player by name as the server knows it, without a request to the
+     * services (Bukkit's `getOfflinePlayerIfCached`): an online player first, else the
+     * user cache, operator, whitelist and ban lists (an exact spelling wins); one element,
+     * also for a player without saved data. `status::NOT_FOUND` when none knows it.
+     */
+    SoulStatus (*find_known)(SoulPluginId plugin, SoulStr name, const SoulListSink_KnownPlayer *out);
+    /**
+     * Since 1.21. Completes a profile by name, UUID or both (an empty name or the zero
+     * UUID for none; Paper's `PlayerProfile.complete`): online players and the user cache
+     * first; in online mode the account service resolves an unknown name and the session
+     * server an unknown UUID and, with `profile_flag::TEXTURES`, the skin. Found names
+     * enter the user cache. In offline mode a name gets its offline UUID and nothing is
+     * requested. Answers are cached (six hours, ten minutes for unknown accounts) and
+     * requests rate-limited for the whole server. The profile is the session server's
+     * JSON object: `{"id", "name", "properties"}` with the hyphenated UUID and
+     * `properties` as `profile_properties` gives them, the format `set_profile` takes.
+     * Waits for the services: call it from a background task or the plugin's own threads;
+     * `status::WRONG_OWNER` from another callback unless `profile_flag::CACHED`.
+     * `status::NOT_FOUND` for an unknown account (or, cached only, one the server does
+     * not know), `status::LIMIT` when rate-limited, `status::ERROR` when the services
+     * do not answer, `status::INVALID_ARGUMENT` without name and UUID, for an invalid
+     * player name or unknown flags.
+     */
+    SoulStatus (*lookup_profile)(SoulPluginId plugin, SoulStr name, SoulUuid id, uint32_t flags, SoulStrBuf *out);
+    /**
+     * Since 1.22. Registers a click callback (Paper's `ClickEvent.callback`) and writes
+     * its id: a text whose click event is `{"action":"custom","id":"soulshale:callback/<id>"}`
+     * (the id in decimal) runs `run` when a player clicks it, on the player's owner with a
+     * read-only view of its world, like a `PLAYER_CUSTOM_CLICK` handler; such clicks fire
+     * no `PLAYER_CUSTOM_CLICK`. Ids are not guessable. At most 100000 callbacks per plugin
+     * at once (`status::ERROR` beyond).
+     */
+    SoulStatus (*click_callback)(SoulPluginId plugin, const SoulClickCallbackSpec *spec, uint64_t *out);
 };
 
 /**
@@ -12574,7 +12995,7 @@ struct SoulServer {
 /* Tier: common. */
 #define SOUL_ENTITIES_NAME "soulshale.entities"
 #define SOUL_ENTITIES_MAJOR 1
-#define SOUL_ENTITIES_MINOR 20
+#define SOUL_ENTITIES_MINOR 21
 struct SoulEntities {
     uint32_t size;
     uint16_t major;
@@ -12807,6 +13228,18 @@ struct SoulEntities {
      * Since 1.20. Prepared fields as an SNBT compound for an entity snapshot.
      */
     SoulStatus (*prepared_data)(SoulPluginId plugin, uint64_t draft, SoulStrBuf *out);
+    /**
+     * Since 1.21. `in_box` into `found` instead of one push per entity: writes the first
+     * entities into `found` and how many there are, more than `found` holds when it was
+     * too short (the caller asks again with room for all).
+     */
+    SoulStatus (*in_box_into)(SoulContext *ctx, SoulWorldHandle world, SoulAabb area, SoulKey kind, SoulItemsMut_EntityInfo found, uint32_t *out);
+    /**
+     * Since 1.21. Every entity of the world (`ServerLevel.getAllEntities`, without the
+     * ones being moved between worlds) of one type (`key::NONE`: any), as
+     * `in_box_into` writes them.
+     */
+    SoulStatus (*all_into)(SoulContext *ctx, SoulWorldHandle world, SoulKey kind, SoulItemsMut_EntityInfo found, uint32_t *out);
 };
 
 /**
@@ -14181,7 +14614,7 @@ struct SoulScheduler {
 /* Tier: common. */
 #define SOUL_NETWORK_NAME "soulshale.network"
 #define SOUL_NETWORK_MAJOR 1
-#define SOUL_NETWORK_MINOR 3
+#define SOUL_NETWORK_MINOR 4
 struct SoulNetwork {
     uint32_t size;
     uint16_t major;
@@ -14295,6 +14728,25 @@ struct SoulNetwork {
      * for a closed connection.
      */
     SoulStatus (*set_login_profile)(SoulPluginId plugin, uint64_t connection, SoulUuid uuid, SoulStr name, SoulStr properties);
+    /**
+     * Since 1.4. A packet body (`id` + fields, the server's protocol version) of a state
+     * (`packet_state`) and direction (`packet_direction`) as its value: a compound
+     * with one entry per field, named as in the server's protocol definition (see
+     * `docs/plugins-packets.md`). The names stay the same across Minecraft versions;
+     * registry ids are entry names, block states `name[property=value]`, items and texts
+     * as Vanilla saves them. Binary NBT (a compound with an empty name, as Vanilla saves
+     * stacks) or SNBT with `packet_value::SNBT`. Runs on the calling thread without
+     * world access, also in packet listeners. `status::UNSUPPORTED` for a packet
+     * without a value form, `status::INVALID_ARGUMENT` for a body that does not decode.
+     */
+    SoulStatus (*decode)(SoulPluginId plugin, uint32_t state, uint32_t direction, SoulBytes body, uint32_t flags, const SoulByteSink *out);
+    /**
+     * Since 1.4. The body (`id` + fields) of packet `id` of a state and direction from its
+     * value (the form of `decode`; fields a packet may leave out can be left out),
+     * checked with the server's own decoder. `status::UNSUPPORTED` for a packet without
+     * a value form, `status::INVALID_ARGUMENT` for a value that does not fit it.
+     */
+    SoulStatus (*encode)(SoulPluginId plugin, uint32_t state, uint32_t direction, int32_t id, SoulBytes value, uint32_t flags, const SoulByteSink *out);
 };
 
 /**
@@ -14303,7 +14755,7 @@ struct SoulNetwork {
 /* Tier: common. */
 #define SOUL_SLOTS_NAME "soulshale.slots"
 #define SOUL_SLOTS_MAJOR 1
-#define SOUL_SLOTS_MINOR 7
+#define SOUL_SLOTS_MINOR 11
 struct SoulSlots {
     uint32_t size;
     uint16_t major;
@@ -14344,6 +14796,12 @@ struct SoulSlots {
      * `status::INVALID_ARGUMENT` for a record of another call.
      */
     SoulStatus (*mark_post_processing)(SoulPluginId plugin, const SoulGenChunk *chunk, SoulItems_BlockPos positions);
+    /**
+     * Since 1.8. Registers the density function type `<plugin>:<name>` (`load` only), which
+     * generators use instead of named density functions of the built-in generator
+     * (`GeneratorSpec::densities`); `status::ERROR` when the name is taken.
+     */
+    SoulStatus (*density_function)(SoulPluginId plugin, const SoulDensityFunctionSpec *spec);
 };
 
 /**
@@ -14563,7 +15021,7 @@ struct SoulWorldgen {
 /* Tier: common. */
 #define SOUL_CLIENT_NAME "soulshale.client"
 #define SOUL_CLIENT_MAJOR 1
-#define SOUL_CLIENT_MINOR 1
+#define SOUL_CLIENT_MINOR 2
 struct SoulClient {
     uint32_t size;
     uint16_t major;
@@ -14778,6 +15236,22 @@ struct SoulClient {
      * `COOKIE_RESPONSE` (also when it has none).
      */
     SoulStatus (*request_cookie)(SoulPluginId plugin, SoulUuid player, SoulStr key);
+    /**
+     * Since 1.2. How the player `viewer` sees the real entity with network id `entity`
+     * (`super::entities::prop::NETWORK_ID`), as binary NBT of its common data: `Glowing`,
+     * `Invisible`, `HasVisualFire`, `Sneaking`, `Sprinting`, `Swimming`, `FallFlying`
+     * (flags), `CustomName` (a text component), `CustomNameVisible`, `Silent`, `NoGravity`,
+     * `TicksFrozen` and `Pose` (a pose name such as `sleeping` or `crouching`). Each key
+     * given shows that value to the viewer instead of the entity's own; the others show
+     * the entity's own. The host keeps it with the viewer and applies it whenever the
+     * viewer gets the entity's data again (the entity coming into range, a respawn, a world
+     * change, a reconfiguration), until the plugin calls this again (a new view replaces
+     * its old one; empty NBT removes it and the viewer sees the entity's own data), is
+     * disabled or the viewer leaves. Views of several plugins on one entity apply in the
+     * order they were set. Other keys are `status::INVALID_ARGUMENT`; more than
+     * `client_limits::MAX_ENTITY_VIEWS` views of one viewer `status::LIMIT`.
+     */
+    SoulStatus (*entity_view)(SoulPluginId plugin, SoulUuid viewer, int32_t entity, SoulBytes nbt);
 };
 
 /**
@@ -16234,6 +16708,12 @@ struct SoulServices {
 #define SOUL_EQUIPMENT_SLOT_SADDLE 7u
 
 /**
+ * Since 1.21. Bits of the `flags` of `Players::lookup_profile`.
+ */
+#define SOUL_PROFILE_FLAG_TEXTURES 1u
+#define SOUL_PROFILE_FLAG_CACHED 2u
+
+/**
  * Scoreboard display slots, Vanilla's `DisplaySlot` ids; the team sidebars follow as
  * `SIDEBAR_TEAM_BLACK + colour index`.
  */
@@ -17078,6 +17558,11 @@ struct SoulServices {
 #define SOUL_PACKET_SEND_SKIP_LISTENERS 1u
 
 /**
+ * Since 1.4. Flags of `decode` and `encode`.
+ */
+#define SOUL_PACKET_VALUE_SNBT 1u
+
+/**
  * Where `PacketOut::insert` and `PacketOut::transaction` put a packet.
  */
 #define SOUL_PACKET_PLACE_BEFORE 0u
@@ -17129,6 +17614,14 @@ struct SoulServices {
  */
 #define SOUL_GENERATOR_FLAG_REPLACE 1u
 #define SOUL_GENERATOR_FLAG_BLOCK_ENTITIES 2u
+
+/**
+ * Since 1.8. The axes a density function's value depends on
+ * (`DensityInstance::axes`).
+ */
+#define SOUL_DENSITY_AXIS_X 1u
+#define SOUL_DENSITY_AXIS_Y 2u
+#define SOUL_DENSITY_AXIS_Z 4u
 
 /**
  * Limits of hosting.
@@ -17266,6 +17759,7 @@ struct SoulServices {
 #define SOUL_CLIENT_LIMITS_MAX_COOKIE 5120u
 #define SOUL_CLIENT_LIMITS_MAX_LINKS 64u
 #define SOUL_CLIENT_LIMITS_MAX_NAMES 4096u
+#define SOUL_CLIENT_LIMITS_MAX_ENTITY_VIEWS 1024u
 
 /**
  * Rotations of a placed template (`PlaceSpec::rotation`), clockwise seen from above.

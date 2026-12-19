@@ -10,6 +10,24 @@ import static java.lang.foreign.ValueLayout.*;
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
 
+    /** Record ChunkEntitiesEvent: layout, size and field offsets. */
+    public static final class ChunkEntitiesEvent {
+        private ChunkEntitiesEvent() {}
+        public static final long SIZE = 48;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long x = 20;
+        public static final long z = 24;
+        public static final long entities = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            JAVA_INT.withName("x"),
+            JAVA_INT.withName("z"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Items.LAYOUT.withName("entities")).withName("ChunkEntitiesEvent");
+    }
+
     /** Record VoiceEvent: layout, size and field offsets. */
     public static final class VoiceEvent {
         private VoiceEvent() {}
@@ -361,6 +379,8 @@ public abstract class SoulEventsPart4 {
     public static final class Fn {
         private Fn() {}
         public static final FunctionDescriptor EventFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+        public static final FunctionDescriptor ChatRenderFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS);
+        public static final FunctionDescriptor ChatRendererSetFn = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS);
     }
 
 }

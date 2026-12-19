@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 1.20: its constants, records and functions. */
+/** Interface soulshale.players 1.22: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulPlayers {
     private SoulPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 20;
+    public static final int VERSION_MINOR = 22;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -109,6 +109,13 @@ public final class SoulPlayers {
         public static final int HEAD = 5;
         public static final int BODY = 6;
         public static final int SADDLE = 7;
+    }
+
+    /** Constants profile_flag. */
+    public static final class profile_flag {
+        private profile_flag() {}
+        public static final int TEXTURES = 1;
+        public static final int CACHED = 2;
     }
 
     /** Record ChatSpec: layout, size and field offsets. */
@@ -377,24 +384,54 @@ public final class SoulPlayers {
             MemoryLayout.paddingLayout(4)).withName("PlayerPosition");
     }
 
+    /** Record ClickCallbackSpec: layout, size and field offsets. */
+    public static final class ClickCallbackSpec {
+        private ClickCallbackSpec() {}
+        public static final long SIZE = 56;
+        public static final long size = 0;
+        public static final long run = 8;
+        public static final long drop = 16;
+        public static final long user = 24;
+        public static final long uses = 32;
+        public static final long ttl_seconds = 36;
+        public static final long player = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("run"),
+            ADDRESS.withName("drop"),
+            ADDRESS.withName("user"),
+            JAVA_INT.withName("uses"),
+            JAVA_INT.withName("ttl_seconds"),
+            SoulCore.Uuid.LAYOUT.withName("player")).withName("ClickCallbackSpec");
+    }
+
     /** Record KnownPlayer: layout, size and field offsets. */
     public static final class KnownPlayer {
         private KnownPlayer() {}
-        public static final long SIZE = 40;
+        public static final long SIZE = 48;
         public static final long size = 0;
         public static final long player = 8;
         public static final long name = 24;
+        public static final long last_seen = 40;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Str.LAYOUT.withName("name")).withName("KnownPlayer");
+            SoulCore.Str.LAYOUT.withName("name"),
+            JAVA_LONG.withName("last_seen")).withName("KnownPlayer");
+    }
+
+    /** Descriptors of the callback types (for upcall stubs). */
+    public static final class Fn {
+        private Fn() {}
+        public static final FunctionDescriptor ClickCallbackFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT);
     }
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 1;
-    public static final int MINOR = 20;
+    public static final int MINOR = 22;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1271,6 +1308,51 @@ public final class SoulPlayers {
         Native.bump();
         try {
             return (int) H_item_use_hand.H.invokeExact(plugin, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_find_known {
+        static final MethodHandle H = Native.link(T.TABLE, "players.find_known", 464, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
+    }
+    /** players.find_known [global] -> Each<KnownPlayer> (normal). */
+    public static int find_known(int plugin, MemorySegment name, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_find_known.H.invokeExact(plugin, name, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_lookup_profile {
+        static final MethodHandle H = Native.link(T.TABLE, "players.lookup_profile", 472, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** players.lookup_profile [global] -> Str (normal). */
+    public static int lookup_profile(int plugin, MemorySegment name, MemorySegment id, int flags, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_lookup_profile.H.invokeExact(plugin, name, id, flags, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_click_callback {
+        static final MethodHandle H = Native.link(T.TABLE, "players.click_callback", 480, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS), false);
+    }
+    /** players.click_callback [host] -> u64 (normal). */
+    public static int click_callback(int plugin, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_click_callback.H.invokeExact(plugin, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

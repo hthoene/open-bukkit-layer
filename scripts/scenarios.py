@@ -786,6 +786,14 @@ SCENARIOS = [
     ],
      "expect": {"console:copied": [r"drop copies: \[ITEM valid true OAK_LOG x1\] lying \[OAK_LOG x1\]"],
                 "console:cancelled": [r"drop copies: \[ITEM valid false OAK_LOG x1\] lying \[\]"]}},
+    # A one-block plugin sets its block again one tick after a player broke it: Paper's scheduler
+    # runs that task before the clocks and the world tick after the break's packet (at the same
+    # game and day time).
+    {"name": "Block regeneration", "plugins": ["local:serverapi"], "steps": [
+        "con setblock 2 200 -2 stone", "wait 1", "con sa regen", "a !dig 2 200 -2", "wait 1",
+        "run regen sa regenerated", "probe block blocks world 2 200 -2 2 200 -2",
+    ],
+     "expect": {"console:regen": [r"regen: set at the break's game time true day time true"]}},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "run projectile sa projectile", "run creatures sa creatures",
         "run cmi sa cmi", "wait 1", "run cmiview sa cmiview",

@@ -231,6 +231,44 @@ public abstract class VBlockInventory extends VInventory {
         return status == org.openbukkit.abi.SoulCore.status.OK;
     }
 
+    /**
+     * Paper's {@code maxStack} of a chest, barrel, shulker box, dispenser or dropper: the
+     * server keeps it with the block entity (setItem, menu slots and comparators follow it).
+     * Other containers and snapshots keep it here.
+     */
+    @Override
+    public int getMaxStackSize() {
+        if (liveAsync()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, this::getMaxStackSize);
+        }
+        NativeBatch.Holder h = holder();
+        int max = h == null ? -1 : NativeBatch.maxStack(h);
+        return max >= 0 ? max : super.getMaxStackSize();
+    }
+
+    @Override
+    public void setMaxStackSize(int size) {
+        super.setMaxStackSize(size);
+        if (liveAsync()) {
+            Layer.server.scheduler.onWorldAndWait(world.id, () -> {
+                setLiveMaxStack(size);
+                return null;
+            });
+            return;
+        }
+        setLiveMaxStack(size);
+    }
+
+    private void setLiveMaxStack(int size) {
+        NativeBatch.Holder h = holder();
+        if (h != null) {
+            int status = NativeBatch.setMaxStack(h, size);
+            if (status != NativeBatch.MISSING && status != org.openbukkit.abi.SoulCore.status.UNSUPPORTED) {
+                Ctx.check(status, "Inventory.setMaxStackSize");
+            }
+        }
+    }
+
     /** As Paper, the live contents are read from any thread: here on the world's owner. */
     private boolean liveAsync() {
         return snapshot == null && world != null && Ctx.asyncTask();

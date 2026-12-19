@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.inventories 1.6: its constants, records and functions. */
+/** Interface soulshale.inventories 1.7: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulInventories {
     private SoulInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 6;
+    public static final int VERSION_MINOR = 7;
 
     /** Constants holder. */
     public static final class holder {
@@ -144,7 +144,7 @@ public final class SoulInventories {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.inventories";
     public static final int MAJOR = 1;
-    public static final int MINOR = 6;
+    public static final int MINOR = 7;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -634,6 +634,36 @@ public final class SoulInventories {
         Native.bump();
         try {
             return (int) H_set_offers.H.invokeExact(ctx, holder, offers);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_holder_max_stack {
+        static final MethodHandle H = Native.link(T.TABLE, "inventories.holder_max_stack", 264, FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS), false);
+    }
+    /** inventories.holder_max_stack [read(holder)] -> u32 (normal). */
+    public static int holder_max_stack(MemorySegment ctx, MemorySegment holder, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_holder_max_stack.H.invokeExact(ctx, holder, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_holder_max_stack {
+        static final MethodHandle H = Native.link(T.TABLE, "inventories.set_holder_max_stack", 272, FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT), false);
+    }
+    /** inventories.set_holder_max_stack [write(holder)] (normal). */
+    public static int set_holder_max_stack(MemorySegment ctx, MemorySegment holder, int max) {
+        Native.bump();
+        try {
+            return (int) H_set_holder_max_stack.H.invokeExact(ctx, holder, max);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

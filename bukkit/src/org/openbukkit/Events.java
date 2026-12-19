@@ -620,13 +620,16 @@ final class Events {
 
     private static final class Join extends State {
         private final PlayerJoinEvent event;
+        private final Component denied;
         private Component message;
 
         Join(MemorySegment e) {
             super(e);
             UUID id = uuid(e, SoulEvents.PlayerJoinEvent.player);
             VWorld world = world(e, SoulEvents.PlayerJoinEvent.world);
-            VPlayer player = Layer.server.joined(id, str(e, SoulEvents.PlayerJoinEvent.name), world);
+            String name = str(e, SoulEvents.PlayerJoinEvent.name);
+            denied = ClientEvents.joinChecks(id, name);
+            VPlayer player = Layer.server.joined(id, name, world);
             try {
                 player.getLocation();
             } catch (RuntimeException ex) {
@@ -642,7 +645,6 @@ final class Events {
         @Override
         void stage(EventPriority p) {
             if (p == EventPriority.LOWEST) {
-                Component denied = ClientEvents.joinChecks(event.getPlayer());
                 if (denied != null) {
                     // the player is in already: it leaves with the message right after its join
                     Player player = event.getPlayer();

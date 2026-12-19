@@ -69,6 +69,8 @@ SCENARIOS = [
     {"name": "bucket-empty", "steps": [give("WATER_BUCKET"), "a !use 1 199 1 1", "wait 1"]},
     {"name": "bucket-empty-cancel", "steps": [give("LAVA_BUCKET"), "bh policy PlayerBucketEmptyEvent cancel",
                                               "a !use 1 199 1 1"]},
+    # The source block right in front of the bot's eyes: a click into the air fills the bucket.
+    {"name": "bucket-fill", "steps": ["con setblock 0 201 1 water", give("BUCKET"), "a !useitem", "wait 1"]},
     {"name": "lever", "steps": ["con setblock -6 200 -6 lever[face=floor]", "con setblock -6 200 -5 redstone_lamp",
                                 "a !use -6 200 -6 1", "wait 1", "a !use -6 200 -6 1"]},
     {"name": "piston", "steps": ["con setblock -6 200 4 piston[facing=up]", "con setblock -6 201 4 stone",
@@ -183,6 +185,14 @@ SCENARIOS = [
                                      "bh call playerA showPlayer #0 @playerB"]},
     {"name": "display-names", "steps": ["bh call playerA displayName Shown", "bh call playerA playerListName Listed",
                                         "a hi with display name"]},
+    # The probe's other paths (examples/behave Probe.java): a plugin message (its listener, then an
+    # asynchronous task), the console with each scheduler and an own thread, a plugin command of a
+    # player and of a command block, a world of a plugin generator created inside a listener.
+    {"name": "probe-plugin-message", "steps": ["a !payload behave:probe 01", "wait 1"]},
+    {"name": "probe-paths", "steps": ["bh probe-paths", "wait 1"]},
+    {"name": "probe-commands", "steps": ["a /bcmd probe", 'con setblock 4 200 -4 command_block{Command:"bcmd probe"}',
+                                         "con setblock 4 200 -3 redstone_block", "wait 1"]},
+    {"name": "probe-world-in-event", "steps": ["a /bcmd probe-world", "wait 2"]},
     {"name": "messages", "steps": ["bh call playerA sendMessage hello_message", "bh call playerA sendActionBar bar_text",
                                    "bh call server broadcast server_text", "wait 1"]},
     # ---------------------------------------------------------------- entities
@@ -221,6 +231,11 @@ SCENARIOS = [
     {"name": "mount-api", "steps": ["bh call cart addPassenger @pig", "bh call cart eject", "bh call pig addPassenger @playerA",
                                     "wait 1", "bh call playerA leaveVehicle"]},
     {"name": "hanging", "steps": ["con setblock 1 200 -2 stone", give("ITEM_FRAME"), "a !use 1 200 -2 3", "wait 1"]},
+    # Through a nether portal and back by command: the portal events and the change of world (in creative
+    # without the portal's delay); the nether gets its portal at the arrival.
+    {"name": "portal", "steps": ["con fill -7 199 -6 -4 203 -6 obsidian", "con fill -6 200 -6 -5 202 -6 nether_portal[axis=x]",
+                                 "bh call playerA teleport -5.5,200,-5.5", "wait 4",
+                                 "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
     # ---------------------------------------------------------------- world
     {"name": "weather", "steps": ["bh call world setStorm true", "bh call world setThundering true",
                                   "bh call world setStorm false", "con weather rain", "con weather clear"]},
@@ -252,7 +267,8 @@ LAST = {"name": "kick", "steps": ["bh call playerB kick #0", "wait 2"]}
 # which would carry into every later step of the story.
 STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "break-survival-exp", "drop", "slime",
               "bat-wake", "spread-grass", "lightning", "time", "tnt", "tnt-cancel", "fluid", "bucket-empty",
-              "falling-block", "coral-fade", "pig-collide"}
+              "falling-block", "coral-fade", "pig-collide", "bucket-fill", "portal", "probe-plugin-message", "probe-paths", "probe-commands",
+              "probe-world-in-event"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.
 STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
 

@@ -16,6 +16,13 @@ each with the measurement plugin OpenBukkitBehave (examples/behave) and two bots
    every 25 calls), and one seed of asynchronous queries; the same seed makes the same calls on both
    servers, so every difference can be run again (--only-fuzz <seed>).
 
+In every phase a listener of each synchronous event (Probe.java) reads the event's entities, blocks,
+worlds, inventories and chunks and writes them back without effect, as plugins do; the calls only one
+server rejects are compared (keys "probe <event> <call> <exception>: <message>"). After the run, the
+log guard (scripts/thread_guard.py) takes the calls rejected for their owner and the listeners that
+threw from Soulshale's log that Paper's log has not (keys "log owner ...", "log phase ..." and "log listener ...").
+The report lists which event classes the run fired on either server.
+
 Everything is compared and written to <out>/report.md and report.json, grouped by API area and
 sorted by how many differences each has. Known differences that are not bugs (timing, entity
 numbering, the world generator) are listed in IGNORE with the reason.
@@ -34,6 +41,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import behave_scenarios as bs  # noqa: E402
 import scenario_test as st  # noqa: E402
+import thread_guard  # noqa: E402
 
 # Event getters and API calls whose values differ by nature, not by behaviour: {pattern: reason}.
 IGNORE_FIELDS = {
@@ -230,6 +238,7 @@ class Side(st.Side):
         self.dead = None
         self.errors = []
         self.kicks = []
+        self.log_findings = {}
 
     def ready(self):
         """The bots join one after the other, the second once the first is in the world and its
@@ -383,14 +392,62 @@ def run_side(side, args, scenarios, stories=()):
                 log(f"  {side.kind}: {sc['name']}")
             side.results["_coverage_stories"] = side.behave("coverage")
         if not args.only and not args.only_fuzz:
+            take_probe(side)
             if args.restart:
                 restart(side)
             scenario(side, bs.LAST, side.results)
+        else:
+            take_probe(side)
     except Exception as e:  # noqa: BLE001
         side.error = f"harness: {e}"
     finally:
         side.stop()
+        disable_probe(side)
         side.errors = (side.errors + log_errors(side))[:30]
+        side.log_findings = guarded_log(side)
+
+
+def take_probe(side):
+    """Adds the calls the plugin's Probe saw fail since the last take (it forgets them) to _probe."""
+    r = side.behave("probe")
+    if not isinstance(r, dict) or "failures" not in r:
+        side.results.setdefault("_probe", {}).setdefault("_errors", []).append(r)
+        return
+    acc = side.results.setdefault("_probe", {})
+    failures, probed = acc.setdefault("failures", {}), acc.setdefault("probed", {})
+    for k, v in r["failures"].items():
+        prev = failures.setdefault(k, {"n": 0, "at": v.get("at", "")})
+        prev["n"] += v.get("n", 0)
+    for k, n in r.get("probed", {}).items():
+        probed[k] = probed.get(k, 0) + n
+
+
+def disable_probe(side):
+    """Adds what the probe saw fail in the plugin's onDisable (written at the stop) to _probe."""
+    path = os.path.join(os.path.dirname(side.out_path), "probe-disable.json")
+    try:
+        with open(path) as fh:
+            r = json.load(fh)
+        os.remove(path)
+    except (OSError, ValueError):
+        return
+    acc = side.results.setdefault("_probe", {})
+    for k, v in r.get("failures", {}).items():
+        acc.setdefault("failures", {}).setdefault(k, {"n": 0, "at": v.get("at", "")})["n"] += v.get("n", 0)
+
+
+def guarded_log(side):
+    """The log guard's findings (thread_guard) in the whole server log, before a restart as well."""
+    text = ""
+    try:
+        if side.server:
+            if os.path.exists(side.server.logpath + ".1"):
+                with open(side.server.logpath + ".1", errors="replace") as fh:
+                    text = fh.read()
+            text += side.server.text()
+    except OSError as e:
+        return {"log unreadable": str(e)}
+    return thread_guard.findings(st.pt.strip_ansi(text))
 
 
 def log_errors(side):
@@ -411,6 +468,7 @@ def restart(side):
     side.results["_restart/before"] = side.behave("persist")
     side.errors = log_errors(side)
     side.stop()
+    disable_probe(side)
     os.replace(side.server.logpath, side.server.logpath + ".1")
     side.answers, side.eids, side.dead = {}, {}, None
     # The test's server settings again: random calls (setMaxPlayers ...) are saved into them on Paper.
@@ -784,11 +842,26 @@ def compare(paper, soul):
             d = compare_calls(a, b, label)
         elif label.startswith("_coverage"):
             continue
+        elif label == "_probe":
+            d = compare_probe(a, b)
         else:
             d = [] if st.mask(json.dumps(a, sort_keys=True)) == st.mask(json.dumps(b, sort_keys=True)) else [[a, b]]
         if d:
             diffs[label] = d
     return diffs
+
+
+def compare_probe(a, b):
+    """The probe's failed calls only one server has: [{call, paper, soulshale}] (counts, Soulshale's stack)."""
+    fa = (a or {}).get("failures", {}) if isinstance(a, dict) else {}
+    fb = (b or {}).get("failures", {}) if isinstance(b, dict) else {}
+    out = [{"call": k, "paper": (fa.get(k) or {}).get("n", 0), "soulshale": (fb.get(k) or {}).get("n", 0),
+            "at": (fb.get(k) or fa.get(k) or {}).get("at", "")}
+           for k in sorted(set(fa) ^ set(fb))]
+    for side, r in (("paper", a), ("soulshale", b)):
+        if not isinstance(r, dict) or r.get("_errors"):
+            out.append({"call": "_answer", side: (r or {}).get("_errors") if isinstance(r, dict) else r})
+    return out
 
 
 # ---------------------------------------------------------------- registered divergences
@@ -813,6 +886,10 @@ def scenario_key(label):
 
 def divergence_keys(label, d):
     """Stable keys of one label's differences, independent of seeds: what the registry matches."""
+    if label == "_probe":
+        return [f"probe {x.get('call')}" + ("" if x.get("soulshale") else " (Paper only)") for x in d]
+    if label == "_log":
+        return list(d)
     if label.startswith(("api:", "fuzz:")) or label == "fuzzasync" or label.endswith("/calls"):
         kind = re.sub(r":.*$", "", label) if ":" in label else ("fuzzasync" if label == "fuzzasync" else "calls")
         return [f"call {kind} " + ("sequence" if x.get("paper") == "different call sequence" or x.get("call") in
@@ -907,6 +984,7 @@ def report(args, paper, soul, diffs, unregistered):
              f"## Unregistered divergences: {len(unregistered)}", "",
              "Not in the registry (" + os.path.relpath(args.known) + "): fix them or register them with a ticket.", ""]
     lines += [f"- `{k}` (first in {v})" for k, v in sorted(unregistered.items())]
+    lines += probe_report(paper, soul, diffs)
     lines += ["",
              "## API calls that differ (by method, most first)", "",
              "| Method | Differences | First in segment | Example (args → Paper / Soulshale) |", "|---|---|---|---|"]
@@ -937,6 +1015,29 @@ def report(args, paper, soul, diffs, unregistered):
         fh.write("\n".join(lines) + "\n")
     print(json.dumps(summary))
     print(f"report: {os.path.join(args.out, 'report.md')}")
+
+
+def probe_report(paper, soul, diffs):
+    """Report sections of the listener probe, the log guard and which event classes the run fired."""
+    lines = ["", "## Listener probe: calls only one server rejected inside an event", "",
+             "Reads and harmless writes of each synchronous event's objects (examples/behave Probe.java); "
+             "Paper allows them on its main thread.", ""]
+    lines += [f"- `{x.get('call')}`: Paper {x.get('paper')}×, Soulshale {x.get('soulshale')}× at `{short(x.get('at'), 400)}`"
+              for x in diffs.get("_probe", [])] or ["- none"]
+    lines += ["", "## Log guard: owner rejections and throwing listeners only in Soulshale's log", ""]
+    lines += [f"- `{k}`: `{short(v, 300)}`" for k, v in sorted(diffs.get("_log", {}).items())] or ["- none"]
+    cov = paper.results.get("_coverage_stories") or paper.results.get("_coverage") or {}
+    scov = soul.results.get("_coverage_stories") or soul.results.get("_coverage") or {}
+    registered = set(cov.get("events_registered_names") or [])
+    seen_p, seen_s = set(cov.get("events_seen") or []), set(scov.get("events_seen") or [])
+    probed = (soul.results.get("_probe") or {}).get("probed") or {}
+    lines += ["", "## Event coverage", "",
+              f"{len(registered)} event classes listened to; Paper fired {len(seen_p)}, Soulshale {len(seen_s)}; "
+              f"the probe ran in {len(probed)} on Soulshale ({sum(probed.values())} events).", "",
+              "Fired on Paper, not on Soulshale: " + (", ".join(sorted(seen_p - seen_s)) or "none"), "",
+              "Fired on Soulshale, not on Paper: " + (", ".join(sorted(seen_s - seen_p)) or "none"), "",
+              "Fired on neither (no scenario drives them yet): " + (", ".join(sorted(registered - seen_p - seen_s)) or "none")]
+    return lines
 
 
 def main():
@@ -995,6 +1096,10 @@ def main():
     for t in threads:
         t.join()
     diffs = compare(paper, soul)
+    # Log guard: owner rejections and throwing listeners only Soulshale's log has.
+    log_only = thread_guard.unregistered(soul.log_findings, paper.log_findings, [])
+    if log_only:
+        diffs["_log"] = log_only
     unregistered = divergences(diffs, load_known(args.known))
     report(args, paper, soul, diffs, unregistered)
     failed = [f"{name} run failed: {side.error}" for name, side in (("Paper", paper), ("Soulshale", soul)) if side.error]

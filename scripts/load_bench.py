@@ -11,7 +11,9 @@ once per entity and tick, see examples/bench), --vbench-runs times; a call's val
 of the runs, so one run disturbed by other load on the machine does not decide a gate.
 
 Report in <out>/report.md and report.json. Exits 1 when a side does not run: the server does not
-start, a plugin is not enabled, the bots do not join, the tick query or VBench does not answer.
+start, a plugin is not enabled, the bots do not join, the tick query or VBench does not answer, and
+when Soulshale's log has a call rejected for its owner or a listener that threw that Paper's log has
+not (scripts/thread_guard.py) and the registry (--known) does not match.
 """
 
 import argparse
@@ -27,6 +29,7 @@ import time
 import plugin_lock
 import plugin_test as pt
 import scenario_test as st
+import thread_guard
 
 PLUGINS = "WorldEdit,LuckPerms,EssentialsX,PlotSquared"
 QUERY = re.compile(r"P50: ([\d.]+) ?ms P95: ([\d.]+) ?ms P99: ([\d.]+) ?ms")
@@ -181,6 +184,8 @@ def run_side(args, kind, jars, port):
         return measure(args, side)
     finally:
         side.stop()
+        if side.server:
+            args.log_findings[kind] = thread_guard.findings(pt.strip_ansi(side.server.text()))
 
 
 def ratio(a, b):
@@ -224,6 +229,16 @@ def gate_failures(gates, results):
     return failures
 
 
+def bt_known(path):
+    """The registry's patterns (regex, tab, reason per line, as scripts/behave_test.py reads them)."""
+    out = []
+    if os.path.exists(path):
+        with open(path) as fh:
+            out = [(re.compile(line.split("\t", 1)[0]), "") for line in fh
+                   if line.strip() and not line.startswith("#")]
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True, help="the command that starts the host in the current directory")
@@ -237,6 +252,8 @@ def main():
     ap.add_argument("--java-home", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache", required=True)
+    ap.add_argument("--known", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "behave-known.txt"),
+                    help="registered divergences: the log guard's keys (scripts/thread_guard.py) it matches pass")
     ap.add_argument("--lock", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugins.lock.json"))
     ap.add_argument("--plugins", default=PLUGINS, help="comma separated names of the lock")
     ap.add_argument("--bots", type=int, default=100)
@@ -269,6 +286,7 @@ def main():
     args.soulshale_template = st.soulshale_template(args)
 
     results, failures = {}, []
+    args.log_findings = {}
     for kind in args.sides.split(","):
         pt.log(f"{kind}: starting with {args.plugins} ...")
         try:
@@ -277,6 +295,10 @@ def main():
             failures.append(f"{kind}: {e}")
             pt.log(f"FAILED {kind}: {e} (see {os.path.join(args.out, 'run', 'load', kind)})")
     failures += gate_failures(args.gate, results)
+    # Log guard: owner rejections and throwing listeners only Soulshale's log has.
+    guard = thread_guard.unregistered(args.log_findings.get("soulshale", {}), args.log_findings.get("paper", {}),
+                                      bt_known(args.known))
+    failures += [f"log guard: {k} ({v[:200]})" for k, v in sorted(guard.items())]
     if "soulshale" in results:
         failures += self_gate_failures(results)
     report = {"plugins": args.plugins.split(","), "bots": args.bots, "hold_s": args.hold,

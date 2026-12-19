@@ -5,6 +5,10 @@
 # examples/behave), then seeded connected stories (scripts/behave_scenarios.py, stories) and a save,
 # stop and start of both servers. Report in build/behave-test/report.md and report.json; the API
 # methods the run invoked on Soulshale in covered.txt (scripts/api-coverage.sh --audit).
+# Inside every synchronous event, the measurement plugin's probe reads the event's objects and
+# writes them back without effect (examples/behave Probe.java), and the log guard
+# (scripts/thread_guard.py) takes the calls rejected for their owner and the listeners that threw
+# from Soulshale's log; the report lists the event classes the run fired.
 # A difference that scripts/behave-known.txt does not register fails the run (exit 1).
 # Needs a Soulshale server binary, its load bot (tools/loadbot) and SOULSHALE_EULA=true (you agree
 # to the Minecraft EULA for the test servers):

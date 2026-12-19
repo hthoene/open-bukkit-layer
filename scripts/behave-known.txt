@@ -2,7 +2,10 @@
 # Registered divergences of the behaviour comparison (scripts/behave_test.py): differences between	
 # Paper and Soulshale that are known and tracked, so a run fails only on new ones. One per line: a	
 # regular expression on the difference's key (see divergence_keys: "call <kind> <target>.<method>",	
-# "events <scenario> <kind> <event> ...", "state <scenario> <key>", "persist <scenario> <key>";	
+# "events <scenario> <kind> <event> ...", "state <scenario> <key>", "persist <scenario> <key>",
+# "probe <event> <call> <exception>: <message>" (a call of the listener probe only one server rejected;
+# "(Paper only)" appended when only Paper did), "log owner <call>", "log phase <call>" and "log listener <event> <plugin>"
+# (the log guard, scripts/thread_guard.py, also read by scripts/load_bench.py);	
 # stories are "story"), a tab, the reason with its class and ticket. Remove a line once its cause is fixed.	
 	
 # Class 1, random: differs between two Paper runs as well, or follows Vanilla's randomness

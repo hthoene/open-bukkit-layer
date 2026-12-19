@@ -12,7 +12,8 @@ import org.openbukkit.jvm.Native;
  * stairs, as {@code BlockType.Typed} names it), with the properties of {@link BlockProperties}.
  */
 public abstract class VBlockData extends BlockProperties implements BlockData {
-    private static final java.util.Map<Material, MethodHandle> TYPED = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The constructor of each material's data class, by ordinal; filled on first use (a race only builds one twice). */
+    private static final MethodHandle[] TYPED = new MethodHandle[Material.values().length];
 
     protected VBlockData(int state) {
         super(state);
@@ -20,8 +21,13 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
 
     public static BlockData of(int state) {
         try {
-            return (VBlockData) TYPED.computeIfAbsent(Materials.of(state), VBlockData::constructor)
-                    .invokeExact(state);
+            Material material = Materials.of(state);
+            MethodHandle make = TYPED[material.ordinal()];
+            if (make == null) {
+                make = constructor(material);
+                TYPED[material.ordinal()] = make;
+            }
+            return (VBlockData) make.invokeExact(state);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }

@@ -133,7 +133,7 @@ public final class ServerPackets {
         }
         ConfigurePhase.install(referred);
         if (referred.contains(ClientEvents.VALIDATE)) {
-            ClientEvents.validatesAtFinish = listen(
+            listen(
                     SoulNetwork.packet_state.CONFIGURATION,
                     SoulNetwork.packet_direction.SERVERBOUND,
                     "minecraft:finish_configuration",

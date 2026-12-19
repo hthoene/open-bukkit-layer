@@ -37,6 +37,7 @@ final class NativeBatch {
     /** Which of the interface versions the server has (asked once). */
     private static final class Has {
         static final boolean HOLDERS = on(SoulInventories.NAME, SoulInventories.MAJOR, 6);
+        static final boolean MAX_STACK = on(SoulInventories.NAME, SoulInventories.MAJOR, 7);
         static final boolean BLOCKS = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 10);
         static final boolean WORLDS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 17);
         static final boolean PLAYERS = on(SoulPlayers.NAME, SoulPlayers.MAJOR, 15);
@@ -132,6 +133,28 @@ final class NativeBatch {
                 Api.release(h);
             }
         }
+    }
+
+    /**
+     * The most items of one slot of a container block as the server keeps it ({@code
+     * Inventory.getMaxStackSize}); -1 when the server has no such call or the block keeps none.
+     */
+    static int maxStack(Holder holder) {
+        if (!Has.MAX_STACK) {
+            return -1;
+        }
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        int status = SoulInventories.holder_max_stack(Ctx.current(), holder.record(s), out);
+        return status == SoulCore.status.OK ? out.get(JAVA_INT, 0) : -1;
+    }
+
+    /** Sets it ({@code Inventory.setMaxStackSize}); the server's status, {@link #MISSING} without the call. */
+    static int setMaxStack(Holder holder, int max) {
+        if (!Has.MAX_STACK) {
+            return MISSING;
+        }
+        return SoulInventories.set_holder_max_stack(Ctx.current(), holder.record(Native.scratch()), max);
     }
 
     /** A new stack handle of a Bukkit stack (the empty stack for null or air). */

@@ -199,7 +199,10 @@ SCENARIOS = [
     {"name": "break-cart", "steps": ["a !attack {eid:cart}", "wait 1"]},
     {"name": "entity-death", "steps": ["bh call pig setHealth 0", "wait 1.5"]},
     {"name": "entity-remove", "steps": ["bh call pig remove", "bh call zombie remove", "wait 1"]},
-    {"name": "entity-damage-api", "steps": ["bh call zombie damage 3", "bh call zombie damage 2 @playerA",
+    # Half a second apart, the second hit would land right where the first one's damage cooldown ends
+    # (10 ticks): the reset keeps the outcome out of the harness's timing.
+    {"name": "entity-damage-api", "steps": ["bh call zombie damage 3", "bh call zombie setNoDamageTicks 0",
+                                            "bh call zombie damage 2 @playerA",
                                             "bh call pig setFireTicks 40", "wait 1"]},
     {"name": "spawn-api", "steps": ["bh call world spawnEntity 0.5,200,6.5 COW", "bh call world spawnEntity 2.5,200,6.5 ZOMBIE",
                                     "bh call world dropItem 4.5,201,6.5 STONEx3", "wait 1"]},

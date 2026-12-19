@@ -904,12 +904,26 @@ SCENARIOS = [
         "b hello there", "wait 1", "b my secret word", "wait 2", "chat incoming",
         "con tellraw @a \"visible line\"", "con tellraw @a \"hidden line\"", "wait 2", "chat outgoing",
         "a /plsend", "wait 2", "chat title",
+        # AuthMe's inventory hiding: the plugin reads the inventory packet, cancels it and sends one of
+        # empty slots; the server keeps the items.
+        "con give pt00000 stone 3", "wait 1", "a /plinv", "wait 2", "chat inventory",
+        "probe kept player pt00000",
         # Every packet type ProtocolLib knows resolves to a packet of this release as on Paper.
         "a /pltypes", "wait 2", "chat types",
         "run version protocol version",
         # ProtocolLib's particles convert through CraftParticle.
         "run plparticles it plparticles",
     ], "mask": [r"(?<=ProtocolLib )\d\S*"]},
+    # The layer's own ProtocolLib (NMS mode off, so it replaces the real jar) against the real one
+    # on Paper: the same listeners, cancelled and built packets and inventory hiding.
+    {"name": "ProtocolLib (layer's own)", "plugins": ["ProtocolLib", "local:packets"],
+     "files": {"plugins/openbukkit/config.toml": '[bukkit]\nnms = "off"\n'}, "steps": [
+        "b hello there", "wait 1", "b my secret word", "wait 2", "chat incoming",
+        "con tellraw @a \"visible line\"", "con tellraw @a \"hidden line\"", "wait 2", "chat outgoing",
+        "a /plsend", "wait 2", "chat title",
+        "con give pt00000 stone 3", "wait 1", "a /plinv", "wait 2", "chat inventory",
+        "probe kept player pt00000",
+    ]},
     {"name": "Citizens", "plugins": ["Citizens"],
      "reference_gap": "Citizens 2.0.44 b4278 disables itself on Minecraft 26.4 (not compatible)",
      "steps": [
@@ -1040,7 +1054,7 @@ SUITE = [
     "Player interaction actions",
     "Block break statistics", "Interaction drops", "Inventory session",
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
-    "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
+    "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm",

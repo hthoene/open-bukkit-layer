@@ -9745,6 +9745,11 @@ struct SoulTaskSpec {
      * entity is gone (removed, dead or unloaded), on the owner it was on, then `drop`.
      */
     SoulTaskFn retired;
+    /**
+     * Since 1.1. Bits of `task_flag` (a smaller record has none); an unknown bit is
+     * `status::INVALID_ARGUMENT`.
+     */
+    uint32_t flags;
 };
 
 /**
@@ -13270,7 +13275,7 @@ struct SoulChunks {
 /* Tier: common. */
 #define SOUL_ITEMS_NAME "soulshale.items"
 #define SOUL_ITEMS_MAJOR 1
-#define SOUL_ITEMS_MINOR 2
+#define SOUL_ITEMS_MINOR 3
 struct SoulItems {
     uint32_t size;
     uint16_t major;
@@ -13386,6 +13391,21 @@ struct SoulItems {
      * before); `set_component` with an empty text removes it instead.
      */
     SoulStatus (*reset_component)(SoulPluginId plugin, SoulItemStack stack, SoulStr name);
+    /**
+     * Since 1.3. The length in bytes of the stack at the start of `wire` in the network
+     * form the server sends (`ItemStack.OPTIONAL_STREAM_CODEC`: count, item, component
+     * patch); `status::INVALID` when `wire` starts with no such stack.
+     */
+    SoulStatus (*wire_len)(SoulPluginId plugin, SoulBytes wire, uint32_t *out);
+    /**
+     * Since 1.3. A stack from its network form (`wire` holds exactly one stack, as
+     * `wire_len` measures it); the empty stack for count 0.
+     */
+    SoulStatus (*from_wire)(SoulPluginId plugin, SoulBytes wire, SoulItemStack *out);
+    /**
+     * Since 1.3. A stack in the network form the server sends.
+     */
+    SoulStatus (*to_wire)(SoulPluginId plugin, SoulItemStack stack, const SoulByteSink *out);
 };
 
 /**
@@ -13760,13 +13780,15 @@ struct SoulAdvancements {
 /* Tier: core. */
 #define SOUL_SCHEDULER_NAME "soulshale.scheduler"
 #define SOUL_SCHEDULER_MAJOR 1
-#define SOUL_SCHEDULER_MINOR 0
+#define SOUL_SCHEDULER_MINOR 1
 struct SoulScheduler {
     uint32_t size;
     uint16_t major;
     uint16_t minor;
     /**
-     * Schedules a task; writes its id. From any thread.
+     * Schedules a task; writes its id. From any thread. `status::INVALID_ARGUMENT` for
+     * an unknown owner kind or flag, or `task_flag::BETWEEN_TICKS` on a task it does not
+     * allow.
      */
     SoulStatus (*schedule)(SoulPluginId plugin, const SoulTaskSpec *spec, uint64_t *out);
     /**
@@ -16492,6 +16514,11 @@ struct SoulTrim {
 #define SOUL_ADVANCEMENT_FRAME_TASK 0u
 #define SOUL_ADVANCEMENT_FRAME_CHALLENGE 1u
 #define SOUL_ADVANCEMENT_FRAME_GOAL 2u
+
+/**
+ * Flags of `TaskSpec::flags`. Since 1.1.
+ */
+#define SOUL_TASK_FLAG_BETWEEN_TICKS 1u
 
 /**
  * Protocol states of packets.

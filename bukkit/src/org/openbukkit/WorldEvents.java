@@ -1373,7 +1373,10 @@ final class WorldEvents {
                     || seen.getWorld() != before.getWorld()
                     || seen.getX() != before.getX()
                     || seen.getY() != before.getY()
-                    || seen.getZ() != before.getZ()) {
+                    || seen.getZ() != before.getZ()
+                    // a teleport to the same place that only turned the player resets it as well
+                    || seen.getYaw() != before.getYaw()
+                    || seen.getPitch() != before.getPitch()) {
                 from = before;
             }
             player.moveEventAt = from;

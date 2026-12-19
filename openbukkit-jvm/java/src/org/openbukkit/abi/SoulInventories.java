@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.inventories 1.7: its constants, records and functions. */
+/** Interface soulshale.inventories 1.8: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulInventories {
     private SoulInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 7;
+    public static final int VERSION_MINOR = 8;
 
     /** Constants holder. */
     public static final class holder {
@@ -87,6 +87,19 @@ public final class SoulInventories {
             JAVA_LONG.withName("stack")).withName("SlotItem");
     }
 
+    /** Record SlotContent: layout, size and field offsets. */
+    public static final class SlotContent {
+        private SlotContent() {}
+        public static final long SIZE = 16;
+        public static final long item = 0;
+        public static final long count = 4;
+        public static final long stack = 8;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("item"),
+            JAVA_INT.withName("count"),
+            JAVA_LONG.withName("stack")).withName("SlotContent");
+    }
+
     /** Record MenuSpec: layout, size and field offsets. */
     public static final class MenuSpec {
         private MenuSpec() {}
@@ -144,7 +157,7 @@ public final class SoulInventories {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.inventories";
     public static final int MAJOR = 1;
-    public static final int MINOR = 7;
+    public static final int MINOR = 8;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -664,6 +677,36 @@ public final class SoulInventories {
         Native.bump();
         try {
             return (int) H_set_holder_max_stack.H.invokeExact(ctx, holder, max);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_slot_contents {
+        static final MethodHandle H = Native.link(T.TABLE, "inventories.slot_contents", 280, FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, SoulCore.Items.LAYOUT), false);
+    }
+    /** inventories.slot_contents [read(holder)] (normal). */
+    public static int slot_contents(MemorySegment ctx, MemorySegment holder, int first, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_slot_contents.H.invokeExact(ctx, holder, first, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_slot_contents {
+        static final MethodHandle H = Native.link(T.TABLE, "inventories.set_slot_contents", 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, SoulCore.Items.LAYOUT), false);
+    }
+    /** inventories.set_slot_contents [write(holder)] (normal). */
+    public static int set_slot_contents(MemorySegment ctx, MemorySegment holder, int first, MemorySegment contents) {
+        Native.bump();
+        try {
+            return (int) H_set_slot_contents.H.invokeExact(ctx, holder, first, contents);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

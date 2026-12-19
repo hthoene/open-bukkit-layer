@@ -300,6 +300,7 @@ typedef struct SoulStructureRef SoulStructureRef;
 typedef struct SoulHolder SoulHolder;
 typedef struct SoulMerchantOffer SoulMerchantOffer;
 typedef struct SoulSlotItem SoulSlotItem;
+typedef struct SoulSlotContent SoulSlotContent;
 typedef struct SoulMenuSpec SoulMenuSpec;
 typedef struct SoulMerchantMenuInfo SoulMerchantMenuInfo;
 typedef struct SoulAnvilState SoulAnvilState;
@@ -485,6 +486,9 @@ typedef struct SoulItems_RecipeIngredient { const SoulRecipeIngredient *ptr; siz
 typedef struct SoulItems_ServerLink { const SoulServerLink *ptr; size_t len; } SoulItems_ServerLink;
 
 /** An array the caller passes. */
+typedef struct SoulItems_SlotContent { const SoulSlotContent *ptr; size_t len; } SoulItems_SlotContent;
+
+/** An array the caller passes. */
 typedef struct SoulItems_SlotItem { const SoulSlotItem *ptr; size_t len; } SoulItems_SlotItem;
 
 /** An array the caller passes. */
@@ -528,6 +532,9 @@ typedef struct SoulItemsMut_ItemStack { SoulItemStack *ptr; size_t len; } SoulIt
 
 /** A caller-owned array the callee fills. */
 typedef struct SoulItemsMut_PhysicsEntry { SoulPhysicsEntry *ptr; size_t len; } SoulItemsMut_PhysicsEntry;
+
+/** A caller-owned array the callee fills. */
+typedef struct SoulItemsMut_SlotContent { SoulSlotContent *ptr; size_t len; } SoulItemsMut_SlotContent;
 
 /** A caller-owned array the callee fills. */
 typedef struct SoulItemsMut_Value { SoulValue *ptr; size_t len; } SoulItemsMut_Value;
@@ -9327,6 +9334,30 @@ struct SoulSlotItem {
 };
 
 /**
+ * Since 1.8. A slot of a holder as `slot_contents` reads it and `set_slot_contents`
+ * writes it: a stack without component changes by its item and count alone, any other
+ * stack as a handle.
+ */
+struct SoulSlotContent {
+    /**
+     * The item's protocol id in `minecraft:item`; 0 (`minecraft:air`) for an empty
+     * slot. Ignored when `stack` is a handle.
+     */
+    uint32_t item;
+    /**
+     * The count; with `item` 0 or a count of 0 or less the slot is empty. Writes cut
+     * counts above 99 to 99, as stacks read from NBT. Ignored when `stack` is a handle.
+     */
+    int32_t count;
+    /**
+     * `item_stack::EMPTY` for a stack of `item` and `count` without component
+     * changes; else the whole stack: reads hand out a new handle of the plugin, writes
+     * copy it.
+     */
+    SoulItemStack stack;
+};
+
+/**
  * A menu a plugin opens for a player (`open_menu`).
  */
 struct SoulMenuSpec {
@@ -13416,7 +13447,7 @@ struct SoulItems {
 /* Tier: common. */
 #define SOUL_INVENTORIES_NAME "soulshale.inventories"
 #define SOUL_INVENTORIES_MAJOR 1
-#define SOUL_INVENTORIES_MINOR 7
+#define SOUL_INVENTORIES_MINOR 8
 struct SoulInventories {
     uint32_t size;
     uint16_t major;
@@ -13609,6 +13640,17 @@ struct SoulInventories {
      * a double chest. `status::UNSUPPORTED` as for `holder_max_stack`.
      */
     SoulStatus (*set_holder_max_stack)(SoulContext *ctx, const SoulHolder *holder, uint32_t max);
+    /**
+     * Since 1.8. The slots `first` to `first + out.len - 1` of a holder as
+     * `slots` reads them, in one call: a stack without component changes
+     * costs no handle (and no release).
+     */
+    SoulStatus (*slot_contents)(SoulContext *ctx, const SoulHolder *holder, uint32_t first, SoulItemsMut_SlotContent out);
+    /**
+     * Since 1.8. Writes the slots from `first` on as `set_slots` does.
+     * `status::INVALID_ARGUMENT` for an unknown item.
+     */
+    SoulStatus (*set_slot_contents)(SoulContext *ctx, const SoulHolder *holder, uint32_t first, SoulItems_SlotContent contents);
 };
 
 /**
@@ -13949,7 +13991,7 @@ struct SoulNetwork {
 /* Tier: common. */
 #define SOUL_SLOTS_NAME "soulshale.slots"
 #define SOUL_SLOTS_MAJOR 1
-#define SOUL_SLOTS_MINOR 6
+#define SOUL_SLOTS_MINOR 7
 struct SoulSlots {
     uint32_t size;
     uint16_t major;
@@ -13978,6 +14020,18 @@ struct SoulSlots {
      * Since 1.6. Registers a location-aware provider in the same slot as `permissions`.
      */
     SoulStatus (*permissions_with_location)(SoulPluginId plugin, SoulPermissionWithLocationFn provider, const void *user);
+    /**
+     * Since 1.7. Marks blocks of a generator call's record for post-processing when their
+     * chunk becomes full, as Vanilla's generation marks fluids and connecting blocks
+     * (`ProtoChunk.markPosForPostProcessing`): a marked fluid schedules its tick (a water
+     * source next to air flows), another marked block takes its shape from its neighbours
+     * (fences, walls, vines). `chunk` is a record of the `run_step` or `populate` call that
+     * runs on the calling thread (not in the biome step); `positions` are absolute, those
+     * outside the record's area (its chunks and height) are ignored. Marks of a failed
+     * call are dropped. `status::WRONG_PHASE` outside such a call,
+     * `status::INVALID_ARGUMENT` for a record of another call.
+     */
+    SoulStatus (*mark_post_processing)(SoulPluginId plugin, const SoulGenChunk *chunk, SoulItems_BlockPos positions);
 };
 
 /**

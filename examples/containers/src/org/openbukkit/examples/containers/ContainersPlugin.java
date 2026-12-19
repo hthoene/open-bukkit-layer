@@ -120,6 +120,7 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
                 inv.setItem(Integer.parseInt(a[3]), count == 0 ? null : new ItemStack(Material.valueOf(a[4]), count));
                 yield describe(inv);
             }
+            case "kinds" -> kinds(inventory(block(a, 0)));
             case "get" -> {
                 Inventory inv = inventory(block(a, 0));
                 yield inv == null ? "no container" : describe(inv);
@@ -283,6 +284,26 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
                     + " reward " + r.hasExperienceReward());
         }
         return out.toString();
+    }
+
+    /**
+     * Stacks with and without components, beyond the stack size and changed through the mirror
+     * {@code getContents} hands out, as the chest holds them afterwards.
+     */
+    private static String kinds(Inventory inv) {
+        inv.clear();
+        ItemStack named = new ItemStack(Material.DIAMOND, 2);
+        var meta = named.getItemMeta();
+        meta.setDisplayName("Gem");
+        named.setItemMeta(meta);
+        inv.setItem(0, new ItemStack(Material.DIAMOND, 5));
+        inv.setItem(1, named);
+        inv.setItem(2, new ItemStack(Material.STONE, 150));
+        inv.setItem(3, new ItemStack(Material.EMERALD, 1));
+        inv.getContents()[3].setAmount(9);
+        ItemStack[] c = inv.getContents();
+        return describe(inv) + " name " + c[1].getItemMeta().getDisplayName() + " similar " + c[1].isSimilar(named)
+                + " plain " + c[0].isSimilar(new ItemStack(Material.DIAMOND)) + " meta " + c[0].hasItemMeta();
     }
 
     private static String describe(Inventory inv) {

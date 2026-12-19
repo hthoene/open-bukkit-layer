@@ -276,15 +276,12 @@ public abstract class VBlockInventory extends VInventory {
 
     /** All slots at once (one read of the block entity). */
     private VItemStack[] all() {
-        VItemStack[] out = new VItemStack[size];
         NativeBatch.Holder h = holder();
-        String[] slots = h == null ? null : NativeBatch.slots(h, size);
-        if (slots != null) {
-            for (int i = 0; i < size; i++) {
-                out[i] = slots[i].isEmpty() ? null : VItemStack.fromSnbt(slots[i]);
-            }
-            return out;
+        VItemStack[] stacks = h == null ? null : NativeBatch.stacks(h, 0, size);
+        if (stacks != null) {
+            return stacks;
         }
+        VItemStack[] out = new VItemStack[size];
         Map<String, Object> d = data();
         if (single != null) {
             if (d.get(single) instanceof Map<?, ?> m && !m.isEmpty()) {

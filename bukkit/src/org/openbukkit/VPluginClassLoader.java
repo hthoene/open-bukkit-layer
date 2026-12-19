@@ -240,6 +240,13 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
         }
     }
 
+    /**
+     * The layer's adapter class this plugin (WorldEdit or FastAsyncWorldEdit) is told to use in
+     * {@code -Dworldedit.bukkit.adapter} when it enables, null for none: both read the same property,
+     * so it is set for each right before its {@code onEnable}.
+     */
+    volatile String worldEditAdapter;
+
     /** Adds the layer's adapter jar for this plugin to its class path. */
     void addCompat(URL jar) {
         addURL(jar);

@@ -605,6 +605,8 @@ SCENARIOS = [
         "run struct ct struct -2 200 -2 -2 200 -2 0 0 -6", "wait 1", "run struct_get ct get -2 200 -8",
         # Stacks with and without components, cut to the stack size, changed through a mirror.
         "run kinds ct kinds -2 200 -2",
+        # Reads within one command see every write made before them (another inventory, a mirror).
+        "run reread ct reread -2 200 -2",
         # A double chest: the player's click and shift-click while a plugin moves the clicked stack
         # out in the click event; nothing may be doubled.
         "con setblock 5 200 -2 chest[facing=south,type=right]", "con setblock 6 200 -2 chest[facing=south,type=left]",

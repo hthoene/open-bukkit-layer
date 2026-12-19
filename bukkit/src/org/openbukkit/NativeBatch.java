@@ -136,25 +136,28 @@ final class NativeBatch {
         if (status != SoulCore.status.OK) {
             return null;
         }
-        // The scratch memory is reused by the next call: the records first.
-        int[] items = new int[count];
-        int[] counts = new int[count];
-        long[] handles = new long[count];
-        for (int i = 0; i < count; i++) {
-            items[i] = data.get(JAVA_INT, i * size + SoulInventories.SlotContent.item);
-            counts[i] = data.get(JAVA_INT, i * size + SoulInventories.SlotContent.count);
-            handles[i] = data.get(JAVA_LONG, i * size + SoulInventories.SlotContent.stack);
-        }
+        // The scratch memory is reused by the next call: the records first, in one copy each.
+        MemorySegment records = data.asSlice(0, size * count);
+        int[] ints = records.toArray(JAVA_INT);
+        long[] longs = records.toArray(JAVA_LONG);
+        int intsPer = (int) (size / 4);
+        int longsPer = (int) (size / 8);
+        int item = (int) (SoulInventories.SlotContent.item / 4);
+        int amount = (int) (SoulInventories.SlotContent.count / 4);
+        int stack = (int) (SoulInventories.SlotContent.stack / 8);
         String[] snbt = new String[count];
         for (int i = 0; i < count; i++) {
-            if (handles[i] != SoulCore.item_stack.EMPTY) snbt[i] = Api.take(handles[i]);
+            long handle = longs[i * longsPer + stack];
+            if (handle != SoulCore.item_stack.EMPTY) snbt[i] = Api.take(handle);
         }
         VItemStack[] out = new VItemStack[count];
         for (int i = 0; i < count; i++) {
+            int id = ints[i * intsPer + item];
+            int n = ints[i * intsPer + amount];
             if (snbt[i] != null) {
                 out[i] = snbt[i].isEmpty() ? null : VItemStack.fromSnbt(snbt[i]);
-            } else if (items[i] != 0 && counts[i] > 0) {
-                out[i] = VItemStack.ofItemId(items[i], counts[i]);
+            } else if (id != 0 && n > 0) {
+                out[i] = VItemStack.ofItemId(id, n);
             }
         }
         return out;
@@ -211,10 +214,18 @@ final class NativeBatch {
             var s = Native.scratch();
             long size = SoulInventories.SlotContent.SIZE;
             MemorySegment data = s.alloc(size * Math.max(n, 1));
+            // The records in one copy: ints for item and count, then the handles over them.
+            int[] ints = new int[(int) (size / 4) * n];
+            int intsPer = (int) (size / 4);
             for (int i = 0; i < n; i++) {
-                data.set(JAVA_INT, i * size + SoulInventories.SlotContent.item, items[i]);
-                data.set(JAVA_INT, i * size + SoulInventories.SlotContent.count, counts[i]);
-                data.set(JAVA_LONG, i * size + SoulInventories.SlotContent.stack, handles[i]);
+                ints[i * intsPer + (int) (SoulInventories.SlotContent.item / 4)] = items[i];
+                ints[i * intsPer + (int) (SoulInventories.SlotContent.count / 4)] = counts[i];
+            }
+            MemorySegment.copy(ints, 0, data, JAVA_INT, 0, ints.length);
+            for (int i = 0; i < n; i++) {
+                if (handles[i] != SoulCore.item_stack.EMPTY) {
+                    data.set(JAVA_LONG, i * size + SoulInventories.SlotContent.stack, handles[i]);
+                }
             }
             return SoulInventories.set_slot_contents(Ctx.current(), holder.record(s), first, s.items(data, n));
         } finally {

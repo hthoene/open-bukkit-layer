@@ -121,6 +121,7 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
                 yield describe(inv);
             }
             case "kinds" -> kinds(inventory(block(a, 0)));
+            case "reread" -> reread(block(a, 0));
             case "get" -> {
                 Inventory inv = inventory(block(a, 0));
                 yield inv == null ? "no container" : describe(inv);
@@ -304,6 +305,24 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
         ItemStack[] c = inv.getContents();
         return describe(inv) + " name " + c[1].getItemMeta().getDisplayName() + " similar " + c[1].isSimilar(named)
                 + " plain " + c[0].isSimilar(new ItemStack(Material.DIAMOND)) + " meta " + c[0].hasItemMeta();
+    }
+
+    /**
+     * Reads within one command: two reads hand out equal but distinct stacks, and a write through
+     * another inventory of the same chest and a mirror's change are seen by the next read at once.
+     */
+    private static String reread(Block b) {
+        Inventory inv = inventory(b);
+        inv.clear();
+        inv.setItem(0, new ItemStack(Material.DIAMOND, 4));
+        ItemStack[] first = inv.getContents();
+        ItemStack[] again = inv.getContents();
+        String out = "distinct " + (first[0] != again[0]) + " equal " + first[0].equals(again[0]) + " item "
+                + inv.getItem(0).getAmount();
+        inventory(b).setItem(0, new ItemStack(Material.EMERALD, 2));
+        out += " other " + describe(inv);
+        inv.getContents()[0].setAmount(7);
+        return out + " mirror " + describe(inv) + " item " + inv.getItem(0).getAmount();
     }
 
     private static String describe(Inventory inv) {

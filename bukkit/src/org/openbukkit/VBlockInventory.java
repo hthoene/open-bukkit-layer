@@ -9,6 +9,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.jvm.Native;
 
 /**
  * The inventory of a container block (a chest, a furnace, a jukebox, ...): its items are the
@@ -30,6 +31,17 @@ public abstract class VBlockInventory extends VInventory {
     private final VTileState snapshot;
 
     private VTileState bound;
+    /** See {@link #holder}. */
+    private final NativeBatch.Holder liveHolder;
+    /**
+     * The live slots as the callback's thread last read them, never handed out (callers get
+     * copies), and the read epoch they were read in: no host call and no callback ran since
+     * while {@link Native#epoch} is unchanged, so nothing can have changed the block entity
+     * (#1413: never kept past that). Only that thread reads and writes them.
+     */
+    private VItemStack[] liveRead;
+
+    private long liveEpoch;
     private volatile VCustomInventory reserve;
     private volatile boolean removed;
 
@@ -78,6 +90,8 @@ public abstract class VBlockInventory extends VInventory {
         this.size = size;
         this.single = single;
         this.snapshot = snapshot;
+        this.liveHolder =
+                snapshot == null && !"Book".equals(single) ? NativeBatch.Holder.blockEntity(world, x, y, z) : null;
     }
 
     /** The inventory of a block entity kind (its id, e.g. {@code minecraft:furnace}); null for a kind without one. */
@@ -203,7 +217,7 @@ public abstract class VBlockInventory extends VInventory {
      * snapshot's inventory.
      */
     private NativeBatch.Holder holder() {
-        return snapshot == null && !"Book".equals(single) ? NativeBatch.Holder.blockEntity(world, x, y, z) : null;
+        return liveHolder;
     }
 
     /**
@@ -274,13 +288,45 @@ public abstract class VBlockInventory extends VInventory {
         return snapshot == null && world != null && Ctx.asyncTask();
     }
 
-    /** All slots at once (one read of the block entity). */
+    /**
+     * The live slots (one read of the block entity, or the read of the current read epoch on the
+     * callback's thread), null for an empty slot; null when the server refused. Shared: copy a
+     * stack ({@link VItemStack#copyRead}) before handing it out.
+     */
+    private VItemStack[] liveSlots(NativeBatch.Holder h) {
+        boolean mine = Ctx.mine();
+        if (mine && liveRead != null && liveEpoch == Native.epoch) {
+            return liveRead;
+        }
+        VItemStack[] stacks = NativeBatch.stacks(h, 0, size);
+        if (stacks != null) {
+            for (int i = 0; i < stacks.length; i++) {
+                if (stacks[i] != null && stacks[i].isEmpty()) stacks[i] = null;
+            }
+        }
+        if (mine) {
+            liveRead = stacks;
+            liveEpoch = Native.epoch;
+        }
+        return stacks;
+    }
+
+    /** All slots at once, new copies (one read of the block entity). */
     private VItemStack[] all() {
         NativeBatch.Holder h = holder();
-        VItemStack[] stacks = h == null ? null : NativeBatch.stacks(h, 0, size);
+        VItemStack[] stacks = h == null ? null : liveSlots(h);
         if (stacks != null) {
-            return stacks;
+            VItemStack[] out = new VItemStack[size];
+            for (int i = 0; i < size; i++) {
+                out[i] = stacks[i] == null ? null : stacks[i].copyRead();
+            }
+            return out;
         }
+        return fromData();
+    }
+
+    /** All slots read from the block entity's data (a snapshot, a lectern, a server without holder calls). */
+    private VItemStack[] fromData() {
         VItemStack[] out = new VItemStack[size];
         Map<String, Object> d = data();
         if (single != null) {
@@ -332,8 +378,11 @@ public abstract class VBlockInventory extends VInventory {
         }
         VCustomInventory store = independent();
         if (store != null) return store.slot(index);
-        VItemStack v = all()[index];
-        return v == null || v.isEmpty() ? null : v.mirror(this, index);
+        NativeBatch.Holder h = holder();
+        VItemStack[] stacks = h == null ? null : liveSlots(h);
+        VItemStack v = stacks != null ? stacks[index] : fromData()[index];
+        if (v == null || v.isEmpty()) return null;
+        return (stacks != null ? v.copyRead() : v).mirror(this, index);
     }
 
     @Override
@@ -385,10 +434,17 @@ public abstract class VBlockInventory extends VInventory {
         }
         VCustomInventory store = independent();
         if (store != null) return store.getContents();
-        VItemStack[] items = all();
+        NativeBatch.Holder h = holder();
+        VItemStack[] stacks = h == null ? null : liveSlots(h);
+        VItemStack[] items = stacks != null ? stacks : fromData();
         ItemStack[] out = new ItemStack[size];
         for (int i = 0; i < size; i++) {
-            out[i] = items[i] == null || items[i].isEmpty() ? null : items[i].mirror(this, i);
+            VItemStack v = items[i];
+            if (stacks != null) {
+                if (v != null) out[i] = v.copyRead().mirror(this, i);
+            } else if (v != null && !v.isEmpty()) {
+                out[i] = v.mirror(this, i);
+            }
         }
         return out;
     }

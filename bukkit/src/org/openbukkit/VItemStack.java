@@ -66,6 +66,20 @@ public class VItemStack extends ItemStack {
         this.amount = this.type.isAir() ? 0 : amount;
     }
 
+    /** A copy of a stack as read from the server: same type, count and components. */
+    private VItemStack(VItemStack read) {
+        this.type = read.type;
+        this.amount = read.amount;
+    }
+
+    /**
+     * A copy of a stack the layer read from a slot and keeps to itself (never handed out, so no
+     * plugin changed it): without Mojang's classes and components a plain copy, else {@link #clone}.
+     */
+    VItemStack copyRead() {
+        return meta == null && !hasHandle() && !NmsMode.attached() ? new VItemStack(this) : clone();
+    }
+
     /** A new stack: a {@code CraftItemStack} once Mojang's classes are attached (NMS mode). */
     private static VItemStack create(Material type, int amount) {
         return NmsMode.attached() ? NmsMode.craftStack(type, amount) : new VItemStack(type, amount);

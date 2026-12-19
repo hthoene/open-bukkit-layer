@@ -79,9 +79,14 @@ final class NativeBatch {
                 rec.asSlice(SoulInventories.Holder.entity, SoulCore.Uuid.SIZE).copyFrom(s.uuid(entity));
             }
             if (world != null) {
-                rec.asSlice(SoulInventories.Holder.pos, SoulCore.BlockPos.SIZE).copyFrom(s.pos(x, y, z));
-                rec.asSlice(SoulInventories.Holder.world, SoulCore.WorldHandle.SIZE)
-                        .copyFrom(s.world(Api.handle(((VWorld) world).id)));
+                long pos = SoulInventories.Holder.pos;
+                rec.set(JAVA_INT, pos + SoulCore.BlockPos.x, x);
+                rec.set(JAVA_INT, pos + SoulCore.BlockPos.y, y);
+                rec.set(JAVA_INT, pos + SoulCore.BlockPos.z, z);
+                long handle = Api.handle(((VWorld) world).id);
+                rec.set(JAVA_INT, SoulInventories.Holder.world + SoulCore.WorldHandle.index, (int) handle);
+                rec.set(JAVA_INT, SoulInventories.Holder.world + SoulCore.WorldHandle.generation, (int)
+                        (handle >>> 32));
             }
             return rec;
         }
@@ -193,44 +198,41 @@ final class NativeBatch {
     /** {@link #setSlots} with a stack without components as its item and count, without SNBT. */
     private static int setContents(Holder holder, int first, ItemStack[] stacks) {
         int n = stacks.length;
-        int[] items = new int[n];
-        int[] counts = new int[n];
-        long[] handles = new long[n];
+        long[] handles = null;
         try {
+            // Handles first: making one may use the scratch memory.
             for (int i = 0; i < n; i++) {
                 ItemStack stack = stacks[i];
-                if (stack == null || stack.isEmpty()) {
-                    continue;
-                }
-                VItemStack v = VItemStack.of(stack);
-                int id = v.plainItemId();
-                if (id > 0) {
-                    items[i] = id;
-                    counts[i] = v.getAmount();
-                } else {
+                if (stack != null && !stack.isEmpty() && VItemStack.of(stack).plainItemId() <= 0) {
+                    if (handles == null) handles = new long[n];
                     handles[i] = handle(stack);
                 }
             }
-            var s = Native.scratch();
             long size = SoulInventories.SlotContent.SIZE;
+            var s = Native.scratch();
+            // The records straight into the scratch memory.
             MemorySegment data = s.alloc(size * Math.max(n, 1));
-            // The records in one copy: ints for item and count, then the handles over them.
-            int[] ints = new int[(int) (size / 4) * n];
-            int intsPer = (int) (size / 4);
             for (int i = 0; i < n; i++) {
-                ints[i * intsPer + (int) (SoulInventories.SlotContent.item / 4)] = items[i];
-                ints[i * intsPer + (int) (SoulInventories.SlotContent.count / 4)] = counts[i];
-            }
-            MemorySegment.copy(ints, 0, data, JAVA_INT, 0, ints.length);
-            for (int i = 0; i < n; i++) {
-                if (handles[i] != SoulCore.item_stack.EMPTY) {
-                    data.set(JAVA_LONG, i * size + SoulInventories.SlotContent.stack, handles[i]);
+                ItemStack stack = stacks[i];
+                long handle = handles == null ? SoulCore.item_stack.EMPTY : handles[i];
+                int id = 0;
+                int count = 0;
+                if (handle == SoulCore.item_stack.EMPTY && stack != null && !stack.isEmpty()) {
+                    VItemStack v = VItemStack.of(stack);
+                    id = Math.max(v.plainItemId(), 0);
+                    count = id > 0 ? v.getAmount() : 0;
                 }
+                long at = i * size;
+                data.set(JAVA_INT, at + SoulInventories.SlotContent.item, id);
+                data.set(JAVA_INT, at + SoulInventories.SlotContent.count, count);
+                data.set(JAVA_LONG, at + SoulInventories.SlotContent.stack, handle);
             }
             return SoulInventories.set_slot_contents(Ctx.current(), holder.record(s), first, s.items(data, n));
         } finally {
-            for (long h : handles) {
-                Api.release(h);
+            if (handles != null) {
+                for (long h : handles) {
+                    Api.release(h);
+                }
             }
         }
     }

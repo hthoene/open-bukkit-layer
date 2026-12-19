@@ -7,5 +7,7 @@ description: Test helper of scripts/scenario-test.sh. Uses ProtocolLib as plugin
 commands:
   plsend:
     description: Sends a title packet through ProtocolLib to the player.
+  plinv:
+    description: Sends the player's inventory again and replaces the inventory packet with one of empty slots, as AuthMe does.
   pltypes:
     description: Names the packet types ProtocolLib knows but cannot find on this server.

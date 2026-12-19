@@ -11,25 +11,40 @@ import org.openbukkit.jvm.Native;
  * Each block is an instance of its data class ({@code Ageable} for wheat, {@code Stairs} for
  * stairs, as {@code BlockType.Typed} names it), with the properties of {@link BlockProperties}.
  */
-public abstract class VBlockData extends BlockProperties implements BlockData {
-    /** The constructor of each material's data class, by ordinal; filled on first use (a race only builds one twice). */
-    private static final MethodHandle[] TYPED = new MethodHandle[Material.values().length];
+public abstract class VBlockData extends BlockProperties implements BlockData, Cloneable {
+    /**
+     * A block data of each material's data class, by ordinal, that new ones are copied from (a
+     * copy allocates as a plain {@code new} would, a constructor handle that is not constant does
+     * not); filled on first use (a race only builds one twice), never handed out.
+     */
+    private static final VBlockData[] PROTOTYPES = new VBlockData[Material.values().length];
 
     protected VBlockData(int state) {
         super(state);
     }
 
     public static BlockData of(int state) {
-        try {
-            Material material = Materials.of(state);
-            MethodHandle make = TYPED[material.ordinal()];
-            if (make == null) {
-                make = constructor(material);
-                TYPED[material.ordinal()] = make;
+        Material material = Materials.of(state);
+        VBlockData prototype = PROTOTYPES[material.ordinal()];
+        if (prototype == null) {
+            try {
+                prototype = (VBlockData) constructor(material).invokeExact(state);
+            } catch (Throwable t) {
+                throw Native.rethrow(t);
             }
-            return (VBlockData) make.invokeExact(state);
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
+            PROTOTYPES[material.ordinal()] = prototype;
+        }
+        VBlockData data = prototype.copy();
+        data.state = state;
+        return data;
+    }
+
+    /** A field by field copy: the constructors only store the state. */
+    private VBlockData copy() {
+        try {
+            return (VBlockData) fieldCopy();
+        } catch (CloneNotSupportedException e) {
+            throw new IllegalStateException(e);
         }
     }
 

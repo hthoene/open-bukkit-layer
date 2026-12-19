@@ -211,7 +211,7 @@ public final class Native {
     }
 
     private static long enterUpcall() {
-        Scratch scratch = SCRATCH.get();
+        Scratch scratch = mine();
         if (!scratch.marked) {
             markThread(scratch);
         }
@@ -233,7 +233,7 @@ public final class Native {
     }
 
     private static void leaveUpcall(long saved) {
-        SCRATCH.get().leave(saved);
+        mine().leave(saved);
     }
 
     /**
@@ -304,6 +304,18 @@ public final class Native {
     // ----- Scratch memory: one reusable buffer per thread, reset by every call that uses it.
 
     private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
+    /** The scratch asked for last, to skip the thread-local lookup while one thread calls the host. */
+    private static Scratch lastScratch;
+
+    /** The calling thread's scratch memory. */
+    private static Scratch mine() {
+        Scratch s = lastScratch;
+        if (s == null || s.thread != Thread.currentThread()) {
+            s = SCRATCH.get();
+            lastScratch = s;
+        }
+        return s;
+    }
 
     /**
      * Debug and test runs ({@code -ea} or {@code -Dopenbukkit.abi.checks=true}): every scratch
@@ -321,6 +333,10 @@ public final class Native {
     /** Per-thread scratch memory for arguments and results of one host call. */
     public static final class Scratch {
         private static final int INITIAL = 64 * 1024;
+        private final Thread thread = Thread.currentThread();
+        /** Gets the elements of the list result in progress ({@link #forEach}). */
+        private Consumer<MemorySegment> each;
+
         private MemorySegment buf = Arena.ofAuto().allocate(INITIAL, 16);
         // ABI records hold raw addresses. Keep earlier buffers alive through nested callbacks.
         private ArrayList<MemorySegment> retained;
@@ -533,7 +549,7 @@ public final class Native {
 
     /** Between calls on the owner thread, after a whole idle interval without large requests. */
     public static void trimIdleBuffers() {
-        Scratch s = SCRATCH.get();
+        Scratch s = mine();
         if (s.at != 0 || s.floor != 0) {
             return;
         }
@@ -546,7 +562,7 @@ public final class Native {
 
     /** The calling thread's scratch memory, reset. */
     public static Scratch scratch() {
-        return SCRATCH.get().reset();
+        return mine().reset();
     }
 
     /**
@@ -554,7 +570,7 @@ public final class Native {
      * arguments live in the scratch (its allocations come after theirs).
      */
     public static Scratch scratchKept() {
-        return SCRATCH.get();
+        return mine();
     }
 
     /** Reads a {@code Str} record. */
@@ -650,11 +666,10 @@ public final class Native {
 
     // ----- List sinks: the host pushes the elements of a list result one after another.
 
-    private static final ThreadLocal<Consumer<MemorySegment>> EACH = new ThreadLocal<>();
     private static volatile MemorySegment eachPush;
 
     private static void eachPush(MemorySegment state, MemorySegment item) {
-        Consumer<MemorySegment> f = EACH.get();
+        Consumer<MemorySegment> f = mine().each;
         if (f != null) {
             f.accept(item.reinterpret(Long.MAX_VALUE));
         }
@@ -671,16 +686,17 @@ public final class Native {
             fn = upcall(Native.class, "eachPush", SoulCore.ListSink.PUSH);
             eachPush = fn;
         }
-        Consumer<MemorySegment> previous = EACH.get();
-        EACH.set(f);
+        Scratch scratch = mine();
+        Consumer<MemorySegment> previous = scratch.each;
+        scratch.each = f;
         try {
-            MemorySegment rec = scratchKept().alloc(SoulCore.ListSink.SIZE);
+            MemorySegment rec = scratch.alloc(SoulCore.ListSink.SIZE);
             rec.set(JAVA_INT, SoulCore.ListSink.size, (int) SoulCore.ListSink.SIZE);
             rec.set(ADDRESS, SoulCore.ListSink.state, MemorySegment.NULL);
             rec.set(ADDRESS, SoulCore.ListSink.push, fn);
             return call.apply(rec);
         } finally {
-            EACH.set(previous);
+            scratch.each = previous;
         }
     }
 

@@ -158,6 +158,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             plugin.getLogger().info("Enabling " + plugin.getPluginMeta().getDisplayName());
             SET_ENABLED.invoke(java, true);
             if (plugin.isEnabled()) {
+                NativeServices.bridge(plugin, true);
                 callEvent(new org.bukkit.event.server.PluginEnableEvent(plugin));
             }
         } catch (java.lang.reflect.InvocationTargetException e) {
@@ -197,6 +198,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             return;
         }
         plugin.getLogger().info("Disabling " + plugin.getPluginMeta().getDisplayName());
+        NativeServices.bridge(plugin, false);
         try {
             SET_ENABLED.invoke(java, false);
         } catch (java.lang.reflect.InvocationTargetException e) {

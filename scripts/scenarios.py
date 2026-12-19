@@ -603,6 +603,8 @@ SCENARIOS = [
         "run put_out ct put -2 200 -2 27 DIAMOND 1",
         # The chest as a structure (block entity data read and written), placed 6 blocks north.
         "run struct ct struct -2 200 -2 -2 200 -2 0 0 -6", "wait 1", "run struct_get ct get -2 200 -8",
+        # Stacks with and without components, cut to the stack size, changed through a mirror.
+        "run kinds ct kinds -2 200 -2",
         # A double chest: the player's click and shift-click while a plugin moves the clicked stack
         # out in the click event; nothing may be doubled.
         "con setblock 5 200 -2 chest[facing=south,type=right]", "con setblock 6 200 -2 chest[facing=south,type=left]",

@@ -102,16 +102,17 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
         int mode = (applyPhysics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS)
                 | NativeProps.skipBlockEntityDrops()
                 | load;
-        java.util.function.IntSupplier call = () -> {
-            var s = Native.scratch();
-            return SoulBlocks.set(Ctx.current(), Api.world(world.id), pos(s), state, mode, s.alloc(4));
-        };
-        int status = call.getAsInt();
+        int status = setOnce(state, mode);
         // Paper loads the chunk of a block a plugin sets (VoxelBench's chunk ticking test).
         if (status == SoulCore.status.NOT_LOADED && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
-            status = call.getAsInt();
+            status = setOnce(state, mode);
         }
         Ctx.check(status, what);
+    }
+
+    private int setOnce(int state, int mode) {
+        var s = Native.scratch();
+        return SoulBlocks.set(Ctx.current(), Api.world(world.id), pos(s), state, mode, s.alloc(4));
     }
 
     @Override

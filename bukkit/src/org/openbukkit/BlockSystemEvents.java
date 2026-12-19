@@ -405,26 +405,23 @@ final class BlockSystemEvents {
      * {@link BlockPhysicsEvent} through all stages, in order, as its single event would, and
      * gets its outcome written back.
      */
-    static void physicsBatch(MemorySegment header) {
-        MemorySegment b = header.reinterpret(SoulEvents.PhysicsBatchEvent.SIZE);
-        long count = b.get(JAVA_LONG, SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.len);
+    static void physicsBatch(long header) {
+        long count = Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.len);
         VWorld w;
         if (count <= 0
-                || (w = w(b, SoulEvents.PhysicsBatchEvent.world)) == null
+                || (w = w(Events.ALL, header + SoulEvents.PhysicsBatchEvent.world)) == null
                 || !Events.listens(BlockPhysicsEvent.class)) {
             return;
         }
-        MemorySegment entries = b.get(
-                        java.lang.foreign.ValueLayout.ADDRESS,
-                        SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.ptr)
-                .reinterpret(count * SoulEvents.PhysicsEntry.SIZE);
-        int sourceState = b.get(JAVA_INT, SoulEvents.PhysicsBatchEvent.source_state);
-        for (long at = 0; at < count * SoulEvents.PhysicsEntry.SIZE; at += SoulEvents.PhysicsEntry.SIZE) {
+        long entries = Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.ptr);
+        int sourceState = Events.ALL.get(JAVA_INT, header + SoulEvents.PhysicsBatchEvent.source_state);
+        long end = entries + count * SoulEvents.PhysicsEntry.SIZE;
+        for (long at = entries; at < end; at += SoulEvents.PhysicsEntry.SIZE) {
             Native.epoch++;
             var event = new BlockPhysicsEvent(
-                    entryBlock(w, entries, at + SoulEvents.PhysicsEntry.pos),
+                    entryBlock(w, at + SoulEvents.PhysicsEntry.pos),
                     VBlockData.of(sourceState),
-                    entryBlock(w, entries, at + SoulEvents.PhysicsEntry.source));
+                    entryBlock(w, at + SoulEvents.PhysicsEntry.source));
             // One pass over the listeners in priority order, as a single event's stages run;
             // the outcome is the one before the first MONITOR listener.
             boolean cancelled = false;
@@ -439,15 +436,16 @@ final class BlockSystemEvents {
             if (!decided) {
                 cancelled = event.isCancelled();
             }
-            entries.set(JAVA_INT, at + SoulEvents.PhysicsEntry.cancelled, cancelled ? 1 : 0);
+            Events.ALL.set(JAVA_INT, at + SoulEvents.PhysicsEntry.cancelled, cancelled ? 1 : 0);
         }
     }
 
-    private static Block entryBlock(VWorld w, MemorySegment e, long pos) {
+    /** The block of the {@code BlockPos} at native address {@code pos}. */
+    private static Block entryBlock(VWorld w, long pos) {
         return w.getBlockAt(
-                e.get(JAVA_INT, pos + SoulCore.BlockPos.x),
-                e.get(JAVA_INT, pos + SoulCore.BlockPos.y),
-                e.get(JAVA_INT, pos + SoulCore.BlockPos.z));
+                Events.ALL.get(JAVA_INT, pos + SoulCore.BlockPos.x),
+                Events.ALL.get(JAVA_INT, pos + SoulCore.BlockPos.y),
+                Events.ALL.get(JAVA_INT, pos + SoulCore.BlockPos.z));
     }
 
     private static Events.State damage(int kind, MemorySegment e) {

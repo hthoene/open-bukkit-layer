@@ -849,9 +849,9 @@ public final class Layer implements JvmPlugin {
         }
         loader.addCompat(jar.toUri().toURL());
         if (plugin.equals("WorldEdit")) {
-            System.setProperty("worldedit.bukkit.adapter", "org.openbukkit.compat.worldedit.OpenBukkitAdapter");
+            loader.worldEditAdapter = "org.openbukkit.compat.worldedit.OpenBukkitAdapter";
         } else if (plugin.equals("FastAsyncWorldEdit")) {
-            System.setProperty("worldedit.bukkit.adapter", "org.openbukkit.compat.fawe.OpenBukkitFaweAdapter");
+            loader.worldEditAdapter = "org.openbukkit.compat.fawe.OpenBukkitFaweAdapter";
         }
         // Citizens' skins use Mojang's account types, which Paper has from Minecraft: without NMS
         // mode they come from Minecraft's server jar on the user's machine.
@@ -1124,6 +1124,11 @@ public final class Layer implements JvmPlugin {
 
     /** Enables a plugin; the time its {@code onEnable} took at debug level (startup profile, #580). */
     private void enableTimed(JavaPlugin p) {
+        if (server.pluginManager.enableTried(p)) {
+            // As on Paper, a plugin is enabled once at start: also when a world's generator
+            // enabled it early and it failed.
+            return;
+        }
         long start = System.nanoTime();
         server.pluginManager.enablePlugin(p);
         Native.log(

@@ -59,6 +59,8 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
     final Map<String, Layer.Candidate> found = new LinkedHashMap<>();
     /** The manager plugins see. */
     final SimplePluginManager spm;
+    /** The plugins whose enabling was tried, whether it worked or not. */
+    private final Set<Plugin> enableTried = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     protected VPluginManager(SimplePluginManager spm) {
         this.spm = spm;
@@ -154,6 +156,10 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         if (plugin.isEnabled() || !(plugin instanceof JavaPlugin java)) {
             return;
         }
+        enableTried.add(plugin);
+        if (java.getClass().getClassLoader() instanceof VPluginClassLoader loader && loader.worldEditAdapter != null) {
+            System.setProperty("worldedit.bukkit.adapter", loader.worldEditAdapter);
+        }
         try {
             plugin.getLogger().info("Enabling " + plugin.getPluginMeta().getDisplayName());
             SET_ENABLED.invoke(java, true);
@@ -173,6 +179,15 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         if (!Commands.register()) {
             Commands.updateAll();
         }
+    }
+
+    /**
+     * Whether enabling the plugin was tried: the layer's own paths that enable a plugin early (a
+     * world's generator before the start enabled its plugin) never enable one a second time, as
+     * Paper enables each plugin once.
+     */
+    boolean enableTried(Plugin plugin) {
+        return enableTried.contains(plugin);
     }
 
     /**

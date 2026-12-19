@@ -300,7 +300,7 @@ final class Generators {
     }
 
     /** {@code getDefaultWorldGenerator(world, id)} of the plugin {@code chosen} ({@code Plugin[:id]}) names. */
-    private static ChunkGenerator fromPlugin(String world, String chosen) {
+    static ChunkGenerator fromPlugin(String world, String chosen) {
         int colon = chosen.indexOf(':');
         String pluginName = colon < 0 ? chosen : chosen.substring(0, colon);
         String id = colon < 0 ? null : chosen.substring(colon + 1);
@@ -312,8 +312,10 @@ final class Generators {
             return null;
         }
         // As on Paper, STARTUP plugins are enabled before the worlds load; a generator plugin that
-        // is not enabled yet has no generator for them.
-        if (!plugin.isEnabled() && plugin.getDescription().getLoad() == PluginLoadOrder.STARTUP) {
+        // is not enabled yet has no generator for them. One whose enabling failed is not enabled
+        // again (Paper enables each plugin once).
+        boolean tried = Layer.server.pluginManager.enableTried(plugin);
+        if (!plugin.isEnabled() && !tried && plugin.getDescription().getLoad() == PluginLoadOrder.STARTUP) {
             NmsMode.enable();
             Layer.server.pluginManager.enablePlugin(plugin);
         }
@@ -321,7 +323,7 @@ final class Generators {
             Native.log(
                     SoulCore.log_level.ERROR,
                     "World " + world + ": the generator plugin " + plugin.getName()
-                            + " is not enabled yet (is it load: STARTUP?)");
+                            + (tried ? " failed to enable" : " is not enabled yet (is it load: STARTUP?)"));
             return null;
         }
         ChunkGenerator generator = plugin.getDefaultWorldGenerator(world, id);

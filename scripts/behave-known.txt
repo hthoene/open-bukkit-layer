@@ -86,7 +86,7 @@
 
 # Found once the random calls align with Paper 26.4.1 (paper-api 26.4.1): open and random differences
 ^call\ api\ server\.(getMotd|motd)\(\)$	open: the core writes its own default motd into server.properties ("A Soulshale Server", Vanilla "A Minecraft Server"); whether the default stays is the user's decision
-^call\ fuzz\ cart\.(setFireTicks\(int\)|setCustomNameVisible\(boolean\))$	open: the core sets fire ticks and the custom name visibility only for players and mobs (soulshale-plugin-bridge entity_props.rs), a minecart refuses them (status INVALID_ARGUMENT)
+^call\ fuzz\ cart\.setFireTicks\(int\)$	open: the core keeps fire ticks only for players and mobs (soulshale-plugin-bridge entity_props.rs), a minecart refuses them (status INVALID_ARGUMENT); Vanilla's Entity.baseTick burns any entity, a vehicle takes the fire damage
 ^call\ fuzz\ zombie\.damage\(double,Entity\)$	open: a plugin's lethal damage with a player as source: Paper credits the kill (statistics, advancement criteria) and spawns the drops before the experience, the core neither credits it nor keeps that order
 ^call\ fuzz\ item\.setItemStack\(ItemStack\)$	open: an emptied item entity goes at once (EntityRemoveEvent in the call); Paper empties it and Vanilla discards it on its next tick. The core holds no empty item entity, and keeping the old stack for a tick would let hoppers and players take it (dupe)
 ^events\ pig\-collide\ (extra|missing)\ (EntityJumpEvent|EntityLandEvent|VehicleBlockCollisionEvent)$	random: the pig's random stroll (Vanilla), the reverse of the registered missing VehicleBlockCollisionEvent: Soulshale's pig walked into a block this time, or Paper's jumped and landed (run of 2026-12-19); one of two runs of 2026-12-18
@@ -95,7 +95,7 @@
 ^events\ story\ extra\ EntityEquipmentChangedEvent$	random: comes with the PlayerInventorySlotChangeEvent of the same tick, whose order differs between Paper runs too (registered above); one of two runs of 2026-12-18
 ^state\ inside\-break\ pt00000\.effects$	random: the remaining duration of the speed effect the handler adds (Paper 47, Soulshale 49 ticks) depends on the ticks between the break and the state read; equal in the other run of 2026-12-18
 ^events\ item\-pickup\-cancel\ extra\ (PlayerAttemptPickupItemEvent|PlayerPickupItemEvent|EntityPickupItemEvent!)$	random: the reverse of the registered missing pickup events of this scenario: whether the bot reaches the item before the scenario ends follows the item's random spread (Vanilla); one of three runs of 2026-12-18
-^call\ api\ pig\.getAsString\(\)$	random: a spawned mob is left-handed by chance (Vanilla, 5 %): Soulshale's pig LeftHanded 1b, Paper's 0b; the rest of the SNBT equal; one of three runs of 2026-12-18
+^call\ (api\ pig|fuzz\ villager)\.getAsString\(\)$	random: a spawned mob is left-handed by chance (Vanilla, 5 %): Soulshale's pig or villager LeftHanded 1b, Paper's 0b; the rest of the SNBT equal; one of three runs of 2026-12-18 (pig), run of 2026-12-19 (villager)
 ^state\ time\ entities$	random: a zombie in daylight catches fire on a random tick (Vanilla sun burn): Soulshale's zombie had 17 hp, Paper's 20; one of three runs of 2026-12-18
 
 # Class 2, open: real differences still to fix, with what they need

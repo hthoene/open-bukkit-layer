@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.slots 1.6: its constants, records and functions. */
+/** Interface soulshale.slots 1.7: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulSlots {
     private SoulSlots() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 6;
+    public static final int VERSION_MINOR = 7;
 
     /** Constants gen_stage. */
     public static final class gen_stage {
@@ -235,7 +235,7 @@ public final class SoulSlots {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.slots";
     public static final int MAJOR = 1;
-    public static final int MINOR = 6;
+    public static final int MINOR = 7;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -320,6 +320,21 @@ public final class SoulSlots {
         Native.bump();
         try {
             return (int) H_permissions_with_location.H.invokeExact(plugin, provider, user);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_mark_post_processing {
+        static final MethodHandle H = Native.link(T.TABLE, "slots.mark_post_processing", 48, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, SoulCore.Items.LAYOUT), false);
+    }
+    /** slots.mark_post_processing [host] (normal). */
+    public static int mark_post_processing(int plugin, MemorySegment chunk, MemorySegment positions) {
+        Native.bump();
+        try {
+            return (int) H_mark_post_processing.H.invokeExact(plugin, chunk, positions);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

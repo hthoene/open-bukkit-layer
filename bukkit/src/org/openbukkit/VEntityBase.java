@@ -401,6 +401,14 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         lastEpoch = Native.epoch;
     }
 
+    /**
+     * The position remembered since read epoch {@code since} still holds: only calls that read
+     * (and no plugin code) ran since then.
+     */
+    final void stillHolds(long since) {
+        if (lastEpoch >= since) lastEpoch = Native.epoch;
+    }
+
     @Override
     public EntityType getType() {
         if (knownType != null) {

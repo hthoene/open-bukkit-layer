@@ -25,6 +25,7 @@ final class SelfTest844 {
         int generation;
         int keys;
         int sections;
+        int maps;
         boolean loaded = true;
 
         int at(int x, int y, int z) {
@@ -48,6 +49,19 @@ final class SelfTest844 {
             }
             for (int i = 0; i < 4096; i++) {
                 out[i] = (short) at((sx << 4) | (i & 15), (sy << 4) | (i >> 8), (sz << 4) | ((i >> 4) & 15));
+            }
+            return true;
+        }
+
+        @Override
+        public boolean heights(int world, int cx, int cz, int map, int[] out) {
+            maps++;
+            Native.epoch += 2; // a host call
+            if (!loaded) {
+                return false;
+            }
+            for (int i = 0; i < 256; i++) {
+                out[i] = at((cx << 4) | (i & 15), map, (cz << 4) | (i >> 4));
             }
             return true;
         }
@@ -108,6 +122,21 @@ final class SelfTest844 {
                 direct += scattered.read(1, i * 16, 0, 0, -64, 320) == -1 ? 1 : 0;
             }
             check(direct == 64 - 16, "after 16 fills that did not pay, reads go to the server: " + direct);
+            // Heightmaps: a chunk's map is read once while the key stays; a new key reads it again.
+            BlockCache maps = new BlockCache(w);
+            boolean same = true;
+            for (int i = 0; i < 512; i++) {
+                same &= maps.height(1, -16 + (i & 15), 16 + ((i >> 4) & 15), i >> 8)
+                        == w.at(-16 + (i & 15), i >> 8, 16 + ((i >> 4) & 15));
+            }
+            check(same && w.maps == 2, "two maps of a chunk are read once each: " + w.maps);
+            w.generation++;
+            w.epoch++;
+            Native.epoch++;
+            check(maps.height(1, -3, 20, 0) == w.at(-3, 0, 20) && w.maps == 3, "a new key reads the map again");
+            w.loaded = false;
+            check(maps.height(1, 500, 20, 0) == Integer.MIN_VALUE, "a chunk that is not loaded goes to the server");
+            w.loaded = true;
         } finally {
             Native.epoch = saved;
         }

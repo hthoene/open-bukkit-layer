@@ -946,17 +946,15 @@ interface VWorldGaps extends World {
 
     /** The loaded (full) chunks, as {@code chunks.loaded} packs them. */
     default long[] loadedChunkKeys() {
-        List<Long> keys = new ArrayList<>();
+        long[][] keys = {new long[256]};
+        int[] n = {0};
         Ctx.check(
-                Native.forEach(
-                        sink -> SoulChunks.loaded(Ctx.current(), Api.world(self().id), sink),
-                        item -> keys.add(item.reinterpret(8).get(JAVA_LONG, 0))),
+                Native.forEach(sink -> SoulChunks.loaded(Ctx.current(), Api.world(self().id), sink), item -> {
+                    if (n[0] == keys[0].length) keys[0] = java.util.Arrays.copyOf(keys[0], n[0] * 2);
+                    keys[0][n[0]++] = item.get(JAVA_LONG, 0);
+                }),
                 "World.getLoadedChunks");
-        long[] out = new long[keys.size()];
-        for (int i = 0; i < out.length; i++) {
-            out[i] = keys.get(i);
-        }
-        return out;
+        return java.util.Arrays.copyOf(keys[0], n[0]);
     }
 
     @Override

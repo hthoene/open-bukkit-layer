@@ -604,6 +604,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             areas.add(((long) ax << 32) | (az & 0xFFFFFFFFL));
         }
         double side = 1 << AREA_SHIFT;
+        long since = Native.epoch;
         for (long area : areas) {
             double x0 = (double) ((int) (area >> 32)) * side;
             double z0 = (double) ((int) area) * side;
@@ -615,6 +616,10 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
                     getMaxHeight(),
                     z0 + side,
                     e -> found.putIfAbsent(e.getUniqueId(), e));
+        }
+        // The areas' queries only read: the positions of the earlier ones still hold.
+        for (Entity e : found.values()) {
+            if (e instanceof VEntityBase v) v.stillHolds(since);
         }
         return new ArrayList<>(found.values());
     }
@@ -703,41 +708,38 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         Native.scratch();
         MemorySegment area = WorldApi.aabb(x0, y0, z0, x1, y1, z1);
         MemorySegment world = nativeWorld();
-        List<UUID> found = new ArrayList<>();
-        List<Integer> kinds = new ArrayList<>();
-        // x, y, z, yaw and pitch of each found entity
-        List<double[]> at = new ArrayList<>();
+        List<Found> found = new ArrayList<>();
         Ctx.check(
                 Native.forEach(
                         each -> SoulEntities.in_box(Ctx.current(), world, area, SoulCore.key.NONE, each), item -> {
-                            found.add(Native.uuid(item.asSlice(SoulEntities.EntityInfo.uuid, SoulCore.Uuid.SIZE)));
-                            kinds.add(item.get(JAVA_INT, SoulEntities.EntityInfo.kind));
                             long pos = SoulEntities.EntityInfo.pos;
-                            at.add(new double[] {
-                                item.get(JAVA_DOUBLE, pos + SoulCore.Vec3.x),
-                                item.get(JAVA_DOUBLE, pos + SoulCore.Vec3.y),
-                                item.get(JAVA_DOUBLE, pos + SoulCore.Vec3.z),
-                                item.get(JAVA_FLOAT, SoulEntities.EntityInfo.yaw),
-                                item.get(JAVA_FLOAT, SoulEntities.EntityInfo.pitch)
-                            });
+                            found.add(new Found(
+                                    Native.uuid(item.asSlice(SoulEntities.EntityInfo.uuid, SoulCore.Uuid.SIZE)),
+                                    item.get(JAVA_INT, SoulEntities.EntityInfo.kind),
+                                    item.get(JAVA_DOUBLE, pos + SoulCore.Vec3.x),
+                                    item.get(JAVA_DOUBLE, pos + SoulCore.Vec3.y),
+                                    item.get(JAVA_DOUBLE, pos + SoulCore.Vec3.z),
+                                    item.get(JAVA_FLOAT, SoulEntities.EntityInfo.yaw),
+                                    item.get(JAVA_FLOAT, SoulEntities.EntityInfo.pitch)));
                         }),
                 "getNearbyEntities");
         // The positions hold for the read epoch after the call (it read them as the call ended):
         // the entities' getLocation and isValid answer from them until the epoch moves on.
         boolean mine = Ctx.mine();
-        for (int i = 0; i < found.size(); i++) {
-            UUID uuid = found.get(i);
-            VPlayer player = Layer.server.players.get(uuid);
+        for (Found f : found) {
+            VPlayer player = Layer.server.players.get(f.uuid);
             // Typed (an item is an Item), so plugins' instanceof checks work.
-            if (kinds.get(i) == SoulCore.key.NONE) throw new IllegalStateException("Missing entity type");
-            Entity e = player != null ? player : VEntity.create(this, uuid, VEntity.typeOfKind(kinds.get(i)));
+            if (f.kind == SoulCore.key.NONE) throw new IllegalStateException("Missing entity type");
+            Entity e = player != null ? player : VEntity.create(this, f.uuid, VEntity.typeOfKind(f.kind));
             if (mine && e instanceof VEntityBase v) {
-                double[] a = at.get(i);
-                v.remember(this, a[0], a[1], a[2], (float) a[3], (float) a[4]);
+                v.remember(this, f.x, f.y, f.z, f.yaw, f.pitch);
             }
             sink.accept(e);
         }
     }
+
+    /** An entity a box query found, with where it is. */
+    private record Found(UUID uuid, int kind, double x, double y, double z, float yaw, float pitch) {}
 
     @Override
     public org.bukkit.NamespacedKey getKey() {

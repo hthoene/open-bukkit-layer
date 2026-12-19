@@ -335,6 +335,16 @@ SCENARIOS = [
         # Multiverse sets the world's game mode a tick after the player arrived there.
         "await 30 player pt00000 ~ \"gamemode\": \"SURVIVAL\"", "probe tp player pt00000",
         "run list mv list", "a /mv tp world", "wait 2", "probe back player pt00000", "chat tp_chat",
+        # Multiverse loads its world again at the next start (autoload), after its check of the
+        # world's folder (getLevelDirectory()/dimensions/<namespace>/<key>).
+        "restart", "probe restarted worlds", "run relist mv list",
+        # /mv delete removes the world's folder (World.getWorldFolder): nothing of it stays.
+        "con mv config confirm-mode DISABLE_CONSOLE", "wait 1", "con mv delete scenworld", "wait 5",
+        "files deleted world/dimensions/minecraft",
+        # A world in Multiverse's settings whose folder an admin deleted: its autoload fails at the
+        # next start (WORLD_FOLDER_INVALID), the same error as on Paper.
+        "con mv create gone normal -s 7", "wait 30", "restart world/dimensions/minecraft/gone",
+        "probe gone_worlds worlds", "run gone_list mv list",
     ]},
     # Worlds creates its worlds through Paper's ServerLevel constructor and the server's level
     # methods (Mojang's classes); a world of its key worlds:scen is named worlds_scen, and the

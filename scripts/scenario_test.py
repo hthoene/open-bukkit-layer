@@ -381,6 +381,20 @@ def step(side, s, masks, drop=()):
         side.bots.quit()
         if not side.join_bots("rejoin.log"):
             raise RuntimeError(side.error)
+    elif word == "restart":
+        # The server saves, stops and starts again on the same folder (the bots join again): what
+        # plugins load at the next start (Multiverse's worlds). A path given is deleted while the
+        # server is stopped, as an admin removes a world folder. The earlier starts' logs stay in
+        # server.log.1 and count for the errors of the run.
+        side.bots.quit()
+        side.server.stop()
+        if rest:
+            shutil.rmtree(os.path.join(side.work, rest))
+        with open(side.server.logpath + ".1", "a") as out, open(side.server.logpath, errors="replace") as fh:
+            out.write(fh.read())
+        side.start()
+        if not side.ready():
+            raise RuntimeError(f"restart: {side.error}")
     elif word == "wait":
         time.sleep(float(rest))
     elif word == "await":
@@ -431,6 +445,11 @@ def step(side, s, masks, drop=()):
         side.server.send(command)
         time.sleep(RUN_WAIT)
         return "console:" + label, console_lines(side.server.text()[start:], masks, drop)
+    elif word == "files":
+        # The names in a folder of the server (None if it is missing): what a plugin left on disk.
+        label, _, path = rest.partition(" ")
+        full = os.path.join(side.work, path)
+        return "files:" + label, sorted(os.listdir(full)) if os.path.isdir(full) else None
     elif word == "motd":
         # Several requests: plugins may pick one of their entries at random.
         entries = [server_list(side.port) for _ in range(8)]
@@ -495,6 +514,10 @@ def run_side(side):
     finally:
         side.stop()
         text = side.server.text() if side.server else ""
+        earlier = os.path.join(side.work, "server.log.1")
+        if os.path.exists(earlier):
+            with open(earlier, errors="replace") as fh:
+                text = fh.read() + text
         side.all_errors = [pt.strip_ansi(l).strip()[:300] for l in text.splitlines()
                            if "/ERROR]" in l or "ERROR]:" in l or l.startswith("Exception in thread")
                            or "PacketEvents caught an unhandled exception while calling your listener" in l]

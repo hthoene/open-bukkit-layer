@@ -103,4 +103,3 @@
 ^state\ time\ entities$	random: a zombie in daylight catches fire on a random tick (Vanilla sun burn): Soulshale's zombie had 17 hp, Paper's 20; one of three runs of 2026-12-18
 
 # Class 2, open: real differences still to fix, with what they need
-^events\ death\ (extra|missing)\ PlayerVelocityEvent$	open (#1801): a player hit from outside the tick (console call after the tracker) gets Paper's PlayerVelocityEvent one tick later (ServerEntity.sendChanges of the next tick); Soulshale fires it with the hit. Needs the event at the next tick's tracker point; run of 2026-12-19: Paper damage t=369 velocity t=370, Soulshale both t=323

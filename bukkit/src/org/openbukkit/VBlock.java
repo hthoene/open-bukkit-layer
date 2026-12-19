@@ -120,8 +120,15 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
 
     @Override
     public org.bukkit.block.BlockState getState(boolean useSnapshot) {
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> getState(useSnapshot));
+        boolean async = Ctx.asyncTask();
         int id = stateId();
+        if ((async || VPluginManager.inAsyncEvent())
+                && Materials.of(id).asBlockType() instanceof org.openbukkit.registry.VBlockType t
+                && t.hasBlockEntity()) {
+            // as Paper: Vanilla's Level.getBlockEntity gives nothing off the main thread
+            throw new IllegalStateException("Block entity is null, asynchronous access? " + this);
+        }
+        if (async) return Layer.server.scheduler.onWorldAndWait(world.id, () -> getState(useSnapshot));
         var state = VBlockState.create(world, x, y, z, id, fixedState < 0);
         if (!useSnapshot && state instanceof VTileState tile) tile.bind();
         return state;

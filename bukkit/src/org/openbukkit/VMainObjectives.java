@@ -174,8 +174,8 @@ final class VMainObjectives {
 
     /** Adds an objective. */
     static Objective register(String name, Criteria criteria, Component display, RenderType render) {
-        if (name == null || name.isEmpty()) {
-            throw new IllegalArgumentException("Objective name cannot be null or empty");
+        if (name == null) {
+            throw new IllegalArgumentException("Objective name cannot be null");
         }
         Objects.requireNonNull(criteria, "Criteria cannot be null");
         if (objective(name) != null) {

@@ -339,7 +339,10 @@ public final class ServerPackets {
     /**
      * {@link #track} for a receiver in {@code world}. The listener runs on a network thread whose
      * context owns no world, so the entity is not looked up there (that read is refused): the
-     * spawn itself names it, its type and the receiver's world. A spawn a plugin sent shows no
+     * spawn itself names it, its type and the receiver's world, and its network id and position
+     * (yaw and pitch in the packet's 256 steps) answer the event's reads of them, as Paper's
+     * listeners read the entity where the tracker sends the spawn ({@code getLocation},
+     * {@code getEntityId}, {@code CraftEntity.getHandle()}). A spawn a plugin sent shows no
      * entity of the server's tracking and fires nothing, as on Paper.
      */
     static byte[] track(Player player, VWorld world, byte[] body) {
@@ -359,9 +362,19 @@ public final class ServerPackets {
             }
             entity = VEntity.create(world, id, VEntity.typeOf(key.toString()));
         }
-        if (Events.listens(io.papermc.paper.event.player.PlayerTrackEntityEvent.class)
-                && !new io.papermc.paper.event.player.PlayerTrackEntityEvent(player, entity).callEvent()) {
-            return CANCEL;
+        if (Events.listens(io.papermc.paper.event.player.PlayerTrackEntityEvent.class)) {
+            if (entity instanceof VEntityBase v && Ctx.mine()) {
+                double x = Double.longBitsToDouble(r.u64());
+                double y = Double.longBitsToDouble(r.u64());
+                double z = Double.longBitsToDouble(r.u64());
+                r.lpVec3();
+                float pitch = (byte) r.u8() * 360 / 256.0F;
+                float yaw = (byte) r.u8() * 360 / 256.0F;
+                v.spawnSent(networkId, world, x, y, z, yaw, pitch);
+            }
+            if (!new io.papermc.paper.event.player.PlayerTrackEntityEvent(player, entity).callEvent()) {
+                return CANCEL;
+            }
         }
         if (recordTracked) {
             Map<Integer, org.bukkit.entity.Entity> seen =
@@ -868,6 +881,20 @@ public final class ServerPackets {
                 value = (value << 8) | u8();
             }
             return value;
+        }
+
+        /** Skips a velocity in Mojang's packed form ({@code LpVec3}). */
+        void lpVec3() {
+            int lowest = u8();
+            if (lowest == 0) {
+                return;
+            }
+            for (int i = 0; i < 5; i++) {
+                u8();
+            }
+            if ((lowest & 4) != 0) {
+                varInt();
+            }
         }
 
         int varInt() {

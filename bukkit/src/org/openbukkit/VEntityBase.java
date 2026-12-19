@@ -264,6 +264,18 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     /** The network id once read; 0 before. */
     private volatile int networkId;
 
+    /**
+     * A spawn packet sent to a player named this entity, read in the layer's callback on the
+     * network thread: its network id, and where it was as the server sent it ({@link #remember}),
+     * so the listeners of the spawn read them without the world.
+     */
+    final void spawnSent(int id, World w, double x, double y, double z, float yaw, float pitch) {
+        if (id > 0 && networkId == 0) {
+            networkId = id;
+        }
+        remember(w, x, y, z, yaw, pitch);
+    }
+
     // ----- Metadata (Metadatable): kept per entity UUID for the server's lifetime, as Bukkit's
     // entity metadata store does.
 

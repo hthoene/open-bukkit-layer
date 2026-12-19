@@ -10,6 +10,23 @@ import static java.lang.foreign.ValueLayout.*;
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
 
+    /** Record FoodLevelEvent: layout, size and field offsets. */
+    public static final class FoodLevelEvent {
+        private FoodLevelEvent() {}
+        public static final long SIZE = 48;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long food_level = 32;
+        public static final long item = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("food_level"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("item")).withName("FoodLevelEvent");
+    }
+
     /** Record BucketEvent: layout, size and field offsets. */
     public static final class BucketEvent {
         private BucketEvent() {}
@@ -1368,32 +1385,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             JAVA_INT.withName("state"),
             SoulCore.BlockPos.LAYOUT.withName("source"),
             JAVA_INT.withName("cancelled")).withName("PhysicsEntry");
-    }
-
-    /** Record BlockDamageEvent: layout, size and field offsets. */
-    public static final class BlockDamageEvent {
-        private BlockDamageEvent() {}
-        public static final long SIZE = 80;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long player = 24;
-        public static final long pos = 40;
-        public static final long state = 52;
-        public static final long face = 56;
-        public static final long item = 64;
-        public static final long insta_break = 72;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("state"),
-            JAVA_INT.withName("face"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("item"),
-            JAVA_INT.withName("insta_break"),
-            MemoryLayout.paddingLayout(4)).withName("BlockDamageEvent");
     }
 
 }

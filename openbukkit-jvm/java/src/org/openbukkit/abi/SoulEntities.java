@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 1.20: its constants, records and functions. */
+/** Interface soulshale.entities 1.21: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 20;
+    public static final int VERSION_MINOR = 21;
 
     /** Constants prop. */
     public static final class prop {
@@ -493,7 +493,7 @@ public final class SoulEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 20;
+    public static final int MINOR = 21;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1301,6 +1301,60 @@ public final class SoulEntities {
         Native.bump();
         try {
             return (int) H_prepared_data.H.invokeExact(plugin, draft, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_in_box_into {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.in_box_into", 408, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, SoulCore.Aabb.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT, ADDRESS), true);
+    }
+    /** entities.in_box_into [read(world)] -> u32 (critical). */
+    public static int in_box_into(MemorySegment ctx, MemorySegment world, MemorySegment area, int kind, MemorySegment found, MemorySegment out) {
+        try {
+            return (int) H_in_box_into.H.invokeExact(ctx, world, area, kind, found, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+    }
+
+    private static final class H_in_box_into_transition {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.in_box_into", 408, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, SoulCore.Aabb.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT, ADDRESS), false);
+    }
+    /** entities.in_box_into [read(world)] -> u32 (normal). */
+    public static int in_box_into_transition(MemorySegment ctx, MemorySegment world, MemorySegment area, int kind, MemorySegment found, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_in_box_into_transition.H.invokeExact(ctx, world, area, kind, found, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_all_into {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.all_into", 416, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT, ADDRESS), true);
+    }
+    /** entities.all_into [read(world)] -> u32 (critical). */
+    public static int all_into(MemorySegment ctx, MemorySegment world, int kind, MemorySegment found, MemorySegment out) {
+        try {
+            return (int) H_all_into.H.invokeExact(ctx, world, kind, found, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+    }
+
+    private static final class H_all_into_transition {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.all_into", 416, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT, ADDRESS), false);
+    }
+    /** entities.all_into [read(world)] -> u32 (normal). */
+    public static int all_into_transition(MemorySegment ctx, MemorySegment world, int kind, MemorySegment found, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_all_into_transition.H.invokeExact(ctx, world, kind, found, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

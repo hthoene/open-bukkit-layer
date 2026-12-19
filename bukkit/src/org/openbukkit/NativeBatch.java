@@ -19,6 +19,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MerchantRecipe;
 import org.openbukkit.abi.SoulBlocks;
 import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
 import org.openbukkit.abi.SoulInventories;
 import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.abi.SoulWorlds;
@@ -42,10 +43,16 @@ final class NativeBatch {
         static final boolean BLOCKS = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 10);
         static final boolean WORLDS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 17);
         static final boolean PLAYERS = on(SoulPlayers.NAME, SoulPlayers.MAJOR, 15);
+        static final boolean ENTITIES = on(SoulEntities.NAME, SoulEntities.MAJOR, 21);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
         }
+    }
+
+    /** Whether entity queries can write into a buffer ({@code entities 1.21}). */
+    static boolean entityQueries() {
+        return Has.ENTITIES;
     }
 
     /** The status of a call the server does not have. */

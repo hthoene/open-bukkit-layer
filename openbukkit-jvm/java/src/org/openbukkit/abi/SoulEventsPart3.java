@@ -10,6 +10,32 @@ import static java.lang.foreign.ValueLayout.*;
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
 
+    /** Record BlockDamageEvent: layout, size and field offsets. */
+    public static final class BlockDamageEvent {
+        private BlockDamageEvent() {}
+        public static final long SIZE = 80;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long player = 24;
+        public static final long pos = 40;
+        public static final long state = 52;
+        public static final long face = 56;
+        public static final long item = 64;
+        public static final long insta_break = 72;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            JAVA_INT.withName("face"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("item"),
+            JAVA_INT.withName("insta_break"),
+            MemoryLayout.paddingLayout(4)).withName("BlockDamageEvent");
+    }
+
     /** Record CanBuildEvent: layout, size and field offsets. */
     public static final class CanBuildEvent {
         private CanBuildEvent() {}
@@ -1368,24 +1394,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             JAVA_INT.withName("form"),
             JAVA_INT.withName("closed"),
             SoulCore.Str.LAYOUT.withName("data")).withName("FormResponseEvent");
-    }
-
-    /** Record ChunkEntitiesEvent: layout, size and field offsets. */
-    public static final class ChunkEntitiesEvent {
-        private ChunkEntitiesEvent() {}
-        public static final long SIZE = 48;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long x = 20;
-        public static final long z = 24;
-        public static final long entities = 32;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            JAVA_INT.withName("x"),
-            JAVA_INT.withName("z"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Items.LAYOUT.withName("entities")).withName("ChunkEntitiesEvent");
     }
 
 }

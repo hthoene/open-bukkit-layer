@@ -3,6 +3,13 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /* Callbacks the plugin hands to the host. */
+static SoulStatus conf_cb_ClickCallbackFn(void *user, SoulContext *ctx, SoulUuid player, SoulStr payload) {
+    (void)ctx;
+    (void)player;
+    (void)payload;
+    conf_callback(user, "ClickCallbackFn");
+    return SOUL_STATUS_OK;
+}
 static SoulStatus conf_cb_CommandFn(void *user, SoulContext *ctx, const SoulCommandInvocation *invocation, int32_t *result) {
     (void)ctx;
     (void)invocation;
@@ -26,6 +33,23 @@ static void conf_cb_ContextGoalTickFn(void *user, SoulContext *ctx, const SoulGo
     (void)mob;
     (void)action;
     conf_callback(user, "ContextGoalTickFn");
+}
+static SoulStatus conf_cb_DensityCreateFn(void *user, const SoulGenWorld *world, SoulDensityInstance *out) {
+    (void)world;
+    (void)out;
+    conf_callback(user, "DensityCreateFn");
+    return SOUL_STATUS_OK;
+}
+static void conf_cb_DensityDestroyFn(void *instance) {
+    (void)instance;
+    conf_callback(NULL, "DensityDestroyFn");
+}
+static SoulStatus conf_cb_DensitySampleFn(void *instance, const SoulDensityGrid *grid, SoulItemsMut_f32 out) {
+    (void)instance;
+    (void)grid;
+    (void)out;
+    conf_callback(NULL, "DensitySampleFn");
+    return SOUL_STATUS_OK;
 }
 static SoulStatus conf_cb_EconomyBalanceFn(void *user, SoulUuid account, SoulStr currency, double *out) {
     (void)account;
@@ -82,9 +106,29 @@ static SoulStatus conf_cb_GeneratorCreateFn(void *user, const SoulGenWorld *worl
     conf_callback(user, "GeneratorCreateFn");
     return SOUL_STATUS_OK;
 }
+static SoulStatus conf_cb_GeneratorDensitiesFn(void *instance, const SoulListSink_GenDensity *out) {
+    (void)instance;
+    (void)out;
+    conf_callback(NULL, "GeneratorDensitiesFn");
+    return SOUL_STATUS_OK;
+}
 static void conf_cb_GeneratorDestroyFn(void *instance) {
     (void)instance;
     conf_callback(NULL, "GeneratorDestroyFn");
+}
+static SoulStatus conf_cb_GeneratorFeatureFactorsFn(void *instance, int32_t chunk_x, int32_t chunk_z, SoulItemsMut_f32 out) {
+    (void)instance;
+    (void)chunk_x;
+    (void)chunk_z;
+    (void)out;
+    conf_callback(NULL, "GeneratorFeatureFactorsFn");
+    return SOUL_STATUS_OK;
+}
+static SoulStatus conf_cb_GeneratorFeaturesFn(void *instance, const SoulListSink_GenFeatureRule *out) {
+    (void)instance;
+    (void)out;
+    conf_callback(NULL, "GeneratorFeaturesFn");
+    return SOUL_STATUS_OK;
 }
 static SoulStatus conf_cb_GeneratorPopulateDataFn(void *instance, SoulItems_GenChunk chunks, SoulItems_GenBlockEntity blocks, const SoulByteSink *entities) {
     (void)instance;
@@ -99,6 +143,12 @@ static SoulStatus conf_cb_GeneratorPopulateFn(void *instance, SoulItems_GenChunk
     (void)chunks;
     (void)entities;
     conf_callback(NULL, "GeneratorPopulateFn");
+    return SOUL_STATUS_OK;
+}
+static SoulStatus conf_cb_GeneratorSpawnFn(void *instance, SoulBlockPos *out) {
+    (void)instance;
+    (void)out;
+    conf_callback(NULL, "GeneratorSpawnFn");
     return SOUL_STATUS_OK;
 }
 static SoulStatus conf_cb_GeneratorStepFn(void *instance, uint32_t step, SoulItems_GenChunk chunks) {
@@ -322,6 +372,7 @@ static void conf_fill_ChatSpec(ConfCall *c, SoulChatSpec *r);
 static void conf_fill_ChildPlugin(ConfCall *c, SoulChildPlugin *r);
 static void conf_fill_ChunkData(ConfCall *c, SoulChunkData *r);
 static void conf_fill_ChunkRequestSpec(ConfCall *c, SoulChunkRequestSpec *r);
+static void conf_fill_ClickCallbackSpec(ConfCall *c, SoulClickCallbackSpec *r);
 static void conf_fill_ClientBorder(ConfCall *c, SoulClientBorder *r);
 static void conf_fill_ClockInfo(ConfCall *c, SoulClockInfo *r);
 static void conf_fill_CommandNode(ConfCall *c, SoulCommandNode *r);
@@ -329,6 +380,7 @@ static void conf_fill_CommandSpec(ConfCall *c, SoulCommandSpec *r);
 static void conf_fill_ContextGoalSpec(ConfCall *c, SoulContextGoalSpec *r);
 static void conf_fill_DamageSpec(ConfCall *c, SoulDamageSpec *r);
 static void conf_fill_DataValue(ConfCall *c, SoulDataValue *r);
+static void conf_fill_DensityFunctionSpec(ConfCall *c, SoulDensityFunctionSpec *r);
 static void conf_fill_EconomySpec(ConfCall *c, SoulEconomySpec *r);
 static void conf_fill_EffectSpec(ConfCall *c, SoulEffectSpec *r);
 static void conf_fill_EntityBarState(ConfCall *c, SoulEntityBarState *r);
@@ -553,6 +605,16 @@ static void conf_fill_ChunkRequestSpec(ConfCall *c, SoulChunkRequestSpec *r) {
     r->drop = conf_drop;
     r->user = conf_user(c);
 }
+static void conf_fill_ClickCallbackSpec(ConfCall *c, SoulClickCallbackSpec *r) {
+    memset(r, 0, sizeof *r);
+    r->size = (uint32_t)sizeof *r;
+    r->run = conf_cb_ClickCallbackFn;
+    r->drop = conf_drop;
+    r->user = conf_user(c);
+    r->uses = (uint32_t)conf_uint(c, sizeof(uint32_t));
+    r->ttl_seconds = (uint32_t)conf_uint(c, sizeof(uint32_t));
+    r->player = conf_uuid(c);
+}
 static void conf_fill_ClientBorder(ConfCall *c, SoulClientBorder *r) {
     memset(r, 0, sizeof *r);
     r->size = (uint32_t)sizeof *r;
@@ -628,6 +690,15 @@ static void conf_fill_DataValue(ConfCall *c, SoulDataValue *r) {
     memset(r, 0, sizeof *r);
     r->kind = (uint32_t)conf_uint(c, sizeof(uint32_t));
     r->bytes = conf_bytes(c);
+}
+static void conf_fill_DensityFunctionSpec(ConfCall *c, SoulDensityFunctionSpec *r) {
+    memset(r, 0, sizeof *r);
+    r->size = (uint32_t)sizeof *r;
+    r->name = conf_str(c);
+    r->user = conf_user(c);
+    r->create = conf_cb_DensityCreateFn;
+    r->destroy = conf_cb_DensityDestroyFn;
+    r->sample = conf_cb_DensitySampleFn;
 }
 static void conf_fill_EconomySpec(ConfCall *c, SoulEconomySpec *r) {
     memset(r, 0, sizeof *r);
@@ -715,6 +786,10 @@ static void conf_fill_GeneratorSpec(ConfCall *c, SoulGeneratorSpec *r) {
     r->biomes = conf_cb_GeneratorBiomesFn;
     r->populate = conf_cb_GeneratorPopulateFn;
     r->populate_with_data = conf_cb_GeneratorPopulateDataFn;
+    r->densities = conf_cb_GeneratorDensitiesFn;
+    r->features = conf_cb_GeneratorFeaturesFn;
+    r->spawn = conf_cb_GeneratorSpawnFn;
+    r->feature_factors = conf_cb_GeneratorFeatureFactorsFn;
 }
 static void conf_fill_GoalSpec(ConfCall *c, SoulGoalSpec *r) {
     memset(r, 0, sizeof *r);
@@ -2243,6 +2318,39 @@ static SoulStatus conf_call_Players_item_use_hand(ConfCall *c, const void *table
     return conf_done(c, t->item_use_hand(c->plugin, a1, out));
 }
 
+static SoulStatus conf_call_Players_find_known(ConfCall *c, const void *table) {
+    const SoulPlayers *t = (const SoulPlayers *)table;
+    SoulStr a1;
+    a1 = conf_str(c);
+    SoulListSink_KnownPlayer sink = {(uint32_t)sizeof sink, c, conf_push_KnownPlayer};
+    const SoulListSink_KnownPlayer *out = &sink;
+    return conf_done(c, t->find_known(c->plugin, a1, out));
+}
+
+static SoulStatus conf_call_Players_lookup_profile(ConfCall *c, const void *table) {
+    const SoulPlayers *t = (const SoulPlayers *)table;
+    SoulStr a1;
+    a1 = conf_str(c);
+    SoulUuid a2;
+    a2 = conf_uuid(c);
+    uint32_t a3;
+    a3 = (uint32_t)conf_uint(c, sizeof(uint32_t));
+    SoulStrBuf *out = conf_strbuf(c);
+    return conf_done(c, t->lookup_profile(c->plugin, a1, a2, a3, out));
+}
+
+static SoulStatus conf_call_Players_click_callback(ConfCall *c, const void *table) {
+    const SoulPlayers *t = (const SoulPlayers *)table;
+    const SoulClickCallbackSpec *a1;
+    { SoulClickCallbackSpec *p1 = (SoulClickCallbackSpec *)conf_alloc(c, sizeof *p1);
+    conf_fill_ClickCallbackSpec(c, &(*p1));
+    a1 = p1; }
+    struct { uint64_t v; uint8_t canary[CONF_CANARY]; } o;
+    uint64_t *out = &o.v;
+    conf_out(c, out, sizeof o.v, o.canary, CONF_OUT_VALUE);
+    return conf_done(c, t->click_callback(c->plugin, a1, out));
+}
+
 static SoulStatus conf_call_Scoreboard_objective_add(ConfCall *c, const void *table) {
     const SoulScoreboard *t = (const SoulScoreboard *)table;
     SoulStr a1;
@@ -3373,6 +3481,38 @@ static SoulStatus conf_call_Entities_prepared_data(ConfCall *c, const void *tabl
     a1 = (uint64_t)conf_uint(c, sizeof(uint64_t));
     SoulStrBuf *out = conf_strbuf(c);
     return conf_done(c, t->prepared_data(c->plugin, a1, out));
+}
+
+static SoulStatus conf_call_Entities_in_box_into(ConfCall *c, const void *table) {
+    const SoulEntities *t = (const SoulEntities *)table;
+    SoulWorldHandle a1;
+    a1 = conf_world(c);
+    SoulAabb a2;
+    conf_fill_Aabb(c, &a2);
+    SoulKey a3;
+    a3 = conf_key(c);
+    SoulItemsMut_EntityInfo a4;
+    { SoulEntityInfo *e7 = (SoulEntityInfo *)conf_alloc(c, 4 * sizeof *e7);
+    a4.ptr = e7; a4.len = conf_count(c, 4); }
+    struct { uint32_t v; uint8_t canary[CONF_CANARY]; } o;
+    uint32_t *out = &o.v;
+    conf_out(c, out, sizeof o.v, o.canary, CONF_OUT_VALUE);
+    return conf_done(c, t->in_box_into(conf_ctx(c), a1, a2, a3, a4, out));
+}
+
+static SoulStatus conf_call_Entities_all_into(ConfCall *c, const void *table) {
+    const SoulEntities *t = (const SoulEntities *)table;
+    SoulWorldHandle a1;
+    a1 = conf_world(c);
+    SoulKey a2;
+    a2 = conf_key(c);
+    SoulItemsMut_EntityInfo a3;
+    { SoulEntityInfo *e5 = (SoulEntityInfo *)conf_alloc(c, 4 * sizeof *e5);
+    a3.ptr = e5; a3.len = conf_count(c, 4); }
+    struct { uint32_t v; uint8_t canary[CONF_CANARY]; } o;
+    uint32_t *out = &o.v;
+    conf_out(c, out, sizeof o.v, o.canary, CONF_OUT_VALUE);
+    return conf_done(c, t->all_into(conf_ctx(c), a1, a2, a3, out));
 }
 
 static SoulStatus conf_call_Ai_target(ConfCall *c, const void *table) {
@@ -6163,6 +6303,36 @@ static SoulStatus conf_call_Network_set_login_profile(ConfCall *c, const void *t
     return conf_done(c, t->set_login_profile(c->plugin, a1, a2, a3, a4));
 }
 
+static SoulStatus conf_call_Network_decode(ConfCall *c, const void *table) {
+    const SoulNetwork *t = (const SoulNetwork *)table;
+    uint32_t a1;
+    a1 = (uint32_t)conf_uint(c, sizeof(uint32_t));
+    uint32_t a2;
+    a2 = (uint32_t)conf_uint(c, sizeof(uint32_t));
+    SoulBytes a3;
+    a3 = conf_bytes(c);
+    uint32_t a4;
+    a4 = (uint32_t)conf_uint(c, sizeof(uint32_t));
+    const SoulByteSink *out = conf_bytesink(c);
+    return conf_done(c, t->decode(c->plugin, a1, a2, a3, a4, out));
+}
+
+static SoulStatus conf_call_Network_encode(ConfCall *c, const void *table) {
+    const SoulNetwork *t = (const SoulNetwork *)table;
+    uint32_t a1;
+    a1 = (uint32_t)conf_uint(c, sizeof(uint32_t));
+    uint32_t a2;
+    a2 = (uint32_t)conf_uint(c, sizeof(uint32_t));
+    int32_t a3;
+    a3 = (int32_t)conf_int(c, sizeof(int32_t));
+    SoulBytes a4;
+    a4 = conf_bytes(c);
+    uint32_t a5;
+    a5 = (uint32_t)conf_uint(c, sizeof(uint32_t));
+    const SoulByteSink *out = conf_bytesink(c);
+    return conf_done(c, t->encode(c->plugin, a1, a2, a3, a4, a5, out));
+}
+
 static SoulStatus conf_call_Slots_generator(ConfCall *c, const void *table) {
     const SoulSlots *t = (const SoulSlots *)table;
     const SoulGeneratorSpec *a1;
@@ -6219,6 +6389,15 @@ static SoulStatus conf_call_Slots_mark_post_processing(ConfCall *c, const void *
     e5[0] = conf_pos(c);
     a2.ptr = e5; a2.len = conf_count(c, 1); }
     return conf_done(c, t->mark_post_processing(c->plugin, a1, a2));
+}
+
+static SoulStatus conf_call_Slots_density_function(ConfCall *c, const void *table) {
+    const SoulSlots *t = (const SoulSlots *)table;
+    const SoulDensityFunctionSpec *a1;
+    { SoulDensityFunctionSpec *p1 = (SoulDensityFunctionSpec *)conf_alloc(c, sizeof *p1);
+    conf_fill_DensityFunctionSpec(c, &(*p1));
+    a1 = p1; }
+    return conf_done(c, t->density_function(c->plugin, a1));
 }
 
 static SoulStatus conf_call_Hosting_set_hosted(ConfCall *c, const void *table) {
@@ -6924,6 +7103,17 @@ static SoulStatus conf_call_Client_request_cookie(ConfCall *c, const void *table
     return conf_done(c, t->request_cookie(c->plugin, a1, a2));
 }
 
+static SoulStatus conf_call_Client_entity_view(ConfCall *c, const void *table) {
+    const SoulClient *t = (const SoulClient *)table;
+    SoulUuid a1;
+    a1 = conf_uuid(c);
+    int32_t a2;
+    a2 = (int32_t)conf_int(c, sizeof(int32_t));
+    SoulBytes a3;
+    a3 = conf_bytes(c);
+    return conf_done(c, t->entity_view(c->plugin, a1, a2, a3));
+}
+
 static SoulStatus conf_call_Structures_load(ConfCall *c, const void *table) {
     const SoulStructures *t = (const SoulStructures *)table;
     SoulBytes a1;
@@ -7481,7 +7671,7 @@ static const ConfInterface conf_interfaces[CONF_INTERFACES] = {
     {"soulshale.services", SOUL_SERVICES_MAJOR, SOUL_SERVICES_MINOR, sizeof(SoulServices), CONF_TIER_COMMON},
 };
 
-#define CONF_FUNCTIONS 587
+#define CONF_FUNCTIONS 596
 static const ConfFunction conf_functions[CONF_FUNCTIONS] = {
     {0, "data_dir", offsetof(SoulLifecycle, data_dir), CONF_TIER_CORE, CONF_OWNER_HOST, CONF_F_STR_OUT, conf_call_Lifecycle_data_dir},
     {0, "plugins", offsetof(SoulLifecycle, plugins), CONF_TIER_CORE, CONF_OWNER_HOST, CONF_F_LIST_OUT, conf_call_Lifecycle_plugins},
@@ -7590,6 +7780,9 @@ static const ConfFunction conf_functions[CONF_FUNCTIONS] = {
     {4, "move_now", offsetof(SoulPlayers, move_now), CONF_TIER_CORE, CONF_OWNER_HOST, CONF_F_CTX, conf_call_Players_move_now},
     {4, "hidden_by_default", offsetof(SoulPlayers, hidden_by_default), CONF_TIER_CORE, CONF_OWNER_GLOBAL, CONF_F_LIST_OUT, conf_call_Players_hidden_by_default},
     {4, "item_use_hand", offsetof(SoulPlayers, item_use_hand), CONF_TIER_CORE, CONF_OWNER_GLOBAL, 0, conf_call_Players_item_use_hand},
+    {4, "find_known", offsetof(SoulPlayers, find_known), CONF_TIER_CORE, CONF_OWNER_GLOBAL, CONF_F_STR_IN | CONF_F_LIST_OUT, conf_call_Players_find_known},
+    {4, "lookup_profile", offsetof(SoulPlayers, lookup_profile), CONF_TIER_CORE, CONF_OWNER_GLOBAL, CONF_F_STR_IN | CONF_F_STR_OUT, conf_call_Players_lookup_profile},
+    {4, "click_callback", offsetof(SoulPlayers, click_callback), CONF_TIER_CORE, CONF_OWNER_HOST, 0, conf_call_Players_click_callback},
     {5, "objective_add", offsetof(SoulScoreboard, objective_add), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, CONF_F_STR_IN, conf_call_Scoreboard_objective_add},
     {5, "objective_remove", offsetof(SoulScoreboard, objective_remove), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, CONF_F_STR_IN, conf_call_Scoreboard_objective_remove},
     {5, "objective_display", offsetof(SoulScoreboard, objective_display), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, CONF_F_STR_IN, conf_call_Scoreboard_objective_display},
@@ -7707,6 +7900,8 @@ static const ConfFunction conf_functions[CONF_FUNCTIONS] = {
     {8, "prepared_slot", offsetof(SoulEntities, prepared_slot), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, 0, conf_call_Entities_prepared_slot},
     {8, "set_prepared_slot", offsetof(SoulEntities, set_prepared_slot), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, CONF_F_STACK_IN, conf_call_Entities_set_prepared_slot},
     {8, "prepared_data", offsetof(SoulEntities, prepared_data), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, CONF_F_STR_OUT, conf_call_Entities_prepared_data},
+    {8, "in_box_into", offsetof(SoulEntities, in_box_into), CONF_TIER_COMMON, CONF_OWNER_READ, CONF_F_CTX | CONF_F_WORLD_IN | CONF_F_SUBJECT_WORLD, conf_call_Entities_in_box_into},
+    {8, "all_into", offsetof(SoulEntities, all_into), CONF_TIER_COMMON, CONF_OWNER_READ, CONF_F_CTX | CONF_F_WORLD_IN | CONF_F_SUBJECT_WORLD, conf_call_Entities_all_into},
     {9, "target", offsetof(SoulAi, target), CONF_TIER_COMMON, CONF_OWNER_READ, CONF_F_CTX, conf_call_Ai_target},
     {9, "set_target", offsetof(SoulAi, set_target), CONF_TIER_COMMON, CONF_OWNER_WRITE, CONF_F_CTX, conf_call_Ai_set_target},
     {9, "navigate", offsetof(SoulAi, navigate), CONF_TIER_COMMON, CONF_OWNER_WRITE, CONF_F_CTX, conf_call_Ai_navigate},
@@ -7951,12 +8146,15 @@ static const ConfFunction conf_functions[CONF_FUNCTIONS] = {
     {20, "release_configuration", offsetof(SoulNetwork, release_configuration), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, 0, conf_call_Network_release_configuration},
     {20, "reconfigure", offsetof(SoulNetwork, reconfigure), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, 0, conf_call_Network_reconfigure},
     {20, "set_login_profile", offsetof(SoulNetwork, set_login_profile), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, CONF_F_STR_IN, conf_call_Network_set_login_profile},
+    {20, "decode", offsetof(SoulNetwork, decode), CONF_TIER_COMMON, CONF_OWNER_HOST, CONF_F_BYTES_OUT, conf_call_Network_decode},
+    {20, "encode", offsetof(SoulNetwork, encode), CONF_TIER_COMMON, CONF_OWNER_HOST, CONF_F_BYTES_OUT, conf_call_Network_encode},
     {21, "generator", offsetof(SoulSlots, generator), CONF_TIER_COMMON, CONF_OWNER_HOST, 0, conf_call_Slots_generator},
     {21, "populator", offsetof(SoulSlots, populator), CONF_TIER_COMMON, CONF_OWNER_HOST, 0, conf_call_Slots_populator},
     {21, "permissions", offsetof(SoulSlots, permissions), CONF_TIER_COMMON, CONF_OWNER_HOST, 0, conf_call_Slots_permissions},
     {21, "player_data", offsetof(SoulSlots, player_data), CONF_TIER_COMMON, CONF_OWNER_HOST, 0, conf_call_Slots_player_data},
     {21, "permissions_with_location", offsetof(SoulSlots, permissions_with_location), CONF_TIER_COMMON, CONF_OWNER_HOST, 0, conf_call_Slots_permissions_with_location},
     {21, "mark_post_processing", offsetof(SoulSlots, mark_post_processing), CONF_TIER_COMMON, CONF_OWNER_HOST, 0, conf_call_Slots_mark_post_processing},
+    {21, "density_function", offsetof(SoulSlots, density_function), CONF_TIER_COMMON, CONF_OWNER_HOST, 0, conf_call_Slots_density_function},
     {22, "set_hosted", offsetof(SoulHosting, set_hosted), CONF_TIER_EXTENSION, CONF_OWNER_HOST, 0, conf_call_Hosting_set_hosted},
     {22, "vanilla_server_jar", offsetof(SoulHosting, vanilla_server_jar), CONF_TIER_EXTENSION, CONF_OWNER_HOST, CONF_F_STR_OUT, conf_call_Hosting_vanilla_server_jar},
     {22, "reserve_entity_ids", offsetof(SoulHosting, reserve_entity_ids), CONF_TIER_EXTENSION, CONF_OWNER_GLOBAL, 0, conf_call_Hosting_reserve_entity_ids},
@@ -8021,6 +8219,7 @@ static const ConfFunction conf_functions[CONF_FUNCTIONS] = {
     {28, "server_links", offsetof(SoulClient, server_links), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, 0, conf_call_Client_server_links},
     {28, "chat_completions", offsetof(SoulClient, chat_completions), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, 0, conf_call_Client_chat_completions},
     {28, "request_cookie", offsetof(SoulClient, request_cookie), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, CONF_F_STR_IN, conf_call_Client_request_cookie},
+    {28, "entity_view", offsetof(SoulClient, entity_view), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, 0, conf_call_Client_entity_view},
     {29, "load", offsetof(SoulStructures, load), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, 0, conf_call_Structures_load},
     {29, "save", offsetof(SoulStructures, save), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, CONF_F_BYTES_OUT, conf_call_Structures_save},
     {29, "find", offsetof(SoulStructures, find), CONF_TIER_COMMON, CONF_OWNER_GLOBAL, CONF_F_STR_IN, conf_call_Structures_find},

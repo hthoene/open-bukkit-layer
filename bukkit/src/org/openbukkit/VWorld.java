@@ -594,6 +594,17 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     @Override
     public List<Entity> getEntities() {
         if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(id, this::getEntities);
+        if (NativeBatch.entityQueries()) {
+            // one call for the world's entities (entities 1.21)
+            List<Found> all = foundInto(
+                    (s, items, count) ->
+                            SoulEntities.all_into(Ctx.current(), s.world(handle), SoulCore.key.NONE, items, count),
+                    ALL_ROOM,
+                    "getEntities");
+            List<Entity> out = new ArrayList<>(all.size());
+            deliver(all, out::add);
+            return out;
+        }
         java.util.Map<UUID, Entity> found = new java.util.LinkedHashMap<>();
         java.util.Set<Long> areas = new java.util.LinkedHashSet<>();
         int chunkShift = AREA_SHIFT - 4;
@@ -705,6 +716,21 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             }
             return;
         }
+        if (NativeBatch.entityQueries()) {
+            deliver(
+                    foundInto(
+                            (s, items, count) -> SoulEntities.in_box_into(
+                                    Ctx.current(),
+                                    s.world(handle),
+                                    WorldApi.aabb(x0, y0, z0, x1, y1, z1),
+                                    SoulCore.key.NONE,
+                                    items,
+                                    count),
+                            BOX_ROOM,
+                            "getNearbyEntities"),
+                    sink);
+            return;
+        }
         Native.scratch();
         MemorySegment area = WorldApi.aabb(x0, y0, z0, x1, y1, z1);
         MemorySegment world = nativeWorld();
@@ -723,6 +749,53 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
                                     item.get(JAVA_FLOAT, SoulEntities.EntityInfo.pitch)));
                         }),
                 "getNearbyEntities");
+        deliver(found, sink);
+    }
+
+    /** An entity query of entities 1.21 that writes into {@code items} and the number found into {@code count}. */
+    private interface Into {
+        int call(Native.Scratch s, MemorySegment items, MemorySegment count);
+    }
+
+    /** Room for as many entities as the last query of its kind found, so most queries take one call. */
+    private static final int[] ALL_ROOM = {64}, BOX_ROOM = {64};
+
+    /** The entities a query writes into a buffer; asks again when they did not fit. */
+    private static List<Found> foundInto(Into query, int[] last, String what) {
+        int room = last[0];
+        while (true) {
+            var s = Native.scratch();
+            long size = SoulEntities.EntityInfo.SIZE;
+            MemorySegment buffer = s.alloc(room * size);
+            MemorySegment count = s.alloc(4);
+            Ctx.check(query.call(s, s.items(buffer, room), count), what);
+            int n = count.get(JAVA_INT, 0);
+            if (n > room) {
+                room = n;
+                last[0] = n;
+                continue;
+            }
+            List<Found> found = new ArrayList<>(n);
+            for (long at = 0, end = n * size; at < end; at += size) {
+                long pos = at + SoulEntities.EntityInfo.pos;
+                long uuid = at + SoulEntities.EntityInfo.uuid;
+                found.add(new Found(
+                        new UUID(
+                                buffer.get(JAVA_LONG, uuid + SoulCore.Uuid.hi),
+                                buffer.get(JAVA_LONG, uuid + SoulCore.Uuid.lo)),
+                        buffer.get(JAVA_INT, at + SoulEntities.EntityInfo.kind),
+                        buffer.get(JAVA_DOUBLE, pos + SoulCore.Vec3.x),
+                        buffer.get(JAVA_DOUBLE, pos + SoulCore.Vec3.y),
+                        buffer.get(JAVA_DOUBLE, pos + SoulCore.Vec3.z),
+                        buffer.get(JAVA_FLOAT, at + SoulEntities.EntityInfo.yaw),
+                        buffer.get(JAVA_FLOAT, at + SoulEntities.EntityInfo.pitch)));
+            }
+            return found;
+        }
+    }
+
+    /** The entities a query found, typed and placed, to {@code sink}. */
+    private void deliver(List<Found> found, java.util.function.Consumer<Entity> sink) {
         // The positions hold for the read epoch after the call (it read them as the call ended):
         // the entities' getLocation and isValid answer from them until the epoch moves on.
         boolean mine = Ctx.mine();

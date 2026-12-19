@@ -912,19 +912,59 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     /** Record PlayerTextEvent: layout, size and field offsets. */
     public static final class PlayerTextEvent {
         private PlayerTextEvent() {}
-        public static final long SIZE = 72;
+        public static final long SIZE = 112;
         public static final long header = 0;
         public static final long player = 16;
         public static final long name = 32;
         public static final long text = 48;
         public static final long text_out = 64;
+        public static final long recipients = 72;
+        public static final long receives = 88;
+        public static final long renderer_out = 104;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("player"),
             SoulCore.Str.LAYOUT.withName("name"),
             SoulCore.Str.LAYOUT.withName("text"),
-            ADDRESS.withName("text_out")).withName("PlayerTextEvent");
+            ADDRESS.withName("text_out"),
+            SoulCore.Items.LAYOUT.withName("recipients"),
+            SoulCore.Items.LAYOUT.withName("receives"),
+            ADDRESS.withName("renderer_out")).withName("PlayerTextEvent");
+    }
+
+    /** Record ChatRendererOut: layout, size and field offsets. */
+    public static final class ChatRendererOut {
+        private ChatRendererOut() {}
+        public static final long SIZE = 24;
+        public static final long size = 0;
+        public static final long state = 8;
+        public static final long set = 16;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("state"),
+            ADDRESS.withName("set")).withName("ChatRendererOut");
+    }
+
+    /** Record ChatRenderRequest: layout, size and field offsets. */
+    public static final class ChatRenderRequest {
+        private ChatRenderRequest() {}
+        public static final long SIZE = 88;
+        public static final long size = 0;
+        public static final long viewer = 8;
+        public static final long player = 24;
+        public static final long name = 40;
+        public static final long display_name = 56;
+        public static final long message = 72;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("viewer"),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("display_name"),
+            SoulCore.Str.LAYOUT.withName("message")).withName("ChatRenderRequest");
     }
 
     /** Record PlayerMove: layout, size and field offsets. */
@@ -1353,23 +1393,6 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             SoulCore.Uuid.LAYOUT.withName("player"),
             SoulCore.Str.LAYOUT.withName("id"),
             SoulCore.Str.LAYOUT.withName("payload")).withName("CustomClickEvent");
-    }
-
-    /** Record FoodLevelEvent: layout, size and field offsets. */
-    public static final class FoodLevelEvent {
-        private FoodLevelEvent() {}
-        public static final long SIZE = 48;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long food_level = 32;
-        public static final long item = 40;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("food_level"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("item")).withName("FoodLevelEvent");
     }
 
 }

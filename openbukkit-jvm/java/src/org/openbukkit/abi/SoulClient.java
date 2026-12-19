@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.client 1.1: its constants, records and functions. */
+/** Interface soulshale.client 1.2: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulClient {
     private SoulClient() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 2;
 
     /** Constants animation. */
     public static final class animation {
@@ -118,6 +118,7 @@ public final class SoulClient {
         public static final int MAX_COOKIE = 5120;
         public static final int MAX_LINKS = 64;
         public static final int MAX_NAMES = 4096;
+        public static final int MAX_ENTITY_VIEWS = 1024;
     }
 
     /** Record BarSpec: layout, size and field offsets. */
@@ -411,7 +412,7 @@ public final class SoulClient {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.client";
     public static final int MAJOR = 1;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1066,6 +1067,21 @@ public final class SoulClient {
         Native.bump();
         try {
             return (int) H_request_cookie.H.invokeExact(plugin, player, key);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_entity_view {
+        static final MethodHandle H = Native.link(T.TABLE, "client.entity_view", 352, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, JAVA_INT, SoulCore.Bytes.LAYOUT), false);
+    }
+    /** client.entity_view [global] (normal). */
+    public static int entity_view(int plugin, MemorySegment viewer, int entity, MemorySegment nbt) {
+        Native.bump();
+        try {
+            return (int) H_entity_view.H.invokeExact(plugin, viewer, entity, nbt);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

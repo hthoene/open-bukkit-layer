@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.network 1.3: its constants, records and functions. */
+/** Interface soulshale.network 1.4: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulNetwork {
     private SoulNetwork() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 3;
+    public static final int VERSION_MINOR = 4;
 
     /** Constants packet_state. */
     public static final class packet_state {
@@ -58,6 +58,12 @@ public final class SoulNetwork {
     public static final class packet_send {
         private packet_send() {}
         public static final int SKIP_LISTENERS = 1;
+    }
+
+    /** Constants packet_value. */
+    public static final class packet_value {
+        private packet_value() {}
+        public static final int SNBT = 1;
     }
 
     /** Constants packet_place. */
@@ -203,7 +209,7 @@ public final class SoulNetwork {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.network";
     public static final int MAJOR = 1;
-    public static final int MINOR = 3;
+    public static final int MINOR = 4;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -483,6 +489,36 @@ public final class SoulNetwork {
         Native.bump();
         try {
             return (int) H_set_login_profile.H.invokeExact(plugin, connection, uuid, name, properties);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_decode {
+        static final MethodHandle H = Native.link(T.TABLE, "network.decode", 152, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, SoulCore.Bytes.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** network.decode [host] -> Bytes (normal). */
+    public static int decode(int plugin, int state, int direction, MemorySegment body, int flags, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_decode.H.invokeExact(plugin, state, direction, body, flags, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_encode {
+        static final MethodHandle H = Native.link(T.TABLE, "network.encode", 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, SoulCore.Bytes.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** network.encode [host] -> Bytes (normal). */
+    public static int encode(int plugin, int state, int direction, int id, MemorySegment value, int flags, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_encode.H.invokeExact(plugin, state, direction, id, value, flags, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

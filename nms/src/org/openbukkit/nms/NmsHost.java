@@ -129,7 +129,11 @@ public interface NmsHost {
 
     List<World> worlds();
 
-    /** What a player mirror shows of a player; {@code viewDistance}: the view distance its client asks for. */
+    /**
+     * What a player mirror shows of a player; {@code viewDistance}: the view distance its client
+     * asks for; {@code client}: what its client last reported (skin parts, main hand);
+     * {@code invisible} and {@code glowingTag}: its shared invisible flag and glowing tag.
+     */
     record Player(
             UUID uuid,
             String name,
@@ -144,7 +148,10 @@ public interface NmsHost {
             int ping,
             String skinValue,
             String skinSignature,
-            int viewDistance) {}
+            int viewDistance,
+            net.minecraft.server.level.ClientInformation client,
+            boolean invisible,
+            boolean glowingTag) {}
 
     /** An online player; null when offline. */
     Player player(UUID uuid);
@@ -391,6 +398,15 @@ public interface NmsHost {
      * of its class) is the entity's object wherever the layer hands it out.
      */
     default void adopted(Object entity) {}
+
+    /**
+     * A plugin set the invisible flag of a mirror in Mojang's way ({@code Entity.setInvisible}):
+     * Soulshale's entity gets the flag, as Paper's entity would (sit plugins hide a lying player).
+     */
+    default void setInvisible(Object entity, boolean invisible) {}
+
+    /** A plugin set the glowing tag of a mirror in Mojang's way ({@code Entity.setGlowingTag}). */
+    default void setGlowingTag(Object entity, boolean glowing) {}
 
     /** Moves a player (a plugin teleported its mirror); the server tells the client. */
     default void teleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {}

@@ -577,15 +577,34 @@ final class NmsBridge implements NmsHost {
         int mode;
         int ping;
         int view;
+        boolean invisible;
+        boolean glowing;
         try {
             mode = p.getGameMode().getValue();
             ping = p.getPing();
             view = p.getClientViewDistance();
+            invisible = p.isInvisible();
+            glowing = p.isGlowing();
         } catch (RuntimeException e) {
             mode = 0;
             ping = 0;
             view = 2;
+            invisible = false;
+            glowing = false;
         }
+        ClientEvents.Options o = p.options();
+        var client = new net.minecraft.server.level.ClientInformation(
+                o.locale(),
+                o.viewDistance(),
+                net.minecraft.world.entity.player.ChatVisiblity.STREAM_CODEC.byId(o.chatVisibility()),
+                o.chatColors(),
+                o.skinParts(),
+                o.mainHand() == org.bukkit.inventory.MainHand.LEFT
+                        ? net.minecraft.world.entity.HumanoidArm.LEFT
+                        : net.minecraft.world.entity.HumanoidArm.RIGHT,
+                o.textFiltering(),
+                o.listings(),
+                net.minecraft.server.level.ParticleStatus.STREAM_CODEC.byId(o.particles()));
         return new NmsHost.Player(
                 uuid,
                 p.getName(),
@@ -600,7 +619,10 @@ final class NmsBridge implements NmsHost {
                 ping,
                 null,
                 null,
-                view);
+                view,
+                client,
+                invisible,
+                glowing);
     }
 
     @Override
@@ -932,6 +954,21 @@ final class NmsBridge implements NmsHost {
         }
         // An entity a plugin created in a shadow level only (not in Soulshale's world) has none.
         return world(e.level().dimension().identifier().toString()).getEntity(uuid);
+    }
+
+    @Override
+    public void setInvisible(Object entity, boolean invisible) {
+        // Mojang's flag only, not Bukkit's persistent invisibility (Entity.setInvisible)
+        if (bukkitEntity(entity) instanceof VEntityBase e) {
+            e.setProp(SoulEntities.prop.INVISIBLE, invisible ? 1 : 0, "Entity.setInvisible");
+        }
+    }
+
+    @Override
+    public void setGlowingTag(Object entity, boolean glowing) {
+        if (bukkitEntity(entity) instanceof org.bukkit.entity.Entity e) {
+            e.setGlowing(glowing);
+        }
     }
 
     @Override

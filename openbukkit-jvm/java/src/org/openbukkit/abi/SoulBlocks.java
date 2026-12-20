@@ -241,6 +241,7 @@ public final class SoulBlocks {
     }
     /** blocks.state_type [global] -> Key (critical). */
     public static int state_type(int plugin, int state, MemorySegment out) {
+        if (Native.owner != Thread.currentThread()) return state_type_transition(plugin, state, out);
         try {
             return (int) H_state_type.H.invokeExact(plugin, state, out);
         } catch (Throwable t) {
@@ -268,6 +269,7 @@ public final class SoulBlocks {
     }
     /** blocks.get [read(world, pos)] -> BlockState (critical). */
     public static int get(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment out) {
+        if (Native.owner != Thread.currentThread()) return get_transition(ctx, world, pos, out);
         try {
             return (int) H_get.H.invokeExact(ctx, world, pos, out);
         } catch (Throwable t) {
@@ -700,6 +702,7 @@ public final class SoulBlocks {
     }
     /** blocks.read_key [read(world)] -> ReadKey (critical). */
     public static int read_key(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        if (Native.owner != Thread.currentThread()) return read_key_transition(ctx, world, out);
         try {
             return (int) H_read_key.H.invokeExact(ctx, world, out);
         } catch (Throwable t) {

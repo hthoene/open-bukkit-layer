@@ -515,6 +515,7 @@ public final class SoulEntities {
     }
     /** entities.location [read(entity)] -> Location (critical). */
     public static int location(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.owner != Thread.currentThread()) return location_transition(ctx, entity, out);
         try {
             return (int) H_location.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
@@ -542,6 +543,7 @@ public final class SoulEntities {
     }
     /** entities.kind [read(entity)] -> Key (critical). */
     public static int kind(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.owner != Thread.currentThread()) return kind_transition(ctx, entity, out);
         try {
             return (int) H_kind.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
@@ -659,6 +661,7 @@ public final class SoulEntities {
     }
     /** entities.get [read(entity)] -> Value (critical). */
     public static int get(MemorySegment ctx, MemorySegment entity, int prop, MemorySegment out) {
+        if (Native.owner != Thread.currentThread()) return get_transition(ctx, entity, prop, out);
         try {
             return (int) H_get.H.invokeExact(ctx, entity, prop, out);
         } catch (Throwable t) {
@@ -1076,6 +1079,7 @@ public final class SoulEntities {
     }
     /** entities.velocity [read(entity)] -> Vec3 (critical). */
     public static int velocity(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.owner != Thread.currentThread()) return velocity_transition(ctx, entity, out);
         try {
             return (int) H_velocity.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
@@ -1313,6 +1317,7 @@ public final class SoulEntities {
     }
     /** entities.in_box_into [read(world)] -> u32 (critical). */
     public static int in_box_into(MemorySegment ctx, MemorySegment world, MemorySegment area, int kind, MemorySegment found, MemorySegment out) {
+        if (Native.owner != Thread.currentThread()) return in_box_into_transition(ctx, world, area, kind, found, out);
         try {
             return (int) H_in_box_into.H.invokeExact(ctx, world, area, kind, found, out);
         } catch (Throwable t) {
@@ -1340,6 +1345,7 @@ public final class SoulEntities {
     }
     /** entities.all_into [read(world)] -> u32 (critical). */
     public static int all_into(MemorySegment ctx, MemorySegment world, int kind, MemorySegment found, MemorySegment out) {
+        if (Native.owner != Thread.currentThread()) return all_into_transition(ctx, world, kind, found, out);
         try {
             return (int) H_all_into.H.invokeExact(ctx, world, kind, found, out);
         } catch (Throwable t) {

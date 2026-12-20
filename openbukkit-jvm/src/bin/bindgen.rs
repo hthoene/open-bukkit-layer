@@ -27,8 +27,9 @@ use std::path::PathBuf;
 use soulshale_abi::layout::{self, Abi, Change, StructLayout};
 
 /// Functions that only read and never call back into a plugin: linked as "critical" (no thread
-/// state transition). Each also gets a `<name>_transition` variant with a normal linkage, for
-/// measurements.
+/// state transition). Each also gets a `<name>_transition` variant with a normal linkage, which
+/// the critical one takes off the layer's callback thread: there the host may wait for a world's
+/// owner, and a thread waiting in a critical call holds up every safepoint of the JVM.
 const CRITICAL: &[&str] = &[
     "blocks.get",
     "blocks.read_key",
@@ -389,11 +390,19 @@ impl Gen {
                 // A call that may change the world or call back into plugins starts and ends a
                 // new epoch: values read from the host before it are stale afterwards.
                 let (enter, leave) = if crit {
-                    ("", "")
+                    // Off the callback thread the host may wait (for another world's owner):
+                    // in the native state, so the JVM's safepoints go on meanwhile.
+                    (
+                        format!(
+                            "if (Native.owner != Thread.currentThread()) return {}_transition({pass});\n        ",
+                            ident(&name)
+                        ),
+                        String::new(),
+                    )
                 } else {
                     (
-                        "Native.bump();\n        ",
-                        " finally {\n            Native.bump();\n        }",
+                        "Native.bump();\n        ".to_owned(),
+                        " finally {\n            Native.bump();\n        }".to_owned(),
                     )
                 };
                 let result = f

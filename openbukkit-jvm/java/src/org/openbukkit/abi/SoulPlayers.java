@@ -708,6 +708,7 @@ public final class SoulPlayers {
     }
     /** players.state [read(player)] -> PlayerState (critical). */
     public static int state(MemorySegment ctx, MemorySegment player, MemorySegment out) {
+        if (Native.owner != Thread.currentThread()) return state_transition(ctx, player, out);
         try {
             return (int) H_state.H.invokeExact(ctx, player, out);
         } catch (Throwable t) {

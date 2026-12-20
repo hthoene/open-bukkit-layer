@@ -248,16 +248,20 @@ final class EntityEvents {
 
     private static Events.State transform(MemorySegment e) {
         Entity from = entity(e, SoulEvents.TransformEvent.entity);
-        Entity to = entity(e, SoulEvents.TransformEvent.new_entity);
-        if (from == null || to == null) {
+        UUID toId = uuid(e, SoulEvents.TransformEvent.new_entity);
+        if (from == null || toId.equals(WorldEvents.NIL) || !(from.getWorld() instanceof VWorld w)) {
             return null;
         }
+        // Paper's converted mob is not in the world during the event: it answers where the old
+        // one is, with a new mob's values, until the server adds it.
+        Entity to = VEntity.pending(
+                w, toId, VEntity.typeOf(WorldEvents.key(e, SoulEvents.TransformEvent.new_kind)), from.getLocation());
         // Paper's zap events come first for a lightning conversion.
         Event zap = e.get(JAVA_INT, SoulEvents.TransformEvent.reason) == SoulEvents.TRANSFORM_REASON_LIGHTNING
                 ? ActionEventsMore.zap(from, to)
                 : null;
         if (!Events.listens(EntityTransformEvent.class)) {
-            return zap == null ? null : EventStates.Fire.of(e, zap);
+            return zap == null ? null : ((VEntity) to).announcedBy(EventStates.Fire.of(e, zap), true);
         }
         EntityTransformEvent.TransformReason reason = switch (e.get(JAVA_INT, SoulEvents.TransformEvent.reason)) {
             case SoulEvents.TRANSFORM_REASON_CURED -> EntityTransformEvent.TransformReason.CURED;
@@ -273,7 +277,12 @@ final class EntityEvents {
         };
         List<Entity> all = new ArrayList<>(List.of(to));
         EntityTransformEvent transform = new EntityTransformEvent(from, all, reason);
-        return zap == null ? EventStates.Fire.of(e, transform) : new EventStates.Fire(e, List.of(zap, transform), null);
+        return ((VEntity) to)
+                .announcedBy(
+                        zap == null
+                                ? EventStates.Fire.of(e, transform)
+                                : new EventStates.Fire(e, List.of(zap, transform), null),
+                        true);
     }
 
     private static Events.State resurrect(MemorySegment e) {

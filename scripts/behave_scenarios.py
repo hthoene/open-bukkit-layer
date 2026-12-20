@@ -108,6 +108,13 @@ SCENARIOS = [
     {"name": "held-slot", "steps": ["a !slot 4", "a !slot 8", "a !slot 0"]},
     {"name": "held-slot-cancel", "steps": ["bh policy PlayerItemHeldEvent cancel", "a !slot 4"]},
     {"name": "chest-open", "steps": ["a !use 2 200 2 1", "wait 1", "a !click 0", "a !click 40", "a !close"]},
+    # Workstations a player opens by a click (the prepare events of their result slot).
+    {"name": "station-open", "steps": ["con setblock 1 200 1 anvil", "a !use 1 200 1 1", "wait 1", "a !close",
+                                       "con setblock 1 200 1 smithing_table", "a !use 1 200 1 1", "wait 1", "a !close",
+                                       "con setblock 1 200 1 stonecutter", "a !use 1 200 1 1", "wait 1", "a !close",
+                                       "con setblock 1 200 1 grindstone[face=floor]", "a !use 1 200 1 1", "wait 1", "a !close",
+                                       "con setblock 1 200 1 cartography_table", "a !use 1 200 1 1", "wait 1", "a !close",
+                                       "con setblock 1 200 1 loom", "a !use 1 200 1 1", "wait 1", "a !close"]},
     {"name": "chest-open-cancel", "steps": ["bh policy InventoryOpenEvent cancel", "a !use 2 200 2 1", "wait 1"]},
     {"name": "custom-inventory", "steps": ["bh call playerA openInventory @inventory", "wait 1", "a !click 0",
                                            "a !click 0", "a !click 4", "a !click 30", "a !close"]},
@@ -213,7 +220,9 @@ SCENARIOS = [
     {"name": "attack-pig", "steps": ["a !attack {eid:pig}", "wait 0.6", "a !attack {eid:pig}", "wait 1"]},
     {"name": "attack-cancel", "steps": ["bh policy EntityDamageByEntityEvent cancel", "a !attack {eid:pig}", "wait 1"]},
     {"name": "attack-survival", "steps": [survival(), give("DIAMOND_SWORD"), "a !attack {eid:zombie}", "wait 1"]},
-    {"name": "attack-player", "steps": [survival(), survival("playerB"), "a !attack {eid:pt00001}", "wait 1"]},
+    # The victim's natural regeneration heals it 10 and 20 ticks after the hit (back to full health):
+    # the wait covers both, else where the window ends decides about the second one.
+    {"name": "attack-player", "steps": [survival(), survival("playerB"), "a !attack {eid:pt00001}", "wait 1.5"]},
     {"name": "interact-villager", "steps": ["a !interact {eid:villager}", "wait 1", "a !close"]},
     {"name": "interact-cancel", "steps": ["bh policy PlayerInteractEntityEvent cancel", "a !interact {eid:villager}",
                                           "wait 1"]},

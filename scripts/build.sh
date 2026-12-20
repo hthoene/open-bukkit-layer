@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the layer. Output in build/dist/plugins/: bukkit/ (the Soulshale plugin package:
 # plugin.toml, the library (libopenbukkit_jvm.so/.dylib, openbukkit_jvm.dll), openbukkit-jvm.jar, openbukkit.jar, nms.jar) and the example
-# plugins HelloBukkit.jar and VBench.jar. Copy the contents into a server's plugins/ directory.
+# plugins HelloBukkit.jar, VBench.jar and WriteLoad.jar. Copy the contents into a server's plugins/ directory.
 # Sourced (scripts/check.sh), it only declares its steps (BUILD_STEPS: their names) and
 # package_dist, so the check's own steps can start as soon as the classes they need are built.
 # SPDX-License-Identifier: Apache-2.0
@@ -63,6 +63,7 @@ for compat in compat/*/; do
 done
 step hello "" build_example hello
 step bench "" build_example bench
+step writeload "" build_example writeload
 BUILD_STEPS="${ORDER[*]}"
 
 # Packs the built classes into build/dist/plugins (after every build step).
@@ -92,6 +93,8 @@ package_dist() {
     "$JAR" --create --file "$DIST/HelloBukkit.jar" -C "$BUILD/classes/hello" . &
     pids+=($!)
     "$JAR" --create --file "$DIST/VBench.jar" -C "$BUILD/classes/bench" . &
+    pids+=($!)
+    "$JAR" --create --file "$DIST/WriteLoad.jar" -C "$BUILD/classes/writeload" . &
     pids+=($!)
     for pid in "${pids[@]}"; do
         wait "$pid"

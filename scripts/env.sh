@@ -305,10 +305,11 @@ report_steps() {
 # in the same compilation; its warnings are off, so -Werror stays about javac's own lints.
 # With OPENBUKKIT_CLASS_CACHE=<dir> (the full check) the classes are kept in that folder under a
 # hash of everything the compiler reads (class_key) and copied from there while it is the same.
+# A class folder on the class path with a <folder>.api file (api_key) counts by that key.
 compile_java() {
     local out="$1" cp="$2" stored
     shift 2
-    rm -rf "$out"
+    rm -rf "$out" "$out.api"
     if [[ -z "${OPENBUKKIT_CLASS_CACHE:-}" ]]; then
         javac_classes "$out" "$cp" "$@"
         return
@@ -327,8 +328,9 @@ compile_java() {
     cp -r "$stored" "$out"
 }
 
-# The key of a compilation: the compiler and its flags, the class path (the content of its
-# folders, size and time of its jars) and the sources (content and path below the checkout).
+# The key of a compilation: the compiler and its flags, the class path (the API key of its folders
+# that have one, else their content; size and time of its jars) and the sources (content and path
+# below the checkout).
 class_key() {
     local cp="$1" entry entries=()
     shift
@@ -338,8 +340,11 @@ class_key() {
         cat "$JAVA_HOME/release"
         echo "$JAVA_RELEASE ${JAVA_ANALYSIS:-} ${ERRORPRONE_CP:-}"
         declare -f javac_classes
+        cat "$ROOT/scripts/ApiKey.java"
         for entry in "${entries[@]}"; do
-            if [[ -d "$entry" ]]; then
+            if [[ -f "$entry.api" ]]; then
+                echo "api $(cat "$entry.api")"
+            elif [[ -d "$entry" ]]; then
                 echo "folder"
                 (cd "$entry" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum)
             elif [[ -n "$entry" ]]; then
@@ -365,6 +370,13 @@ java_arg_lines() {
         MINGW* | MSYS* | CYGWIN*) cygpath -m -f - ;;
         *) cat ;;
     esac | sed 's/.*/"&"/'
+}
+
+# Writes <folder>.api, the key of a class folder as the compiler sees it (scripts/ApiKey.java), for
+# the compilations that have the folder on their class path (class_key): api_key <folder>.
+api_key() {
+    "$JAVA" -XX:TieredStopAtLevel=1 "$ROOT/scripts/ApiKey.java" "$1" >"$1.api.tmp"
+    mv "$1.api.tmp" "$1.api"
 }
 
 # javac into <out dir>: javac_classes <out dir> <class path> <source dir>...

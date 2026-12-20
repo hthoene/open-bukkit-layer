@@ -10,6 +10,8 @@ import com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent;
 import io.papermc.paper.event.player.PlayerPickBlockEvent;
 import io.papermc.paper.event.player.PlayerPickEntityEvent;
 import io.papermc.paper.event.player.PlayerPickItemEvent;
+import io.papermc.paper.event.player.PlayerTrackEntityEvent;
+import io.papermc.paper.event.player.PlayerUntrackEntityEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.UUID;
@@ -36,8 +38,8 @@ import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native player actions and block reactions → Bukkit events: buckets, the client's language,
- * thrown eggs, picked up arrows, picked blocks and entities, recipe book clicks, advancement criteria
- * and game events reaching sculk blocks.
+ * thrown eggs, picked up arrows, picked blocks and entities, recipe book clicks, advancement criteria,
+ * game events reaching sculk blocks, and the entities the tracker shows a player and stops showing.
  */
 final class PlayerActionEvents {
     private PlayerActionEvents() {}
@@ -54,6 +56,8 @@ final class PlayerActionEvents {
         m.put(PlayerRecipeBookClickEvent.class, SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK);
         m.put(PlayerAdvancementCriterionGrantEvent.class, SoulEvents.event.PLAYER_ADVANCEMENT_CRITERION);
         m.put(BlockReceiveGameEvent.class, SoulEvents.event.BLOCK_RECEIVE_GAME_EVENT);
+        m.put(PlayerTrackEntityEvent.class, SoulEvents.event.PLAYER_TRACK_ENTITY);
+        m.put(PlayerUntrackEntityEvent.class, SoulEvents.event.PLAYER_UNTRACK_ENTITY);
     }
 
     static Events.State create(int kind, MemorySegment h) {
@@ -69,6 +73,8 @@ final class PlayerActionEvents {
             case SoulEvents.event.PLAYER_ADVANCEMENT_CRITERION ->
                 criterion(h.reinterpret(SoulEvents.AdvancementCriterionEvent.SIZE));
             case SoulEvents.event.BLOCK_RECEIVE_GAME_EVENT -> gameEvent(h.reinterpret(SoulEvents.BlockGameEvent.SIZE));
+            case SoulEvents.event.PLAYER_TRACK_ENTITY, SoulEvents.event.PLAYER_UNTRACK_ENTITY ->
+                track(kind, h.reinterpret(SoulEvents.TrackEntityEvent.SIZE));
             default -> null;
         };
     }
@@ -251,5 +257,36 @@ final class PlayerActionEvents {
                 e,
                 new BlockReceiveGameEvent(
                         event, WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.BlockGameEvent.pos)), source));
+    }
+
+    /**
+     * Paper's {@code PlayerTrackEntityEvent} (cancelled, the player is not sent the spawn) and
+     * {@code PlayerUntrackEntityEvent} from the server's tracker. An entity that left its world
+     * answers as Paper's removed entity, from the place the server reports it was last.
+     */
+    private static Events.State track(int kind, MemorySegment e) {
+        boolean untrack = kind == SoulEvents.event.PLAYER_UNTRACK_ENTITY;
+        VPlayer p = player(e, SoulEvents.TrackEntityEvent.player);
+        var at = Events.location(e, SoulEvents.TrackEntityEvent.at);
+        if (p == null
+                || !(at.getWorld() instanceof VWorld w)
+                || !Events.listens(untrack ? PlayerUntrackEntityEvent.class : PlayerTrackEntityEvent.class)) {
+            return null;
+        }
+        Entity entity = WorldEvents.entity(
+                w, uuid(e, SoulEvents.TrackEntityEvent.entity), WorldEvents.key(e, SoulEvents.TrackEntityEvent.kind));
+        if (entity == null) {
+            return null;
+        }
+        if (entity instanceof VEntityBase b) {
+            b.networkIdIs(e.get(JAVA_INT, SoulEvents.TrackEntityEvent.network_id));
+        }
+        if (!untrack) {
+            return EventStates.Fire.of(e, new PlayerTrackEntityEvent(p, entity));
+        }
+        if (e.get(JAVA_INT, SoulEvents.TrackEntityEvent.removed) != 0 && entity instanceof VEntity v) {
+            v.leftWorld(at);
+        }
+        return EventStates.Fire.of(e, new PlayerUntrackEntityEvent(p, entity));
     }
 }

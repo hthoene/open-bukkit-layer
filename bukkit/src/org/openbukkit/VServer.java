@@ -210,7 +210,6 @@ public abstract class VServer extends VServerWorlds {
         connectOrder.remove(player);
         VPlayerViews.forget(player.getUniqueId());
         VPlayerBorders.forget(player.getUniqueId());
-        ServerPackets.forget(player.getUniqueId());
         player.leaveScoreboard();
         NmsMode.quit(player.getUniqueId());
         if (players.isEmpty()) {

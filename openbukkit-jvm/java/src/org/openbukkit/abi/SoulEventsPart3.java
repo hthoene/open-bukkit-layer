@@ -5,10 +5,25 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.36, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.37, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record PhysicsEntry: layout, size and field offsets. */
+    public static final class PhysicsEntry {
+        private PhysicsEntry() {}
+        public static final long SIZE = 32;
+        public static final long pos = 0;
+        public static final long state = 12;
+        public static final long source = 16;
+        public static final long cancelled = 28;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            SoulCore.BlockPos.LAYOUT.withName("source"),
+            JAVA_INT.withName("cancelled")).withName("PhysicsEntry");
+    }
 
     /** Record BlockDamageEvent: layout, size and field offsets. */
     public static final class BlockDamageEvent {
@@ -1376,24 +1391,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Items.LAYOUT.withName("entities"),
             JAVA_INT.withName("reason"),
             MemoryLayout.paddingLayout(4)).withName("RaidEvent");
-    }
-
-    /** Record FormResponseEvent: layout, size and field offsets. */
-    public static final class FormResponseEvent {
-        private FormResponseEvent() {}
-        public static final long SIZE = 56;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long form = 32;
-        public static final long closed = 36;
-        public static final long data = 40;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("form"),
-            JAVA_INT.withName("closed"),
-            SoulCore.Str.LAYOUT.withName("data")).withName("FormResponseEvent");
     }
 
 }

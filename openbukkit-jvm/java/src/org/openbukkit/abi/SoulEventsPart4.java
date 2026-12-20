@@ -5,10 +5,28 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.36, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.37, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record FormResponseEvent: layout, size and field offsets. */
+    public static final class FormResponseEvent {
+        private FormResponseEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long form = 32;
+        public static final long closed = 36;
+        public static final long data = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("form"),
+            JAVA_INT.withName("closed"),
+            SoulCore.Str.LAYOUT.withName("data")).withName("FormResponseEvent");
+    }
 
     /** Record ChunkEntitiesEvent: layout, size and field offsets. */
     public static final class ChunkEntitiesEvent {

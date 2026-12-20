@@ -43,8 +43,6 @@ import org.openbukkit.jvm.Native;
 public final class ServerPackets {
     private ServerPackets() {}
 
-    /** Paper's {@code PlayerUntrackEntityEvent} (internal name). */
-    private static final String UNTRACK = "io/papermc/paper/event/player/PlayerUntrackEntityEvent";
     /** Paper's {@code PlayerCodeOfConductSendEvent} (internal name). */
     private static final String CONDUCT =
             "io/papermc/paper/event/connection/configuration/PlayerCodeOfConductSendEvent";
@@ -61,8 +59,6 @@ public final class ServerPackets {
             "org/bukkit/event/player/PlayerCommandSendEvent",
             SEND_COMMANDS,
             "org/bukkit/event/server/ServerListPingEvent",
-            "io/papermc/paper/event/player/PlayerTrackEntityEvent",
-            UNTRACK,
             CONDUCT,
             RECONFIGURE,
             ConfigurePhase.EVENT,
@@ -96,25 +92,6 @@ public final class ServerPackets {
                     SoulNetwork.packet_direction.CLIENTBOUND,
                     "minecraft:commands",
                     ServerPackets::commands);
-        }
-        boolean track = referred.contains("io/papermc/paper/event/player/PlayerTrackEntityEvent");
-        recordTracked = referred.contains(UNTRACK);
-        if ((track || recordTracked)
-                && listen(
-                        SoulNetwork.packet_state.PLAY,
-                        SoulNetwork.packet_direction.CLIENTBOUND,
-                        "minecraft:add_entity",
-                        ServerPackets::track,
-                        false)) {
-            addEntityId = packetId(
-                    SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND, "minecraft:add_entity");
-        }
-        if (recordTracked) {
-            listen(
-                    SoulNetwork.packet_state.PLAY,
-                    SoulNetwork.packet_direction.CLIENTBOUND,
-                    "minecraft:remove_entities",
-                    ServerPackets::untrack);
         }
         if (referred.contains(CONDUCT)) {
             listen(
@@ -314,180 +291,6 @@ public final class ServerPackets {
         } catch (Throwable t) {
             return false;
         }
-    }
-
-    // ----- PlayerTrackEntityEvent
-
-    /**
-     * Paper's {@code PlayerTrackEntityEvent} from the entity spawn a player is sent: the player
-     * starts to see the entity. Cancelled, the player is not sent the spawn.
-     */
-    private static byte[] track(long connection, UUID uuid, String address, byte[] body) {
-        Player player = Bukkit.getPlayer(uuid);
-        if (player == null) {
-            return null;
-        }
-        org.bukkit.World world;
-        try {
-            world = player.getWorld();
-        } catch (IllegalStateException leaving) {
-            return null;
-        }
-        return world instanceof VWorld w ? track(player, w, body) : null;
-    }
-
-    /**
-     * {@link #track} for a receiver in {@code world}. The listener runs on a network thread whose
-     * context owns no world, so the entity is not looked up there (that read is refused): the
-     * spawn itself names it, its type and the receiver's world, and its network id and position
-     * (yaw and pitch in the packet's 256 steps) answer the event's reads of them, as Paper's
-     * listeners read the entity where the tracker sends the spawn ({@code getLocation},
-     * {@code getEntityId}, {@code CraftEntity.getHandle()}). A spawn a plugin sent shows no
-     * entity of the server's tracking and fires nothing, as on Paper.
-     */
-    static byte[] track(Player player, VWorld world, byte[] body) {
-        Reader r = new Reader(body);
-        r.varInt();
-        int networkId = r.varInt();
-        UUID id = new UUID(r.u64(), r.u64());
-        int type = r.varInt();
-        if (pluginSpawn(player.getUniqueId(), id)) {
-            return null;
-        }
-        org.bukkit.entity.Entity entity = Layer.server.players.get(id);
-        if (entity == null) {
-            org.bukkit.NamespacedKey key = VMenuViews.registryKey("minecraft:entity_type", type);
-            if (key == null) {
-                return null;
-            }
-            entity = VEntity.create(world, id, VEntity.typeOf(key.toString()));
-        }
-        if (Events.listens(io.papermc.paper.event.player.PlayerTrackEntityEvent.class)) {
-            if (entity instanceof VEntityBase v && Ctx.mine()) {
-                double x = Double.longBitsToDouble(r.u64());
-                double y = Double.longBitsToDouble(r.u64());
-                double z = Double.longBitsToDouble(r.u64());
-                r.lpVec3();
-                float pitch = (byte) r.u8() * 360 / 256.0F;
-                float yaw = (byte) r.u8() * 360 / 256.0F;
-                v.spawnSent(networkId, world, x, y, z, yaw, pitch);
-            }
-            if (!new io.papermc.paper.event.player.PlayerTrackEntityEvent(player, entity).callEvent()) {
-                return CANCEL;
-            }
-        }
-        if (recordTracked) {
-            Map<Integer, org.bukkit.entity.Entity> seen =
-                    TRACKED.computeIfAbsent(player.getUniqueId(), k -> new ConcurrentHashMap<>());
-            if (seen.size() >= MAX_TRACKED) {
-                // Entities the client forgot without a removal (respawn, world change).
-                seen.clear();
-            }
-            seen.put(networkId, entity);
-        }
-        return null;
-    }
-
-    /** The {@code add_entity} packet id while {@link #track} listens, else -1. */
-    static volatile int addEntityId = -1;
-
-    private record SentSpawn(UUID player, UUID entity) {}
-
-    /** Spawns plugins sent through the packet listeners that {@link #track} has not seen yet, by count. */
-    private static final Map<SentSpawn, Integer> PLUGIN_SPAWNS = new ConcurrentHashMap<>();
-
-    /**
-     * A play packet body a plugin sends {@code player} with {@code SoulNetwork.send} flags: a spawn
-     * passing the packet listeners shows no entity of the server's tracking (a hologram, a client
-     * side NPC), so it fires no {@code PlayerTrackEntityEvent}. Call before the send, and
-     * {@link #pluginSendFailed} when the server refused it.
-     */
-    public static void pluginSends(UUID player, byte[] body, int flags) {
-        countPluginSpawn(player, body, flags, 1);
-    }
-
-    /** Undoes {@link #pluginSends} for a packet the server refused. */
-    public static void pluginSendFailed(UUID player, byte[] body, int flags) {
-        countPluginSpawn(player, body, flags, -1);
-    }
-
-    private static void countPluginSpawn(UUID player, byte[] body, int flags, int delta) {
-        int id = addEntityId;
-        if (id < 0 || player == null || body == null || (flags & SoulNetwork.packet_send.SKIP_LISTENERS) != 0) {
-            return;
-        }
-        try {
-            Reader r = new Reader(body);
-            if (r.varInt() != id) {
-                return;
-            }
-            r.varInt();
-            SentSpawn key = new SentSpawn(player, new UUID(r.u64(), r.u64()));
-            if (delta > 0 && PLUGIN_SPAWNS.size() >= MAX_TRACKED) {
-                // Spawns of players who never received them.
-                PLUGIN_SPAWNS.clear();
-            }
-            PLUGIN_SPAWNS.compute(key, (k, n) -> {
-                int count = (n == null ? 0 : n) + delta;
-                return count > 0 ? count : null;
-            });
-        } catch (IllegalArgumentException malformed) {
-            // the server refuses it
-        }
-    }
-
-    /** Whether a plugin sent this spawn (counted once). */
-    private static boolean pluginSpawn(UUID player, UUID entity) {
-        if (PLUGIN_SPAWNS.isEmpty()) {
-            return false;
-        }
-        boolean[] sent = {false};
-        PLUGIN_SPAWNS.computeIfPresent(new SentSpawn(player, entity), (k, n) -> {
-            sent[0] = true;
-            return n > 1 ? n - 1 : null;
-        });
-        return sent[0];
-    }
-
-    // ----- PlayerUntrackEntityEvent
-
-    /** Whether a plugin refers to {@code PlayerUntrackEntityEvent}: the spawns sent are remembered. */
-    static volatile boolean recordTracked;
-    /**
-     * Per player: the entities it was sent by network id, as {@link #track} made them; the removal
-     * names the same entity, which may have left its world by then.
-     */
-    private static final Map<UUID, Map<Integer, org.bukkit.entity.Entity>> TRACKED = new ConcurrentHashMap<>();
-
-    private static final int MAX_TRACKED = 1 << 16;
-
-    /** Paper's {@code PlayerUntrackEntityEvent} from the entity removals a player is sent. */
-    private static byte[] untrack(long connection, UUID uuid, String address, byte[] body) {
-        Player player = Bukkit.getPlayer(uuid);
-        return player == null ? null : untrack(player, body);
-    }
-
-    static byte[] untrack(Player player, byte[] body) {
-        Map<Integer, org.bukkit.entity.Entity> seen = TRACKED.get(player.getUniqueId());
-        if (seen == null) {
-            return null;
-        }
-        Reader r = new Reader(body);
-        r.varInt();
-        int count = r.varInt();
-        for (int i = 0; i < count; i++) {
-            org.bukkit.entity.Entity entity = seen.remove(r.varInt());
-            if (entity != null) {
-                new io.papermc.paper.event.player.PlayerUntrackEntityEvent(player, entity).callEvent();
-            }
-        }
-        return null;
-    }
-
-    /** Forgets what a player who left was sent. */
-    static void forget(UUID player) {
-        TRACKED.remove(player);
-        PLUGIN_SPAWNS.keySet().removeIf(k -> k.player().equals(player));
     }
 
     // ----- PlayerCodeOfConductSendEvent
@@ -873,28 +676,6 @@ public final class ServerPackets {
 
         int u16() {
             return (u8() << 8) | u8();
-        }
-
-        long u64() {
-            long value = 0;
-            for (int i = 0; i < 8; i++) {
-                value = (value << 8) | u8();
-            }
-            return value;
-        }
-
-        /** Skips a velocity in Mojang's packed form ({@code LpVec3}). */
-        void lpVec3() {
-            int lowest = u8();
-            if (lowest == 0) {
-                return;
-            }
-            for (int i = 0; i < 5; i++) {
-                u8();
-            }
-            if ((lowest & 4) != 0) {
-                varInt();
-            }
         }
 
         int varInt() {

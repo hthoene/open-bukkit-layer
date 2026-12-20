@@ -631,6 +631,21 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     /**
+     * The server reports that the entity left its world (removed, unloaded) from {@code at}:
+     * this facade answers as Paper's removed entity from there on, sharing the kept state of a
+     * facade that removed it ({@link #adoptRemoved}).
+     */
+    final void leftWorld(org.bukkit.Location at) {
+        if (adoptRemoved()) {
+            return;
+        }
+        remember(at.getWorld(), at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
+        removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
+        removedData = java.util.Collections.synchronizedMap(new java.util.HashMap<>());
+        REMOVED.put(uuid, this);
+    }
+
+    /**
      * The data of an entity this facade removed ({@link #remove}): Paper's removed entity keeps
      * its fields, so plugins read back what it had and what they set since. Null while the
      * entity is in its world.

@@ -7,19 +7,19 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 1.39: its constants, records and functions. */
+/** Interface soulshale.events 1.40: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEvents extends SoulEventsPart1 {
     private SoulEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 39;
+    public static final int VERSION_MINOR = 40;
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 1;
-    public static final int MINOR = 39;
+    public static final int MINOR = 40;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -134,6 +134,21 @@ public final class SoulEvents extends SoulEventsPart1 {
         Native.bump();
         try {
             return (int) H_fire_voice.H.invokeExact(plugin, kind, player, whispering, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_armed {
+        static final MethodHandle H = Native.link(T.TABLE, "events.set_armed", 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT), false);
+    }
+    /** events.set_armed [host] (normal). */
+    public static int set_armed(int plugin, long handler, int armed) {
+        Native.bump();
+        try {
+            return (int) H_set_armed.H.invokeExact(plugin, handler, armed);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

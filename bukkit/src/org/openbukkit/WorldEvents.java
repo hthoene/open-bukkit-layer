@@ -496,7 +496,7 @@ final class WorldEvents {
 
         static Simple flow(MemorySegment e) {
             VWorld w = world(e, SoulEvents.FluidFlowEvent.world);
-            if (w == null || !Events.listens(BlockFromToEvent.class)) {
+            if (w == null || !RestingEvents.heard(SoulEvents.EVENT_BLOCK_FLUID_FLOW)) {
                 return null;
             }
             Block source = block(w, pos(e, SoulEvents.FluidFlowEvent.from));
@@ -512,7 +512,7 @@ final class WorldEvents {
 
         static Simple ignite(MemorySegment e) {
             VWorld w = world(e, SoulEvents.IgniteEvent.world);
-            if (w == null || !Events.listens(BlockIgniteEvent.class)) {
+            if (w == null || !RestingEvents.heard(SoulEvents.EVENT_BLOCK_IGNITE)) {
                 return null;
             }
             BlockIgniteEvent.IgniteCause cause = switch (e.get(JAVA_INT, SoulEvents.IgniteEvent.cause)) {
@@ -532,7 +532,7 @@ final class WorldEvents {
 
         static Simple burn(MemorySegment e) {
             VWorld w = world(e, SoulEvents.BlockChangeEvent.world);
-            if (w == null || !Events.listens(BlockBurnEvent.class)) {
+            if (w == null || !RestingEvents.heard(SoulEvents.EVENT_BLOCK_BURN)) {
                 return null;
             }
             return new Simple(e, new BlockBurnEvent(block(w, pos(e, SoulEvents.BlockChangeEvent.pos)), null));
@@ -722,7 +722,7 @@ final class WorldEvents {
 
         @SuppressWarnings("removal")
         static Damage of(MemorySegment e) {
-            if (!Events.listens(EntityDamageEvent.class) && !Events.listens(EntityDamageByEntityEvent.class)) {
+            if (!RestingEvents.heard(SoulEvents.EVENT_ENTITY_DAMAGE)) {
                 return null;
             }
             VWorld w = world(e, SoulEvents.EntityDamageEvent.world);
@@ -1245,7 +1245,7 @@ final class WorldEvents {
         }
 
         static Target of(MemorySegment e) {
-            if (!Events.listens(EntityTargetEvent.class)) {
+            if (!RestingEvents.heard(SoulEvents.EVENT_ENTITY_TARGET)) {
                 return null;
             }
             VWorld w = contextWorld();

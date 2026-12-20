@@ -172,6 +172,7 @@ final class Events {
      */
     static void listened(Class<?> type) {
         ServerTicks.listened(type);
+        RestingEvents.listened();
         Integer kind = KINDS.get(type.getName().replace('.', '/'));
         if (kind != null && LATE && started && !subscribed.contains(kind)) {
             subscribeLate(kind);
@@ -282,6 +283,7 @@ final class Events {
                                         | SoulEvents.SUBSCRIBE_FLAG_BATCH
                                         | (BATCH_ONCE ? SoulEvents.SUBSCRIBE_FLAG_BATCH_ONCE : 0)
                                 : SoulEvents.SUBSCRIBE_FLAG_NESTED);
+                long[] handles = new long[PRIORITIES.length];
                 for (int i = PRIORITIES.length - 1; i >= 0; i--) {
                     EventPriority p = PRIORITIES[i];
                     spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, nativePriority(kind, p));
@@ -297,7 +299,9 @@ final class Events {
                         continue kinds;
                     }
                     Ctx.check(status, "subscribe");
+                    handles[i] = out.get(JAVA_LONG, 0);
                 }
+                RestingEvents.subscribed(kind, handles);
                 subscribed.add(kind);
             }
         }
@@ -382,8 +386,10 @@ final class Events {
                 }
                 state = create(header);
                 if (state == null) {
-                    // Nothing to fire: the later stages need not come.
+                    // Nothing to fire: the later stages need not come. Without a listener the
+                    // next ones need not come either.
                     take(ctx);
+                    RestingEvents.unheard(kind);
                     return SoulCore.STATUS_OK;
                 }
                 if (take(ctx)) {

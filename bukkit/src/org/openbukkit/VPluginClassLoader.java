@@ -46,6 +46,7 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
         }
         bytes = LegacyNames.rewrite(bytes, getParent(), this);
         bytes = Detached.rewrite(bytes);
+        bytes = ListenerCalls.rewrite(bytes, this);
         if (legacy != null) {
             bytes = legacy.rewrite(name, bytes);
         }

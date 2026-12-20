@@ -119,11 +119,7 @@ public final class Layer implements JvmPlugin {
     /** A setting of {@code plugins/openbukkit/config.toml}; null when it is not set. */
     private static String setting(String key) {
         var s = Native.scratch();
-        java.lang.foreign.MemorySegment buf = s.strBuf(256);
-        if (org.openbukkit.abi.SoulData.config_string(Native.plugin, s.str(key), buf) != SoulCore.STATUS_OK) {
-            return null;
-        }
-        return Native.string(buf, true);
+        return Native.readString(buf -> org.openbukkit.abi.SoulData.config_string(Native.plugin, s.str(key), buf));
     }
 
     /** An integer of {@code plugins/openbukkit/config.toml}; {@code fallback} when missing or not an integer. */

@@ -155,6 +155,23 @@ final class Events {
     private static final boolean BATCH_ONCE =
             BATCHES && !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 36).equals(MemorySegment.NULL);
 
+    /**
+     * Whether the server runs a {@code subscribe_flag.SOLE} handler only where it takes the rest of
+     * its dispatch (events 1.42): the first stage of a kind is subscribed twice, {@code SOLE} and
+     * {@code NOT_SOLE}, and the one that runs tells whether it runs all six, without a
+     * {@link #take} per event.
+     */
+    private static final boolean SOLE =
+            TAKES && !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 42).equals(MemorySegment.NULL);
+
+    /** The user value of the {@code SOLE} first stage (the others pass their priority's ordinal). */
+    private static final int SOLE_STAGE = PRIORITIES.length;
+
+    /** Whether a kind's first stage is subscribed as a {@link #SOLE} pair (not the physics batches). */
+    private static boolean paired(int kind) {
+        return SOLE && !(kind == SoulEvents.EVENT_BLOCK_PHYSICS && BATCHES);
+    }
+
     /** Events the layer fires itself, without a native event of their own. */
     private static final Set<Class<?>> LAYER_FIRED = Set.of(
             org.bukkit.event.world.WorldInitEvent.class,
@@ -246,7 +263,8 @@ final class Events {
     /**
      * Subscribes the kinds once per Bukkit priority, {@code MONITOR} first: a native event fired
      * on another thread while a late subscription is under way never sees a {@code LOWEST} stage
-     * (which creates the Bukkit side) without its {@code MONITOR} stage (which ends it).
+     * (which creates the Bukkit side) without its {@code MONITOR} stage (which ends it). With
+     * {@link #SOLE} the first stage is also subscribed as {@code SOLE}, before all of them.
      */
     static synchronized void subscribe(Set<Integer> kinds) {
         started = true;
@@ -275,21 +293,33 @@ final class Events {
                     continue;
                 }
                 spec.set(JAVA_INT, SoulEvents.SubscribeSpec.kind, kind);
-                spec.set(
-                        JAVA_INT,
-                        SoulEvents.SubscribeSpec.flags,
-                        kind == SoulEvents.EVENT_BLOCK_PHYSICS && BATCHES
-                                ? SoulEvents.SUBSCRIBE_FLAG_NESTED
-                                        | SoulEvents.SUBSCRIBE_FLAG_BATCH
-                                        | (BATCH_ONCE ? SoulEvents.SUBSCRIBE_FLAG_BATCH_ONCE : 0)
-                                : SoulEvents.SUBSCRIBE_FLAG_NESTED);
-                long[] handles = new long[PRIORITIES.length];
-                for (int i = PRIORITIES.length - 1; i >= 0; i--) {
-                    EventPriority p = PRIORITIES[i];
+                int flags = kind == SoulEvents.EVENT_BLOCK_PHYSICS && BATCHES
+                        ? SoulEvents.SUBSCRIBE_FLAG_NESTED
+                                | SoulEvents.SUBSCRIBE_FLAG_BATCH
+                                | (BATCH_ONCE ? SoulEvents.SUBSCRIBE_FLAG_BATCH_ONCE : 0)
+                        : SoulEvents.SUBSCRIBE_FLAG_NESTED;
+                boolean pair = paired(kind);
+                // With a pair the SOLE first stage comes first: where it runs it runs every stage,
+                // so a dispatch while the others are being added is whole or has no first stage.
+                long[] handles = new long[PRIORITIES.length + (pair ? 1 : 0)];
+                for (int i = handles.length - 1; i >= 0; i--) {
+                    boolean sole = i == SOLE_STAGE;
+                    EventPriority p = PRIORITIES[sole ? 0 : i];
+                    spec.set(
+                            JAVA_INT,
+                            SoulEvents.SubscribeSpec.flags,
+                            sole
+                                    ? SoulEvents.SUBSCRIBE_FLAG_NESTED | SoulEvents.SUBSCRIBE_FLAG_SOLE
+                                    : pair && p == EventPriority.LOWEST
+                                            ? flags | SoulEvents.SUBSCRIBE_FLAG_NOT_SOLE
+                                            : flags);
                     spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, nativePriority(kind, p));
-                    spec.set(ADDRESS, SoulEvents.SubscribeSpec.user, MemorySegment.ofAddress(p.ordinal()));
+                    spec.set(
+                            ADDRESS,
+                            SoulEvents.SubscribeSpec.user,
+                            MemorySegment.ofAddress(sole ? SOLE_STAGE : p.ordinal()));
                     int status = SoulEvents.subscribe(Native.plugin, spec, out);
-                    if (status != SoulCore.STATUS_OK && p == EventPriority.MONITOR) {
+                    if (status != SoulCore.STATUS_OK && i == handles.length - 1) {
                         // An event of a newer server than this one, or one the server never fires
                         // (UNSUPPORTED, events 1.25): its Bukkit events never come.
                         Native.log(
@@ -367,7 +397,9 @@ final class Events {
         MemorySegment previous = Ctx.callback();
         int kind = ALL.get(JAVA_INT, header.address() + SoulCore.EventHeader.kind);
         Ctx.set(lentByCaller(previous, kind) ? previous : ctx);
-        EventPriority priority = PRIORITIES[(int) user.address()];
+        int stage = (int) user.address();
+        boolean sole = stage == SOLE_STAGE;
+        EventPriority priority = PRIORITIES[sole ? 0 : stage];
         long key = header.address();
         depth++;
         try {
@@ -388,11 +420,14 @@ final class Events {
                 if (state == null) {
                     // Nothing to fire: the later stages need not come. Without a listener the
                     // next ones need not come either.
-                    take(ctx);
+                    if (!sole && !paired(kind)) {
+                        take(ctx);
+                    }
                     RestingEvents.unheard(kind);
                     return SoulCore.STATUS_OK;
                 }
-                if (take(ctx)) {
+                // A NOT_SOLE first stage could not take the rest: no call needed to learn that.
+                if (sole || (!paired(kind) && take(ctx))) {
                     state.allStages();
                     return SoulCore.STATUS_OK;
                 }

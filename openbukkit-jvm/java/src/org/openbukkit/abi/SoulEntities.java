@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 1.21: its constants, records and functions. */
+/** Interface soulshale.entities 1.22: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 21;
+    public static final int VERSION_MINOR = 22;
 
     // Constants prop.
     public static final int PROP_HEALTH = 1;
@@ -472,7 +472,7 @@ public final class SoulEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 21;
+    public static final int MINOR = 22;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1248,6 +1248,21 @@ public final class SoulEntities {
             return (int) H_all_into.H.invokeExact(ctx, world, kind, found, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
+        }
+    }
+
+    private static final class H_watch_removal {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.watch_removal", 424, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
+    }
+    /** entities.watch_removal [host] (normal). */
+    public static int watch_removal(int plugin, MemorySegment entity, int watch) {
+        Native.bump();
+        try {
+            return (int) H_watch_removal.H.invokeExact(plugin, entity, watch);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
         }
     }
 

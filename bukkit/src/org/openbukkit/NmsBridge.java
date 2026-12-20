@@ -243,7 +243,9 @@ final class NmsBridge implements NmsHost {
         Native.log(
                 level == ERROR
                         ? SoulCore.LOG_LEVEL_ERROR
-                        : level == WARN ? SoulCore.LOG_LEVEL_WARN : SoulCore.LOG_LEVEL_INFO,
+                        : level == WARN
+                                ? SoulCore.LOG_LEVEL_WARN
+                                : level == DEBUG ? SoulCore.LOG_LEVEL_DEBUG : SoulCore.LOG_LEVEL_INFO,
                 "[NMS] " + message);
     }
 

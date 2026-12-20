@@ -11,7 +11,7 @@ import java.util.UUID;
  */
 public interface NmsHost {
     /** Log levels of {@link #log}. */
-    int INFO = 0, WARN = 1, ERROR = 2;
+    int INFO = 0, WARN = 1, ERROR = 2, DEBUG = 3;
 
     void log(int level, String message);
 

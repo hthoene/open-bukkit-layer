@@ -135,8 +135,9 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     }
 
     /**
-     * Synchronous tasks of at least {@link #SLOW_MS} per plugin: the first is logged at once with
-     * its class, the further ones within {@link #WINDOW_MS} as one line when that ends (#763).
+     * Synchronous tasks of at least {@link #SLOW_MS} per plugin, at debug level (Paper reports
+     * overload only as "Can't keep up!"): the first at once with its class, the further ones within
+     * {@link #WINDOW_MS} as one line when that ends.
      */
     static final class SlowTasks {
         static final long SLOW_MS = 50;
@@ -161,7 +162,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                 if (seen == null) {
                     SEEN.put(plugin, new SlowTasks());
                     Native.log(
-                            SoulCore.LOG_LEVEL_WARN,
+                            SoulCore.LOG_LEVEL_DEBUG,
                             "Task of " + plugin + " (" + name(task) + ") ran " + took
                                     + " ms on the server thread; further slow ones within " + WINDOW_MS / 1000
                                     + " s are counted");
@@ -185,7 +186,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                     boolean ended = all || now - seen.since >= WINDOW_MS;
                     if (ended && seen.count > 0) {
                         Native.log(
-                                SoulCore.LOG_LEVEL_WARN,
+                                SoulCore.LOG_LEVEL_DEBUG,
                                 seen.count + " more slow tasks of " + e.getKey() + " in "
                                         + (now - seen.since) / 1000 + " s: " + seen.total + " ms in total, the longest "
                                         + seen.longest + " ms (" + seen.longestTask + ")");

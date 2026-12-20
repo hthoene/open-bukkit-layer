@@ -535,7 +535,7 @@ public final class NmsMode {
             return;
         }
         Native.log(
-                SoulCore.LOG_LEVEL_INFO,
+                SoulCore.LOG_LEVEL_DEBUG,
                 "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
                         + " ms for Mojang's bootstrap (PacketEvents reads the server while it loads)");
     }

@@ -360,9 +360,11 @@ ENVIRONMENT = re.compile(
     # a plugin's data pack function for older versions (old game rule names), which Vanilla rejects too
     r"|Failed to load function \S+: Whilst parsing command on line \d+: command\.unknown\.argument at position \d+: gamerule"
     # Sleep's functions run /tick, which needs permission level 3 (functions have 2): Vanilla rejects them too
-    r"|Failed to load function sleep:app/tick_\S+: Whilst parsing command on line \d+: command\.unknown\.argument"
+    r"|Failed to load function sleep:app/tick_\S+: Whilst parsing command on line \d+: (?:command\.unknown\.argument"
+    r"|Unknown or incomplete command)"
     # update checks need the internet, which the test servers may not reach
     r"|cannot check for updates|Failed to check for updates|Failed to check for latest release"
+    r"|Failed to parse packetevents version"
     r"|GitHub returned status code 403|Server returned HTTP response code: 403 for URL: https://api\.github\.com/"
     # the test servers run in offline mode: Mojang knows no profile of the test players' UUIDs
     r"|Could not fetch name for uuid: .*api\.minecraftservices\.com/minecraft/profile/lookup"

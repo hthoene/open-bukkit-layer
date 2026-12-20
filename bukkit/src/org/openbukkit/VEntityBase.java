@@ -585,6 +585,25 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                         || prop == SoulEntities.prop.BODY_YAW);
     }
 
+    /** Takes the kept state of {@code from}, another facade of the same removed entity: both answer and keep alike from now on. */
+    final void shareGone(VEntityBase from) {
+        synchronized (from) {
+            if (from.kept == null) from.kept = new java.util.concurrent.ConcurrentHashMap<>();
+            if (from.detached == null) from.detached = java.util.Collections.synchronizedMap(new java.util.HashMap<>());
+        }
+        kept = from.kept;
+        detached = from.detached;
+        removedRiders = from.removedRiders;
+        if (from.lastWorld != null) {
+            lastWorld = from.lastWorld;
+            lastX = from.lastX;
+            lastY = from.lastY;
+            lastZ = from.lastZ;
+            lastYaw = from.lastYaw;
+            lastPitch = from.lastPitch;
+        }
+    }
+
     /** The kept value of a property ({@link #keep}), null when none. */
     final Double keptValue(int prop) {
         java.util.Map<Integer, Double> k = kept;
@@ -673,7 +692,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     public static void gone(Object self, IllegalStateException e) {
         if (!(self instanceof VEntity v)
                 || e.getClass() == IllegalStateException.class && ANSWERS.contains(e.getMessage())
-                || v.removedData == null) {
+                || !v.adoptRemoved()) {
             throw e;
         }
     }

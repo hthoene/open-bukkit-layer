@@ -581,7 +581,7 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     @SuppressWarnings("unchecked")
-    private void keepData(Object[] data) {
+    void keepData(Object[] data) {
         var before = (java.util.Map<String, Object>) data[0];
         keep(KEPT_DEFAULT_GRAVITY, (Double) data[1]);
         if (this instanceof org.bukkit.entity.LivingEntity) {
@@ -597,6 +597,37 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
         removedData = java.util.Collections.synchronizedMap(before);
+        REMOVED.put(uuid, this);
+    }
+
+    /**
+     * The facades that removed their entity ({@link #keepData}), by UUID, the latest few: Paper
+     * has one object per entity, so another facade of a removed entity (the one its event holds)
+     * answers from the same kept state ({@link #adoptRemoved}).
+     */
+    private static final java.util.Map<UUID, VEntityCommon> REMOVED =
+            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>() {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<UUID, VEntityCommon> eldest) {
+                    return size() > 256;
+                }
+            });
+
+    /**
+     * Whether this facade answers as a removed entity: it removed it, or another facade did
+     * ({@link #REMOVED}) and this one now shares that facade's kept state.
+     */
+    final boolean adoptRemoved() {
+        if (removedData != null) {
+            return true;
+        }
+        VEntityCommon from = REMOVED.get(uuid);
+        if (from == null || from == this || from.removedData == null) {
+            return false;
+        }
+        shareGone(from);
+        removedData = from.removedData;
+        return true;
     }
 
     /**

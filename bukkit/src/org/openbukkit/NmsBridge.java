@@ -400,6 +400,20 @@ final class NmsBridge implements NmsHost {
 
     private static MemorySegment tapUpcall;
 
+    /** The tapped connection a player logs in with: its address and whether it is still open. */
+    record TappedLogin(java.net.InetSocketAddress address, java.util.function.BooleanSupplier open) {}
+
+    /** The tapped connection that logs in with {@code name}, null when the tap does not have it. */
+    static TappedLogin tappedLogin(String name) {
+        if (!NmsMode.attached() || !tapping) {
+            return null;
+        }
+        io.netty.channel.Channel c = org.openbukkit.nms.Taps.login(name);
+        return c != null && c.remoteAddress() instanceof java.net.InetSocketAddress a
+                ? new TappedLogin(a, c::isActive)
+                : null;
+    }
+
     @Override
     public synchronized boolean packetTap(boolean on) {
         if (!on) {

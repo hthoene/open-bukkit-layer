@@ -104,6 +104,8 @@ final class TapChannel extends AbstractChannel {
     volatile int clientProtocol = -1;
     /** The profile of the login, once the server accepted it. */
     volatile com.mojang.authlib.GameProfile profile;
+    /** The name the client logs in with (its hello, lower case) while it is in the login. */
+    volatile String loginName;
     /** Mojang's login listener of the connection while the client logs in, as on Paper. */
     private ServerLoginPacketListenerImpl login;
     /** A plugin gave the login its profile and Soulshale has it. */

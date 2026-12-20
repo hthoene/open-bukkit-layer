@@ -459,8 +459,13 @@ public abstract class VPlayer extends VPlayerDisplay
         }
     }
 
-    /** The address while online, kept for the quit handlers that ask after the player left (CraftBukkit keeps it too). */
+    /** The address from the login on, kept for the quit handlers that ask after the player left (CraftBukkit keeps it too). */
     private volatile InetSocketAddress address;
+
+    /** The address of the player's login connection, what it reports until it joins. */
+    void loginAddress(InetSocketAddress at) {
+        address = at;
+    }
 
     @Override
     public InetSocketAddress getAddress() {

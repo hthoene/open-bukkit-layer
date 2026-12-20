@@ -157,7 +157,7 @@ final class Items {
     }
 
     private static void check(int status, String what) {
-        if (status != SoulCore.status.OK) {
+        if (status != SoulCore.STATUS_OK) {
             throw new FieldAccessException(
                     "Open Bukkit Layer: the server could not " + what + " an item stack (status " + status + ")");
         }

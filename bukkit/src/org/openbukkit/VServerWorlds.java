@@ -26,11 +26,11 @@ public abstract class VServerWorlds extends VServerAccess {
         for (long handle : handles) {
             if (handle == -1) continue;
             WorldApi.Info info = WorldApi.infoOf(handle);
-            if ((info.flags() & SoulWorlds.world_flag.LOADED) == 0) continue;
+            if ((info.flags() & SoulWorlds.WORLD_FLAG_LOADED) == 0) continue;
             int id = Native.index(handle);
             while (next.size() <= id) next.add(null);
             String key = info.dimension();
-            boolean extra = (info.flags() & SoulWorlds.world_flag.EXTRA) != 0;
+            boolean extra = (info.flags() & SoulWorlds.WORLD_FLAG_EXTRA) != 0;
             try {
                 next.set(id, (VWorld) VWorld.NEW.invokeExact(handle, key, VWorld.defaultName(key, extra)));
             } catch (Throwable t) {
@@ -119,9 +119,9 @@ public abstract class VServerWorlds extends VServerAccess {
             };
         }
         int environment = switch (creator.environment()) {
-            case NETHER -> SoulWorlds.environment.NETHER;
-            case THE_END -> SoulWorlds.environment.THE_END;
-            default -> SoulWorlds.environment.NORMAL;
+            case NETHER -> SoulWorlds.ENVIRONMENT_NETHER;
+            case THE_END -> SoulWorlds.ENVIRONMENT_THE_END;
+            default -> SoulWorlds.ENVIRONMENT_NORMAL;
         };
         // before the record: asking the plugin may use this thread's scratch
         String dimensionType = WorldStems.dimensionType(name, chunkGenerator);
@@ -141,17 +141,17 @@ public abstract class VServerWorlds extends VServerAccess {
             int base = chunkGenerator == null
                     ? 0
                     : switch (creator.type()) {
-                        case FLAT -> SoulWorlds.world_create_flag.FLAT_BASE;
-                        case AMPLIFIED -> SoulWorlds.world_create_flag.AMPLIFIED_BASE;
-                        case LARGE_BIOMES -> SoulWorlds.world_create_flag.LARGE_BIOMES_BASE;
+                        case FLAT -> SoulWorlds.WORLD_CREATE_FLAG_FLAT_BASE;
+                        case AMPLIFIED -> SoulWorlds.WORLD_CREATE_FLAG_AMPLIFIED_BASE;
+                        case LARGE_BIOMES -> SoulWorlds.WORLD_CREATE_FLAG_LARGE_BIOMES_BASE;
                         default -> 0;
                     };
             spec.set(
                     java.lang.foreign.ValueLayout.JAVA_INT,
                     SoulWorlds.WorldCreate.flags,
-                    SoulWorlds.world_create_flag.SEED
+                    SoulWorlds.WORLD_CREATE_FLAG_SEED
                             | base
-                            | (creator.generateStructures() ? 0 : SoulWorlds.world_create_flag.NO_STRUCTURES));
+                            | (creator.generateStructures() ? 0 : SoulWorlds.WORLD_CREATE_FLAG_NO_STRUCTURES));
             if (dimensionType != null) {
                 str(arena, spec, SoulWorlds.WorldCreate.dimension_type, dimensionType);
             }
@@ -178,7 +178,7 @@ public abstract class VServerWorlds extends VServerAccess {
                         java.lang.foreign.ValueLayout.JAVA_INT,
                         SoulWorlds.WorldCreate.flags,
                         spec.get(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.flags)
-                                | SoulWorlds.world_create_flag.SPAWN);
+                                | SoulWorlds.WORLD_CREATE_FLAG_SPAWN);
             }
             MemorySegment out = arena.allocate(SoulCore.WorldHandle.SIZE, 8);
             Creating creating = new Creating(creator, key, name, dimensionType, new VWorld[1]);
@@ -334,7 +334,7 @@ public abstract class VServerWorlds extends VServerAccess {
         // Paper fires its unload event after the checks that answer false (main world, players in it)
         if (loaded.id != 0 && loaded.getPlayers().isEmpty()) PaperRefusals.syncEvent("WorldUnloadEvent");
         int status = SoulWorlds.unload_now(Ctx.current(), Native.scratch().world(loaded.handle), save ? 1 : 0);
-        if (status != SoulCore.status.OK) return false;
+        if (status != SoulCore.STATUS_OK) return false;
         Api.forgetWorld(loaded.handle);
         List<VWorld> next = new ArrayList<>(worlds);
         next.set(loaded.id, null);

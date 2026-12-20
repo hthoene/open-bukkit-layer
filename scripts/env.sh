@@ -350,11 +350,33 @@ class_key() {
     } | sha256sum | cut -c1-32
 }
 
+# A class path (a:b) as the Java tools read it: on Windows (Git Bash) C:\a;C:\b.
+java_path() {
+    case "$(uname -s)" in
+        MINGW* | MSYS* | CYGWIN*) [[ -z "$1" ]] || cygpath -wp -- "$1" ;;
+        *) printf '%s\n' "$1" ;;
+    esac
+}
+
+# The paths read from stdin, one per line, quoted for a javac argument file: on Windows (Git
+# Bash) as C:/a/b, the form javac reads there (Git Bash converts arguments, not file contents).
+java_arg_lines() {
+    case "$(uname -s)" in
+        MINGW* | MSYS* | CYGWIN*) cygpath -m -f - ;;
+        *) cat ;;
+    esac | sed 's/.*/"&"/'
+}
+
 # javac into <out dir>: javac_classes <out dir> <class path> <source dir>...
+# The sources go to javac in a file (Windows limits a command line to 32767 characters), and
+# class files whose names differ only in case fail the compilation: they are one file on Windows
+# and macOS.
 javac_classes() {
-    local out="$1" cp="$2"
+    local out="$1" cp="$2" sources status=0 clash
     shift 2
     mkdir -p "$out"
+    sources="$(mktemp)"
+    find "$@" -name '*.java' | java_arg_lines >"$sources"
     local analysis=()
     if [[ "${JAVA_ANALYSIS:-}" == 1 ]]; then
         local p
@@ -363,12 +385,15 @@ javac_classes() {
         done
         analysis+=(-J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED
             -J--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED
-            -XDcompilePolicy=simple --should-stop=ifError=FLOW -processorpath "$ERRORPRONE_CP"
+            -XDcompilePolicy=simple --should-stop=ifError=FLOW -processorpath "$(java_path "$ERRORPRONE_CP")"
             "-Xplugin:ErrorProne -XepDisableAllWarnings")
     fi
-    # shellcheck disable=SC2046
     "$JAVAC" "${analysis[@]}" --release "$JAVA_RELEASE" -encoding UTF-8 -Xlint:all,-deprecation,-removal,-serial,-processing,-options,-restricted,-path,-classfile -Werror \
-        -cp "$cp" -d "$out" $(find "$@" -name '*.java')
+        -cp "$(java_path "$cp")" -d "$out" "@$(java_path "$sources")" || status=$?
+    rm -f "$sources"
+    ((status == 0)) || return "$status"
+    clash="$(cd "$out" && find . -name '*.class' | sort -f | uniq -Di)"
+    [[ -z "$clash" ]] || { printf 'class files whose names differ only in case:\n%s\n' "$clash" >&2; return 1; }
 }
 
 # The host the test scripts run: SERVER_CMD (any host, an absolute command; it runs in the test

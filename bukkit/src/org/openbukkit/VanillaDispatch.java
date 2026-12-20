@@ -36,7 +36,7 @@ final class VanillaDispatch {
     }
 
     static void apply(int world, String line, String what) {
-        if (!dispatch(world, SoulCommands.sender.CONSOLE, null, 0, 0, 0, line, true)) {
+        if (!dispatch(world, SoulCommands.SENDER_CONSOLE, null, 0, 0, 0, line, true)) {
             throw new IllegalStateException(what + " could not be applied");
         }
     }
@@ -44,7 +44,7 @@ final class VanillaDispatch {
     static boolean run(CommandSender sender, String line, boolean requireSuccess) {
         String command = line.startsWith("/") ? line.substring(1) : line;
         int world = 0;
-        int kind = SoulCommands.sender.CONSOLE;
+        int kind = SoulCommands.SENDER_CONSOLE;
         if (sender instanceof Entity e && !(e.getWorld() instanceof VWorld)
                 || sender instanceof BlockCommandSender b && !(b.getBlock().getWorld() instanceof VWorld)) {
             return refuse(sender, command);
@@ -55,7 +55,7 @@ final class VanillaDispatch {
         double z = 0;
         if (sender instanceof Entity e && e.getWorld() instanceof VWorld w) {
             world = w.id;
-            kind = e instanceof Player ? SoulCommands.sender.PLAYER : SoulCommands.sender.ENTITY;
+            kind = e instanceof Player ? SoulCommands.SENDER_PLAYER : SoulCommands.SENDER_ENTITY;
             entity = e.getUniqueId();
             Location at = e.getLocation();
             x = at.getX();
@@ -64,7 +64,7 @@ final class VanillaDispatch {
         } else if (sender instanceof BlockCommandSender b && b.getBlock().getWorld() instanceof VWorld w) {
             Block block = b.getBlock();
             world = w.id;
-            kind = SoulCommands.sender.COMMAND_BLOCK;
+            kind = SoulCommands.SENDER_COMMAND_BLOCK;
             x = block.getX() + 0.5;
             y = block.getY() + 0.5;
             z = block.getZ() + 0.5;
@@ -112,7 +112,7 @@ final class VanillaDispatch {
             str.set(JAVA_LONG, SoulCore.Str.len, bytes.length);
             MemorySegment out = arena.allocate(SoulCommands.CommandResult.SIZE, 8);
             int status = SoulCommands.run(Ctx.current(), handle, sender, str, out);
-            if (status != SoulCore.status.OK) {
+            if (status != SoulCore.STATUS_OK) {
                 LOG.warning("Command failed with status " + status + ": " + Native.lastError());
                 return false;
             }

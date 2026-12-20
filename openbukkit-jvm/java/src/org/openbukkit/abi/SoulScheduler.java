@@ -16,11 +16,8 @@ public final class SoulScheduler {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 2;
 
-    /** Constants task_flag. */
-    public static final class task_flag {
-        private task_flag() {}
-        public static final int BETWEEN_TICKS = 1;
-    }
+    // Constants task_flag.
+    public static final int TASK_FLAG_BETWEEN_TICKS = 1;
 
     /** Record TaskSpec: layout, size and field offsets. */
     public static final class TaskSpec {

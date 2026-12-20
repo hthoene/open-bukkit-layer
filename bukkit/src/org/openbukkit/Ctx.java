@@ -82,7 +82,7 @@ public final class Ctx {
     }
 
     static boolean found(int status, String what) {
-        if (status == SoulCore.status.NOT_FOUND) return false;
+        if (status == SoulCore.STATUS_NOT_FOUND) return false;
         check(status, what);
         return true;
     }
@@ -96,7 +96,7 @@ public final class Ctx {
 
     /** Throws for a failed owner-bound call. */
     public static void check(int status, String what) {
-        if (status == SoulCore.status.OK) {
+        if (status == SoulCore.STATUS_OK) {
             return;
         }
         throw switch (status) {

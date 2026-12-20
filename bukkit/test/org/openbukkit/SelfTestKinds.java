@@ -560,7 +560,7 @@ final class SelfTestKinds {
         java.util.Date expires = new java.util.Date(4_000_000_000_000L);
         var listed = VBanEntry.listed(
                 VBanList.IPS.parse("10.1.2.3"),
-                org.openbukkit.abi.SoulServer.access_list.IP_BAN,
+                org.openbukkit.abi.SoulServer.ACCESS_LIST_IP_BAN,
                 new UUID(0, 0),
                 "10.1.2.3",
                 "spam",

@@ -81,72 +81,72 @@ final class BlockSystemEvents {
     private BlockSystemEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(BlockRedstoneEvent.class, SoulEvents.event.BLOCK_REDSTONE);
-        m.put(NotePlayEvent.class, SoulEvents.event.NOTE_PLAY);
-        m.put(BellRingEvent.class, SoulEvents.event.BELL_RING);
-        m.put(io.papermc.paper.event.block.BellRingEvent.class, SoulEvents.event.BELL_RING);
-        m.put(BellResonateEvent.class, SoulEvents.event.BELL_RESONATE);
-        m.put(BellRevealRaiderEvent.class, SoulEvents.event.BELL_RESONATE);
-        m.put(TNTPrimeEvent.class, SoulEvents.event.TNT_PRIME);
-        m.put(com.destroystokyo.paper.event.block.TNTPrimeEvent.class, SoulEvents.event.TNT_PRIME);
-        m.put(SpongeAbsorbEvent.class, SoulEvents.event.SPONGE_ABSORB);
-        m.put(MoistureChangeEvent.class, SoulEvents.event.MOISTURE_CHANGE);
-        m.put(CauldronLevelChangeEvent.class, SoulEvents.event.CAULDRON_LEVEL_CHANGE);
-        m.put(FluidLevelChangeEvent.class, SoulEvents.event.FLUID_LEVEL_CHANGE);
-        m.put(BlockPhysicsEvent.class, SoulEvents.event.BLOCK_PHYSICS);
-        m.put(BlockDamageEvent.class, SoulEvents.event.BLOCK_DAMAGE);
-        m.put(BlockDamageAbortEvent.class, SoulEvents.event.BLOCK_DAMAGE_ABORT);
-        m.put(BlockCanBuildEvent.class, SoulEvents.event.BLOCK_CAN_BUILD);
-        m.put(BlockDispenseArmorEvent.class, SoulEvents.event.BLOCK_DISPENSE_ARMOR);
-        m.put(BlockShearEntityEvent.class, SoulEvents.event.BLOCK_SHEAR_ENTITY);
-        m.put(BlockDispenseLootEvent.class, SoulEvents.event.BLOCK_DISPENSE_LOOT);
-        m.put(EntityBlockFormEvent.class, SoulEvents.event.ENTITY_BLOCK_FORM);
-        m.put(SculkBloomEvent.class, SoulEvents.event.SCULK_BLOOM);
-        m.put(VaultDisplayItemEvent.class, SoulEvents.event.VAULT_DISPLAY_ITEM);
-        m.put(VaultChangeStateEvent.class, SoulEvents.event.VAULT_CHANGE_STATE);
-        m.put(BeaconActivatedEvent.class, SoulEvents.event.BEACON_ACTIVATE);
-        m.put(BeaconDeactivatedEvent.class, SoulEvents.event.BEACON_DEACTIVATE);
-        m.put(BeaconEffectEvent.class, SoulEvents.event.BEACON_APPLY_EFFECT);
-        m.put(BlockBreakBlockEvent.class, SoulEvents.event.BLOCK_BREAK_BLOCK);
-        m.put(BlockBreakProgressUpdateEvent.class, SoulEvents.event.BLOCK_BREAK_PROGRESS);
-        m.put(BlockFailedDispenseEvent.class, SoulEvents.event.BLOCK_FAILED_DISPENSE);
-        m.put(BlockPreDispenseEvent.class, SoulEvents.event.BLOCK_PRE_DISPENSE);
-        m.put(DragonEggFormEvent.class, SoulEvents.event.DRAGON_EGG_FORM);
-        m.put(PlayerShearBlockEvent.class, SoulEvents.event.PLAYER_SHEAR_BLOCK);
-        m.put(TargetHitEvent.class, SoulEvents.event.TARGET_HIT);
-        m.put(BlockDestroyEvent.class, SoulEvents.event.BLOCK_DESTROY);
-        m.put(CompostItemEvent.class, SoulEvents.event.COMPOST_ITEM);
+        m.put(BlockRedstoneEvent.class, SoulEvents.EVENT_BLOCK_REDSTONE);
+        m.put(NotePlayEvent.class, SoulEvents.EVENT_NOTE_PLAY);
+        m.put(BellRingEvent.class, SoulEvents.EVENT_BELL_RING);
+        m.put(io.papermc.paper.event.block.BellRingEvent.class, SoulEvents.EVENT_BELL_RING);
+        m.put(BellResonateEvent.class, SoulEvents.EVENT_BELL_RESONATE);
+        m.put(BellRevealRaiderEvent.class, SoulEvents.EVENT_BELL_RESONATE);
+        m.put(TNTPrimeEvent.class, SoulEvents.EVENT_TNT_PRIME);
+        m.put(com.destroystokyo.paper.event.block.TNTPrimeEvent.class, SoulEvents.EVENT_TNT_PRIME);
+        m.put(SpongeAbsorbEvent.class, SoulEvents.EVENT_SPONGE_ABSORB);
+        m.put(MoistureChangeEvent.class, SoulEvents.EVENT_MOISTURE_CHANGE);
+        m.put(CauldronLevelChangeEvent.class, SoulEvents.EVENT_CAULDRON_LEVEL_CHANGE);
+        m.put(FluidLevelChangeEvent.class, SoulEvents.EVENT_FLUID_LEVEL_CHANGE);
+        m.put(BlockPhysicsEvent.class, SoulEvents.EVENT_BLOCK_PHYSICS);
+        m.put(BlockDamageEvent.class, SoulEvents.EVENT_BLOCK_DAMAGE);
+        m.put(BlockDamageAbortEvent.class, SoulEvents.EVENT_BLOCK_DAMAGE_ABORT);
+        m.put(BlockCanBuildEvent.class, SoulEvents.EVENT_BLOCK_CAN_BUILD);
+        m.put(BlockDispenseArmorEvent.class, SoulEvents.EVENT_BLOCK_DISPENSE_ARMOR);
+        m.put(BlockShearEntityEvent.class, SoulEvents.EVENT_BLOCK_SHEAR_ENTITY);
+        m.put(BlockDispenseLootEvent.class, SoulEvents.EVENT_BLOCK_DISPENSE_LOOT);
+        m.put(EntityBlockFormEvent.class, SoulEvents.EVENT_ENTITY_BLOCK_FORM);
+        m.put(SculkBloomEvent.class, SoulEvents.EVENT_SCULK_BLOOM);
+        m.put(VaultDisplayItemEvent.class, SoulEvents.EVENT_VAULT_DISPLAY_ITEM);
+        m.put(VaultChangeStateEvent.class, SoulEvents.EVENT_VAULT_CHANGE_STATE);
+        m.put(BeaconActivatedEvent.class, SoulEvents.EVENT_BEACON_ACTIVATE);
+        m.put(BeaconDeactivatedEvent.class, SoulEvents.EVENT_BEACON_DEACTIVATE);
+        m.put(BeaconEffectEvent.class, SoulEvents.EVENT_BEACON_APPLY_EFFECT);
+        m.put(BlockBreakBlockEvent.class, SoulEvents.EVENT_BLOCK_BREAK_BLOCK);
+        m.put(BlockBreakProgressUpdateEvent.class, SoulEvents.EVENT_BLOCK_BREAK_PROGRESS);
+        m.put(BlockFailedDispenseEvent.class, SoulEvents.EVENT_BLOCK_FAILED_DISPENSE);
+        m.put(BlockPreDispenseEvent.class, SoulEvents.EVENT_BLOCK_PRE_DISPENSE);
+        m.put(DragonEggFormEvent.class, SoulEvents.EVENT_DRAGON_EGG_FORM);
+        m.put(PlayerShearBlockEvent.class, SoulEvents.EVENT_PLAYER_SHEAR_BLOCK);
+        m.put(TargetHitEvent.class, SoulEvents.EVENT_TARGET_HIT);
+        m.put(BlockDestroyEvent.class, SoulEvents.EVENT_BLOCK_DESTROY);
+        m.put(CompostItemEvent.class, SoulEvents.EVENT_COMPOST_ITEM);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.BLOCK_REDSTONE -> redstone(h.reinterpret(SoulEvents.RedstoneEvent.SIZE));
-            case SoulEvents.event.NOTE_PLAY -> note(h.reinterpret(SoulEvents.NotePlayEvent.SIZE));
-            case SoulEvents.event.BELL_RING -> bell(h.reinterpret(SoulEvents.BellRingEvent.SIZE));
-            case SoulEvents.event.BELL_RESONATE -> resonate(h.reinterpret(SoulEvents.BellResonateEvent.SIZE));
-            case SoulEvents.event.TNT_PRIME -> tnt(h.reinterpret(SoulEvents.TntPrimeEvent.SIZE));
-            case SoulEvents.event.SPONGE_ABSORB -> sponge(h.reinterpret(SoulEvents.SpongeAbsorbEvent.SIZE));
-            case SoulEvents.event.MOISTURE_CHANGE,
-                    SoulEvents.event.FLUID_LEVEL_CHANGE,
-                    SoulEvents.event.DRAGON_EGG_FORM -> change(kind, h.reinterpret(SoulEvents.BlockChangeEvent.SIZE));
-            case SoulEvents.event.CAULDRON_LEVEL_CHANGE -> cauldron(h.reinterpret(SoulEvents.CauldronEvent.SIZE));
-            case SoulEvents.event.BLOCK_PHYSICS -> physics(h.reinterpret(SoulEvents.PhysicsEvent.SIZE));
-            case SoulEvents.event.BLOCK_DAMAGE, SoulEvents.event.BLOCK_DAMAGE_ABORT ->
+            case SoulEvents.EVENT_BLOCK_REDSTONE -> redstone(h.reinterpret(SoulEvents.RedstoneEvent.SIZE));
+            case SoulEvents.EVENT_NOTE_PLAY -> note(h.reinterpret(SoulEvents.NotePlayEvent.SIZE));
+            case SoulEvents.EVENT_BELL_RING -> bell(h.reinterpret(SoulEvents.BellRingEvent.SIZE));
+            case SoulEvents.EVENT_BELL_RESONATE -> resonate(h.reinterpret(SoulEvents.BellResonateEvent.SIZE));
+            case SoulEvents.EVENT_TNT_PRIME -> tnt(h.reinterpret(SoulEvents.TntPrimeEvent.SIZE));
+            case SoulEvents.EVENT_SPONGE_ABSORB -> sponge(h.reinterpret(SoulEvents.SpongeAbsorbEvent.SIZE));
+            case SoulEvents.EVENT_MOISTURE_CHANGE,
+                    SoulEvents.EVENT_FLUID_LEVEL_CHANGE,
+                    SoulEvents.EVENT_DRAGON_EGG_FORM -> change(kind, h.reinterpret(SoulEvents.BlockChangeEvent.SIZE));
+            case SoulEvents.EVENT_CAULDRON_LEVEL_CHANGE -> cauldron(h.reinterpret(SoulEvents.CauldronEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_PHYSICS -> physics(h.reinterpret(SoulEvents.PhysicsEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_DAMAGE, SoulEvents.EVENT_BLOCK_DAMAGE_ABORT ->
                 damage(kind, h.reinterpret(SoulEvents.BlockDamageEvent.SIZE));
-            case SoulEvents.event.BLOCK_CAN_BUILD -> canBuild(h.reinterpret(SoulEvents.CanBuildEvent.SIZE));
-            case SoulEvents.event.BLOCK_DISPENSE_ARMOR, SoulEvents.event.BLOCK_SHEAR_ENTITY ->
+            case SoulEvents.EVENT_BLOCK_CAN_BUILD -> canBuild(h.reinterpret(SoulEvents.CanBuildEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_DISPENSE_ARMOR, SoulEvents.EVENT_BLOCK_SHEAR_ENTITY ->
                 dispenseEntity(kind, h.reinterpret(SoulEvents.DispenseEntityEvent.SIZE));
-            case SoulEvents.event.BLOCK_DISPENSE_LOOT -> dispenseLoot(h.reinterpret(SoulEvents.LootEvent.SIZE));
-            case SoulEvents.event.ENTITY_BLOCK_FORM -> entityForm(h.reinterpret(SoulEvents.EntityBlockFormEvent.SIZE));
-            case SoulEvents.event.SCULK_BLOOM -> bloom(h.reinterpret(SoulEvents.SculkBloomEvent.SIZE));
-            case SoulEvents.event.VAULT_DISPLAY_ITEM -> vaultItem(h.reinterpret(SoulEvents.BlockItemEvent.SIZE));
-            case SoulEvents.event.VAULT_CHANGE_STATE ->
+            case SoulEvents.EVENT_BLOCK_DISPENSE_LOOT -> dispenseLoot(h.reinterpret(SoulEvents.LootEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_BLOCK_FORM -> entityForm(h.reinterpret(SoulEvents.EntityBlockFormEvent.SIZE));
+            case SoulEvents.EVENT_SCULK_BLOOM -> bloom(h.reinterpret(SoulEvents.SculkBloomEvent.SIZE));
+            case SoulEvents.EVENT_VAULT_DISPLAY_ITEM -> vaultItem(h.reinterpret(SoulEvents.BlockItemEvent.SIZE));
+            case SoulEvents.EVENT_VAULT_CHANGE_STATE ->
                 vaultState(h.reinterpret(SoulEvents.PlayerBlockChangeEvent.SIZE));
-            case SoulEvents.event.BEACON_ACTIVATE,
-                    SoulEvents.event.BEACON_DEACTIVATE,
-                    SoulEvents.event.BLOCK_FAILED_DISPENSE ->
+            case SoulEvents.EVENT_BEACON_ACTIVATE,
+                    SoulEvents.EVENT_BEACON_DEACTIVATE,
+                    SoulEvents.EVENT_BLOCK_FAILED_DISPENSE ->
                 plain(kind, h.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
-            case SoulEvents.event.BEACON_APPLY_EFFECT -> beacon(h.reinterpret(SoulEvents.BeaconApplyEvent.SIZE));
+            case SoulEvents.EVENT_BEACON_APPLY_EFFECT -> beacon(h.reinterpret(SoulEvents.BeaconApplyEvent.SIZE));
             default -> BlockSystemEventsMore.create(kind, h);
         };
     }
@@ -287,12 +287,12 @@ final class BlockSystemEvents {
                 : null;
         int cause = e.get(JAVA_INT, SoulEvents.TntPrimeEvent.cause);
         TNTPrimeEvent.PrimeCause primeCause = switch (cause) {
-            case SoulEvents.tnt_cause.REDSTONE -> TNTPrimeEvent.PrimeCause.REDSTONE;
-            case SoulEvents.tnt_cause.PLAYER -> TNTPrimeEvent.PrimeCause.PLAYER;
-            case SoulEvents.tnt_cause.EXPLOSION -> TNTPrimeEvent.PrimeCause.EXPLOSION;
-            case SoulEvents.tnt_cause.PROJECTILE -> TNTPrimeEvent.PrimeCause.PROJECTILE;
-            case SoulEvents.tnt_cause.BLOCK_BREAK -> TNTPrimeEvent.PrimeCause.BLOCK_BREAK;
-            case SoulEvents.tnt_cause.DISPENSER -> TNTPrimeEvent.PrimeCause.DISPENSER;
+            case SoulEvents.TNT_CAUSE_REDSTONE -> TNTPrimeEvent.PrimeCause.REDSTONE;
+            case SoulEvents.TNT_CAUSE_PLAYER -> TNTPrimeEvent.PrimeCause.PLAYER;
+            case SoulEvents.TNT_CAUSE_EXPLOSION -> TNTPrimeEvent.PrimeCause.EXPLOSION;
+            case SoulEvents.TNT_CAUSE_PROJECTILE -> TNTPrimeEvent.PrimeCause.PROJECTILE;
+            case SoulEvents.TNT_CAUSE_BLOCK_BREAK -> TNTPrimeEvent.PrimeCause.BLOCK_BREAK;
+            case SoulEvents.TNT_CAUSE_DISPENSER -> TNTPrimeEvent.PrimeCause.DISPENSER;
             default -> TNTPrimeEvent.PrimeCause.FIRE;
         };
         List<Event> events = new ArrayList<>();
@@ -301,13 +301,13 @@ final class BlockSystemEvents {
         }
         if (Events.listens(com.destroystokyo.paper.event.block.TNTPrimeEvent.class)) {
             var reason = switch (cause) {
-                case SoulEvents.tnt_cause.REDSTONE ->
+                case SoulEvents.TNT_CAUSE_REDSTONE ->
                     com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.REDSTONE;
-                case SoulEvents.tnt_cause.EXPLOSION ->
+                case SoulEvents.TNT_CAUSE_EXPLOSION ->
                     com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.EXPLOSION;
-                case SoulEvents.tnt_cause.PROJECTILE ->
+                case SoulEvents.TNT_CAUSE_PROJECTILE ->
                     com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.PROJECTILE;
-                case SoulEvents.tnt_cause.PLAYER -> com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.ITEM;
+                case SoulEvents.TNT_CAUSE_PLAYER -> com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.ITEM;
                 default -> com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.FIRE;
             };
             events.add(new com.destroystokyo.paper.event.block.TNTPrimeEvent(block, reason, entity));
@@ -345,8 +345,8 @@ final class BlockSystemEvents {
 
     private static Events.State change(int kind, MemorySegment e) {
         Class<? extends Event> type = switch (kind) {
-            case SoulEvents.event.MOISTURE_CHANGE -> MoistureChangeEvent.class;
-            case SoulEvents.event.FLUID_LEVEL_CHANGE -> FluidLevelChangeEvent.class;
+            case SoulEvents.EVENT_MOISTURE_CHANGE -> MoistureChangeEvent.class;
+            case SoulEvents.EVENT_FLUID_LEVEL_CHANGE -> FluidLevelChangeEvent.class;
             default -> DragonEggFormEvent.class;
         };
         VWorld w = w(e, SoulEvents.BlockChangeEvent.world);
@@ -358,8 +358,8 @@ final class BlockSystemEvents {
         int next = e.get(JAVA_INT, SoulEvents.BlockChangeEvent.new_state);
         BlockState state = VBlockState.create(w, p[0], p[1], p[2], next);
         Event event = switch (kind) {
-            case SoulEvents.event.MOISTURE_CHANGE -> new MoistureChangeEvent(block, state);
-            case SoulEvents.event.FLUID_LEVEL_CHANGE -> new FluidLevelChangeEvent(block, VBlockData.of(next));
+            case SoulEvents.EVENT_MOISTURE_CHANGE -> new MoistureChangeEvent(block, state);
+            case SoulEvents.EVENT_FLUID_LEVEL_CHANGE -> new FluidLevelChangeEvent(block, VBlockData.of(next));
             default -> new DragonEggFormEvent(block, state, null);
         };
         return EventStates.Fire.of(e, event);
@@ -373,16 +373,16 @@ final class BlockSystemEvents {
         int[] p = pos(e, SoulEvents.CauldronEvent.pos);
         Entity entity = WorldEvents.entity(w, uuid(e, SoulEvents.CauldronEvent.entity), null);
         var reason = switch (e.get(JAVA_INT, SoulEvents.CauldronEvent.reason)) {
-            case SoulEvents.cauldron_reason.BUCKET_FILL -> CauldronLevelChangeEvent.ChangeReason.BUCKET_FILL;
-            case SoulEvents.cauldron_reason.BUCKET_EMPTY -> CauldronLevelChangeEvent.ChangeReason.BUCKET_EMPTY;
-            case SoulEvents.cauldron_reason.BOTTLE_FILL -> CauldronLevelChangeEvent.ChangeReason.BOTTLE_FILL;
-            case SoulEvents.cauldron_reason.BOTTLE_EMPTY -> CauldronLevelChangeEvent.ChangeReason.BOTTLE_EMPTY;
-            case SoulEvents.cauldron_reason.BANNER_WASH -> CauldronLevelChangeEvent.ChangeReason.BANNER_WASH;
-            case SoulEvents.cauldron_reason.ARMOR_WASH -> CauldronLevelChangeEvent.ChangeReason.ARMOR_WASH;
-            case SoulEvents.cauldron_reason.SHULKER_WASH -> CauldronLevelChangeEvent.ChangeReason.SHULKER_WASH;
-            case SoulEvents.cauldron_reason.EXTINGUISH -> CauldronLevelChangeEvent.ChangeReason.EXTINGUISH;
-            case SoulEvents.cauldron_reason.EVAPORATE -> CauldronLevelChangeEvent.ChangeReason.EVAPORATE;
-            case SoulEvents.cauldron_reason.NATURAL_FILL -> CauldronLevelChangeEvent.ChangeReason.NATURAL_FILL;
+            case SoulEvents.CAULDRON_REASON_BUCKET_FILL -> CauldronLevelChangeEvent.ChangeReason.BUCKET_FILL;
+            case SoulEvents.CAULDRON_REASON_BUCKET_EMPTY -> CauldronLevelChangeEvent.ChangeReason.BUCKET_EMPTY;
+            case SoulEvents.CAULDRON_REASON_BOTTLE_FILL -> CauldronLevelChangeEvent.ChangeReason.BOTTLE_FILL;
+            case SoulEvents.CAULDRON_REASON_BOTTLE_EMPTY -> CauldronLevelChangeEvent.ChangeReason.BOTTLE_EMPTY;
+            case SoulEvents.CAULDRON_REASON_BANNER_WASH -> CauldronLevelChangeEvent.ChangeReason.BANNER_WASH;
+            case SoulEvents.CAULDRON_REASON_ARMOR_WASH -> CauldronLevelChangeEvent.ChangeReason.ARMOR_WASH;
+            case SoulEvents.CAULDRON_REASON_SHULKER_WASH -> CauldronLevelChangeEvent.ChangeReason.SHULKER_WASH;
+            case SoulEvents.CAULDRON_REASON_EXTINGUISH -> CauldronLevelChangeEvent.ChangeReason.EXTINGUISH;
+            case SoulEvents.CAULDRON_REASON_EVAPORATE -> CauldronLevelChangeEvent.ChangeReason.EVAPORATE;
+            case SoulEvents.CAULDRON_REASON_NATURAL_FILL -> CauldronLevelChangeEvent.ChangeReason.NATURAL_FILL;
             default -> CauldronLevelChangeEvent.ChangeReason.UNKNOWN;
         };
         BlockState next = VBlockState.create(w, p[0], p[1], p[2], e.get(JAVA_INT, SoulEvents.CauldronEvent.new_state));
@@ -449,7 +449,7 @@ final class BlockSystemEvents {
     }
 
     private static Events.State damage(int kind, MemorySegment e) {
-        boolean abort = kind == SoulEvents.event.BLOCK_DAMAGE_ABORT;
+        boolean abort = kind == SoulEvents.EVENT_BLOCK_DAMAGE_ABORT;
         VWorld w = w(e, SoulEvents.BlockDamageEvent.world);
         Player player = Layer.server.players.get(uuid(e, SoulEvents.BlockDamageEvent.player));
         if (w == null
@@ -494,7 +494,7 @@ final class BlockSystemEvents {
     }
 
     private static Events.State dispenseEntity(int kind, MemorySegment e) {
-        boolean armor = kind == SoulEvents.event.BLOCK_DISPENSE_ARMOR;
+        boolean armor = kind == SoulEvents.EVENT_BLOCK_DISPENSE_ARMOR;
         VWorld w = w(e, SoulEvents.DispenseEntityEvent.world);
         if (w == null || !Events.listens(armor ? BlockDispenseArmorEvent.class : BlockShearEntityEvent.class)) {
             return null;
@@ -627,8 +627,8 @@ final class BlockSystemEvents {
 
     private static Events.State plain(int kind, MemorySegment e) {
         Class<? extends Event> type = switch (kind) {
-            case SoulEvents.event.BEACON_ACTIVATE -> BeaconActivatedEvent.class;
-            case SoulEvents.event.BEACON_DEACTIVATE -> BeaconDeactivatedEvent.class;
+            case SoulEvents.EVENT_BEACON_ACTIVATE -> BeaconActivatedEvent.class;
+            case SoulEvents.EVENT_BEACON_DEACTIVATE -> BeaconDeactivatedEvent.class;
             default -> BlockFailedDispenseEvent.class;
         };
         VWorld w = w(e, SoulEvents.PlayerBlockEvent.world);
@@ -637,8 +637,8 @@ final class BlockSystemEvents {
         }
         Block block = block(w, pos(e, SoulEvents.PlayerBlockEvent.pos));
         Event event = switch (kind) {
-            case SoulEvents.event.BEACON_ACTIVATE -> new BeaconActivatedEvent(block);
-            case SoulEvents.event.BEACON_DEACTIVATE -> new BeaconDeactivatedEvent(block);
+            case SoulEvents.EVENT_BEACON_ACTIVATE -> new BeaconActivatedEvent(block);
+            case SoulEvents.EVENT_BEACON_DEACTIVATE -> new BeaconDeactivatedEvent(block);
             default -> new BlockFailedDispenseEvent(block);
         };
         return EventStates.Fire.of(e, event);

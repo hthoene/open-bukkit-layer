@@ -35,12 +35,12 @@ final class EntityApi {
         List<UUID> out = new ArrayList<>();
         int st = Native.forEach(call, item -> out.add(Native.uuid(item)));
         status[0] = st;
-        return st == SoulCore.status.OK ? out : List.of();
+        return st == SoulCore.STATUS_OK ? out : List.of();
     }
 
     /** A {@code Text} record of JSON text. */
     static MemorySegment json(Native.Scratch s, String json) {
-        return s.text(json, SoulCore.text_format.JSON);
+        return s.text(json, SoulCore.TEXT_FORMAT_JSON);
     }
 
     /**
@@ -51,7 +51,7 @@ final class EntityApi {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
         int status = SoulInventories.slot(Ctx.current(), s.uuid(holder), s.str(slot), out);
-        if (status == SoulCore.status.OK) {
+        if (status == SoulCore.STATUS_OK) {
             String text = Api.takeInventory(out.get(JAVA_LONG, 0));
             snbt[0] = text.isEmpty() ? "{}" : text;
         }

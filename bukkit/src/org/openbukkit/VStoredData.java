@@ -39,16 +39,16 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
 
     static VStoredData world(World world) {
         NativeProps.worlds("World.getPersistentDataContainer");
-        return new VStoredData(world, SoulWorlds.data_scope.WORLD, 0, 0);
+        return new VStoredData(world, SoulWorlds.DATA_SCOPE_WORLD, 0, 0);
     }
 
     static VStoredData chunk(World world, int x, int z) {
         NativeProps.worlds("Chunk.getPersistentDataContainer");
-        return new VStoredData(world, SoulWorlds.data_scope.CHUNK, x, z);
+        return new VStoredData(world, SoulWorlds.DATA_SCOPE_CHUNK, x, z);
     }
 
     private String what() {
-        return scope == SoulWorlds.data_scope.WORLD
+        return scope == SoulWorlds.DATA_SCOPE_WORLD
                 ? "World.getPersistentDataContainer"
                 : "Chunk.getPersistentDataContainer";
     }

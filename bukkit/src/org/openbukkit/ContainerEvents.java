@@ -51,26 +51,26 @@ final class ContainerEvents {
     private ContainerEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(FurnaceSmeltEvent.class, SoulEvents.event.FURNACE_SMELT);
-        m.put(FurnaceBurnEvent.class, SoulEvents.event.FURNACE_BURN);
-        m.put(FurnaceExtractEvent.class, SoulEvents.event.FURNACE_EXTRACT);
-        m.put(BrewEvent.class, SoulEvents.event.BREW);
-        m.put(InventoryMoveItemEvent.class, SoulEvents.event.INVENTORY_MOVE_ITEM);
-        m.put(CraftItemEvent.class, SoulEvents.event.CRAFT_ITEM);
-        m.put(PrepareAnvilEvent.class, SoulEvents.event.ANVIL_PREPARE);
-        m.put(PrepareHopperTransferEvent.class, SoulEvents.event.INVENTORY_MOVE_ITEM);
-        m.put(ItemCraftedEvent.class, SoulEvents.event.CRAFT_ITEM);
+        m.put(FurnaceSmeltEvent.class, SoulEvents.EVENT_FURNACE_SMELT);
+        m.put(FurnaceBurnEvent.class, SoulEvents.EVENT_FURNACE_BURN);
+        m.put(FurnaceExtractEvent.class, SoulEvents.EVENT_FURNACE_EXTRACT);
+        m.put(BrewEvent.class, SoulEvents.EVENT_BREW);
+        m.put(InventoryMoveItemEvent.class, SoulEvents.EVENT_INVENTORY_MOVE_ITEM);
+        m.put(CraftItemEvent.class, SoulEvents.EVENT_CRAFT_ITEM);
+        m.put(PrepareAnvilEvent.class, SoulEvents.EVENT_ANVIL_PREPARE);
+        m.put(PrepareHopperTransferEvent.class, SoulEvents.EVENT_INVENTORY_MOVE_ITEM);
+        m.put(ItemCraftedEvent.class, SoulEvents.EVENT_CRAFT_ITEM);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.FURNACE_SMELT -> smelt(h.reinterpret(SoulEvents.SmeltEvent.SIZE));
-            case SoulEvents.event.FURNACE_BURN -> burn(h.reinterpret(SoulEvents.FuelBurnEvent.SIZE));
-            case SoulEvents.event.FURNACE_EXTRACT -> extract(h.reinterpret(SoulEvents.FurnaceExtractEvent.SIZE));
-            case SoulEvents.event.BREW -> brew(h.reinterpret(SoulEvents.BrewEvent.SIZE));
-            case SoulEvents.event.INVENTORY_MOVE_ITEM -> move(h.reinterpret(SoulEvents.ItemMoveEvent.SIZE));
-            case SoulEvents.event.CRAFT_ITEM -> craft(h.reinterpret(SoulEvents.CraftEvent.SIZE));
-            case SoulEvents.event.ANVIL_PREPARE -> AnvilPrepare.of(h.reinterpret(SoulEvents.AnvilPrepareEvent.SIZE));
+            case SoulEvents.EVENT_FURNACE_SMELT -> smelt(h.reinterpret(SoulEvents.SmeltEvent.SIZE));
+            case SoulEvents.EVENT_FURNACE_BURN -> burn(h.reinterpret(SoulEvents.FuelBurnEvent.SIZE));
+            case SoulEvents.EVENT_FURNACE_EXTRACT -> extract(h.reinterpret(SoulEvents.FurnaceExtractEvent.SIZE));
+            case SoulEvents.EVENT_BREW -> brew(h.reinterpret(SoulEvents.BrewEvent.SIZE));
+            case SoulEvents.EVENT_INVENTORY_MOVE_ITEM -> move(h.reinterpret(SoulEvents.ItemMoveEvent.SIZE));
+            case SoulEvents.EVENT_CRAFT_ITEM -> craft(h.reinterpret(SoulEvents.CraftEvent.SIZE));
+            case SoulEvents.EVENT_ANVIL_PREPARE -> AnvilPrepare.of(h.reinterpret(SoulEvents.AnvilPrepareEvent.SIZE));
             default -> null;
         };
     }
@@ -89,7 +89,7 @@ final class ContainerEvents {
             ItemStack v = s == null ? ItemStack.empty() : s;
             if (!v.equals(written[0])) {
                 written[0] = v.clone();
-                e.set(JAVA_LONG, offset, v.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(v)));
+                e.set(JAVA_LONG, offset, v.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : Api.stack(VItemStack.snbt(v)));
             }
         };
     }

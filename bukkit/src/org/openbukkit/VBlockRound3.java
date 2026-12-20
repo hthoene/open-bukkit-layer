@@ -110,7 +110,7 @@ final class VBlockRound3 {
                 n.pos(s.getX(), s.getY(), s.getZ()),
                 spec,
                 out);
-        if (status == SoulCore.status.INVALID_ARGUMENT) {
+        if (status == SoulCore.STATUS_INVALID_ARGUMENT) {
             throw new IllegalStateException(what + ": the block is not of this kind any more");
         }
         Ctx.check(status, what);
@@ -351,7 +351,7 @@ final class VBlockRound3 {
         @Override
         default Creaking spawnCreaking() {
             MemorySegment v = act(this, CREAKING_HEART_SPAWN, 0, null, null, "CreakingHeart.spawnCreaking");
-            if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.UUID) {
+            if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.VALUE_TAG_UUID) {
                 return null;
             }
             UUID id = NativeProps.uuidOf(v);
@@ -362,7 +362,7 @@ final class VBlockRound3 {
         @Override
         default Location spreadResin() {
             MemorySegment v = act(this, CREAKING_HEART_SPREAD, 0, null, null, "CreakingHeart.spreadResin");
-            if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.VEC3) {
+            if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.VALUE_TAG_VEC3) {
                 return null;
             }
             return new Location(

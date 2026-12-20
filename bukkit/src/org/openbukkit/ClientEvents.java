@@ -65,42 +65,42 @@ final class ClientEvents {
             java.util.Set.of(PlayerHideEntityEvent.class, PlayerShowEntityEvent.class);
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(PlayerClientOptionsChangeEvent.class, SoulEvents.event.PLAYER_CLIENT_OPTIONS);
-        m.put(PlayerChangedMainHandEvent.class, SoulEvents.event.PLAYER_CLIENT_OPTIONS);
-        m.put(PlayerClientLoadedWorldEvent.class, SoulEvents.event.PLAYER_CLIENT_LOADED);
-        m.put(PlayerInputEvent.class, SoulEvents.event.PLAYER_INPUT);
-        m.put(PlayerArmSwingEvent.class, SoulEvents.event.PLAYER_ARM_SWING);
-        m.put(PlayerAnimationEvent.class, SoulEvents.event.PLAYER_ARM_SWING);
-        m.put(PlayerUseUnknownEntityEvent.class, SoulEvents.event.PLAYER_USE_UNKNOWN_ENTITY);
-        m.put(PlayerRecipeBookSettingsChangeEvent.class, SoulEvents.event.PLAYER_RECIPE_BOOK_SETTINGS);
-        m.put(PlayerConnectionCloseEvent.class, SoulEvents.event.PLAYER_CONNECTION_CLOSE);
-        m.put(AsyncPlayerSpawnLocationEvent.class, SoulEvents.event.PLAYER_SPAWN_LOCATION);
-        m.put(PlayerSpawnLocationEvent.class, SoulEvents.event.PLAYER_SPAWN_LOCATION);
-        m.put(ServerCommandEvent.class, SoulEvents.event.SERVER_COMMAND);
-        m.put(RemoteServerCommandEvent.class, SoulEvents.event.SERVER_COMMAND);
-        m.put(UnknownCommandEvent.class, SoulEvents.event.UNKNOWN_COMMAND);
+        m.put(PlayerClientOptionsChangeEvent.class, SoulEvents.EVENT_PLAYER_CLIENT_OPTIONS);
+        m.put(PlayerChangedMainHandEvent.class, SoulEvents.EVENT_PLAYER_CLIENT_OPTIONS);
+        m.put(PlayerClientLoadedWorldEvent.class, SoulEvents.EVENT_PLAYER_CLIENT_LOADED);
+        m.put(PlayerInputEvent.class, SoulEvents.EVENT_PLAYER_INPUT);
+        m.put(PlayerArmSwingEvent.class, SoulEvents.EVENT_PLAYER_ARM_SWING);
+        m.put(PlayerAnimationEvent.class, SoulEvents.EVENT_PLAYER_ARM_SWING);
+        m.put(PlayerUseUnknownEntityEvent.class, SoulEvents.EVENT_PLAYER_USE_UNKNOWN_ENTITY);
+        m.put(PlayerRecipeBookSettingsChangeEvent.class, SoulEvents.EVENT_PLAYER_RECIPE_BOOK_SETTINGS);
+        m.put(PlayerConnectionCloseEvent.class, SoulEvents.EVENT_PLAYER_CONNECTION_CLOSE);
+        m.put(AsyncPlayerSpawnLocationEvent.class, SoulEvents.EVENT_PLAYER_SPAWN_LOCATION);
+        m.put(PlayerSpawnLocationEvent.class, SoulEvents.EVENT_PLAYER_SPAWN_LOCATION);
+        m.put(ServerCommandEvent.class, SoulEvents.EVENT_SERVER_COMMAND);
+        m.put(RemoteServerCommandEvent.class, SoulEvents.EVENT_SERVER_COMMAND);
+        m.put(UnknownCommandEvent.class, SoulEvents.EVENT_UNKNOWN_COMMAND);
         m.put(PlayerPreLoginEvent.class, PreLogin.KIND);
-        m.put(ProfileWhitelistVerifyEvent.class, SoulEvents.event.PLAYER_LOGIN);
-        m.put(PlayerConnectionValidateLoginEvent.class, SoulEvents.event.PLAYER_LOGIN);
-        m.put(PlayerConnectionInitialConfigureEvent.class, SoulEvents.event.PLAYER_LOGIN);
-        m.put(org.bukkit.event.player.PlayerLinksSendEvent.class, SoulEvents.event.PLAYER_LOGIN);
+        m.put(ProfileWhitelistVerifyEvent.class, SoulEvents.EVENT_PLAYER_LOGIN);
+        m.put(PlayerConnectionValidateLoginEvent.class, SoulEvents.EVENT_PLAYER_LOGIN);
+        m.put(PlayerConnectionInitialConfigureEvent.class, SoulEvents.EVENT_PLAYER_LOGIN);
+        m.put(org.bukkit.event.player.PlayerLinksSendEvent.class, SoulEvents.EVENT_PLAYER_LOGIN);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.PLAYER_CLIENT_OPTIONS -> options(h.reinterpret(SoulEvents.ClientOptionsEvent.SIZE));
-            case SoulEvents.event.PLAYER_CLIENT_LOADED -> loaded(h.reinterpret(SoulEvents.ClientLoadedEvent.SIZE));
-            case SoulEvents.event.PLAYER_INPUT -> input(h.reinterpret(SoulEvents.InputEvent.SIZE));
-            case SoulEvents.event.PLAYER_ARM_SWING -> swing(h.reinterpret(SoulEvents.ArmSwingEvent.SIZE));
-            case SoulEvents.event.PLAYER_USE_UNKNOWN_ENTITY ->
+            case SoulEvents.EVENT_PLAYER_CLIENT_OPTIONS -> options(h.reinterpret(SoulEvents.ClientOptionsEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_CLIENT_LOADED -> loaded(h.reinterpret(SoulEvents.ClientLoadedEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_INPUT -> input(h.reinterpret(SoulEvents.InputEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_ARM_SWING -> swing(h.reinterpret(SoulEvents.ArmSwingEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_USE_UNKNOWN_ENTITY ->
                 unknownEntity(h.reinterpret(SoulEvents.UnknownEntityEvent.SIZE));
-            case SoulEvents.event.PLAYER_RECIPE_BOOK_SETTINGS ->
+            case SoulEvents.EVENT_PLAYER_RECIPE_BOOK_SETTINGS ->
                 recipeBook(h.reinterpret(SoulEvents.RecipeBookSettingsEvent.SIZE));
-            case SoulEvents.event.PLAYER_CONNECTION_CLOSE -> close(h.reinterpret(SoulEvents.ConnectionCloseEvent.SIZE));
-            case SoulEvents.event.PLAYER_SPAWN_LOCATION ->
+            case SoulEvents.EVENT_PLAYER_CONNECTION_CLOSE -> close(h.reinterpret(SoulEvents.ConnectionCloseEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_SPAWN_LOCATION ->
                 SpawnLocation.of(h.reinterpret(SoulEvents.SpawnLocationEvent.SIZE));
-            case SoulEvents.event.SERVER_COMMAND -> serverCommand(h.reinterpret(SoulEvents.ServerCommandEvent.SIZE));
-            case SoulEvents.event.UNKNOWN_COMMAND -> unknownCommand(h.reinterpret(SoulEvents.UnknownCommandEvent.SIZE));
+            case SoulEvents.EVENT_SERVER_COMMAND -> serverCommand(h.reinterpret(SoulEvents.ServerCommandEvent.SIZE));
+            case SoulEvents.EVENT_UNKNOWN_COMMAND -> unknownCommand(h.reinterpret(SoulEvents.UnknownCommandEvent.SIZE));
             default -> null;
         };
     }
@@ -385,7 +385,7 @@ final class ClientEvents {
     // ----- Commands
 
     private static Events.State serverCommand(MemorySegment e) {
-        boolean remote = e.get(JAVA_INT, SoulEvents.ServerCommandEvent.sender) == SoulEvents.command_sender.RCON;
+        boolean remote = e.get(JAVA_INT, SoulEvents.ServerCommandEvent.sender) == SoulEvents.COMMAND_SENDER_RCON;
         String command = str(e, SoulEvents.ServerCommandEvent.command);
         boolean listened = Events.listens(remote ? RemoteServerCommandEvent.class : ServerCommandEvent.class);
         if (!listened && bukkitCommand(command) == null) {
@@ -395,7 +395,7 @@ final class ClientEvents {
                 setText(
                         e.get(ADDRESS, SoulEvents.ServerCommandEvent.command_out),
                         decorated,
-                        SoulCore.text_format.PLAIN);
+                        SoulCore.TEXT_FORMAT_PLAIN);
             }
             return null;
         }
@@ -457,7 +457,7 @@ final class ClientEvents {
                     setText(
                             header.get(ADDRESS, SoulEvents.ServerCommandEvent.command_out),
                             line,
-                            SoulCore.text_format.PLAIN);
+                            SoulCore.TEXT_FORMAT_PLAIN);
                 }
             }
             if (p != EventPriority.HIGHEST) {
@@ -474,7 +474,7 @@ final class ClientEvents {
                 setText(
                         header.get(ADDRESS, SoulEvents.ServerCommandEvent.command_out),
                         decorated,
-                        SoulCore.text_format.PLAIN);
+                        SoulCore.TEXT_FORMAT_PLAIN);
             }
         }
     }
@@ -519,7 +519,7 @@ final class ClientEvents {
                 setText(
                         e.get(ADDRESS, SoulEvents.UnknownCommandEvent.message_out),
                         now == null ? "" : Texts.json(now),
-                        SoulCore.text_format.JSON);
+                        SoulCore.TEXT_FORMAT_JSON);
             }
         });
     }
@@ -575,8 +575,8 @@ final class ClientEvents {
         }
         MemorySegment e = login.header;
         int reason = e.get(JAVA_INT, SoulEvents.LoginEvent.reason);
-        boolean refused = login.cancelled() && reason == SoulEvents.login_reason.NOT_WHITELISTED;
-        if (login.cancelled() && !refused && reason != SoulEvents.login_reason.FULL) {
+        boolean refused = login.cancelled() && reason == SoulEvents.LOGIN_REASON_NOT_WHITELISTED;
+        if (login.cancelled() && !refused && reason != SoulEvents.LOGIN_REASON_FULL) {
             return;
         }
         Component message = refused
@@ -605,7 +605,7 @@ final class ClientEvents {
         }
         MemorySegment e = login.header;
         boolean full =
-                login.cancelled() && e.get(JAVA_INT, SoulEvents.LoginEvent.reason) == SoulEvents.login_reason.FULL;
+                login.cancelled() && e.get(JAVA_INT, SoulEvents.LoginEvent.reason) == SoulEvents.LOGIN_REASON_FULL;
         if (login.cancelled() && !full) {
             return;
         }
@@ -750,7 +750,7 @@ final class ClientEvents {
         setText(
                 login.header.get(ADDRESS, SoulEvents.LoginEvent.message_out),
                 Texts.json(message == null ? Component.translatable("multiplayer.disconnect.generic") : message),
-                SoulCore.text_format.JSON);
+                SoulCore.TEXT_FORMAT_JSON);
     }
 
     // ----- Entity visibility

@@ -122,8 +122,8 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
 
     private void currentWeatherFor(int duration, String what) {
         int weather = isThundering()
-                ? SoulWorlds.weather.THUNDER
-                : hasStorm() ? SoulWorlds.weather.RAIN : SoulWorlds.weather.CLEAR;
+                ? SoulWorlds.WEATHER_THUNDER
+                : hasStorm() ? SoulWorlds.WEATHER_RAIN : SoulWorlds.WEATHER_CLEAR;
         Native.scratch();
         Ctx.check(SoulWorlds.set_weather(Native.plugin, Api.world(self().id), weather, Math.max(duration, 0)), what);
     }
@@ -156,7 +156,7 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
         Ctx.check(
                 SoulWorlds.box_check(Ctx.current(), Api.world(self().id), area, 0, out),
                 "RegionAccessor.hasCollisionsIn");
-        if ((out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) & SoulWorlds.box_hit.COLLISION) != 0) {
+        if ((out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) & SoulWorlds.BOX_HIT_COLLISION) != 0) {
             return true;
         }
         for (Entity e : self().entitiesIn(box, null)) {

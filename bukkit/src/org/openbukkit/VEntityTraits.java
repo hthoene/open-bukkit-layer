@@ -160,7 +160,7 @@ final class VEntityTraits {
         MemorySegment out = s.alloc(SoulCore.Value.SIZE);
         VEntityBase.checkLiveHandle(v);
         int status = SoulEntities.get(Ctx.current(), s.uuid(e.getUniqueId()), prop, out);
-        if (status == SoulCore.status.INVALID_ARGUMENT
+        if (status == SoulCore.STATUS_INVALID_ARGUMENT
                 && v instanceof VPlayer
                 && (prop == JUMPING || prop == NO_ACTION_TICKS)) {
             return v.kept(prop, 0);
@@ -186,7 +186,7 @@ final class VEntityTraits {
     static UUID uuid(Entity e, int prop, String what) {
         need(what);
         MemorySegment v = VEntityGameActs.value(e, prop, what);
-        if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.UUID) {
+        if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.VALUE_TAG_UUID) {
             return null;
         }
         UUID id = Native.uuid(v.asSlice(SoulCore.Value.uuid, SoulCore.Uuid.SIZE));
@@ -197,7 +197,7 @@ final class VEntityTraits {
     static Location location(Entity e, int prop, String what) {
         need(what);
         MemorySegment v = VEntityGameActs.value(e, prop, what);
-        return v.get(JAVA_INT, SoulCore.Value.tag) == SoulCore.value_tag.VEC3
+        return v.get(JAVA_INT, SoulCore.Value.tag) == SoulCore.VALUE_TAG_VEC3
                 ? VEntityGameActs.location(e.getWorld(), v)
                 : null;
     }
@@ -205,7 +205,7 @@ final class VEntityTraits {
     /** Sets a vector property, or none for null. */
     static void setLocation(Entity e, int prop, Location at, String what) {
         need(what);
-        MemorySegment rec = at == null ? VEntityGameActs.record(SoulCore.value_tag.NONE) : VEntityGameActs.vec(at);
+        MemorySegment rec = at == null ? VEntityGameActs.record(SoulCore.VALUE_TAG_NONE) : VEntityGameActs.vec(at);
         VEntityGameActs.set(e, prop, rec, what);
     }
 
@@ -222,7 +222,7 @@ final class VEntityTraits {
     /** The UUID an action wrote, null for none. */
     static UUID actUuid(Entity e, int action, long arg, UUID target, Location pos, String what) {
         MemorySegment v = act(e, action, arg, target, pos, what);
-        if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.UUID) {
+        if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.VALUE_TAG_UUID) {
             return null;
         }
         UUID id = Native.uuid(v.asSlice(SoulCore.Value.uuid, SoulCore.Uuid.SIZE));

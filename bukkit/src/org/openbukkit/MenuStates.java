@@ -31,7 +31,7 @@ final class MenuStates {
 
     /** A listener exception can be caught by the plugin manager. Still reject the native move. */
     static void checkInventory(int status, String operation) {
-        if (status != SoulCore.status.OK && Ctx.mine() && current != null) {
+        if (status != SoulCore.STATUS_OK && Ctx.mine() && current != null) {
             current.failed = true;
         }
         Ctx.check(status, operation);
@@ -50,7 +50,7 @@ final class MenuStates {
 
     /** The view of a player's menu event: the plugin's when it opened it, else the server menu's. */
     private static VInventoryView view(VPlayer player, String key, int flags, String title) {
-        boolean plugin = (flags & SoulEvents.menu_flag.PLUGIN) != 0;
+        boolean plugin = (flags & SoulEvents.MENU_FLAG_PLUGIN) != 0;
         if (key.equals("minecraft:inventory")) {
             return (VInventoryView) player.getOpenInventory();
         }
@@ -73,7 +73,7 @@ final class MenuStates {
             return -1;
         }
         VInventoryView open = player.openView;
-        if ((e.get(JAVA_INT, SoulEvents.MenuEvent.flags) & SoulEvents.menu_flag.PLUGIN) == 0
+        if ((e.get(JAVA_INT, SoulEvents.MenuEvent.flags) & SoulEvents.MENU_FLAG_PLUGIN) == 0
                 || open == null
                 || open.containerId == 0) {
             return 0;
@@ -371,9 +371,9 @@ final class MenuStates {
             int type = e.get(JAVA_INT, SoulEvents.DragEvent.drag);
             int each = n == 0
                     ? 0
-                    : type == SoulEvents.drag_type.ONE_EACH
+                    : type == SoulEvents.DRAG_TYPE_ONE_EACH
                             ? 1
-                            : type == SoulEvents.drag_type.CLONE
+                            : type == SoulEvents.DRAG_TYPE_CLONE
                                     ? cursor.getMaxStackSize()
                                     : Math.max(1, cursor.getAmount() / n);
             for (int i = 0; i < n; i++) {
@@ -383,11 +383,11 @@ final class MenuStates {
             }
             ItemStack left = cursor.clone();
             left.setAmount(
-                    Math.max(0, cursor.getAmount() - (type == SoulEvents.drag_type.CLONE ? 0 : each * slots.size())));
+                    Math.max(0, cursor.getAmount() - (type == SoulEvents.DRAG_TYPE_CLONE ? 0 : each * slots.size())));
             return new Drag(
                     e,
                     new InventoryDragEvent(
-                            view, left.isEmpty() ? null : left, cursor, type == SoulEvents.drag_type.ONE_EACH, slots));
+                            view, left.isEmpty() ? null : left, cursor, type == SoulEvents.DRAG_TYPE_ONE_EACH, slots));
         }
     }
 }

@@ -147,7 +147,7 @@ final class VEntityBody {
      */
     static boolean standKilledQuietly(Entity e) {
         return e instanceof org.bukkit.entity.ArmorStand
-                && removeCause(e) == org.openbukkit.abi.SoulEvents.remove_cause.DEATH;
+                && removeCause(e) == org.openbukkit.abi.SoulEvents.REMOVE_CAUSE_DEATH;
     }
 
     /**
@@ -716,6 +716,6 @@ final class VEntityBody {
 
     /** {@code SoulEvents.remove_cause} is the order of {@link #CAUSES}. */
     static {
-        assert SoulEvents.remove_cause.UNLOAD == CAUSES.length - 1;
+        assert SoulEvents.REMOVE_CAUSE_UNLOAD == CAUSES.length - 1;
     }
 }

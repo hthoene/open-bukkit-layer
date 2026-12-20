@@ -178,7 +178,7 @@ final class VEntityRound3 {
 
     /** A block position the action wrote as a location in the entity's world, null for none. */
     static Location position(Entity e, MemorySegment v) {
-        if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.VEC3) {
+        if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.VALUE_TAG_VEC3) {
             return null;
         }
         return new Location(

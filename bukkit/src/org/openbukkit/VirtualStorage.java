@@ -86,7 +86,7 @@ final class VirtualStorage {
         }
         for (Lease lease : List.copyOf(leases)) {
             if (!finish(lease, true))
-                Native.log(SoulCore.log_level.ERROR, "Virtual inventory still in use at shutdown: " + lease.handle);
+                Native.log(SoulCore.LOG_LEVEL_ERROR, "Virtual inventory still in use at shutdown: " + lease.handle);
         }
     }
 
@@ -116,7 +116,7 @@ final class VirtualStorage {
                 blocks.computeIfPresent(lease.block, (key, value) -> value.get() == null ? null : value);
             return true;
         } catch (IOException | RuntimeException ex) {
-            Native.log(SoulCore.log_level.ERROR, "Returning virtual inventory: " + ex);
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "Returning virtual inventory: " + ex);
             return false;
         }
     }
@@ -142,7 +142,7 @@ final class VirtualStorage {
     private static boolean give(UUID player, String item, UUID receipt) {
         if (receipt == null && !Layer.server.players.containsKey(player)) return false;
         long stack = Api.stack(item);
-        if (stack == SoulCore.item_stack.EMPTY) {
+        if (stack == SoulCore.ITEM_STACK_EMPTY) {
             if (receipt != null) throw new IllegalStateException("Unreadable saved deposit " + receipt);
             return false;
         }
@@ -151,11 +151,11 @@ final class VirtualStorage {
             var out = s.alloc(4);
             if (receipt != null) {
                 int status = SoulMenuStorage.restore_saved(Ctx.current(), s.uuid(player), stack, s.uuid(receipt), out);
-                if (status == SoulCore.status.DENIED) throw new RetryAfterSave();
+                if (status == SoulCore.STATUS_DENIED) throw new RetryAfterSave();
                 Ctx.check(status, "restore saved deposit " + receipt);
                 return out.get(JAVA_INT, 0) != 0;
             }
-            return SoulMenuStorage.restore(Ctx.current(), s.uuid(player), stack, out) == SoulCore.status.OK
+            return SoulMenuStorage.restore(Ctx.current(), s.uuid(player), stack, out) == SoulCore.STATUS_OK
                     && out.get(JAVA_INT, 0) != 0;
         } finally {
             Api.release(stack);
@@ -186,7 +186,7 @@ final class VirtualStorage {
                 } else if (name.endsWith(".pending")) {
                     pending.add(file);
                 } else if (name.endsWith(".claimed")) {
-                    Native.log(SoulCore.log_level.ERROR, "Legacy deposit without receipt, check manually: " + file);
+                    Native.log(SoulCore.LOG_LEVEL_ERROR, "Legacy deposit without receipt, check manually: " + file);
                 }
             }
         }
@@ -230,7 +230,7 @@ final class VirtualStorage {
                     0,
                     VScheduler.GLOBAL);
         } catch (IOException | RuntimeException ex) {
-            Native.log(SoulCore.log_level.ERROR, "Delivering virtual inventory: " + ex);
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "Delivering virtual inventory: " + ex);
         }
     }
 }

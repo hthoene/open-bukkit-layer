@@ -108,12 +108,12 @@ public abstract class VServerAccess extends VServerSystems {
 
     @Override
     public Set<OfflinePlayer> getBannedPlayers() {
-        return onList(SoulServer.access_list.BAN, "Server.getBannedPlayers");
+        return onList(SoulServer.ACCESS_LIST_BAN, "Server.getBannedPlayers");
     }
 
     @Override
     public Set<OfflinePlayer> getWhitelistedPlayers() {
-        return onList(SoulServer.access_list.WHITELIST, "Server.getWhitelistedPlayers");
+        return onList(SoulServer.ACCESS_LIST_WHITELIST, "Server.getWhitelistedPlayers");
     }
 
     @Override

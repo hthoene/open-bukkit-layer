@@ -255,7 +255,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     public int getEntityId() {
         if (networkId == 0) {
             // The id stays the entity's for its life.
-            double id = prop(SoulEntities.prop.NETWORK_ID, 0);
+            double id = prop(SoulEntities.PROP_NETWORK_ID, 0);
             if (id > 0) {
                 networkId = (int) id;
             } else {
@@ -502,7 +502,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Location.SIZE);
         int status = SoulEntities.location(Ctx.current(), s.uuid(uuid), out);
-        if (status == SoulCore.status.OK && mine) {
+        if (status == SoulCore.STATUS_OK && mine) {
             VWorld w = Layer.server.world(EntityApi.worldIndex(out, SoulCore.Location.world));
             if (w == null) throw new IllegalStateException("Entity world is unavailable");
             remember(
@@ -513,7 +513,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                     out.get(JAVA_FLOAT, SoulCore.Location.yaw),
                     out.get(JAVA_FLOAT, SoulCore.Location.pitch));
         }
-        if (status == SoulCore.status.NOT_FOUND) return false;
+        if (status == SoulCore.STATUS_NOT_FOUND) return false;
         Ctx.check(status, "Entity.isValid");
         return true;
     }
@@ -568,7 +568,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(uuid, prop, status);
-        if (status[0] == SoulCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) return kept(prop, fallback);
+        if (status[0] == SoulCore.STATUS_INVALID_ARGUMENT && localPlayerProperty(prop)) return kept(prop, fallback);
         Ctx.check(status[0], "Entity property " + prop);
         return value;
     }
@@ -577,7 +577,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return this instanceof VPlayer
                 && (prop == VEntityTraits.JUMPING
                         || prop == VEntityTraits.NO_ACTION_TICKS
-                        || prop == SoulEntities.prop.BODY_YAW);
+                        || prop == SoulEntities.PROP_BODY_YAW);
     }
 
     /** Takes the kept state of {@code from}, another facade of the same removed entity: both answer and keep alike from now on. */
@@ -671,12 +671,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     @Override
     public float getFallDistance() {
-        return (float) prop(SoulEntities.prop.FALL_DISTANCE, 0);
+        return (float) prop(SoulEntities.PROP_FALL_DISTANCE, 0);
     }
 
     @Override
     public void setFallDistance(float distance) {
-        setProp(SoulEntities.prop.FALL_DISTANCE, Math.max(0, distance), "Entity.setFallDistance");
+        setProp(SoulEntities.PROP_FALL_DISTANCE, Math.max(0, distance), "Entity.setFallDistance");
     }
 
     /**
@@ -772,7 +772,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
         var s = Native.scratch();
         return SoulEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SoulCore.Location.SIZE))
-                == SoulCore.status.NOT_FOUND;
+                == SoulCore.STATUS_NOT_FOUND;
     }
 
     /**
@@ -909,7 +909,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         checkSession();
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
-        if (status == SoulCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) {
+        if (status == SoulCore.STATUS_INVALID_ARGUMENT && localPlayerProperty(prop)) {
             keep(prop, value);
             return;
         }

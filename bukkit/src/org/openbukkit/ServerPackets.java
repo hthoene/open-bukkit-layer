@@ -88,22 +88,22 @@ public final class ServerPackets {
     static void install(Set<String> referred) {
         if (referred.contains("org/bukkit/event/player/PlayerCommandSendEvent") || referred.contains(SEND_COMMANDS)) {
             listen(
-                    SoulNetwork.packet_state.PLAY,
-                    SoulNetwork.packet_direction.CLIENTBOUND,
+                    SoulNetwork.PACKET_STATE_PLAY,
+                    SoulNetwork.PACKET_DIRECTION_CLIENTBOUND,
                     "minecraft:commands",
                     ServerPackets::commands);
         }
         if (referred.contains(CONDUCT)) {
             listen(
-                    SoulNetwork.packet_state.CONFIGURATION,
-                    SoulNetwork.packet_direction.CLIENTBOUND,
+                    SoulNetwork.PACKET_STATE_CONFIGURATION,
+                    SoulNetwork.PACKET_DIRECTION_CLIENTBOUND,
                     "minecraft:code_of_conduct",
                     ServerPackets::conduct);
         }
         if (referred.contains(RECONFIGURE)) {
             listen(
-                    SoulNetwork.packet_state.PLAY,
-                    SoulNetwork.packet_direction.SERVERBOUND,
+                    SoulNetwork.PACKET_STATE_PLAY,
+                    SoulNetwork.PACKET_DIRECTION_SERVERBOUND,
                     "minecraft:configuration_acknowledged",
                     ServerPackets::reconfigured);
             reconfigureListened = true;
@@ -111,8 +111,8 @@ public final class ServerPackets {
         ConfigurePhase.install(referred);
         if (referred.contains(ClientEvents.VALIDATE)) {
             listen(
-                    SoulNetwork.packet_state.CONFIGURATION,
-                    SoulNetwork.packet_direction.SERVERBOUND,
+                    SoulNetwork.PACKET_STATE_CONFIGURATION,
+                    SoulNetwork.PACKET_DIRECTION_SERVERBOUND,
                     "minecraft:finish_configuration",
                     ClientEvents::configured,
                     false);
@@ -125,13 +125,13 @@ public final class ServerPackets {
                 // The server's own ping event where it has one, else the status packets.
                 && !(ServerPing.supported() && ServerPing.subscribe())) {
             listen(
-                    SoulNetwork.packet_state.HANDSHAKE,
-                    SoulNetwork.packet_direction.SERVERBOUND,
+                    SoulNetwork.PACKET_STATE_HANDSHAKE,
+                    SoulNetwork.PACKET_DIRECTION_SERVERBOUND,
                     "minecraft:intention",
                     ServerPackets::hello);
             listen(
-                    SoulNetwork.packet_state.STATUS,
-                    SoulNetwork.packet_direction.CLIENTBOUND,
+                    SoulNetwork.PACKET_STATE_STATUS,
+                    SoulNetwork.PACKET_DIRECTION_CLIENTBOUND,
                     "minecraft:status_response",
                     ServerPackets::status);
         }
@@ -150,7 +150,7 @@ public final class ServerPackets {
         int id = packetId(state, direction, name);
         if (id < 0) {
             Native.log(
-                    SoulCore.log_level.WARN,
+                    SoulCore.LOG_LEVEL_WARN,
                     "The server has no packet " + name + "; its Bukkit event is not delivered");
             return false;
         }
@@ -162,8 +162,8 @@ public final class ServerPackets {
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.direction, direction);
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, state);
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, id);
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, concurrent ? SoulNetwork.packet_listen.CONCURRENT : 0);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.PRIORITY_NORMAL);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, concurrent ? SoulNetwork.PACKET_LISTEN_CONCURRENT : 0);
         spec.set(
                 ADDRESS,
                 SoulNetwork.PacketSpec.run,
@@ -171,8 +171,8 @@ public final class ServerPackets {
         spec.set(ADDRESS, SoulNetwork.PacketSpec.drop, MemorySegment.NULL);
         spec.set(ADDRESS, SoulNetwork.PacketSpec.user, MemorySegment.ofAddress(HANDLERS.size()));
         int status = SoulNetwork.subscribe(Native.plugin, spec, s.alloc(8));
-        if (status != SoulCore.status.OK) {
-            Native.log(SoulCore.log_level.ERROR, "Could not listen to " + name + " (status " + status + ")");
+        if (status != SoulCore.STATUS_OK) {
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "Could not listen to " + name + " (status " + status + ")");
             return false;
         }
         return true;
@@ -182,7 +182,7 @@ public final class ServerPackets {
     private static int packetId(int state, int direction, String name) {
         var s = Native.scratch();
         MemorySegment idOut = s.alloc(4);
-        return SoulNetwork.packet_id(Native.plugin, state, direction, s.str(name), idOut) == SoulCore.status.OK
+        return SoulNetwork.packet_id(Native.plugin, state, direction, s.str(name), idOut) == SoulCore.STATUS_OK
                 ? idOut.get(JAVA_INT, 0)
                 : -1;
     }
@@ -198,14 +198,14 @@ public final class ServerPackets {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return SoulCore.status.OK;
+        return SoulCore.STATUS_OK;
     }
 
     /** A concurrent listener's call: no context, the layer's epoch left alone (other threads run). */
     @SuppressWarnings("unused")
     private static int runConcurrent(MemorySegment user, MemorySegment ctx, MemorySegment event) {
         dispatch(user, event);
-        return SoulCore.status.OK;
+        return SoulCore.STATUS_OK;
     }
 
     private static void dispatch(MemorySegment user, MemorySegment event) {
@@ -232,7 +232,7 @@ public final class ServerPackets {
                 replace(ev, out);
             }
         } catch (Throwable t) {
-            RepeatedErrors.log(SoulCore.log_level.ERROR, "A Bukkit network event failed", t);
+            RepeatedErrors.log(SoulCore.LOG_LEVEL_ERROR, "A Bukkit network event failed", t);
         }
     }
 
@@ -253,8 +253,8 @@ public final class ServerPackets {
         bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
         bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
         int status = (int) set.invokeExact(out.get(ADDRESS, SoulNetwork.PacketOut.state), bytes);
-        if (status != SoulCore.status.OK) {
-            Native.log(SoulCore.log_level.WARN, "The server refused a changed packet (status " + status + ")");
+        if (status != SoulCore.STATUS_OK) {
+            Native.log(SoulCore.LOG_LEVEL_WARN, "The server refused a changed packet (status " + status + ")");
         }
     }
 
@@ -285,9 +285,9 @@ public final class ServerPackets {
         try {
             return (int) cached.handle.invokeExact(
                             out.get(ADDRESS, SoulNetwork.PacketOut.state),
-                            after ? SoulNetwork.packet_place.AFTER : SoulNetwork.packet_place.BEFORE,
+                            after ? SoulNetwork.PACKET_PLACE_AFTER : SoulNetwork.PACKET_PLACE_BEFORE,
                             bytes)
-                    == SoulCore.status.OK;
+                    == SoulCore.STATUS_OK;
         } catch (Throwable t) {
             return false;
         }

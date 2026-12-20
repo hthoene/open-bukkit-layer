@@ -507,7 +507,7 @@ public abstract class VServer extends VServerWorlds {
 
             @Override
             public boolean isProxyEnabled() {
-                return serverFlag(org.openbukkit.abi.SoulServer.tick_flag.PROXY_ENABLED);
+                return serverFlag(org.openbukkit.abi.SoulServer.TICK_FLAG_PROXY_ENABLED);
             }
         };
     }
@@ -709,7 +709,7 @@ public abstract class VServer extends VServerWorlds {
     public void motd(Component motd) {
         Component m = motd == null ? Component.empty() : motd;
         var s = Native.scratch();
-        Ctx.check(SoulServer.set_motd(Native.plugin, s.text(Texts.json(m), SoulCore.text_format.JSON)), "Server.motd");
+        Ctx.check(SoulServer.set_motd(Native.plugin, s.text(Texts.json(m), SoulCore.TEXT_FORMAT_JSON)), "Server.motd");
         this.motd = m;
     }
 
@@ -750,7 +750,7 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public boolean hasWhitelist() {
-        return VOfflinePlayer.onList(SoulServer.access_list.WHITELIST_ON, new UUID(0, 0), "");
+        return VOfflinePlayer.onList(SoulServer.ACCESS_LIST_WHITELIST_ON, new UUID(0, 0), "");
     }
 
     /** Switches the whitelist on or off, as {@code /whitelist on|off}. */
@@ -758,7 +758,7 @@ public abstract class VServer extends VServerWorlds {
     public void setWhitelist(boolean on) {
         Native.scratch();
         Ctx.check(
-                Api.accessSet(SoulServer.access_list.WHITELIST_ON, new UUID(0, 0), "", on, ""), "Server.setWhitelist");
+                Api.accessSet(SoulServer.ACCESS_LIST_WHITELIST_ON, new UUID(0, 0), "", on, ""), "Server.setWhitelist");
     }
 
     @Override
@@ -996,7 +996,7 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public Set<OfflinePlayer> getOperators() {
-        return onList(SoulServer.access_list.OPERATOR, "Server.getOperators");
+        return onList(SoulServer.ACCESS_LIST_OPERATOR, "Server.getOperators");
     }
     // ----- Commands and messages
 
@@ -1031,7 +1031,7 @@ public abstract class VServer extends VServerWorlds {
             }
         }
         var s = Native.scratch();
-        SoulServer.broadcast(Native.plugin, s.text(Texts.json(message), SoulCore.text_format.JSON));
+        SoulServer.broadcast(Native.plugin, s.text(Texts.json(message), SoulCore.TEXT_FORMAT_JSON));
         // Paper counts every recipient: the players and the console.
         return players.size() + 1;
     }
@@ -1112,7 +1112,7 @@ public abstract class VServer extends VServerWorlds {
                   - version $1-
                 """);
         } catch (java.io.IOException e) {
-            Native.log(SoulCore.log_level.WARN, "Could not write commands.yml: " + e);
+            Native.log(SoulCore.LOG_LEVEL_WARN, "Could not write commands.yml: " + e);
         }
     }
 
@@ -1165,7 +1165,7 @@ public abstract class VServer extends VServerWorlds {
                 aliases: now-in-commands.yml
                 """);
         } catch (java.io.IOException e) {
-            Native.log(SoulCore.log_level.WARN, "Could not write bukkit.yml: " + e);
+            Native.log(SoulCore.LOG_LEVEL_WARN, "Could not write bukkit.yml: " + e);
         }
     }
 

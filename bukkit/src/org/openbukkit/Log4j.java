@@ -63,8 +63,8 @@ final class Log4j {
         public void append(LogEvent event) {
             Level level = event.getLevel();
             int out = level.isMoreSpecificThan(Level.ERROR)
-                    ? SoulCore.log_level.ERROR
-                    : level.isMoreSpecificThan(Level.WARN) ? SoulCore.log_level.WARN : SoulCore.log_level.INFO;
+                    ? SoulCore.LOG_LEVEL_ERROR
+                    : level.isMoreSpecificThan(Level.WARN) ? SoulCore.LOG_LEVEL_WARN : SoulCore.LOG_LEVEL_INFO;
             String text = event.getMessage() == null ? "" : event.getMessage().getFormattedMessage();
             if (event.getThrown() != null) {
                 text += "\n" + Native.trace(event.getThrown());

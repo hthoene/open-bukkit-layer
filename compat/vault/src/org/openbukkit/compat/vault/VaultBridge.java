@@ -35,11 +35,11 @@ public final class VaultBridge implements Listener {
     /** Vault is enabled: offers the native providers to Paper plugins and follows Vault's registrations. */
     public static void enable(Plugin vault) {
         var services = Bukkit.getServicesManager();
-        int economy = NativeServices.foreignPriority(SoulServices.contract.ECONOMY, null);
+        int economy = NativeServices.foreignPriority(SoulServices.CONTRACT_ECONOMY, null);
         if (economy >= 0) {
             services.register(Economy.class, new NativeEconomy(), vault, ServicePriority.values()[economy]);
         }
-        int groups = NativeServices.foreignPriority(SoulServices.contract.GROUPS, null);
+        int groups = NativeServices.foreignPriority(SoulServices.CONTRACT_GROUPS, null);
         if (groups >= 0) {
             NativePermission permission = new NativePermission();
             services.register(Permission.class, permission, vault, ServicePriority.values()[groups]);
@@ -171,16 +171,16 @@ public final class VaultBridge implements Listener {
 
         private NativeServices.Outcome outcome(UUID account, EconomyResponse r, double amount) {
             if (r != null && r.transactionSuccess()) {
-                return new NativeServices.Outcome(SoulServices.economy_reason.SUCCESS, r.balance);
+                return new NativeServices.Outcome(SoulServices.ECONOMY_REASON_SUCCESS, r.balance);
             }
             OfflinePlayer p = offline(account);
             int reason;
             if (!vault.hasAccount(p)) {
-                reason = SoulServices.economy_reason.NO_ACCOUNT;
+                reason = SoulServices.ECONOMY_REASON_NO_ACCOUNT;
             } else if (r != null && r.type == EconomyResponse.ResponseType.FAILURE && !vault.has(p, amount)) {
-                reason = SoulServices.economy_reason.INSUFFICIENT_FUNDS;
+                reason = SoulServices.ECONOMY_REASON_INSUFFICIENT_FUNDS;
             } else {
-                reason = SoulServices.economy_reason.FAILED;
+                reason = SoulServices.ECONOMY_REASON_FAILED;
             }
             return new NativeServices.Outcome(reason, r == null ? Double.NaN : r.balance);
         }
@@ -215,13 +215,13 @@ public final class VaultBridge implements Listener {
             String w = world(world);
             OfflinePlayer p = player == null ? null : offline(player);
             String v;
-            if (kind == SoulServices.group_value.PRIMARY_GROUP) {
+            if (kind == SoulServices.GROUP_VALUE_PRIMARY_GROUP) {
                 v = permission == null || p == null ? null : permission.getPrimaryGroup(w, p);
             } else if (chat == null) {
                 v = null;
-            } else if (kind == SoulServices.group_value.PREFIX) {
+            } else if (kind == SoulServices.GROUP_VALUE_PREFIX) {
                 v = p != null ? chat.getPlayerPrefix(w, p) : chat.getGroupPrefix(w, group);
-            } else if (kind == SoulServices.group_value.SUFFIX) {
+            } else if (kind == SoulServices.GROUP_VALUE_SUFFIX) {
                 v = p != null ? chat.getPlayerSuffix(w, p) : chat.getGroupSuffix(w, group);
             } else {
                 v = p != null

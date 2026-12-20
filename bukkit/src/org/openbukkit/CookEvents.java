@@ -45,28 +45,28 @@ final class CookEvents {
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         // One handler list (InventoryBlockStartEvent's): EventStates.implied adds all three starts.
-        m.put(InventoryBlockStartEvent.class, SoulEvents.event.FURNACE_START_SMELT);
-        m.put(FurnaceStartSmeltEvent.class, SoulEvents.event.FURNACE_START_SMELT);
-        m.put(CampfireStartEvent.class, SoulEvents.event.CAMPFIRE_START);
-        m.put(BrewingStartEvent.class, SoulEvents.event.BREWING_START);
+        m.put(InventoryBlockStartEvent.class, SoulEvents.EVENT_FURNACE_START_SMELT);
+        m.put(FurnaceStartSmeltEvent.class, SoulEvents.EVENT_FURNACE_START_SMELT);
+        m.put(CampfireStartEvent.class, SoulEvents.EVENT_CAMPFIRE_START);
+        m.put(BrewingStartEvent.class, SoulEvents.EVENT_BREWING_START);
         // Its handler list is FurnaceSmeltEvent's too: EventStates.implied adds the furnace one.
-        m.put(BlockCookEvent.class, SoulEvents.event.CAMPFIRE_COOK);
-        m.put(BrewingStandFuelEvent.class, SoulEvents.event.BREWING_FUEL);
-        m.put(InventoryPickupItemEvent.class, SoulEvents.event.INVENTORY_PICKUP_ITEM);
-        m.put(HopperInventorySearchEvent.class, SoulEvents.event.HOPPER_SEARCH);
-        m.put(CrafterCraftEvent.class, SoulEvents.event.CRAFTER_CRAFT);
+        m.put(BlockCookEvent.class, SoulEvents.EVENT_CAMPFIRE_COOK);
+        m.put(BrewingStandFuelEvent.class, SoulEvents.EVENT_BREWING_FUEL);
+        m.put(InventoryPickupItemEvent.class, SoulEvents.EVENT_INVENTORY_PICKUP_ITEM);
+        m.put(HopperInventorySearchEvent.class, SoulEvents.EVENT_HOPPER_SEARCH);
+        m.put(CrafterCraftEvent.class, SoulEvents.EVENT_CRAFTER_CRAFT);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.FURNACE_START_SMELT,
-                    SoulEvents.event.CAMPFIRE_START,
-                    SoulEvents.event.BREWING_START -> start(kind, h.reinterpret(SoulEvents.CookStartEvent.SIZE));
-            case SoulEvents.event.CAMPFIRE_COOK -> cook(h.reinterpret(SoulEvents.SmeltEvent.SIZE));
-            case SoulEvents.event.BREWING_FUEL -> fuel(h.reinterpret(SoulEvents.BrewFuelEvent.SIZE));
-            case SoulEvents.event.INVENTORY_PICKUP_ITEM -> pickup(h.reinterpret(SoulEvents.ContainerPickupEvent.SIZE));
-            case SoulEvents.event.HOPPER_SEARCH -> search(h.reinterpret(SoulEvents.HopperSearchEvent.SIZE));
-            case SoulEvents.event.CRAFTER_CRAFT -> crafter(h.reinterpret(SoulEvents.CrafterCraftEvent.SIZE));
+            case SoulEvents.EVENT_FURNACE_START_SMELT,
+                    SoulEvents.EVENT_CAMPFIRE_START,
+                    SoulEvents.EVENT_BREWING_START -> start(kind, h.reinterpret(SoulEvents.CookStartEvent.SIZE));
+            case SoulEvents.EVENT_CAMPFIRE_COOK -> cook(h.reinterpret(SoulEvents.SmeltEvent.SIZE));
+            case SoulEvents.EVENT_BREWING_FUEL -> fuel(h.reinterpret(SoulEvents.BrewFuelEvent.SIZE));
+            case SoulEvents.EVENT_INVENTORY_PICKUP_ITEM -> pickup(h.reinterpret(SoulEvents.ContainerPickupEvent.SIZE));
+            case SoulEvents.EVENT_HOPPER_SEARCH -> search(h.reinterpret(SoulEvents.HopperSearchEvent.SIZE));
+            case SoulEvents.EVENT_CRAFTER_CRAFT -> crafter(h.reinterpret(SoulEvents.CrafterCraftEvent.SIZE));
             default -> null;
         };
     }
@@ -86,19 +86,19 @@ final class CookEvents {
         ItemStack input = WorldEvents.stack(e, SoulEvents.CookStartEvent.input);
         int ticks = e.get(JAVA_INT, SoulEvents.CookStartEvent.ticks);
         Recipe recipe =
-                kind == SoulEvents.event.BREWING_START ? null : recipe(str(e, SoulEvents.CookStartEvent.recipe));
+                kind == SoulEvents.EVENT_BREWING_START ? null : recipe(str(e, SoulEvents.CookStartEvent.recipe));
         java.util.function.IntSupplier now;
         Event event;
-        if (kind == SoulEvents.event.BREWING_START) {
+        if (kind == SoulEvents.EVENT_BREWING_START) {
             BrewingStartEvent brew = new BrewingStartEvent(block, input, ticks);
             now = brew::getBrewingTime;
             event = brew;
-        } else if (kind == SoulEvents.event.CAMPFIRE_START && recipe instanceof CampfireRecipe r) {
+        } else if (kind == SoulEvents.EVENT_CAMPFIRE_START && recipe instanceof CampfireRecipe r) {
             CampfireStartEvent camp = new CampfireStartEvent(block, input, r);
             camp.setTotalCookTime(ticks);
             now = camp::getTotalCookTime;
             event = camp;
-        } else if (kind == SoulEvents.event.FURNACE_START_SMELT && recipe instanceof CookingRecipe<?> r) {
+        } else if (kind == SoulEvents.EVENT_FURNACE_START_SMELT && recipe instanceof CookingRecipe<?> r) {
             FurnaceStartSmeltEvent smelt = new FurnaceStartSmeltEvent(block, input, r, ticks);
             now = smelt::getTotalCookTime;
             event = smelt;
@@ -174,10 +174,10 @@ final class CookEvents {
         int flags = e.get(JAVA_INT, SoulEvents.HopperSearchEvent.flags);
         Block hopper = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.HopperSearchEvent.pos));
         Block searched = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.HopperSearchEvent.search));
-        Inventory found = (flags & SoulEvents.hopper_search.FOUND) != 0 && searched.getState() instanceof Container c
+        Inventory found = (flags & SoulEvents.HOPPER_SEARCH_FOUND) != 0 && searched.getState() instanceof Container c
                 ? c.getInventory()
                 : null;
-        var type = (flags & SoulEvents.hopper_search.DESTINATION) != 0
+        var type = (flags & SoulEvents.HOPPER_SEARCH_DESTINATION) != 0
                 ? HopperInventorySearchEvent.ContainerType.DESTINATION
                 : HopperInventorySearchEvent.ContainerType.SOURCE;
         HopperInventorySearchEvent event = new HopperInventorySearchEvent(found, type, hopper, searched);
@@ -190,7 +190,7 @@ final class CookEvents {
             last[0] = now;
             int f = e.get(JAVA_INT, SoulEvents.HopperSearchEvent.flags);
             if (now == null) {
-                e.set(JAVA_INT, SoulEvents.HopperSearchEvent.flags, f & ~SoulEvents.hopper_search.FOUND);
+                e.set(JAVA_INT, SoulEvents.HopperSearchEvent.flags, f & ~SoulEvents.HOPPER_SEARCH_FOUND);
                 return;
             }
             Block b = blockOf(now, w);
@@ -199,7 +199,7 @@ final class CookEvents {
                 e.set(JAVA_INT, p + SoulCore.BlockPos.x, b.getX());
                 e.set(JAVA_INT, p + SoulCore.BlockPos.y, b.getY());
                 e.set(JAVA_INT, p + SoulCore.BlockPos.z, b.getZ());
-                e.set(JAVA_INT, SoulEvents.HopperSearchEvent.flags, f | SoulEvents.hopper_search.FOUND);
+                e.set(JAVA_INT, SoulEvents.HopperSearchEvent.flags, f | SoulEvents.HOPPER_SEARCH_FOUND);
             }
         });
     }

@@ -3,7 +3,7 @@
 //!
 //! `cargo run -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- <java source dir>` writes one class
 //! per unit into `org/openbukkit/abi/`: `SoulCore` (the shared records, constants and callback
-//! descriptors) and `Ss<Interface>` (the unit's constants, record layouts with field offsets,
+//! descriptors) and `Soul<Interface>` (the unit's constants, record layouts with field offsets,
 //! callback descriptors and one Foreign Function & Memory downcall per function of its table).
 //! A unit whose class would be longer than [`MAX_LINES`] keeps its functions in its class and puts
 //! its constants and records into `<class>Part1`, `<class>Part2`, ...: the class extends the first
@@ -284,7 +284,10 @@ impl Gen {
         }
     }
 
-    /// Constants, records and callback descriptors of a unit, one block (a nested class) each.
+    /// Constants, records and callback descriptors of a unit, one block each: a constant group's
+    /// fields (`group::NAME` as `GROUP_NAME`, the C header's `SOUL_GROUP_NAME` without its prefix:
+    /// a nested class per group would share its class file with a record of the same name on a
+    /// file system that ignores case), a record's or the callback descriptors' nested class.
     fn declaration_blocks(&self, unit: &Abi) -> Vec<String> {
         let mut blocks = Vec::new();
         let mut groups: Vec<(&str, Vec<&layout::ConstLayout>)> = Vec::new();
@@ -297,12 +300,10 @@ impl Gen {
         }
         for (group, consts) in groups {
             let mut out = String::new();
-            let _ = writeln!(
-                out,
-                "    /** Constants {group}. */\n    public static final class {group} {{\n        private {group}() {{}}"
-            );
+            let _ = writeln!(out, "    // Constants {group}.");
             for c in consts {
                 let (_, name) = c.name.split_once("::").expect("group::NAME");
+                let name = format!("{}_{name}", group.to_uppercase());
                 let carrier = Self::carrier(&self.ty(c.ty));
                 let suffix = if carrier == "long" { "L" } else { "" };
                 let value = match carrier {
@@ -315,10 +316,10 @@ impl Gen {
                 };
                 let _ = writeln!(
                     out,
-                    "        public static final {carrier} {name} = {value}{suffix};"
+                    "    public static final {carrier} {name} = {value}{suffix};"
                 );
             }
-            out.push_str("    }\n\n");
+            out.push('\n');
             blocks.push(out);
         }
         for s in unit.structs {
@@ -564,6 +565,38 @@ fn parts(class: &str, unit: &Abi, blocks: &[String]) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Refuses two names that differ only in case among those a unit's class and its parts declare:
+/// two nested classes would share one class file on a file system that ignores case (Windows,
+/// macOS), and a part's constant would hide another part's of the same name.
+fn unique_names(unit: &[(String, String)]) {
+    let mut seen: HashMap<String, String> = HashMap::new();
+    for (class, text) in unit {
+        for line in text.lines() {
+            let Some(decl) = line.strip_prefix("    ") else {
+                continue;
+            };
+            if decl.starts_with([' ', '/', '*']) {
+                continue;
+            }
+            let words: Vec<&str> = decl.split_whitespace().collect();
+            let at = match words.iter().position(|w| *w == "class") {
+                Some(k) => k + 1,
+                None => match words.iter().position(|w| *w == "=") {
+                    Some(k) if k > 0 => k - 1,
+                    _ => continue,
+                },
+            };
+            let Some(name) = words.get(at) else {
+                continue;
+            };
+            let name = format!("{class}.{name}");
+            if let Some(other) = seen.insert(name.to_lowercase(), name.clone()) {
+                panic!("{other} and {name} differ only in case: name them apart in the ABI");
+            }
+        }
+    }
+}
+
 /// The major version of a unit's layout text (`abi <major>.<minor>`).
 fn major(text: &str) -> Option<&str> {
     text.lines().next()?.strip_prefix("abi ")?.split('.').next()
@@ -656,7 +689,9 @@ fn main() {
         if unit.interfaces.is_empty() {
             files.push(("SoulCore".to_owned(), core_java(&g, unit)));
         } else {
-            files.extend(unit_java(&g, area, unit));
+            let unit = unit_java(&g, area, unit);
+            unique_names(&unit);
+            files.extend(unit);
         }
     }
     let mut stale = false;

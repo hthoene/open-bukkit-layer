@@ -134,7 +134,7 @@ public interface VPlayerStations extends Player {
         } finally {
             self.openingMenu = false;
         }
-        if (status == org.openbukkit.abi.SoulCore.status.DENIED) {
+        if (status == org.openbukkit.abi.SoulCore.STATUS_DENIED) {
             return null;
         }
         Ctx.check(status, "HumanEntity.openMerchant");

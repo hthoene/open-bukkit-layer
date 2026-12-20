@@ -27,12 +27,12 @@ import org.openbukkit.abi.SoulServices;
 public final class WorldGuardBridge {
     private WorldGuardBridge() {}
 
-    private static final int ABSTAIN = SoulServices.protection_answer.ABSTAIN;
-    private static final int DENY = SoulServices.protection_answer.DENY;
+    private static final int ABSTAIN = SoulServices.PROTECTION_ANSWER_ABSTAIN;
+    private static final int DENY = SoulServices.PROTECTION_ANSWER_DENY;
 
     /** WorldGuard is enabled: its regions answer native plugins. */
     public static void enable(Plugin worldGuard) {
-        NativeServices.provideProtection(WorldGuardBridge::check, SoulServices.service_priority.NORMAL);
+        NativeServices.provideProtection(WorldGuardBridge::check, SoulServices.SERVICE_PRIORITY_NORMAL);
     }
 
     /** WorldGuard is disabled. */
@@ -55,14 +55,14 @@ public final class WorldGuardBridge {
         RegionQuery query = platform.getRegionContainer().createQuery();
         var at = BukkitAdapter.adapt(new Location(world, x + 0.5, y, z + 0.5));
         boolean allowed = switch (action) {
-            case SoulServices.protection_action.PLACE -> query.testBuild(at, who, Flags.BLOCK_PLACE);
-            case SoulServices.protection_action.BREAK -> query.testBuild(at, who, Flags.BLOCK_BREAK);
-            case SoulServices.protection_action.INTERACT -> query.testBuild(at, who, Flags.INTERACT);
-            case SoulServices.protection_action.DAMAGE ->
+            case SoulServices.PROTECTION_ACTION_PLACE -> query.testBuild(at, who, Flags.BLOCK_PLACE);
+            case SoulServices.PROTECTION_ACTION_BREAK -> query.testBuild(at, who, Flags.BLOCK_BREAK);
+            case SoulServices.PROTECTION_ACTION_INTERACT -> query.testBuild(at, who, Flags.INTERACT);
+            case SoulServices.PROTECTION_ACTION_DAMAGE ->
                 target != null && Bukkit.getPlayer(target) != null
                         ? query.testState(at, who, Flags.PVP)
                         : query.testBuild(at, who, Flags.DAMAGE_ANIMALS);
-            case SoulServices.protection_action.ENTER -> query.testState(at, who, Flags.ENTRY);
+            case SoulServices.PROTECTION_ACTION_ENTER -> query.testState(at, who, Flags.ENTRY);
             default -> true;
         };
         return allowed ? ABSTAIN : DENY;

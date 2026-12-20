@@ -16,72 +16,54 @@ public final class SoulData {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 8;
 
-    /** Constants block_type_flag. */
-    public static final class block_type_flag {
-        private block_type_flag() {}
-        public static final int AIR = 1;
-        public static final int SOLID = 2;
-        public static final int OCCLUDING = 4;
-        public static final int FLAMMABLE = 8;
-        public static final int BURNABLE = 16;
-        public static final int GRAVITY = 32;
-        public static final int BLOCK_ENTITY = 64;
-        public static final int REPLACEABLE = 128;
-        public static final int LIQUID = 256;
-        public static final int ITEM = 512;
-        public static final int COLLISION = 1024;
-        public static final int INTERACTABLE = 2048;
-    }
+    // Constants block_type_flag.
+    public static final int BLOCK_TYPE_FLAG_AIR = 1;
+    public static final int BLOCK_TYPE_FLAG_SOLID = 2;
+    public static final int BLOCK_TYPE_FLAG_OCCLUDING = 4;
+    public static final int BLOCK_TYPE_FLAG_FLAMMABLE = 8;
+    public static final int BLOCK_TYPE_FLAG_BURNABLE = 16;
+    public static final int BLOCK_TYPE_FLAG_GRAVITY = 32;
+    public static final int BLOCK_TYPE_FLAG_BLOCK_ENTITY = 64;
+    public static final int BLOCK_TYPE_FLAG_REPLACEABLE = 128;
+    public static final int BLOCK_TYPE_FLAG_LIQUID = 256;
+    public static final int BLOCK_TYPE_FLAG_ITEM = 512;
+    public static final int BLOCK_TYPE_FLAG_COLLISION = 1024;
+    public static final int BLOCK_TYPE_FLAG_INTERACTABLE = 2048;
 
-    /** Constants item_type_flag. */
-    public static final class item_type_flag {
-        private item_type_flag() {}
-        public static final int EDIBLE = 1;
-        public static final int RECORD = 2;
-        public static final int COMPOSTABLE = 4;
-    }
+    // Constants item_type_flag.
+    public static final int ITEM_TYPE_FLAG_EDIBLE = 1;
+    public static final int ITEM_TYPE_FLAG_RECORD = 2;
+    public static final int ITEM_TYPE_FLAG_COMPOSTABLE = 4;
 
-    /** Constants block_state_flag. */
-    public static final class block_state_flag {
-        private block_state_flag() {}
-        public static final int RANDOM_TICKS = 1;
-        public static final int REQUIRES_TOOL = 2;
-        public static final int OCCLUDING = 4;
-        public static final int SIGNAL_SOURCE = 8;
-        public static final int ANALOG_OUTPUT = 16;
-        public static final int REDSTONE_CONDUCTOR = 32;
-    }
+    // Constants block_state_flag.
+    public static final int BLOCK_STATE_FLAG_RANDOM_TICKS = 1;
+    public static final int BLOCK_STATE_FLAG_REQUIRES_TOOL = 2;
+    public static final int BLOCK_STATE_FLAG_OCCLUDING = 4;
+    public static final int BLOCK_STATE_FLAG_SIGNAL_SOURCE = 8;
+    public static final int BLOCK_STATE_FLAG_ANALOG_OUTPUT = 16;
+    public static final int BLOCK_STATE_FLAG_REDSTONE_CONDUCTOR = 32;
 
-    /** Constants push_reaction. */
-    public static final class push_reaction {
-        private push_reaction() {}
-        public static final int NORMAL = 0;
-        public static final int DESTROY = 1;
-        public static final int BLOCK = 2;
-        public static final int PUSH_ONLY = 3;
-    }
+    // Constants push_reaction.
+    public static final int PUSH_REACTION_NORMAL = 0;
+    public static final int PUSH_REACTION_DESTROY = 1;
+    public static final int PUSH_REACTION_BLOCK = 2;
+    public static final int PUSH_REACTION_PUSH_ONLY = 3;
 
-    /** Constants mob_category. */
-    public static final class mob_category {
-        private mob_category() {}
-        public static final int MONSTER = 0;
-        public static final int CREATURE = 1;
-        public static final int AMBIENT = 2;
-        public static final int AXOLOTLS = 3;
-        public static final int UNDERGROUND_WATER_CREATURE = 4;
-        public static final int WATER_CREATURE = 5;
-        public static final int WATER_AMBIENT = 6;
-        public static final int MISC = 7;
-    }
+    // Constants mob_category.
+    public static final int MOB_CATEGORY_MONSTER = 0;
+    public static final int MOB_CATEGORY_CREATURE = 1;
+    public static final int MOB_CATEGORY_AMBIENT = 2;
+    public static final int MOB_CATEGORY_AXOLOTLS = 3;
+    public static final int MOB_CATEGORY_UNDERGROUND_WATER_CREATURE = 4;
+    public static final int MOB_CATEGORY_WATER_CREATURE = 5;
+    public static final int MOB_CATEGORY_WATER_AMBIENT = 6;
+    public static final int MOB_CATEGORY_MISC = 7;
 
-    /** Constants entity_type_flag. */
-    public static final class entity_type_flag {
-        private entity_type_flag() {}
-        public static final int FIRE_IMMUNE = 1;
-        public static final int SUMMONABLE = 2;
-        public static final int FIXED_SIZE = 4;
-        public static final int SPAWNS_FAR = 8;
-    }
+    // Constants entity_type_flag.
+    public static final int ENTITY_TYPE_FLAG_FIRE_IMMUNE = 1;
+    public static final int ENTITY_TYPE_FLAG_SUMMONABLE = 2;
+    public static final int ENTITY_TYPE_FLAG_FIXED_SIZE = 4;
+    public static final int ENTITY_TYPE_FLAG_SPAWNS_FAR = 8;
 
     /** Record RegistryModifierSpec: layout, size and field offsets. */
     public static final class RegistryModifierSpec {

@@ -63,7 +63,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                 body.run();
             } catch (Throwable t) {
                 RepeatedErrors.log(
-                        SoulCore.log_level.WARN,
+                        SoulCore.LOG_LEVEL_WARN,
                         "Task #" + id + " of " + (plugin == null ? "the layer" : plugin.getName()) + " threw",
                         t);
             } finally {
@@ -128,7 +128,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                 if (seen == null) {
                     SEEN.put(plugin, new SlowTasks());
                     Native.log(
-                            SoulCore.log_level.WARN,
+                            SoulCore.LOG_LEVEL_WARN,
                             "Task of " + plugin + " (" + name(task) + ") ran " + took
                                     + " ms on the server thread; further slow ones within " + WINDOW_MS / 1000
                                     + " s are counted");
@@ -152,7 +152,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                     boolean ended = all || now - seen.since >= WINDOW_MS;
                     if (ended && seen.count > 0) {
                         Native.log(
-                                SoulCore.log_level.WARN,
+                                SoulCore.LOG_LEVEL_WARN,
                                 seen.count + " more slow tasks of " + e.getKey() + " in "
                                         + (now - seen.since) / 1000 + " s: " + seen.total + " ms in total, the longest "
                                         + seen.longest + " ms (" + seen.longestTask + ")");
@@ -173,7 +173,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     private static int run(MemorySegment user, MemorySegment ctx) {
         Task task = TASKS.get((int) user.address());
         if (task == null || task.cancelled) {
-            return SoulCore.status.OK;
+            return SoulCore.STATUS_OK;
         }
         MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
@@ -194,7 +194,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                 TASKS.remove(task.id);
             }
         }
-        return SoulCore.status.OK;
+        return SoulCore.STATUS_OK;
     }
 
     /** Cancels every task and ends the async threads (the layer is unloaded). */
@@ -230,7 +230,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         spec.set(
                 JAVA_INT,
                 SoulScheduler.TaskSpec.owner + SoulCore.Owner.kind,
-                world == GLOBAL ? SoulCore.owner.EXCLUSIVE : SoulCore.owner.WORLD);
+                world == GLOBAL ? SoulCore.OWNER_EXCLUSIVE : SoulCore.OWNER_WORLD);
         if (world != GLOBAL) {
             long handle = Api.handle(world);
             spec.set(JAVA_INT, SoulScheduler.TaskSpec.owner + SoulCore.Owner.world + SoulCore.WorldHandle.index, (int)

@@ -62,15 +62,15 @@ final class PlayerActionEvents {
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.PLAYER_BUCKET -> bucket(h.reinterpret(SoulEvents.BucketEvent.SIZE));
-            case SoulEvents.event.PLAYER_LOCALE_CHANGE -> locale(h.reinterpret(SoulEvents.LocaleChangeEvent.SIZE));
-            case SoulEvents.event.PLAYER_EGG_THROW -> egg(h.reinterpret(SoulEvents.EggThrowEvent.SIZE));
-            case SoulEvents.event.PLAYER_PICKUP_ARROW -> arrow(h.reinterpret(SoulEvents.PickupArrowEvent.SIZE));
-            case SoulEvents.event.PLAYER_PICK_BLOCK, SoulEvents.event.PLAYER_PICK_ENTITY ->
+            case SoulEvents.EVENT_PLAYER_BUCKET -> bucket(h.reinterpret(SoulEvents.BucketEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_LOCALE_CHANGE -> locale(h.reinterpret(SoulEvents.LocaleChangeEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_EGG_THROW -> egg(h.reinterpret(SoulEvents.EggThrowEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_PICKUP_ARROW -> arrow(h.reinterpret(SoulEvents.PickupArrowEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_PICK_BLOCK, SoulEvents.EVENT_PLAYER_PICK_ENTITY ->
                 pick(kind, h.reinterpret(SoulEvents.PickItemEvent.SIZE));
-            case SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK ->
+            case SoulEvents.EVENT_PLAYER_RECIPE_BOOK_CLICK ->
                 recipe(h.reinterpret(SoulEvents.RecipeBookClickEvent.SIZE));
-            case SoulEvents.event.PLAYER_ADVANCEMENT_CRITERION ->
+            case SoulEvents.EVENT_PLAYER_ADVANCEMENT_CRITERION ->
                 criterion(h.reinterpret(SoulEvents.AdvancementCriterionEvent.SIZE));
             case SoulEvents.event.BLOCK_RECEIVE_GAME_EVENT -> gameEvent(h.reinterpret(SoulEvents.BlockGameEvent.SIZE));
             case SoulEvents.event.PLAYER_TRACK_ENTITY, SoulEvents.event.PLAYER_UNTRACK_ENTITY ->
@@ -84,7 +84,7 @@ final class PlayerActionEvents {
     }
 
     private static Events.State bucket(MemorySegment e) {
-        boolean empty = e.get(JAVA_INT, SoulEvents.BucketEvent.action) == SoulEvents.bucket_action.EMPTY;
+        boolean empty = e.get(JAVA_INT, SoulEvents.BucketEvent.action) == SoulEvents.BUCKET_ACTION_EMPTY;
         VWorld w = Events.world(e, SoulEvents.BucketEvent.world);
         VPlayer p = player(e, SoulEvents.BucketEvent.player);
         if (w == null
@@ -96,7 +96,7 @@ final class PlayerActionEvents {
         Block clicked = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.BucketEvent.clicked));
         ItemStack bucket = WorldEvents.stack(e, SoulEvents.BucketEvent.bucket);
         ItemStack result = WorldEvents.stack(e, SoulEvents.BucketEvent.result);
-        EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.BucketEvent.hand) == SoulCore.hand.OFF
+        EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.BucketEvent.hand) == SoulCore.HAND_OFF
                 ? EquipmentSlot.OFF_HAND
                 : EquipmentSlot.HAND;
         var face = WorldEvents.face(e.get(JAVA_INT, SoulEvents.BucketEvent.face));
@@ -111,7 +111,7 @@ final class PlayerActionEvents {
                 e.set(
                         JAVA_LONG,
                         SoulEvents.BucketEvent.result,
-                        now.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(now)));
+                        now.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : Api.stack(VItemStack.snbt(now)));
             }
         });
     }
@@ -192,7 +192,7 @@ final class PlayerActionEvents {
         int target = e.get(JAVA_INT, SoulEvents.PickItemEvent.target_slot);
         int source = e.get(JAVA_INT, SoulEvents.PickItemEvent.source_slot);
         PlayerPickItemEvent event;
-        if (kind == SoulEvents.event.PLAYER_PICK_BLOCK) {
+        if (kind == SoulEvents.EVENT_PLAYER_PICK_BLOCK) {
             if (!Events.listens(PlayerPickBlockEvent.class)) {
                 return null;
             }

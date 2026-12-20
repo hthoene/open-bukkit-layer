@@ -77,7 +77,7 @@ final class NativeProps {
      * {@code Block.setType} (blocks 1.8); 0 on older servers, which drop as Vanilla.
      */
     static int skipBlockEntityDrops() {
-        return Has.BLOCKS_8 ? SoulBlocks.set_mode.SKIP_BLOCK_ENTITY_DROPS : 0;
+        return Has.BLOCKS_8 ? SoulBlocks.SET_MODE_SKIP_BLOCK_ENTITY_DROPS : 0;
     }
 
     static boolean hasBlocks() {
@@ -182,7 +182,7 @@ final class NativeProps {
     static MemorySegment flag(boolean v) {
         MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.BOOL);
+        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.VALUE_TAG_BOOL);
         rec.set(JAVA_LONG, SoulCore.Value.i, v ? 1 : 0);
         return rec;
     }
@@ -190,7 +190,7 @@ final class NativeProps {
     static MemorySegment integer(long v) {
         MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.INT);
+        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.VALUE_TAG_INT);
         rec.set(JAVA_LONG, SoulCore.Value.i, v);
         rec.set(JAVA_DOUBLE, SoulCore.Value.f, v);
         return rec;
@@ -199,7 +199,7 @@ final class NativeProps {
     static MemorySegment real(double v) {
         MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.FLOAT);
+        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.VALUE_TAG_FLOAT);
         rec.set(JAVA_DOUBLE, SoulCore.Value.f, v);
         return rec;
     }
@@ -207,7 +207,7 @@ final class NativeProps {
     static MemorySegment uuid(UUID id) {
         MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.UUID);
+        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.VALUE_TAG_UUID);
         if (id != null) {
             MemorySegment.copy(Native.scratchKept().uuid(id), 0, rec, SoulCore.Value.uuid, SoulCore.Uuid.SIZE);
         }
@@ -245,7 +245,7 @@ final class NativeProps {
         MemorySegment spec = spec(s, action, arg, target, data);
         MemorySegment out = s.alloc(SoulCore.Value.SIZE);
         int status = SoulEntities.act(Ctx.current(), s.uuid(e.getUniqueId()), spec, out);
-        if (status == SoulCore.status.INVALID_ARGUMENT) {
+        if (status == SoulCore.STATUS_INVALID_ARGUMENT) {
             throw new IllegalArgumentException(what + ": not possible for this entity or argument");
         }
         Ctx.check(status, what);
@@ -300,7 +300,7 @@ final class NativeProps {
     static double temperature(VBlock block) {
         NativeAccess.requireChunk(block.world, block.x >> 4, block.z >> 4);
         return Api.number(blockValue(
-                block.world, block.x, block.y, block.z, SoulBlocks.block_prop.TEMPERATURE, "Block.getTemperature"));
+                block.world, block.x, block.y, block.z, SoulBlocks.BLOCK_PROP_TEMPERATURE, "Block.getTemperature"));
     }
 
     private static <T> T withBlock(org.bukkit.block.BlockState state, String what, Supplier<T> operation) {

@@ -109,7 +109,7 @@ public abstract class VWorldBorder implements WorldBorder {
         next.set(JAVA_INT, SoulWorlds.BorderInfo.size, (int) SoulWorlds.BorderInfo.SIZE);
         change.accept(next);
         int status = SoulWorlds.set_border(Ctx.current(), Api.world(world.id), next);
-        if (status == SoulCore.status.INVALID_ARGUMENT) {
+        if (status == SoulCore.STATUS_INVALID_ARGUMENT) {
             throw new IllegalArgumentException("WorldBorder: a value is outside the border's limits");
         }
         Ctx.check(status, "WorldBorder");

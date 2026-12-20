@@ -53,8 +53,8 @@ public final class VLootTable extends org.bukkit.craftbukkit.CraftLootTable {
             int status = Native.forEach(
                     sink -> SoulLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()), params, sink),
                     item -> Api.take(item.get(JAVA_LONG, 0)));
-            if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.INVALID_ARGUMENT) {
-                return status == SoulCore.status.INVALID_ARGUMENT;
+            if (status == SoulCore.STATUS_NOT_FOUND || status == SoulCore.STATUS_INVALID_ARGUMENT) {
+                return status == SoulCore.STATUS_INVALID_ARGUMENT;
             }
         }
         if (!NamespacedKey.MINECRAFT.equals(key.getNamespace())) {
@@ -118,18 +118,18 @@ public final class VLootTable extends org.bukkit.craftbukkit.CraftLootTable {
         params.set(JAVA_DOUBLE, SoulLoot.LootParams.origin + SoulCore.Vec3.y, at.y());
         params.set(JAVA_DOUBLE, SoulLoot.LootParams.origin + SoulCore.Vec3.z, at.z());
         if (self != null) {
-            flags |= SoulLoot.loot_flag.ENTITY;
+            flags |= SoulLoot.LOOT_FLAG_ENTITY;
             MemorySegment.copy(s.uuid(self.getUniqueId()), 0, params, SoulLoot.LootParams.entity, SoulCore.Uuid.SIZE);
         }
         Entity killer = context.has(LootContextKeys.ATTACKING_ENTITY)
                 ? context.get(LootContextKeys.ATTACKING_ENTITY)
                 : context.get(LootContextKeys.LAST_DAMAGE_PLAYER);
         if (killer != null) {
-            flags |= SoulLoot.loot_flag.KILLER;
+            flags |= SoulLoot.LOOT_FLAG_KILLER;
             MemorySegment.copy(s.uuid(killer.getUniqueId()), 0, params, SoulLoot.LootParams.killer, SoulCore.Uuid.SIZE);
         }
         if (random != null) {
-            flags |= SoulLoot.loot_flag.SEED;
+            flags |= SoulLoot.LOOT_FLAG_SEED;
             params.set(JAVA_LONG, SoulLoot.LootParams.seed, random.nextLong());
         }
         params.set(JAVA_INT, SoulLoot.LootParams.flags, flags);
@@ -145,7 +145,7 @@ public final class VLootTable extends org.bukkit.craftbukkit.CraftLootTable {
                 out.add(VItemStack.fromSnbt(snbt));
             }
         }
-        if (status != SoulCore.status.OK && status != SoulCore.status.NOT_FOUND) {
+        if (status != SoulCore.STATUS_OK && status != SoulCore.STATUS_NOT_FOUND) {
             Ctx.check(status, "LootTable.populateLoot");
         }
         return out;

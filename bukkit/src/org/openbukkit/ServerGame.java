@@ -36,7 +36,7 @@ record ServerGame(String minecraft, int dataVersion, int protocol, String brand,
                             item.get(JAVA_INT, SoulData.GameInfo.protocol),
                             Native.string(item.asSlice(SoulData.GameInfo.brand, SoulCore.Str.SIZE)),
                             Native.string(item.asSlice(SoulData.GameInfo.version, SoulCore.Str.SIZE))));
-            if (status != SoulCore.status.OK || found[0] == null) {
+            if (status != SoulCore.STATUS_OK || found[0] == null) {
                 return SOULSHALE;
             }
         } catch (UnsupportedOperationException e) {

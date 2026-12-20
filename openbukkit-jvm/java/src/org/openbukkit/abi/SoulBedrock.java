@@ -16,11 +16,8 @@ public final class SoulBedrock {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 0;
 
-    /** Constants form_limits. */
-    public static final class form_limits {
-        private form_limits() {}
-        public static final int MAX_FORM_JSON = 262144;
-    }
+    // Constants form_limits.
+    public static final int FORM_LIMITS_MAX_FORM_JSON = 262144;
 
     /** Record BedrockPlayer: layout, size and field offsets. */
     public static final class BedrockPlayer {

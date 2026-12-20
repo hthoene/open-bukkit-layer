@@ -72,7 +72,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
 
     @Override
     public boolean isBanned() {
-        return onList(SoulServer.access_list.BAN, uuid, name);
+        return onList(SoulServer.ACCESS_LIST_BAN, uuid, name);
     }
 
     @Override
@@ -86,7 +86,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
         Native.scratch();
         Ctx.check(
                 Native.forEach(
-                        sink -> SoulServer.access_list(Native.plugin, SoulServer.access_list.WHITELIST, sink),
+                        sink -> SoulServer.access_list(Native.plugin, SoulServer.ACCESS_LIST_WHITELIST, sink),
                         item -> found[0] |= uuid.equals(Native.uuid(item))),
                 "whitelist lookup");
         return found[0];
@@ -94,7 +94,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
 
     @Override
     public void setWhitelisted(boolean value) {
-        setOnList(SoulServer.access_list.WHITELIST, uuid, getName(), value, "");
+        setOnList(SoulServer.ACCESS_LIST_WHITELIST, uuid, getName(), value, "");
     }
 
     /** Whether a player is on one of the server's access lists ({@link SoulServer.access_list}). */
@@ -154,7 +154,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
 
     @Override
     public boolean isOp() {
-        return onList(SoulServer.access_list.OPERATOR, uuid, name);
+        return onList(SoulServer.ACCESS_LIST_OPERATOR, uuid, name);
     }
 
     /** As Paper: the operator list by the player's profile, also one without a known name. */
@@ -166,7 +166,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
             return;
         }
         String n = getName();
-        setOnList(SoulServer.access_list.OPERATOR, uuid, n == null ? "" : n, value, "");
+        setOnList(SoulServer.ACCESS_LIST_OPERATOR, uuid, n == null ? "" : n, value, "");
     }
 
     /**
@@ -196,7 +196,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
         MemorySegment from = WorldApi.location(world.id, at);
         int status =
                 SoulWorlds.respawn_position(Ctx.current(), s.world(Api.handle(world.id)), from, forced ? 1 : 0, out);
-        if (status == SoulCore.status.NOT_FOUND) {
+        if (status == SoulCore.STATUS_NOT_FOUND) {
             return null;
         }
         Ctx.check(status, "OfflinePlayer.getRespawnLocation");

@@ -39,7 +39,7 @@ public abstract class VMobInventory extends VInventory {
         String[] snbt = container == null ? new String[1] : NativeBatch.slots(container, index, 1);
         if (snbt == null
                 || container == null
-                        && EntityApi.slot(mob.getUniqueId(), "mob.inventory." + index, snbt) != SoulCore.status.OK) {
+                        && EntityApi.slot(mob.getUniqueId(), "mob.inventory." + index, snbt) != SoulCore.STATUS_OK) {
             return null;
         }
         VItemStack v = VItemStack.fromSnbt(snbt[0]);

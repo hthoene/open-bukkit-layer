@@ -121,7 +121,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         Native.scratch();
         MemorySegment at = WorldApi.location(id, location);
         try {
-            if (SoulWorlds.set_spawn(Ctx.current(), nativeWorld(), at) != SoulCore.status.OK) {
+            if (SoulWorlds.set_spawn(Ctx.current(), nativeWorld(), at) != SoulCore.STATUS_OK) {
                 return false;
             }
         } catch (UnsupportedOperationException e) {
@@ -211,10 +211,10 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     private Environment hostEnvironment() {
         WorldApi.Info info = WorldApi.info(id);
         return switch (info.environment()) {
-            case SoulWorlds.environment.NETHER -> Environment.NETHER;
-            case SoulWorlds.environment.THE_END -> Environment.THE_END;
-            case SoulWorlds.environment.CUSTOM -> Environment.CUSTOM;
-            case SoulWorlds.environment.NORMAL -> Environment.NORMAL;
+            case SoulWorlds.ENVIRONMENT_NETHER -> Environment.NETHER;
+            case SoulWorlds.ENVIRONMENT_THE_END -> Environment.THE_END;
+            case SoulWorlds.ENVIRONMENT_CUSTOM -> Environment.CUSTOM;
+            case SoulWorlds.ENVIRONMENT_NORMAL -> Environment.NORMAL;
             default -> throw new IllegalStateException("Unknown world environment");
         };
     }
@@ -250,7 +250,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public boolean isChunkLoaded(int x, int z) {
-        return VChunk.state(this, x, z) != SoulChunks.chunk_state.UNLOADED;
+        return VChunk.state(this, x, z) != SoulChunks.CHUNK_STATE_UNLOADED;
     }
 
     @Override
@@ -576,7 +576,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         Native.scratch();
         int status = SoulWorlds.set_time(Native.plugin, nativeWorld(), time);
         // A dimension without a clock (the Nether, the End) has no time to set: Paper ignores it.
-        if (status != SoulCore.status.NOT_FOUND) {
+        if (status != SoulCore.STATUS_NOT_FOUND) {
             Ctx.check(status, "World.setFullTime");
         }
     }
@@ -607,7 +607,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             // one call for the world's entities (entities 1.21)
             List<Found> all = foundInto(
                     (s, items, count) ->
-                            SoulEntities.all_into(Ctx.current(), s.world(handle), SoulCore.key.NONE, items, count),
+                            SoulEntities.all_into(Ctx.current(), s.world(handle), SoulCore.KEY_NONE, items, count),
                     ALL_ROOM,
                     "getEntities");
             List<Entity> out = new ArrayList<>(all.size());
@@ -698,7 +698,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         if (!(x0 <= x1 && y0 <= y1 && z0 <= z1)) {
             return;
         }
-        double side = SoulEntities.entity_limits.MAX_BOX_SIDE;
+        double side = SoulEntities.ENTITY_LIMITS_MAX_BOX_SIDE;
         if (x1 - x0 > side || y1 - y0 > side || z1 - z0 > side) {
             if (getMaxHeight() - getMinHeight() > side) {
                 throw new IllegalStateException("World exceeds the entity query height");
@@ -723,7 +723,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
                                     Ctx.current(),
                                     s.world(handle),
                                     WorldApi.aabb(x0, y0, z0, x1, y1, z1),
-                                    SoulCore.key.NONE,
+                                    SoulCore.KEY_NONE,
                                     items,
                                     count),
                             BOX_ROOM,
@@ -737,7 +737,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         List<Found> found = new ArrayList<>();
         Ctx.check(
                 Native.forEach(
-                        each -> SoulEntities.in_box(Ctx.current(), world, area, SoulCore.key.NONE, each), item -> {
+                        each -> SoulEntities.in_box(Ctx.current(), world, area, SoulCore.KEY_NONE, each), item -> {
                             long pos = SoulEntities.EntityInfo.pos;
                             found.add(new Found(
                                     Native.uuid(item.asSlice(SoulEntities.EntityInfo.uuid, SoulCore.Uuid.SIZE)),
@@ -802,7 +802,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         for (Found f : found) {
             VPlayer player = Layer.server.players.get(f.uuid);
             // Typed (an item is an Item), so plugins' instanceof checks work.
-            if (f.kind == SoulCore.key.NONE) throw new IllegalStateException("Missing entity type");
+            if (f.kind == SoulCore.KEY_NONE) throw new IllegalStateException("Missing entity type");
             Entity e = player != null ? player : VEntity.create(this, f.uuid, VEntity.typeOfKind(f.kind));
             if (mine && e instanceof VEntityBase v) {
                 v.remember(this, f.x, f.y, f.z, f.yaw, f.pitch);
@@ -947,7 +947,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         MemorySegment at = s.alloc(SoulCore.Location.SIZE);
         MemorySegment kind = s.alloc(4);
         int status = SoulEntities.location(Ctx.current(), entity, at);
-        if (status == SoulCore.status.NOT_FOUND) return null;
+        if (status == SoulCore.STATUS_NOT_FOUND) return null;
         Ctx.check(status, "World.getEntity location");
         if (Native.handle(at, SoulCore.Location.world) != handle) return null;
         Ctx.check(SoulEntities.kind(Ctx.current(), entity, kind), "World.getEntity type");
@@ -983,13 +983,13 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public boolean getAllowAnimals() {
-        return (spawnFlags() & SoulWorlds.spawn_flag.ANIMALS) != 0;
+        return (spawnFlags() & SoulWorlds.SPAWN_FLAG_ANIMALS) != 0;
     }
 
     @Override
     public boolean getAllowMonsters() {
         // the spawn_monsters game rule (server.properties' spawn-monsters before) turns them off too
-        return (spawnFlags() & SoulWorlds.spawn_flag.MONSTERS) != 0 && booleanRule("spawn_monsters");
+        return (spawnFlags() & SoulWorlds.SPAWN_FLAG_MONSTERS) != 0 && booleanRule("spawn_monsters");
     }
 
     @Override
@@ -1050,9 +1050,9 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     /** Paper's range of the distances. */
     private static void checkDistance(int distance, String what) {
-        if (distance < SoulWorlds.distance_limits.MIN || distance > SoulWorlds.distance_limits.MAX) {
+        if (distance < SoulWorlds.DISTANCE_LIMITS_MIN || distance > SoulWorlds.DISTANCE_LIMITS_MAX) {
             throw new IllegalArgumentException(what + " distance " + distance + " is out of range of "
-                    + SoulWorlds.distance_limits.MIN + " to " + SoulWorlds.distance_limits.MAX);
+                    + SoulWorlds.DISTANCE_LIMITS_MIN + " to " + SoulWorlds.DISTANCE_LIMITS_MAX);
         }
     }
 

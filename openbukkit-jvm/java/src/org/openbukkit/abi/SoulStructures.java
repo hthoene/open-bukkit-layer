@@ -16,53 +16,32 @@ public final class SoulStructures {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 0;
 
-    /** Constants rotation. */
-    public static final class rotation {
-        private rotation() {}
-        public static final int NONE = 0;
-        public static final int CLOCKWISE_90 = 1;
-        public static final int CLOCKWISE_180 = 2;
-        public static final int COUNTERCLOCKWISE_90 = 3;
-    }
+    // Constants rotation.
+    public static final int ROTATION_NONE = 0;
+    public static final int ROTATION_CLOCKWISE_90 = 1;
+    public static final int ROTATION_CLOCKWISE_180 = 2;
+    public static final int ROTATION_COUNTERCLOCKWISE_90 = 3;
 
-    /** Constants mirror. */
-    public static final class mirror {
-        private mirror() {}
-        public static final int NONE = 0;
-        public static final int LEFT_RIGHT = 1;
-        public static final int FRONT_BACK = 2;
-    }
+    // Constants mirror.
+    public static final int MIRROR_NONE = 0;
+    public static final int MIRROR_LEFT_RIGHT = 1;
+    public static final int MIRROR_FRONT_BACK = 2;
 
-    /** Constants capture_flag. */
-    public static final class capture_flag {
-        private capture_flag() {}
-        public static final int ENTITIES = 1;
-    }
+    // Constants capture_flag.
+    public static final int CAPTURE_FLAG_ENTITIES = 1;
 
-    /** Constants place_flag. */
-    public static final class place_flag {
-        private place_flag() {}
-        public static final int ENTITIES = 1;
-        public static final int STRICT = 2;
-    }
+    // Constants place_flag.
+    public static final int PLACE_FLAG_ENTITIES = 1;
+    public static final int PLACE_FLAG_STRICT = 2;
 
-    /** Constants store_flag. */
-    public static final class store_flag {
-        private store_flag() {}
-        public static final int SAVE = 1;
-    }
+    // Constants store_flag.
+    public static final int STORE_FLAG_SAVE = 1;
 
-    /** Constants forget_flag. */
-    public static final class forget_flag {
-        private forget_flag() {}
-        public static final int DELETE = 1;
-    }
+    // Constants forget_flag.
+    public static final int FORGET_FLAG_DELETE = 1;
 
-    /** Constants palette. */
-    public static final class palette {
-        private palette() {}
-        public static final int RANDOM = -1;
-    }
+    // Constants palette.
+    public static final int PALETTE_RANDOM = -1;
 
     /** Record PlaceSpec: layout, size and field offsets. */
     public static final class PlaceSpec {

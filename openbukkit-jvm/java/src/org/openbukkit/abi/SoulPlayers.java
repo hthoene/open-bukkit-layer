@@ -16,107 +16,77 @@ public final class SoulPlayers {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 22;
 
-    /** Constants sound_source. */
-    public static final class sound_source {
-        private sound_source() {}
-        public static final int MASTER = 0;
-        public static final int MUSIC = 1;
-        public static final int RECORD = 2;
-        public static final int WEATHER = 3;
-        public static final int BLOCK = 4;
-        public static final int HOSTILE = 5;
-        public static final int NEUTRAL = 6;
-        public static final int PLAYER = 7;
-        public static final int AMBIENT = 8;
-        public static final int VOICE = 9;
-        public static final int UI = 10;
-        public static final int ANY = -1;
-    }
+    // Constants sound_source.
+    public static final int SOUND_SOURCE_MASTER = 0;
+    public static final int SOUND_SOURCE_MUSIC = 1;
+    public static final int SOUND_SOURCE_RECORD = 2;
+    public static final int SOUND_SOURCE_WEATHER = 3;
+    public static final int SOUND_SOURCE_BLOCK = 4;
+    public static final int SOUND_SOURCE_HOSTILE = 5;
+    public static final int SOUND_SOURCE_NEUTRAL = 6;
+    public static final int SOUND_SOURCE_PLAYER = 7;
+    public static final int SOUND_SOURCE_AMBIENT = 8;
+    public static final int SOUND_SOURCE_VOICE = 9;
+    public static final int SOUND_SOURCE_UI = 10;
+    public static final int SOUND_SOURCE_ANY = -1;
 
-    /** Constants player_flag. */
-    public static final class player_flag {
-        private player_flag() {}
-        public static final int ON_GROUND = 1;
-        public static final int SPRINTING = 2;
-        public static final int SNEAKING = 4;
-        public static final int SWIMMING = 8;
-        public static final int FALL_FLYING = 16;
-        public static final int PASSENGER = 32;
-        public static final int DETAILED = 65536;
-        public static final int FLYING = 131072;
-        public static final int AWAITING_TELEPORT = 262144;
-        public static final int CLIENT_LOADED = 524288;
-    }
+    // Constants player_flag.
+    public static final int PLAYER_FLAG_ON_GROUND = 1;
+    public static final int PLAYER_FLAG_SPRINTING = 2;
+    public static final int PLAYER_FLAG_SNEAKING = 4;
+    public static final int PLAYER_FLAG_SWIMMING = 8;
+    public static final int PLAYER_FLAG_FALL_FLYING = 16;
+    public static final int PLAYER_FLAG_PASSENGER = 32;
+    public static final int PLAYER_FLAG_DETAILED = 65536;
+    public static final int PLAYER_FLAG_FLYING = 131072;
+    public static final int PLAYER_FLAG_AWAITING_TELEPORT = 262144;
+    public static final int PLAYER_FLAG_CLIENT_LOADED = 524288;
 
-    /** Constants input_key. */
-    public static final class input_key {
-        private input_key() {}
-        public static final int FORWARD = 1;
-        public static final int BACKWARD = 2;
-        public static final int LEFT = 4;
-        public static final int RIGHT = 8;
-        public static final int JUMP = 16;
-        public static final int SHIFT = 32;
-        public static final int SPRINT = 64;
-    }
+    // Constants input_key.
+    public static final int INPUT_KEY_FORWARD = 1;
+    public static final int INPUT_KEY_BACKWARD = 2;
+    public static final int INPUT_KEY_LEFT = 4;
+    public static final int INPUT_KEY_RIGHT = 8;
+    public static final int INPUT_KEY_JUMP = 16;
+    public static final int INPUT_KEY_SHIFT = 32;
+    public static final int INPUT_KEY_SPRINT = 64;
 
-    /** Constants client_edition. */
-    public static final class client_edition {
-        private client_edition() {}
-        public static final int JAVA = 0;
-        public static final int BEDROCK = 1;
-    }
+    // Constants client_edition.
+    public static final int CLIENT_EDITION_JAVA = 0;
+    public static final int CLIENT_EDITION_BEDROCK = 1;
 
-    /** Constants client_flag. */
-    public static final class client_flag {
-        private client_flag() {}
-        public static final int TRANSLATED = 1;
-        public static final int VIRTUAL = 2;
-    }
+    // Constants client_flag.
+    public static final int CLIENT_FLAG_TRANSLATED = 1;
+    public static final int CLIENT_FLAG_VIRTUAL = 2;
 
-    /** Constants input_mode. */
-    public static final class input_mode {
-        private input_mode() {}
-        public static final int UNKNOWN = 0;
-        public static final int MOUSE = 1;
-        public static final int TOUCH = 2;
-        public static final int GAMEPAD = 3;
-        public static final int MOTION_CONTROLLER = 4;
-    }
+    // Constants input_mode.
+    public static final int INPUT_MODE_UNKNOWN = 0;
+    public static final int INPUT_MODE_MOUSE = 1;
+    public static final int INPUT_MODE_TOUCH = 2;
+    public static final int INPUT_MODE_GAMEPAD = 3;
+    public static final int INPUT_MODE_MOTION_CONTROLLER = 4;
 
-    /** Constants position_flag. */
-    public static final class position_flag {
-        private position_flag() {}
-        public static final int ALIVE = 1;
-        public static final int SPECTATOR = 2;
-    }
+    // Constants position_flag.
+    public static final int POSITION_FLAG_ALIVE = 1;
+    public static final int POSITION_FLAG_SPECTATOR = 2;
 
-    /** Constants sign_flag. */
-    public static final class sign_flag {
-        private sign_flag() {}
-        public static final int GLOWING = 1;
-        public static final int HANGING = 2;
-    }
+    // Constants sign_flag.
+    public static final int SIGN_FLAG_GLOWING = 1;
+    public static final int SIGN_FLAG_HANGING = 2;
 
-    /** Constants equipment_slot. */
-    public static final class equipment_slot {
-        private equipment_slot() {}
-        public static final int MAINHAND = 0;
-        public static final int OFFHAND = 1;
-        public static final int FEET = 2;
-        public static final int LEGS = 3;
-        public static final int CHEST = 4;
-        public static final int HEAD = 5;
-        public static final int BODY = 6;
-        public static final int SADDLE = 7;
-    }
+    // Constants equipment_slot.
+    public static final int EQUIPMENT_SLOT_MAINHAND = 0;
+    public static final int EQUIPMENT_SLOT_OFFHAND = 1;
+    public static final int EQUIPMENT_SLOT_FEET = 2;
+    public static final int EQUIPMENT_SLOT_LEGS = 3;
+    public static final int EQUIPMENT_SLOT_CHEST = 4;
+    public static final int EQUIPMENT_SLOT_HEAD = 5;
+    public static final int EQUIPMENT_SLOT_BODY = 6;
+    public static final int EQUIPMENT_SLOT_SADDLE = 7;
 
-    /** Constants profile_flag. */
-    public static final class profile_flag {
-        private profile_flag() {}
-        public static final int TEXTURES = 1;
-        public static final int CACHED = 2;
-    }
+    // Constants profile_flag.
+    public static final int PROFILE_FLAG_TEXTURES = 1;
+    public static final int PROFILE_FLAG_CACHED = 2;
 
     /** Record ChatSpec: layout, size and field offsets. */
     public static final class ChatSpec {

@@ -164,7 +164,7 @@ final class VMenuViews {
                     var s = Native.scratch();
                     var out = s.alloc(4);
                     if (SoulInventories.menu_data(Ctx.current(), s.uuid(player.getUniqueId()), i, out)
-                            == SoulCore.status.OK) machine[i] = out.get(JAVA_INT, 0);
+                            == SoulCore.STATUS_OK) machine[i] = out.get(JAVA_INT, 0);
                 }
             }
         }

@@ -89,24 +89,24 @@ public final class SelfTest {
         var nodes = CommandTrees.of("give2", root, "p");
         check(nodes != null && nodes.size() == 9, "Brigadier tree has 9 native nodes: " + nodes);
         check(
-                nodes.get(0).kind() == org.openbukkit.abi.SoulCommands.node.LITERAL
+                nodes.get(0).kind() == org.openbukkit.abi.SoulCommands.NODE_LITERAL
                         && !nodes.get(0).executes()
                         && nodes.get(0).permission().equals("p"),
                 "root literal with the command's permission");
         check(
-                nodes.get(1).argType() == org.openbukkit.abi.SoulCommands.arg.PLAYER
+                nodes.get(1).argType() == org.openbukkit.abi.SoulCommands.ARG_PLAYER
                         && nodes.get(1).suggests() == 0
                         && nodes.get(1).parent() == 0,
                 "player argument is native, client suggests");
         check(
-                nodes.get(2).argType() == org.openbukkit.abi.SoulCommands.arg.INTEGER
+                nodes.get(2).argType() == org.openbukkit.abi.SoulCommands.ARG_INTEGER
                         && nodes.get(2).min() == 1
                         && nodes.get(2).max() == 64
                         && nodes.get(2).executes()
                         && nodes.get(2).parent() == 1,
                 "integer bounds, runs");
         check(
-                nodes.get(3).argType() == org.openbukkit.abi.SoulCommands.arg.GREEDY_STRING
+                nodes.get(3).argType() == org.openbukkit.abi.SoulCommands.ARG_GREEDY_STRING
                         && nodes.get(3).executes()
                         && nodes.get(3).suggests() > Commands.PROVIDERS,
                 "column position falls back to a greedy rest");
@@ -116,15 +116,15 @@ public final class SelfTest {
                         && nodes.get(1).permission().isEmpty(),
                 "requirement as a permission node");
         check(
-                nodes.get(5).argType() == org.openbukkit.abi.SoulCommands.arg.IDENTIFIER
+                nodes.get(5).argType() == org.openbukkit.abi.SoulCommands.ARG_IDENTIFIER
                         && nodes.get(5).suggests() > 0,
                 "registry key: identifier with server suggestions");
         check(
                 nodes.get(7).parent() == 6
-                        && nodes.get(7).argType() == org.openbukkit.abi.SoulCommands.arg.GREEDY_STRING,
+                        && nodes.get(7).argType() == org.openbukkit.abi.SoulCommands.ARG_GREEDY_STRING,
                 "redirect: greedy rest");
         check(
-                nodes.get(8).argType() == org.openbukkit.abi.SoulCommands.arg.INTEGER
+                nodes.get(8).argType() == org.openbukkit.abi.SoulCommands.ARG_INTEGER
                         && nodes.get(8).suggests() > 0
                         && !nodes.get(8).executes(),
                 "custom argument: its native type, server suggestions");
@@ -278,13 +278,13 @@ public final class SelfTest {
     static void bareLayer() {
         var bare = Layer.baseKinds(true);
         check(
-                bare.contains(org.openbukkit.abi.SoulEvents.event.PLAYER_JOIN)
-                        && bare.contains(org.openbukkit.abi.SoulEvents.event.PLAYER_LEAVE)
-                        && !bare.contains(org.openbukkit.abi.SoulEvents.event.PLAYER_COMMAND),
+                bare.contains(org.openbukkit.abi.SoulEvents.EVENT_PLAYER_JOIN)
+                        && bare.contains(org.openbukkit.abi.SoulEvents.EVENT_PLAYER_LEAVE)
+                        && !bare.contains(org.openbukkit.abi.SoulEvents.EVENT_PLAYER_COMMAND),
                 "a layer without plugins tracks joins and quits only");
         check(
                 Layer.baseKinds(false).containsAll(bare)
-                        && Layer.baseKinds(false).contains(org.openbukkit.abi.SoulEvents.event.PLAYER_COMMAND),
+                        && Layer.baseKinds(false).contains(org.openbukkit.abi.SoulEvents.EVENT_PLAYER_COMMAND),
                 "a layer with plugins gets every player event");
     }
 

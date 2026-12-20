@@ -16,13 +16,10 @@ public final class SoulLoot {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 0;
 
-    /** Constants loot_flag. */
-    public static final class loot_flag {
-        private loot_flag() {}
-        public static final int SEED = 1;
-        public static final int ENTITY = 2;
-        public static final int KILLER = 4;
-    }
+    // Constants loot_flag.
+    public static final int LOOT_FLAG_SEED = 1;
+    public static final int LOOT_FLAG_ENTITY = 2;
+    public static final int LOOT_FLAG_KILLER = 4;
 
     /** Record LootParams: layout, size and field offsets. */
     public static final class LootParams {

@@ -30,13 +30,13 @@ public final class NativeAccess {
     }
 
     private static boolean notLoaded(int status) {
-        return status == SoulCore.status.NOT_LOADED || status == SoulCore.status.NOT_FOUND;
+        return status == SoulCore.STATUS_NOT_LOADED || status == SoulCore.STATUS_NOT_FOUND;
     }
 
     /** Loads a chunk now, as Bukkit's block and chunk access does (the owner waits); false when it cannot. */
     static boolean loadChunk(int world, int x, int z) {
         var s = Native.scratchKept();
-        return SoulChunks.load(Ctx.current(), s.world(Api.handle(world)), x, z) == SoulCore.status.OK;
+        return SoulChunks.load(Ctx.current(), s.world(Api.handle(world)), x, z) == SoulCore.STATUS_OK;
     }
 
     static void requireChunk(World world, int x, int z) {
@@ -58,7 +58,7 @@ public final class NativeAccess {
         }
         // A chunk in its load event counts as loaded here (VChunk.state), not on the server.
         if (SoulBlocks.hostMinor() >= 13 && world.loadEventChunk == VWorld.NO_CHUNK) {
-            return SoulBlocks.set_mode.LOAD_EDGE_CHUNKS;
+            return SoulBlocks.SET_MODE_LOAD_EDGE_CHUNKS;
         }
         int cx = x >> 4;
         int cz = z >> 4;
@@ -131,9 +131,9 @@ public final class NativeAccess {
                 world(s, world),
                 s.pos(x, y, z),
                 state,
-                (physics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS) | bits | load,
+                (physics ? SoulBlocks.SET_MODE_UPDATE : SoulBlocks.SET_MODE_NO_PHYSICS) | bits | load,
                 changed);
-        if (notLoaded(status) || status == SoulCore.status.WRONG_OWNER) return false;
+        if (notLoaded(status) || status == SoulCore.STATUS_WRONG_OWNER) return false;
         Ctx.check(status, "block write");
         return changed.get(JAVA_INT, 0) != 0 || state(world, x, y, z) == state;
     }
@@ -144,11 +144,11 @@ public final class NativeAccess {
         int load = physics ? preparePhysics((VWorld) world, x, z) : 0;
         var s = Native.scratch();
         MemorySegment changed = s.alloc(4);
-        int mode = (physics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS)
+        int mode = (physics ? SoulBlocks.SET_MODE_UPDATE : SoulBlocks.SET_MODE_NO_PHYSICS)
                 | NativeProps.skipBlockEntityDrops()
                 | load;
         int status = SoulBlocks.set(Ctx.current(), world(s, world), s.pos(x, y, z), state, mode, changed);
-        if (notLoaded(status) || status == SoulCore.status.WRONG_OWNER) {
+        if (notLoaded(status) || status == SoulCore.STATUS_WRONG_OWNER) {
             return false;
         }
         Ctx.check(status, "block replacement");
@@ -184,7 +184,7 @@ public final class NativeAccess {
     public static int stateId(String name) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        if (SoulBlocks.parse_state(Native.plugin, s.str(name), out) != SoulCore.status.OK) {
+        if (SoulBlocks.parse_state(Native.plugin, s.str(name), out) != SoulCore.STATUS_OK) {
             return -1;
         }
         return out.get(JAVA_INT, 0);
@@ -249,18 +249,18 @@ public final class NativeAccess {
         var s = Native.scratch();
         MemorySegment info = s.alloc(SoulData.EntityTypeInfo.SIZE);
         info.set(JAVA_INT, SoulData.EntityTypeInfo.size, (int) SoulData.EntityTypeInfo.SIZE);
-        if (SoulData.entity_type(Native.plugin, key, info) != SoulCore.status.OK) {
+        if (SoulData.entity_type(Native.plugin, key, info) != SoulCore.STATUS_OK) {
             return null;
         }
         return switch (info.get(JAVA_INT, SoulData.EntityTypeInfo.category)) {
-            case SoulData.mob_category.MONSTER -> org.bukkit.entity.SpawnCategory.MONSTER;
-            case SoulData.mob_category.CREATURE -> org.bukkit.entity.SpawnCategory.ANIMAL;
-            case SoulData.mob_category.AMBIENT -> org.bukkit.entity.SpawnCategory.AMBIENT;
-            case SoulData.mob_category.AXOLOTLS -> org.bukkit.entity.SpawnCategory.AXOLOTL;
-            case SoulData.mob_category.UNDERGROUND_WATER_CREATURE ->
+            case SoulData.MOB_CATEGORY_MONSTER -> org.bukkit.entity.SpawnCategory.MONSTER;
+            case SoulData.MOB_CATEGORY_CREATURE -> org.bukkit.entity.SpawnCategory.ANIMAL;
+            case SoulData.MOB_CATEGORY_AMBIENT -> org.bukkit.entity.SpawnCategory.AMBIENT;
+            case SoulData.MOB_CATEGORY_AXOLOTLS -> org.bukkit.entity.SpawnCategory.AXOLOTL;
+            case SoulData.MOB_CATEGORY_UNDERGROUND_WATER_CREATURE ->
                 org.bukkit.entity.SpawnCategory.WATER_UNDERGROUND_CREATURE;
-            case SoulData.mob_category.WATER_CREATURE -> org.bukkit.entity.SpawnCategory.WATER_ANIMAL;
-            case SoulData.mob_category.WATER_AMBIENT -> org.bukkit.entity.SpawnCategory.WATER_AMBIENT;
+            case SoulData.MOB_CATEGORY_WATER_CREATURE -> org.bukkit.entity.SpawnCategory.WATER_ANIMAL;
+            case SoulData.MOB_CATEGORY_WATER_AMBIENT -> org.bukkit.entity.SpawnCategory.WATER_AMBIENT;
             default -> org.bukkit.entity.SpawnCategory.MISC;
         };
     }
@@ -274,7 +274,7 @@ public final class NativeAccess {
         var s = Native.scratch();
         MemorySegment info = s.alloc(SoulData.BlockTypeInfo.SIZE);
         info.set(JAVA_INT, SoulData.BlockTypeInfo.size, (int) SoulData.BlockTypeInfo.SIZE);
-        return SoulData.block_type(Native.plugin, block, info) == SoulCore.status.OK ? info : null;
+        return SoulData.block_type(Native.plugin, block, info) == SoulCore.STATUS_OK ? info : null;
     }
 
     /** A block type's numbers: {@code {hardness, blast resistance, friction}}; null for an unknown block. */
@@ -306,7 +306,7 @@ public final class NativeAccess {
         var s = Native.scratch();
         MemorySegment sink = Native.sink(s);
         int status = SoulChunks.capture_nbt(Native.plugin, handle, sink);
-        if (status == SoulCore.status.NOT_FOUND) return null;
+        if (status == SoulCore.STATUS_NOT_FOUND) return null;
         Ctx.check(status, "Chunk capture NBT");
         byte[] bytes = Native.sunkBytes();
         if (bytes.length == 0) throw new IllegalStateException("Empty chunk capture");
@@ -319,7 +319,7 @@ public final class NativeAccess {
         int[] status = new int[1];
         String nbt = Native.readString(
                 buf -> status[0] = SoulBlocks.entity_nbt(Ctx.current(), world(s, world), s.pos(x, y, z), buf));
-        if (status[0] != SoulCore.status.NOT_FOUND) {
+        if (status[0] != SoulCore.STATUS_NOT_FOUND) {
             Ctx.check(status[0], "block entity read");
         }
         return nbt;
@@ -327,7 +327,7 @@ public final class NativeAccess {
 
     /** Merges SNBT into the block entity at a position ({@code /data merge block}); false without one. */
     public static boolean mergeBlockEntity(World world, int x, int y, int z, String snbt) {
-        return mergeBlockEntityNow(world, x, y, z, snbt) == SoulCore.status.OK;
+        return mergeBlockEntityNow(world, x, y, z, snbt) == SoulCore.STATUS_OK;
     }
 
     /** The block entity at a position as binary NBT (a named root compound), null without one. */
@@ -372,7 +372,7 @@ public final class NativeAccess {
         if (status == NativeBatch.MISSING) {
             return mergeBlockEntity(world, x, y, z, Snbt.write(data));
         }
-        return status == SoulCore.status.OK;
+        return status == SoulCore.STATUS_OK;
     }
 
     private static int mergeBlockEntityNow(World world, int x, int y, int z, String snbt) {
@@ -405,7 +405,7 @@ public final class NativeAccess {
         if (x0 == x1 && z0 == z1 && !owner.isChunkLoaded(x0 >> 4, z0 >> 4) && !loadChunk(owner.id, x0 >> 4, z0 >> 4)) {
             return false;
         }
-        return setBiomeNow(world, x0, y0, z0, x1, y1, z1, key) == SoulCore.status.OK;
+        return setBiomeNow(world, x0, y0, z0, x1, y1, z1, key) == SoulCore.STATUS_OK;
     }
 
     private static int setBiomeNow(World world, int x0, int y0, int z0, int x1, int y1, int z1, int key) {
@@ -458,7 +458,7 @@ public final class NativeAccess {
                 WorldEvents.PLUGIN_SPAWN.remove();
             }
         }
-        if (spawned.status() == SoulCore.status.OK) {
+        if (spawned.status() == SoulCore.STATUS_OK) {
             return VEntity.create((VWorld) world, spawned.uuid());
         }
         return null;
@@ -493,7 +493,7 @@ public final class NativeAccess {
         MemorySegment.copy(s.str(snbt == null ? "" : snbt), 0, spec, SoulEntities.SpawnSpec.nbt, SoulCore.Str.SIZE);
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         int status = SoulEntities.spawn(Ctx.current(), world(s, world), spec, out);
-        return new Spawned(status, status == SoulCore.status.OK ? Native.uuid(out) : null);
+        return new Spawned(status, status == SoulCore.STATUS_OK ? Native.uuid(out) : null);
     }
 
     /**

@@ -40,11 +40,11 @@ final class ClientPackets {
             MemorySegment out = s.alloc(4);
             return SoulNetwork.packet_id(
                                     Native.plugin,
-                                    SoulNetwork.packet_state.PLAY,
-                                    SoulNetwork.packet_direction.CLIENTBOUND,
+                                    SoulNetwork.PACKET_STATE_PLAY,
+                                    SoulNetwork.PACKET_DIRECTION_CLIENTBOUND,
                                     s.str(n),
                                     out)
-                            == SoulCore.status.OK
+                            == SoulCore.STATUS_OK
                     ? out.get(JAVA_INT, 0)
                     : -1;
         });

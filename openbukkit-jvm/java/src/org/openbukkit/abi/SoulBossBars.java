@@ -16,35 +16,26 @@ public final class SoulBossBars {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 1;
 
-    /** Constants bossbar_color. */
-    public static final class bossbar_color {
-        private bossbar_color() {}
-        public static final int PINK = 0;
-        public static final int BLUE = 1;
-        public static final int RED = 2;
-        public static final int GREEN = 3;
-        public static final int YELLOW = 4;
-        public static final int PURPLE = 5;
-        public static final int WHITE = 6;
-    }
+    // Constants bossbar_color.
+    public static final int BOSSBAR_COLOR_PINK = 0;
+    public static final int BOSSBAR_COLOR_BLUE = 1;
+    public static final int BOSSBAR_COLOR_RED = 2;
+    public static final int BOSSBAR_COLOR_GREEN = 3;
+    public static final int BOSSBAR_COLOR_YELLOW = 4;
+    public static final int BOSSBAR_COLOR_PURPLE = 5;
+    public static final int BOSSBAR_COLOR_WHITE = 6;
 
-    /** Constants bossbar_style. */
-    public static final class bossbar_style {
-        private bossbar_style() {}
-        public static final int PROGRESS = 0;
-        public static final int NOTCHED_6 = 1;
-        public static final int NOTCHED_10 = 2;
-        public static final int NOTCHED_12 = 3;
-        public static final int NOTCHED_20 = 4;
-    }
+    // Constants bossbar_style.
+    public static final int BOSSBAR_STYLE_PROGRESS = 0;
+    public static final int BOSSBAR_STYLE_NOTCHED_6 = 1;
+    public static final int BOSSBAR_STYLE_NOTCHED_10 = 2;
+    public static final int BOSSBAR_STYLE_NOTCHED_12 = 3;
+    public static final int BOSSBAR_STYLE_NOTCHED_20 = 4;
 
-    /** Constants bossbar_flag. */
-    public static final class bossbar_flag {
-        private bossbar_flag() {}
-        public static final int DARKEN_SCREEN = 1;
-        public static final int PLAY_MUSIC = 2;
-        public static final int CREATE_FOG = 4;
-    }
+    // Constants bossbar_flag.
+    public static final int BOSSBAR_FLAG_DARKEN_SCREEN = 1;
+    public static final int BOSSBAR_FLAG_PLAY_MUSIC = 2;
+    public static final int BOSSBAR_FLAG_CREATE_FOG = 4;
 
     /** Record BossBarState: layout, size and field offsets. */
     public static final class BossBarState {

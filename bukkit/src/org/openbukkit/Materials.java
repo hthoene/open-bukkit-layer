@@ -84,11 +84,11 @@ public final class Materials {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         int status = SoulBlocks.parse_state(Native.plugin, s.str(block.getKey().toString()), out);
-        if (status != SoulCore.status.OK && !block.isBlock()) {
+        if (status != SoulCore.STATUS_OK && !block.isBlock()) {
             // Paper's answer for a material that is no block; on an older server also new blocks.
             String message = block + " is not a block on this server (Minecraft " + VServer.MINECRAFT + ")";
             if (NO_BLOCK.add(block)) {
-                Native.log(SoulCore.log_level.WARN, message);
+                Native.log(SoulCore.LOG_LEVEL_WARN, message);
             }
             throw new IllegalArgumentException(message);
         }

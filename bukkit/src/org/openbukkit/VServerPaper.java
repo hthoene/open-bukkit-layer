@@ -121,7 +121,7 @@ interface VServerPaper extends Server {
         long[] out = new long[matrix.length];
         for (int i = 0; i < matrix.length; i++) {
             ItemStack item = matrix[i];
-            out[i] = item == null || item.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(item));
+            out[i] = item == null || item.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : Api.stack(VItemStack.snbt(item));
         }
         return out;
     }
@@ -167,7 +167,7 @@ interface VServerPaper extends Server {
         }
         ItemStack result = VItemStack.fromSnbt(Api.take(out.getFirst()));
         for (int i = 0; i < matrix.length; i++) {
-            long h = i + 1 < out.size() ? out.get(i + 1) : SoulCore.item_stack.EMPTY;
+            long h = i + 1 < out.size() ? out.get(i + 1) : SoulCore.ITEM_STACK_EMPTY;
             String snbt = Api.take(h);
             matrix[i] = snbt.isEmpty() ? ItemStack.empty() : VItemStack.fromSnbt(snbt);
         }

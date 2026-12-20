@@ -291,9 +291,9 @@ public abstract class VBlockInventory extends VInventory {
         NativeBatch.Holder h = holder();
         if (h != null) {
             int status = NativeBatch.setMaxStack(h, size);
-            if (status == org.openbukkit.abi.SoulCore.status.NOT_FOUND && bound == null && removedFromLoadedChunk())
+            if (status == org.openbukkit.abi.SoulCore.STATUS_NOT_FOUND && bound == null && removedFromLoadedChunk())
                 return;
-            if (status != NativeBatch.MISSING && status != org.openbukkit.abi.SoulCore.status.UNSUPPORTED) {
+            if (status != NativeBatch.MISSING && status != org.openbukkit.abi.SoulCore.STATUS_UNSUPPORTED) {
                 Ctx.check(status, "Inventory.setMaxStackSize");
             }
         }

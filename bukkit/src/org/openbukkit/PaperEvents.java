@@ -65,10 +65,10 @@ final class PaperEvents {
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         for (Class<? extends Event> c : List.<Class<? extends Event>>of(
                 PlayerAttackEntityCooldownResetEvent.class, EntityLandEvent.class, EntityPoseChangeEvent.class)) {
-            m.put(c, SoulEvents.event.GAMEPLAY_ACTION);
+            m.put(c, SoulEvents.EVENT_GAMEPLAY_ACTION);
         }
-        m.put(PlayerLaunchProjectileEvent.class, SoulEvents.event.PROJECTILE_LAUNCH);
-        m.put(BlockDropItemEvent.class, SoulEvents.event.BLOCK_DROP);
+        m.put(PlayerLaunchProjectileEvent.class, SoulEvents.EVENT_PROJECTILE_LAUNCH);
+        m.put(BlockDropItemEvent.class, SoulEvents.EVENT_BLOCK_DROP);
     }
 
     /**

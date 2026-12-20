@@ -16,85 +16,58 @@ public final class SoulServices {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 0;
 
-    /** Constants service_priority. */
-    public static final class service_priority {
-        private service_priority() {}
-        public static final int LOWEST = 0;
-        public static final int LOW = 1;
-        public static final int NORMAL = 2;
-        public static final int HIGH = 3;
-        public static final int HIGHEST = 4;
-    }
+    // Constants service_priority.
+    public static final int SERVICE_PRIORITY_LOWEST = 0;
+    public static final int SERVICE_PRIORITY_LOW = 1;
+    public static final int SERVICE_PRIORITY_NORMAL = 2;
+    public static final int SERVICE_PRIORITY_HIGH = 3;
+    public static final int SERVICE_PRIORITY_HIGHEST = 4;
 
-    /** Constants contract. */
-    public static final class contract {
-        private contract() {}
-        public static final int PLACEHOLDERS = 1;
-        public static final int ECONOMY = 2;
-        public static final int GROUPS = 3;
-        public static final int PROTECTION = 4;
-    }
+    // Constants contract.
+    public static final int CONTRACT_PLACEHOLDERS = 1;
+    public static final int CONTRACT_ECONOMY = 2;
+    public static final int CONTRACT_GROUPS = 3;
+    public static final int CONTRACT_PROTECTION = 4;
 
-    /** Constants placeholder_flag. */
-    public static final class placeholder_flag {
-        private placeholder_flag() {}
-        public static final int BRACKETS = 1;
-    }
+    // Constants placeholder_flag.
+    public static final int PLACEHOLDER_FLAG_BRACKETS = 1;
 
-    /** Constants economy_change. */
-    public static final class economy_change {
-        private economy_change() {}
-        public static final int DEPOSIT = 1;
-        public static final int WITHDRAW = 2;
-        public static final int TRANSFER = 3;
-    }
+    // Constants economy_change.
+    public static final int ECONOMY_CHANGE_DEPOSIT = 1;
+    public static final int ECONOMY_CHANGE_WITHDRAW = 2;
+    public static final int ECONOMY_CHANGE_TRANSFER = 3;
 
-    /** Constants economy_reason. */
-    public static final class economy_reason {
-        private economy_reason() {}
-        public static final int SUCCESS = 0;
-        public static final int INSUFFICIENT_FUNDS = 1;
-        public static final int NO_ACCOUNT = 2;
-        public static final int INVALID_AMOUNT = 3;
-        public static final int LIMIT = 4;
-        public static final int FAILED = 5;
-    }
+    // Constants economy_reason.
+    public static final int ECONOMY_REASON_SUCCESS = 0;
+    public static final int ECONOMY_REASON_INSUFFICIENT_FUNDS = 1;
+    public static final int ECONOMY_REASON_NO_ACCOUNT = 2;
+    public static final int ECONOMY_REASON_INVALID_AMOUNT = 3;
+    public static final int ECONOMY_REASON_LIMIT = 4;
+    public static final int ECONOMY_REASON_FAILED = 5;
 
-    /** Constants economy_text. */
-    public static final class economy_text {
-        private economy_text() {}
-        public static final int NAME = 1;
-        public static final int CURRENCY_SINGULAR = 2;
-        public static final int CURRENCY_PLURAL = 3;
-        public static final int FORMAT = 4;
-    }
+    // Constants economy_text.
+    public static final int ECONOMY_TEXT_NAME = 1;
+    public static final int ECONOMY_TEXT_CURRENCY_SINGULAR = 2;
+    public static final int ECONOMY_TEXT_CURRENCY_PLURAL = 3;
+    public static final int ECONOMY_TEXT_FORMAT = 4;
 
-    /** Constants group_value. */
-    public static final class group_value {
-        private group_value() {}
-        public static final int PRIMARY_GROUP = 1;
-        public static final int PREFIX = 2;
-        public static final int SUFFIX = 3;
-        public static final int META = 4;
-    }
+    // Constants group_value.
+    public static final int GROUP_VALUE_PRIMARY_GROUP = 1;
+    public static final int GROUP_VALUE_PREFIX = 2;
+    public static final int GROUP_VALUE_SUFFIX = 3;
+    public static final int GROUP_VALUE_META = 4;
 
-    /** Constants protection_action. */
-    public static final class protection_action {
-        private protection_action() {}
-        public static final int PLACE = 1;
-        public static final int BREAK = 2;
-        public static final int INTERACT = 3;
-        public static final int DAMAGE = 4;
-        public static final int ENTER = 5;
-    }
+    // Constants protection_action.
+    public static final int PROTECTION_ACTION_PLACE = 1;
+    public static final int PROTECTION_ACTION_BREAK = 2;
+    public static final int PROTECTION_ACTION_INTERACT = 3;
+    public static final int PROTECTION_ACTION_DAMAGE = 4;
+    public static final int PROTECTION_ACTION_ENTER = 5;
 
-    /** Constants protection_answer. */
-    public static final class protection_answer {
-        private protection_answer() {}
-        public static final int ABSTAIN = 0;
-        public static final int ALLOW = 1;
-        public static final int DENY = 2;
-    }
+    // Constants protection_answer.
+    public static final int PROTECTION_ANSWER_ABSTAIN = 0;
+    public static final int PROTECTION_ANSWER_ALLOW = 1;
+    public static final int PROTECTION_ANSWER_DENY = 2;
 
     /** Record PlaceholderSpec: layout, size and field offsets. */
     public static final class PlaceholderSpec {

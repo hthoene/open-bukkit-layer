@@ -290,9 +290,11 @@ public abstract class VServerWorlds extends VServerAccess {
         list(world.id, world);
         MemorySegment ctx = Ctx.callback();
         Ctx.set(MemorySegment.NULL);
+        Ctx.initializing(true);
         try {
             pluginManager.callEvent(new org.bukkit.event.world.WorldInitEvent(world));
         } finally {
+            Ctx.initializing(false);
             Ctx.set(ctx);
         }
     }

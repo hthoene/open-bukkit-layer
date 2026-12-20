@@ -41,13 +41,14 @@ import plugin_test as pt  # noqa: E402
 import scenario_test as st  # noqa: E402
 
 LEVEL = re.compile(r"(?:\d\d:\d\d:\d\d |/)(WARN|ERROR)\]")
-LOGGERS = re.compile(r"^(?:\[[^\]\s][^\]]*\] )+")
+LOGGERS = re.compile(r"^(?:\[[^\]\s][^\]]*\](?: |$))+")
 # Identity hashes, lambda and hidden class names, temporary file names: different on every run.
 # The server's Bukkit version (26.4.build.64-alpha on Paper, 26.4-R0.1-SNAPSHOT with the layer).
-# Cookies a download's server sets (Apache HttpClient warns about their expiry format).
+# Cookies a download's server sets (Apache HttpClient warns about their expiry format), one-time
+# setup tokens of a plugin's web panel.
 NOISE = [r"@[0-9a-f]{4,}\b", r"\$\$Lambda[^\s:]*", r"0x[0-9a-f]+", r"\b[0-9a-f]{12,}\b",
-         r"\b\d+\.\d+(?:\.\d+)?(?:-R\d+\.\d+-SNAPSHOT|\.build\.\d+-\w+)",
-         r"(?i)(?<=set-cookie: )[^;\"]*"]
+         r"\b\d+\.\d+(?:\.\d+)?(?:-R\d+\.\d+(?:-SNAPSHOT)?|\.build\.\d+-\w+)",
+         r"(?i)(?<=set-cookie: )[^;\"]*", r"(?<=token=)[\w-]+"]
 SEVERITY = ["does not start", "disabled", "errors", "warnings"]
 # The exception an error line ends with ("Could not load x.jar: java.lang.NoClassDefFoundError: a/B").
 EMBEDDED = re.compile(r": ((?:[a-z_$][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error)\b.*)$")

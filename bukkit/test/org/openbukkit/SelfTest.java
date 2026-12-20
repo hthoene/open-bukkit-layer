@@ -406,6 +406,7 @@ public final class SelfTest {
                 "saveData and loadData reject an inactive session and leave the player unchanged");
         withoutMojangClasses();
         SelfTestKinds.nmsDetection();
+        SelfTestBootstrapReload.run();
         SelfTestKinds.apiGaps(world);
         // WorldEdit's and FAWE's click debouncer reads the tick in every PlayerInteractEvent: unimplemented,
         // it threw before the wand cancelled the left click, and the block broke.

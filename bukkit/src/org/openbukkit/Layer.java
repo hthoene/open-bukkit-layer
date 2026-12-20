@@ -53,6 +53,10 @@ public final class Layer implements JvmPlugin {
     final Map<String, Candidate> parked = new LinkedHashMap<>();
     /** Plugins whose {@code onLoad} needed NMS mode before it ran: they load again at enable. */
     private final List<Deferred> loadAgain = new ArrayList<>();
+    /** Plugins created again; those of {@link #packsOnly} without their bootstrap handlers. */
+    private final Set<Candidate> again = new HashSet<>();
+    /** Plugins whose bootstrapper's handlers all acted before the data packs loaded. */
+    private final Set<Candidate> packsOnly = new HashSet<>();
 
     final TreeSet<Integer> kinds = new TreeSet<>();
     /**
@@ -739,8 +743,12 @@ public final class Layer implements JvmPlugin {
             for (File jar : addedJars(loader.getURLs(), own)) {
                 scan(jar);
             }
-            if (bootstrap != null) {
+            if (bootstrap != null && !(again.contains(c) && bootstrap.onlyBeforePacks())) {
+                // created again: its handlers acted at the first hand-over
                 bootstrap.handOver(plugin);
+            }
+            if (bootstrap != null && bootstrap.onlyBeforePacks()) {
+                packsOnly.add(c);
             }
             registering = true;
             server.pluginManager.instances.loadPlugin(plugin);
@@ -783,9 +791,10 @@ public final class Layer implements JvmPlugin {
                 org.openbukkit.registry.VTag.readBeforePacks();
                 Created p = create(c);
                 if (org.openbukkit.registry.VTag.readBeforePacks()) {
-                    if (c.bootstrapper == null) {
+                    if (c.bootstrapper == null || packsOnly.contains(c)) {
                         // Paper has the data packs' tags when it creates plugins (TARDIS reads
-                        // them in its constructor); here they come with the worlds.
+                        // them in its constructor); here they come with the worlds. A
+                        // bootstrapper's pack handlers acted already and do not run again.
                         Native.log(
                                 SoulCore.LOG_LEVEL_INFO,
                                 c.description.getName() + " reads tags when it is created; it loads again when"
@@ -836,7 +845,8 @@ public final class Layer implements JvmPlugin {
             org.openbukkit.registry.VTag.readBeforePacks();
             try {
                 plugin.onLoad();
-                if (org.openbukkit.registry.VTag.readBeforePacks() && c.bootstrapper == null) {
+                if (org.openbukkit.registry.VTag.readBeforePacks()
+                        && (c.bootstrapper == null || packsOnly.contains(c))) {
                     // Paper has the data packs' tags before plugins load (GSit reads its seat
                     // blocks then); here they come with the worlds.
                     Native.log(
@@ -849,7 +859,7 @@ public final class Layer implements JvmPlugin {
                 // caught and turned into another (Sonar reads the server's network through
                 // CraftServer's fields, null now, and fails logging its error).
                 boolean early = NmsMode.tooEarly(t) || NmsMode.pending();
-                if (!(early || Ctx.wrongPhase(t)) || c.bootstrapper != null) {
+                if (!(early || Ctx.wrongPhase(t)) || c.bootstrapper != null && !packsOnly.contains(c)) {
                     throw t;
                 }
                 // Paper has Mojang's registries before plugins load; here they come with the
@@ -1098,6 +1108,7 @@ public final class Layer implements JvmPlugin {
             // WorldLoadEvent), then the POSTWORLD plugins are enabled and the server is loaded.
             NmsMode.enable();
             for (Deferred d : loadAgain) {
+                again.add(d.candidate);
                 try {
                     int before = plugins.size();
                     loadPlugin(d.candidate);

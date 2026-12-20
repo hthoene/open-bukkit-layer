@@ -399,7 +399,21 @@ SCENARIOS = [
     {"name": "GSit", "plugins": ["GSit"], "steps": [
         "a /sit", "wait 1", "probe sit player pt00000", "chat sit",
         "b /sit", "wait 1", "probe sit_b player pt00001", "chat sit_b",
-        "a /lay", "wait 1", "probe lay player pt00000", "chat lay",
+        # Sneaking gets up: the seat goes, the player stands where they sat.
+        "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe sit_up player pt00000", "chat sit_up",
+        # A pose shows a lying copy to the others and hides the player; getting up shows them again,
+        # to the others and to themselves.
+        "a /lay", "wait 1", "probe lay player pt00000", "a !players", "b !players", "chat lay",
+        "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe lay_up player pt00000",
+        "a !players", "b !players", "chat lay_up",
+        "a /crawl", "wait 1", "probe crawl player pt00000", "a !sneak", "wait 1", "a !unsneak", "wait 1",
+        "probe crawl_up player pt00000", "a !players", "b !players", "chat crawl_up",
+        "a /bellyflop", "wait 1", "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe bellyflop_up player pt00000",
+        "a /layback", "wait 1", "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe layback_up player pt00000",
+        "a /legsup", "wait 1", "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe legsup_up player pt00000",
+        "a /spin", "wait 1", "a !players", "b !players", "chat spin",
+        "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe spin_up player pt00000",
+        "a !players", "b !players", "chat poses_up",
     ]},
     # The default header animates (a typed greeting, time and date in turn): those parts are masked.
     {"name": "TAB", "plugins": ["TAB"], "mask": NUMBERS + [r">>.*<<", r"\|\| .*"], "steps": [

@@ -25,8 +25,16 @@ public enum PaperRefusals {
     EFFECT_ADD(true, "effect add"),
     /** {@code Player.kick}, {@code kickPlayer}, {@code ban} and {@code banIp} with a kick. */
     PLAYER_KICK(true, "player kick"),
-    /** Every {@code World.playSound}. */
+    /** Every {@code World.playSound}, {@code Server.playSound} at a position. */
     PLAY_SOUND(true, "play sound"),
+    /** {@code Server.playSound} of a sound without a seed. */
+    SOUND_SEED(true, "play sound; cannot generate seed with world random"),
+    /** {@code Server.playSound} from an entity. */
+    SOUND_EMITTER(true, "play sound; cannot use entity emitter"),
+    /** {@code Player.hideEntity} of an entity in the player's world ({@link #visibility}). */
+    TRACKER_CLEAR(true, "player tracker clear"),
+    /** {@code Player.showEntity} of an entity in the player's world ({@link #visibility}). */
+    TRACKER_UPDATE(true, "player tracker update"),
     /** {@code World.getNearbyEntities}, {@code Entity.getNearbyEntities}, {@code World.rayTraceEntities}. */
     NEARBY_ENTITIES(true, "getNearbyEntities"),
     /** A world's entity list: {@code World.getEntities} and its kinds, {@code getEntity(UUID)}. */
@@ -80,6 +88,19 @@ public enum PaperRefusals {
     /** Throws as Paper's event manager does for a synchronous event fired off the main thread. */
     public static void syncEvent(String eventName) {
         if (Ctx.offMain()) throw new IllegalStateException(eventName + " may only be triggered synchronously.");
+    }
+
+    /**
+     * A change of what a player sees ({@code hideEntity}, {@code showEntity}): Paper clears or
+     * updates the player's tracker entry of an entity in the player's world, then fires its
+     * synchronous event. Paper changes its visibility table first; the layer refuses before it.
+     */
+    static void visibility(org.bukkit.entity.Player viewer, org.bukkit.entity.Entity entity, boolean hide) {
+        if (!Ctx.offMain()) return;
+        if (entity.isValid() && viewer.getWorld().equals(entity.getWorld())) {
+            (hide ? TRACKER_CLEAR : TRACKER_UPDATE).check();
+        }
+        syncEvent(hide ? "PlayerHideEntityEvent" : "PlayerShowEntityEvent");
     }
 
     /**
@@ -227,8 +248,6 @@ public enum PaperRefusals {
         String server = "org.bukkit.craftbukkit.CraftServer";
         String world = "org.bukkit.craftbukkit.CraftWorld";
         String player = "org.bukkit.craftbukkit.entity.CraftPlayer";
-        String tracking = "a plugin's change of what a player sees reaches it only for an entity the player tracks; "
-                + "the layer does not know that, so it lets the change through";
         String[][] api = {
             {lookup + "$EntityCallback.onRemove", "Cannot remove entity off-main", ENTITY_REMOVE.name()},
             {lookup + ".addEntity", "Cannot add entity off-main thread", AFTER + ENTITY_ADD.name()},
@@ -238,8 +257,8 @@ public enum PaperRefusals {
             {
                 lookup + ".moveEntity",
                 "Cannot move entity off-main",
-                "Entity.teleport of an entity other than a player reaches it only when the entity changes its "
-                        + "chunk section; the layer lets it through"
+                "Entity.teleport of an entity other than a player refuses first with its EntityTeleportEvent"
+                        + " (syncEvent)"
             },
             {lookup + ".removeEntity", "Cannot remove entity off-main", AFTER + ENTITY_REMOVE.name()},
             {moonrise + "level.poi.PoiChunk.load", "Loading in poi chunk off-main", AFTER + POI.name()},
@@ -280,8 +299,16 @@ public enum PaperRefusals {
                 "Cannot perform command async",
                 AFTER + DISPATCH_COMMAND.name()
             },
-            {"net.minecraft.server.level.ChunkMap$TrackedEntity.removePlayer", "player tracker clear", tracking},
-            {"net.minecraft.server.level.ChunkMap$TrackedEntity.updatePlayer", "player tracker update", tracking},
+            {
+                "net.minecraft.server.level.ChunkMap$TrackedEntity.removePlayer",
+                "player tracker clear",
+                TRACKER_CLEAR.name()
+            },
+            {
+                "net.minecraft.server.level.ChunkMap$TrackedEntity.updatePlayer",
+                "player tracker update",
+                TRACKER_UPDATE.name()
+            },
             {"net.minecraft.server.level.ChunkMap.addEntity", "entity track", AFTER + ENTITY_ADD.name()},
             {"net.minecraft.server.level.ChunkMap.removeEntity", "entity untrack", AFTER + ENTITY_REMOVE.name()},
             {
@@ -314,21 +341,9 @@ public enum PaperRefusals {
             {"net.minecraft.world.level.block.state.BlockBehaviour.onPlace", "block onPlace", BLOCK_PLACE.name()},
             {server + ".addRecipes", "Recipes Add", RECIPES_ADD.name()},
             {server + ".dispatchCommand", "Command Dispatched Async: {}", DISPATCH_COMMAND.name()},
-            {
-                server + ".playSound",
-                "play sound",
-                "Server.playSound refuses depending on the sound's seed and emitter; the layer plays it"
-            },
-            {
-                server + ".playSound",
-                "play sound; cannot generate seed with world random",
-                "Server.playSound refuses depending on the sound's seed and emitter; the layer plays it"
-            },
-            {
-                server + ".playSound",
-                "play sound; cannot use entity emitter",
-                "Server.playSound refuses depending on the sound's seed and emitter; the layer plays it"
-            },
+            {server + ".playSound", "play sound", PLAY_SOUND.name()},
+            {server + ".playSound", "play sound; cannot generate seed with world random", SOUND_SEED.name()},
+            {server + ".playSound", "play sound; cannot use entity emitter", SOUND_EMITTER.name()},
             {world + ".getNearbyEntities", "getNearbyEntities", NEARBY_ENTITIES.name()},
             {world + ".loadChunk", "chunk load", CHUNK_LOAD.name()},
             {world + ".playSound", "play sound", PLAY_SOUND.name()},

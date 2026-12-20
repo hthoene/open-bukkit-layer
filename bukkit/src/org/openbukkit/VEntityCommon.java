@@ -406,6 +406,7 @@ public abstract class VEntityCommon extends VEntityBase {
         if (!getPassengers().isEmpty()) {
             return false;
         }
+        if (Ctx.offMain() && isValid()) PaperRefusals.syncEvent("EntityTeleportEvent");
         // Paper's EntityTeleportEvent of a plugin's teleport.
         to = ApiEvents.teleport(this, to);
         if (to == null) {

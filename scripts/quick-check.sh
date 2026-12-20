@@ -128,7 +128,7 @@ step internals "bukkit" "$JAVA" scripts/InternalsScan.java check scripts/interna
 # Paper's refusals off its main thread: the layer's table (PaperRefusals) is the pinned Paper's.
 # The scan of the Paper jar runs while the layer compiles and is kept per jar and scanner.
 step paper-refusals-scan "" paper_refusals_scan
-step paper-refusals "bukkit paper-refusals-scan" "$JAVA" scripts/PaperRefusalScan.java check "$REFUSALS" "${CLASSES[bukkit]}"
+step paper-refusals "bukkit paper-refusals-scan" "$JAVA" scripts/PaperRefusalScan.java check "$REFUSALS" "${CLASSES[bukkit]}:${CLASSES[jvm]}:$CLASSPATH_LIBS"
 step api-signatures "bukkit" "$JAVA" scripts/ApiSignatures.java "$CLASSPATH_LEGACY_API" "$CLASSPATH_LIBS" "${CLASSES[bukkit]}" scripts/api-signatures-baseline.txt
 for compat in compat/*/; do
     name="$(basename "$compat")"

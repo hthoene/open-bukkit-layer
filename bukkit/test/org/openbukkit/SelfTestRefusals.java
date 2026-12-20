@@ -95,5 +95,28 @@ final class SelfTestRefusals {
         check(
                 refusal(() -> PaperRefusals.blockPlace(1, () -> 0)) == null,
                 "a block set with physics on the main thread is not refused");
+        var pig = net.kyori.adventure.key.Key.key("entity.pig.ambient");
+        var unseeded = net.kyori.adventure.sound.Sound.sound(pig, net.kyori.adventure.sound.Sound.Source.MASTER, 1, 1);
+        var seeded = net.kyori.adventure.sound.Sound.sound().type(pig).seed(7L).build();
+        check(
+                "Asynchronous play sound; cannot generate seed with world random!"
+                        .equals(offMain(() -> refusal(() -> Bukkit.getServer().playSound(unseeded)))),
+                "Server.playSound without a seed off the main thread refused as on Paper");
+        check(
+                "Asynchronous play sound; cannot use entity emitter!"
+                        .equals(offMain(() -> refusal(() -> Bukkit.getServer().playSound(seeded, player)))),
+                "Server.playSound from an entity off the main thread refused as on Paper");
+        check(
+                offMain(() -> refusal(() -> Bukkit.getServer().playSound(seeded))) == null,
+                "Server.playSound of a seeded sound off the main thread is not refused");
+        var other = VPlayer.create(world, java.util.UUID.randomUUID(), "Other");
+        check(
+                "PlayerHideEntityEvent may only be triggered synchronously."
+                        .equals(offMain(() -> refusal(() -> PaperRefusals.visibility(player, other, true)))),
+                "hiding an entity the player does not track off the main thread refused by its synchronous event");
+        check(
+                "Asynchronous player tracker update!"
+                        .equals(offMain(() -> refusal(PaperRefusals.TRACKER_UPDATE::check))),
+                "showing a tracked entity off the main thread refused with Paper's tracker message");
     }
 }

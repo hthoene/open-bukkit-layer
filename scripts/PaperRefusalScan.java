@@ -31,8 +31,8 @@ import java.util.zip.ZipFile;
  * check of {@code BlockBehaviour.onPlace} are the table's. Fails with the differences.
  *
  * <p>{@code scan <Paper's server jar> <class path of Mojang's server> <out>} writes what the pinned
- * Paper has (Mojang's block registry gives block id to class); {@code check <scan> <the layer's
- * compiled classes>} compares the layer's table with it.
+ * Paper has (Mojang's block registry gives block id to class); {@code check <scan> <class path of
+ * the layer>} compares the layer's table with it.
  */
 public final class PaperRefusalScan {
     private static final String BLOCKS = "blocks: ";
@@ -47,9 +47,9 @@ public final class PaperRefusalScan {
         if (args.length == 4 && args[0].equals("scan")) {
             scan(Path.of(args[1]), args[2], Path.of(args[3]));
         } else if (args.length == 3 && args[0].equals("check")) {
-            check(Path.of(args[1]), Path.of(args[2]));
+            check(Path.of(args[1]), args[2]);
         } else {
-            System.err.println("usage: scan <paper jar> <mojang class path> <out> | check <scan> <layer classes>");
+            System.err.println("usage: scan <paper jar> <mojang class path> <out> | check <scan> <layer class path>");
             System.exit(2);
         }
     }
@@ -62,7 +62,7 @@ public final class PaperRefusalScan {
         Files.write(out, lines);
     }
 
-    private static void check(Path scan, Path layerClasses) throws Exception {
+    private static void check(Path scan, String layerClassPath) throws Exception {
         Set<String> sites = new TreeSet<>();
         Set<String> blocks = new TreeSet<>();
         for (String line : Files.readAllLines(scan)) {
@@ -72,7 +72,10 @@ public final class PaperRefusalScan {
                 sites.add(line);
             }
         }
-        try (var layer = new URLClassLoader(new URL[] {layerClasses.toUri().toURL()})) {
+        List<URL> urls = new ArrayList<>();
+        for (String entry : layerClassPath.split(":"))
+            urls.add(Path.of(entry).toUri().toURL());
+        try (var layer = new URLClassLoader(urls.toArray(URL[]::new))) {
             Class<?> table = Class.forName("org.openbukkit.PaperRefusals", true, layer);
             var sitesOf = table.getDeclaredMethod("sites");
             var blocksOf = table.getDeclaredMethod("placedWithoutCheck");

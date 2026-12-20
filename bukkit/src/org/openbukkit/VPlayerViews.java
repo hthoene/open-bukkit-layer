@@ -64,6 +64,7 @@ public interface VPlayerViews extends Player {
             }
             boolean changed = add ? by.isEmpty() : by.size() == 1;
             if (changed) {
+                PaperRefusals.visibility(this, entity, hide);
                 if (!hide && entity instanceof VPlayer shown && NmsMode.running()) {
                     NmsMode.syncProfile(shown);
                 }

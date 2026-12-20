@@ -503,6 +503,9 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
                 && !getPassengers().isEmpty()) {
             return false;
         }
+        if (!(this instanceof org.bukkit.entity.Player) && Ctx.offMain() && isValid()) {
+            PaperRefusals.syncEvent("EntityTeleportEvent");
+        }
         if (!set.contains(io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_VEHICLE) && isInsideVehicle()) {
             leaveVehicle();
         }

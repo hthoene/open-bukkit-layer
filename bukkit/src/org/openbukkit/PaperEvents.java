@@ -21,12 +21,14 @@ import org.bukkit.block.BlockState;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Pose;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.BlockDropItemEvent;
+import org.bukkit.event.entity.ArrowBodyCountChangeEvent;
 import org.bukkit.event.entity.EntityPoseChangeEvent;
 import org.bukkit.inventory.ItemStack;
 import org.openbukkit.abi.SoulCore;
@@ -35,6 +37,7 @@ import org.openbukkit.abi.SoulEvents;
 /**
  * Native events 1.11 → Paper events: attack cooldown resets, landings and pose changes (gameplay
  * actions), and Paper's {@code PlayerLaunchProjectileEvent} of a projectile thrown from an item.
+ * Events 1.38: the arrows stuck in a body ({@code ArrowBodyCountChangeEvent}).
  */
 final class PaperEvents {
     private PaperEvents() {}
@@ -44,6 +47,9 @@ final class PaperEvents {
 
     static final int ENTITY_LAND = 37;
     static final int POSE_CHANGE = 38;
+
+    /** The gameplay action of events 1.38: the arrows stuck in a body change (an older server lacks it). */
+    static final int ARROW_BODY_COUNT = 58;
 
     /** {@code menu_flag.CLIENT} of 2.11: the player closed the menu itself. */
     static final int MENU_CLIENT = 2;
@@ -194,6 +200,14 @@ final class PaperEvents {
                     yield null;
                 }
                 yield EventStates.Fire.of(a.e(), new EntityPoseChangeEvent(a.entity(), poses[v]));
+            }
+            case ARROW_BODY_COUNT -> {
+                if (!Events.listens(ArrowBodyCountChangeEvent.class) || !(a.entity() instanceof LivingEntity living)) {
+                    yield null;
+                }
+                // Paper's setArrowCount: an arrow fell out or hit, never a reset.
+                ArrowBodyCountChangeEvent ev = new ArrowBodyCountChangeEvent(living, a.extra(), a.value(), false);
+                yield EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getNewAmount()));
             }
             default -> null;
         };

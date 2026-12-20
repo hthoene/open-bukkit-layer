@@ -23,7 +23,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     /** Global roster data for this session. Keep any scratch arguments of the caller. */
     MemorySegment info() {
-        Final last = ended;
+        Final last = view();
         if (last != null) {
             return last.info;
         }
@@ -31,7 +31,12 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         var s = Native.scratchKept();
         MemorySegment info = s.alloc(SoulPlayers.PlayerInfo.SIZE);
         info.set(JAVA_INT, SoulPlayers.PlayerInfo.size, (int) SoulPlayers.PlayerInfo.SIZE);
-        Ctx.check(SoulPlayers.info(Native.plugin, s.uuid(uuid), info), "Player info");
+        int status = SoulPlayers.info(Native.plugin, s.uuid(uuid), info);
+        last = view();
+        if (last != null) {
+            return last.info; // the quit began during the read
+        }
+        Ctx.check(status, "Player info");
         requireSession();
         return info;
     }
@@ -43,12 +48,30 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
      */
     private volatile Final ended;
 
+    /**
+     * What the player was when its quit began: while the quit listeners run, only their thread
+     * still sees the player in its world, so other threads (as Paper's, which read the player
+     * object meanwhile) answer from this until the session's final state replaces it.
+     */
+    private volatile Final quitting;
+
     private record Final(
             MemorySegment info,
             java.util.Map<Integer, Double> props,
             java.util.Map<String, String> slots,
             String brand,
-            java.net.InetSocketAddress virtualHost) {}
+            java.net.InetSocketAddress virtualHost,
+            org.bukkit.Location location) {}
+
+    /** The state reads answer from: the final one, or the quit's on other threads than the quit listeners'; null otherwise. */
+    private Final view() {
+        Final last = ended;
+        if (last != null) {
+            return last;
+        }
+        Final early = quitting;
+        return early != null && !Events.quitting((VPlayer) this) ? early : null;
+    }
 
     /** Every property the ABI knows (its constants PROP_*), read once for the final state. */
     private static final int[] PROPS = java.util.Arrays.stream(SoulEntities.class.getFields())
@@ -71,6 +94,23 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
      * a player are left out, so reads of those still fail instead of answering a made-up value.
      */
     final void endSession() {
+        Final last = capture();
+        org.bukkit.Location at = last.location;
+        ((VEntityBase) this).remember(at.getWorld(), at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
+        ended = last;
+        quitting = null;
+    }
+
+    /** Takes the state other threads read while the quit listeners run (on the quit's thread, before them). */
+    final void beginQuit() {
+        try {
+            quitting = capture();
+        } catch (IllegalStateException e) {
+            // not readable any more: other threads' reads fail as before, the quit goes on
+        }
+    }
+
+    private Final capture() {
         MemorySegment info = MemorySegment.ofArray(new long[(int) ((SoulPlayers.PlayerInfo.SIZE + 7) / 8)]);
         info.copyFrom(info().asSlice(0, SoulPlayers.PlayerInfo.SIZE));
         var props = new java.util.concurrent.ConcurrentHashMap<Integer, Double>();
@@ -89,15 +129,25 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
                 slots.put(slot, snbt[0]);
             }
         }
-        org.bukkit.Location at = getLocation();
-        ((VEntityBase) this).remember(at.getWorld(), at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
         // Paper keeps the client brand and the handshake host on the player object.
-        ended = new Final(info, props, java.util.Map.copyOf(slots), getClientBrandName(), getVirtualHost());
+        return new Final(
+                info, props, java.util.Map.copyOf(slots), getClientBrandName(), getVirtualHost(), getLocation());
     }
 
     /** Whether the session ended and this handle answers from its final state. */
     final boolean ended() {
         return ended != null;
+    }
+
+    /** Whether this handle answers reads from a kept state: the session ended, or another thread reads during the quit. */
+    final boolean answersKept() {
+        return view() != null;
+    }
+
+    /** Where the player was in the kept state reads answer from ({@link #answersKept}); null otherwise. */
+    final org.bukkit.Location keptLocation() {
+        Final last = view();
+        return last == null ? null : last.location;
     }
 
     /**
@@ -106,25 +156,25 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
      * moves items out of it would duplicate them.
      */
     final String finalSlot(String slot) {
-        Final last = ended;
+        Final last = view();
         return last == null ? null : last.slots.get(slot);
     }
 
     /** The client brand of an ended session, as Paper keeps it; null while it runs. */
     final String finalBrand() {
-        Final last = ended;
+        Final last = view();
         return last == null ? null : last.brand;
     }
 
     /** The handshake host of an ended session, as Paper keeps it; null while it runs. */
     final java.net.InetSocketAddress finalVirtualHost() {
-        Final last = ended;
+        Final last = view();
         return last == null ? null : last.virtualHost;
     }
 
     /** The final value of a property of an ended session; null while it runs or when it was not reported. */
     final Double finalProp(int prop) {
-        Final last = ended;
+        Final last = view();
         return last == null ? null : last.props.get(prop);
     }
 
@@ -250,6 +300,9 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             Native.scratch();
             int[] status = new int[1];
             double value = Api.prop(uuid, prop, status);
+            if (status[0] == SoulCore.STATUS_NOT_FOUND && finalProp(prop) instanceof Double kept) {
+                return kept; // the read waited for the world while the player quit
+            }
             Ctx.check(status[0], "Player property " + prop);
             return value;
         });

@@ -55,6 +55,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
     private Player departing;
     private String quitState;
     private volatile String afterQuit = "not run";
+    private volatile String quitOtherThread = "not run";
     private java.util.UUID preparing;
     private int spawns;
     private boolean complete;
@@ -240,6 +241,23 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         if (p == departing) {
             quitState = p.getWorld().getName() + " " + p.getGameMode() + " " + p.getLevel() + " " + p.getWalkSpeed()
                     + " " + p.getHealth() + " " + p.getFoodLevel();
+            // Simple Voice Chat reads the player on its packet thread while the quit listeners run.
+            Thread reader = new Thread(
+                    () -> {
+                        try {
+                            quitOtherThread = p.getGameMode() + " " + p.getHealth() + " " + p.getWalkSpeed() + " "
+                                    + (p.getLocation().getWorld() == p.getWorld());
+                        } catch (RuntimeException failed) {
+                            quitOtherThread = "failed: " + failed;
+                        }
+                    },
+                    "sa-quit-reader");
+            reader.start();
+            try {
+                reader.join(2000);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
             // AuthMe restores the walking speed here and reads it again in a task after the quit;
             // CMI reads the flight state in a task after the quit.
             p.setWalkSpeed(0.2f);
@@ -468,7 +486,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                 case "quit" ->
                     getLogger()
                             .info("quit: " + quitState + ", online after: " + departing.isOnline() + ", after quit: "
-                                    + afterQuit);
+                                    + afterQuit + ", other thread: " + quitOtherThread);
                 case "seen" -> {
                     synchronized (seen) {
                         getLogger().info("seen: " + seen);

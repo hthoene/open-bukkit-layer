@@ -138,7 +138,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
 
     @Override
     public int getHeldItemSlot() {
-        if (player.ended()) return (int) player.get(SoulEntities.PROP_PLAYER_SELECTED_SLOT);
+        if (player.answersKept()) return (int) player.get(SoulEntities.PROP_PLAYER_SELECTED_SLOT);
         player.requireSession();
         Native.scratch();
         int[] status = new int[1];

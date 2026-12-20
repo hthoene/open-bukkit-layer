@@ -801,6 +801,7 @@ final class Events {
             event = player.kicked
                     ? new PlayerQuitEvent(player, player.kickLeaveMessage, PlayerQuitEvent.QuitReason.KICKED)
                     : new PlayerQuitEvent(player, message, PlayerQuitEvent.QuitReason.DISCONNECTED);
+            player.beginQuit();
             player.leaving = true;
         }
 

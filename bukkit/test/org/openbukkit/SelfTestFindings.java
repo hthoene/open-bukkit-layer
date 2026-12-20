@@ -116,8 +116,8 @@ final class SelfTestFindings {
     private static void playerAnswers(VWorld world) {
         VPlayer player = VPlayer.create(world, UUID.randomUUID(), "Packs");
         check(
-                throwsOf(player::copy, IllegalArgumentException.class),
-                "a player has no copy (Paper's IllegalArgumentException)");
+                throwsOf(player::copy, UnsupportedOperationException.class),
+                "a player has no copy (Paper's UnsupportedOperationException)");
         UUID pack = UUID.randomUUID();
         java.util.List<net.kyori.adventure.resource.ResourcePackStatus> seen = new java.util.ArrayList<>();
         player.packCallbacks.put(pack, (id, status, audience) -> {

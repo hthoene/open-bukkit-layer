@@ -80,15 +80,61 @@ public abstract class VItemFactory implements ItemFactory {
         }
         String components = "";
         if (bracket >= 0 && s.endsWith("]")) {
-            components = ",components:{"
-                    + s.substring(bracket + 1, s.length() - 1).replaceAll("(^|,)\\s*([a-z0-9_:.]+)\\s*=", "$1\"$2\":")
-                    + "}";
+            components = ",components:{" + components(s.substring(bracket + 1, s.length() - 1)) + "}";
         }
         VItemStack v = VItemStack.fromSnbt("{id:" + Snbt.quote(id) + ",count:1" + components + "}");
         if (v.isEmpty()) {
             throw new IllegalArgumentException("Could not parse item: " + input);
         }
         return v;
+    }
+
+    /**
+     * The components of an item argument ({@code a=1,!b}) as the body of an SNBT compound
+     * ({@code "a":1,"!b":{}}): split at the top level, outside brackets and quotes; {@code !b}
+     * removes the type's component {@code b}.
+     */
+    static String components(String list) {
+        StringBuilder out = new StringBuilder();
+        int depth = 0;
+        int start = 0;
+        char quote = 0;
+        for (int i = 0; i <= list.length(); i++) {
+            char c = i < list.length() ? list.charAt(i) : ',';
+            if (quote != 0) {
+                if (c == '\\') {
+                    i++;
+                } else if (c == quote) {
+                    quote = 0;
+                }
+            } else if (c == '"' || c == '\'') {
+                quote = c;
+            } else if (c == '{' || c == '[' || c == '(') {
+                depth++;
+            } else if (c == '}' || c == ']' || c == ')') {
+                depth--;
+            } else if (c == ',' && depth == 0) {
+                String entry = list.substring(start, i).strip();
+                start = i + 1;
+                if (entry.isEmpty()) {
+                    continue;
+                }
+                if (!out.isEmpty()) {
+                    out.append(',');
+                }
+                int eq = entry.indexOf('=');
+                if (entry.startsWith("!")) {
+                    out.append(Snbt.quote(entry)).append(":{}");
+                } else if (eq > 0) {
+                    out.append(Snbt.quote(entry.substring(0, eq).strip()))
+                            .append(':')
+                            .append(entry.substring(eq + 1).strip());
+                } else {
+                    out.append(entry);
+                }
+            }
+        }
+        return out.toString();
     }
 
     @Override

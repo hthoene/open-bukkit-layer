@@ -134,6 +134,12 @@ final class SelfTestApi {
      * methods are implemented (they read the server's data).
      */
     static void apiGaps730() throws Throwable {
+        check(
+                VItemFactory.components(
+                                "!minecraft:rarity, custom_name='a,b=c',profile={properties:[{name:'t',value:'x='}]}")
+                        .equals("\"!minecraft:rarity\":{},\"custom_name\":'a,b=c',"
+                                + "\"profile\":{properties:[{name:'t',value:'x='}]}"),
+                "an item argument's components, also removed ones and values with commas (ProCosmetics)");
         String provider =
                 "{\"type\":\"minecraft:number_dispatcher\",\"cases\":[{\"condition\":{\"type\":\"minecraft:match_block\","
                     + "\"blocks\":\"minecraft:composter\",\"state\":{\"level\":\"0\"}},\"value\":1}],\"default\":{\"type\":"

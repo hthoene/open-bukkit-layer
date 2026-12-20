@@ -903,6 +903,8 @@ final class Events {
                     message = decorate.result();
                 }
             }
+            // As Paper: a player's line comes asynchronously, a plugin's (Player.chat) on its thread.
+            boolean async = API.get() == null;
             boolean asyncLegacy = listens(AsyncPlayerChatEvent.class);
             boolean syncLegacy = listens(org.bukkit.event.player.PlayerChatEvent.class);
             if (asyncLegacy || syncLegacy) {
@@ -911,7 +913,7 @@ final class Events {
                 Set<Player> recipients = new LinkedHashSet<>(Layer.server.joinOrder);
                 boolean refused = cancelled();
                 if (asyncLegacy) {
-                    AsyncPlayerChatEvent legacy = new AsyncPlayerChatEvent(true, player, line, recipients);
+                    AsyncPlayerChatEvent legacy = new AsyncPlayerChatEvent(async, player, line, recipients);
                     legacy.setCancelled(refused);
                     Layer.server.pluginManager.callEvent(legacy);
                     refused = legacy.isCancelled();
@@ -948,7 +950,7 @@ final class Events {
             viewers.add(Layer.server.console);
             everyone = Set.copyOf(viewers);
             event = new AsyncChatEvent(
-                    true,
+                    async,
                     player,
                     viewers,
                     ChatRenderer.defaultRenderer(),

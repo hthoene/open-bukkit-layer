@@ -50,8 +50,52 @@ final class PreLogin {
             spec.set(ADDRESS, SoulEvents.SubscribeSpec.drop, MemorySegment.NULL);
             spec.set(ADDRESS, SoulEvents.SubscribeSpec.user, MemorySegment.NULL);
             async = SoulEvents.subscribe(Native.plugin, spec, out) == SoulCore.STATUS_OK;
+            if (async) {
+                // The deprecated event under the layer's lock, as Paper runs it on its main thread.
+                spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, SoulCore.PRIORITY_NORMAL);
+                spec.set(JAVA_INT, SoulEvents.SubscribeSpec.flags, SoulEvents.SUBSCRIBE_FLAG_IGNORE_CANCELLED);
+                spec.set(
+                        ADDRESS,
+                        SoulEvents.SubscribeSpec.run,
+                        Native.upcall(PreLogin.class, "legacy", SoulEvents.Fn.EventFn));
+                legacyOnMain = SoulEvents.subscribe(Native.plugin, spec, out) == SoulCore.STATUS_OK;
+            }
         }
         return async;
+    }
+
+    /** Whether the deprecated {@code PlayerPreLoginEvent} comes in a handler of its own ({@link #legacy}). */
+    private static volatile boolean legacyOnMain;
+
+    /**
+     * Bukkit's deprecated {@code PlayerPreLoginEvent} of a login the asynchronous pre-login let go
+     * on: CraftBukkit runs it on the main thread when it has listeners, so its handlers run in this
+     * callback under the layer's lock, and their calls reach the worlds as a main thread's do.
+     */
+    private static int legacy(MemorySegment user, MemorySegment ctx, MemorySegment header) {
+        MemorySegment previous = Ctx.callback();
+        Ctx.set(ctx);
+        try {
+            MemorySegment e = header.reinterpret(SoulEvents.LoginEvent.SIZE);
+            if (e.get(JAVA_INT, SoulCore.EventHeader.cancelled) == 0) {
+                Component refused = legacyRefusal(
+                        Events.uuid(e, SoulEvents.LoginEvent.player),
+                        Events.str(e, SoulEvents.LoginEvent.name),
+                        Events.str(e, SoulEvents.LoginEvent.address));
+                if (refused != null) {
+                    e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
+                    Events.setText(
+                            e.get(ADDRESS, SoulEvents.LoginEvent.message_out),
+                            Texts.json(refused),
+                            SoulCore.TEXT_FORMAT_JSON);
+                }
+            }
+        } catch (Throwable t) {
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "Pre-login dispatch failed: " + Native.trace(t));
+        } finally {
+            Ctx.set(previous);
+        }
+        return SoulCore.STATUS_OK;
     }
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
@@ -180,15 +224,35 @@ final class PreLogin {
                 return refused;
             }
         }
-        if (Events.listens(PlayerPreLoginEvent.class)) {
-            PlayerPreLoginEvent pre = new PlayerPreLoginEvent(name, inet, id);
-            Layer.server.pluginManager.callEvent(pre);
-            if (pre.getResult() != PlayerPreLoginEvent.Result.ALLOWED) {
-                return pre.kickMessage() == null
-                        ? Component.translatable("multiplayer.disconnect.generic")
-                        : pre.kickMessage();
-            }
+        return legacyOnMain ? null : legacyRefusal(id, name, inet);
+    }
+
+    /** {@link #legacyRefusal(UUID, String, InetAddress)} of the login's address text. */
+    private static Component legacyRefusal(UUID id, String name, String address) {
+        return legacyRefusal(id, name, inet(address));
+    }
+
+    /** Bukkit's deprecated {@code PlayerPreLoginEvent}: the refusal message, or null. */
+    @SuppressWarnings("deprecation")
+    private static Component legacyRefusal(UUID id, String name, InetAddress inet) {
+        if (!Events.listens(PlayerPreLoginEvent.class)) {
+            return null;
+        }
+        PlayerPreLoginEvent pre = new PlayerPreLoginEvent(name, inet, id);
+        Layer.server.pluginManager.callEvent(pre);
+        if (pre.getResult() != PlayerPreLoginEvent.Result.ALLOWED) {
+            return pre.kickMessage() == null
+                    ? Component.translatable("multiplayer.disconnect.generic")
+                    : pre.kickMessage();
         }
         return null;
+    }
+
+    private static InetAddress inet(String address) {
+        try {
+            return InetAddress.getByName(address.isEmpty() ? "127.0.0.1" : address);
+        } catch (java.net.UnknownHostException ex) {
+            return InetAddress.getLoopbackAddress();
+        }
     }
 }

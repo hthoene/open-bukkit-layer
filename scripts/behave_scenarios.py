@@ -139,6 +139,14 @@ SCENARIOS = [
         "con summon chest_minecart 1.5 200 -1.5 {Tags:[\"binv\"],Items:[{Slot:0b,id:\"minecraft:diamond\",count:2}]}",
         "bh call playerA openInventory @tag:binv", "wait 1", "a !click 0", "a !click 1", "a !close",
         "bh call playerA openInventory @tag:binv", "wait 1", "a !click 1", "a !close"]},
+    # A chest minecart in the nether, the player in the overworld: Paper opens it across worlds.
+    {"name": "open-entity-inventory-other-world", "steps": [
+        "con execute in minecraft:the_nether run forceload add 1 -2",
+        "con execute in minecraft:the_nether run summon chest_minecart 1.5 140 -1.5 "
+        "{Tags:[\"binvn\"],NoGravity:1b,Items:[{Slot:0b,id:\"minecraft:diamond\",count:2}]}",
+        "bh call playerA openInventory @tag:binvn", "wait 1", "a !click 0", "a !click 1", "a !close",
+        "con execute in minecraft:the_nether run kill @e[tag=binvn]",
+        "con execute in minecraft:the_nether run forceload remove 1 -2"]},
     {"name": "open-mount-inventory", "steps": [
         give("STONEx4"), "con summon donkey 1.5 200 -1.5 {Tags:[\"binv\"],NoAI:1b,ChestedHorse:1b}",
         "bh call playerA openInventory @tag:binv", "wait 1", "a !click 44", "a !click 3", "a !close",

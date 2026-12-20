@@ -473,6 +473,7 @@ public final class SelfTest {
         paperCommands();
         bootstrapEvents();
         SelfTestEvents.pluginRun595();
+        SelfTestBridges.run();
         org.bukkit.permissions.Permission node =
                 new org.bukkit.permissions.Permission("test.node", org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);

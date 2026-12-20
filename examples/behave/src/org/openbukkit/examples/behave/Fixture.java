@@ -180,13 +180,15 @@ final class Fixture {
         targets.put(name, s);
     }
 
-    /** The entity with a scoreboard tag, or its inventory where the parameter takes one. */
+    /** The entity with a scoreboard tag in any world, or its inventory where the parameter takes one. */
     Object tagged(String tag, Class<?> type) {
-        for (org.bukkit.entity.Entity e : world().getEntities()) {
-            if (!e.getScoreboardTags().contains(tag)) continue;
-            if (type.isInstance(e)) return e;
-            if (e instanceof org.bukkit.inventory.InventoryHolder h && type.isInstance(h.getInventory())) {
-                return h.getInventory();
+        for (World w : Bukkit.getWorlds()) {
+            for (org.bukkit.entity.Entity e : w.getEntities()) {
+                if (!e.getScoreboardTags().contains(tag)) continue;
+                if (type.isInstance(e)) return e;
+                if (e instanceof org.bukkit.inventory.InventoryHolder h && type.isInstance(h.getInventory())) {
+                    return h.getInventory();
+                }
             }
         }
         return null;

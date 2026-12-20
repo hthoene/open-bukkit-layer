@@ -77,6 +77,7 @@ public final class Npcs {
      */
     public static boolean spawn(
             Location at, UUID id, String type, String name, String properties, boolean listed, boolean ai) {
+        PaperRefusals.ENTITY_ADD.check();
         int kind = Api.key(type);
         if (kind == 0) {
             Native.log(SoulCore.log_level.WARN, "NPC " + type + " " + id + " not spawned (unknown type)");
@@ -165,6 +166,7 @@ public final class Npcs {
 
     /** Removes an NPC from its world. */
     public static void remove(Entity npc) {
+        PaperRefusals.ENTITY_REMOVE.check();
         var s = Native.scratch();
         int status = SoulEntities.remove(Ctx.current(), s.uuid(npc.getUniqueId()));
         if (status != SoulCore.status.NOT_FOUND) {

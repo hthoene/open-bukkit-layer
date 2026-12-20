@@ -221,24 +221,6 @@ final class EventStates {
             return this;
         }
 
-        /** Cancels the events before the {@code MONITOR} stage whenever {@code veto} answers true. */
-        Fire veto(java.util.function.BooleanSupplier veto) {
-            this.veto = veto;
-            return this;
-        }
-
-        private java.util.function.BooleanSupplier veto;
-
-        private void vetoed() {
-            if (veto != null && veto.getAsBoolean()) {
-                for (Event e : events) {
-                    if (e instanceof Cancellable c) {
-                        c.setCancelled(true);
-                    }
-                }
-            }
-        }
-
         /** Runs {@code done} after the {@code MONITOR} stage. */
         Fire then(Runnable done) {
             this.done = done;
@@ -267,14 +249,12 @@ final class EventStates {
             boolean written = !cancellable;
             for (RegisteredListener l : e.getHandlers().getRegisteredListeners()) {
                 if (!written && l.getPriority() == EventPriority.MONITOR) {
-                    vetoed();
                     cancel(((Cancellable) e).isCancelled());
                     written = true;
                 }
                 VPluginManager.callListener(e, l);
             }
             if (!written) {
-                vetoed();
                 cancel(((Cancellable) e).isCancelled());
             }
             done();
@@ -294,10 +274,6 @@ final class EventStates {
                 cancelled |= e instanceof Cancellable c && c.isCancelled();
             }
             if (p != EventPriority.MONITOR) {
-                if (veto != null && veto.getAsBoolean()) {
-                    vetoed();
-                    cancelled = true;
-                }
                 if (cancellable) {
                     cancel(cancelled);
                 }

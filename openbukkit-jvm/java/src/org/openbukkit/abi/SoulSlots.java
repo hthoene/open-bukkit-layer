@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.slots 1.11: its constants, records and functions. */
+/** Interface soulshale.slots 1.12: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulSlots {
     private SoulSlots() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 11;
+    public static final int VERSION_MINOR = 12;
 
     /** Constants gen_stage. */
     public static final class gen_stage {
@@ -100,7 +100,7 @@ public final class SoulSlots {
     /** Record GenChunk: layout, size and field offsets. */
     public static final class GenChunk {
         private GenChunk() {}
-        public static final long SIZE = 56;
+        public static final long SIZE = 72;
         public static final long size = 0;
         public static final long x = 4;
         public static final long z = 8;
@@ -109,6 +109,7 @@ public final class SoulSlots {
         public static final long height = 20;
         public static final long blocks = 24;
         public static final long biomes = 40;
+        public static final long structures = 56;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("x"),
@@ -117,7 +118,8 @@ public final class SoulSlots {
             JAVA_INT.withName("min_y"),
             JAVA_INT.withName("height"),
             SoulCore.Items.LAYOUT.withName("blocks"),
-            SoulCore.Items.LAYOUT.withName("biomes")).withName("GenChunk");
+            SoulCore.Items.LAYOUT.withName("biomes"),
+            SoulCore.Items.LAYOUT.withName("structures")).withName("GenChunk");
     }
 
     /** Record GenBlockEntity: layout, size and field offsets. */
@@ -354,7 +356,7 @@ public final class SoulSlots {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.slots";
     public static final int MAJOR = 1;
-    public static final int MINOR = 11;
+    public static final int MINOR = 12;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

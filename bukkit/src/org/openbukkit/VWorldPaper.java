@@ -95,9 +95,6 @@ interface VWorldPaper extends World {
     private Location lightning(Location at, boolean rodOnly, String what) {
         VEntityKinds.notNull(at, "location");
         NativeProps.worlds(what);
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(self().id, () -> lightning(at, rodOnly, what));
-        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Value.SIZE);
         Ctx.check(
@@ -207,10 +204,6 @@ interface VWorldPaper extends World {
     @Override
     default int getHighestBlockYAt(int x, int z, HeightMap heightMap) {
         java.util.Objects.requireNonNull(heightMap, "heightMap");
-        if (Ctx.asyncTask() && this instanceof VWorld w) {
-            // a plugin's async task: one read on the world instead of one per block
-            return Layer.server.scheduler.onWorldAndWait(w.id, () -> getHighestBlockYAt(x, z, heightMap));
-        }
         int map = switch (heightMap) {
             case WORLD_SURFACE -> org.openbukkit.abi.SoulBlocks.heightmap.WORLD_SURFACE;
             case OCEAN_FLOOR -> org.openbukkit.abi.SoulBlocks.heightmap.OCEAN_FLOOR;

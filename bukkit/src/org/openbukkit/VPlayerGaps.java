@@ -410,7 +410,7 @@ public interface VPlayerGaps extends Player {
         if (block == null) throw new IllegalArgumentException("Block cannot be null");
         if (this instanceof VPlayer player && !player.isValid()) return false;
         if (block.getWorld() != getWorld()) throw new IllegalArgumentException("Cannot break blocks across worlds");
-        if (!Ctx.mine()) return false;
+        PaperRefusals.syncEvent("BlockBreakEvent");
         if (block.getType().isAir()) {
             // Paper asks the break event for air too, which then breaks nothing.
             if (this instanceof org.bukkit.entity.Player p)

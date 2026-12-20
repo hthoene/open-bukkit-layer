@@ -815,11 +815,11 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public org.bukkit.entity.Entity getEntity(UUID id) {
+        PaperRefusals.ENTITIES.check();
         VPlayer player = players.get(id);
         if (player != null) {
             return player;
         }
-        if (Ctx.asyncTask()) return scheduler.onWorldAndWait(VScheduler.GLOBAL, () -> getEntity(id));
         RuntimeException failure = null;
         for (VWorld w : worlds) {
             if (w == null) continue;
@@ -1030,6 +1030,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public boolean dispatchCommand(CommandSender sender, String line) {
         if (sender == null || line == null) throw new IllegalArgumentException("Sender and command are required");
+        PaperRefusals.DISPATCH_COMMAND.check(line);
         return commandMap.dispatch(sender, line) || VanillaDispatch.run(sender, line, false);
     }
 

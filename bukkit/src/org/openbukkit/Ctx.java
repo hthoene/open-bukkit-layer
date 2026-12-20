@@ -6,10 +6,11 @@ import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
 /**
- * The context of the native callback that is running plugin code. Owner-bound host calls
- * (blocks, entity positions) use it. The layer runs with {@code threading = "serialized"}, so
- * one callback runs at a time and plain fields are enough; code that runs outside the layer's
- * lock (the network tap's concurrent packet listener, async tasks) sees no context.
+ * The context of the plugin code that runs: owner-bound host calls (blocks, entity positions) use
+ * it. In a native callback it is the callback's; the layer runs with {@code threading =
+ * "serialized"}, so one callback runs at a time and plain fields are enough. On any other thread
+ * (async tasks, plugins' own threads, network threads) it is that thread's context of {@code
+ * soulshale.scheduler} 1.2, whose calls the server hands to the subject's world.
  */
 public final class Ctx {
     private Ctx() {}
@@ -17,12 +18,29 @@ public final class Ctx {
     /** The running callback's context, or {@link MemorySegment#NULL} outside a callback. */
     private static MemorySegment current = MemorySegment.NULL;
 
+    /** This thread's context outside every callback, asked of the host once per thread. */
+    private static final ThreadLocal<MemorySegment> THREAD = ThreadLocal.withInitial(Ctx::threadContext);
+
     /**
-     * The context of the callback this thread runs, or {@link MemorySegment#NULL} when it runs
-     * none (another thread's context is never handed out).
+     * The context of the callback this thread runs, else this thread's own context (another
+     * thread's context is never handed out); {@link MemorySegment#NULL} from a host without
+     * thread contexts.
      */
     public static MemorySegment current() {
+        return mine() ? current : THREAD.get();
+    }
+
+    /** The context of the callback this thread runs, {@link MemorySegment#NULL} outside one. */
+    public static MemorySegment callback() {
         return mine() ? current : MemorySegment.NULL;
+    }
+
+    private static MemorySegment threadContext() {
+        if (SoulScheduler.hostMinor() < 2) return MemorySegment.NULL;
+        // Not the scratch memory: the caller's arguments may live there.
+        MemorySegment out = java.lang.foreign.Arena.ofAuto().allocate(java.lang.foreign.ValueLayout.ADDRESS);
+        int status = SoulScheduler.thread_ctx(Native.plugin, out);
+        return status == SoulCore.status.OK ? out.get(java.lang.foreign.ValueLayout.ADDRESS, 0) : MemorySegment.NULL;
     }
 
     /** Enters (or, with {@link MemorySegment#NULL}, leaves) a callback's context on this thread. */
@@ -46,7 +64,7 @@ public final class Ctx {
      * schedules them otherwise).
      */
     public static boolean primary() {
-        return !current().equals(MemorySegment.NULL) || loading == Thread.currentThread();
+        return mine() || loading == Thread.currentThread();
     }
 
     /** Whether this thread runs the current callback, so {@link #current} is its context. */
@@ -55,27 +73,13 @@ public final class Ctx {
     }
 
     /**
-     * Whether this thread is one of the layer's async tasks or another thread Java started (a
-     * plugin's executor, {@code CompletableFuture.supplyAsync}) outside any callback: owner-bound
-     * calls, which Paper allows there, run on the world's owner and wait for it
-     * ({@link VScheduler#onWorldAndWait}). The server's own threads (worlds, network, world
-     * generation) never wait there: they may be what the owner waits for.
+     * Whether this code runs off Paper's main thread as plugins see it: outside a callback (an
+     * async task, a plugin's own thread, a network thread) or in an asynchronous event's
+     * listener. Paper refuses some calls there ({@link PaperRefusals}).
      */
-    public static boolean asyncTask() {
-        return !mine() && (Thread.currentThread() instanceof VScheduler.AsyncThread || STARTED_BY_JAVA.get());
+    public static boolean offMain() {
+        return !primary() || VPluginManager.inAsyncEvent();
     }
-
-    /**
-     * Per thread: whether Java started it (its first frame is a {@link Thread}'s {@code run} or
-     * the JDK's), not the server calling in (whose first frame is the layer's callback).
-     */
-    private static final ThreadLocal<Boolean> STARTED_BY_JAVA =
-            ThreadLocal.withInitial(() -> StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
-                    .walk(s -> s.reduce((a, b) -> b))
-                    .map(f -> Thread.class.isAssignableFrom(f.getDeclaringClass())
-                            || f.getClassName().startsWith("java.")
-                            || f.getClassName().startsWith("jdk."))
-                    .orElse(false));
 
     static boolean found(int status, String what) {
         if (status == SoulCore.status.NOT_FOUND) return false;
@@ -96,9 +100,6 @@ public final class Ctx {
             return;
         }
         throw switch (status) {
-            case SoulCore.status.WRONG_OWNER ->
-                new IllegalStateException(
-                        what + ": not allowed from this thread or task (the world is owned by another task)");
             case SoulCore.status.NOT_FOUND -> new IllegalStateException(what + ": not loaded or not found");
             case SoulCore.status.UNSUPPORTED -> {
                 String message = Native.lastError();

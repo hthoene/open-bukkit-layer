@@ -354,7 +354,6 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public org.bukkit.util.Vector getVelocity() {
-        if (Ctx.asyncTask()) return onOwner(this::getVelocity);
         checkSession();
         if (removedData == null && VEntityKinds.detached(this) == null && NativeProps.hasVelocity()) {
             var s = Native.scratch();
@@ -534,14 +533,8 @@ public abstract class VEntityCommon extends VEntityBase {
             return;
         }
         if (removedData != null) return;
+        PaperRefusals.syncEvent("EntityRemoveEvent");
         checkSession();
-        if (Ctx.asyncTask()) {
-            onOwner(() -> {
-                remove();
-                return null;
-            });
-            return;
-        }
         if (awaitsSpawn()) {
             if (!(this instanceof VEntity v && v.inSpawnEvent)) {
                 throw new IllegalStateException("Cannot remove an entity before spawn");
@@ -640,7 +633,6 @@ public abstract class VEntityCommon extends VEntityBase {
     @Override
     public Entity getVehicle() {
         if (removedData != null || VWorldGaps.Unspawned.isUnspawned(this)) return null;
-        if (Ctx.asyncTask()) return onOwner(this::getVehicle);
         checkSession();
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
@@ -660,7 +652,6 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean leaveVehicle() {
-        if (Ctx.asyncTask()) return onOwner(this::leaveVehicle);
         if (!isInsideVehicle()) {
             return false;
         }
@@ -673,7 +664,6 @@ public abstract class VEntityCommon extends VEntityBase {
         if (passenger == null) {
             return false;
         }
-        if (Ctx.asyncTask()) return onOwner(() -> addPassenger(passenger));
         checkSession();
         if (passenger instanceof VEntity v) v.checkSession();
         if (passenger.equals(this)) {
@@ -710,7 +700,6 @@ public abstract class VEntityCommon extends VEntityBase {
             riders.remove(passenger);
             return true;
         }
-        if (Ctx.asyncTask()) return onOwner(() -> removePassenger(passenger));
         checkSession();
         if (isValid() && equals(passenger.getVehicle())) {
             passenger.leaveVehicle();
@@ -721,7 +710,6 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean eject() {
-        if (Ctx.asyncTask()) return onOwner(this::eject);
         List<Entity> riders = removedRiders;
         if (riders != null) {
             boolean any = !riders.isEmpty();
@@ -745,7 +733,6 @@ public abstract class VEntityCommon extends VEntityBase {
     @Override
     @SuppressWarnings("deprecation")
     public boolean setPassenger(Entity passenger) {
-        if (Ctx.asyncTask()) return onOwner(() -> setPassenger(passenger));
         if (this.equals(passenger)) {
             throw new IllegalArgumentException("Entity cannot ride itself.");
         }
@@ -799,9 +786,6 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public net.kyori.adventure.text.Component customName() {
-        if (Ctx.asyncTask()) {
-            return onOwner(this::customName);
-        }
         var s = Native.scratch();
         if (removedData != null || VEntityKinds.detached(this) != null)
             return VTileState.textOf(nbt().get("CustomName"));
@@ -883,7 +867,6 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean addScoreboardTag(String tag) {
-        if (Ctx.asyncTask()) return onOwner(() -> addScoreboardTag(tag));
         java.util.Set<String> tags = getScoreboardTags();
         if (tags.size() >= 1024 || !tags.add(tag)) {
             return false;
@@ -893,7 +876,6 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean removeScoreboardTag(String tag) {
-        if (Ctx.asyncTask()) return onOwner(() -> removeScoreboardTag(tag));
         java.util.Set<String> tags = getScoreboardTags();
         return tags.remove(tag) && writeTags(tags);
     }

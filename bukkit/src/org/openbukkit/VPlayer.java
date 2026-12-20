@@ -408,6 +408,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void kickPlayer(String reason) {
+        PaperRefusals.PLAYER_KICK.check();
         var s = Native.scratch();
         SoulPlayers.kick(
                 Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(reason == null ? "" : reason)));
@@ -415,6 +416,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void kick(Component reason) {
+        PaperRefusals.PLAYER_KICK.check();
         var s = Native.scratch();
         SoulPlayers.kick(
                 Native.plugin,
@@ -430,6 +432,7 @@ public abstract class VPlayer extends VPlayerDisplay
     @Override
     public boolean performCommand(String command) {
         if (command == null) throw new IllegalArgumentException("command cannot be null");
+        PaperRefusals.DISPATCH_COMMAND.check(command);
         return Layer.server.commandMap.dispatch(this, command) || VanillaDispatch.run(this, command, true);
     }
 
@@ -437,17 +440,14 @@ public abstract class VPlayer extends VPlayerDisplay
     @Override
     public void chat(String message) {
         if (message.startsWith("/")) {
+            PaperRefusals.syncEvent("PlayerCommandPreprocessEvent");
             performCommand(message.substring(1));
             return;
         }
-        if (Ctx.asyncTask()) {
-            // As Paper also from an async task (InteractiveChat says a player's line from one):
-            // said on the player's world, the task waits for it.
-            Layer.server.scheduler.onWorldAndWait(worldId(), () -> {
-                chat(message);
-                return null;
-            });
-            return;
+        if (!message.isEmpty()
+                && getClientOption(com.destroystokyo.paper.ClientOption.CHAT_VISIBILITY)
+                        == com.destroystokyo.paper.ClientOption.ChatVisibility.FULL) {
+            PaperRefusals.PLAYER_CHAT.check();
         }
         var s = Native.scratch();
         // as Paper: a plugin's line is a system message, which no decoration event sees
@@ -685,10 +685,6 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setFlySpeed(float value) {
-        if (Ctx.asyncTask()) {
-            change(() -> setFlySpeed(value));
-            return;
-        }
         if (value < -1 || value > 1) {
             throw new IllegalArgumentException(value + " is not between -1 and 1");
         }
@@ -704,10 +700,6 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setWalkSpeed(float value) {
-        if (Ctx.asyncTask()) {
-            change(() -> setWalkSpeed(value));
-            return;
-        }
         if (value < -1 || value > 1) {
             throw new IllegalArgumentException(value + " is not between -1 and 1");
         }
@@ -785,10 +777,6 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setPlayerTime(long time, boolean relative) {
-        if (Ctx.asyncTask()) {
-            change(() -> setPlayerTime(time, relative));
-            return;
-        }
         // Plugins call this on every move (PlotMe): an unchanged time costs nothing.
         if (time == getPlayerTimeOffset() && relative == isPlayerTimeRelative()) {
             return;
@@ -808,10 +796,6 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setPlayerWeather(org.bukkit.WeatherType type) {
-        if (Ctx.asyncTask()) {
-            change(() -> setPlayerWeather(type));
-            return;
-        }
         if (type == getPlayerWeather()) {
             return;
         }
@@ -908,10 +892,6 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setGameMode(GameMode mode) {
-        if (Ctx.asyncTask()) {
-            change(() -> setGameMode(mode));
-            return;
-        }
         if (mode == null) {
             throw new IllegalArgumentException("GameMode cannot be null");
         }
@@ -968,10 +948,6 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setHealth(double health) {
-        if (Ctx.asyncTask()) {
-            change(() -> setHealth(health));
-            return;
-        }
         if (health != 0) {
             set(SoulEntities.prop.HEALTH, health);
             return;
@@ -1017,10 +993,6 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setFlying(boolean value) {
-        if (Ctx.asyncTask()) {
-            change(() -> setFlying(value));
-            return;
-        }
         if (value && !getAllowFlight()) {
             throw new IllegalArgumentException("Player is not allowed to fly (check #getAllowFlight())");
         }
@@ -1075,8 +1047,13 @@ public abstract class VPlayer extends VPlayerDisplay
             throw new IllegalArgumentException("location" + (location == null ? "" : ".world") + " cannot be null");
         }
         location.checkFinite();
-        if (!isValid() || !Ctx.mine() || !(location.getWorld() instanceof VWorld target) || teleportId() == null) {
+        if (!isValid() || !(location.getWorld() instanceof VWorld target) || teleportId() == null) {
             return false;
+        }
+        if (fireEvent) {
+            PaperRefusals.syncEvent("PlayerTeleportEvent");
+        } else {
+            PaperRefusals.TELEPORT.check();
         }
         VWorld from = currentWorld();
         if (from != target && SoulPlayers.hostMinor() < 18) {

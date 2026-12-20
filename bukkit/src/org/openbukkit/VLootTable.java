@@ -43,7 +43,7 @@ public final class VLootTable extends org.bukkit.craftbukkit.CraftLootTable {
      */
     static boolean exists(NamespacedKey key) {
         if (SoulLoot.available()
-                && Ctx.current().address() != 0
+                && Ctx.mine()
                 && org.bukkit.Bukkit.getWorlds().stream().findFirst().orElse(null) instanceof VWorld world) {
             var s = Native.scratch();
             MemorySegment params = s.alloc(SoulLoot.LootParams.SIZE);

@@ -325,8 +325,6 @@ final class ChunkLoads {
 
     /** {@link #generationState} for a caller that waits: on the world's owner it reads the record itself. */
     static ChunkGenerationState generationStateNow(VWorld world, int x, int z) {
-        if (Ctx.asyncTask())
-            return Layer.server.scheduler.onWorldAndWait(world.id, () -> generationStateNow(world, x, z));
         if (world.isChunkLoaded(x, z)) return ChunkGenerationState.GENERATED;
         var result = new CompletableFuture<ChunkGenerationState>();
         read(world, x, z, ChunkLoads::state, result);
@@ -334,7 +332,6 @@ final class ChunkLoads {
     }
 
     static long inhabitedTime(VWorld world, int x, int z) {
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> inhabitedTime(world, x, z));
         var result = new CompletableFuture<Long>();
         read(world, x, z, ChunkLoads::inhabitedTime, result);
         return result.join();

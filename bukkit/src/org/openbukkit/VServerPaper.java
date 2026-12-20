@@ -85,13 +85,6 @@ interface VServerPaper extends Server {
         VEntityKinds.notNull(world, "world");
         if (!(world instanceof VWorld w)) throw new IllegalArgumentException("Invalid respawn world");
         int id = w.id;
-        if (Ctx.asyncTask()) {
-            Layer.server.scheduler.onWorldAndWait(id, () -> {
-                setRespawnWorld(world);
-                return null;
-            });
-            return;
-        }
         if (Layer.server.world(id) != world) throw new IllegalStateException("Respawn world not loaded");
         var out = Native.scratch().alloc(SoulCore.Location.SIZE);
         Ctx.check(org.openbukkit.abi.SoulWorlds.spawn(Ctx.current(), Api.world(id), out), "Server.setRespawnWorld");

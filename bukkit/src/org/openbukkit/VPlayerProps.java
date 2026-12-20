@@ -132,19 +132,9 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         }
     }
 
-    /** Keep a read-modify-write operation together on the owner, including the session check. */
+    /** Runs a read-modify-write of the current session: refused once the session ended. */
     <T> T live(java.util.function.Supplier<T> action) {
         requireSession();
-        if (Ctx.asyncTask()) {
-            int id = worldId();
-            return Layer.server.scheduler.onWorldAndWait(id, () -> {
-                if (worldId() != id) {
-                    throw new IllegalStateException("Player changed worlds");
-                }
-                requireSession();
-                return action.get();
-            });
-        }
         return action.get();
     }
 
@@ -155,22 +145,10 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         });
     }
 
-    /** A client request may run later, but only for its original session and world. */
+    /** A client request of the current session. */
     void request(java.util.function.IntSupplier call, String what) {
         requireSession();
-        if (Ctx.mine()) {
-            int status = call.getAsInt();
-            if (status != SoulCore.status.WRONG_OWNER) {
-                Ctx.check(status, what);
-                return;
-            }
-        }
-        int id = worldId();
-        Layer.server.scheduler.onWorld(id, () -> {
-            if (!leaving && isOnline() && worldId() == id) {
-                Ctx.check(call.getAsInt(), what);
-            }
-        });
+        Ctx.check(call.getAsInt(), what);
     }
 
     /** What the client last reported in {@code client_information}; null before it said. */

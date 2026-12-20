@@ -212,7 +212,7 @@ public final class ServerPackets {
 
     @SuppressWarnings("unused")
     private static int run(MemorySegment user, MemorySegment ctx, MemorySegment event) {
-        MemorySegment previous = Ctx.current();
+        MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
         Native.epoch++;
         try {

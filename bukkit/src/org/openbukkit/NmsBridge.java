@@ -249,7 +249,7 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public boolean isServerThread() {
-        return Thread.currentThread() == serverThread || !Ctx.current().equals(MemorySegment.NULL);
+        return Thread.currentThread() == serverThread || Ctx.primary();
     }
 
     @Override
@@ -750,14 +750,6 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
-    public <T> T readWorld(String dimension, java.util.function.Supplier<T> read) {
-        if (!mayWaitForWorld()) {
-            throw new IllegalStateException("Cannot wait for a world on the network thread");
-        }
-        return Ctx.asyncTask() ? Layer.server.scheduler.onWorldAndWait(world(dimension).id, read) : read.get();
-    }
-
-    @Override
     public Object entity(String dimension, UUID uuid) {
         org.bukkit.entity.Entity entity = world(dimension).getEntity(uuid);
         return entity == null ? null : handle((VEntity) entity);
@@ -778,7 +770,7 @@ final class NmsBridge implements NmsHost {
         VWorld w = world(dimension);
         java.util.Collection<org.bukkit.entity.Entity> all = box == null
                 ? w.getEntities()
-                : w.getNearbyEntities(new org.bukkit.util.BoundingBox(box[0], box[1], box[2], box[3], box[4], box[5]));
+                : w.entitiesIn(new org.bukkit.util.BoundingBox(box[0], box[1], box[2], box[3], box[4], box[5]), null);
         List<Object> out = new ArrayList<>(all.size());
         for (org.bukkit.entity.Entity e : all) {
             out.add(handle((VEntity) e));
@@ -1011,6 +1003,7 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public void removeEntity(UUID entity) {
+        PaperRefusals.ENTITY_REMOVE.check();
         var s = Native.scratch();
         Ctx.check(SoulEntities.remove(Ctx.current(), s.uuid(entity)), "NMS entity removal " + entity);
         removed(entity);
@@ -1186,7 +1179,7 @@ final class NmsBridge implements NmsHost {
     @Override
     public String item(UUID player, String slot) {
         VPlayer p = Layer.server.players.get(player);
-        if (p == null || Ctx.current().equals(MemorySegment.NULL)) {
+        if (p == null) {
             return null;
         }
         var s = Native.scratch();
@@ -1200,7 +1193,7 @@ final class NmsBridge implements NmsHost {
     @Override
     public boolean setItem(UUID player, String slot, String snbt) {
         VPlayer p = Layer.server.players.get(player);
-        if (p == null || Ctx.current().equals(MemorySegment.NULL)) {
+        if (p == null) {
             return false;
         }
         var s = Native.scratch();
@@ -1300,7 +1293,7 @@ final class NmsBridge implements NmsHost {
     @Override
     public void menuOpened(UUID player) {
         VPlayer p = Layer.server.players.get(player);
-        if (p == null || Ctx.current().equals(MemorySegment.NULL)) {
+        if (p == null) {
             return;
         }
         // The server's own menu closes (its close event cannot reach the plugins inside this call).

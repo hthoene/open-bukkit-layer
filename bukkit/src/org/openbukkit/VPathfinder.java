@@ -59,14 +59,8 @@ final class VPathfinder implements Pathfinder {
         return mob.getUniqueId();
     }
 
-    private int write(java.util.function.IntSupplier call) {
-        if (Ctx.asyncTask() && mob instanceof VEntity v) return v.onOwner(call::getAsInt);
-        return Ctx.current().address() == 0 ? SoulCore.status.WRONG_OWNER : call.getAsInt();
-    }
-
     /** The points of a path result; null when there is none. */
     private PathResult points(java.util.function.Function<MemorySegment, Integer> call, Location target) {
-        if (!Ctx.mine()) throw new IllegalStateException("Path query requires the mob's world");
         World world = mob.getWorld();
         List<Location> points = new ArrayList<>();
         int[] next = {-1};
@@ -96,13 +90,8 @@ final class VPathfinder implements Pathfinder {
 
     @Override
     public void stopPathfinding() {
-        UUID id = uuid();
-        Ctx.check(
-                write(() -> {
-                    var s = Native.scratch();
-                    return SoulAi.navigate(Ctx.current(), s.uuid(id), s.vec3(0, 0, 0), 0);
-                }),
-                "Pathfinder.stopPathfinding");
+        var s = Native.scratch();
+        Ctx.check(SoulAi.navigate(Ctx.current(), s.uuid(uuid()), s.vec3(0, 0, 0), 0), "Pathfinder.stopPathfinding");
     }
 
     @Override
@@ -113,7 +102,6 @@ final class VPathfinder implements Pathfinder {
 
     @Override
     public PathResult getCurrentPath() {
-        if (Ctx.asyncTask() && mob instanceof VEntity v) return v.onOwner(this::getCurrentPath);
         var s = Native.scratch();
         return points(sink -> SoulAi.path(Ctx.current(), s.uuid(uuid()), sink), null);
     }
@@ -122,10 +110,6 @@ final class VPathfinder implements Pathfinder {
     public PathResult findPath(Location loc, int radius) {
         if (loc == null) {
             return null;
-        }
-        if (Ctx.asyncTask() && mob instanceof VEntity v) {
-            Location target = loc.clone();
-            return v.onOwner(() -> findPath(target, radius));
         }
         var s = Native.scratch();
         return points(
@@ -157,15 +141,11 @@ final class VPathfinder implements Pathfinder {
         double x = to.getX();
         double y = to.getY();
         double z = to.getZ();
-        int status = write(() -> {
-            var s = Native.scratch();
-            return SoulAi.navigate(Ctx.current(), s.uuid(id), s.vec3(x, y, z), speed);
-        });
-        return status == SoulCore.status.OK;
+        var s = Native.scratch();
+        return SoulAi.navigate(Ctx.current(), s.uuid(id), s.vec3(x, y, z), speed) == SoulCore.status.OK;
     }
 
     private int navFlags() {
-        if (Ctx.asyncTask() && mob instanceof VEntity v) return v.onOwner(this::navFlags);
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(SoulAi.nav_flags(Ctx.current(), s.uuid(uuid()), out), "Pathfinder flags");
@@ -173,13 +153,9 @@ final class VPathfinder implements Pathfinder {
     }
 
     private void setNavFlag(int flag, boolean on) {
-        Ctx.check(
-                write(() -> {
-                    int flags = navFlags();
-                    int next = on ? flags | flag : flags & ~flag;
-                    return SoulAi.set_nav_flags(Ctx.current(), Native.scratch().uuid(uuid()), next);
-                }),
-                "Pathfinder flags");
+        int flags = navFlags();
+        int next = on ? flags | flag : flags & ~flag;
+        Ctx.check(SoulAi.set_nav_flags(Ctx.current(), Native.scratch().uuid(uuid()), next), "Pathfinder flags");
     }
 
     @Override
@@ -214,12 +190,9 @@ final class VPathfinder implements Pathfinder {
 
     /** {@code Mob.lookAt}: the mob's look control turns its head; negative values take the mob's own speed and pitch. */
     static void lookAt(Mob mob, double x, double y, double z, float yawSpeed, float pitchMax) {
-        UUID id = mob.getUniqueId();
+        var s = Native.scratch();
         Ctx.check(
-                new VPathfinder(mob).write(() -> {
-                    var s = Native.scratch();
-                    return SoulAi.look_at(Ctx.current(), s.uuid(id), s.vec3(x, y, z), yawSpeed, pitchMax);
-                }),
+                SoulAi.look_at(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), yawSpeed, pitchMax),
                 "Mob.lookAt");
     }
 }

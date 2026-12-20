@@ -35,10 +35,6 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
 
     /** The load state ({@code SoulChunks.chunk_state}) of a chunk of a world. */
     static int state(VWorld world, int x, int z) {
-        if (Ctx.asyncTask()) {
-            // An async task (Homestead's border particles): Paper answers there; the world does.
-            return Layer.server.scheduler.onWorldAndWait(world.id, () -> state(world, x, z));
-        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(SoulChunks.state(Ctx.current(), Api.world(world.id), x, z, out), "Chunk state");
@@ -123,14 +119,14 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     /** Loads the chunk now, generating it when it never was. */
     @Override
     public boolean load() {
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> load());
+        PaperRefusals.CHUNK_LOAD.check();
         return isLoaded() || (NativeAccess.loadChunk(world.id, x, z) && isLoaded());
     }
 
     /** Loads the chunk now; without {@code generate} only a chunk that was generated in full. */
     @Override
     public boolean load(boolean generate) {
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> load(generate));
+        PaperRefusals.CHUNK_LOAD.check();
         return (generate || isGenerated()) && load();
     }
 
@@ -219,7 +215,7 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         org.bukkit.util.BoundingBox box = new org.bukkit.util.BoundingBox(
                 x << 4, world.getMinHeight(), z << 4, (x << 4) + 16, world.getMaxHeight(), (z << 4) + 16);
         java.util.List<org.bukkit.entity.Entity> out = new java.util.ArrayList<>();
-        for (org.bukkit.entity.Entity e : world.getNearbyEntities(box)) {
+        for (org.bukkit.entity.Entity e : world.entitiesIn(box, null)) {
             org.bukkit.Location at = e.getLocation();
             if (at.getBlockX() >> 4 == x && at.getBlockZ() >> 4 == z) {
                 out.add(e);
@@ -237,10 +233,6 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     @Override
     public java.util.Collection<org.bukkit.block.BlockState> getTileEntities(
             java.util.function.Predicate<? super Block> filter, boolean useSnapshot) {
-        if (Ctx.asyncTask()) {
-            // as Paper's async catcher: block states are read on the main thread only
-            throw new IllegalStateException("Asynchronous Chunk.getTileEntities!");
-        }
         var s = Native.scratch();
         MemorySegment req = s.alloc(SoulChunks.ChunkData.SIZE);
         WorldApi.chunkData(req, x, z, SoulChunks.batch_flag.LOAD);

@@ -376,7 +376,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             into.setPitch(lastPitch);
             return into;
         }
-        if (Ctx.asyncTask()) return onOwner(() -> getLocation(into));
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Location.SIZE);
         int status = SoulEntities.location(Ctx.current(), s.uuid(uuid), out);
@@ -426,9 +425,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (knownType != null) {
             return knownType;
         }
-        if (Ctx.asyncTask()) {
-            return onOwner(this::getType);
-        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(SoulEntities.kind(Ctx.current(), s.uuid(uuid), out), "Entity.getType");
@@ -447,7 +443,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     @Override
     public List<Entity> getPassengers() {
         checkSession();
-        if (Ctx.asyncTask()) return onOwner(this::getPassengers);
         if (VWorldGaps.Unspawned.isUnspawned(this)) return List.of();
         List<Entity> riders = removedRiders;
         if (riders != null) {
@@ -470,7 +465,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     public java.util.Set<org.bukkit.entity.Player> getTrackedBy() {
         checkSession();
         if (VWorldGaps.Unspawned.isUnspawned(this) || removedRiders != null) return java.util.Set.of();
-        if (Ctx.asyncTask()) return onOwner(this::getTrackedBy);
         var s = Native.scratch();
         int[] status = new int[1];
         List<UUID> ids = EntityApi.uuids(sink -> SoulEntities.viewers(Ctx.current(), s.uuid(uuid), sink), status);
@@ -497,9 +491,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 || VWorldGaps.Unspawned.isUnspawned(this)
                 || this instanceof VEntity v && v.removedData != null) {
             return false;
-        }
-        if (Ctx.asyncTask()) {
-            return onOwner(this::isValid);
         }
         // Paper: false once the entity left its world (removed, died, exploded, unloaded).
         boolean mine = Ctx.mine();
@@ -553,7 +544,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (this instanceof VEntity v && v.removedData != null) return kept(prop, fallback);
         var state = VWorldGaps.Unspawned.state(this);
         if (state != null) return state.property(prop, fallback);
-        if (Ctx.asyncTask()) return onOwner(() -> prop(prop, fallback));
         checkSession();
         Native.scratch();
         int[] status = new int[1];
@@ -856,20 +846,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
     }
 
-    protected final <T> T onOwner(java.util.function.Supplier<T> body) {
-        return Layer.server.scheduler.onWorldAndWait(worldId(), () -> {
-            checkSession();
-            return body.get();
-        });
-    }
-
     protected final void write(java.util.function.IntSupplier call, String what) {
         if (VWorldGaps.Unspawned.isUnspawned(this) || this instanceof VEntity v && v.removedData != null) {
             throw new UnsupportedOperationException(what + " requires a live entity");
         }
         checkSession();
-        int status = Ctx.asyncTask() ? onOwner(call::getAsInt) : call.getAsInt();
-        Ctx.check(status, what);
+        Ctx.check(call.getAsInt(), what);
     }
 
     protected void setProp(int prop, double value, String what) {
@@ -883,13 +865,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         var state = VWorldGaps.Unspawned.state(this);
         if (state != null) {
             state.setProperty(prop, value);
-            return;
-        }
-        if (Ctx.asyncTask()) {
-            onOwner(() -> {
-                setProp(prop, value, what);
-                return null;
-            });
             return;
         }
         checkSession();

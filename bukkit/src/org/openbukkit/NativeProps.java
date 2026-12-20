@@ -298,7 +298,6 @@ final class NativeProps {
     }
 
     static double temperature(VBlock block) {
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(block.world.id, block::getTemperature);
         NativeAccess.requireChunk(block.world, block.x >> 4, block.z >> 4);
         return Api.number(blockValue(
                 block.world, block.x, block.y, block.z, SoulBlocks.block_prop.TEMPERATURE, "Block.getTemperature"));
@@ -307,8 +306,6 @@ final class NativeProps {
     private static <T> T withBlock(org.bukkit.block.BlockState state, String what, Supplier<T> operation) {
         blocks(what);
         VTileState tile = (VTileState) state;
-        if (Ctx.asyncTask())
-            return Layer.server.scheduler.onWorldAndWait(tile.world.id, () -> withBlock(state, what, operation));
         tile.requireTarget();
         return operation.get();
     }
@@ -345,9 +342,6 @@ final class NativeProps {
 
     static double worldNumber(World world, int prop, String what) {
         worlds(what);
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> worldNumber(world, prop, what));
-        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Value.SIZE);
         Ctx.check(SoulWorlds.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), prop, out), what);
@@ -356,13 +350,6 @@ final class NativeProps {
 
     static void setWorld(World world, int prop, Supplier<MemorySegment> value, String what) {
         worlds(what);
-        if (Ctx.asyncTask()) {
-            Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> {
-                setWorld(world, prop, value, what);
-                return null;
-            });
-            return;
-        }
         Ctx.check(setWorldNow(world, prop, value), what);
     }
 

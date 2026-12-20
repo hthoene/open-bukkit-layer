@@ -72,7 +72,7 @@ public final class VMobGoals implements MobGoals {
         if (added == null) {
             return 0;
         }
-        MemorySegment previous = Ctx.current();
+        MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
         Native.epoch++;
         try {
@@ -331,7 +331,6 @@ public final class VMobGoals implements MobGoals {
     /** The mob's goals that pass {@code filter}. */
     @SuppressWarnings("unchecked")
     private static <T extends Mob> Collection<Goal<T>> list(T mob, Filter filter) {
-        if (Ctx.asyncTask() && mob instanceof VEntity v) return v.onOwner(() -> list(mob, filter));
         List<Info> infos = new ArrayList<>();
         var s = Native.scratch();
         int status = Native.forEach(

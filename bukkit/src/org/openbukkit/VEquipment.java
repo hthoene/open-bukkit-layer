@@ -80,9 +80,6 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
 
     @Override
     public ItemStack getItem(EquipmentSlot slot) {
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(entity.worldId(), () -> getItem(slot));
-        }
         String[] snbt = new String[1];
         Ctx.check(read(slot, snbt), "EntityEquipment.getItem");
         VItemStack v = VItemStack.fromSnbt(snbt[0]);

@@ -3,7 +3,6 @@ package org.openbukkit;
 
 import java.lang.foreign.MemorySegment;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -163,17 +162,9 @@ final class VEntityMobState {
 
     // ----- Reading and setting
 
-    /** Runs {@code body} on the entity's world (an async task waits for it). */
-    private static <T> T onWorld(Entity e, Supplier<T> body) {
-        if (e instanceof VEntity v && Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(v.worldId(), body);
-        }
-        return body.get();
-    }
-
     static int number(Entity e, int prop, String what) {
         need(what);
-        return onWorld(e, () -> (int) Api.number(VEntityGameActs.value(e, prop, what)));
+        return (int) Api.number(VEntityGameActs.value(e, prop, what));
     }
 
     static boolean flag(Entity e, int prop, String what) {
@@ -206,15 +197,12 @@ final class VEntityMobState {
             throw new IllegalArgumentException(what + ": the entity must be in the same world");
         }
         UUID id = target == null ? null : target.getUniqueId();
-        onWorld(e, () -> {
-            VEntityGameActs.set(e, prop, NativeProps.uuid(id), what);
-            return null;
-        });
+        VEntityGameActs.set(e, prop, NativeProps.uuid(id), what);
     }
 
     static Location location(Entity e, int prop, String what) {
         need(what);
-        return onWorld(e, () -> VEntityTraits.location(e, prop, what));
+        return VEntityTraits.location(e, prop, what);
     }
 
     static void setLocation(Entity e, int prop, Location at, String what) {
@@ -222,10 +210,7 @@ final class VEntityMobState {
         if (at != null) {
             VEntityGameActs.sameWorld(e, at, what + ": the location must be in the entity's world");
         }
-        onWorld(e, () -> {
-            VEntityTraits.setLocation(e, prop, at == null ? null : at.getBlock().getLocation(), what);
-            return null;
-        });
+        VEntityTraits.setLocation(e, prop, at == null ? null : at.getBlock().getLocation(), what);
     }
 
     static boolean act(Entity e, int action, UUID target, String what) {
@@ -892,8 +877,7 @@ final class VEntityMobState {
         @Override
         default Location getPodium() {
             VEntityTraits.need("EnderDragon.getPodium");
-            return onWorld(
-                    this, () -> VEntityTraits.location(this, VEntityTraits.DRAGON_PODIUM, "EnderDragon.getPodium"));
+            return VEntityTraits.location(this, VEntityTraits.DRAGON_PODIUM, "EnderDragon.getPodium");
         }
 
         @Override

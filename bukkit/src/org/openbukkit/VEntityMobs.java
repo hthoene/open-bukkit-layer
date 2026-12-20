@@ -333,7 +333,8 @@ final class VEntityMobs {
             }
             Location knot = VEntityKinds.pos(this, leash);
             if (knot != null) {
-                for (Entity e : getWorld().getNearbyEntities(knot.add(0.5, 0.5, 0.5), 0.5, 0.5, 0.5)) {
+                var box = org.bukkit.util.BoundingBox.of(knot.add(0.5, 0.5, 0.5), 0.5, 0.5, 0.5);
+                for (Entity e : ((VWorld) getWorld()).entitiesIn(box, null)) {
                     if (e.getType() == EntityType.LEASH_KNOT) {
                         return e;
                     }

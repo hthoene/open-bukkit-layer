@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Supplier;
 import net.kyori.adventure.util.TriState;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -139,16 +138,9 @@ final class VEntityRound3 {
 
     // ----- Reading, setting and acting
 
-    private static <T> T onWorld(Entity e, Supplier<T> body) {
-        if (e instanceof VEntity v && Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(v.worldId(), body);
-        }
-        return body.get();
-    }
-
     static double number(Entity e, int prop, String what) {
         need(what);
-        return onWorld(e, () -> Api.number(VEntityGameActs.value(e, prop, what)));
+        return Api.number(VEntityGameActs.value(e, prop, what));
     }
 
     static boolean flag(Entity e, int prop, String what) {
@@ -172,7 +164,7 @@ final class VEntityRound3 {
     /** Runs an action of entities 1.13; the {@code Value} it wrote. */
     static MemorySegment act(Entity e, int action, long arg, UUID target, String data, String what) {
         need(what);
-        return onWorld(e, () -> NativeProps.act(e, action, arg, target, data, what));
+        return NativeProps.act(e, action, arg, target, data, what);
     }
 
     static boolean actFlag(Entity e, int action, long arg, UUID target, String data, String what) {
@@ -181,7 +173,7 @@ final class VEntityRound3 {
 
     static String actText(Entity e, int action, long arg, String what) {
         need(what);
-        return onWorld(e, () -> NativeProps.actText(e, action, arg, what));
+        return NativeProps.actText(e, action, arg, what);
     }
 
     /** A block position the action wrote as a location in the entity's world, null for none. */
@@ -405,23 +397,20 @@ final class VEntityRound3 {
                 return;
             }
             need(what);
-            onWorld(this, () -> {
-                var s = Native.scratch();
-                MemorySegment spec = s.alloc(SoulEntities.ActionSpec.SIZE);
-                spec.fill((byte) 0);
-                spec.set(JAVA_INT, SoulEntities.ActionSpec.size, (int) SoulEntities.ActionSpec.SIZE);
-                spec.set(JAVA_INT, SoulEntities.ActionSpec.action, SNIFFER_EXPLORE);
-                spec.set(JAVA_LONG, SoulEntities.ActionSpec.arg, add ? 1 : 0);
-                MemorySegment.copy(
-                        s.pos(location.getBlockX(), location.getBlockY(), location.getBlockZ()),
-                        0,
-                        spec,
-                        SoulEntities.ActionSpec.pos,
-                        SoulCore.BlockPos.SIZE);
-                MemorySegment out = s.alloc(SoulCore.Value.SIZE);
-                Ctx.check(SoulEntities.act(Ctx.current(), s.uuid(getUniqueId()), spec, out), what);
-                return null;
-            });
+            var s = Native.scratch();
+            MemorySegment spec = s.alloc(SoulEntities.ActionSpec.SIZE);
+            spec.fill((byte) 0);
+            spec.set(JAVA_INT, SoulEntities.ActionSpec.size, (int) SoulEntities.ActionSpec.SIZE);
+            spec.set(JAVA_INT, SoulEntities.ActionSpec.action, SNIFFER_EXPLORE);
+            spec.set(JAVA_LONG, SoulEntities.ActionSpec.arg, add ? 1 : 0);
+            MemorySegment.copy(
+                    s.pos(location.getBlockX(), location.getBlockY(), location.getBlockZ()),
+                    0,
+                    spec,
+                    SoulEntities.ActionSpec.pos,
+                    SoulCore.BlockPos.SIZE);
+            MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+            Ctx.check(SoulEntities.act(Ctx.current(), s.uuid(getUniqueId()), spec, out), what);
         }
 
         @Override

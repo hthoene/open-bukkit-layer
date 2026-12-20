@@ -293,7 +293,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         }
         if (leash instanceof int[] a && a.length == 3) {
             var box = new org.bukkit.util.BoundingBox(a[0], a[1], a[2], a[0] + 1, a[1] + 1, a[2] + 1);
-            return world.getNearbyEntities(box, e -> e.getType() == org.bukkit.entity.EntityType.LEASH_KNOT).stream()
+            return world.entitiesIn(box, e -> e.getType() == org.bukkit.entity.EntityType.LEASH_KNOT).stream()
                     .findFirst()
                     .orElse(null);
         }
@@ -306,11 +306,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public boolean addPotionEffect(org.bukkit.potion.PotionEffect effect) {
+        PaperRefusals.EFFECT_ADD.check();
         int key = Api.key(effect.getType().getKey().toString());
         if (key == 0) {
             return false;
         }
-        if (Ctx.asyncTask()) return onOwner(() -> addPotionEffect(effect));
         // the server fires EntityPotionEffectEvent (cause PLUGIN) for every living entity
         org.bukkit.potion.PotionEffect before = getPotionEffect(effect.getType());
         int flags = (effect.isAmbient() ? SoulEntities.effect_flag.AMBIENT : 0)
@@ -356,7 +356,6 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public boolean clearActivePotionEffects() {
-        if (Ctx.asyncTask()) return onOwner(this::clearActivePotionEffects);
         java.util.Collection<org.bukkit.potion.PotionEffect> active = getActivePotionEffects();
         if (active.isEmpty()) {
             return false;
@@ -540,10 +539,6 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (attribute == null) {
             throw new IllegalArgumentException("attribute cannot be null");
         }
-        if (Ctx.asyncTask()) {
-            // asked from an async task (BetterHud's HUD updates): the entity's owner answers
-            return onOwner(() -> attribute(attribute, touch));
-        }
         int key = Api.key(attribute.getKey().toString());
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
@@ -598,9 +593,6 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     /** The base and value of an attribute ({@link VAttribute}). */
     double[] attribute(org.bukkit.attribute.Attribute attribute) {
-        if (Ctx.asyncTask()) {
-            return onOwner(() -> attribute(attribute));
-        }
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getValue");
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
@@ -631,9 +623,6 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     /** The modifiers of an attribute: its own, then for a player those of its equipment. */
     List<Modifier> attributeModifiers(org.bukkit.attribute.Attribute attribute) {
-        if (Ctx.asyncTask()) {
-            return onOwner(() -> attributeModifiers(attribute));
-        }
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getModifiers");
         var s = Native.scratch();
         List<Modifier> out = new ArrayList<>();
@@ -682,7 +671,6 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     // ----- Target of mobs (Mob.getTarget/setTarget: ai.target/ai.set_target)
 
     public org.bukkit.entity.LivingEntity getTarget() {
-        if (Ctx.asyncTask()) return onOwner(this::getTarget);
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         int status = SoulAi.target(Ctx.current(), s.uuid(uuid), out);
@@ -831,7 +819,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     /** Vanilla's {@code stopUsingItem}: the use stops without the item's effect. */
     public void clearActiveItem() {
         // An idle player's hand needs no world write when reset by a packet listener.
-        if (!(this instanceof VPlayer) || Ctx.mine() || Ctx.asyncTask() || hasActiveItem()) {
+        if (!(this instanceof VPlayer) || Ctx.mine() || hasActiveItem()) {
             setProp(SoulEntities.prop.ITEM_USE_END, SoulEntities.item_use_end.STOP, "LivingEntity.clearActiveItem");
         }
         keep(KEPT_ITEM_USE_TICKS, 0);
@@ -1054,14 +1042,12 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public boolean setLife(int ticks) {
-        if (Ctx.asyncTask()) return onOwner(() -> setLife(ticks));
         if (ticks < 0 || !isValid() || isDetonated()) return false;
         setTicksFlown(ticks);
         return getTicksFlown() == ticks;
     }
 
     public boolean setMaxLife(int ticks) {
-        if (Ctx.asyncTask()) return onOwner(() -> setMaxLife(ticks));
         if (ticks < 0 || !isValid() || isDetonated()) return false;
         setTicksToDetonate(ticks);
         return getTicksToDetonate() == ticks;

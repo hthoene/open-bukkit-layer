@@ -49,6 +49,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
 
         @Override
         public Scoreboard getNewScoreboard() {
+            PaperRefusals.NEW_SCOREBOARD.check();
             return new VPluginScoreboard();
         }
     };

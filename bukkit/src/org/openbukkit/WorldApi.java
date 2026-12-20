@@ -161,7 +161,7 @@ final class WorldApi {
      * world's owner from a thread that runs no callback.
      */
     static int read(int world, MemorySegment data) {
-        MemorySegment ctx = Ctx.current();
+        MemorySegment ctx = Ctx.callback();
         MemorySegment handle = Api.world(world);
         return ctx.equals(MemorySegment.NULL)
                 ? SoulChunks.read_queued(Native.plugin, handle, data)
@@ -170,7 +170,7 @@ final class WorldApi {
 
     /** Writes sections of a chunk, from the same threads as {@link #read}. */
     static int write(int world, MemorySegment data) {
-        MemorySegment ctx = Ctx.current();
+        MemorySegment ctx = Ctx.callback();
         MemorySegment handle = Api.world(world);
         return ctx.equals(MemorySegment.NULL)
                 ? SoulChunks.write_queued(Native.plugin, handle, data)

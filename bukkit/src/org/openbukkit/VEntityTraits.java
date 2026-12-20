@@ -147,20 +147,8 @@ final class VEntityTraits {
 
     // ----- Reading and setting
 
-    /** The world to read an entity on from a plugin's async task (Paper answers there); -1 elsewhere. */
-    static int asyncWorld(Entity e) {
-        if (!Ctx.asyncTask()) {
-            return -1;
-        }
-        return e instanceof VEntity v ? v.worldId() : e instanceof VPlayer p ? p.worldId() : -1;
-    }
-
     static double number(Entity e, int prop, String what) {
         need(what);
-        int world = asyncWorld(e);
-        if (world >= 0) {
-            return Layer.server.scheduler.onWorldAndWait(world, () -> number(e, prop, what));
-        }
         if (!(e instanceof VEntity v)) {
             return Api.number(VEntityGameActs.value(e, prop, what));
         }
@@ -197,9 +185,6 @@ final class VEntityTraits {
     /** A UUID property, null for none (the nil UUID). */
     static UUID uuid(Entity e, int prop, String what) {
         need(what);
-        if (e instanceof VEntity ve && Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(ve.worldId(), () -> uuid(e, prop, what));
-        }
         MemorySegment v = VEntityGameActs.value(e, prop, what);
         if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.UUID) {
             return null;
@@ -231,17 +216,11 @@ final class VEntityTraits {
     }
 
     static boolean actFlag(Entity e, int action, long arg, UUID target, Location pos, String what) {
-        if (e instanceof VEntity v && Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(v.worldId(), () -> actFlag(e, action, arg, target, pos, what));
-        }
         return act(e, action, arg, target, pos, what).get(JAVA_LONG, SoulCore.Value.i) != 0;
     }
 
     /** The UUID an action wrote, null for none. */
     static UUID actUuid(Entity e, int action, long arg, UUID target, Location pos, String what) {
-        if (e instanceof VEntity v && Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(v.worldId(), () -> actUuid(e, action, arg, target, pos, what));
-        }
         MemorySegment v = act(e, action, arg, target, pos, what);
         if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.UUID) {
             return null;

@@ -138,9 +138,7 @@ interface VWorldGaps extends World {
             }
 
             void prepare(Entity entity, Location at) {
-                if (!(entity instanceof org.bukkit.entity.Mob)
-                        || Ctx.current().equals(MemorySegment.NULL)
-                        || SoulEntities.hostMinor() < 20) return;
+                if (!(entity instanceof org.bukkit.entity.Mob) || SoulEntities.hostMinor() < 20) return;
                 int kind = Api.key(entity.getType().getKey().toString());
                 var s = Native.scratchKept();
                 MemorySegment out = s.alloc(Long.BYTES);
@@ -325,7 +323,6 @@ interface VWorldGaps extends World {
             if (state == null || state(e) != state) return null;
             int refused = state.refused;
             if (refused != SoulCore.status.OK && WorldEvents.spawnCancelled()) return e;
-            if (NativeAccess.defer(world, refused, () -> spawn(e, at, world))) return e;
             return null;
         }
 
@@ -636,9 +633,6 @@ interface VWorldGaps extends World {
     }
 
     private int worldInt(java.util.function.Function<MemorySegment, Integer> call, String what) {
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(self().id, () -> worldInt(call, what));
-        }
         MemorySegment out = Native.scratch().alloc(4);
         Ctx.check(call.apply(out), what);
         return out.get(JAVA_INT, 0);
@@ -874,9 +868,6 @@ interface VWorldGaps extends World {
     /** The structures whose starts reach into a loaded chunk, each with the box around its pieces. */
     @Override
     default Collection<org.bukkit.generator.structure.GeneratedStructure> getStructures(int x, int z) {
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(self().id, () -> getStructures(x, z));
-        }
         NativeAccess.requireChunk(this, x, z);
         List<org.bukkit.generator.structure.GeneratedStructure> out = new ArrayList<>();
         int status =

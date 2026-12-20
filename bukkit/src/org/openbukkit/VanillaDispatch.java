@@ -76,11 +76,7 @@ final class VanillaDispatch {
 
     private static boolean dispatch(
             int world, int kind, UUID entity, double x, double y, double z, String line, boolean requireSuccess) {
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(
-                    world, () -> runHere(world, kind, entity, x, y, z, line, requireSuccess));
-        }
-        return Ctx.current().address() != 0 && runHere(world, kind, entity, x, y, z, line, requireSuccess);
+        return Ctx.mine() && runHere(world, kind, entity, x, y, z, line, requireSuccess);
     }
 
     /** A line that cannot run as its sender does not run (never as the console instead). */

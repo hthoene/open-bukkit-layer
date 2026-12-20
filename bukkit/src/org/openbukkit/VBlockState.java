@@ -258,7 +258,6 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
     @Override
     public boolean update(boolean force, boolean applyPhysics) {
         if (!isPlaced()) return true;
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> update(force, applyPhysics));
         if (SoulBlocks.hostMinor() >= 12) {
             return NativeBatch.updateState(this, force, applyPhysics, null, java.util.Map.of(), java.util.Set.of());
         }

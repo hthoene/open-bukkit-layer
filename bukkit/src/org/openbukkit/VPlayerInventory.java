@@ -53,7 +53,6 @@ public abstract class VPlayerInventory extends VHumanInventory {
             VItemStack v = VItemStack.fromSnbt(last);
             return v.isEmpty() ? null : v;
         }
-        if (Ctx.asyncTask()) return player.live(() -> read(index));
         player.requireSession();
         String[] snbt = new String[1];
         MenuStates.checkInventory(EntityApi.slot(player.getUniqueId(), slot, snbt), "PlayerInventory.getItem");
@@ -79,7 +78,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
 
     @Override
     public ItemStack[] getContents() {
-        return Ctx.asyncTask() && !player.ended() ? player.live(super::getContents) : super.getContents();
+        return super.getContents();
     }
 
     /** As Paper: a negative slot fails. */
@@ -140,7 +139,6 @@ public abstract class VPlayerInventory extends VHumanInventory {
     @Override
     public int getHeldItemSlot() {
         if (player.ended()) return (int) player.get(SoulEntities.prop.PLAYER_SELECTED_SLOT);
-        if (Ctx.asyncTask()) return player.live(this::getHeldItemSlot);
         player.requireSession();
         Native.scratch();
         int[] status = new int[1];

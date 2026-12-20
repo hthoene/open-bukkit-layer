@@ -952,9 +952,23 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
-    public boolean mount(UUID rider, UUID vehicle) {
+    public boolean mount(UUID rider, NmsHost.Entity vehicle) {
+        VPlayer player = Layer.server.players.get(rider);
+        org.bukkit.entity.Entity passenger = player != null ? player : Layer.server.getEntity(rider);
+        if (passenger != null) {
+            VWorld w = world(vehicle.dimension());
+            org.bukkit.entity.Entity seat = VEntity.create(w, vehicle.uuid(), VEntity.typeOf(vehicle.type()));
+            if (!ApiEvents.mount(passenger, seat)) {
+                return false;
+            }
+            EntityEvents.mounted(rider, vehicle.uuid());
+        }
         var s = Native.scratch();
-        return SoulEntities.mount(Ctx.current(), s.uuid(rider), s.uuid(vehicle)) == SoulCore.STATUS_OK;
+        if (SoulEntities.mount(Ctx.current(), s.uuid(rider), s.uuid(vehicle.uuid())) == SoulCore.STATUS_OK) {
+            return true;
+        }
+        EntityEvents.notMounted(rider, vehicle.uuid());
+        return false;
     }
 
     @Override

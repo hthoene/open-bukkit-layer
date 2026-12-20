@@ -67,11 +67,30 @@ public final class VTag<T extends Keyed> implements Tag<T> {
     private static List<String> lines(String registry, String tag) {
         var s = Native.scratch();
         MemorySegment registryName = s.str(registry);
-        if (tag.isEmpty()) {
-            return Native.strings(sink -> SoulData.registry_tags(Native.plugin, registryName, sink));
+        MemorySegment tagName = tag.isEmpty() ? null : s.str(tag);
+        List<String> out = new ArrayList<>();
+        int status = Native.forEach(
+                sink -> tagName == null
+                        ? SoulData.registry_tags(Native.plugin, registryName, sink)
+                        : SoulData.tag_entries(Native.plugin, registryName, tagName, sink),
+                item -> out.add(Native.string(item)));
+        if (status == SoulCore.STATUS_WRONG_PHASE) {
+            beforePacks = true;
         }
-        MemorySegment tagName = s.str(tag);
-        return Native.strings(sink -> SoulData.tag_entries(Native.plugin, registryName, tagName, sink));
+        return status == SoulCore.STATUS_OK ? out : null;
+    }
+
+    /** Whether a tag was read before the server loaded its data packs (plugins load before them). */
+    private static volatile boolean beforePacks;
+
+    /**
+     * Whether a tag was read before the data packs loaded since the last call: Paper has them
+     * when plugins load, so such a plugin loads again once they are there.
+     */
+    public static boolean readBeforePacks() {
+        boolean was = beforePacks;
+        beforePacks = false;
+        return was;
     }
 
     /** The entry ids of a server tag ({@code minecraft:block}, {@code minecraft:logs}); empty for an unknown one. */
@@ -84,11 +103,17 @@ public final class VTag<T extends Keyed> implements Tag<T> {
 
     /** Whether a server tag (e.g. {@code minecraft:curse} of {@code minecraft:enchantment}) holds an entry. */
     static boolean has(String registry, String tag, NamespacedKey entry) {
-        return MEMBERS.computeIfAbsent(registry + "#" + tag, k -> {
-                    List<String> l = lines(registry, tag);
-                    return l == null ? java.util.Set.of() : java.util.Set.copyOf(l);
-                })
-                .contains(entry.toString());
+        String key = registry + "#" + tag;
+        java.util.Set<String> members = MEMBERS.get(key);
+        if (members == null) {
+            List<String> l = lines(registry, tag);
+            if (l == null && beforePacks) {
+                return false; // not kept: the tag comes with the data packs
+            }
+            members = l == null ? java.util.Set.of() : java.util.Set.copyOf(l);
+            MEMBERS.put(key, members);
+        }
+        return members.contains(entry.toString());
     }
 
     /** {@code Server.getTag}: null for an unknown registry or tag. */

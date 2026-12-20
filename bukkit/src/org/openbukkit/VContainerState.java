@@ -275,7 +275,7 @@ public abstract class VContainerState extends VTileState implements Container {
         public boolean isBlocked() {
             return isPlaced()
                     && NativeProps.blockNumber(
-                                    this, org.openbukkit.abi.SoulBlocks.block_prop.CHEST_BLOCKED, "Chest.isBlocked")
+                                    this, org.openbukkit.abi.SoulBlocks.BLOCK_PROP_CHEST_BLOCKED, "Chest.isBlocked")
                             != 0;
         }
 

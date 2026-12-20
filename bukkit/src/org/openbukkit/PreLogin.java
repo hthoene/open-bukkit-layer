@@ -31,7 +31,7 @@ final class PreLogin {
             !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 10).equals(MemorySegment.NULL);
 
     /** The native kind the pre-login events come with: their own one where the server has it. */
-    static final int KIND = SUPPORTED ? SoulEvents.event.PLAYER_PRE_LOGIN : SoulEvents.event.PLAYER_LOGIN;
+    static final int KIND = SUPPORTED ? SoulEvents.EVENT_PLAYER_PRE_LOGIN : SoulEvents.EVENT_PLAYER_LOGIN;
 
     /** Whether the pre-login events come on the login threads (else with the login on the tick). */
     static volatile boolean async;
@@ -43,13 +43,13 @@ final class PreLogin {
             MemorySegment spec = arena.allocate(SoulEvents.SubscribeSpec.LAYOUT);
             MemorySegment out = arena.allocate(JAVA_LONG);
             spec.set(JAVA_INT, SoulEvents.SubscribeSpec.size, (int) SoulEvents.SubscribeSpec.SIZE);
-            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.kind, SoulEvents.event.PLAYER_PRE_LOGIN);
-            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, SoulCore.priority.LOWEST);
-            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.flags, SoulEvents.subscribe_flag.CONCURRENT);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.kind, SoulEvents.EVENT_PLAYER_PRE_LOGIN);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, SoulCore.PRIORITY_LOWEST);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.flags, SoulEvents.SUBSCRIBE_FLAG_CONCURRENT);
             spec.set(ADDRESS, SoulEvents.SubscribeSpec.run, upcall);
             spec.set(ADDRESS, SoulEvents.SubscribeSpec.drop, MemorySegment.NULL);
             spec.set(ADDRESS, SoulEvents.SubscribeSpec.user, MemorySegment.NULL);
-            async = SoulEvents.subscribe(Native.plugin, spec, out) == SoulCore.status.OK;
+            async = SoulEvents.subscribe(Native.plugin, spec, out) == SoulCore.STATUS_OK;
         }
         return async;
     }
@@ -71,20 +71,20 @@ final class PreLogin {
                 Events.setText(
                         e.get(ADDRESS, SoulEvents.LoginEvent.message_out),
                         Texts.json(refusal),
-                        SoulCore.text_format.JSON);
+                        SoulCore.TEXT_FORMAT_JSON);
             } else if (profiles) {
                 // Paper logs the player in with the profile the handlers left (setPlayerProfile or
                 // changed in place), for this connection.
                 String changed = VProfile.json(after[0]);
                 if (!changed.equals(before)) {
                     Events.setText(
-                            e.get(ADDRESS, SoulEvents.LoginEvent.profile_out), changed, SoulCore.text_format.PLAIN);
+                            e.get(ADDRESS, SoulEvents.LoginEvent.profile_out), changed, SoulCore.TEXT_FORMAT_PLAIN);
                 }
             }
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "Pre-login dispatch failed: " + Native.trace(t));
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "Pre-login dispatch failed: " + Native.trace(t));
         }
-        return SoulCore.status.OK;
+        return SoulCore.STATUS_OK;
     }
 
     /** The address and port the client connected to (its handshake), empty when the server does not tell. */
@@ -143,7 +143,7 @@ final class PreLogin {
                         || event.getPropertiesJson() != null)) {
             forwardingWarned = true;
             Native.log(
-                    SoulCore.log_level.WARN,
+                    SoulCore.LOG_LEVEL_WARN,
                     "A plugin's PlayerHandshakeEvent set proxy forwarding data: it is not used,"
                             + " the server takes a proxy's forwarding from its own settings");
         }

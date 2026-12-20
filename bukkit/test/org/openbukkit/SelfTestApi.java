@@ -466,23 +466,23 @@ final class SelfTestApi {
                         && VCustomInventory.menuType("SHULKER_BOX", 27).equals("minecraft:shulker_box"),
                 "window type of plugin inventories");
         check(
-                WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.PICKUP, 0, 3)
+                WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_PICKUP, 0, 3)
                                 == org.bukkit.event.inventory.ClickType.LEFT
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.PICKUP, 1, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_PICKUP, 1, 3)
                                 == org.bukkit.event.inventory.ClickType.RIGHT
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.PICKUP, 0, -999)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_PICKUP, 0, -999)
                                 == org.bukkit.event.inventory.ClickType.WINDOW_BORDER_LEFT
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.QUICK_MOVE, 0, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_QUICK_MOVE, 0, 3)
                                 == org.bukkit.event.inventory.ClickType.SHIFT_LEFT
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.SWAP, 4, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_SWAP, 4, 3)
                                 == org.bukkit.event.inventory.ClickType.NUMBER_KEY
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.SWAP, 40, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_SWAP, 40, 3)
                                 == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.THROW, 1, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_THROW, 1, 3)
                                 == org.bukkit.event.inventory.ClickType.CONTROL_DROP
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.PICKUP_ALL, 0, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_PICKUP_ALL, 0, 3)
                                 == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.CLONE, 2, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_CLONE, 2, 3)
                                 == org.bukkit.event.inventory.ClickType.MIDDLE,
                 "click types of menu clicks");
         check(
@@ -570,7 +570,7 @@ final class SelfTestApi {
                 org.bukkit.inventory.AnvilInventory.class.isAssignableFrom(VMenuViews.AnvilSlots.class),
                 "anvil slots are an AnvilInventory");
         check(
-                Integer.valueOf(org.openbukkit.abi.SoulEvents.event.ANVIL_PREPARE)
+                Integer.valueOf(org.openbukkit.abi.SoulEvents.EVENT_ANVIL_PREPARE)
                         .equals(Events.KINDS.get("org/bukkit/event/inventory/PrepareAnvilEvent")),
                 "PrepareAnvilEvent comes from the anvil");
     }

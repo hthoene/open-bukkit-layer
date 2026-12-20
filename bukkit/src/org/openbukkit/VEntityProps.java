@@ -77,7 +77,7 @@ final class VEntityProps {
 
     /** The ticks left of a neutral mob's anger ({@code getRemainingPersistentAngerTime}). */
     static int anger(Entity e) {
-        double end = get(e, SoulEntities.prop.ANGER_END, -1);
+        double end = get(e, SoulEntities.PROP_ANGER_END, -1);
         if (end < 0) {
             return 0;
         }
@@ -88,7 +88,7 @@ final class VEntityProps {
     /** {@code setRemainingPersistentAngerTime}: angry for {@code ticks} from now, not angry for 0 or less. */
     static void setAnger(Entity e, int ticks, String what) {
         double end = ticks > 0 ? (double) (e.getWorld().getGameTime() + ticks) : -1;
-        set(e, SoulEntities.prop.ANGER_END, end, what);
+        set(e, SoulEntities.PROP_ANGER_END, end, what);
     }
 
     /**
@@ -133,10 +133,10 @@ final class VEntityProps {
         Object[] before =
                 target instanceof org.bukkit.entity.ArmorStand && target instanceof VEntity v ? v.dataNow() : null;
         int status = hurt(uuid, (float) amount, type, cause, hit, at);
-        if (before != null && status == SoulCore.status.OK) {
+        if (before != null && status == SoulCore.STATUS_OK) {
             ((VEntity) target).keepIfGone(before);
         }
-        if (status == SoulCore.status.INVALID_ARGUMENT) {
+        if (status == SoulCore.STATUS_INVALID_ARGUMENT) {
             throw new IllegalArgumentException("Damageable.damage: the amount or the location is not finite");
         }
         Ctx.check(status, "Damageable.damage");
@@ -169,19 +169,19 @@ final class VEntityProps {
         /** Tame or wild: a wild animal loses its owner, a wolf gets its tame or wild health. */
         @Override
         default void setTamed(boolean tame) {
-            set(this, SoulEntities.prop.TAMED, tame ? 1 : 0, "Tameable.setTamed");
+            set(this, SoulEntities.PROP_TAMED, tame ? 1 : 0, "Tameable.setTamed");
         }
     }
 
     public interface KPlayingDead extends Axolotl {
         @Override
         default boolean isPlayingDead() {
-            return flag(this, SoulEntities.prop.PLAYING_DEAD);
+            return flag(this, SoulEntities.PROP_PLAYING_DEAD);
         }
 
         @Override
         default void setPlayingDead(boolean dead) {
-            set(this, SoulEntities.prop.PLAYING_DEAD, dead ? 1 : 0, "Axolotl.setPlayingDead");
+            set(this, SoulEntities.PROP_PLAYING_DEAD, dead ? 1 : 0, "Axolotl.setPlayingDead");
         }
     }
 
@@ -190,7 +190,7 @@ final class VEntityProps {
         @Override
         default Spellcaster.Spell getSpell() {
             Spellcaster.Spell[] spells = Spellcaster.Spell.values();
-            int id = (int) VEntityProps.get(this, SoulEntities.prop.SPELL, 0);
+            int id = (int) VEntityProps.get(this, SoulEntities.PROP_SPELL, 0);
             return id >= 0 && id < spells.length ? spells[id] : Spellcaster.Spell.NONE;
         }
 
@@ -198,7 +198,7 @@ final class VEntityProps {
         default void setSpell(Spellcaster.Spell spell) {
             set(
                     this,
-                    SoulEntities.prop.SPELL,
+                    SoulEntities.PROP_SPELL,
                     VEntityKinds.notNull(spell, "Spell").ordinal(),
                     "Spellcaster.setSpell");
         }
@@ -207,36 +207,36 @@ final class VEntityProps {
     public interface KShivering extends Strider {
         @Override
         default boolean isShivering() {
-            return flag(this, SoulEntities.prop.SHIVERING);
+            return flag(this, SoulEntities.PROP_SHIVERING);
         }
 
         @Override
         default void setShivering(boolean shivering) {
-            set(this, SoulEntities.prop.SHIVERING, shivering ? 1 : 0, "Strider.setShivering");
+            set(this, SoulEntities.PROP_SHIVERING, shivering ? 1 : 0, "Strider.setShivering");
         }
     }
 
     public interface KVexCharging extends Vex {
         @Override
         default boolean isCharging() {
-            return flag(this, SoulEntities.prop.CHARGING);
+            return flag(this, SoulEntities.PROP_CHARGING);
         }
 
         @Override
         default void setCharging(boolean charging) {
-            set(this, SoulEntities.prop.CHARGING, charging ? 1 : 0, "Vex.setCharging");
+            set(this, SoulEntities.PROP_CHARGING, charging ? 1 : 0, "Vex.setCharging");
         }
     }
 
     public interface KGhastCharging extends Ghast {
         @Override
         default boolean isCharging() {
-            return flag(this, SoulEntities.prop.CHARGING);
+            return flag(this, SoulEntities.PROP_CHARGING);
         }
 
         @Override
         default void setCharging(boolean charging) {
-            set(this, SoulEntities.prop.CHARGING, charging ? 1 : 0, "Ghast.setCharging");
+            set(this, SoulEntities.PROP_CHARGING, charging ? 1 : 0, "Ghast.setCharging");
         }
     }
 

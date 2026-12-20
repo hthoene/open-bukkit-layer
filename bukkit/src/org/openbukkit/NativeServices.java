@@ -55,14 +55,14 @@ public final class NativeServices {
                     .invoke(null, plugin);
         } catch (Throwable t) {
             Native.log(
-                    SoulCore.log_level.WARN,
+                    SoulCore.LOG_LEVEL_WARN,
                     "The bridge of " + plugin.getName() + " to native plugins failed: " + Native.trace(t));
         }
     }
 
     /** Bukkit's {@code ServicePriority} ordinal (Lowest 0 to Highest 4) as the native priority: the same order. */
     public static int priority(int ordinal) {
-        return Math.clamp(ordinal, SoulServices.service_priority.LOWEST, SoulServices.service_priority.HIGHEST);
+        return Math.clamp(ordinal, SoulServices.SERVICE_PRIORITY_LOWEST, SoulServices.SERVICE_PRIORITY_HIGHEST);
     }
 
     /**
@@ -90,7 +90,7 @@ public final class NativeServices {
         if (!available()) {
             return out;
         }
-        Native.forEach(out2 -> SoulServices.providers(Native.plugin, SoulServices.contract.PLACEHOLDERS, out2), p -> {
+        Native.forEach(out2 -> SoulServices.providers(Native.plugin, SoulServices.CONTRACT_PLACEHOLDERS, out2), p -> {
             String plugin = Native.string(p.asSlice(SoulServices.ServiceProvider.plugin, SoulCore.Str.SIZE));
             String name = Native.string(p.asSlice(SoulServices.ServiceProvider.name, SoulCore.Str.SIZE));
             if (!plugin.equals(Native.ID) && !out.contains(name)) {
@@ -140,8 +140,8 @@ public final class NativeServices {
     }
 
     private static int failed(String what, Throwable t) {
-        RepeatedErrors.log(SoulCore.log_level.WARN, what + " failed", t);
-        return SoulCore.status.ERROR;
+        RepeatedErrors.log(SoulCore.LOG_LEVEL_WARN, what + " failed", t);
+        return SoulCore.STATUS_ERROR;
     }
 
     // ----- Placeholders
@@ -177,11 +177,11 @@ public final class NativeServices {
                 SoulServices.PlaceholderSpec.resolve,
                 Native.upcall(NativeServices.class, "resolve", SoulServices.Fn.PlaceholderFn));
         int status = SoulServices.placeholder_register(Native.plugin, spec);
-        if (status != SoulCore.status.OK) {
+        if (status != SoulCore.STATUS_OK) {
             NAMESPACES.remove(id);
             RESOLVERS.remove(key, resolve);
         }
-        return status == SoulCore.status.OK;
+        return status == SoulCore.STATUS_OK;
     }
 
     /** Withdraws the layer's provider of a namespace. */
@@ -205,10 +205,10 @@ public final class NativeServices {
             BiFunction<UUID, String, String> f = key == null ? null : RESOLVERS.get(key);
             String value = f == null ? null : f.apply(optionalUuid(player), Native.string(params));
             if (value == null) {
-                return SoulCore.status.NOT_FOUND;
+                return SoulCore.STATUS_NOT_FOUND;
             }
             write(out, value);
-            return SoulCore.status.OK;
+            return SoulCore.STATUS_OK;
         } catch (Throwable t) {
             return failed("A placeholder", t);
         }
@@ -231,7 +231,7 @@ public final class NativeServices {
     /** A balance change's outcome: one of {@code SoulServices.economy_reason}, the balance afterwards (NaN: unknown). */
     public record Outcome(int reason, double balance) {
         public boolean done() {
-            return reason == SoulServices.economy_reason.SUCCESS;
+            return reason == SoulServices.ECONOMY_REASON_SUCCESS;
         }
     }
 
@@ -292,7 +292,7 @@ public final class NativeServices {
                 ADDRESS,
                 SoulServices.EconomySpec.text,
                 Native.upcall(NativeServices.class, "text", SoulServices.Fn.EconomyTextFn));
-        return SoulServices.economy_register(Native.plugin, spec) == SoulCore.status.OK;
+        return SoulServices.economy_register(Native.plugin, spec) == SoulCore.STATUS_OK;
     }
 
     /** Withdraws the layer's economy. */
@@ -308,10 +308,10 @@ public final class NativeServices {
         try {
             Economy e = economy;
             if (e == null) {
-                return SoulCore.status.NOT_FOUND;
+                return SoulCore.STATUS_NOT_FOUND;
             }
             out.reinterpret(4).set(JAVA_INT, 0, e.hasAccount(Native.uuid(account)) ? 1 : 0);
-            return SoulCore.status.OK;
+            return SoulCore.STATUS_OK;
         } catch (Throwable t) {
             return failed("An economy call", t);
         }
@@ -321,7 +321,7 @@ public final class NativeServices {
     private static int createAccount(MemorySegment user, MemorySegment account) {
         try {
             Economy e = economy;
-            return e != null && e.createAccount(Native.uuid(account)) ? SoulCore.status.OK : SoulCore.status.ERROR;
+            return e != null && e.createAccount(Native.uuid(account)) ? SoulCore.STATUS_OK : SoulCore.STATUS_ERROR;
         } catch (Throwable t) {
             return failed("An economy call", t);
         }
@@ -332,14 +332,14 @@ public final class NativeServices {
         try {
             Economy e = economy;
             if (e == null || !Native.string(currency).isEmpty()) {
-                return SoulCore.status.NOT_FOUND;
+                return SoulCore.STATUS_NOT_FOUND;
             }
             double b = e.balance(Native.uuid(account));
             if (Double.isNaN(b)) {
-                return SoulCore.status.NOT_FOUND;
+                return SoulCore.STATUS_NOT_FOUND;
             }
             out.reinterpret(8).set(JAVA_DOUBLE, 0, b);
-            return SoulCore.status.OK;
+            return SoulCore.STATUS_OK;
         } catch (Throwable t) {
             return failed("An economy call", t);
         }
@@ -357,23 +357,23 @@ public final class NativeServices {
         try {
             Economy e = economy;
             if (e == null || !Native.string(currency).isEmpty()) {
-                return SoulCore.status.NOT_FOUND;
+                return SoulCore.STATUS_NOT_FOUND;
             }
             UUID id = Native.uuid(account);
             Outcome o;
-            if (kind == SoulServices.economy_change.DEPOSIT) {
+            if (kind == SoulServices.ECONOMY_CHANGE_DEPOSIT) {
                 o = e.deposit(id, amount);
-            } else if (kind == SoulServices.economy_change.WITHDRAW) {
+            } else if (kind == SoulServices.ECONOMY_CHANGE_WITHDRAW) {
                 o = e.withdraw(id, amount);
             } else {
                 // Vault has no transfer: the host withdraws and deposits.
-                return SoulCore.status.UNSUPPORTED;
+                return SoulCore.STATUS_UNSUPPORTED;
             }
             MemorySegment r = result.reinterpret(SoulServices.EconomyResult.SIZE);
             r.set(JAVA_INT, SoulServices.EconomyResult.size, (int) SoulServices.EconomyResult.SIZE);
             r.set(JAVA_INT, SoulServices.EconomyResult.reason, o.reason());
             r.set(JAVA_DOUBLE, SoulServices.EconomyResult.balance, o.balance());
-            return SoulCore.status.OK;
+            return SoulCore.STATUS_OK;
         } catch (Throwable t) {
             return failed("An economy call", t);
         }
@@ -384,20 +384,20 @@ public final class NativeServices {
         try {
             Economy e = economy;
             if (e == null) {
-                return SoulCore.status.NOT_FOUND;
+                return SoulCore.STATUS_NOT_FOUND;
             }
             String text = switch (kind) {
-                case SoulServices.economy_text.NAME -> e.name();
-                case SoulServices.economy_text.CURRENCY_SINGULAR -> e.currencyName(false);
-                case SoulServices.economy_text.CURRENCY_PLURAL -> e.currencyName(true);
-                case SoulServices.economy_text.FORMAT -> e.format(amount);
+                case SoulServices.ECONOMY_TEXT_NAME -> e.name();
+                case SoulServices.ECONOMY_TEXT_CURRENCY_SINGULAR -> e.currencyName(false);
+                case SoulServices.ECONOMY_TEXT_CURRENCY_PLURAL -> e.currencyName(true);
+                case SoulServices.ECONOMY_TEXT_FORMAT -> e.format(amount);
                 default -> null;
             };
             if (text == null) {
-                return SoulCore.status.UNSUPPORTED;
+                return SoulCore.STATUS_UNSUPPORTED;
             }
             write(out, text);
-            return SoulCore.status.OK;
+            return SoulCore.STATUS_OK;
         } catch (Throwable t) {
             return failed("An economy call", t);
         }
@@ -418,7 +418,7 @@ public final class NativeServices {
             return -1;
         }
         MemorySegment out = Native.scratch().alloc(4);
-        return SoulServices.economy_digits(Native.plugin, out) == SoulCore.status.OK ? out.get(JAVA_INT, 0) : -1;
+        return SoulServices.economy_digits(Native.plugin, out) == SoulCore.STATUS_OK ? out.get(JAVA_INT, 0) : -1;
     }
 
     /** Whether the native economy has an account of {@code account}. */
@@ -428,7 +428,7 @@ public final class NativeServices {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SoulServices.economy_has_account(Native.plugin, s.uuid(account), out) == SoulCore.status.OK
+        return SoulServices.economy_has_account(Native.plugin, s.uuid(account), out) == SoulCore.STATUS_OK
                 && out.get(JAVA_INT, 0) != 0;
     }
 
@@ -437,7 +437,7 @@ public final class NativeServices {
         return available()
                 && SoulServices.economy_create_account(
                                 Native.plugin, Native.scratch().uuid(account))
-                        == SoulCore.status.OK;
+                        == SoulCore.STATUS_OK;
     }
 
     /** The native economy's balance of {@code account}; NaN without one. */
@@ -447,7 +447,7 @@ public final class NativeServices {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        return SoulServices.economy_balance(Native.plugin, s.uuid(account), s.str(""), out) == SoulCore.status.OK
+        return SoulServices.economy_balance(Native.plugin, s.uuid(account), s.str(""), out) == SoulCore.STATUS_OK
                 ? out.get(JAVA_DOUBLE, 0)
                 : Double.NaN;
     }
@@ -461,7 +461,7 @@ public final class NativeServices {
         MemorySegment out = s.alloc(SoulServices.EconomyResult.SIZE);
         int status = SoulServices.economy_change(
                 Native.plugin, kind, s.uuid(account), s.uuid(other), s.str(""), amount, out);
-        if (status != SoulCore.status.OK) {
+        if (status != SoulCore.STATUS_OK) {
             return null;
         }
         return new Outcome(
@@ -501,7 +501,7 @@ public final class NativeServices {
                 ADDRESS,
                 SoulServices.GroupsSpec.value,
                 Native.upcall(NativeServices.class, "groupValue", SoulServices.Fn.GroupsValueFn));
-        return SoulServices.groups_register(Native.plugin, spec) == SoulCore.status.OK;
+        return SoulServices.groups_register(Native.plugin, spec) == SoulCore.STATUS_OK;
     }
 
     /** Withdraws the layer's groups. */
@@ -518,10 +518,10 @@ public final class NativeServices {
             Groups g = groups;
             List<String> names = g == null ? null : g.groups(optionalUuid(player), Native.string(world));
             if (names == null) {
-                return SoulCore.status.NOT_FOUND;
+                return SoulCore.STATUS_NOT_FOUND;
             }
             push(out, names);
-            return SoulCore.status.OK;
+            return SoulCore.STATUS_OK;
         } catch (Throwable t) {
             return failed("A groups call", t);
         }
@@ -543,10 +543,10 @@ public final class NativeServices {
                     : g.value(
                             optionalUuid(player), Native.string(group), Native.string(world), kind, Native.string(key));
             if (value == null) {
-                return SoulCore.status.NOT_FOUND;
+                return SoulCore.STATUS_NOT_FOUND;
             }
             write(out, value);
-            return SoulCore.status.OK;
+            return SoulCore.STATUS_OK;
         } catch (Throwable t) {
             return failed("A groups call", t);
         }
@@ -605,7 +605,7 @@ public final class NativeServices {
                 ADDRESS,
                 SoulServices.ProtectionSpec.check,
                 Native.upcall(NativeServices.class, "check", SoulServices.Fn.ProtectionFn));
-        return SoulServices.protection_register(Native.plugin, spec) == SoulCore.status.OK;
+        return SoulServices.protection_register(Native.plugin, spec) == SoulCore.STATUS_OK;
     }
 
     /** Withdraws the layer's protection. */
@@ -622,7 +622,7 @@ public final class NativeServices {
             Protection p = protection;
             MemorySegment q = query.reinterpret(SoulServices.ProtectionQuery.SIZE);
             World world = Layer.server.world(Native.index(Native.handle(q, SoulServices.ProtectionQuery.world)));
-            int answer = SoulServices.protection_answer.ABSTAIN;
+            int answer = SoulServices.PROTECTION_ANSWER_ABSTAIN;
             if (p != null && world != null) {
                 long pos = SoulServices.ProtectionQuery.pos;
                 answer = p.check(
@@ -635,7 +635,7 @@ public final class NativeServices {
                         nonZero(Native.uuid(q.asSlice(SoulServices.ProtectionQuery.target, SoulCore.Uuid.SIZE))));
             }
             out.reinterpret(4).set(JAVA_INT, 0, answer);
-            return SoulCore.status.OK;
+            return SoulCore.STATUS_OK;
         } catch (Throwable t) {
             return failed("A protection check", t);
         }

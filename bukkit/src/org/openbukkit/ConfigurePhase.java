@@ -89,14 +89,14 @@ final class ConfigurePhase {
             return;
         }
         installed = ServerPackets.listen(
-                        SoulNetwork.packet_state.CONFIGURATION,
-                        SoulNetwork.packet_direction.SERVERBOUND,
+                        SoulNetwork.PACKET_STATE_CONFIGURATION,
+                        SoulNetwork.PACKET_DIRECTION_SERVERBOUND,
                         "minecraft:custom_click_action",
                         ConfigurePhase::click,
                         true)
                 && ServerPackets.listen(
-                        SoulNetwork.packet_state.CONFIGURATION,
-                        SoulNetwork.packet_direction.SERVERBOUND,
+                        SoulNetwork.PACKET_STATE_CONFIGURATION,
+                        SoulNetwork.PACKET_DIRECTION_SERVERBOUND,
                         "minecraft:select_known_packs",
                         ConfigurePhase::configuring,
                         true);
@@ -107,11 +107,11 @@ final class ConfigurePhase {
         MemorySegment out = s.alloc(4);
         int status = SoulNetwork.packet_id(
                 Native.plugin,
-                SoulNetwork.packet_state.CONFIGURATION,
-                SoulNetwork.packet_direction.CLIENTBOUND,
+                SoulNetwork.PACKET_STATE_CONFIGURATION,
+                SoulNetwork.PACKET_DIRECTION_CLIENTBOUND,
                 s.str(name),
                 out);
-        return status == SoulCore.status.OK ? out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) : -1;
+        return status == SoulCore.STATUS_OK ? out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) : -1;
     }
 
     /** The login was admitted (its {@code MONITOR} stage): the event comes once its configuration starts. */
@@ -133,7 +133,7 @@ final class ConfigurePhase {
             return null;
         }
         int held = SoulNetwork.hold_configuration(Native.plugin, connection);
-        if (held != SoulCore.status.OK) {
+        if (held != SoulCore.STATUS_OK) {
             // closed meanwhile, or no longer configuring: nothing to wait for
             return null;
         }
@@ -150,7 +150,7 @@ final class ConfigurePhase {
                 Layer.server.pluginManager.callEvent(new AsyncPlayerConnectionConfigureEvent(view));
             }
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "The configuration event failed: " + Native.trace(t));
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "The configuration event failed: " + Native.trace(t));
         } finally {
             ACTIVE.remove(view.configuring);
             CLICKS.remove(view.configuring);
@@ -187,7 +187,7 @@ final class ConfigurePhase {
                     c.payload.isEmpty() ? null : BinaryTagHolder.binaryTagHolder(c.payload),
                     VDialogs.response(c.payload)));
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "A configuration custom click failed: " + Native.trace(t));
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "A configuration custom click failed: " + Native.trace(t));
         }
     }
 
@@ -262,7 +262,7 @@ final class ConfigurePhase {
         int status = ACTIVE.containsKey(connection)
                 ? SoulNetwork.hold_configuration(Native.plugin, connection)
                 : SoulNetwork.release_configuration(Native.plugin, connection);
-        return status != SoulCore.status.NOT_FOUND;
+        return status != SoulCore.STATUS_NOT_FOUND;
     }
 
     // ----- Connections that close while the event runs
@@ -292,7 +292,7 @@ final class ConfigurePhase {
                             true));
                 }
             } catch (Throwable t) {
-                Native.log(SoulCore.log_level.ERROR, "PlayerConnectionCloseEvent failed: " + Native.trace(t));
+                Native.log(SoulCore.LOG_LEVEL_ERROR, "PlayerConnectionCloseEvent failed: " + Native.trace(t));
             }
         }
     }

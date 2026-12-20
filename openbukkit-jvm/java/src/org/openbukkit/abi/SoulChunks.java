@@ -16,33 +16,21 @@ public final class SoulChunks {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 4;
 
-    /** Constants chunk_state. */
-    public static final class chunk_state {
-        private chunk_state() {}
-        public static final int UNLOADED = 0;
-        public static final int FULL = 1;
-        public static final int BLOCK_TICKING = 2;
-        public static final int ENTITY_TICKING = 3;
-    }
+    // Constants chunk_state.
+    public static final int CHUNK_STATE_UNLOADED = 0;
+    public static final int CHUNK_STATE_FULL = 1;
+    public static final int CHUNK_STATE_BLOCK_TICKING = 2;
+    public static final int CHUNK_STATE_ENTITY_TICKING = 3;
 
-    /** Constants batch_flag. */
-    public static final class batch_flag {
-        private batch_flag() {}
-        public static final int LOAD = 1;
-        public static final int UPDATE = 2;
-    }
+    // Constants batch_flag.
+    public static final int BATCH_FLAG_LOAD = 1;
+    public static final int BATCH_FLAG_UPDATE = 2;
 
-    /** Constants chunk_limits. */
-    public static final class chunk_limits {
-        private chunk_limits() {}
-        public static final int MAX_CAPTURE_BATCH = 4096;
-    }
+    // Constants chunk_limits.
+    public static final int CHUNK_LIMITS_MAX_CAPTURE_BATCH = 4096;
 
-    /** Constants chunk_request_flag. */
-    public static final class chunk_request_flag {
-        private chunk_request_flag() {}
-        public static final int GENERATE = 1;
-    }
+    // Constants chunk_request_flag.
+    public static final int CHUNK_REQUEST_FLAG_GENERATE = 1;
 
     /** Record ChunkSection: layout, size and field offsets. */
     public static final class ChunkSection {

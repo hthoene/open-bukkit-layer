@@ -242,8 +242,8 @@ final class NmsBridge implements NmsHost {
     public void log(int level, String message) {
         Native.log(
                 level == ERROR
-                        ? SoulCore.log_level.ERROR
-                        : level == WARN ? SoulCore.log_level.WARN : SoulCore.log_level.INFO,
+                        ? SoulCore.LOG_LEVEL_ERROR
+                        : level == WARN ? SoulCore.LOG_LEVEL_WARN : SoulCore.LOG_LEVEL_INFO,
                 "[NMS] " + message);
     }
 
@@ -268,9 +268,9 @@ final class NmsBridge implements NmsHost {
     @Override
     public void sendPacket(UUID player, byte[] body, boolean skipListeners) {
         var s = Native.scratch();
-        int flags = skipListeners ? SoulNetwork.packet_send.SKIP_LISTENERS : 0;
+        int flags = skipListeners ? SoulNetwork.PACKET_SEND_SKIP_LISTENERS : 0;
         ServerPackets.pluginSends(player, body, flags);
-        if (SoulNetwork.send(Native.plugin, s.uuid(player), bytes(s, body), flags) != SoulCore.status.OK) {
+        if (SoulNetwork.send(Native.plugin, s.uuid(player), bytes(s, body), flags) != SoulCore.STATUS_OK) {
             ServerPackets.pluginSendFailed(player, body, flags);
         }
     }
@@ -293,14 +293,14 @@ final class NmsBridge implements NmsHost {
     public boolean sendConnection(long connection, byte[] body) {
         return connections()
                 && SoulNetwork.send_connection(Native.plugin, connection, bytes(Native.scratch(), body), 0)
-                        == SoulCore.status.OK;
+                        == SoulCore.STATUS_OK;
     }
 
     @Override
     public boolean receiveConnection(long connection, byte[] body) {
         return connections()
                 && SoulNetwork.receive_connection(Native.plugin, connection, bytes(Native.scratch(), body), 0)
-                        == SoulCore.status.OK;
+                        == SoulCore.STATUS_OK;
     }
 
     @Override
@@ -308,12 +308,12 @@ final class NmsBridge implements NmsHost {
         var s = Native.scratch();
         return connections()
                 && SoulNetwork.set_login_profile(Native.plugin, connection, s.uuid(id), s.str(name), s.str(properties))
-                        == SoulCore.status.OK;
+                        == SoulCore.STATUS_OK;
     }
 
     @Override
     public boolean holdConfiguration(long connection) {
-        return connections() && SoulNetwork.hold_configuration(Native.plugin, connection) == SoulCore.status.OK;
+        return connections() && SoulNetwork.hold_configuration(Native.plugin, connection) == SoulCore.STATUS_OK;
     }
 
     @Override
@@ -327,7 +327,7 @@ final class NmsBridge implements NmsHost {
     public boolean connectionOpen(long connection) {
         // Releasing a hold the layer does not have changes nothing; it tells a closed one.
         return !connections()
-                || SoulNetwork.release_configuration(Native.plugin, connection) != SoulCore.status.NOT_FOUND;
+                || SoulNetwork.release_configuration(Native.plugin, connection) != SoulCore.STATUS_NOT_FOUND;
     }
 
     @Override
@@ -377,15 +377,15 @@ final class NmsBridge implements NmsHost {
 
     /** The states and directions of the network tap: every packet a connection has. */
     private static final int[][] TAPPED = {
-        {SoulNetwork.packet_state.HANDSHAKE, SoulNetwork.packet_direction.SERVERBOUND},
-        {SoulNetwork.packet_state.STATUS, SoulNetwork.packet_direction.SERVERBOUND},
-        {SoulNetwork.packet_state.STATUS, SoulNetwork.packet_direction.CLIENTBOUND},
-        {SoulNetwork.packet_state.LOGIN, SoulNetwork.packet_direction.SERVERBOUND},
-        {SoulNetwork.packet_state.LOGIN, SoulNetwork.packet_direction.CLIENTBOUND},
-        {SoulNetwork.packet_state.CONFIGURATION, SoulNetwork.packet_direction.SERVERBOUND},
-        {SoulNetwork.packet_state.CONFIGURATION, SoulNetwork.packet_direction.CLIENTBOUND},
-        {SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.SERVERBOUND},
-        {SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND},
+        {SoulNetwork.PACKET_STATE_HANDSHAKE, SoulNetwork.PACKET_DIRECTION_SERVERBOUND},
+        {SoulNetwork.PACKET_STATE_STATUS, SoulNetwork.PACKET_DIRECTION_SERVERBOUND},
+        {SoulNetwork.PACKET_STATE_STATUS, SoulNetwork.PACKET_DIRECTION_CLIENTBOUND},
+        {SoulNetwork.PACKET_STATE_LOGIN, SoulNetwork.PACKET_DIRECTION_SERVERBOUND},
+        {SoulNetwork.PACKET_STATE_LOGIN, SoulNetwork.PACKET_DIRECTION_CLIENTBOUND},
+        {SoulNetwork.PACKET_STATE_CONFIGURATION, SoulNetwork.PACKET_DIRECTION_SERVERBOUND},
+        {SoulNetwork.PACKET_STATE_CONFIGURATION, SoulNetwork.PACKET_DIRECTION_CLIENTBOUND},
+        {SoulNetwork.PACKET_STATE_PLAY, SoulNetwork.PACKET_DIRECTION_SERVERBOUND},
+        {SoulNetwork.PACKET_STATE_PLAY, SoulNetwork.PACKET_DIRECTION_CLIENTBOUND},
     };
     /**
      * {@code packet_listen::CONCURRENT}: the tap runs outside the layer's lock, on
@@ -393,7 +393,7 @@ final class NmsBridge implements NmsHost {
      * The tap is safe for that: each connection's pipeline has its own loop lock
      * ({@code InlineLoop}), it sets no {@link Ctx} and leaves {@link Native#epoch} alone.
      */
-    private static final int CONCURRENT = SoulNetwork.packet_listen.CONCURRENT;
+    private static final int CONCURRENT = SoulNetwork.PACKET_LISTEN_CONCURRENT;
 
     private static final long[] tapHandles = new long[TAPPED.length];
     /** Whether the tap listens: it fires {@code PlayerConnectionInitialConfigureEvent} with the real connection. */
@@ -424,14 +424,14 @@ final class NmsBridge implements NmsHost {
             spec.set(JAVA_INT, SoulNetwork.PacketSpec.size, (int) SoulNetwork.PacketSpec.SIZE);
             spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, TAPPED[i][0]);
             spec.set(JAVA_INT, SoulNetwork.PacketSpec.direction, TAPPED[i][1]);
-            spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, SoulNetwork.packet_id.ANY);
-            spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
-            spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, SoulNetwork.packet_listen.IGNORE_CANCELLED | CONCURRENT);
+            spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, SoulNetwork.PACKET_ID_ANY);
+            spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.PRIORITY_NORMAL);
+            spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, SoulNetwork.PACKET_LISTEN_IGNORE_CANCELLED | CONCURRENT);
             spec.set(ADDRESS, SoulNetwork.PacketSpec.run, tapUpcall);
             spec.set(ADDRESS, SoulNetwork.PacketSpec.drop, MemorySegment.NULL);
             spec.set(ADDRESS, SoulNetwork.PacketSpec.user, MemorySegment.NULL);
             int status = SoulNetwork.subscribe(Native.plugin, spec, handle);
-            if (status != SoulCore.status.OK) {
+            if (status != SoulCore.STATUS_OK) {
                 log(ERROR, "The network tap cannot listen to the server's packets (status " + status + ")");
                 packetTap(false);
                 return false;
@@ -452,7 +452,7 @@ final class NmsBridge implements NmsHost {
         MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
         try {
             if (ev.get(JAVA_INT, SoulNetwork.PacketEvent.size) < SoulNetwork.PacketEvent.SIZE) {
-                return SoulCore.status.OK;
+                return SoulCore.STATUS_OK;
             }
             long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
             byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr)
@@ -465,7 +465,7 @@ final class NmsBridge implements NmsHost {
             int direction = ev.get(JAVA_INT, SoulNetwork.PacketEvent.direction);
             int state = ev.get(JAVA_INT, SoulNetwork.PacketEvent.state);
             org.openbukkit.nms.Taps.Around around =
-                    direction == SoulNetwork.packet_direction.CLIENTBOUND && state == SoulNetwork.packet_state.PLAY
+                    direction == SoulNetwork.PACKET_DIRECTION_CLIENTBOUND && state == SoulNetwork.PACKET_STATE_PLAY
                             ? (after, b) -> ServerPackets.insert(ev, after, b)
                             : null;
             byte[] out = org.openbukkit.nms.Taps.packet(
@@ -490,7 +490,7 @@ final class NmsBridge implements NmsHost {
             }
             TAP_ERRORS.report(t);
         }
-        return SoulCore.status.OK;
+        return SoulCore.STATUS_OK;
     }
 
     private static final TapErrors TAP_ERRORS = new TapErrors();
@@ -525,7 +525,7 @@ final class NmsBridge implements NmsHost {
                 state[1] = 0;
             }
             Native.log(
-                    SoulCore.log_level.ERROR,
+                    SoulCore.LOG_LEVEL_ERROR,
                     "A Netty handler of a plugin failed, the packet is dropped"
                             + (suppressed > 0 ? " (" + suppressed + " more like it since the last report)" : "") + ": "
                             + Native.trace(t));
@@ -550,7 +550,7 @@ final class NmsBridge implements NmsHost {
     @Override
     public void kick(UUID player, String reasonJson) {
         var s = Native.scratch();
-        SoulPlayers.kick(Native.plugin, s.uuid(player), s.text(reasonJson, SoulCore.text_format.JSON));
+        SoulPlayers.kick(Native.plugin, s.uuid(player), s.text(reasonJson, SoulCore.TEXT_FORMAT_JSON));
     }
 
     @Override
@@ -960,7 +960,7 @@ final class NmsBridge implements NmsHost {
     public void setInvisible(Object entity, boolean invisible) {
         // Mojang's flag only, not Bukkit's persistent invisibility (Entity.setInvisible)
         if (bukkitEntity(entity) instanceof VEntityBase e) {
-            e.setProp(SoulEntities.prop.INVISIBLE, invisible ? 1 : 0, "Entity.setInvisible");
+            e.setProp(SoulEntities.PROP_INVISIBLE, invisible ? 1 : 0, "Entity.setInvisible");
         }
     }
 
@@ -979,7 +979,7 @@ final class NmsBridge implements NmsHost {
         }
         try {
             Location at = e.getLocation();
-            int networkId = (int) Npcs.get(e, SoulEntities.prop.NETWORK_ID);
+            int networkId = (int) Npcs.get(e, SoulEntities.PROP_NETWORK_ID);
             if (networkId <= 0) {
                 throw new IllegalStateException("Missing network id for " + e.getUniqueId());
             }
@@ -1006,7 +1006,7 @@ final class NmsBridge implements NmsHost {
     @Override
     public boolean mount(UUID rider, UUID vehicle) {
         var s = Native.scratch();
-        return SoulEntities.mount(Ctx.current(), s.uuid(rider), s.uuid(vehicle)) == SoulCore.status.OK;
+        return SoulEntities.mount(Ctx.current(), s.uuid(rider), s.uuid(vehicle)) == SoulCore.STATUS_OK;
     }
 
     @Override
@@ -1158,7 +1158,7 @@ final class NmsBridge implements NmsHost {
     public byte[] playerData(UUID player) {
         var s = Native.scratch();
         int status = SoulPlayers.saved_data(Native.plugin, s.uuid(player), Native.sink(s));
-        if (status == SoulCore.status.NOT_FOUND) {
+        if (status == SoulCore.STATUS_NOT_FOUND) {
             return null;
         }
         Ctx.check(status, "saved_data");
@@ -1174,7 +1174,7 @@ final class NmsBridge implements NmsHost {
         bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
         bytes.set(JAVA_LONG, SoulCore.Bytes.len, nbt.length);
         int status = SoulPlayers.save_data(Native.plugin, s.uuid(player), bytes);
-        if (status == SoulCore.status.WRONG_PHASE) {
+        if (status == SoulCore.STATUS_WRONG_PHASE) {
             return false;
         }
         Ctx.check(status, "save_data");
@@ -1191,7 +1191,7 @@ final class NmsBridge implements NmsHost {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        if (SoulInventories.slot(Ctx.current(), s.uuid(player), s.str(slot), out) != SoulCore.status.OK) {
+        if (SoulInventories.slot(Ctx.current(), s.uuid(player), s.str(slot), out) != SoulCore.STATUS_OK) {
             return null;
         }
         return Api.take(out.get(JAVA_LONG, 0));
@@ -1206,7 +1206,7 @@ final class NmsBridge implements NmsHost {
         var s = Native.scratch();
         long stack = Api.stack(snbt);
         try {
-            return SoulInventories.set_slot(Ctx.current(), s.uuid(player), s.str(slot), stack) == SoulCore.status.OK;
+            return SoulInventories.set_slot(Ctx.current(), s.uuid(player), s.str(slot), stack) == SoulCore.STATUS_OK;
         } finally {
             Api.release(stack);
         }
@@ -1247,25 +1247,25 @@ final class NmsBridge implements NmsHost {
         for (String name : MENU_PACKETS) {
             if (SoulNetwork.packet_id(
                             Native.plugin,
-                            SoulNetwork.packet_state.PLAY,
-                            SoulNetwork.packet_direction.SERVERBOUND,
+                            SoulNetwork.PACKET_STATE_PLAY,
+                            SoulNetwork.PACKET_DIRECTION_SERVERBOUND,
                             s.str(name),
                             id)
-                    != SoulCore.status.OK) {
+                    != SoulCore.STATUS_OK) {
                 log(WARN, "The server has no packet " + name + " for plugin menus");
                 continue;
             }
             spec.fill((byte) 0);
             spec.set(JAVA_INT, SoulNetwork.PacketSpec.size, (int) SoulNetwork.PacketSpec.SIZE);
-            spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, SoulNetwork.packet_state.PLAY);
-            spec.set(JAVA_INT, SoulNetwork.PacketSpec.direction, SoulNetwork.packet_direction.SERVERBOUND);
+            spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, SoulNetwork.PACKET_STATE_PLAY);
+            spec.set(JAVA_INT, SoulNetwork.PacketSpec.direction, SoulNetwork.PACKET_DIRECTION_SERVERBOUND);
             spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, id.get(JAVA_INT, 0));
-            spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.HIGH);
-            spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, SoulNetwork.packet_listen.IGNORE_CANCELLED);
+            spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.PRIORITY_HIGH);
+            spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, SoulNetwork.PACKET_LISTEN_IGNORE_CANCELLED);
             spec.set(ADDRESS, SoulNetwork.PacketSpec.run, upcall);
             spec.set(ADDRESS, SoulNetwork.PacketSpec.drop, MemorySegment.NULL);
             spec.set(ADDRESS, SoulNetwork.PacketSpec.user, MemorySegment.NULL);
-            if (SoulNetwork.subscribe(Native.plugin, spec, handle) != SoulCore.status.OK) {
+            if (SoulNetwork.subscribe(Native.plugin, spec, handle) != SoulCore.STATUS_OK) {
                 return false;
             }
         }
@@ -1278,11 +1278,11 @@ final class NmsBridge implements NmsHost {
         try {
             MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
             if (ev.get(JAVA_INT, SoulNetwork.PacketEvent.size) < SoulNetwork.PacketEvent.SIZE) {
-                return SoulCore.status.OK;
+                return SoulCore.STATUS_OK;
             }
             UUID player = Native.uuid(ev.asSlice(SoulNetwork.PacketEvent.player, SoulCore.Uuid.SIZE));
             if (player.getMostSignificantBits() == 0 && player.getLeastSignificantBits() == 0) {
-                return SoulCore.status.OK;
+                return SoulCore.STATUS_OK;
             }
             long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
             byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr)
@@ -1292,9 +1292,9 @@ final class NmsBridge implements NmsHost {
                 ev.set(JAVA_INT, SoulNetwork.PacketEvent.cancelled, 1);
             }
         } catch (Throwable t) {
-            RepeatedErrors.log(SoulCore.log_level.ERROR, "A packet of a plugin menu failed", t);
+            RepeatedErrors.log(SoulCore.LOG_LEVEL_ERROR, "A packet of a plugin menu failed", t);
         }
-        return SoulCore.status.OK;
+        return SoulCore.STATUS_OK;
     }
 
     @Override

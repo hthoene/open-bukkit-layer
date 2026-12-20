@@ -41,26 +41,26 @@ final class LivingEvents {
     private LivingEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(FoodLevelChangeEvent.class, SoulEvents.event.PLAYER_FOOD_LEVEL_CHANGE);
-        m.put(EntityRegainHealthEvent.class, SoulEvents.event.ENTITY_REGAIN_HEALTH);
-        m.put(EntityCombustEvent.class, SoulEvents.event.ENTITY_COMBUST);
-        m.put(EntityCombustByEntityEvent.class, SoulEvents.event.ENTITY_COMBUST);
-        m.put(EntityCombustByBlockEvent.class, SoulEvents.event.ENTITY_COMBUST);
-        m.put(EntityShootBowEvent.class, SoulEvents.event.ENTITY_SHOOT_BOW);
-        m.put(EntityChangeBlockEvent.class, SoulEvents.event.ENTITY_CHANGE_BLOCK);
-        m.put(PotionSplashEvent.class, SoulEvents.event.POTION_SPLASH);
-        m.put(AreaEffectCloudApplyEvent.class, SoulEvents.event.AREA_EFFECT_CLOUD_APPLY);
+        m.put(FoodLevelChangeEvent.class, SoulEvents.EVENT_PLAYER_FOOD_LEVEL_CHANGE);
+        m.put(EntityRegainHealthEvent.class, SoulEvents.EVENT_ENTITY_REGAIN_HEALTH);
+        m.put(EntityCombustEvent.class, SoulEvents.EVENT_ENTITY_COMBUST);
+        m.put(EntityCombustByEntityEvent.class, SoulEvents.EVENT_ENTITY_COMBUST);
+        m.put(EntityCombustByBlockEvent.class, SoulEvents.EVENT_ENTITY_COMBUST);
+        m.put(EntityShootBowEvent.class, SoulEvents.EVENT_ENTITY_SHOOT_BOW);
+        m.put(EntityChangeBlockEvent.class, SoulEvents.EVENT_ENTITY_CHANGE_BLOCK);
+        m.put(PotionSplashEvent.class, SoulEvents.EVENT_POTION_SPLASH);
+        m.put(AreaEffectCloudApplyEvent.class, SoulEvents.EVENT_AREA_EFFECT_CLOUD_APPLY);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.PLAYER_FOOD_LEVEL_CHANGE -> food(h.reinterpret(SoulEvents.FoodLevelEvent.SIZE));
-            case SoulEvents.event.ENTITY_REGAIN_HEALTH -> regain(h.reinterpret(SoulEvents.RegainHealthEvent.SIZE));
-            case SoulEvents.event.ENTITY_COMBUST -> combust(h.reinterpret(SoulEvents.CombustEvent.SIZE));
-            case SoulEvents.event.ENTITY_SHOOT_BOW -> shoot(h.reinterpret(SoulEvents.ShootBowEvent.SIZE));
-            case SoulEvents.event.ENTITY_CHANGE_BLOCK -> changeBlock(h.reinterpret(SoulEvents.ChangeBlockEvent.SIZE));
-            case SoulEvents.event.POTION_SPLASH -> splash(h.reinterpret(SoulEvents.PotionSplashEvent.SIZE));
-            case SoulEvents.event.AREA_EFFECT_CLOUD_APPLY -> cloud(h.reinterpret(SoulEvents.PotionSplashEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_FOOD_LEVEL_CHANGE -> food(h.reinterpret(SoulEvents.FoodLevelEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_REGAIN_HEALTH -> regain(h.reinterpret(SoulEvents.RegainHealthEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_COMBUST -> combust(h.reinterpret(SoulEvents.CombustEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_SHOOT_BOW -> shoot(h.reinterpret(SoulEvents.ShootBowEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_CHANGE_BLOCK -> changeBlock(h.reinterpret(SoulEvents.ChangeBlockEvent.SIZE));
+            case SoulEvents.EVENT_POTION_SPLASH -> splash(h.reinterpret(SoulEvents.PotionSplashEvent.SIZE));
+            case SoulEvents.EVENT_AREA_EFFECT_CLOUD_APPLY -> cloud(h.reinterpret(SoulEvents.PotionSplashEvent.SIZE));
             default -> null;
         };
     }
@@ -99,14 +99,14 @@ final class LivingEvents {
             return null;
         }
         EntityRegainHealthEvent.RegainReason reason = switch (e.get(JAVA_INT, SoulEvents.RegainHealthEvent.reason)) {
-            case SoulEvents.regain_reason.REGEN -> EntityRegainHealthEvent.RegainReason.REGEN;
-            case SoulEvents.regain_reason.SATIATED -> EntityRegainHealthEvent.RegainReason.SATIATED;
-            case SoulEvents.regain_reason.EATING -> EntityRegainHealthEvent.RegainReason.EATING;
-            case SoulEvents.regain_reason.ENDER_CRYSTAL -> EntityRegainHealthEvent.RegainReason.ENDER_CRYSTAL;
-            case SoulEvents.regain_reason.MAGIC -> EntityRegainHealthEvent.RegainReason.MAGIC;
-            case SoulEvents.regain_reason.MAGIC_REGEN -> EntityRegainHealthEvent.RegainReason.MAGIC_REGEN;
-            case SoulEvents.regain_reason.WITHER_SPAWN -> EntityRegainHealthEvent.RegainReason.WITHER_SPAWN;
-            case SoulEvents.regain_reason.WITHER -> EntityRegainHealthEvent.RegainReason.WITHER;
+            case SoulEvents.REGAIN_REASON_REGEN -> EntityRegainHealthEvent.RegainReason.REGEN;
+            case SoulEvents.REGAIN_REASON_SATIATED -> EntityRegainHealthEvent.RegainReason.SATIATED;
+            case SoulEvents.REGAIN_REASON_EATING -> EntityRegainHealthEvent.RegainReason.EATING;
+            case SoulEvents.REGAIN_REASON_ENDER_CRYSTAL -> EntityRegainHealthEvent.RegainReason.ENDER_CRYSTAL;
+            case SoulEvents.REGAIN_REASON_MAGIC -> EntityRegainHealthEvent.RegainReason.MAGIC;
+            case SoulEvents.REGAIN_REASON_MAGIC_REGEN -> EntityRegainHealthEvent.RegainReason.MAGIC_REGEN;
+            case SoulEvents.REGAIN_REASON_WITHER_SPAWN -> EntityRegainHealthEvent.RegainReason.WITHER_SPAWN;
+            case SoulEvents.REGAIN_REASON_WITHER -> EntityRegainHealthEvent.RegainReason.WITHER;
             default -> EntityRegainHealthEvent.RegainReason.CUSTOM;
         };
         boolean fast = NativeProps.hasEvents18() && e.get(JAVA_INT, SoulEvents.RegainHealthEvent.fast) != 0;
@@ -123,13 +123,13 @@ final class LivingEvents {
         }
         float seconds = e.get(JAVA_FLOAT, SoulEvents.CombustEvent.seconds);
         EntityCombustEvent event = switch (e.get(JAVA_INT, SoulEvents.CombustEvent.cause)) {
-            case SoulEvents.combust_cause.ENTITY -> {
+            case SoulEvents.COMBUST_CAUSE_ENTITY -> {
                 Entity by = entity(e, SoulEvents.CombustEvent.combuster);
                 yield by == null
                         ? new EntityCombustEvent(who, seconds)
                         : new EntityCombustByEntityEvent(by, who, seconds);
             }
-            case SoulEvents.combust_cause.BLOCK ->
+            case SoulEvents.COMBUST_CAUSE_BLOCK ->
                 who.getWorld() instanceof VWorld w
                         ? new EntityCombustByBlockEvent(
                                 WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.CombustEvent.pos)), who, seconds)
@@ -152,7 +152,7 @@ final class LivingEvents {
                 uuid(e, SoulEvents.ShootBowEvent.projectile),
                 VEntity.typeOf(WorldEvents.key(e, SoulEvents.ShootBowEvent.projectile_kind)),
                 at);
-        EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.ShootBowEvent.hand) == SoulCore.hand.OFF
+        EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.ShootBowEvent.hand) == SoulCore.HAND_OFF
                 ? EquipmentSlot.OFF_HAND
                 : EquipmentSlot.HAND;
         var event = new EntityShootBowEvent(

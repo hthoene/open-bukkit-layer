@@ -106,12 +106,12 @@ final class Leftovers {
         }
         if (locals > 0) {
             Native.log(
-                    SoulCore.log_level.INFO,
+                    SoulCore.LOG_LEVEL_INFO,
                     "openbukkit-jvm: dropped " + locals + " thread-local value(s) of the old plugins");
         }
         if (stopped > 0) {
             Native.log(
-                    SoulCore.log_level.INFO,
+                    SoulCore.LOG_LEVEL_INFO,
                     "openbukkit-jvm: stopped " + stopped + " thread(s) the old plugins left running: "
                             + String.join(", ", left));
         }

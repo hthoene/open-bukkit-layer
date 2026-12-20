@@ -62,7 +62,7 @@ public abstract class VNpcInventory extends VHumanInventory {
             return items[index];
         }
         String[] snbt = new String[1];
-        if (EntityApi.slot(npc.getUniqueId(), name, snbt) == SoulCore.status.OK) {
+        if (EntityApi.slot(npc.getUniqueId(), name, snbt) == SoulCore.STATUS_OK) {
             last.put(name, snbt[0]);
         } else if (last.containsKey(name)) {
             snbt[0] = last.get(name);

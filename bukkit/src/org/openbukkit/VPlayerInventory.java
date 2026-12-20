@@ -139,12 +139,12 @@ public abstract class VPlayerInventory extends VHumanInventory {
 
     @Override
     public int getHeldItemSlot() {
-        if (player.ended()) return (int) player.get(SoulEntities.prop.PLAYER_SELECTED_SLOT);
+        if (player.ended()) return (int) player.get(SoulEntities.PROP_PLAYER_SELECTED_SLOT);
         if (Ctx.asyncTask()) return player.live(this::getHeldItemSlot);
         player.requireSession();
         Native.scratch();
         int[] status = new int[1];
-        double slot = Api.prop(player.getUniqueId(), SoulEntities.prop.PLAYER_SELECTED_SLOT, status);
+        double slot = Api.prop(player.getUniqueId(), SoulEntities.PROP_PLAYER_SELECTED_SLOT, status);
         MenuStates.checkInventory(status[0], "PlayerInventory.getHeldItemSlot");
         return (int) slot;
     }
@@ -157,7 +157,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
         player.requireSession();
         Native.scratch();
         MenuStates.checkInventory(
-                Api.setProp(player.getUniqueId(), SoulEntities.prop.PLAYER_SELECTED_SLOT, slot),
+                Api.setProp(player.getUniqueId(), SoulEntities.PROP_PLAYER_SELECTED_SLOT, slot),
                 "PlayerInventory.setHeldItemSlot");
     }
 }

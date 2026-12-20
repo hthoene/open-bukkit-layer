@@ -53,7 +53,7 @@ public final class PlaceholderBridge implements Listener {
         }
         String key = identifier.toLowerCase(java.util.Locale.ROOT);
         if (NativeServices.provideNamespace(
-                key, SoulServices.service_priority.NORMAL, (player, params) -> resolve(expansion, player, params))) {
+                key, SoulServices.SERVICE_PRIORITY_NORMAL, (player, params) -> resolve(expansion, player, params))) {
             BRIDGED.put(key, expansion);
         }
     }

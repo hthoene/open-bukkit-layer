@@ -16,25 +16,19 @@ public final class SoulServer {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 9;
 
-    /** Constants tick_flag. */
-    public static final class tick_flag {
-        private tick_flag() {}
-        public static final int FROZEN = 1;
-        public static final int SPRINTING = 2;
-        public static final int STEPPING = 4;
-        public static final int PAUSED = 8;
-        public static final int PROXY_ENABLED = 16;
-    }
+    // Constants tick_flag.
+    public static final int TICK_FLAG_FROZEN = 1;
+    public static final int TICK_FLAG_SPRINTING = 2;
+    public static final int TICK_FLAG_STEPPING = 4;
+    public static final int TICK_FLAG_PAUSED = 8;
+    public static final int TICK_FLAG_PROXY_ENABLED = 16;
 
-    /** Constants access_list. */
-    public static final class access_list {
-        private access_list() {}
-        public static final int OPERATOR = 0;
-        public static final int WHITELIST = 1;
-        public static final int BAN = 2;
-        public static final int IP_BAN = 3;
-        public static final int WHITELIST_ON = 4;
-    }
+    // Constants access_list.
+    public static final int ACCESS_LIST_OPERATOR = 0;
+    public static final int ACCESS_LIST_WHITELIST = 1;
+    public static final int ACCESS_LIST_BAN = 2;
+    public static final int ACCESS_LIST_IP_BAN = 3;
+    public static final int ACCESS_LIST_WHITELIST_ON = 4;
 
     /** Record ServerStats: layout, size and field offsets. */
     public static final class ServerStats {

@@ -16,101 +16,80 @@ public final class SoulCommands {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 8;
 
-    /** Constants node. */
-    public static final class node {
-        private node() {}
-        public static final int LITERAL = 0;
-        public static final int ARGUMENT = 1;
-    }
+    // Constants node.
+    public static final int NODE_LITERAL = 0;
+    public static final int NODE_ARGUMENT = 1;
 
-    /** Constants node_index. */
-    public static final class node_index {
-        private node_index() {}
-        public static final int ROOT = -1;
-    }
+    // Constants node_index.
+    public static final int NODE_INDEX_ROOT = -1;
 
-    /** Constants arg. */
-    public static final class arg {
-        private arg() {}
-        public static final int BOOL = 0;
-        public static final int INTEGER = 1;
-        public static final int LONG = 2;
-        public static final int FLOAT = 3;
-        public static final int DOUBLE = 4;
-        public static final int WORD = 5;
-        public static final int STRING = 6;
-        public static final int GREEDY_STRING = 7;
-        public static final int PLAYER = 8;
-        public static final int PLAYERS = 9;
-        public static final int BLOCK_POS = 10;
-        public static final int ENTITY = 11;
-        public static final int ENTITIES = 12;
-        public static final int VEC3 = 13;
-        public static final int ROTATION = 14;
-        public static final int IDENTIFIER = 15;
-        public static final int BLOCK_STATE = 16;
-        public static final int ITEM_STACK = 17;
-        public static final int COMPONENT = 18;
-        public static final int NBT_COMPOUND = 19;
-        public static final int GAME_MODE = 20;
-        public static final int TIME = 21;
-        public static final int UUID = 22;
-        public static final int WORLD = 23;
-        public static final int FINE_POSITION = 24;
-        public static final int RESOURCE = 25;
-        public static final int RESOURCE_KEY = 26;
-        public static final int NAMED_COLOR = 27;
-        public static final int HEX_COLOR = 28;
-        public static final int ITEM_PREDICATE = 29;
-        public static final int BLOCK_PREDICATE = 30;
-        public static final int INTEGER_RANGE = 31;
-        public static final int DOUBLE_RANGE = 32;
-        public static final int SIGNED_MESSAGE = 33;
-        public static final int SCOREBOARD_DISPLAY_SLOT = 34;
-        public static final int OBJECTIVE_CRITERIA = 35;
-        public static final int ANGLE = 36;
-        public static final int AXES = 37;
-        public static final int COLUMN_BLOCK_POS = 38;
-        public static final int COLUMN_FINE_POSITION = 39;
-        public static final int PLAYER_PROFILES = 40;
-        public static final int TEMPLATE_MIRROR = 41;
-        public static final int TEMPLATE_ROTATION = 42;
-        public static final int HEIGHTMAP = 43;
-        public static final int ENTITY_ANCHOR = 44;
-        public static final int STYLE = 45;
-    }
+    // Constants arg.
+    public static final int ARG_BOOL = 0;
+    public static final int ARG_INTEGER = 1;
+    public static final int ARG_LONG = 2;
+    public static final int ARG_FLOAT = 3;
+    public static final int ARG_DOUBLE = 4;
+    public static final int ARG_WORD = 5;
+    public static final int ARG_STRING = 6;
+    public static final int ARG_GREEDY_STRING = 7;
+    public static final int ARG_PLAYER = 8;
+    public static final int ARG_PLAYERS = 9;
+    public static final int ARG_BLOCK_POS = 10;
+    public static final int ARG_ENTITY = 11;
+    public static final int ARG_ENTITIES = 12;
+    public static final int ARG_VEC3 = 13;
+    public static final int ARG_ROTATION = 14;
+    public static final int ARG_IDENTIFIER = 15;
+    public static final int ARG_BLOCK_STATE = 16;
+    public static final int ARG_ITEM_STACK = 17;
+    public static final int ARG_COMPONENT = 18;
+    public static final int ARG_NBT_COMPOUND = 19;
+    public static final int ARG_GAME_MODE = 20;
+    public static final int ARG_TIME = 21;
+    public static final int ARG_UUID = 22;
+    public static final int ARG_WORLD = 23;
+    public static final int ARG_FINE_POSITION = 24;
+    public static final int ARG_RESOURCE = 25;
+    public static final int ARG_RESOURCE_KEY = 26;
+    public static final int ARG_NAMED_COLOR = 27;
+    public static final int ARG_HEX_COLOR = 28;
+    public static final int ARG_ITEM_PREDICATE = 29;
+    public static final int ARG_BLOCK_PREDICATE = 30;
+    public static final int ARG_INTEGER_RANGE = 31;
+    public static final int ARG_DOUBLE_RANGE = 32;
+    public static final int ARG_SIGNED_MESSAGE = 33;
+    public static final int ARG_SCOREBOARD_DISPLAY_SLOT = 34;
+    public static final int ARG_OBJECTIVE_CRITERIA = 35;
+    public static final int ARG_ANGLE = 36;
+    public static final int ARG_AXES = 37;
+    public static final int ARG_COLUMN_BLOCK_POS = 38;
+    public static final int ARG_COLUMN_FINE_POSITION = 39;
+    public static final int ARG_PLAYER_PROFILES = 40;
+    public static final int ARG_TEMPLATE_MIRROR = 41;
+    public static final int ARG_TEMPLATE_ROTATION = 42;
+    public static final int ARG_HEIGHTMAP = 43;
+    public static final int ARG_ENTITY_ANCHOR = 44;
+    public static final int ARG_STYLE = 45;
 
-    /** Constants sender. */
-    public static final class sender {
-        private sender() {}
-        public static final int CONSOLE = 0;
-        public static final int PLAYER = 1;
-        public static final int COMMAND_BLOCK = 2;
-        public static final int ENTITY = 3;
-    }
+    // Constants sender.
+    public static final int SENDER_CONSOLE = 0;
+    public static final int SENDER_PLAYER = 1;
+    public static final int SENDER_COMMAND_BLOCK = 2;
+    public static final int SENDER_ENTITY = 3;
 
-    /** Constants permission. */
-    public static final class permission {
-        private permission() {}
-        public static final int DENY = 0;
-        public static final int ALLOW = 1;
-        public static final int UNDEFINED = 2;
-    }
+    // Constants permission.
+    public static final int PERMISSION_DENY = 0;
+    public static final int PERMISSION_ALLOW = 1;
+    public static final int PERMISSION_UNDEFINED = 2;
 
-    /** Constants command_flag. */
-    public static final class command_flag {
-        private command_flag() {}
-        public static final int ASYNC_SUGGEST = 1;
-    }
+    // Constants command_flag.
+    public static final int COMMAND_FLAG_ASYNC_SUGGEST = 1;
 
-    /** Constants permission_default. */
-    public static final class permission_default {
-        private permission_default() {}
-        public static final int FALSE = 0;
-        public static final int TRUE = 1;
-        public static final int OP = 2;
-        public static final int NOT_OP = 3;
-    }
+    // Constants permission_default.
+    public static final int PERMISSION_DEFAULT_FALSE = 0;
+    public static final int PERMISSION_DEFAULT_TRUE = 1;
+    public static final int PERMISSION_DEFAULT_OP = 2;
+    public static final int PERMISSION_DEFAULT_NOT_OP = 3;
 
     /** Record CommandNode: layout, size and field offsets. */
     public static final class CommandNode {

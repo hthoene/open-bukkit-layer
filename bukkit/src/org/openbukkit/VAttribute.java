@@ -64,9 +64,9 @@ public abstract class VAttribute implements AttributeInstance {
 
     private static int operation(AttributeModifier.Operation op) {
         return switch (op) {
-            case ADD_NUMBER -> SoulEntities.attribute_op.ADD_VALUE;
-            case ADD_SCALAR -> SoulEntities.attribute_op.ADD_MULTIPLIED_BASE;
-            case MULTIPLY_SCALAR_1 -> SoulEntities.attribute_op.ADD_MULTIPLIED_TOTAL;
+            case ADD_NUMBER -> SoulEntities.ATTRIBUTE_OP_ADD_VALUE;
+            case ADD_SCALAR -> SoulEntities.ATTRIBUTE_OP_ADD_MULTIPLIED_BASE;
+            case MULTIPLY_SCALAR_1 -> SoulEntities.ATTRIBUTE_OP_ADD_MULTIPLIED_TOTAL;
         };
     }
 
@@ -80,8 +80,8 @@ public abstract class VAttribute implements AttributeInstance {
                 continue;
             }
             AttributeModifier.Operation op = switch (m.operation()) {
-                case SoulEntities.attribute_op.ADD_MULTIPLIED_BASE -> AttributeModifier.Operation.ADD_SCALAR;
-                case SoulEntities.attribute_op.ADD_MULTIPLIED_TOTAL -> AttributeModifier.Operation.MULTIPLY_SCALAR_1;
+                case SoulEntities.ATTRIBUTE_OP_ADD_MULTIPLIED_BASE -> AttributeModifier.Operation.ADD_SCALAR;
+                case SoulEntities.ATTRIBUTE_OP_ADD_MULTIPLIED_TOTAL -> AttributeModifier.Operation.MULTIPLY_SCALAR_1;
                 default -> AttributeModifier.Operation.ADD_NUMBER;
             };
             out.add(new AttributeModifier(key, m.amount(), op, org.bukkit.inventory.EquipmentSlotGroup.ANY));

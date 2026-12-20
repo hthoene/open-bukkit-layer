@@ -50,9 +50,11 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             String brand,
             java.net.InetSocketAddress virtualHost) {}
 
-    /** Every property the ABI knows, read once for the final state. */
-    private static final int[] PROPS = java.util.Arrays.stream(SoulEntities.prop.class.getFields())
-            .filter(f -> f.getType() == int.class && java.lang.reflect.Modifier.isStatic(f.getModifiers()))
+    /** Every property the ABI knows (its constants PROP_*), read once for the final state. */
+    private static final int[] PROPS = java.util.Arrays.stream(SoulEntities.class.getFields())
+            .filter(f -> f.getName().startsWith("PROP_")
+                    && f.getType() == int.class
+                    && java.lang.reflect.Modifier.isStatic(f.getModifiers()))
             .mapToInt(f -> {
                 try {
                     return f.getInt(null);
@@ -76,14 +78,14 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             Native.scratch();
             int[] status = new int[1];
             double value = Api.prop(uuid, prop, status);
-            if (status[0] == SoulCore.status.OK) {
+            if (status[0] == SoulCore.STATUS_OK) {
                 props.put(prop, value);
             }
         }
         var slots = new java.util.HashMap<String, String>();
         for (String slot : VPlayerInventory.slotNames()) {
             String[] snbt = new String[1];
-            if (EntityApi.slot(uuid, slot, snbt) == SoulCore.status.OK) {
+            if (EntityApi.slot(uuid, slot, snbt) == SoulCore.STATUS_OK) {
                 slots.put(slot, snbt[0]);
             }
         }
@@ -160,7 +162,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         requireSession();
         if (Ctx.mine()) {
             int status = call.getAsInt();
-            if (status != SoulCore.status.WRONG_OWNER) {
+            if (status != SoulCore.STATUS_WRONG_OWNER) {
                 Ctx.check(status, what);
                 return;
             }
@@ -248,7 +250,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     public void resetPlayerWeather() {
         change(() -> {
             if (getPlayerWeather() != null) {
-                set(SoulEntities.prop.PLAYER_WEATHER, 0);
+                set(SoulEntities.PROP_PLAYER_WEATHER, 0);
             }
         });
     }
@@ -299,7 +301,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         change(() -> {
             Native.scratch();
             int status = Api.setProp(uuid, prop, value);
-            if (!refusable || status != SoulCore.status.ERROR) {
+            if (!refusable || status != SoulCore.STATUS_ERROR) {
                 Ctx.check(status, "Player property " + prop);
             }
         });
@@ -455,27 +457,27 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     @Override
     public float getSaturation() {
-        return (float) get(SoulEntities.prop.PLAYER_SATURATION);
+        return (float) get(SoulEntities.PROP_PLAYER_SATURATION);
     }
 
     @Override
     public void setSaturation(float value) {
-        change(() -> set(SoulEntities.prop.PLAYER_SATURATION, Math.max(0, Math.min(value, getFoodLevel()))));
+        change(() -> set(SoulEntities.PROP_PLAYER_SATURATION, Math.max(0, Math.min(value, getFoodLevel()))));
     }
 
     @Override
     public float getExhaustion() {
-        return (float) get(SoulEntities.prop.PLAYER_EXHAUSTION);
+        return (float) get(SoulEntities.PROP_PLAYER_EXHAUSTION);
     }
 
     @Override
     public void setExhaustion(float value) {
-        set(SoulEntities.prop.PLAYER_EXHAUSTION, Math.max(0, Math.min(value, 40)));
+        set(SoulEntities.PROP_PLAYER_EXHAUSTION, Math.max(0, Math.min(value, 40)));
     }
 
     @Override
     public void setLevel(int level) {
-        set(SoulEntities.prop.PLAYER_XP_LEVEL, Math.max(0, level));
+        set(SoulEntities.PROP_PLAYER_XP_LEVEL, Math.max(0, level));
     }
 
     @Override
@@ -483,7 +485,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         if (exp < 0 || exp > 1) {
             throw new IllegalArgumentException("Experience progress must be between 0.0 and 1.0 (" + exp + ")");
         }
-        set(SoulEntities.prop.PLAYER_XP_PROGRESS, exp);
+        set(SoulEntities.PROP_PLAYER_XP_PROGRESS, exp);
     }
 
     /** Points from a level to the next (Vanilla's getXpNeededForNextLevel). */
@@ -525,7 +527,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         setDeathScreenScore(score + amount);
         setTotalExperience(total);
         setLevel(level);
-        set(SoulEntities.prop.PLAYER_XP_PROGRESS, progress);
+        set(SoulEntities.PROP_PLAYER_XP_PROGRESS, progress);
     }
 
     @Override
@@ -538,7 +540,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         if (level < 0) {
             setLevel(0);
             setTotalExperience(0);
-            set(SoulEntities.prop.PLAYER_XP_PROGRESS, 0);
+            set(SoulEntities.PROP_PLAYER_XP_PROGRESS, 0);
         } else {
             setLevel(level);
         }

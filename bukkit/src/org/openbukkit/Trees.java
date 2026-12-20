@@ -85,9 +85,9 @@ final class Trees {
         spec.set(JAVA_INT, SoulWorlds.FeatureSpec.origin + SoulCore.BlockPos.x, at.getBlockX());
         spec.set(JAVA_INT, SoulWorlds.FeatureSpec.origin + SoulCore.BlockPos.y, at.getBlockY());
         spec.set(JAVA_INT, SoulWorlds.FeatureSpec.origin + SoulCore.BlockPos.z, at.getBlockZ());
-        int flags = capture ? SoulWorlds.feature_flag.CAPTURE : 0;
+        int flags = capture ? SoulWorlds.FEATURE_FLAG_CAPTURE : 0;
         if (random != null) {
-            flags |= SoulWorlds.feature_flag.SEEDED;
+            flags |= SoulWorlds.FEATURE_FLAG_SEEDED;
             spec.set(JAVA_LONG, SoulWorlds.FeatureSpec.seed, random.nextLong());
         }
         spec.set(JAVA_INT, SoulWorlds.FeatureSpec.flags, flags);
@@ -102,7 +102,7 @@ final class Trees {
                         item.get(JAVA_INT, SoulWorlds.FeatureBlock.pos + SoulCore.BlockPos.y),
                         item.get(JAVA_INT, SoulWorlds.FeatureBlock.pos + SoulCore.BlockPos.z),
                         item.get(JAVA_INT, SoulWorlds.FeatureBlock.state))));
-        if (status == SoulCore.status.NOT_FOUND) {
+        if (status == SoulCore.STATUS_NOT_FOUND) {
             return List.of();
         }
         Ctx.check(status, "World.generateTree");

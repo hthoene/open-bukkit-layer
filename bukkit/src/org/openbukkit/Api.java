@@ -30,7 +30,7 @@ public final class Api {
         }
         var s = Native.scratchKept();
         MemorySegment out = s.alloc(4);
-        int key = SoulData.key(Native.plugin, s.str(name), out) == SoulCore.status.OK ? out.get(JAVA_INT, 0) : 0;
+        int key = SoulData.key(Native.plugin, s.str(name), out) == SoulCore.STATUS_OK ? out.get(JAVA_INT, 0) : 0;
         if (key != 0) {
             KEYS.put(name, key);
             remember(key, name.contains(":") ? name : "minecraft:" + name);
@@ -146,36 +146,36 @@ public final class Api {
     /** A new stack handle from SNBT; 0 (the empty stack) for empty or unreadable text. */
     public static long stack(String snbt) {
         if (snbt == null || snbt.isEmpty()) {
-            return SoulCore.item_stack.EMPTY;
+            return SoulCore.ITEM_STACK_EMPTY;
         }
         var s = Native.scratchKept();
         MemorySegment out = s.alloc(8);
-        return SoulItems.from_snbt(Native.plugin, s.str(snbt), out) == SoulCore.status.OK
+        return SoulItems.from_snbt(Native.plugin, s.str(snbt), out) == SoulCore.STATUS_OK
                 ? out.get(JAVA_LONG, 0)
-                : SoulCore.item_stack.EMPTY;
+                : SoulCore.ITEM_STACK_EMPTY;
     }
 
     static long inventoryStack(String snbt) {
-        if (snbt == null || snbt.isEmpty() || snbt.equals("{}")) return SoulCore.item_stack.EMPTY;
+        if (snbt == null || snbt.isEmpty() || snbt.equals("{}")) return SoulCore.ITEM_STACK_EMPTY;
         var s = Native.scratchKept();
         MemorySegment out = s.alloc(8);
         MenuStates.checkInventory(SoulItems.from_snbt(Native.plugin, s.str(snbt), out), "Inventory item");
         long stack = out.get(JAVA_LONG, 0);
-        if (stack == SoulCore.item_stack.EMPTY)
-            MenuStates.checkInventory(SoulCore.status.INVALID_ARGUMENT, "Inventory item");
+        if (stack == SoulCore.ITEM_STACK_EMPTY)
+            MenuStates.checkInventory(SoulCore.STATUS_INVALID_ARGUMENT, "Inventory item");
         return stack;
     }
 
     static String takeInventory(long stack) {
         String text = take(stack);
-        if (stack != SoulCore.item_stack.EMPTY && text.isEmpty())
-            MenuStates.checkInventory(SoulCore.status.ERROR, "Inventory item");
+        if (stack != SoulCore.ITEM_STACK_EMPTY && text.isEmpty())
+            MenuStates.checkInventory(SoulCore.STATUS_ERROR, "Inventory item");
         return text;
     }
 
     /** The SNBT of a stack handle; empty for the empty stack. */
     public static String snbt(long stack) {
-        if (stack == SoulCore.item_stack.EMPTY) {
+        if (stack == SoulCore.ITEM_STACK_EMPTY) {
             return "";
         }
         String text = Native.readString(buf -> SoulItems.to_snbt(Native.plugin, stack, buf));
@@ -184,7 +184,7 @@ public final class Api {
 
     /** Releases a stack handle the layer got from the host. */
     public static void release(long stack) {
-        if (stack != SoulCore.item_stack.EMPTY) {
+        if (stack != SoulCore.ITEM_STACK_EMPTY) {
             SoulItems.release(Native.plugin, stack);
         }
     }
@@ -242,8 +242,8 @@ public final class Api {
     /** A {@code Value} record as a number (floats, integers and booleans). */
     public static double number(MemorySegment value) {
         return switch (value.get(JAVA_INT, SoulCore.Value.tag)) {
-            case SoulCore.value_tag.FLOAT -> value.get(JAVA_DOUBLE, SoulCore.Value.f);
-            case SoulCore.value_tag.INT, SoulCore.value_tag.BOOL -> value.get(JAVA_LONG, SoulCore.Value.i);
+            case SoulCore.VALUE_TAG_FLOAT -> value.get(JAVA_DOUBLE, SoulCore.Value.f);
+            case SoulCore.VALUE_TAG_INT, SoulCore.VALUE_TAG_BOOL -> value.get(JAVA_LONG, SoulCore.Value.i);
             default -> 0;
         };
     }
@@ -252,7 +252,7 @@ public final class Api {
     public static MemorySegment floatValue(double v) {
         MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.FLOAT);
+        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.VALUE_TAG_FLOAT);
         rec.set(JAVA_DOUBLE, SoulCore.Value.f, v);
         rec.set(JAVA_LONG, SoulCore.Value.i, (long) v);
         return rec;
@@ -266,7 +266,7 @@ public final class Api {
         if (status != null) {
             status[0] = st;
         }
-        return st == SoulCore.status.OK ? number(out) : 0;
+        return st == SoulCore.STATUS_OK ? number(out) : 0;
     }
 
     /** Sets an entity property to a number; the call's status. */
@@ -277,7 +277,7 @@ public final class Api {
 
     /** A plain or JSON text record. */
     public static MemorySegment text(String text, boolean json) {
-        return Native.scratchKept().text(text, json ? SoulCore.text_format.JSON : SoulCore.text_format.PLAIN);
+        return Native.scratchKept().text(text, json ? SoulCore.TEXT_FORMAT_JSON : SoulCore.TEXT_FORMAT_PLAIN);
     }
 
     /** An empty {@code Str}-sized address for unused record fields. */

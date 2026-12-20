@@ -78,13 +78,13 @@ final class VRecipes {
      */
     static MemorySegment ingredient(Native.Scratch s, MemorySegment at, RecipeChoice choice, List<String> exact) {
         List<String> items = new ArrayList<>();
-        int kind = SoulRecipes.choice_kind.ITEM;
+        int kind = SoulRecipes.CHOICE_KIND_ITEM;
         if (choice instanceof RecipeChoice.MaterialChoice m) {
             for (Material mat : m.getChoices()) {
                 items.add(mat.getKey().toString());
             }
         } else if (choice instanceof RecipeChoice.ExactChoice && exact != null) {
-            kind = SoulRecipes.choice_kind.STACK;
+            kind = SoulRecipes.CHOICE_KIND_STACK;
             items.addAll(exact);
         } else if (choice != null && choice != RecipeChoice.empty()) {
             throw new Unsupported("recipe choices other than materials and exact stacks ("
@@ -175,18 +175,18 @@ final class VRecipes {
 
     private static int category(CraftingBookCategory c) {
         return switch (c == null ? CraftingBookCategory.MISC : c) {
-            case BUILDING -> SoulRecipes.recipe_category.BUILDING;
-            case REDSTONE -> SoulRecipes.recipe_category.REDSTONE;
-            case EQUIPMENT -> SoulRecipes.recipe_category.EQUIPMENT;
-            default -> SoulRecipes.recipe_category.MISC;
+            case BUILDING -> SoulRecipes.RECIPE_CATEGORY_BUILDING;
+            case REDSTONE -> SoulRecipes.RECIPE_CATEGORY_REDSTONE;
+            case EQUIPMENT -> SoulRecipes.RECIPE_CATEGORY_EQUIPMENT;
+            default -> SoulRecipes.RECIPE_CATEGORY_MISC;
         };
     }
 
     private static int category(CookingBookCategory c) {
         return switch (c == null ? CookingBookCategory.MISC : c) {
-            case FOOD -> SoulRecipes.recipe_category.FOOD;
-            case BLOCKS -> SoulRecipes.recipe_category.BLOCKS;
-            default -> SoulRecipes.recipe_category.MISC;
+            case FOOD -> SoulRecipes.RECIPE_CATEGORY_FOOD;
+            case BLOCKS -> SoulRecipes.RECIPE_CATEGORY_BLOCKS;
+            default -> SoulRecipes.RECIPE_CATEGORY_MISC;
         };
     }
 
@@ -210,7 +210,7 @@ final class VRecipes {
         // through the scratch memory, which would overwrite the record built in it.
         Map<Object, List<String>> exact = exactStacks(recipe);
         ItemStack out = recipe instanceof SmithingTrimRecipe ? ItemStack.empty() : recipe.getResult();
-        result[0] = out == null || out.isEmpty() ? SoulCore.item_stack.EMPTY : stacks.applyAsLong(out);
+        result[0] = out == null || out.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : stacks.applyAsLong(out);
         MemorySegment rec = s.alloc(SoulRecipes.Recipe.SIZE);
         rec.fill((byte) 0);
         rec.set(JAVA_INT, SoulRecipes.Recipe.size, (int) SoulRecipes.Recipe.SIZE);
@@ -221,11 +221,11 @@ final class VRecipes {
         int type;
         switch (recipe) {
             case VPotionBrewer.Mix r -> {
-                type = SoulRecipes.recipe_type.BREWING;
+                type = SoulRecipes.RECIPE_TYPE_BREWING;
                 ingredients(s, rec, choicesOf(r), exact);
             }
             case ShapedRecipe r -> {
-                type = SoulRecipes.recipe_type.SHAPED;
+                type = SoulRecipes.RECIPE_TYPE_SHAPED;
                 rec.set(JAVA_INT, SoulRecipes.Recipe.category, category(r.getCategory()));
                 str(s, rec, SoulRecipes.Recipe.group, r.getGroup());
                 // As Bukkit: a symbol without an ingredient is an empty slot.
@@ -266,25 +266,25 @@ final class VRecipes {
                 rec.set(JAVA_LONG, SoulRecipes.Recipe.keys + SoulCore.Items.len, keys.size());
             }
             case ShapelessRecipe r -> {
-                type = SoulRecipes.recipe_type.SHAPELESS;
+                type = SoulRecipes.RECIPE_TYPE_SHAPELESS;
                 rec.set(JAVA_INT, SoulRecipes.Recipe.category, category(r.getCategory()));
                 str(s, rec, SoulRecipes.Recipe.group, r.getGroup());
                 ingredients(s, rec, r.getChoiceList(), exact);
             }
             case TransmuteRecipe r -> {
-                type = SoulRecipes.recipe_type.TRANSMUTE;
+                type = SoulRecipes.RECIPE_TYPE_TRANSMUTE;
                 rec.set(JAVA_INT, SoulRecipes.Recipe.category, category(r.getCategory()));
                 str(s, rec, SoulRecipes.Recipe.group, r.getGroup());
                 ingredients(s, rec, List.of(r.getInput(), r.getMaterial()), exact);
             }
             case CookingRecipe<?> r -> {
                 type = r instanceof BlastingRecipe
-                        ? SoulRecipes.recipe_type.BLASTING
+                        ? SoulRecipes.RECIPE_TYPE_BLASTING
                         : r instanceof SmokingRecipe
-                                ? SoulRecipes.recipe_type.SMOKING
+                                ? SoulRecipes.RECIPE_TYPE_SMOKING
                                 : r instanceof CampfireRecipe
-                                        ? SoulRecipes.recipe_type.CAMPFIRE_COOKING
-                                        : SoulRecipes.recipe_type.SMELTING;
+                                        ? SoulRecipes.RECIPE_TYPE_CAMPFIRE_COOKING
+                                        : SoulRecipes.RECIPE_TYPE_SMELTING;
                 rec.set(JAVA_INT, SoulRecipes.Recipe.category, category(r.getCategory()));
                 str(s, rec, SoulRecipes.Recipe.group, r.getGroup());
                 ingredients(s, rec, List.of(r.getInputChoice()), exact);
@@ -292,17 +292,17 @@ final class VRecipes {
                 rec.set(JAVA_INT, SoulRecipes.Recipe.cooking_time, r.getCookingTime());
             }
             case StonecuttingRecipe r -> {
-                type = SoulRecipes.recipe_type.STONECUTTING;
+                type = SoulRecipes.RECIPE_TYPE_STONECUTTING;
                 str(s, rec, SoulRecipes.Recipe.group, r.getGroup());
                 ingredients(s, rec, List.of(r.getInputChoice()), exact);
             }
             case SmithingTrimRecipe r -> {
-                type = SoulRecipes.recipe_type.SMITHING_TRIM;
+                type = SoulRecipes.RECIPE_TYPE_SMITHING_TRIM;
                 ingredients(s, rec, List.of(r.getTemplate(), r.getBase(), r.getAddition()), exact);
                 str(s, rec, SoulRecipes.Recipe.trim_pattern, trimPattern(r));
             }
             case SmithingTransformRecipe r -> {
-                type = SoulRecipes.recipe_type.SMITHING_TRANSFORM;
+                type = SoulRecipes.RECIPE_TYPE_SMITHING_TRANSFORM;
                 ingredients(s, rec, List.of(r.getTemplate(), r.getBase(), r.getAddition()), exact);
             }
             default ->
@@ -332,7 +332,7 @@ final class VRecipes {
         List<ItemStack> stacks = new ArrayList<>();
         for (long i = 0; i < n; i++) {
             MemorySegment c = data.asSlice(i * SoulRecipes.RecipeChoice.SIZE, SoulRecipes.RecipeChoice.SIZE);
-            if (c.get(JAVA_INT, SoulRecipes.RecipeChoice.kind) == SoulRecipes.choice_kind.STACK) {
+            if (c.get(JAVA_INT, SoulRecipes.RecipeChoice.kind) == SoulRecipes.CHOICE_KIND_STACK) {
                 ItemStack stack = VItemStack.fromSnbt(string(c, SoulRecipes.RecipeChoice.key));
                 if (!stack.isEmpty()) {
                     stacks.add(stack);
@@ -343,7 +343,7 @@ final class VRecipes {
             if (key == null) {
                 continue;
             }
-            if (c.get(JAVA_INT, SoulRecipes.RecipeChoice.kind) == SoulRecipes.choice_kind.TAG) {
+            if (c.get(JAVA_INT, SoulRecipes.RecipeChoice.kind) == SoulRecipes.CHOICE_KIND_TAG) {
                 Tag<Material> tag = Bukkit.getTag(Tag.REGISTRY_ITEMS, key, Material.class);
                 if (tag != null) {
                     materials.addAll(tag.getValues());
@@ -376,11 +376,11 @@ final class VRecipes {
 
     private static <E extends Enum<E>> E category(int code, Class<E> type, E fallback) {
         String name = switch (code) {
-            case SoulRecipes.recipe_category.BUILDING -> "BUILDING";
-            case SoulRecipes.recipe_category.REDSTONE -> "REDSTONE";
-            case SoulRecipes.recipe_category.EQUIPMENT -> "EQUIPMENT";
-            case SoulRecipes.recipe_category.FOOD -> "FOOD";
-            case SoulRecipes.recipe_category.BLOCKS -> "BLOCKS";
+            case SoulRecipes.RECIPE_CATEGORY_BUILDING -> "BUILDING";
+            case SoulRecipes.RECIPE_CATEGORY_REDSTONE -> "REDSTONE";
+            case SoulRecipes.RECIPE_CATEGORY_EQUIPMENT -> "EQUIPMENT";
+            case SoulRecipes.RECIPE_CATEGORY_FOOD -> "FOOD";
+            case SoulRecipes.RECIPE_CATEGORY_BLOCKS -> "BLOCKS";
             default -> "MISC";
         };
         try {
@@ -402,7 +402,7 @@ final class VRecipes {
         String group = string(rec, SoulRecipes.Recipe.group);
         List<RecipeChoice> in = ingredients(rec);
         switch (type) {
-            case SoulRecipes.recipe_type.SHAPED -> {
+            case SoulRecipes.RECIPE_TYPE_SHAPED -> {
                 ShapedRecipe r = new ShapedRecipe(key, result);
                 long rows = rec.get(JAVA_LONG, SoulRecipes.Recipe.pattern + SoulCore.Items.len);
                 MemorySegment data = rec.get(ADDRESS, SoulRecipes.Recipe.pattern + SoulCore.Items.ptr)
@@ -428,7 +428,7 @@ final class VRecipes {
                 r.setCategory(category(cat, CraftingBookCategory.class, CraftingBookCategory.MISC));
                 return r;
             }
-            case SoulRecipes.recipe_type.SHAPELESS -> {
+            case SoulRecipes.RECIPE_TYPE_SHAPELESS -> {
                 ShapelessRecipe r = new ShapelessRecipe(key, result);
                 for (RecipeChoice c : in) {
                     if (c != RecipeChoice.empty()) {
@@ -439,22 +439,22 @@ final class VRecipes {
                 r.setCategory(category(cat, CraftingBookCategory.class, CraftingBookCategory.MISC));
                 return r;
             }
-            case SoulRecipes.recipe_type.TRANSMUTE -> {
+            case SoulRecipes.RECIPE_TYPE_TRANSMUTE -> {
                 TransmuteRecipe r = new TransmuteRecipe(key, result.getType(), at(in, 0), at(in, 1));
                 r.setGroup(group);
                 r.setCategory(category(cat, CraftingBookCategory.class, CraftingBookCategory.MISC));
                 return r;
             }
-            case SoulRecipes.recipe_type.SMELTING,
-                    SoulRecipes.recipe_type.BLASTING,
-                    SoulRecipes.recipe_type.SMOKING,
-                    SoulRecipes.recipe_type.CAMPFIRE_COOKING -> {
+            case SoulRecipes.RECIPE_TYPE_SMELTING,
+                    SoulRecipes.RECIPE_TYPE_BLASTING,
+                    SoulRecipes.RECIPE_TYPE_SMOKING,
+                    SoulRecipes.RECIPE_TYPE_CAMPFIRE_COOKING -> {
                 float xp = rec.get(JAVA_FLOAT, SoulRecipes.Recipe.experience);
                 int time = rec.get(JAVA_INT, SoulRecipes.Recipe.cooking_time);
                 CookingRecipe<?> r = switch (type) {
-                    case SoulRecipes.recipe_type.BLASTING -> new BlastingRecipe(key, result, at(in, 0), xp, time);
-                    case SoulRecipes.recipe_type.SMOKING -> new SmokingRecipe(key, result, at(in, 0), xp, time);
-                    case SoulRecipes.recipe_type.CAMPFIRE_COOKING ->
+                    case SoulRecipes.RECIPE_TYPE_BLASTING -> new BlastingRecipe(key, result, at(in, 0), xp, time);
+                    case SoulRecipes.RECIPE_TYPE_SMOKING -> new SmokingRecipe(key, result, at(in, 0), xp, time);
+                    case SoulRecipes.RECIPE_TYPE_CAMPFIRE_COOKING ->
                         new CampfireRecipe(key, result, at(in, 0), xp, time);
                     default -> new FurnaceRecipe(key, result, at(in, 0), xp, time);
                 };
@@ -462,15 +462,15 @@ final class VRecipes {
                 r.setCategory(category(cat, CookingBookCategory.class, CookingBookCategory.MISC));
                 return r;
             }
-            case SoulRecipes.recipe_type.STONECUTTING -> {
+            case SoulRecipes.RECIPE_TYPE_STONECUTTING -> {
                 StonecuttingRecipe r = new StonecuttingRecipe(key, result, at(in, 0));
                 r.setGroup(group);
                 return r;
             }
-            case SoulRecipes.recipe_type.SMITHING_TRANSFORM -> {
+            case SoulRecipes.RECIPE_TYPE_SMITHING_TRANSFORM -> {
                 return new SmithingTransformRecipe(key, result, at(in, 0), at(in, 1), at(in, 2));
             }
-            case SoulRecipes.recipe_type.SMITHING_TRIM -> {
+            case SoulRecipes.RECIPE_TYPE_SMITHING_TRIM -> {
                 NamespacedKey pattern = NamespacedKey.fromString(string(rec, SoulRecipes.Recipe.trim_pattern));
                 var trim = pattern == null ? null : Registry.TRIM_PATTERN.get(pattern);
                 return trim == null
@@ -527,12 +527,12 @@ final class VRecipes {
     static boolean add(Recipe recipe) {
         require();
         var s = Native.scratch();
-        long[] result = {SoulCore.item_stack.EMPTY};
+        long[] result = {SoulCore.ITEM_STACK_EMPTY};
         try {
             MemorySegment rec = record(s, recipe, result);
             MemorySegment out = s.alloc(4);
             int status = SoulRecipes.add(Native.plugin, rec, out);
-            if (status == SoulCore.status.INVALID_ARGUMENT) {
+            if (status == SoulCore.STATUS_INVALID_ARGUMENT) {
                 throw new IllegalArgumentException(
                         "The server rejects the recipe " + ((Keyed) recipe).getKey() + ": " + Native.lastError());
             }
@@ -571,10 +571,10 @@ final class VRecipes {
         MemorySegment out = s.alloc(4);
         int status =
                 SoulRecipes.discover(Ctx.current(), s.uuid(player), s.str(key.toString()), discovered ? 1 : 0, out);
-        if (status == SoulCore.status.NOT_FOUND) {
+        if (status == SoulCore.STATUS_NOT_FOUND) {
             return false;
         }
-        if (status == SoulCore.status.WRONG_OWNER && Events.depth > 0) return false;
+        if (status == SoulCore.STATUS_WRONG_OWNER && Events.depth > 0) return false;
         Ctx.check(status, "discover recipe");
         return out.get(JAVA_INT, 0) != 0;
     }

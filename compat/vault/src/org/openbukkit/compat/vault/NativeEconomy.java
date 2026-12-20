@@ -31,10 +31,10 @@ final class NativeEconomy implements Economy {
 
     private static String reason(int reason) {
         return switch (reason) {
-            case SoulServices.economy_reason.INSUFFICIENT_FUNDS -> "Insufficient funds";
-            case SoulServices.economy_reason.NO_ACCOUNT -> "The account does not exist";
-            case SoulServices.economy_reason.INVALID_AMOUNT -> "Cannot use a negative amount";
-            case SoulServices.economy_reason.LIMIT -> "The balance would pass the limit";
+            case SoulServices.ECONOMY_REASON_INSUFFICIENT_FUNDS -> "Insufficient funds";
+            case SoulServices.ECONOMY_REASON_NO_ACCOUNT -> "The account does not exist";
+            case SoulServices.ECONOMY_REASON_INVALID_AMOUNT -> "Cannot use a negative amount";
+            case SoulServices.ECONOMY_REASON_LIMIT -> "The balance would pass the limit";
             default -> "The economy refused the transaction";
         };
     }
@@ -57,12 +57,12 @@ final class NativeEconomy implements Economy {
 
     @Override
     public boolean isEnabled() {
-        return NativeServices.foreignPriority(SoulServices.contract.ECONOMY, null) >= 0;
+        return NativeServices.foreignPriority(SoulServices.CONTRACT_ECONOMY, null) >= 0;
     }
 
     @Override
     public String getName() {
-        String name = NativeServices.economyText(SoulServices.economy_text.NAME, 0);
+        String name = NativeServices.economyText(SoulServices.ECONOMY_TEXT_NAME, 0);
         return name == null ? "Soulshale" : name;
     }
 
@@ -78,19 +78,19 @@ final class NativeEconomy implements Economy {
 
     @Override
     public String format(double amount) {
-        String text = NativeServices.economyText(SoulServices.economy_text.FORMAT, amount);
+        String text = NativeServices.economyText(SoulServices.ECONOMY_TEXT_FORMAT, amount);
         return text == null ? String.valueOf(amount) : text;
     }
 
     @Override
     public String currencyNamePlural() {
-        String text = NativeServices.economyText(SoulServices.economy_text.CURRENCY_PLURAL, 0);
+        String text = NativeServices.economyText(SoulServices.ECONOMY_TEXT_CURRENCY_PLURAL, 0);
         return text == null ? "" : text;
     }
 
     @Override
     public String currencyNameSingular() {
-        String text = NativeServices.economyText(SoulServices.economy_text.CURRENCY_SINGULAR, 0);
+        String text = NativeServices.economyText(SoulServices.ECONOMY_TEXT_CURRENCY_SINGULAR, 0);
         return text == null ? "" : text;
     }
 
@@ -171,7 +171,7 @@ final class NativeEconomy implements Economy {
 
     @Override
     public EconomyResponse withdrawPlayer(OfflinePlayer p, double amount) {
-        return change(p, amount, SoulServices.economy_change.WITHDRAW);
+        return change(p, amount, SoulServices.ECONOMY_CHANGE_WITHDRAW);
     }
 
     @Override
@@ -193,7 +193,7 @@ final class NativeEconomy implements Economy {
 
     @Override
     public EconomyResponse depositPlayer(OfflinePlayer p, double amount) {
-        return change(p, amount, SoulServices.economy_change.DEPOSIT);
+        return change(p, amount, SoulServices.ECONOMY_CHANGE_DEPOSIT);
     }
 
     @Override

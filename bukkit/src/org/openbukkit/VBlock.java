@@ -99,12 +99,12 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
     private void set(int state, boolean applyPhysics, String what) {
         int load = applyPhysics ? NativeAccess.preparePhysics(world, x, z) : 0;
         // CraftBukkit removes the old block entity first: no contents, experience, record or book drop.
-        int mode = (applyPhysics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS)
+        int mode = (applyPhysics ? SoulBlocks.SET_MODE_UPDATE : SoulBlocks.SET_MODE_NO_PHYSICS)
                 | NativeProps.skipBlockEntityDrops()
                 | load;
         int status = setOnce(state, mode);
         // Paper loads the chunk of a block a plugin sets (VoxelBench's chunk ticking test).
-        if (status == SoulCore.status.NOT_LOADED && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
+        if (status == SoulCore.STATUS_NOT_LOADED && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
             status = setOnce(state, mode);
         }
         Ctx.check(status, what);
@@ -325,7 +325,7 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
     @Override
     public boolean isReplaceable() {
         int[] info = NativeAccess.blockType(getType().getKey().toString());
-        return info != null && (info[3] & SoulData.block_type_flag.REPLACEABLE) != 0;
+        return info != null && (info[3] & SoulData.BLOCK_TYPE_FLAG_REPLACEABLE) != 0;
     }
 
     @Override
@@ -404,7 +404,7 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
 
     /** Destroys the block as Vanilla does (flags from {@code SoulBlocks.destroy_flag}); whether it changed. */
     private boolean destroy(ItemStack tool, int flags) {
-        long handle = tool == null || tool.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(tool));
+        long handle = tool == null || tool.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : Api.stack(VItemStack.snbt(tool));
         try {
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
@@ -446,9 +446,9 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
     @Override
     public boolean breakNaturally(ItemStack tool, boolean triggerEffect, boolean dropExperience, boolean forceEffect) {
         boolean drops = tool == null || BlockFacts.preferredTool(tool, stateId());
-        int flags = (drops ? SoulBlocks.destroy_flag.DROP_ITEMS : 0)
-                | (dropExperience ? SoulBlocks.destroy_flag.DROP_XP : 0)
-                | (triggerEffect && (drops || forceEffect) ? SoulBlocks.destroy_flag.EFFECTS : 0);
+        int flags = (drops ? SoulBlocks.DESTROY_FLAG_DROP_ITEMS : 0)
+                | (dropExperience ? SoulBlocks.DESTROY_FLAG_DROP_XP : 0)
+                | (triggerEffect && (drops || forceEffect) ? SoulBlocks.DESTROY_FLAG_EFFECTS : 0);
         return destroy(tool, flags) && drops;
     }
 
@@ -473,7 +473,7 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
 
     private java.util.List<ItemStack> drops(ItemStack tool, org.bukkit.entity.Entity entity) {
         NativeAccess.requireChunk(world, x >> 4, z >> 4);
-        long handle = tool == null || tool.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(tool));
+        long handle = tool == null || tool.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : Api.stack(VItemStack.snbt(tool));
         java.util.List<Long> stacks = new java.util.ArrayList<>();
         try {
             var s = Native.scratch();
@@ -483,7 +483,7 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
             int status = Native.forEach(
                     sink -> SoulBlocks.drops(Ctx.current(), handleWorld, pos, handle, breaker, sink),
                     item -> stacks.add(item.get(JAVA_LONG, 0)));
-            if (status != SoulCore.status.OK) stacks.forEach(Api::release);
+            if (status != SoulCore.STATUS_OK) stacks.forEach(Api::release);
             Ctx.check(status, "Block.getDrops");
         } finally {
             Api.release(handle);
@@ -546,12 +546,12 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
 
     @Override
     public boolean isBlockPowered() {
-        return signal(0, SoulBlocks.signal_kind.DIRECT_TO) > 0;
+        return signal(0, SoulBlocks.SIGNAL_KIND_DIRECT_TO) > 0;
     }
 
     @Override
     public boolean isBlockIndirectlyPowered() {
-        return signal(0, SoulBlocks.signal_kind.NEIGHBOR) > 0;
+        return signal(0, SoulBlocks.SIGNAL_KIND_NEIGHBOR) > 0;
     }
 
     /** As Paper: the signal this block gives towards {@code face} ({@code hasSignal(pos, face)}). */
@@ -560,13 +560,13 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
         if (face == null) {
             throw new IllegalArgumentException("face cannot be null");
         }
-        return signal(face(face), SoulBlocks.signal_kind.SIGNAL) > 0;
+        return signal(face(face), SoulBlocks.SIGNAL_KIND_SIGNAL) > 0;
     }
 
     /** As Paper: that signal, or the power of a redstone wire on that side. */
     @Override
     public boolean isBlockFaceIndirectlyPowered(BlockFace face) {
-        return Math.max(signal(face(face), SoulBlocks.signal_kind.SIGNAL), wirePower(getRelative(face))) > 0;
+        return Math.max(signal(face(face), SoulBlocks.SIGNAL_KIND_SIGNAL), wirePower(getRelative(face))) > 0;
     }
 
     private static int wirePower(Block block) {
@@ -588,7 +588,7 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
                 continue;
             }
             VBlock next = (VBlock) getRelative(side);
-            int signal = next.signal(face(side), SoulBlocks.signal_kind.SIGNAL);
+            int signal = next.signal(face(side), SoulBlocks.SIGNAL_KIND_SIGNAL);
             if (signal > 0) {
                 power = Math.max(power, Math.max(signal, wirePower(next)));
             }
@@ -626,17 +626,17 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
 
     @Override
     public void tick() {
-        tick(SoulBlocks.tick_kind.SCHEDULED, "Block.tick");
+        tick(SoulBlocks.TICK_KIND_SCHEDULED, "Block.tick");
     }
 
     @Override
     public void randomTick() {
-        tick(SoulBlocks.tick_kind.RANDOM, "Block.randomTick");
+        tick(SoulBlocks.TICK_KIND_RANDOM, "Block.randomTick");
     }
 
     @Override
     public void fluidTick() {
-        tick(SoulBlocks.tick_kind.FLUID, "Block.fluidTick");
+        tick(SoulBlocks.TICK_KIND_FLUID, "Block.fluidTick");
     }
 
     @Override

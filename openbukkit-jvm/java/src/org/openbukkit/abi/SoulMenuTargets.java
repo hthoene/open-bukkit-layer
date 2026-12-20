@@ -16,16 +16,13 @@ public final class SoulMenuTargets {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 0;
 
-    /** Constants menu_owner. */
-    public static final class menu_owner {
-        private menu_owner() {}
-        public static final int BLOCK = 1;
-        public static final int DOUBLE = 2;
-        public static final int PLAYER = 3;
-        public static final int ENDER = 4;
-        public static final int TRADER = 5;
-        public static final int STATION = 6;
-    }
+    // Constants menu_owner.
+    public static final int MENU_OWNER_BLOCK = 1;
+    public static final int MENU_OWNER_DOUBLE = 2;
+    public static final int MENU_OWNER_PLAYER = 3;
+    public static final int MENU_OWNER_ENDER = 4;
+    public static final int MENU_OWNER_TRADER = 5;
+    public static final int MENU_OWNER_STATION = 6;
 
     /** Record MenuTarget: layout, size and field offsets. */
     public static final class MenuTarget {

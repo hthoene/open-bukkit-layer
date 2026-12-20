@@ -80,33 +80,33 @@ final class WorldEvents {
         for (var e : base) {
             m.put(e.getKey(), e.getValue());
         }
-        m.put("org/bukkit/event/block/BlockPlaceEvent", SoulEvents.event.BLOCK_PLACE);
-        m.put("org/bukkit/event/block/BlockMultiPlaceEvent", SoulEvents.event.BLOCK_PLACE);
-        m.put("org/bukkit/event/player/PlayerInteractEvent", SoulEvents.event.PLAYER_INTERACT);
-        m.put("org/bukkit/event/player/PlayerInteractEntityEvent", SoulEvents.event.PLAYER_INTERACT_ENTITY);
-        m.put("org/bukkit/event/player/PlayerInteractAtEntityEvent", SoulEvents.event.PLAYER_INTERACT_ENTITY);
-        m.put("org/bukkit/event/entity/EntityDamageEvent", SoulEvents.event.ENTITY_DAMAGE);
-        m.put("org/bukkit/event/entity/EntityDamageByEntityEvent", SoulEvents.event.ENTITY_DAMAGE);
-        m.put("org/bukkit/event/entity/PlayerDeathEvent", SoulEvents.event.PLAYER_DEATH);
-        m.put("org/bukkit/event/entity/EntityDeathEvent", SoulEvents.event.ENTITY_DROPS);
-        m.put("org/bukkit/event/entity/EntityExplodeEvent", SoulEvents.event.ENTITY_EXPLODE);
-        m.put("org/bukkit/event/block/BlockExplodeEvent", SoulEvents.event.ENTITY_EXPLODE);
-        m.put("org/bukkit/event/block/BlockPistonExtendEvent", SoulEvents.event.BLOCK_PISTON);
-        m.put("org/bukkit/event/block/BlockPistonRetractEvent", SoulEvents.event.BLOCK_PISTON);
-        m.put("org/bukkit/event/block/BlockFromToEvent", SoulEvents.event.BLOCK_FLUID_FLOW);
-        m.put("org/bukkit/event/entity/EntityTargetEvent", SoulEvents.event.ENTITY_TARGET);
-        m.put("org/bukkit/event/entity/EntityTargetLivingEntityEvent", SoulEvents.event.ENTITY_TARGET);
-        m.put("org/bukkit/event/entity/CreatureSpawnEvent", SoulEvents.event.ENTITY_SPAWN);
-        m.put("org/bukkit/event/entity/EntitySpawnEvent", SoulEvents.event.ENTITY_SPAWN);
-        m.put("org/bukkit/event/entity/ItemSpawnEvent", SoulEvents.event.ENTITY_SPAWN);
-        m.put("org/bukkit/event/player/PlayerMoveEvent", SoulEvents.event.PLAYER_MOVE);
-        m.put("org/bukkit/event/block/BlockIgniteEvent", SoulEvents.event.BLOCK_IGNITE);
-        m.put("org/bukkit/event/block/BlockBurnEvent", SoulEvents.event.BLOCK_BURN);
-        m.put("org/bukkit/event/inventory/InventoryOpenEvent", SoulEvents.event.INVENTORY_OPEN);
-        m.put("io/papermc/paper/event/block/BlockLockCheckEvent", SoulEvents.event.INVENTORY_OPEN);
-        m.put("org/bukkit/event/inventory/InventoryClickEvent", SoulEvents.event.INVENTORY_CLICK);
-        m.put("org/bukkit/event/inventory/InventoryDragEvent", SoulEvents.event.INVENTORY_DRAG);
-        m.put("org/bukkit/event/inventory/InventoryCloseEvent", SoulEvents.event.INVENTORY_CLOSE);
+        m.put("org/bukkit/event/block/BlockPlaceEvent", SoulEvents.EVENT_BLOCK_PLACE);
+        m.put("org/bukkit/event/block/BlockMultiPlaceEvent", SoulEvents.EVENT_BLOCK_PLACE);
+        m.put("org/bukkit/event/player/PlayerInteractEvent", SoulEvents.EVENT_PLAYER_INTERACT);
+        m.put("org/bukkit/event/player/PlayerInteractEntityEvent", SoulEvents.EVENT_PLAYER_INTERACT_ENTITY);
+        m.put("org/bukkit/event/player/PlayerInteractAtEntityEvent", SoulEvents.EVENT_PLAYER_INTERACT_ENTITY);
+        m.put("org/bukkit/event/entity/EntityDamageEvent", SoulEvents.EVENT_ENTITY_DAMAGE);
+        m.put("org/bukkit/event/entity/EntityDamageByEntityEvent", SoulEvents.EVENT_ENTITY_DAMAGE);
+        m.put("org/bukkit/event/entity/PlayerDeathEvent", SoulEvents.EVENT_PLAYER_DEATH);
+        m.put("org/bukkit/event/entity/EntityDeathEvent", SoulEvents.EVENT_ENTITY_DROPS);
+        m.put("org/bukkit/event/entity/EntityExplodeEvent", SoulEvents.EVENT_ENTITY_EXPLODE);
+        m.put("org/bukkit/event/block/BlockExplodeEvent", SoulEvents.EVENT_ENTITY_EXPLODE);
+        m.put("org/bukkit/event/block/BlockPistonExtendEvent", SoulEvents.EVENT_BLOCK_PISTON);
+        m.put("org/bukkit/event/block/BlockPistonRetractEvent", SoulEvents.EVENT_BLOCK_PISTON);
+        m.put("org/bukkit/event/block/BlockFromToEvent", SoulEvents.EVENT_BLOCK_FLUID_FLOW);
+        m.put("org/bukkit/event/entity/EntityTargetEvent", SoulEvents.EVENT_ENTITY_TARGET);
+        m.put("org/bukkit/event/entity/EntityTargetLivingEntityEvent", SoulEvents.EVENT_ENTITY_TARGET);
+        m.put("org/bukkit/event/entity/CreatureSpawnEvent", SoulEvents.EVENT_ENTITY_SPAWN);
+        m.put("org/bukkit/event/entity/EntitySpawnEvent", SoulEvents.EVENT_ENTITY_SPAWN);
+        m.put("org/bukkit/event/entity/ItemSpawnEvent", SoulEvents.EVENT_ENTITY_SPAWN);
+        m.put("org/bukkit/event/player/PlayerMoveEvent", SoulEvents.EVENT_PLAYER_MOVE);
+        m.put("org/bukkit/event/block/BlockIgniteEvent", SoulEvents.EVENT_BLOCK_IGNITE);
+        m.put("org/bukkit/event/block/BlockBurnEvent", SoulEvents.EVENT_BLOCK_BURN);
+        m.put("org/bukkit/event/inventory/InventoryOpenEvent", SoulEvents.EVENT_INVENTORY_OPEN);
+        m.put("io/papermc/paper/event/block/BlockLockCheckEvent", SoulEvents.EVENT_INVENTORY_OPEN);
+        m.put("org/bukkit/event/inventory/InventoryClickEvent", SoulEvents.EVENT_INVENTORY_CLICK);
+        m.put("org/bukkit/event/inventory/InventoryDragEvent", SoulEvents.EVENT_INVENTORY_DRAG);
+        m.put("org/bukkit/event/inventory/InventoryCloseEvent", SoulEvents.EVENT_INVENTORY_CLOSE);
         EventStates.kinds(m);
         return Map.copyOf(m);
     }
@@ -115,70 +115,70 @@ final class WorldEvents {
     static void implied(java.util.Set<Integer> kinds) {
         EventStates.implied(kinds);
         // PreCreatureSpawnEvent of spawn eggs comes with the spawn event.
-        if (kinds.contains(SoulEvents.event.PRE_CREATURE_SPAWN)) {
-            kinds.add(SoulEvents.event.ENTITY_SPAWN);
+        if (kinds.contains(SoulEvents.EVENT_PRE_CREATURE_SPAWN)) {
+            kinds.add(SoulEvents.EVENT_ENTITY_SPAWN);
         }
         // AsyncChatCommandDecorateEvent decorates the console's chat commands too.
-        if (kinds.contains(SoulEvents.event.PLAYER_COMMAND)) {
-            kinds.add(SoulEvents.event.SERVER_COMMAND);
+        if (kinds.contains(SoulEvents.EVENT_PLAYER_COMMAND)) {
+            kinds.add(SoulEvents.EVENT_SERVER_COMMAND);
         }
         // PlayerPickupArrowEvent shares the handler list of PlayerPickupItemEvent (the item kind).
-        if (kinds.contains(SoulEvents.event.ENTITY_PICKUP_ITEM)) {
-            kinds.add(SoulEvents.event.PLAYER_PICKUP_ARROW);
+        if (kinds.contains(SoulEvents.EVENT_ENTITY_PICKUP_ITEM)) {
+            kinds.add(SoulEvents.EVENT_PLAYER_PICKUP_ARROW);
         }
         // PlayerPickBlockEvent and PlayerPickEntityEvent share PlayerPickItemEvent's handler list.
-        if (kinds.contains(SoulEvents.event.PLAYER_PICK_BLOCK) || kinds.contains(SoulEvents.event.PLAYER_PICK_ENTITY)) {
-            kinds.add(SoulEvents.event.PLAYER_PICK_BLOCK);
-            kinds.add(SoulEvents.event.PLAYER_PICK_ENTITY);
+        if (kinds.contains(SoulEvents.EVENT_PLAYER_PICK_BLOCK) || kinds.contains(SoulEvents.EVENT_PLAYER_PICK_ENTITY)) {
+            kinds.add(SoulEvents.EVENT_PLAYER_PICK_BLOCK);
+            kinds.add(SoulEvents.EVENT_PLAYER_PICK_ENTITY);
         }
         // PlayerLaunchProjectileEvent takes the stack of the throw before the launch.
-        if (kinds.contains(SoulEvents.event.PROJECTILE_LAUNCH)) {
-            kinds.add(SoulEvents.event.PLAYER_LAUNCH_PROJECTILE);
-            kinds.add(SoulEvents.event.ENTITY_SPAWN);
+        if (kinds.contains(SoulEvents.EVENT_PROJECTILE_LAUNCH)) {
+            kinds.add(SoulEvents.EVENT_PLAYER_LAUNCH_PROJECTILE);
+            kinds.add(SoulEvents.EVENT_ENTITY_SPAWN);
         }
-        if (kinds.contains(SoulEvents.event.INVENTORY_CLICK)
-                || kinds.contains(SoulEvents.event.INVENTORY_DRAG)
-                || kinds.contains(SoulEvents.event.INVENTORY_OPEN)
-                || kinds.contains(SoulEvents.event.INVENTORY_CLOSE)) {
-            kinds.add(SoulEvents.event.INVENTORY_OPEN);
-            kinds.add(SoulEvents.event.INVENTORY_CLOSE);
-            kinds.add(SoulEvents.event.INVENTORY_CLICK);
+        if (kinds.contains(SoulEvents.EVENT_INVENTORY_CLICK)
+                || kinds.contains(SoulEvents.EVENT_INVENTORY_DRAG)
+                || kinds.contains(SoulEvents.EVENT_INVENTORY_OPEN)
+                || kinds.contains(SoulEvents.EVENT_INVENTORY_CLOSE)) {
+            kinds.add(SoulEvents.EVENT_INVENTORY_OPEN);
+            kinds.add(SoulEvents.EVENT_INVENTORY_CLOSE);
+            kinds.add(SoulEvents.EVENT_INVENTORY_CLICK);
         }
         // Death events: a player's death (message, inventory) comes before its drops; the
         // listeners of both share one handler list.
-        if (kinds.contains(SoulEvents.event.PLAYER_DEATH) || kinds.contains(SoulEvents.event.ENTITY_DROPS)) {
-            kinds.add(SoulEvents.event.PLAYER_DEATH);
-            kinds.add(SoulEvents.event.ENTITY_DROPS);
+        if (kinds.contains(SoulEvents.EVENT_PLAYER_DEATH) || kinds.contains(SoulEvents.EVENT_ENTITY_DROPS)) {
+            kinds.add(SoulEvents.EVENT_PLAYER_DEATH);
+            kinds.add(SoulEvents.EVENT_ENTITY_DROPS);
         }
     }
 
     static Events.State create(int kind, MemorySegment header) {
         return switch (kind) {
-            case SoulEvents.event.BLOCK_PLACE -> Place.of(header.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
-            case SoulEvents.event.PLAYER_INTERACT -> Interact.of(header.reinterpret(SoulEvents.InteractEvent.SIZE));
-            case SoulEvents.event.ENTITY_DAMAGE ->
+            case SoulEvents.EVENT_BLOCK_PLACE -> Place.of(header.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_INTERACT -> Interact.of(header.reinterpret(SoulEvents.InteractEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_DAMAGE ->
                 Damage.of(header.reinterpret(
                         NativeProps.hasEvents21()
                                 ? SoulEvents.EntityDamageEvent.SIZE
                                 : SoulEvents.EntityDamageEvent.protection));
-            case SoulEvents.event.PLAYER_DEATH -> PlayerDeath.of(header.reinterpret(SoulEvents.PlayerDeathEvent.SIZE));
-            case SoulEvents.event.ENTITY_DROPS -> Drops.of(header.reinterpret(SoulEvents.EntityDropsEvent.SIZE));
-            case SoulEvents.event.ENTITY_EXPLODE -> Explode.of(header.reinterpret(SoulEvents.ExplodeEvent.SIZE));
-            case SoulEvents.event.BLOCK_PISTON -> Piston.of(header.reinterpret(SoulEvents.PistonEvent.SIZE));
-            case SoulEvents.event.BLOCK_FLUID_FLOW -> Simple.flow(header.reinterpret(SoulEvents.FluidFlowEvent.SIZE));
-            case SoulEvents.event.ENTITY_SPAWN -> Spawn.of(header.reinterpret(SoulEvents.EntitySpawnEvent.SIZE));
-            case SoulEvents.event.ENTITY_TARGET -> Target.of(header.reinterpret(SoulEvents.EntityTargetEvent.SIZE));
-            case SoulEvents.event.PLAYER_INTERACT_ENTITY ->
+            case SoulEvents.EVENT_PLAYER_DEATH -> PlayerDeath.of(header.reinterpret(SoulEvents.PlayerDeathEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_DROPS -> Drops.of(header.reinterpret(SoulEvents.EntityDropsEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_EXPLODE -> Explode.of(header.reinterpret(SoulEvents.ExplodeEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_PISTON -> Piston.of(header.reinterpret(SoulEvents.PistonEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_FLUID_FLOW -> Simple.flow(header.reinterpret(SoulEvents.FluidFlowEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_SPAWN -> Spawn.of(header.reinterpret(SoulEvents.EntitySpawnEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_TARGET -> Target.of(header.reinterpret(SoulEvents.EntityTargetEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_INTERACT_ENTITY ->
                 InteractEntity.of(header.reinterpret(SoulEvents.InteractEntityEvent.SIZE));
-            case SoulEvents.event.PLAYER_MOVE -> Move.of(header.reinterpret(SoulEvents.PlayerMoveEvent.SIZE));
-            case SoulEvents.event.BLOCK_IGNITE -> Simple.ignite(header.reinterpret(SoulEvents.IgniteEvent.SIZE));
-            case SoulEvents.event.BLOCK_BURN -> Simple.burn(header.reinterpret(SoulEvents.BlockChangeEvent.SIZE));
-            case SoulEvents.event.INVENTORY_OPEN ->
+            case SoulEvents.EVENT_PLAYER_MOVE -> Move.of(header.reinterpret(SoulEvents.PlayerMoveEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_IGNITE -> Simple.ignite(header.reinterpret(SoulEvents.IgniteEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_BURN -> Simple.burn(header.reinterpret(SoulEvents.BlockChangeEvent.SIZE));
+            case SoulEvents.EVENT_INVENTORY_OPEN ->
                 MenuStates.MenuOpen.of(header.reinterpret(SoulEvents.MenuEvent.SIZE));
-            case SoulEvents.event.INVENTORY_CLICK ->
+            case SoulEvents.EVENT_INVENTORY_CLICK ->
                 MenuStates.Click.of(header.reinterpret(SoulEvents.ClickEvent.SIZE));
-            case SoulEvents.event.INVENTORY_DRAG -> MenuStates.Drag.of(header.reinterpret(SoulEvents.DragEvent.SIZE));
-            case SoulEvents.event.INVENTORY_CLOSE ->
+            case SoulEvents.EVENT_INVENTORY_DRAG -> MenuStates.Drag.of(header.reinterpret(SoulEvents.DragEvent.SIZE));
+            case SoulEvents.EVENT_INVENTORY_CLOSE ->
                 MenuStates.MenuClose.of(header.reinterpret(SoulEvents.MenuEvent.SIZE));
             default -> EventStates.create(kind, header);
         };
@@ -189,11 +189,11 @@ final class WorldEvents {
     /** The world of the current context (the event's world); null outside a world. */
     static VWorld contextWorld() {
         MemorySegment owner = Native.scratchKept().alloc(SoulCore.Owner.SIZE);
-        if (SoulScheduler.current(Ctx.current(), owner) != SoulCore.status.OK) {
+        if (SoulScheduler.current(Ctx.current(), owner) != SoulCore.STATUS_OK) {
             return null;
         }
         int kind = owner.get(JAVA_INT, SoulCore.Owner.kind);
-        if (kind != SoulCore.owner.WORLD && kind != SoulCore.owner.REGION && kind != SoulCore.owner.ENTITY) {
+        if (kind != SoulCore.OWNER_WORLD && kind != SoulCore.OWNER_REGION && kind != SoulCore.OWNER_ENTITY) {
             return null;
         }
         return world(owner, SoulCore.Owner.world);
@@ -420,12 +420,12 @@ final class WorldEvents {
                 return null;
             }
             int a = e.get(JAVA_INT, SoulEvents.InteractEvent.action);
-            boolean off = e.get(JAVA_INT, SoulEvents.InteractEvent.hand) == SoulCore.hand.OFF;
+            boolean off = e.get(JAVA_INT, SoulEvents.InteractEvent.hand) == SoulCore.HAND_OFF;
             Action action = switch (a) {
-                case SoulEvents.interact.USE_ON_BLOCK -> Action.RIGHT_CLICK_BLOCK;
-                case SoulEvents.interact.USE_ITEM -> Action.RIGHT_CLICK_AIR;
-                case SoulEvents.interact.LEFT_CLICK_BLOCK -> Action.LEFT_CLICK_BLOCK;
-                case SoulEvents.interact.LEFT_CLICK_AIR -> Action.LEFT_CLICK_AIR;
+                case SoulEvents.INTERACT_USE_ON_BLOCK -> Action.RIGHT_CLICK_BLOCK;
+                case SoulEvents.INTERACT_USE_ITEM -> Action.RIGHT_CLICK_AIR;
+                case SoulEvents.INTERACT_LEFT_CLICK_BLOCK -> Action.LEFT_CLICK_BLOCK;
+                case SoulEvents.INTERACT_LEFT_CLICK_AIR -> Action.LEFT_CLICK_AIR;
                 default -> Action.PHYSICAL;
             };
             boolean onBlock = action == Action.RIGHT_CLICK_BLOCK
@@ -516,13 +516,13 @@ final class WorldEvents {
                 return null;
             }
             BlockIgniteEvent.IgniteCause cause = switch (e.get(JAVA_INT, SoulEvents.IgniteEvent.cause)) {
-                case SoulEvents.ignite_cause.FLINT_AND_STEEL -> BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL;
-                case SoulEvents.ignite_cause.LAVA -> BlockIgniteEvent.IgniteCause.LAVA;
-                case SoulEvents.ignite_cause.LIGHTNING -> BlockIgniteEvent.IgniteCause.LIGHTNING;
-                case SoulEvents.ignite_cause.SPREAD -> BlockIgniteEvent.IgniteCause.SPREAD;
-                case SoulEvents.ignite_cause.FIREBALL -> BlockIgniteEvent.IgniteCause.FIREBALL;
-                case SoulEvents.ignite_cause.EXPLOSION -> BlockIgniteEvent.IgniteCause.EXPLOSION;
-                case SoulEvents.ignite_cause.ARROW -> BlockIgniteEvent.IgniteCause.ARROW;
+                case SoulEvents.IGNITE_CAUSE_FLINT_AND_STEEL -> BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL;
+                case SoulEvents.IGNITE_CAUSE_LAVA -> BlockIgniteEvent.IgniteCause.LAVA;
+                case SoulEvents.IGNITE_CAUSE_LIGHTNING -> BlockIgniteEvent.IgniteCause.LIGHTNING;
+                case SoulEvents.IGNITE_CAUSE_SPREAD -> BlockIgniteEvent.IgniteCause.SPREAD;
+                case SoulEvents.IGNITE_CAUSE_FIREBALL -> BlockIgniteEvent.IgniteCause.FIREBALL;
+                case SoulEvents.IGNITE_CAUSE_EXPLOSION -> BlockIgniteEvent.IgniteCause.EXPLOSION;
+                case SoulEvents.IGNITE_CAUSE_ARROW -> BlockIgniteEvent.IgniteCause.ARROW;
                 default -> BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL;
             };
             UUID who = uuid(e, SoulEvents.IgniteEvent.player);
@@ -559,7 +559,7 @@ final class WorldEvents {
             float radius = e.get(JAVA_FLOAT, SoulEvents.ExplodeEvent.radius);
             List<Block> list = blocks(w, e, SoulEvents.ExplodeEvent.blocks);
             ExplosionResult result =
-                    (e.get(JAVA_INT, SoulEvents.ExplodeEvent.flags) & SoulWorlds.explode_flag.BREAK_BLOCKS) != 0
+                    (e.get(JAVA_INT, SoulEvents.ExplodeEvent.flags) & SoulWorlds.EXPLODE_FLAG_BREAK_BLOCKS) != 0
                             ? ExplosionResult.DESTROY
                             : ExplosionResult.KEEP;
             Entity source = entity(w, uuid(e, SoulEvents.ExplodeEvent.source), null);
@@ -846,7 +846,7 @@ final class WorldEvents {
             for (ItemStack stack : stacks) {
                 if (stack != null && !stack.getType().isAir() && stack.getAmount() > 0) {
                     long h = Api.stack(VItemStack.snbt(stack));
-                    if (h != SoulCore.item_stack.EMPTY) {
+                    if (h != SoulCore.ITEM_STACK_EMPTY) {
                         handles.add(h);
                     }
                 }
@@ -971,7 +971,7 @@ final class WorldEvents {
                 Events.setText(
                         header.get(ADDRESS, SoulEvents.PlayerDeathEvent.message_out),
                         now == null ? "" : Texts.json(now),
-                        SoulCore.text_format.JSON);
+                        SoulCore.TEXT_FORMAT_JSON);
             }
             // One native switch keeps inventory and level together.
             header.set(JAVA_INT, SoulEvents.PlayerDeathEvent.keep_inventory, event.getKeepInventory() ? 1 : 0);
@@ -1082,21 +1082,21 @@ final class WorldEvents {
 
     static CreatureSpawnEvent.SpawnReason reason(int r) {
         String name = switch (r) {
-            case SoulEvents.spawn_reason.NATURAL -> "NATURAL";
-            case SoulEvents.spawn_reason.CHUNK_GENERATION -> "CHUNK_GEN";
-            case SoulEvents.spawn_reason.SPAWNER -> "SPAWNER";
-            case SoulEvents.spawn_reason.BREEDING -> "BREEDING";
-            case SoulEvents.spawn_reason.JOCKEY -> "JOCKEY";
-            case SoulEvents.spawn_reason.EVENT -> "RAID";
-            case SoulEvents.spawn_reason.REINFORCEMENT -> "REINFORCEMENTS";
-            case SoulEvents.spawn_reason.TRIGGERED -> "TRAP";
-            case SoulEvents.spawn_reason.BUCKET -> "BUCKET";
-            case SoulEvents.spawn_reason.SPAWN_ITEM_USE -> "SPAWNER_EGG";
-            case SoulEvents.spawn_reason.COMMAND -> "COMMAND";
-            case SoulEvents.spawn_reason.DISPENSER -> "DISPENSE_EGG";
-            case SoulEvents.spawn_reason.PATROL -> "PATROL";
-            case SoulEvents.spawn_reason.TRIAL_SPAWNER -> "TRIAL_SPAWNER";
-            case SoulEvents.spawn_reason.PLUGIN -> "CUSTOM";
+            case SoulEvents.SPAWN_REASON_NATURAL -> "NATURAL";
+            case SoulEvents.SPAWN_REASON_CHUNK_GENERATION -> "CHUNK_GEN";
+            case SoulEvents.SPAWN_REASON_SPAWNER -> "SPAWNER";
+            case SoulEvents.SPAWN_REASON_BREEDING -> "BREEDING";
+            case SoulEvents.SPAWN_REASON_JOCKEY -> "JOCKEY";
+            case SoulEvents.SPAWN_REASON_EVENT -> "RAID";
+            case SoulEvents.SPAWN_REASON_REINFORCEMENT -> "REINFORCEMENTS";
+            case SoulEvents.SPAWN_REASON_TRIGGERED -> "TRAP";
+            case SoulEvents.SPAWN_REASON_BUCKET -> "BUCKET";
+            case SoulEvents.SPAWN_REASON_SPAWN_ITEM_USE -> "SPAWNER_EGG";
+            case SoulEvents.SPAWN_REASON_COMMAND -> "COMMAND";
+            case SoulEvents.SPAWN_REASON_DISPENSER -> "DISPENSE_EGG";
+            case SoulEvents.SPAWN_REASON_PATROL -> "PATROL";
+            case SoulEvents.SPAWN_REASON_TRIAL_SPAWNER -> "TRIAL_SPAWNER";
+            case SoulEvents.SPAWN_REASON_PLUGIN -> "CUSTOM";
             default -> "DEFAULT";
         };
         try {
@@ -1216,13 +1216,13 @@ final class WorldEvents {
 
     private static EntityTargetEvent.TargetReason targetReason(int r) {
         return switch (r) {
-            case SoulEvents.target_reason.CLOSEST_PLAYER -> EntityTargetEvent.TargetReason.CLOSEST_PLAYER;
-            case SoulEvents.target_reason.CLOSEST_ENTITY -> EntityTargetEvent.TargetReason.CLOSEST_ENTITY;
-            case SoulEvents.target_reason.RETALIATE -> EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY;
-            case SoulEvents.target_reason.OWNER -> EntityTargetEvent.TargetReason.OWNER_ATTACKED_TARGET;
-            case SoulEvents.target_reason.DEFEND_VILLAGE -> EntityTargetEvent.TargetReason.DEFEND_VILLAGE;
-            case SoulEvents.target_reason.FORGET -> EntityTargetEvent.TargetReason.FORGOT_TARGET;
-            case SoulEvents.target_reason.PLUGIN -> EntityTargetEvent.TargetReason.CUSTOM;
+            case SoulEvents.TARGET_REASON_CLOSEST_PLAYER -> EntityTargetEvent.TargetReason.CLOSEST_PLAYER;
+            case SoulEvents.TARGET_REASON_CLOSEST_ENTITY -> EntityTargetEvent.TargetReason.CLOSEST_ENTITY;
+            case SoulEvents.TARGET_REASON_RETALIATE -> EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY;
+            case SoulEvents.TARGET_REASON_OWNER -> EntityTargetEvent.TargetReason.OWNER_ATTACKED_TARGET;
+            case SoulEvents.TARGET_REASON_DEFEND_VILLAGE -> EntityTargetEvent.TargetReason.DEFEND_VILLAGE;
+            case SoulEvents.TARGET_REASON_FORGET -> EntityTargetEvent.TargetReason.FORGOT_TARGET;
+            case SoulEvents.TARGET_REASON_PLUGIN -> EntityTargetEvent.TargetReason.CUSTOM;
             default -> EntityTargetEvent.TargetReason.UNKNOWN;
         };
     }
@@ -1318,7 +1318,7 @@ final class WorldEvents {
             if (clicked == null) {
                 return null;
             }
-            EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.InteractEntityEvent.hand) == SoulCore.hand.OFF
+            EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.InteractEntityEvent.hand) == SoulCore.HAND_OFF
                     ? EquipmentSlot.OFF_HAND
                     : EquipmentSlot.HAND;
             long point = SoulEvents.InteractEntityEvent.point;
@@ -1404,7 +1404,7 @@ final class WorldEvents {
             // Paper: the player is still where it was before the packet while the event runs,
             // with the packet's onGround.
             player.movedOnGround =
-                    (header.get(JAVA_INT, SoulEvents.PlayerMoveEvent.flags) & SoulWorlds.move_flag.ON_GROUND) != 0;
+                    (header.get(JAVA_INT, SoulEvents.PlayerMoveEvent.flags) & SoulWorlds.MOVE_FLAG_ON_GROUND) != 0;
             player.movedFrom = before;
             try {
                 Layer.server.pluginManager.call(event, p);
@@ -1430,14 +1430,14 @@ final class WorldEvents {
 
     static ClickType clickType(int click, int button, int slot) {
         return switch (click) {
-            case SoulEvents.click.QUICK_MOVE -> button == 1 ? ClickType.SHIFT_RIGHT : ClickType.SHIFT_LEFT;
-            case SoulEvents.click.SWAP -> button == 40 ? ClickType.SWAP_OFFHAND : ClickType.NUMBER_KEY;
-            case SoulEvents.click.CLONE -> ClickType.MIDDLE;
-            case SoulEvents.click.THROW ->
+            case SoulEvents.CLICK_QUICK_MOVE -> button == 1 ? ClickType.SHIFT_RIGHT : ClickType.SHIFT_LEFT;
+            case SoulEvents.CLICK_SWAP -> button == 40 ? ClickType.SWAP_OFFHAND : ClickType.NUMBER_KEY;
+            case SoulEvents.CLICK_CLONE -> ClickType.MIDDLE;
+            case SoulEvents.CLICK_THROW ->
                 slot == -999
                         ? (button == 1 ? ClickType.RIGHT : ClickType.LEFT)
                         : button == 1 ? ClickType.CONTROL_DROP : ClickType.DROP;
-            case SoulEvents.click.PICKUP_ALL -> ClickType.DOUBLE_CLICK;
+            case SoulEvents.CLICK_PICKUP_ALL -> ClickType.DOUBLE_CLICK;
             default ->
                 slot == -999
                         ? (button == 1 ? ClickType.WINDOW_BORDER_RIGHT : ClickType.WINDOW_BORDER_LEFT)

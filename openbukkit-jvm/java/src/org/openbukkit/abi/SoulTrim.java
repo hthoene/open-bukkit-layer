@@ -16,33 +16,24 @@ public final class SoulTrim {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 0;
 
-    /** Constants trim_keep. */
-    public static final class trim_keep {
-        private trim_keep() {}
-        public static final int NONE = 0;
-        public static final int INHABITED = 1;
-        public static final int BLOCK_ENTITY = 2;
-        public static final int ENTITY = 3;
-        public static final int PROTECTED = 4;
-        public static final int SPAWN = 5;
-        public static final int PLAYER = 6;
-        public static final int UNKNOWN_DATA = 7;
-        public static final int UNREADABLE = 8;
-    }
+    // Constants trim_keep.
+    public static final int TRIM_KEEP_NONE = 0;
+    public static final int TRIM_KEEP_INHABITED = 1;
+    public static final int TRIM_KEEP_BLOCK_ENTITY = 2;
+    public static final int TRIM_KEEP_ENTITY = 3;
+    public static final int TRIM_KEEP_PROTECTED = 4;
+    public static final int TRIM_KEEP_SPAWN = 5;
+    public static final int TRIM_KEEP_PLAYER = 6;
+    public static final int TRIM_KEEP_UNKNOWN_DATA = 7;
+    public static final int TRIM_KEEP_UNREADABLE = 8;
 
-    /** Constants trim_folder. */
-    public static final class trim_folder {
-        private trim_folder() {}
-        public static final int REGION = 0;
-        public static final int POI = 1;
-    }
+    // Constants trim_folder.
+    public static final int TRIM_FOLDER_REGION = 0;
+    public static final int TRIM_FOLDER_POI = 1;
 
-    /** Constants trim_format. */
-    public static final class trim_format {
-        private trim_format() {}
-        public static final int ANVIL = 0;
-        public static final int SOULSHALE = 1;
-    }
+    // Constants trim_format.
+    public static final int TRIM_FORMAT_ANVIL = 0;
+    public static final int TRIM_FORMAT_SOULSHALE = 1;
 
     /** Record TrimWorld: layout, size and field offsets. */
     public static final class TrimWorld {

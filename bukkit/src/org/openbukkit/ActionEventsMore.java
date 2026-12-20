@@ -52,7 +52,7 @@ final class ActionEventsMore {
 
     static Events.State create(int action, ActionEvents.A a) {
         return switch (action) {
-            case SoulEvents.gameplay_action.EXP_BOTTLE -> {
+            case SoulEvents.GAMEPLAY_ACTION_EXP_BOTTLE -> {
                 if (!Events.listens(ExpBottleEvent.class) || !(a.entity() instanceof ThrownExpBottle b)) {
                     yield null;
                 }
@@ -63,21 +63,21 @@ final class ActionEventsMore {
                     a.flags(ev.getShowEffect());
                 });
             }
-            case SoulEvents.gameplay_action.FIREWORK_EXPLODE ->
+            case SoulEvents.GAMEPLAY_ACTION_FIREWORK_EXPLODE ->
                 a.entity() instanceof Firework f && Events.listens(FireworkExplodeEvent.class)
                         ? EventStates.Fire.of(a.e(), new FireworkExplodeEvent(f))
                         : null;
-            case SoulEvents.gameplay_action.PICKUP_EXPERIENCE -> pickupExperience(a);
-            case SoulEvents.gameplay_action.ITEM_COOLDOWN -> cooldown(a);
-            case SoulEvents.gameplay_action.KNOCKBACK -> knockback(a);
-            case SoulEvents.gameplay_action.AIR_CHANGE -> {
+            case SoulEvents.GAMEPLAY_ACTION_PICKUP_EXPERIENCE -> pickupExperience(a);
+            case SoulEvents.GAMEPLAY_ACTION_ITEM_COOLDOWN -> cooldown(a);
+            case SoulEvents.GAMEPLAY_ACTION_KNOCKBACK -> knockback(a);
+            case SoulEvents.GAMEPLAY_ACTION_AIR_CHANGE -> {
                 if (!Events.listens(EntityAirChangeEvent.class)) {
                     yield null;
                 }
                 EntityAirChangeEvent ev = new EntityAirChangeEvent(a.entity(), a.value());
                 yield EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getAmount()));
             }
-            case SoulEvents.gameplay_action.ELYTRA_BOOST -> {
+            case SoulEvents.GAMEPLAY_ACTION_ELYTRA_BOOST -> {
                 if (!Events.listens(PlayerElytraBoostEvent.class)
                         || !(a.entity() instanceof Player p)
                         || !(a.other() instanceof Firework f)) {
@@ -87,14 +87,14 @@ final class ActionEventsMore {
                 ev.setShouldConsume((a.flags() & 1) != 0);
                 yield EventStates.Fire.of(a.e(), ev, () -> a.flags(ev.shouldConsume()));
             }
-            case SoulEvents.gameplay_action.RIPTIDE -> {
+            case SoulEvents.GAMEPLAY_ACTION_RIPTIDE -> {
                 if (!Events.listens(PlayerRiptideEvent.class) || !(a.entity() instanceof Player p)) {
                     yield null;
                 }
                 PlayerRiptideEvent ev = new PlayerRiptideEvent(p, a.item(), a.vector());
                 yield EventStates.Fire.of(a.e(), ev, () -> a.to(ev.getVelocity()));
             }
-            case SoulEvents.gameplay_action.BREAK_DOOR -> {
+            case SoulEvents.GAMEPLAY_ACTION_BREAK_DOOR -> {
                 Block door = a.block();
                 if (!Events.listens(EntityBreakDoorEvent.class)
                         || !(a.entity() instanceof LivingEntity l)
@@ -103,23 +103,23 @@ final class ActionEventsMore {
                 }
                 yield EventStates.Fire.of(a.e(), new EntityBreakDoorEvent(l, door, door.getBlockData()));
             }
-            case SoulEvents.gameplay_action.SHEEP_REGROW_WOOL ->
+            case SoulEvents.GAMEPLAY_ACTION_SHEEP_REGROW_WOOL ->
                 a.entity() instanceof Sheep s && Events.listens(SheepRegrowWoolEvent.class)
                         ? EventStates.Fire.of(a.e(), new SheepRegrowWoolEvent(s))
                         : null;
-            case SoulEvents.gameplay_action.BAT_TOGGLE_SLEEP ->
+            case SoulEvents.GAMEPLAY_ACTION_BAT_TOGGLE_SLEEP ->
                 a.entity() instanceof Bat b && Events.listens(BatToggleSleepEvent.class)
                         ? EventStates.Fire.of(a.e(), new BatToggleSleepEvent(b, (a.flags() & 1) == 0))
                         : null;
-            case SoulEvents.gameplay_action.ADD_TO_WORLD ->
+            case SoulEvents.GAMEPLAY_ACTION_ADD_TO_WORLD ->
                 Events.listens(EntityAddToWorldEvent.class)
                         ? EventStates.Fire.of(
                                 a.e(),
                                 new EntityAddToWorldEvent(a.entity(), a.entity().getWorld()))
                         : null;
-            case SoulEvents.gameplay_action.REMOVE_FROM_WORLD -> removed(a);
-            case SoulEvents.gameplay_action.DRAGON_PHASE -> dragon(a);
-            case SoulEvents.gameplay_action.NAME_ENTITY -> {
+            case SoulEvents.GAMEPLAY_ACTION_REMOVE_FROM_WORLD -> removed(a);
+            case SoulEvents.GAMEPLAY_ACTION_DRAGON_PHASE -> dragon(a);
+            case SoulEvents.GAMEPLAY_ACTION_NAME_ENTITY -> {
                 if (!Events.listens(PlayerNameEntityEvent.class)
                         || !(a.entity() instanceof Player p)
                         || !(a.other() instanceof LivingEntity named)) {
@@ -129,20 +129,20 @@ final class ActionEventsMore {
                         a.item().hasItemMeta() ? a.item().getItemMeta().customName() : null;
                 yield EventStates.Fire.of(a.e(), new PlayerNameEntityEvent(p, named, name, true));
             }
-            case SoulEvents.gameplay_action.STOP_USING_ITEM ->
+            case SoulEvents.GAMEPLAY_ACTION_STOP_USING_ITEM ->
                 a.entity() instanceof Player p && Events.listens(PlayerStopUsingItemEvent.class)
                         ? EventStates.Fire.of(a.e(), new PlayerStopUsingItemEvent(p, a.item(), a.value()))
                         : null;
-            case SoulEvents.gameplay_action.ENDERMAN_ESCAPE -> escape(a);
-            case SoulEvents.gameplay_action.CREEPER_IGNITE -> {
+            case SoulEvents.GAMEPLAY_ACTION_ENDERMAN_ESCAPE -> escape(a);
+            case SoulEvents.GAMEPLAY_ACTION_CREEPER_IGNITE -> {
                 if (!Events.listens(CreeperIgniteEvent.class) || !(a.entity() instanceof Creeper c)) {
                     yield null;
                 }
                 CreeperIgniteEvent ev = new CreeperIgniteEvent(c, (a.flags() & 1) != 0);
                 yield EventStates.Fire.of(a.e(), ev, () -> a.flags(ev.isIgnited()));
             }
-            case SoulEvents.gameplay_action.EGG_HATCH -> hatch(a);
-            case SoulEvents.gameplay_action.PLAYER_JUMP ->
+            case SoulEvents.GAMEPLAY_ACTION_EGG_HATCH -> hatch(a);
+            case SoulEvents.GAMEPLAY_ACTION_PLAYER_JUMP ->
                 a.entity() instanceof Player p && Events.listens(PlayerJumpEvent.class)
                         ? EventStates.Fire.of(a.e(), new PlayerJumpEvent(p, a.from(), a.to()))
                         : null;
@@ -229,7 +229,7 @@ final class ActionEventsMore {
             }
         } else {
             io.papermc.paper.event.entity.EntityKnockbackEvent.Cause cause =
-                    a.cause() == SoulEvents.knockback_cause.DAMAGE
+                    a.cause() == SoulEvents.KNOCKBACK_CAUSE_DAMAGE
                             ? io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.DAMAGE
                             : io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.UNKNOWN;
             if (Events.listens(io.papermc.paper.event.entity.EntityKnockbackEvent.class)) {
@@ -267,7 +267,7 @@ final class ActionEventsMore {
     }
 
     private static Events.State removed(ActionEvents.A a) {
-        if (a.cause() == SoulEvents.remove_cause.PLUGIN && ApiEvents.removedNow(a.entity())) {
+        if (a.cause() == SoulEvents.REMOVE_CAUSE_PLUGIN && ApiEvents.removedNow(a.entity())) {
             return null;
         }
         VEntityBody.removed(a.entity(), a.cause());
@@ -277,26 +277,26 @@ final class ActionEventsMore {
         }
         // Paper's ArmorStand.kill removes the stand without a cause: no EntityRemoveEvent.
         boolean standKilled =
-                a.cause() == SoulEvents.remove_cause.DEATH && a.entity() instanceof org.bukkit.entity.ArmorStand;
+                a.cause() == SoulEvents.REMOVE_CAUSE_DEATH && a.entity() instanceof org.bukkit.entity.ArmorStand;
         // Paper removes a player (quit, world change) without an EntityRemoveEvent.
         // (a quitting player's entity may already answer as a plain entity of type PLAYER).
         boolean player = a.entity() instanceof org.bukkit.entity.Player
                 || a.entity().getType() == org.bukkit.entity.EntityType.PLAYER;
         if (!standKilled && !player && Events.listens(EntityRemoveEvent.class)) {
             EntityRemoveEvent.Cause cause = switch (a.cause()) {
-                case SoulEvents.remove_cause.DEATH -> EntityRemoveEvent.Cause.DEATH;
-                case SoulEvents.remove_cause.DESPAWN -> EntityRemoveEvent.Cause.DESPAWN;
-                case SoulEvents.remove_cause.DROP -> EntityRemoveEvent.Cause.DROP;
-                case SoulEvents.remove_cause.ENTER_BLOCK -> EntityRemoveEvent.Cause.ENTER_BLOCK;
-                case SoulEvents.remove_cause.EXPLODE -> EntityRemoveEvent.Cause.EXPLODE;
-                case SoulEvents.remove_cause.HIT -> EntityRemoveEvent.Cause.HIT;
-                case SoulEvents.remove_cause.MERGE -> EntityRemoveEvent.Cause.MERGE;
-                case SoulEvents.remove_cause.OUT_OF_WORLD -> EntityRemoveEvent.Cause.OUT_OF_WORLD;
-                case SoulEvents.remove_cause.PICKUP -> EntityRemoveEvent.Cause.PICKUP;
-                case SoulEvents.remove_cause.PLUGIN -> EntityRemoveEvent.Cause.PLUGIN;
-                case SoulEvents.remove_cause.TRANSFORMATION -> EntityRemoveEvent.Cause.TRANSFORMATION;
-                case SoulEvents.remove_cause.UNLOAD -> EntityRemoveEvent.Cause.UNLOAD;
-                case SoulEvents.remove_cause.PLAYER_QUIT -> EntityRemoveEvent.Cause.PLAYER_QUIT;
+                case SoulEvents.REMOVE_CAUSE_DEATH -> EntityRemoveEvent.Cause.DEATH;
+                case SoulEvents.REMOVE_CAUSE_DESPAWN -> EntityRemoveEvent.Cause.DESPAWN;
+                case SoulEvents.REMOVE_CAUSE_DROP -> EntityRemoveEvent.Cause.DROP;
+                case SoulEvents.REMOVE_CAUSE_ENTER_BLOCK -> EntityRemoveEvent.Cause.ENTER_BLOCK;
+                case SoulEvents.REMOVE_CAUSE_EXPLODE -> EntityRemoveEvent.Cause.EXPLODE;
+                case SoulEvents.REMOVE_CAUSE_HIT -> EntityRemoveEvent.Cause.HIT;
+                case SoulEvents.REMOVE_CAUSE_MERGE -> EntityRemoveEvent.Cause.MERGE;
+                case SoulEvents.REMOVE_CAUSE_OUT_OF_WORLD -> EntityRemoveEvent.Cause.OUT_OF_WORLD;
+                case SoulEvents.REMOVE_CAUSE_PICKUP -> EntityRemoveEvent.Cause.PICKUP;
+                case SoulEvents.REMOVE_CAUSE_PLUGIN -> EntityRemoveEvent.Cause.PLUGIN;
+                case SoulEvents.REMOVE_CAUSE_TRANSFORMATION -> EntityRemoveEvent.Cause.TRANSFORMATION;
+                case SoulEvents.REMOVE_CAUSE_UNLOAD -> EntityRemoveEvent.Cause.UNLOAD;
+                case SoulEvents.REMOVE_CAUSE_PLAYER_QUIT -> EntityRemoveEvent.Cause.PLAYER_QUIT;
                 default -> EntityRemoveEvent.Cause.DISCARD;
             };
             events.add(new EntityRemoveEvent(a.entity(), cause));
@@ -323,10 +323,10 @@ final class ActionEventsMore {
             return null;
         }
         EndermanEscapeEvent.Reason reason = switch (a.cause()) {
-            case SoulEvents.escape_reason.INDIRECT -> EndermanEscapeEvent.Reason.INDIRECT;
-            case SoulEvents.escape_reason.CRITICAL_HIT -> EndermanEscapeEvent.Reason.CRITICAL_HIT;
-            case SoulEvents.escape_reason.STARE -> EndermanEscapeEvent.Reason.STARE;
-            case SoulEvents.escape_reason.DROWN -> EndermanEscapeEvent.Reason.DROWN;
+            case SoulEvents.ESCAPE_REASON_INDIRECT -> EndermanEscapeEvent.Reason.INDIRECT;
+            case SoulEvents.ESCAPE_REASON_CRITICAL_HIT -> EndermanEscapeEvent.Reason.CRITICAL_HIT;
+            case SoulEvents.ESCAPE_REASON_STARE -> EndermanEscapeEvent.Reason.STARE;
+            case SoulEvents.ESCAPE_REASON_DROWN -> EndermanEscapeEvent.Reason.DROWN;
             default -> EndermanEscapeEvent.Reason.RUNAWAY;
         };
         return EventStates.Fire.of(a.e(), new EndermanEscapeEvent(m, reason));

@@ -72,9 +72,9 @@ interface VWorldRound3 extends World {
             out.set(JAVA_INT, SoulWorlds.ClockInfo.size, (int) SoulWorlds.ClockInfo.SIZE);
             int key = Api.key(clock.getKey().toString());
             int status = key == 0
-                    ? SoulCore.status.NOT_FOUND
+                    ? SoulCore.STATUS_NOT_FOUND
                     : SoulWorlds.clock(Ctx.current(), s.world(Api.handle(worldId())), key, out);
-            if (status == SoulCore.status.NOT_FOUND) {
+            if (status == SoulCore.STATUS_NOT_FOUND) {
                 throw new IllegalArgumentException("This world has no clock " + clock.getKey());
             }
             Ctx.check(status, what);
@@ -163,7 +163,7 @@ interface VWorldRound3 extends World {
                     s.pos(position.blockX(), position.blockY(), position.blockZ()),
                     s.str(structure.getKey().toString()),
                     out);
-            if (status == SoulCore.status.NOT_FOUND) {
+            if (status == SoulCore.STATUS_NOT_FOUND) {
                 return false;
             }
             Ctx.check(status, "World.hasStructureAt");

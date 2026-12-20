@@ -32,7 +32,7 @@ public abstract class VWorldActions extends VWorldRules {
     /** A bolt that only flashes and sounds: no fire, no damage ({@code LightningBolt.setVisualOnly}). */
     @Override
     public org.bukkit.entity.LightningStrike strikeLightningEffect(Location loc) {
-        return strike(loc, SoulWorlds.lightning_flag.VISUAL_ONLY, "World.strikeLightningEffect");
+        return strike(loc, SoulWorlds.LIGHTNING_FLAG_VISUAL_ONLY, "World.strikeLightningEffect");
     }
 
     /** A bolt a plugin strikes (the strike event's cause is {@code CUSTOM}, as in Paper). */
@@ -61,7 +61,7 @@ public abstract class VWorldActions extends VWorldRules {
             throw new IllegalArgumentException("Cannot spawn an entity of type " + type);
         }
         Spawned spawned = spawnNow(loc, type, nbt, null, 0);
-        if (spawned.status != SoulCore.status.OK && WorldEvents.spawnCancelled()) {
+        if (spawned.status != SoulCore.STATUS_OK && WorldEvents.spawnCancelled()) {
             // Paper: a spawn a listener cancelled still returns the entity, never added (isValid false).
             return VWorldGaps.Unspawned.create(
                     (VWorld) this, type, loc, nbt.isEmpty() ? java.util.Map.of() : Snbt.compound(nbt));
@@ -75,14 +75,14 @@ public abstract class VWorldActions extends VWorldRules {
     /** Adds an entity made outside the world; the server's status (OK once it is in the world). */
     int addDraft(Location loc, Entity entity, String nbt, DropSource source, long prepared) {
         Spawned spawned = spawnNow(loc, entity.getType(), nbt, source, prepared);
-        if (spawned.status != SoulCore.status.OK) return spawned.status;
+        if (spawned.status != SoulCore.STATUS_OK) return spawned.status;
         if (!entity.getUniqueId().equals(spawned.uuid)) {
             Ctx.check(
                     SoulEntities.remove(Ctx.current(), Native.scratch().uuid(spawned.uuid)),
                     "Discard mismatched spawn");
             throw new IllegalStateException("Spawn returned a different UUID");
         }
-        return SoulCore.status.OK;
+        return SoulCore.STATUS_OK;
     }
 
     private Spawned spawnNow(
@@ -162,7 +162,7 @@ public abstract class VWorldActions extends VWorldRules {
                 Api.release(expected);
             }
         }
-        return new Spawned(status, status == SoulCore.status.OK ? Native.uuid(out) : null);
+        return new Spawned(status, status == SoulCore.STATUS_OK ? Native.uuid(out) : null);
     }
 
     /** Entity data as SNBT with its {@code UUID} set (as {@code /summon} takes it). */
@@ -252,14 +252,14 @@ public abstract class VWorldActions extends VWorldRules {
         spec.set(
                 JAVA_INT,
                 SoulWorlds.ExplosionSpec.flags,
-                (breakBlocks ? SoulWorlds.explode_flag.BREAK_BLOCKS : 0) | (fire ? SoulWorlds.explode_flag.FIRE : 0));
+                (breakBlocks ? SoulWorlds.EXPLODE_FLAG_BREAK_BLOCKS : 0) | (fire ? SoulWorlds.EXPLODE_FLAG_FIRE : 0));
         MemorySegment.copy(
                 s.uuid(source == null ? new UUID(0, 0) : source.getUniqueId()),
                 0,
                 spec,
                 SoulWorlds.ExplosionSpec.source,
                 SoulCore.Uuid.SIZE);
-        return SoulWorlds.explode(Ctx.current(), nativeWorld(), spec) == SoulCore.status.OK;
+        return SoulWorlds.explode(Ctx.current(), nativeWorld(), spec) == SoulCore.STATUS_OK;
     }
 
     @Override
@@ -306,11 +306,11 @@ public abstract class VWorldActions extends VWorldRules {
             return null;
         }
         org.bukkit.util.Vector dir = direction.clone().normalize();
-        int flags = SoulWorlds.raytrace_flag.BLOCKS | (ignorePassableBlocks ? 0 : SoulWorlds.raytrace_flag.OUTLINE);
+        int flags = SoulWorlds.RAYTRACE_FLAG_BLOCKS | (ignorePassableBlocks ? 0 : SoulWorlds.RAYTRACE_FLAG_OUTLINE);
         if (fluidCollisionMode == org.bukkit.FluidCollisionMode.ALWAYS) {
-            flags |= SoulWorlds.raytrace_flag.FLUIDS;
+            flags |= SoulWorlds.RAYTRACE_FLAG_FLUIDS;
         } else if (fluidCollisionMode == org.bukkit.FluidCollisionMode.SOURCE_ONLY) {
-            flags |= SoulWorlds.raytrace_flag.FLUIDS | SoulWorlds.raytrace_flag.SOURCE_FLUIDS;
+            flags |= SoulWorlds.RAYTRACE_FLAG_FLUIDS | SoulWorlds.RAYTRACE_FLAG_SOURCE_FLUIDS;
         }
         double x = start.x();
         double y = start.y();
@@ -384,7 +384,7 @@ public abstract class VWorldActions extends VWorldRules {
         MemorySegment hit = s.alloc(SoulWorlds.RayHit.SIZE);
         hit.set(JAVA_INT, SoulWorlds.RayHit.size, (int) SoulWorlds.RayHit.SIZE);
         Ctx.check(SoulWorlds.raytrace(Ctx.current(), nativeWorld(), ray, hit), "World.rayTraceBlocks");
-        if (hit.get(JAVA_INT, SoulWorlds.RayHit.kind) != SoulWorlds.ray_hit.BLOCK) {
+        if (hit.get(JAVA_INT, SoulWorlds.RayHit.kind) != SoulWorlds.RAY_HIT_BLOCK) {
             return null;
         }
         org.bukkit.util.Vector point = new org.bukkit.util.Vector(

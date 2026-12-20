@@ -16,49 +16,34 @@ public final class SoulSlots {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 12;
 
-    /** Constants gen_stage. */
-    public static final class gen_stage {
-        private gen_stage() {}
-        public static final int AFTER_SURFACE = 1;
-        public static final int AFTER_FEATURES = 2;
-    }
+    // Constants gen_stage.
+    public static final int GEN_STAGE_AFTER_SURFACE = 1;
+    public static final int GEN_STAGE_AFTER_FEATURES = 2;
 
-    /** Constants gen_step. */
-    public static final class gen_step {
-        private gen_step() {}
-        public static final int NOISE = 1;
-        public static final int SURFACE = 2;
-        public static final int CAVES = 4;
-        public static final int DECORATIONS = 8;
-        public static final int STRUCTURES = 16;
-        public static final int MOBS = 32;
-        public static final int BIOMES = 64;
-        public static final int POPULATE = 128;
-        public static final int BEDROCK = 256;
-    }
+    // Constants gen_step.
+    public static final int GEN_STEP_NOISE = 1;
+    public static final int GEN_STEP_SURFACE = 2;
+    public static final int GEN_STEP_CAVES = 4;
+    public static final int GEN_STEP_DECORATIONS = 8;
+    public static final int GEN_STEP_STRUCTURES = 16;
+    public static final int GEN_STEP_MOBS = 32;
+    public static final int GEN_STEP_BIOMES = 64;
+    public static final int GEN_STEP_POPULATE = 128;
+    public static final int GEN_STEP_BEDROCK = 256;
 
-    /** Constants player_record. */
-    public static final class player_record {
-        private player_record() {}
-        public static final int DATA = 1;
-        public static final int STATS = 2;
-        public static final int ADVANCEMENTS = 3;
-    }
+    // Constants player_record.
+    public static final int PLAYER_RECORD_DATA = 1;
+    public static final int PLAYER_RECORD_STATS = 2;
+    public static final int PLAYER_RECORD_ADVANCEMENTS = 3;
 
-    /** Constants generator_flag. */
-    public static final class generator_flag {
-        private generator_flag() {}
-        public static final int REPLACE = 1;
-        public static final int BLOCK_ENTITIES = 2;
-    }
+    // Constants generator_flag.
+    public static final int GENERATOR_FLAG_REPLACE = 1;
+    public static final int GENERATOR_FLAG_BLOCK_ENTITIES = 2;
 
-    /** Constants density_axis. */
-    public static final class density_axis {
-        private density_axis() {}
-        public static final int X = 1;
-        public static final int Y = 2;
-        public static final int Z = 4;
-    }
+    // Constants density_axis.
+    public static final int DENSITY_AXIS_X = 1;
+    public static final int DENSITY_AXIS_Y = 2;
+    public static final int DENSITY_AXIS_Z = 4;
 
     /** Record GenWorld: layout, size and field offsets. */
     public static final class GenWorld {

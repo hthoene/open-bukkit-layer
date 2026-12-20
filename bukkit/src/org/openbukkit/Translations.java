@@ -50,12 +50,12 @@ final class Translations {
         try {
             var s = Native.scratch();
             MemorySegment buf = s.strBuf(4096);
-            if (SoulHosting.vanilla_server_jar(Native.plugin, buf) != SoulCore.status.OK) {
+            if (SoulHosting.vanilla_server_jar(Native.plugin, buf) != SoulCore.STATUS_OK) {
                 return Map.of();
             }
             return read(Path.of(Native.string(buf, true)));
         } catch (RuntimeException | LinkageError e) {
-            Native.log(SoulCore.log_level.DEBUG, "No English texts: " + e);
+            Native.log(SoulCore.LOG_LEVEL_DEBUG, "No English texts: " + e);
             return Map.of();
         }
     }
@@ -78,7 +78,7 @@ final class Translations {
                 }
             }
         } catch (Exception e) {
-            Native.log(SoulCore.log_level.DEBUG, "No English texts from Minecraft's server jar: " + e);
+            Native.log(SoulCore.LOG_LEVEL_DEBUG, "No English texts from Minecraft's server jar: " + e);
         }
         return Map.of();
     }

@@ -119,11 +119,11 @@ final class SelfTestKinds {
         } catch (IllegalStateException e) {
             otherThrows = true;
         }
-        held.keep(org.openbukkit.abi.SoulEntities.prop.HEIGHT, 1.0);
+        held.keep(org.openbukkit.abi.SoulEntities.PROP_HEIGHT, 1.0);
         check(
                 !held.isValid()
-                        && held.kept(org.openbukkit.abi.SoulEntities.prop.WIDTH, 0) == 0.5
-                        && remover.kept(org.openbukkit.abi.SoulEntities.prop.HEIGHT, 0) == 1.0
+                        && held.kept(org.openbukkit.abi.SoulEntities.PROP_WIDTH, 0) == 0.5
+                        && remover.kept(org.openbukkit.abi.SoulEntities.PROP_HEIGHT, 0) == 1.0
                         && otherThrows,
                 "a removed entity's other facade answers from the removal's kept state, another entity's does not");
     }

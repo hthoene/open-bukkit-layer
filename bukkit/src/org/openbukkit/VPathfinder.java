@@ -142,7 +142,7 @@ final class VPathfinder implements Pathfinder {
         double y = to.getY();
         double z = to.getZ();
         var s = Native.scratch();
-        return SoulAi.navigate(Ctx.current(), s.uuid(id), s.vec3(x, y, z), speed) == SoulCore.status.OK;
+        return SoulAi.navigate(Ctx.current(), s.uuid(id), s.vec3(x, y, z), speed) == SoulCore.STATUS_OK;
     }
 
     private int navFlags() {

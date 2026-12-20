@@ -337,11 +337,11 @@ public final class Packets {
         MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
         bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
         bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
-        int flags = filters ? 0 : SoulNetwork.packet_send.SKIP_LISTENERS;
+        int flags = filters ? 0 : SoulNetwork.PACKET_SEND_SKIP_LISTENERS;
         int status = send
                 ? SoulNetwork.send(Native.plugin, uuid, bytes, flags)
                 : SoulNetwork.receive(Native.plugin, uuid, bytes, flags);
-        if (status == SoulCore.status.NOT_FOUND) {
+        if (status == SoulCore.STATUS_NOT_FOUND) {
             return;
         }
         if (status != SoulCore.STATUS_OK) {

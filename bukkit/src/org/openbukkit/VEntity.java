@@ -820,7 +820,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     public void clearActiveItem() {
         // An idle player's hand needs no world write when reset by a packet listener.
         if (!(this instanceof VPlayer) || Ctx.mine() || hasActiveItem()) {
-            setProp(SoulEntities.prop.ITEM_USE_END, SoulEntities.item_use_end.STOP, "LivingEntity.clearActiveItem");
+            setProp(SoulEntities.PROP_ITEM_USE_END, SoulEntities.ITEM_USE_END_STOP, "LivingEntity.clearActiveItem");
         }
         keep(KEPT_ITEM_USE_TICKS, 0);
     }

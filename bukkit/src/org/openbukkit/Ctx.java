@@ -40,7 +40,7 @@ public final class Ctx {
         // Not the scratch memory: the caller's arguments may live there.
         MemorySegment out = java.lang.foreign.Arena.ofAuto().allocate(java.lang.foreign.ValueLayout.ADDRESS);
         int status = SoulScheduler.thread_ctx(Native.plugin, out);
-        return status == SoulCore.status.OK ? out.get(java.lang.foreign.ValueLayout.ADDRESS, 0) : MemorySegment.NULL;
+        return status == SoulCore.STATUS_OK ? out.get(java.lang.foreign.ValueLayout.ADDRESS, 0) : MemorySegment.NULL;
     }
 
     /** Enters (or, with {@link MemorySegment#NULL}, leaves) a callback's context on this thread. */
@@ -100,8 +100,8 @@ public final class Ctx {
             return;
         }
         throw switch (status) {
-            case SoulCore.status.NOT_FOUND -> new IllegalStateException(what + ": not loaded or not found");
-            case SoulCore.status.UNSUPPORTED -> {
+            case SoulCore.STATUS_NOT_FOUND -> new IllegalStateException(what + ": not loaded or not found");
+            case SoulCore.STATUS_UNSUPPORTED -> {
                 String message = Native.lastError();
                 yield new UnsupportedOperationException(what + " is not supported by this server"
                         + (message == null || message.isEmpty() ? "" : ": " + message));

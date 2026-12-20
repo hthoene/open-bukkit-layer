@@ -266,7 +266,7 @@ public abstract class VBlockInventory extends VInventory {
         }
         int status = NativeBatch.setSlots(h, first, stacks);
         if (bound != null && status != NativeBatch.MISSING) Ctx.check(status, "Live block slots");
-        return status == org.openbukkit.abi.SoulCore.status.OK;
+        return status == org.openbukkit.abi.SoulCore.STATUS_OK;
     }
 
     /**

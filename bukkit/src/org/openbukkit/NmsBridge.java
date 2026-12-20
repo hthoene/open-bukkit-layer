@@ -268,7 +268,7 @@ final class NmsBridge implements NmsHost {
     @Override
     public void sendPacket(UUID player, byte[] body, boolean skipListeners) {
         var s = Native.scratch();
-        int flags = skipListeners ? SoulNetwork.packet_send.SKIP_LISTENERS : 0;
+        int flags = skipListeners ? SoulNetwork.PACKET_SEND_SKIP_LISTENERS : 0;
         SoulNetwork.send(Native.plugin, s.uuid(player), bytes(s, body), flags);
     }
 

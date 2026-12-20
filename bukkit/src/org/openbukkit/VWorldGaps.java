@@ -322,7 +322,7 @@ interface VWorldGaps extends World {
             if (spawn(e, at, world) != null) return e;
             if (state == null || state(e) != state) return null;
             int refused = state.refused;
-            if (refused != SoulCore.status.OK && WorldEvents.spawnCancelled()) return e;
+            if (refused != SoulCore.STATUS_OK && WorldEvents.spawnCancelled()) return e;
             return null;
         }
 

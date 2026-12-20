@@ -45,19 +45,19 @@ final class PlayerActionEvents {
     private PlayerActionEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(PlayerBucketEmptyEvent.class, SoulEvents.event.PLAYER_BUCKET);
-        m.put(PlayerBucketFillEvent.class, SoulEvents.event.PLAYER_BUCKET);
-        m.put(PlayerLocaleChangeEvent.class, SoulEvents.event.PLAYER_LOCALE_CHANGE);
-        m.put(PlayerEggThrowEvent.class, SoulEvents.event.PLAYER_EGG_THROW);
-        m.put(PlayerPickupArrowEvent.class, SoulEvents.event.PLAYER_PICKUP_ARROW);
-        m.put(PlayerPickItemEvent.class, SoulEvents.event.PLAYER_PICK_BLOCK);
-        m.put(PlayerPickBlockEvent.class, SoulEvents.event.PLAYER_PICK_BLOCK);
-        m.put(PlayerPickEntityEvent.class, SoulEvents.event.PLAYER_PICK_ENTITY);
-        m.put(PlayerRecipeBookClickEvent.class, SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK);
-        m.put(PlayerAdvancementCriterionGrantEvent.class, SoulEvents.event.PLAYER_ADVANCEMENT_CRITERION);
-        m.put(BlockReceiveGameEvent.class, SoulEvents.event.BLOCK_RECEIVE_GAME_EVENT);
-        m.put(PlayerTrackEntityEvent.class, SoulEvents.event.PLAYER_TRACK_ENTITY);
-        m.put(PlayerUntrackEntityEvent.class, SoulEvents.event.PLAYER_UNTRACK_ENTITY);
+        m.put(PlayerBucketEmptyEvent.class, SoulEvents.EVENT_PLAYER_BUCKET);
+        m.put(PlayerBucketFillEvent.class, SoulEvents.EVENT_PLAYER_BUCKET);
+        m.put(PlayerLocaleChangeEvent.class, SoulEvents.EVENT_PLAYER_LOCALE_CHANGE);
+        m.put(PlayerEggThrowEvent.class, SoulEvents.EVENT_PLAYER_EGG_THROW);
+        m.put(PlayerPickupArrowEvent.class, SoulEvents.EVENT_PLAYER_PICKUP_ARROW);
+        m.put(PlayerPickItemEvent.class, SoulEvents.EVENT_PLAYER_PICK_BLOCK);
+        m.put(PlayerPickBlockEvent.class, SoulEvents.EVENT_PLAYER_PICK_BLOCK);
+        m.put(PlayerPickEntityEvent.class, SoulEvents.EVENT_PLAYER_PICK_ENTITY);
+        m.put(PlayerRecipeBookClickEvent.class, SoulEvents.EVENT_PLAYER_RECIPE_BOOK_CLICK);
+        m.put(PlayerAdvancementCriterionGrantEvent.class, SoulEvents.EVENT_PLAYER_ADVANCEMENT_CRITERION);
+        m.put(BlockReceiveGameEvent.class, SoulEvents.EVENT_BLOCK_RECEIVE_GAME_EVENT);
+        m.put(PlayerTrackEntityEvent.class, SoulEvents.EVENT_PLAYER_TRACK_ENTITY);
+        m.put(PlayerUntrackEntityEvent.class, SoulEvents.EVENT_PLAYER_UNTRACK_ENTITY);
     }
 
     static Events.State create(int kind, MemorySegment h) {
@@ -72,8 +72,8 @@ final class PlayerActionEvents {
                 recipe(h.reinterpret(SoulEvents.RecipeBookClickEvent.SIZE));
             case SoulEvents.EVENT_PLAYER_ADVANCEMENT_CRITERION ->
                 criterion(h.reinterpret(SoulEvents.AdvancementCriterionEvent.SIZE));
-            case SoulEvents.event.BLOCK_RECEIVE_GAME_EVENT -> gameEvent(h.reinterpret(SoulEvents.BlockGameEvent.SIZE));
-            case SoulEvents.event.PLAYER_TRACK_ENTITY, SoulEvents.event.PLAYER_UNTRACK_ENTITY ->
+            case SoulEvents.EVENT_BLOCK_RECEIVE_GAME_EVENT -> gameEvent(h.reinterpret(SoulEvents.BlockGameEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_TRACK_ENTITY, SoulEvents.EVENT_PLAYER_UNTRACK_ENTITY ->
                 track(kind, h.reinterpret(SoulEvents.TrackEntityEvent.SIZE));
             default -> null;
         };
@@ -265,7 +265,7 @@ final class PlayerActionEvents {
      * answers as Paper's removed entity, from the place the server reports it was last.
      */
     private static Events.State track(int kind, MemorySegment e) {
-        boolean untrack = kind == SoulEvents.event.PLAYER_UNTRACK_ENTITY;
+        boolean untrack = kind == SoulEvents.EVENT_PLAYER_UNTRACK_ENTITY;
         VPlayer p = player(e, SoulEvents.TrackEntityEvent.player);
         var at = Events.location(e, SoulEvents.TrackEntityEvent.at);
         if (p == null

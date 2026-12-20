@@ -111,7 +111,7 @@ public abstract class VEntityCommon extends VEntityBase {
     public void setFireTicks(int ticks) {
         // A bolt not in the world yet keeps a fresh entity's fire: setting that changes nothing.
         if (ticks == 0 && freshUntilSpawn()) return;
-        setProp(SoulEntities.prop.FIRE_TICKS, ticks, "Entity.setFireTicks");
+        setProp(SoulEntities.PROP_FIRE_TICKS, ticks, "Entity.setFireTicks");
     }
 
     @Override
@@ -850,11 +850,11 @@ public abstract class VEntityCommon extends VEntityBase {
         // An entity a spawn event announced (a struck bolt) is not in the world before the event
         // ends, nor readable while the world is busy adding it: it has no name of its own yet, in
         // every stage of the event (each stage is a read epoch of its own).
-        if (status[0] == SoulCore.status.NOT_FOUND) {
+        if (status[0] == SoulCore.STATUS_NOT_FOUND) {
             if (pendingEpoch < 0) requirePresent();
             return null;
         }
-        if (status[0] == SoulCore.status.WRONG_OWNER && pendingEpoch >= 0) return null;
+        if (status[0] == SoulCore.STATUS_WRONG_OWNER && pendingEpoch >= 0) return null;
         Ctx.check(status[0], "Entity.customName");
         return net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
                 .deserialize(json);

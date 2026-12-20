@@ -156,7 +156,7 @@ final class VEntityBody {
      * its {@code setRemoved} does; the entity left its world once.
      */
     static boolean removedByPlugin(Entity e) {
-        return removeCause(e) == org.openbukkit.abi.SoulEvents.remove_cause.PLUGIN;
+        return removeCause(e) == org.openbukkit.abi.SoulEvents.REMOVE_CAUSE_PLUGIN;
     }
 
     /** The remembered cause of the entity's removal, -1 when the layer did not see it. */

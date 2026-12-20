@@ -212,7 +212,7 @@ public final class Npcs {
         MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
         bytes.set(java.lang.foreign.ValueLayout.ADDRESS, SoulCore.Bytes.ptr, data);
         bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulCore.Bytes.len, b.length);
-        return SoulNetwork.send(Native.plugin, s.uuid(player), bytes, 0) == SoulCore.status.OK;
+        return SoulNetwork.send(Native.plugin, s.uuid(player), bytes, 0) == SoulCore.STATUS_OK;
     }
 
     /** Appends a protocol VarInt. */

@@ -96,7 +96,7 @@ final class BatchChunks {
                 ? SoulChunks.write_queued(Native.plugin, handle, d)
                 : SoulChunks.read_queued(Native.plugin, handle, d);
         MemorySegment ctx = Ctx.callback();
-        if (status == SoulCore.status.WRONG_OWNER && !ctx.equals(MemorySegment.NULL)) {
+        if (status == SoulCore.STATUS_WRONG_OWNER && !ctx.equals(MemorySegment.NULL)) {
             status = write ? SoulChunks.write(ctx, handle, d) : SoulChunks.read(ctx, handle, d);
         }
         return status;

@@ -600,6 +600,13 @@ SCENARIOS = [
         "b !click 30", "b !click 0", "wait 1", "b !click 2", "b !click 31", "wait 1",
         "run uses_open ct uses", "b !close", "wait 1", "probe traded player pt00001", "run uses_closed ct uses",
         "con clear pt00001",
+        # A plugin's own chest whose click and close listeners rewrite every slot unchanged (an empty
+        # slot emptied, the contents set to themselves): the clicks still run and close returns the
+        # cursor; no item is lost, doubled or put back (stone picked up and put back, the sword into
+        # the player's slot 12, the stone on the cursor when the menu closes).
+        "con ct menu pt00001", "wait 2", "b !click 0", "wait 1", "b !click 0", "wait 1", "b !click 4", "wait 1",
+        "b !click 30", "wait 1", "run menu_click ct menuitems pt00001", "b !click 0", "wait 1", "b !close",
+        "wait 1", "run menu_closed ct menuitems pt00001", "con clear pt00001",
         # A chest and its comparator: plugin writes, comparator output after the tick, /data get.
         "con setblock -2 200 -2 chest[facing=south]", "con setblock -2 200 -1 comparator[facing=north]",
         "run put ct put -2 200 -2 0 DIAMOND 64", "wait 1", "run cmp_one data get block -2 200 -1 OutputSignal",

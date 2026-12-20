@@ -57,6 +57,10 @@ import org.bukkit.structure.Structure;
  *   <li>{@code guard x y z} / {@code guard off}: while a player clicks into that container's menu,
  *       the clicked slot's stack moves into the player's inventory in the click event (a plugin
  *       writing the container in the same tick as the click).
+ *   <li>{@code menu player}, {@code menuitems player}: a plugin's own chest (STONE x3 in slot 0,
+ *       a DIAMOND_SWORD in slot 4) opened for a player; its click and close listeners write every
+ *       slot with what it already holds (an empty slot emptied, setContents with the contents) in
+ *       it and in the player's inventory, which must neither undo the click nor change an item.
  *   <li>{@code churn x y z ticks}: every tick one item moves from the first filled slot to the
  *       last slot (read and write in one tick, against a hopper that pulls at the same time).
  *   <li>{@code breakwrite x y z}: writes a slot, breaks the block and writes again in one tick.
@@ -76,6 +80,7 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
     private static final int FAR = 4000;
 
     private Block guarded;
+    private Inventory menu;
     private List<String> viewing;
     private Merchant merchant;
     private Villager villager;
@@ -157,6 +162,7 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
                 guarded = a[0].equals("off") ? null : block(a, 0);
                 yield guarded == null ? "off" : "on";
             }
+            case "menu", "menuitems" -> menu(action, Bukkit.getPlayerExact(a[0]));
             case "churn" -> churn(block(a, 0), Integer.parseInt(a[3]));
             case "breakwrite" -> breakWrite(block(a, 0));
             case "far" -> {
@@ -440,6 +446,44 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
     public void onClose(InventoryCloseEvent event) {
         if (viewing != null && event.getInventory() instanceof DoubleChestInventory chest)
             viewing.add("close " + viewers(chest));
+    }
+
+    /** A plugin's own chest opened for a player ({@code menu}), or what it and the player hold. */
+    private String menu(String action, Player p) {
+        if (action.equals("menu")) {
+            menu = Bukkit.createInventory(null, 27);
+            menu.setItem(0, new ItemStack(Material.STONE, 3));
+            menu.setItem(4, new ItemStack(Material.DIAMOND_SWORD));
+            return "open " + (p.openInventory(menu) != null);
+        }
+        ItemStack cursor = p.getItemOnCursor();
+        return "menu " + describe(menu) + " player " + describe(p.getInventory()) + " cursor " + cursor.getType() + " x"
+                + cursor.getAmount();
+    }
+
+    /** Writes that change nothing: an empty slot emptied, the contents set to themselves. */
+    private static void rewrite(Inventory inv) {
+        int empty = inv.firstEmpty();
+        if (empty >= 0) {
+            inv.setItem(empty, null);
+        }
+        inv.setContents(inv.getContents());
+    }
+
+    @EventHandler
+    public void onMenuClick(InventoryClickEvent event) {
+        if (menu != null && event.getView().getTopInventory() == menu) {
+            rewrite(menu);
+            rewrite(event.getWhoClicked().getInventory());
+        }
+    }
+
+    @EventHandler
+    public void onMenuClose(InventoryCloseEvent event) {
+        if (menu != null && event.getInventory() == menu) {
+            rewrite(menu);
+            rewrite(event.getPlayer().getInventory());
+        }
     }
 
     /** A plugin moving the clicked stack out of the guarded container in the click event. */

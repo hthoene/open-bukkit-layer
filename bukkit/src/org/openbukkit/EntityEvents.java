@@ -253,15 +253,17 @@ final class EntityEvents {
             return null;
         }
         // Paper's converted mob is not in the world during the event: it answers where the old
-        // one is, with a new mob's values, until the server adds it.
+        // one is until the server adds it. A server that makes it before the event (as Paper does)
+        // answers its reads and keeps its writes; otherwise it answers a new mob's values.
         Entity to = VEntity.pending(
                 w, toId, VEntity.typeOf(WorldEvents.key(e, SoulEvents.TransformEvent.new_kind)), from.getLocation());
+        boolean fresh = !made(toId);
         // Paper's zap events come first for a lightning conversion.
         Event zap = e.get(JAVA_INT, SoulEvents.TransformEvent.reason) == SoulEvents.TRANSFORM_REASON_LIGHTNING
                 ? ActionEventsMore.zap(from, to)
                 : null;
         if (!Events.listens(EntityTransformEvent.class)) {
-            return zap == null ? null : ((VEntity) to).announcedBy(EventStates.Fire.of(e, zap), true);
+            return zap == null ? null : ((VEntity) to).announcedBy(EventStates.Fire.of(e, zap), fresh);
         }
         EntityTransformEvent.TransformReason reason = switch (e.get(JAVA_INT, SoulEvents.TransformEvent.reason)) {
             case SoulEvents.TRANSFORM_REASON_CURED -> EntityTransformEvent.TransformReason.CURED;
@@ -282,7 +284,15 @@ final class EntityEvents {
                         zap == null
                                 ? EventStates.Fire.of(e, transform)
                                 : new EventStates.Fire(e, List.of(zap, transform), null),
-                        true);
+                        fresh);
+    }
+
+    /** Whether the server has the entity with this id (made, maybe not added to its world yet). */
+    private static boolean made(UUID id) {
+        var s = org.openbukkit.jvm.Native.scratch();
+        MemorySegment out = s.alloc(org.openbukkit.abi.SoulCore.Location.SIZE);
+        return org.openbukkit.abi.SoulEntities.location(Ctx.current(), s.uuid(id), out)
+                == org.openbukkit.abi.SoulCore.STATUS_OK;
     }
 
     private static Events.State resurrect(MemorySegment e) {

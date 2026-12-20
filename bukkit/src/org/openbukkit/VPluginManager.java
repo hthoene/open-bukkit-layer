@@ -432,18 +432,29 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         call(event, null);
     }
 
-    /** Whether this thread runs the listeners of an asynchronous event (Paper runs them off the main thread). */
-    private static final ThreadLocal<Boolean> ASYNC_EVENT = new ThreadLocal<>();
+    /**
+     * The callback whose code runs the listeners of an asynchronous event on this thread (Paper
+     * runs them off the main thread): its context's address, 0 outside a callback. A callback
+     * nested in them (an event of another world that this thread runs for it) is not asynchronous.
+     */
+    private static final ThreadLocal<Long> ASYNC_EVENT = new ThreadLocal<>();
 
     static boolean inAsyncEvent() {
-        return ASYNC_EVENT.get() != null;
+        Long frame = ASYNC_EVENT.get();
+        return frame != null && frame == frame();
+    }
+
+    /** The callback this thread runs, as {@link #ASYNC_EVENT} names it. */
+    private static long frame() {
+        return Ctx.callback().address();
     }
 
     /** Calls the listeners of one priority ({@code null}: all) of an event. */
     void call(Event event, EventPriority only) {
-        boolean async = event.isAsynchronous() && ASYNC_EVENT.get() == null;
+        boolean async = event.isAsynchronous() && !inAsyncEvent();
+        Long outer = ASYNC_EVENT.get();
         if (async) {
-            ASYNC_EVENT.set(Boolean.TRUE);
+            ASYNC_EVENT.set(frame());
         }
         try {
             for (RegisteredListener listener : event.getHandlers().getRegisteredListeners()) {
@@ -454,7 +465,11 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             }
         } finally {
             if (async) {
-                ASYNC_EVENT.remove();
+                if (outer == null) {
+                    ASYNC_EVENT.remove();
+                } else {
+                    ASYNC_EVENT.set(outer);
+                }
             }
         }
     }

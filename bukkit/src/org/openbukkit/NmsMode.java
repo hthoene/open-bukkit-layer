@@ -711,6 +711,16 @@ public final class NmsMode {
         return NmsEntities.create((VWorld) world, at, type, randomize);
     }
 
+    /** The saved data (SNBT) of a Mojang entity that is only in a shadow level ({@link VEntity#shadow}). */
+    static String shadowData(Object entity) {
+        return NmsEntities.data(entity);
+    }
+
+    /** Loads a Mojang entity that is only in a shadow level from data (SNBT), as {@code /data merge} does. */
+    static void setShadowData(Object entity, String snbt) {
+        NmsEntities.load(entity, snbt);
+    }
+
     /** A loaded chunk of a world's shadow level ({@code CraftChunk.getHandle()}); null when not loaded. */
     public static Object chunk(Object world, int x, int z) {
         return NmsBridge.chunk((VWorld) world, x, z);

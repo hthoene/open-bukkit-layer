@@ -184,6 +184,7 @@ public final class VEntityKinds {
     }
 
     static Map<String, Object> nbt(Entity e) {
+        if (e instanceof VEntity v && v.shadow != null) return compound(NmsMode.shadowData(v.shadow));
         Map<String, Object> detached = detached(e);
         if (detached != null) {
             var state = VWorldGaps.Unspawned.state(e);
@@ -196,6 +197,12 @@ public final class VEntityKinds {
 
     static void merge(Entity e, Map<String, Object> values) {
         if (VEntity.editRemoved(e, d -> mergeInto(d, compound(Snbt.write(values))))) {
+            return;
+        }
+        if (e instanceof VEntity v && v.shadow != null) {
+            Map<String, Object> data = nbt(e);
+            mergeInto(data, compound(Snbt.write(values)));
+            NmsMode.setShadowData(v.shadow, Snbt.write(data));
             return;
         }
         Map<String, Object> detached = detached(e);
@@ -212,6 +219,12 @@ public final class VEntityKinds {
 
     static void removeField(Entity entity, String... path) {
         if (VEntity.editRemoved(entity, data -> removeFrom(data, path, 0))) return;
+        if (entity instanceof VEntity v && v.shadow != null) {
+            Map<String, Object> data = nbt(entity);
+            removeFrom(data, path, 0);
+            NmsMode.setShadowData(v.shadow, Snbt.write(data));
+            return;
+        }
         Map<String, Object> detached = detached(entity);
         if (detached != null) {
             removeFrom(detached, path, 0);

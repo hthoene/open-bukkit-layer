@@ -19,6 +19,10 @@ final class EntityHandles {
 
     /** The Mojang entity of a Bukkit entity object: its own handle, a player's or the entity's mirror. */
     static Object of(VEntity entity) {
+        Object shadow = entity.shadow;
+        if (shadow != null) {
+            return shadow;
+        }
         if (entity instanceof DetachedHuman d) {
             return d.entity;
         }
@@ -69,6 +73,7 @@ final class EntityHandles {
 
     /** A plugin's Mojang entity became the mirror of a new entity of Soulshale's world ({@link NmsHost#adopted}). */
     static void adopted(net.minecraft.world.entity.Entity e) {
+        NmsEntities.adopted(e);
         if (e.getClass().getClassLoader() == net.minecraft.world.entity.Entity.class.getClassLoader()) {
             return; // Mojang's own class: the layer's object
         }

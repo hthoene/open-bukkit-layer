@@ -150,7 +150,7 @@ final class MenuEvents {
         }
         String type = str(e, SoulEvents.ResultPrepareEvent.menu_type);
         VInventoryView view = view(p, type);
-        ItemStack result = WorldEvents.stack(e, SoulEvents.ResultPrepareEvent.result);
+        ItemStack result = ContainerEvents.result(WorldEvents.stack(e, SoulEvents.ResultPrepareEvent.result));
         PrepareResultEvent event = switch (type) {
             case "minecraft:smithing" -> new PrepareSmithingEvent(view, result);
             case "minecraft:grindstone" -> new PrepareGrindstoneEvent(view, result);

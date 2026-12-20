@@ -75,10 +75,15 @@ final class ContainerEvents {
         };
     }
 
+    /** A prepare event's result as Paper reads it from the result slot: null when it is empty. */
+    static ItemStack result(ItemStack stack) {
+        return stack == null || stack.isEmpty() ? null : stack;
+    }
+
     /** Writes a changed stack into a stack handle field (a new handle the host takes). */
     static Runnable stackBack(
             MemorySegment e, long offset, java.util.function.Supplier<ItemStack> now, ItemStack first) {
-        ItemStack[] written = {first.clone()};
+        ItemStack[] written = {first == null ? ItemStack.empty() : first.clone()};
         return () -> {
             ItemStack s = now.get();
             ItemStack v = s == null ? ItemStack.empty() : s;
@@ -279,7 +284,7 @@ final class ContainerEvents {
                 return null;
             }
             return new AnvilPrepare(
-                    e, VMenuViews.anvilView(p), WorldEvents.stack(e, SoulEvents.AnvilPrepareEvent.result));
+                    e, VMenuViews.anvilView(p), result(WorldEvents.stack(e, SoulEvents.AnvilPrepareEvent.result)));
         }
 
         @Override

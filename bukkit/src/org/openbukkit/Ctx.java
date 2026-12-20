@@ -67,10 +67,23 @@ public final class Ctx {
      * Whether this thread is the server's main thread as plugins see it ({@code Bukkit.isPrimaryThread}):
      * it runs a callback, or it loads the plugins, which Paper does on its main thread
      * (ProtocolLib registers the packet types it meets in {@code onLoad} at once there, and
-     * schedules them otherwise).
+     * schedules them otherwise), or it fires a created world's {@code WorldInitEvent} outside the
+     * creating callback's context ({@link #initializing}), which Paper fires on its main thread.
      */
     public static boolean primary() {
-        return mine() || loading == Thread.currentThread();
+        return mine() || loading == Thread.currentThread() || INITIALIZING.get();
+    }
+
+    /** Whether this thread fires a created world's {@code WorldInitEvent} ({@link VServerWorlds#initCreated}). */
+    private static final ThreadLocal<Boolean> INITIALIZING = ThreadLocal.withInitial(() -> false);
+
+    /**
+     * Marks this thread as firing a created world's {@code WorldInitEvent} outside a callback's
+     * context, or with false, no longer; it is the main thread as plugins see it, as the callback
+     * that created the world.
+     */
+    static void initializing(boolean on) {
+        INITIALIZING.set(on);
     }
 
     /** Whether this thread runs the current callback, so {@link #current} is its context. */

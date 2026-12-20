@@ -120,7 +120,7 @@ final class ApiEvents {
 
     /** A plugin removes {@code entity}: Paper's removal events now, cause {@code PLUGIN}. */
     static void removed(Entity entity) {
-        VEntityBody.removed(entity, SoulEvents.remove_cause.PLUGIN);
+        VEntityBody.removed(entity, SoulEvents.REMOVE_CAUSE_PLUGIN);
         if (Events.listens(EntityRemoveFromWorldEvent.class)) {
             call(new EntityRemoveFromWorldEvent(entity, entity.getWorld()));
         }

@@ -29,18 +29,18 @@ final class TradeEvents {
     private TradeEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(TradeSelectEvent.class, SoulEvents.event.TRADE_SELECT);
-        m.put(PlayerTradeEvent.class, SoulEvents.event.PLAYER_TRADE);
-        m.put(PlayerPurchaseEvent.class, SoulEvents.event.PLAYER_TRADE);
-        m.put(VillagerAcquireTradeEvent.class, SoulEvents.event.VILLAGER_ACQUIRE_TRADE);
-        m.put(VillagerReplenishTradeEvent.class, SoulEvents.event.VILLAGER_REPLENISH_TRADE);
+        m.put(TradeSelectEvent.class, SoulEvents.EVENT_TRADE_SELECT);
+        m.put(PlayerTradeEvent.class, SoulEvents.EVENT_PLAYER_TRADE);
+        m.put(PlayerPurchaseEvent.class, SoulEvents.EVENT_PLAYER_TRADE);
+        m.put(VillagerAcquireTradeEvent.class, SoulEvents.EVENT_VILLAGER_ACQUIRE_TRADE);
+        m.put(VillagerReplenishTradeEvent.class, SoulEvents.EVENT_VILLAGER_REPLENISH_TRADE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.TRADE_SELECT -> select(h.reinterpret(SoulEvents.TradeSelectEvent.SIZE));
-            case SoulEvents.event.PLAYER_TRADE -> trade(h.reinterpret(SoulEvents.PlayerTradeEvent.SIZE));
-            case SoulEvents.event.VILLAGER_ACQUIRE_TRADE, SoulEvents.event.VILLAGER_REPLENISH_TRADE ->
+            case SoulEvents.EVENT_TRADE_SELECT -> select(h.reinterpret(SoulEvents.TradeSelectEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_TRADE -> trade(h.reinterpret(SoulEvents.PlayerTradeEvent.SIZE));
+            case SoulEvents.EVENT_VILLAGER_ACQUIRE_TRADE, SoulEvents.EVENT_VILLAGER_REPLENISH_TRADE ->
                 merchant(kind, h.reinterpret(SoulEvents.TradeEvent.SIZE));
             default -> null;
         };
@@ -117,7 +117,7 @@ final class TradeEvents {
 
     /** A new or restocked trade; a trade set in its place (or changed) goes back as offer SNBT. */
     private static Events.State merchant(int kind, MemorySegment e) {
-        boolean acquire = kind == SoulEvents.event.VILLAGER_ACQUIRE_TRADE;
+        boolean acquire = kind == SoulEvents.EVENT_VILLAGER_ACQUIRE_TRADE;
         if (!Events.listens(acquire ? VillagerAcquireTradeEvent.class : VillagerReplenishTradeEvent.class)) {
             return null;
         }
@@ -146,7 +146,7 @@ final class TradeEvents {
         String snbt = snbt(now);
         if (!snbt.isEmpty() && !snbt.equals(written[0])) {
             written[0] = snbt;
-            Events.setText(out, snbt, SoulCore.text_format.PLAIN);
+            Events.setText(out, snbt, SoulCore.TEXT_FORMAT_PLAIN);
         }
     }
 }

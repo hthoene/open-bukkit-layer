@@ -150,7 +150,7 @@ public final class PaperCommands {
         if (BootstrapEvents.handles(c.type)) {
             if (PluginPacks.finished()) {
                 Native.log(
-                        SoulCore.log_level.WARN,
+                        SoulCore.LOG_LEVEL_WARN,
                         plugin.getName() + " registered a handler of " + c.type
                                 + " after the bootstrap: it never runs");
             } else {
@@ -226,8 +226,8 @@ public final class PaperCommands {
                     // reload goes unreported there; at the start it stops the server.
                     Native.log(
                             cause == ReloadableRegistrarEvent.Cause.RELOAD
-                                    ? SoulCore.log_level.DEBUG
-                                    : SoulCore.log_level.ERROR,
+                                    ? SoulCore.LOG_LEVEL_DEBUG
+                                    : SoulCore.LOG_LEVEL_ERROR,
                             "Command registration of " + r.plugin.getName() + " failed: " + Native.trace(t));
                 }
             }
@@ -276,7 +276,7 @@ public final class PaperCommands {
                     r.config.handler.run(event);
                 } catch (Throwable t) {
                     Native.log(
-                            SoulCore.log_level.ERROR,
+                            SoulCore.LOG_LEVEL_ERROR,
                             "Lifecycle handler of " + r.plugin.getName() + " for " + name + " failed: "
                                     + Native.trace(t));
                 }

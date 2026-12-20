@@ -80,7 +80,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
     @SuppressWarnings("ReturnValueIgnored")
     private void atOnceOrAfter(java.util.function.IntSupplier write) {
         int status = write.getAsInt();
-        if (status == SoulCore.status.WRONG_OWNER && Events.depth > 0) {
+        if (status == SoulCore.STATUS_WRONG_OWNER && Events.depth > 0) {
             VInventoryView view = openView;
             long session = view == null ? 0 : view.session;
             Layer.server.scheduler.onWorld(worldId(), () -> {
@@ -289,7 +289,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             String title = Texts.json(view.title);
             long container = custom != null ? custom.container() : 0;
             if (custom != null && container == 0) {
-                Native.log(SoulCore.log_level.WARN, "Could not make the menu's container for " + name);
+                Native.log(SoulCore.LOG_LEVEL_WARN, "Could not make the menu's container for " + name);
                 return;
             }
             if (custom != null) custom.viewers.add(this);
@@ -338,7 +338,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             } finally {
                 openingMenu = false;
             }
-            if (status == SoulCore.status.OK && pendingView == view) {
+            if (status == SoulCore.STATUS_OK && pendingView == view) {
                 view.containerId = windowId.get(JAVA_INT, 0);
                 openView = view;
                 view.watchValidator();
@@ -351,9 +351,9 @@ public abstract class VPlayerMenus extends VPlayerProps {
                 if (view instanceof VMenuViews.Typed typed) typed.syncMachine(true);
                 if (view.top instanceof VMenuInventory m && m.merchant != null) m.merchant.trader = (VPlayer) this;
             } else {
-                if (status != SoulCore.status.OK) {
+                if (status != SoulCore.STATUS_OK) {
                     Native.log(
-                            SoulCore.log_level.WARN, "Could not open a menu for " + name + " (status " + status + ")");
+                            SoulCore.LOG_LEVEL_WARN, "Could not open a menu for " + name + " (status " + status + ")");
                 }
                 if (custom != null) {
                     custom.viewerLeft(this);
@@ -428,7 +428,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
                     int status = requested.remote
                             ? SoulMenuTargets.close_remote(Ctx.current(), scratch.uuid(uuid), session, closed)
                             : SoulMenuTargets.close_target(Ctx.current(), scratch.uuid(uuid), session, closed);
-                    if (status != SoulCore.status.OK || closed.get(JAVA_INT, 0) == 0) return;
+                    if (status != SoulCore.STATUS_OK || closed.get(JAVA_INT, 0) == 0) return;
                 } else
                     SoulInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
             } finally {
@@ -541,7 +541,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         int status = SoulPlayers.spectator_target(Ctx.current(), s.uuid(uuid), out);
-        return status == SoulCore.status.OK ? Layer.server.getEntity(Native.uuid(out)) : null;
+        return status == SoulCore.STATUS_OK ? Layer.server.getEntity(Native.uuid(out)) : null;
     }
 
     @Override

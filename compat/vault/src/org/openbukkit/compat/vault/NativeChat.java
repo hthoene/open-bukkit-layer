@@ -54,9 +54,9 @@ final class NativeChat extends Chat {
         return s == null ? def : Boolean.parseBoolean(s.strip());
     }
 
-    private static final int PREFIX = SoulServices.group_value.PREFIX;
-    private static final int SUFFIX = SoulServices.group_value.SUFFIX;
-    private static final int META = SoulServices.group_value.META;
+    private static final int PREFIX = SoulServices.GROUP_VALUE_PREFIX;
+    private static final int SUFFIX = SoulServices.GROUP_VALUE_SUFFIX;
+    private static final int META = SoulServices.GROUP_VALUE_META;
 
     @Override
     public String getName() {
@@ -65,7 +65,7 @@ final class NativeChat extends Chat {
 
     @Override
     public boolean isEnabled() {
-        return NativeServices.foreignPriority(SoulServices.contract.GROUPS, null) >= 0;
+        return NativeServices.foreignPriority(SoulServices.CONTRACT_GROUPS, null) >= 0;
     }
 
     @Override

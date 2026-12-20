@@ -16,53 +16,35 @@ public final class SoulAi {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 1;
 
-    /** Constants goal_flag. */
-    public static final class goal_flag {
-        private goal_flag() {}
-        public static final int MOVE = 1;
-        public static final int LOOK = 2;
-        public static final int JUMP = 4;
-        public static final int TARGET = 8;
-    }
+    // Constants goal_flag.
+    public static final int GOAL_FLAG_MOVE = 1;
+    public static final int GOAL_FLAG_LOOK = 2;
+    public static final int GOAL_FLAG_JUMP = 4;
+    public static final int GOAL_FLAG_TARGET = 8;
 
-    /** Constants goal_action. */
-    public static final class goal_action {
-        private goal_action() {}
-        public static final int MOVE = 1;
-        public static final int LOOK = 2;
-        public static final int JUMP = 4;
-        public static final int TARGET = 8;
-        public static final int STOP = 16;
-    }
+    // Constants goal_action.
+    public static final int GOAL_ACTION_MOVE = 1;
+    public static final int GOAL_ACTION_LOOK = 2;
+    public static final int GOAL_ACTION_JUMP = 4;
+    public static final int GOAL_ACTION_TARGET = 8;
+    public static final int GOAL_ACTION_STOP = 16;
 
-    /** Constants goal_clear. */
-    public static final class goal_clear {
-        private goal_clear() {}
-        public static final int GOALS = 1;
-        public static final int TARGETS = 2;
-    }
+    // Constants goal_clear.
+    public static final int GOAL_CLEAR_GOALS = 1;
+    public static final int GOAL_CLEAR_TARGETS = 2;
 
-    /** Constants nav_flag. */
-    public static final class nav_flag {
-        private nav_flag() {}
-        public static final int OPEN_DOORS = 1;
-        public static final int PASS_DOORS = 2;
-        public static final int FLOAT = 4;
-    }
+    // Constants nav_flag.
+    public static final int NAV_FLAG_OPEN_DOORS = 1;
+    public static final int NAV_FLAG_PASS_DOORS = 2;
+    public static final int NAV_FLAG_FLOAT = 4;
 
-    /** Constants path_point. */
-    public static final class path_point {
-        private path_point() {}
-        public static final int NEXT = 1;
-        public static final int REACHES = 2;
-    }
+    // Constants path_point.
+    public static final int PATH_POINT_NEXT = 1;
+    public static final int PATH_POINT_REACHES = 2;
 
-    /** Constants npc_flag. */
-    public static final class npc_flag {
-        private npc_flag() {}
-        public static final int LISTED = 1;
-        public static final int AI = 2;
-    }
+    // Constants npc_flag.
+    public static final int NPC_FLAG_LISTED = 1;
+    public static final int NPC_FLAG_AI = 2;
 
     /** Record GoalMob: layout, size and field offsets. */
     public static final class GoalMob {

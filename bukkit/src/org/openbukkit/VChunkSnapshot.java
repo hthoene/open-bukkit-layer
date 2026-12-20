@@ -108,7 +108,7 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
                 WorldApi.section(sec, minSection + i, palette[i], index[i], biome[i]);
             }
             MemorySegment req = arena.allocate(SoulChunks.ChunkData.SIZE, 8);
-            WorldApi.chunkData(req, x, z, load ? SoulChunks.batch_flag.LOAD : 0);
+            WorldApi.chunkData(req, x, z, load ? SoulChunks.BATCH_FLAG_LOAD : 0);
             WorldApi.items(req, SoulChunks.ChunkData.sections, sections, count);
             Native.scratch();
             Ctx.check(WorldApi.read(world.id, req), "Chunk.getChunkSnapshot");
@@ -190,7 +190,7 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
         } catch (UnsupportedOperationException e) {
             return null;
         }
-        if (status != SoulCore.status.OK) {
+        if (status != SoulCore.STATUS_OK) {
             return null;
         }
         byte[] all = Native.sunkBytes();

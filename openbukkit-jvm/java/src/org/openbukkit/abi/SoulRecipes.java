@@ -16,43 +16,34 @@ public final class SoulRecipes {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 4;
 
-    /** Constants recipe_type. */
-    public static final class recipe_type {
-        private recipe_type() {}
-        public static final int UNKNOWN = 0;
-        public static final int SHAPED = 1;
-        public static final int SHAPELESS = 2;
-        public static final int TRANSMUTE = 3;
-        public static final int SMELTING = 4;
-        public static final int BLASTING = 5;
-        public static final int SMOKING = 6;
-        public static final int CAMPFIRE_COOKING = 7;
-        public static final int STONECUTTING = 8;
-        public static final int SMITHING_TRANSFORM = 9;
-        public static final int SMITHING_TRIM = 10;
-        public static final int BREWING = 11;
-    }
+    // Constants recipe_type.
+    public static final int RECIPE_TYPE_UNKNOWN = 0;
+    public static final int RECIPE_TYPE_SHAPED = 1;
+    public static final int RECIPE_TYPE_SHAPELESS = 2;
+    public static final int RECIPE_TYPE_TRANSMUTE = 3;
+    public static final int RECIPE_TYPE_SMELTING = 4;
+    public static final int RECIPE_TYPE_BLASTING = 5;
+    public static final int RECIPE_TYPE_SMOKING = 6;
+    public static final int RECIPE_TYPE_CAMPFIRE_COOKING = 7;
+    public static final int RECIPE_TYPE_STONECUTTING = 8;
+    public static final int RECIPE_TYPE_SMITHING_TRANSFORM = 9;
+    public static final int RECIPE_TYPE_SMITHING_TRIM = 10;
+    public static final int RECIPE_TYPE_BREWING = 11;
 
-    /** Constants recipe_category. */
-    public static final class recipe_category {
-        private recipe_category() {}
-        public static final int UNKNOWN = 0;
-        public static final int BUILDING = 1;
-        public static final int REDSTONE = 2;
-        public static final int EQUIPMENT = 3;
-        public static final int MISC = 4;
-        public static final int FOOD = 5;
-        public static final int BLOCKS = 6;
-    }
+    // Constants recipe_category.
+    public static final int RECIPE_CATEGORY_UNKNOWN = 0;
+    public static final int RECIPE_CATEGORY_BUILDING = 1;
+    public static final int RECIPE_CATEGORY_REDSTONE = 2;
+    public static final int RECIPE_CATEGORY_EQUIPMENT = 3;
+    public static final int RECIPE_CATEGORY_MISC = 4;
+    public static final int RECIPE_CATEGORY_FOOD = 5;
+    public static final int RECIPE_CATEGORY_BLOCKS = 6;
 
-    /** Constants choice_kind. */
-    public static final class choice_kind {
-        private choice_kind() {}
-        public static final int UNKNOWN = 0;
-        public static final int ITEM = 1;
-        public static final int TAG = 2;
-        public static final int STACK = 3;
-    }
+    // Constants choice_kind.
+    public static final int CHOICE_KIND_UNKNOWN = 0;
+    public static final int CHOICE_KIND_ITEM = 1;
+    public static final int CHOICE_KIND_TAG = 2;
+    public static final int CHOICE_KIND_STACK = 3;
 
     /** Record RecipeChoice: layout, size and field offsets. */
     public static final class RecipeChoice {

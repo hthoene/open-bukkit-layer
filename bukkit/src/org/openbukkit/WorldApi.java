@@ -30,7 +30,7 @@ final class WorldApi {
     static Info info(int world) {
         long handle = Api.handle(world);
         Info info = infoOf(handle);
-        if ((info.flags() & SoulWorlds.world_flag.LOADED) == 0 && !opening(world, handle)) {
+        if ((info.flags() & SoulWorlds.WORLD_FLAG_LOADED) == 0 && !opening(world, handle)) {
             throw new IllegalStateException("World " + world + " is not loaded");
         }
         return info;
@@ -80,9 +80,9 @@ final class WorldApi {
             return type;
         }
         return switch (item.get(JAVA_INT, SoulWorlds.WorldInfo.environment)) {
-            case SoulWorlds.environment.NETHER -> "minecraft:the_nether";
-            case SoulWorlds.environment.THE_END -> "minecraft:the_end";
-            case SoulWorlds.environment.NORMAL -> "minecraft:overworld";
+            case SoulWorlds.ENVIRONMENT_NETHER -> "minecraft:the_nether";
+            case SoulWorlds.ENVIRONMENT_THE_END -> "minecraft:the_end";
+            case SoulWorlds.ENVIRONMENT_NORMAL -> "minecraft:overworld";
             default -> null;
         };
     }

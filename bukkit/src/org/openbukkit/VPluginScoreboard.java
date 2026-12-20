@@ -123,17 +123,17 @@ public final class VPluginScoreboard implements Scoreboard {
     /** A number format as {@code soulshale.client} takes it. */
     static ClientApi.Format format(NumberFormat f) {
         if (f == null) {
-            return new ClientApi.Format(org.openbukkit.abi.SoulScoreboard.number_format.NONE, Component.empty());
+            return new ClientApi.Format(org.openbukkit.abi.SoulScoreboard.NUMBER_FORMAT_NONE, Component.empty());
         }
         if (f instanceof StyledFormat st) {
             return new ClientApi.Format(
-                    org.openbukkit.abi.SoulScoreboard.number_format.STYLED,
+                    org.openbukkit.abi.SoulScoreboard.NUMBER_FORMAT_STYLED,
                     Component.empty().style(st.style()));
         }
         if (f instanceof FixedFormat x) {
-            return new ClientApi.Format(org.openbukkit.abi.SoulScoreboard.number_format.FIXED, x.component());
+            return new ClientApi.Format(org.openbukkit.abi.SoulScoreboard.NUMBER_FORMAT_FIXED, x.component());
         }
-        return new ClientApi.Format(org.openbukkit.abi.SoulScoreboard.number_format.BLANK, Component.empty());
+        return new ClientApi.Format(org.openbukkit.abi.SoulScoreboard.NUMBER_FORMAT_BLANK, Component.empty());
     }
 
     /** Vanilla's {@code Team.Visibility} names by id. */

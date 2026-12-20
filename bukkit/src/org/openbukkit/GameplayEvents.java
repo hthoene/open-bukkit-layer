@@ -46,37 +46,37 @@ final class GameplayEvents {
     private GameplayEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(EntityExhaustionEvent.class, SoulEvents.event.ENTITY_EXHAUSTION);
-        m.put(PlayerItemDamageEvent.class, SoulEvents.event.ITEM_DAMAGE);
-        m.put(EntityDamageItemEvent.class, SoulEvents.event.ITEM_DAMAGE);
-        m.put(PlayerItemBreakEvent.class, SoulEvents.event.ITEM_BREAK);
-        m.put(PlayerItemMendEvent.class, SoulEvents.event.PLAYER_ITEM_MEND);
-        m.put(PlayerLevelChangeEvent.class, SoulEvents.event.PLAYER_LEVEL_CHANGE);
-        m.put(EntityToggleGlideEvent.class, SoulEvents.event.ENTITY_TOGGLE);
-        m.put(EntityToggleSwimEvent.class, SoulEvents.event.ENTITY_TOGGLE);
-        m.put(EntityToggleSitEvent.class, SoulEvents.event.ENTITY_TOGGLE);
-        m.put(ItemDespawnEvent.class, SoulEvents.event.ITEM_DESPAWN);
-        m.put(ItemMergeEvent.class, SoulEvents.event.ENTITY_MERGE);
-        m.put(ExperienceOrbMergeEvent.class, SoulEvents.event.ENTITY_MERGE);
-        m.put(PreCreatureSpawnEvent.class, SoulEvents.event.PRE_CREATURE_SPAWN);
-        m.put(PreSpawnerSpawnEvent.class, SoulEvents.event.PRE_CREATURE_SPAWN);
-        m.put(PlayerFishEvent.class, SoulEvents.event.PLAYER_FISH);
-        m.put(EntityEquipmentChangedEvent.class, SoulEvents.event.EQUIPMENT_CHANGE);
+        m.put(EntityExhaustionEvent.class, SoulEvents.EVENT_ENTITY_EXHAUSTION);
+        m.put(PlayerItemDamageEvent.class, SoulEvents.EVENT_ITEM_DAMAGE);
+        m.put(EntityDamageItemEvent.class, SoulEvents.EVENT_ITEM_DAMAGE);
+        m.put(PlayerItemBreakEvent.class, SoulEvents.EVENT_ITEM_BREAK);
+        m.put(PlayerItemMendEvent.class, SoulEvents.EVENT_PLAYER_ITEM_MEND);
+        m.put(PlayerLevelChangeEvent.class, SoulEvents.EVENT_PLAYER_LEVEL_CHANGE);
+        m.put(EntityToggleGlideEvent.class, SoulEvents.EVENT_ENTITY_TOGGLE);
+        m.put(EntityToggleSwimEvent.class, SoulEvents.EVENT_ENTITY_TOGGLE);
+        m.put(EntityToggleSitEvent.class, SoulEvents.EVENT_ENTITY_TOGGLE);
+        m.put(ItemDespawnEvent.class, SoulEvents.EVENT_ITEM_DESPAWN);
+        m.put(ItemMergeEvent.class, SoulEvents.EVENT_ENTITY_MERGE);
+        m.put(ExperienceOrbMergeEvent.class, SoulEvents.EVENT_ENTITY_MERGE);
+        m.put(PreCreatureSpawnEvent.class, SoulEvents.EVENT_PRE_CREATURE_SPAWN);
+        m.put(PreSpawnerSpawnEvent.class, SoulEvents.EVENT_PRE_CREATURE_SPAWN);
+        m.put(PlayerFishEvent.class, SoulEvents.EVENT_PLAYER_FISH);
+        m.put(EntityEquipmentChangedEvent.class, SoulEvents.EVENT_EQUIPMENT_CHANGE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.ENTITY_EXHAUSTION -> exhaustion(h.reinterpret(SoulEvents.ExhaustionEvent.SIZE));
-            case SoulEvents.event.ITEM_DAMAGE -> itemDamage(h.reinterpret(SoulEvents.ItemDamageEvent.SIZE));
-            case SoulEvents.event.ITEM_BREAK -> itemBreak(h.reinterpret(SoulEvents.EntityItemEvent.SIZE));
-            case SoulEvents.event.PLAYER_ITEM_MEND -> mend(h.reinterpret(SoulEvents.ItemMendEvent.SIZE));
-            case SoulEvents.event.PLAYER_LEVEL_CHANGE -> level(h.reinterpret(SoulEvents.LevelChangeEvent.SIZE));
-            case SoulEvents.event.ENTITY_TOGGLE -> toggle(h.reinterpret(SoulEvents.EntityToggleEvent.SIZE));
-            case SoulEvents.event.ITEM_DESPAWN -> despawn(h.reinterpret(SoulEvents.EntityEvent.SIZE));
-            case SoulEvents.event.ENTITY_MERGE -> merge(h.reinterpret(SoulEvents.MergeEvent.SIZE));
-            case SoulEvents.event.PRE_CREATURE_SPAWN -> preSpawn(h.reinterpret(SoulEvents.PreSpawnEvent.SIZE));
-            case SoulEvents.event.PLAYER_FISH -> fish(h.reinterpret(SoulEvents.FishEvent.SIZE));
-            case SoulEvents.event.EQUIPMENT_CHANGE -> equipment(h.reinterpret(SoulEvents.EquipmentChangeEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_EXHAUSTION -> exhaustion(h.reinterpret(SoulEvents.ExhaustionEvent.SIZE));
+            case SoulEvents.EVENT_ITEM_DAMAGE -> itemDamage(h.reinterpret(SoulEvents.ItemDamageEvent.SIZE));
+            case SoulEvents.EVENT_ITEM_BREAK -> itemBreak(h.reinterpret(SoulEvents.EntityItemEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_ITEM_MEND -> mend(h.reinterpret(SoulEvents.ItemMendEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_LEVEL_CHANGE -> level(h.reinterpret(SoulEvents.LevelChangeEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_TOGGLE -> toggle(h.reinterpret(SoulEvents.EntityToggleEvent.SIZE));
+            case SoulEvents.EVENT_ITEM_DESPAWN -> despawn(h.reinterpret(SoulEvents.EntityEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_MERGE -> merge(h.reinterpret(SoulEvents.MergeEvent.SIZE));
+            case SoulEvents.EVENT_PRE_CREATURE_SPAWN -> preSpawn(h.reinterpret(SoulEvents.PreSpawnEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_FISH -> fish(h.reinterpret(SoulEvents.FishEvent.SIZE));
+            case SoulEvents.EVENT_EQUIPMENT_CHANGE -> equipment(h.reinterpret(SoulEvents.EquipmentChangeEvent.SIZE));
             default -> null;
         };
     }
@@ -138,19 +138,19 @@ final class GameplayEvents {
 
     private static EntityExhaustionEvent.ExhaustionReason exhaustionReason(int r) {
         return switch (r) {
-            case SoulEvents.exhaustion_reason.BLOCK_MINED -> EntityExhaustionEvent.ExhaustionReason.BLOCK_MINED;
-            case SoulEvents.exhaustion_reason.HUNGER_EFFECT -> EntityExhaustionEvent.ExhaustionReason.HUNGER_EFFECT;
-            case SoulEvents.exhaustion_reason.DAMAGED -> EntityExhaustionEvent.ExhaustionReason.DAMAGED;
-            case SoulEvents.exhaustion_reason.ATTACK -> EntityExhaustionEvent.ExhaustionReason.ATTACK;
-            case SoulEvents.exhaustion_reason.JUMP_SPRINT -> EntityExhaustionEvent.ExhaustionReason.JUMP_SPRINT;
-            case SoulEvents.exhaustion_reason.JUMP -> EntityExhaustionEvent.ExhaustionReason.JUMP;
-            case SoulEvents.exhaustion_reason.SWIM -> EntityExhaustionEvent.ExhaustionReason.SWIM;
-            case SoulEvents.exhaustion_reason.WALK_UNDERWATER -> EntityExhaustionEvent.ExhaustionReason.WALK_UNDERWATER;
-            case SoulEvents.exhaustion_reason.WALK_ON_WATER -> EntityExhaustionEvent.ExhaustionReason.WALK_ON_WATER;
-            case SoulEvents.exhaustion_reason.CROUCH -> EntityExhaustionEvent.ExhaustionReason.CROUCH;
-            case SoulEvents.exhaustion_reason.WALK -> EntityExhaustionEvent.ExhaustionReason.WALK;
-            case SoulEvents.exhaustion_reason.REGEN -> EntityExhaustionEvent.ExhaustionReason.REGEN;
-            case SoulEvents.exhaustion_reason.SPRINT -> EntityExhaustionEvent.ExhaustionReason.SPRINT;
+            case SoulEvents.EXHAUSTION_REASON_BLOCK_MINED -> EntityExhaustionEvent.ExhaustionReason.BLOCK_MINED;
+            case SoulEvents.EXHAUSTION_REASON_HUNGER_EFFECT -> EntityExhaustionEvent.ExhaustionReason.HUNGER_EFFECT;
+            case SoulEvents.EXHAUSTION_REASON_DAMAGED -> EntityExhaustionEvent.ExhaustionReason.DAMAGED;
+            case SoulEvents.EXHAUSTION_REASON_ATTACK -> EntityExhaustionEvent.ExhaustionReason.ATTACK;
+            case SoulEvents.EXHAUSTION_REASON_JUMP_SPRINT -> EntityExhaustionEvent.ExhaustionReason.JUMP_SPRINT;
+            case SoulEvents.EXHAUSTION_REASON_JUMP -> EntityExhaustionEvent.ExhaustionReason.JUMP;
+            case SoulEvents.EXHAUSTION_REASON_SWIM -> EntityExhaustionEvent.ExhaustionReason.SWIM;
+            case SoulEvents.EXHAUSTION_REASON_WALK_UNDERWATER -> EntityExhaustionEvent.ExhaustionReason.WALK_UNDERWATER;
+            case SoulEvents.EXHAUSTION_REASON_WALK_ON_WATER -> EntityExhaustionEvent.ExhaustionReason.WALK_ON_WATER;
+            case SoulEvents.EXHAUSTION_REASON_CROUCH -> EntityExhaustionEvent.ExhaustionReason.CROUCH;
+            case SoulEvents.EXHAUSTION_REASON_WALK -> EntityExhaustionEvent.ExhaustionReason.WALK;
+            case SoulEvents.EXHAUSTION_REASON_REGEN -> EntityExhaustionEvent.ExhaustionReason.REGEN;
+            case SoulEvents.EXHAUSTION_REASON_SPRINT -> EntityExhaustionEvent.ExhaustionReason.SPRINT;
             default -> EntityExhaustionEvent.ExhaustionReason.UNKNOWN;
         };
     }
@@ -235,15 +235,15 @@ final class GameplayEvents {
             return null;
         }
         Event event = switch (e.get(JAVA_INT, SoulEvents.EntityToggleEvent.toggle)) {
-            case SoulEvents.toggle_kind.GLIDE ->
+            case SoulEvents.TOGGLE_KIND_GLIDE ->
                 Events.listens(EntityToggleGlideEvent.class) && who instanceof LivingEntity l
                         ? new EntityToggleGlideEvent(l, on)
                         : null;
-            case SoulEvents.toggle_kind.SWIM ->
+            case SoulEvents.TOGGLE_KIND_SWIM ->
                 Events.listens(EntityToggleSwimEvent.class) && who instanceof LivingEntity l
                         ? new EntityToggleSwimEvent(l, on)
                         : null;
-            case SoulEvents.toggle_kind.SIT ->
+            case SoulEvents.TOGGLE_KIND_SIT ->
                 Events.listens(EntityToggleSitEvent.class) ? new EntityToggleSitEvent(who, on) : null;
             default -> null;
         };
@@ -279,7 +279,7 @@ final class GameplayEvents {
             return null;
         }
         PreCreatureSpawnEvent event;
-        if (e.get(JAVA_INT, SoulEvents.PreSpawnEvent.reason) == SoulEvents.spawn_reason.SPAWNER) {
+        if (e.get(JAVA_INT, SoulEvents.PreSpawnEvent.reason) == SoulEvents.SPAWN_REASON_SPAWNER) {
             if (!Events.listens(PreSpawnerSpawnEvent.class) && !Events.listens(PreCreatureSpawnEvent.class)) {
                 return null;
             }
@@ -304,10 +304,10 @@ final class GameplayEvents {
         FishHook hook = hookEntity instanceof FishHook f ? f : null;
         Entity caught = entity(e, SoulEvents.FishEvent.caught);
         PlayerFishEvent.State state = switch (e.get(JAVA_INT, SoulEvents.FishEvent.state)) {
-            case SoulEvents.fish_state.CAUGHT_ENTITY -> PlayerFishEvent.State.CAUGHT_ENTITY;
-            case SoulEvents.fish_state.CAUGHT_FISH -> PlayerFishEvent.State.CAUGHT_FISH;
-            case SoulEvents.fish_state.IN_GROUND -> PlayerFishEvent.State.IN_GROUND;
-            case SoulEvents.fish_state.REEL_IN -> PlayerFishEvent.State.REEL_IN;
+            case SoulEvents.FISH_STATE_CAUGHT_ENTITY -> PlayerFishEvent.State.CAUGHT_ENTITY;
+            case SoulEvents.FISH_STATE_CAUGHT_FISH -> PlayerFishEvent.State.CAUGHT_FISH;
+            case SoulEvents.FISH_STATE_IN_GROUND -> PlayerFishEvent.State.IN_GROUND;
+            case SoulEvents.FISH_STATE_REEL_IN -> PlayerFishEvent.State.REEL_IN;
             default -> PlayerFishEvent.State.FISHING;
         };
         java.util.UUID caughtId = Events.uuid(e, SoulEvents.FishEvent.caught);

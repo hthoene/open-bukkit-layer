@@ -42,13 +42,13 @@ final class ServerPing {
             MemorySegment spec = arena.allocate(SoulEvents.SubscribeSpec.LAYOUT);
             MemorySegment out = arena.allocate(JAVA_LONG);
             spec.set(JAVA_INT, SoulEvents.SubscribeSpec.size, (int) SoulEvents.SubscribeSpec.SIZE);
-            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.kind, SoulEvents.event.SERVER_LIST_PING);
-            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, SoulCore.priority.LOWEST);
-            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.flags, SoulEvents.subscribe_flag.CONCURRENT);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.kind, SoulEvents.EVENT_SERVER_LIST_PING);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, SoulCore.PRIORITY_LOWEST);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.flags, SoulEvents.SUBSCRIBE_FLAG_CONCURRENT);
             spec.set(ADDRESS, SoulEvents.SubscribeSpec.run, upcall);
             spec.set(ADDRESS, SoulEvents.SubscribeSpec.drop, MemorySegment.NULL);
             spec.set(ADDRESS, SoulEvents.SubscribeSpec.user, MemorySegment.NULL);
-            return SoulEvents.subscribe(Native.plugin, spec, out) == SoulCore.status.OK;
+            return SoulEvents.subscribe(Native.plugin, spec, out) == SoulCore.STATUS_OK;
         }
     }
 
@@ -56,9 +56,9 @@ final class ServerPing {
         try {
             ping(header.reinterpret(SoulEvents.ServerListPingEvent.SIZE));
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "Server list ping dispatch failed: " + Native.trace(t));
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "Server list ping dispatch failed: " + Native.trace(t));
         }
-        return SoulCore.status.OK;
+        return SoulCore.STATUS_OK;
     }
 
     private static void ping(MemorySegment e) {
@@ -106,18 +106,18 @@ final class ServerPing {
         e.set(JAVA_INT, SoulEvents.ServerListPingEvent.protocol, ping.getProtocolVersion());
         String newMotd = GsonComponentSerializer.gson().serialize(ping.motd());
         if (!newMotd.equals(motdJson)) {
-            Events.setText(e.get(ADDRESS, SoulEvents.ServerListPingEvent.motd_out), newMotd, SoulCore.text_format.JSON);
+            Events.setText(e.get(ADDRESS, SoulEvents.ServerListPingEvent.motd_out), newMotd, SoulCore.TEXT_FORMAT_JSON);
         }
         if (!ping.getVersion().equals(version)) {
             Events.setText(
                     e.get(ADDRESS, SoulEvents.ServerListPingEvent.version_out),
                     ping.getVersion(),
-                    SoulCore.text_format.PLAIN);
+                    SoulCore.TEXT_FORMAT_PLAIN);
         }
         String newIcon = ping.getServerIcon() instanceof VServerIcon i && i.getData() != null ? i.getData() : "";
         if (!newIcon.equals(favicon)) {
             Events.setText(
-                    e.get(ADDRESS, SoulEvents.ServerListPingEvent.favicon_out), newIcon, SoulCore.text_format.PLAIN);
+                    e.get(ADDRESS, SoulEvents.ServerListPingEvent.favicon_out), newIcon, SoulCore.TEXT_FORMAT_PLAIN);
         }
         JsonArray listed = new JsonArray();
         for (PaperServerListPingEvent.ListedPlayerInfo info : ping.getListedPlayers()) {
@@ -130,7 +130,7 @@ final class ServerPing {
         if (!newSample.equals(
                 sample.isEmpty() ? "[]" : JsonParser.parseString(sample).toString())) {
             Events.setText(
-                    e.get(ADDRESS, SoulEvents.ServerListPingEvent.sample_out), newSample, SoulCore.text_format.PLAIN);
+                    e.get(ADDRESS, SoulEvents.ServerListPingEvent.sample_out), newSample, SoulCore.TEXT_FORMAT_PLAIN);
         }
     }
 

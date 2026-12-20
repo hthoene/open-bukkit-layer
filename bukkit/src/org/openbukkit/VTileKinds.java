@@ -381,7 +381,7 @@ final class VTileKinds {
         public java.util.UUID getAllowedEditorUniqueId() {
             return isPlaced()
                     ? NativeProps.blockUuid(
-                            this, org.openbukkit.abi.SoulBlocks.block_prop.SIGN_EDITOR, "Sign.getAllowedEditorUniqueId")
+                            this, org.openbukkit.abi.SoulBlocks.BLOCK_PROP_SIGN_EDITOR, "Sign.getAllowedEditorUniqueId")
                     : null;
         }
 
@@ -399,7 +399,7 @@ final class VTileKinds {
             }
             NativeProps.setBlock(
                     this,
-                    org.openbukkit.abi.SoulBlocks.block_prop.SIGN_EDITOR,
+                    org.openbukkit.abi.SoulBlocks.BLOCK_PROP_SIGN_EDITOR,
                     () -> NativeProps.uuid(uuid),
                     "Sign.setAllowedEditorUniqueId");
         }

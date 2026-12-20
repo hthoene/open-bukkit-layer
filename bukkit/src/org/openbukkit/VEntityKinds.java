@@ -222,14 +222,14 @@ public final class VEntityKinds {
         }
         String field = path[path.length - 1];
         int prop = switch (field) {
-            case "potion" -> SoulEntities.prop.CLEAR_BASE_POTION;
-            case "custom_color" -> SoulEntities.prop.CLEAR_POTION_COLOR;
-            default -> SoulEntities.prop.FORGET_MEMORY;
+            case "potion" -> SoulEntities.PROP_CLEAR_BASE_POTION;
+            case "custom_color" -> SoulEntities.PROP_CLEAR_POTION_COLOR;
+            default -> SoulEntities.PROP_FORGET_MEMORY;
         };
         MemorySegment value;
-        if (prop == SoulEntities.prop.FORGET_MEMORY) {
+        if (prop == SoulEntities.PROP_FORGET_MEMORY) {
             int key = Api.key(field);
-            value = VEntityGameActs.record(SoulCore.value_tag.KEY);
+            value = VEntityGameActs.record(SoulCore.VALUE_TAG_KEY);
             value.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulCore.Value.key, key);
         } else {
             Native.scratch();

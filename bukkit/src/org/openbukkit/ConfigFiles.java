@@ -60,7 +60,7 @@ public final class ConfigFiles {
             String path = file.getPath();
             Long modified = file.lastModified();
             if (!modified.equals(REPORTED.put(path, modified))) {
-                Native.log(SoulCore.log_level.ERROR, message(path, e));
+                Native.log(SoulCore.LOG_LEVEL_ERROR, message(path, e));
             }
             return new YamlConfiguration();
         }

@@ -90,7 +90,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
 
     @Override
     public boolean isPaused() {
-        return serverFlag(SoulServer.tick_flag.PAUSED);
+        return serverFlag(SoulServer.TICK_FLAG_PAUSED);
     }
 
     // ----- Recipes (VRecipes): the server's recipe manager; the recipes plugins added come back as they added them.
@@ -104,7 +104,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
         try {
             if (!VRecipes.add(recipe)) return false;
         } catch (VRecipes.Unsupported e) {
-            Native.log(SoulCore.log_level.WARN, "Recipe " + keyed.getKey() + " rejected: " + e.getMessage());
+            Native.log(SoulCore.LOG_LEVEL_WARN, "Recipe " + keyed.getKey() + " rejected: " + e.getMessage());
             return false;
         }
         recipes.put(keyed.getKey(), recipe);
@@ -287,7 +287,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
 
         @Override
         public boolean isFrozen() {
-            return (state() & SoulServer.tick_flag.FROZEN) != 0;
+            return (state() & SoulServer.TICK_FLAG_FROZEN) != 0;
         }
 
         /** The ticks {@code /tick step} still runs while frozen; 0 when not stepping. */
@@ -304,19 +304,19 @@ public abstract class VServerExtra implements Server, VServerPaper {
 
         @Override
         public boolean isSprinting() {
-            return (state() & SoulServer.tick_flag.SPRINTING) != 0;
+            return (state() & SoulServer.TICK_FLAG_SPRINTING) != 0;
         }
 
         @Override
         public boolean isStepping() {
-            return (state() & SoulServer.tick_flag.STEPPING) != 0;
+            return (state() & SoulServer.TICK_FLAG_STEPPING) != 0;
         }
 
         /** {@code TickRateManager.runsNormally}: not frozen, or stepping. */
         @Override
         public boolean isRunningNormally() {
             int st = state();
-            return (st & SoulServer.tick_flag.FROZEN) == 0 || (st & SoulServer.tick_flag.STEPPING) != 0;
+            return (st & SoulServer.TICK_FLAG_FROZEN) == 0 || (st & SoulServer.TICK_FLAG_STEPPING) != 0;
         }
 
         /** {@code isEntityFrozen}: while the game does not run normally, all but players and what they ride. */
@@ -450,7 +450,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
                         target.getBlockX(),
                         target.getBlockZ(),
                         2,
-                        SoulMaps.map_flag.TRACKING_POSITION | SoulMaps.map_flag.UNLIMITED_TRACKING,
+                        SoulMaps.MAP_FLAG_TRACKING_POSITION | SoulMaps.MAP_FLAG_UNLIMITED_TRACKING,
                         out),
                 "Server.createExplorerMap");
         int id = out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);

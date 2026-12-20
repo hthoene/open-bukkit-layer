@@ -101,7 +101,7 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
                         Ctx.current(),
                         Api.world(((VEntity) this).worldId()),
                         area,
-                        SoulWorlds.collide_flag.BORDER,
+                        SoulWorlds.COLLIDE_FLAG_BORDER,
                         out),
                 "Entity collision check");
         return out.get(JAVA_INT, 0);
@@ -119,7 +119,7 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
                                 location.getX() + half - 1e-7,
                                 location.getY() + getHeight() - 1e-7,
                                 location.getZ() + half - 1e-7)
-                        & SoulWorlds.box_hit.COLLISION)
+                        & SoulWorlds.BOX_HIT_COLLISION)
                 != 0;
     }
 
@@ -132,7 +132,7 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
                                 box.getMaxX() - 1e-7,
                                 box.getMaxY() - 1e-7,
                                 box.getMaxZ() - 1e-7)
-                        & SoulWorlds.box_hit.COLLISION)
+                        & SoulWorlds.BOX_HIT_COLLISION)
                 != 0;
     }
 
@@ -490,8 +490,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     /** A player's {@code lookAt}: Vanilla turns the server's player at once too; the client answers with the same rotation. */
     static void turn(VPlayer p, double x, double y, double z, io.papermc.paper.entity.LookAnchor anchor) {
         float[] r = rotationTo(p, x, y, z, anchor);
-        p.setProp(SoulEntities.prop.YAW, Location.normalizeYaw(r[0]), "Player.lookAt");
-        p.setProp(SoulEntities.prop.PITCH, Location.normalizePitch(r[1]), "Player.lookAt");
+        p.setProp(SoulEntities.PROP_YAW, Location.normalizeYaw(r[0]), "Player.lookAt");
+        p.setProp(SoulEntities.PROP_PITCH, Location.normalizePitch(r[1]), "Player.lookAt");
     }
 
     /**

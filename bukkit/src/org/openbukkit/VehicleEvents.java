@@ -37,25 +37,25 @@ final class VehicleEvents {
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         // Paper fires it from addFreshEntity instead of the spawn event, for every way a boat or
         // minecart enters the world (item, dispenser, /summon, structure, plugin): the spawn event.
-        m.put(VehicleCreateEvent.class, SoulEvents.event.ENTITY_SPAWN);
-        m.put(VehicleDamageEvent.class, SoulEvents.event.VEHICLE_DAMAGE);
-        m.put(VehicleDestroyEvent.class, SoulEvents.event.VEHICLE_DESTROY);
-        m.put(VehicleMoveEvent.class, SoulEvents.event.VEHICLE_MOVE);
-        m.put(VehicleUpdateEvent.class, SoulEvents.event.VEHICLE_UPDATE);
-        m.put(VehicleBlockCollisionEvent.class, SoulEvents.event.VEHICLE_BLOCK_COLLISION);
-        m.put(VehicleEntityCollisionEvent.class, SoulEvents.event.VEHICLE_ENTITY_COLLISION);
+        m.put(VehicleCreateEvent.class, SoulEvents.EVENT_ENTITY_SPAWN);
+        m.put(VehicleDamageEvent.class, SoulEvents.EVENT_VEHICLE_DAMAGE);
+        m.put(VehicleDestroyEvent.class, SoulEvents.EVENT_VEHICLE_DESTROY);
+        m.put(VehicleMoveEvent.class, SoulEvents.EVENT_VEHICLE_MOVE);
+        m.put(VehicleUpdateEvent.class, SoulEvents.EVENT_VEHICLE_UPDATE);
+        m.put(VehicleBlockCollisionEvent.class, SoulEvents.EVENT_VEHICLE_BLOCK_COLLISION);
+        m.put(VehicleEntityCollisionEvent.class, SoulEvents.EVENT_VEHICLE_ENTITY_COLLISION);
         // Its handler list is the two collision events' (EventStates.implied adds the block one).
-        m.put(VehicleCollisionEvent.class, SoulEvents.event.VEHICLE_ENTITY_COLLISION);
+        m.put(VehicleCollisionEvent.class, SoulEvents.EVENT_VEHICLE_ENTITY_COLLISION);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.VEHICLE_DAMAGE, SoulEvents.event.VEHICLE_DESTROY ->
+            case SoulEvents.EVENT_VEHICLE_DAMAGE, SoulEvents.EVENT_VEHICLE_DESTROY ->
                 damage(kind, h.reinterpret(SoulEvents.VehicleDamageEvent.SIZE));
-            case SoulEvents.event.VEHICLE_MOVE -> move(h.reinterpret(SoulEvents.VehicleMoveEvent.SIZE));
-            case SoulEvents.event.VEHICLE_UPDATE -> update(h.reinterpret(SoulEvents.VehicleEvent.SIZE));
-            case SoulEvents.event.VEHICLE_BLOCK_COLLISION -> block(h.reinterpret(SoulEvents.VehicleBlockEvent.SIZE));
-            case SoulEvents.event.VEHICLE_ENTITY_COLLISION ->
+            case SoulEvents.EVENT_VEHICLE_MOVE -> move(h.reinterpret(SoulEvents.VehicleMoveEvent.SIZE));
+            case SoulEvents.EVENT_VEHICLE_UPDATE -> update(h.reinterpret(SoulEvents.VehicleEvent.SIZE));
+            case SoulEvents.EVENT_VEHICLE_BLOCK_COLLISION -> block(h.reinterpret(SoulEvents.VehicleBlockEvent.SIZE));
+            case SoulEvents.EVENT_VEHICLE_ENTITY_COLLISION ->
                 collide(h.reinterpret(SoulEvents.VehicleCollisionEvent.SIZE));
             default -> null;
         };
@@ -77,7 +77,7 @@ final class VehicleEvents {
     }
 
     private static Events.State damage(int kind, MemorySegment e) {
-        boolean destroy = kind == SoulEvents.event.VEHICLE_DESTROY;
+        boolean destroy = kind == SoulEvents.EVENT_VEHICLE_DESTROY;
         if (!Events.listens(destroy ? VehicleDestroyEvent.class : VehicleDamageEvent.class)) {
             return null;
         }
@@ -151,16 +151,16 @@ final class VehicleEvents {
         }
         int flags = e.get(JAVA_INT, SoulEvents.VehicleCollisionEvent.flags);
         VehicleEntityCollisionEvent event = new VehicleEntityCollisionEvent(v, other);
-        event.setPickupCancelled((flags & SoulEvents.vehicle_collision.NO_PICKUP) != 0);
-        event.setCollisionCancelled((flags & SoulEvents.vehicle_collision.NO_COLLISION) != 0);
+        event.setPickupCancelled((flags & SoulEvents.VEHICLE_COLLISION_NO_PICKUP) != 0);
+        event.setCollisionCancelled((flags & SoulEvents.VEHICLE_COLLISION_NO_COLLISION) != 0);
         return EventStates.Fire.of(e, event, () -> {
             int now = e.get(JAVA_INT, SoulEvents.VehicleCollisionEvent.flags)
-                    & ~(SoulEvents.vehicle_collision.NO_PICKUP | SoulEvents.vehicle_collision.NO_COLLISION);
+                    & ~(SoulEvents.VEHICLE_COLLISION_NO_PICKUP | SoulEvents.VEHICLE_COLLISION_NO_COLLISION);
             if (event.isPickupCancelled()) {
-                now |= SoulEvents.vehicle_collision.NO_PICKUP;
+                now |= SoulEvents.VEHICLE_COLLISION_NO_PICKUP;
             }
             if (event.isCollisionCancelled()) {
-                now |= SoulEvents.vehicle_collision.NO_COLLISION;
+                now |= SoulEvents.VEHICLE_COLLISION_NO_COLLISION;
             }
             e.set(JAVA_INT, SoulEvents.VehicleCollisionEvent.flags, now);
         });

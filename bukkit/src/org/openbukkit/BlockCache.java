@@ -328,7 +328,7 @@ final class BlockCache {
         @Override
         public boolean key(int world, long[] out) {
             var s = Native.scratch();
-            if (SoulBlocks.read_key(Ctx.current(), s.world(Api.handle(world)), keyOut) != SoulCore.status.OK) {
+            if (SoulBlocks.read_key(Ctx.current(), s.world(Api.handle(world)), keyOut) != SoulCore.STATUS_OK) {
                 return false;
             }
             out[0] = keyOut.get(JAVA_LONG, SoulBlocks.ReadKey.table);
@@ -349,7 +349,7 @@ final class BlockCache {
                     SoulCore.BlockBox.max,
                     SoulCore.BlockPos.SIZE);
             int status = SoulBlocks.get_box(Ctx.current(), s.world(Api.handle(world)), area, s.items(buffer, 4096));
-            if (status != SoulCore.status.OK || buffer.get(JAVA_INT, 0) == SoulCore.block_state.NONE) {
+            if (status != SoulCore.STATUS_OK || buffer.get(JAVA_INT, 0) == SoulCore.BLOCK_STATE_NONE) {
                 return false;
             }
             for (int i = 0; i < 4096; i++) {
@@ -363,7 +363,7 @@ final class BlockCache {
             var s = Native.scratch();
             int status =
                     SoulBlocks.heights(Ctx.current(), s.world(Api.handle(world)), cx, cz, map, s.items(buffer, 256));
-            if (status != SoulCore.status.OK) {
+            if (status != SoulCore.STATUS_OK) {
                 return false;
             }
             MemorySegment.copy(buffer, JAVA_INT, 0, out, 0, 256);

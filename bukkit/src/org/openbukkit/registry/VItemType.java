@@ -57,17 +57,17 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta>, KeyedElemen
     /** The facts of {@code key}: {@link #LATER} while the server does not answer, null for none. */
     private static Info read(NamespacedKey key) {
         int kind = org.openbukkit.Api.key(key.toString());
-        if (kind == SoulCore.key.NONE) {
+        if (kind == SoulCore.KEY_NONE) {
             return null;
         }
         var s = Native.scratch();
         MemorySegment info = s.alloc(SoulData.ItemTypeInfo.SIZE);
         info.set(JAVA_INT, SoulData.ItemTypeInfo.size, (int) SoulData.ItemTypeInfo.SIZE);
         int status = SoulData.item_type(Native.plugin, kind, info);
-        if (status == SoulCore.status.WRONG_PHASE) {
+        if (status == SoulCore.STATUS_WRONG_PHASE) {
             return LATER;
         }
-        if (status != SoulCore.status.OK) {
+        if (status != SoulCore.STATUS_OK) {
             return null;
         }
         return new Info(
@@ -222,17 +222,17 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta>, KeyedElemen
 
     @Override
     public boolean isEdible() {
-        return (info().flags() & SoulData.item_type_flag.EDIBLE) != 0;
+        return (info().flags() & SoulData.ITEM_TYPE_FLAG_EDIBLE) != 0;
     }
 
     @Override
     public boolean isRecord() {
-        return (info().flags() & SoulData.item_type_flag.RECORD) != 0;
+        return (info().flags() & SoulData.ITEM_TYPE_FLAG_RECORD) != 0;
     }
 
     @Override
     public boolean isCompostable() {
-        return (info().flags() & SoulData.item_type_flag.COMPOSTABLE) != 0;
+        return (info().flags() & SoulData.ITEM_TYPE_FLAG_COMPOSTABLE) != 0;
     }
 
     @Override
@@ -259,7 +259,7 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta>, KeyedElemen
         }
         var s = Native.scratch();
         if (SoulData.registry_entry(Native.plugin, s.str("minecraft:item"), s.str(key.toString()), Native.sink(s))
-                        != SoulCore.status.OK
+                        != SoulCore.STATUS_OK
                 || !(com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o)
                 || !(o.get("crafting_remainder") instanceof com.google.gson.JsonPrimitive p)) {
             return null;

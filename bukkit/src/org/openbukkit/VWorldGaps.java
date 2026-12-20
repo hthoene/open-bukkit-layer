@@ -162,11 +162,11 @@ interface VWorldGaps extends World {
             }
 
             private boolean nativeProperty(int property) {
-                return (property == SoulEntities.prop.HEALTH
-                                || property == SoulEntities.prop.MAX_HEALTH
-                                || property == SoulEntities.prop.INVISIBLE
-                                || property == SoulEntities.prop.PERSISTENT
-                                || property == SoulEntities.prop.SAVED)
+                return (property == SoulEntities.PROP_HEALTH
+                                || property == SoulEntities.PROP_MAX_HEALTH
+                                || property == SoulEntities.PROP_INVISIBLE
+                                || property == SoulEntities.PROP_PERSISTENT
+                                || property == SoulEntities.PROP_SAVED)
                         && handle() != 0;
             }
 
@@ -178,26 +178,26 @@ interface VWorldGaps extends World {
             private final Map<Integer, Double> afterSpawn = new java.util.concurrent.ConcurrentHashMap<>();
 
             private static boolean afterSpawn(int property) {
-                return property == SoulEntities.prop.VISIBLE_BY_DEFAULT || property == SoulEntities.prop.INVISIBLE;
+                return property == SoulEntities.PROP_VISIBLE_BY_DEFAULT || property == SoulEntities.PROP_INVISIBLE;
             }
 
             private static String key(int property) {
                 return switch (property) {
-                    case SoulEntities.prop.INVULNERABLE -> "Invulnerable";
-                    case SoulEntities.prop.SAVED -> "Bukkit.persist";
-                    case SoulEntities.prop.NO_GRAVITY -> "NoGravity";
-                    case SoulEntities.prop.GLOWING -> "Glowing";
-                    case SoulEntities.prop.CUSTOM_NAME_VISIBLE -> "CustomNameVisible";
-                    case SoulEntities.prop.SILENT -> "Silent";
-                    case SoulEntities.prop.NO_AI -> "NoAI";
-                    case SoulEntities.prop.ON_GROUND -> "OnGround";
-                    case SoulEntities.prop.FIRE_TICKS -> "Fire";
-                    case SoulEntities.prop.FREEZE_TICKS -> "TicksFrozen";
-                    case SoulEntities.prop.AIR -> "Air";
-                    case SoulEntities.prop.AGE -> "Age";
-                    case SoulEntities.prop.HEALTH -> "Health";
-                    case SoulEntities.prop.PORTAL_COOLDOWN -> "PortalCooldown";
-                    case SoulEntities.prop.FALL_DISTANCE -> "fall_distance";
+                    case SoulEntities.PROP_INVULNERABLE -> "Invulnerable";
+                    case SoulEntities.PROP_SAVED -> "Bukkit.persist";
+                    case SoulEntities.PROP_NO_GRAVITY -> "NoGravity";
+                    case SoulEntities.PROP_GLOWING -> "Glowing";
+                    case SoulEntities.PROP_CUSTOM_NAME_VISIBLE -> "CustomNameVisible";
+                    case SoulEntities.PROP_SILENT -> "Silent";
+                    case SoulEntities.PROP_NO_AI -> "NoAI";
+                    case SoulEntities.PROP_ON_GROUND -> "OnGround";
+                    case SoulEntities.PROP_FIRE_TICKS -> "Fire";
+                    case SoulEntities.PROP_FREEZE_TICKS -> "TicksFrozen";
+                    case SoulEntities.PROP_AIR -> "Air";
+                    case SoulEntities.PROP_AGE -> "Age";
+                    case SoulEntities.PROP_HEALTH -> "Health";
+                    case SoulEntities.PROP_PORTAL_COOLDOWN -> "PortalCooldown";
+                    case SoulEntities.PROP_FALL_DISTANCE -> "fall_distance";
                     default -> null;
                 };
             }
@@ -212,7 +212,7 @@ interface VWorldGaps extends World {
                 if (afterSpawn(property)) return afterSpawn.getOrDefault(property, fallback);
                 String name = key(property);
                 if (name != null && nbt.get(name) instanceof Number n) return n.doubleValue();
-                if (name == null || property == SoulEntities.prop.HEALTH) {
+                if (name == null || property == SoulEntities.PROP_HEALTH) {
                     throw new UnsupportedOperationException("Property unavailable before spawn: " + property);
                 }
                 return fallback;
@@ -233,11 +233,11 @@ interface VWorldGaps extends World {
                 if (name == null)
                     throw new UnsupportedOperationException("Property unavailable before spawn: " + property);
                 Object field = switch (property) {
-                    case SoulEntities.prop.FIRE_TICKS, SoulEntities.prop.AIR -> (short) value;
-                    case SoulEntities.prop.AGE, SoulEntities.prop.FREEZE_TICKS, SoulEntities.prop.PORTAL_COOLDOWN ->
+                    case SoulEntities.PROP_FIRE_TICKS, SoulEntities.PROP_AIR -> (short) value;
+                    case SoulEntities.PROP_AGE, SoulEntities.PROP_FREEZE_TICKS, SoulEntities.PROP_PORTAL_COOLDOWN ->
                         (int) value;
-                    case SoulEntities.prop.HEALTH -> (float) value;
-                    case SoulEntities.prop.FALL_DISTANCE -> value;
+                    case SoulEntities.PROP_HEALTH -> (float) value;
+                    case SoulEntities.PROP_FALL_DISTANCE -> value;
                     default -> (byte) (value == 0 ? 0 : 1);
                 };
                 nbt.put(name, field);
@@ -320,11 +320,11 @@ interface VWorldGaps extends World {
          */
         static Entity add(Entity e, Location at, World world) {
             State state = state(e);
-            if (state != null) state.refused = SoulCore.status.OK;
+            if (state != null) state.refused = SoulCore.STATUS_OK;
             if (spawn(e, at, world) != null) return e;
             if (state == null || state(e) != state) return null;
             int refused = state.refused;
-            if (refused != SoulCore.status.OK && WorldEvents.spawnCancelled()) return e;
+            if (refused != SoulCore.STATUS_OK && WorldEvents.spawnCancelled()) return e;
             if (NativeAccess.defer(world, refused, () -> spawn(e, at, world))) return e;
             return null;
         }
@@ -347,7 +347,7 @@ interface VWorldGaps extends World {
                 VWorld destination = (VWorld) world;
                 int status = destination.addDraft(target, e, snbt, state.source, state.prepared);
                 state.refused = status;
-                if (status != SoulCore.status.OK) return null;
+                if (status != SoulCore.STATUS_OK) return null;
                 VEntity v = (VEntity) e;
                 v.world = destination;
                 v.draft = null;
@@ -624,13 +624,13 @@ interface VWorldGaps extends World {
     private static int category(org.bukkit.entity.SpawnCategory c) {
         VEntityKinds.notNull(c, "SpawnCategory");
         return switch (c) {
-            case MONSTER -> SoulWorlds.spawn_category.MONSTER;
-            case ANIMAL -> SoulWorlds.spawn_category.CREATURE;
-            case AMBIENT -> SoulWorlds.spawn_category.AMBIENT;
-            case AXOLOTL -> SoulWorlds.spawn_category.AXOLOTLS;
-            case WATER_UNDERGROUND_CREATURE -> SoulWorlds.spawn_category.UNDERGROUND_WATER_CREATURE;
-            case WATER_ANIMAL -> SoulWorlds.spawn_category.WATER_CREATURE;
-            case WATER_AMBIENT -> SoulWorlds.spawn_category.WATER_AMBIENT;
+            case MONSTER -> SoulWorlds.SPAWN_CATEGORY_MONSTER;
+            case ANIMAL -> SoulWorlds.SPAWN_CATEGORY_CREATURE;
+            case AMBIENT -> SoulWorlds.SPAWN_CATEGORY_AMBIENT;
+            case AXOLOTL -> SoulWorlds.SPAWN_CATEGORY_AXOLOTLS;
+            case WATER_UNDERGROUND_CREATURE -> SoulWorlds.SPAWN_CATEGORY_UNDERGROUND_WATER_CREATURE;
+            case WATER_ANIMAL -> SoulWorlds.SPAWN_CATEGORY_WATER_CREATURE;
+            case WATER_AMBIENT -> SoulWorlds.SPAWN_CATEGORY_WATER_AMBIENT;
             case MISC -> throw new IllegalArgumentException("SpawnCategory." + c + " are not supported");
         };
     }
@@ -680,8 +680,8 @@ interface VWorldGaps extends World {
 
     @Override
     default void setSpawnFlags(boolean allowMonsters, boolean allowAnimals) {
-        int flags = (allowMonsters ? SoulWorlds.spawn_flag.MONSTERS : 0)
-                | (allowAnimals ? SoulWorlds.spawn_flag.ANIMALS : 0);
+        int flags = (allowMonsters ? SoulWorlds.SPAWN_FLAG_MONSTERS : 0)
+                | (allowAnimals ? SoulWorlds.SPAWN_FLAG_ANIMALS : 0);
         Ctx.check(SoulWorlds.set_spawn_flags(Ctx.current(), Api.world(self().id), flags), "World.setSpawnFlags");
     }
 
@@ -725,7 +725,7 @@ interface VWorldGaps extends World {
         out.set(JAVA_INT, SoulWorlds.StructureHit.size, (int) SoulWorlds.StructureHit.SIZE);
         int status = SoulWorlds.locate_structure(
                 Ctx.current(), Api.world(self().id), from, s.str(structure), radius, findUnexplored ? 1 : 0, out);
-        if (status == SoulCore.status.NOT_FOUND) {
+        if (status == SoulCore.STATUS_NOT_FOUND) {
             return null;
         }
         Ctx.check(status, "World.locateNearestStructure");
@@ -781,7 +781,7 @@ interface VWorldGaps extends World {
         MemorySegment out = s.alloc(SoulWorlds.BiomeHit.SIZE);
         out.set(JAVA_INT, SoulWorlds.BiomeHit.size, (int) SoulWorlds.BiomeHit.SIZE);
         int status = SoulWorlds.locate_biome(Ctx.current(), Api.world(self().id), search, out);
-        if (status == SoulCore.status.NOT_FOUND) {
+        if (status == SoulCore.STATUS_NOT_FOUND) {
             return null;
         }
         Ctx.check(status, "World.locateNearestBiome");

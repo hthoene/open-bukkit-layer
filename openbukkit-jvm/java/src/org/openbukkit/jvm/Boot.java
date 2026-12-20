@@ -79,10 +79,10 @@ public final class Boot {
                     Class.forName(main, true, loader).getConstructor().newInstance();
             plugin = created;
             created.load();
-            return SoulCore.status.OK;
+            return SoulCore.STATUS_OK;
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "openbukkit-jvm: the Java plugin failed to load: " + Native.trace(t));
-            return SoulCore.status.ERROR;
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "openbukkit-jvm: the Java plugin failed to load: " + Native.trace(t));
+            return SoulCore.STATUS_ERROR;
         } finally {
             // JNI load has no upcall guard to rewind its last arguments.
             Native.scratch();
@@ -96,7 +96,7 @@ public final class Boot {
         try {
             old.unload();
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.WARN, "openbukkit-jvm: unloading the Java plugin failed: " + Native.trace(t));
+            Native.log(SoulCore.LOG_LEVEL_WARN, "openbukkit-jvm: unloading the Java plugin failed: " + Native.trace(t));
         }
         Native.releaseUpcalls();
         Leftovers.clear(main, Boot.class.getClassLoader());
@@ -111,26 +111,26 @@ public final class Boot {
     private static int enable(MemorySegment ctx) {
         JvmPlugin plugin = Boot.plugin;
         if (plugin == null) {
-            return SoulCore.status.ERROR;
+            return SoulCore.STATUS_ERROR;
         }
         try {
             return plugin.enable(ctx);
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "enable failed: " + Native.trace(t));
-            return SoulCore.status.ERROR;
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "enable failed: " + Native.trace(t));
+            return SoulCore.STATUS_ERROR;
         }
     }
 
     private static int disable(MemorySegment ctx) {
         JvmPlugin plugin = Boot.plugin;
         if (plugin == null) {
-            return SoulCore.status.OK;
+            return SoulCore.STATUS_OK;
         }
         try {
             return plugin.disable(ctx);
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "disable failed: " + Native.trace(t));
-            return SoulCore.status.ERROR;
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "disable failed: " + Native.trace(t));
+            return SoulCore.STATUS_ERROR;
         }
     }
 }

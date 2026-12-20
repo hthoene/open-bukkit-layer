@@ -47,52 +47,52 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         byte[] bytes;
         switch (p) {
             case Byte b -> {
-                kind = SoulCore.data_type.BYTE;
+                kind = SoulCore.DATA_TYPE_BYTE;
                 bytes = new byte[] {b};
             }
             case Short v -> {
-                kind = SoulCore.data_type.SHORT;
+                kind = SoulCore.DATA_TYPE_SHORT;
                 bytes = le(2).putShort(v).array();
             }
             case Integer v -> {
-                kind = SoulCore.data_type.INT;
+                kind = SoulCore.DATA_TYPE_INT;
                 bytes = le(4).putInt(v).array();
             }
             case Long v -> {
-                kind = SoulCore.data_type.LONG;
+                kind = SoulCore.DATA_TYPE_LONG;
                 bytes = le(8).putLong(v).array();
             }
             case Float v -> {
-                kind = SoulCore.data_type.FLOAT;
+                kind = SoulCore.DATA_TYPE_FLOAT;
                 bytes = le(4).putFloat(v).array();
             }
             case Double v -> {
-                kind = SoulCore.data_type.DOUBLE;
+                kind = SoulCore.DATA_TYPE_DOUBLE;
                 bytes = le(8).putDouble(v).array();
             }
             case byte[] v -> {
-                kind = SoulCore.data_type.BYTE_ARRAY;
+                kind = SoulCore.DATA_TYPE_BYTE_ARRAY;
                 bytes = v.clone();
             }
             case String v -> {
-                kind = SoulCore.data_type.STRING;
+                kind = SoulCore.DATA_TYPE_STRING;
                 bytes = v.getBytes(StandardCharsets.UTF_8);
             }
             case int[] v -> {
-                kind = SoulCore.data_type.INT_ARRAY;
+                kind = SoulCore.DATA_TYPE_INT_ARRAY;
                 ByteBuffer b = le(v.length * 4);
                 b.asIntBuffer().put(v);
                 bytes = b.array();
             }
             case long[] v -> {
-                kind = SoulCore.data_type.LONG_ARRAY;
+                kind = SoulCore.DATA_TYPE_LONG_ARRAY;
                 ByteBuffer b = le(v.length * 8);
                 b.asLongBuffer().put(v);
                 bytes = b.array();
             }
             default -> {
                 Object nbt = nested(key, type, value);
-                kind = nbt instanceof java.util.Map<?, ?> ? SoulCore.data_type.COMPOUND : SoulCore.data_type.LIST;
+                kind = nbt instanceof java.util.Map<?, ?> ? SoulCore.DATA_TYPE_COMPOUND : SoulCore.DATA_TYPE_LIST;
                 bytes = Snbt.write(nbt).getBytes(StandardCharsets.UTF_8);
             }
         }
@@ -102,7 +102,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     /** Sets a value as NBT (a primitive, a compound or a list) as {@link #set} stores it. */
     private void setNbt(NamespacedKey key, Object nbt) {
         if (nbt instanceof java.util.Map<?, ?> || nbt instanceof java.util.List<?>) {
-            int kind = nbt instanceof java.util.Map<?, ?> ? SoulCore.data_type.COMPOUND : SoulCore.data_type.LIST;
+            int kind = nbt instanceof java.util.Map<?, ?> ? SoulCore.DATA_TYPE_COMPOUND : SoulCore.DATA_TYPE_LIST;
             byte[] bytes = Snbt.write(nbt).getBytes(StandardCharsets.UTF_8);
             entity.write(() -> store(key, kind, bytes), "PersistentDataContainer.set");
             return;
@@ -236,32 +236,32 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
                                     .reinterpret(len)
                                     .toArray(JAVA_BYTE);
                 });
-        if (status == SoulCore.status.NOT_FOUND && !getKeys().contains(key)) {
+        if (status == SoulCore.STATUS_NOT_FOUND && !getKeys().contains(key)) {
             return null;
         }
         Ctx.check(status, "PersistentDataContainer.get");
         if (value[0] == null) throw new IllegalStateException("Missing persistent data payload");
         ByteBuffer b = ByteBuffer.wrap(value[0]).order(ByteOrder.LITTLE_ENDIAN);
         return switch (kind[0]) {
-            case SoulCore.data_type.BYTE -> b.get();
-            case SoulCore.data_type.SHORT -> b.getShort();
-            case SoulCore.data_type.INT -> b.getInt();
-            case SoulCore.data_type.LONG -> b.getLong();
-            case SoulCore.data_type.FLOAT -> b.getFloat();
-            case SoulCore.data_type.DOUBLE -> b.getDouble();
-            case SoulCore.data_type.BYTE_ARRAY -> b.array();
-            case SoulCore.data_type.STRING -> new String(b.array(), StandardCharsets.UTF_8);
-            case SoulCore.data_type.INT_ARRAY -> {
+            case SoulCore.DATA_TYPE_BYTE -> b.get();
+            case SoulCore.DATA_TYPE_SHORT -> b.getShort();
+            case SoulCore.DATA_TYPE_INT -> b.getInt();
+            case SoulCore.DATA_TYPE_LONG -> b.getLong();
+            case SoulCore.DATA_TYPE_FLOAT -> b.getFloat();
+            case SoulCore.DATA_TYPE_DOUBLE -> b.getDouble();
+            case SoulCore.DATA_TYPE_BYTE_ARRAY -> b.array();
+            case SoulCore.DATA_TYPE_STRING -> new String(b.array(), StandardCharsets.UTF_8);
+            case SoulCore.DATA_TYPE_INT_ARRAY -> {
                 int[] a = new int[b.remaining() / 4];
                 b.asIntBuffer().get(a);
                 yield a;
             }
-            case SoulCore.data_type.LONG_ARRAY -> {
+            case SoulCore.DATA_TYPE_LONG_ARRAY -> {
                 long[] a = new long[b.remaining() / 8];
                 b.asLongBuffer().get(a);
                 yield a;
             }
-            case SoulCore.data_type.COMPOUND, SoulCore.data_type.LIST ->
+            case SoulCore.DATA_TYPE_COMPOUND, SoulCore.DATA_TYPE_LIST ->
                 new Nested(Snbt.parse(new String(b.array(), StandardCharsets.UTF_8)));
             default -> throw new IllegalStateException("Unknown persistent data type " + kind[0]);
         };

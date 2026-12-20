@@ -16,176 +16,116 @@ public final class SoulWorlds {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 19;
 
-    /** Constants world_prop. */
-    public static final class world_prop {
-        private world_prop() {}
-        public static final int VOID_DAMAGE = 1;
-        public static final int VOID_DAMAGE_AMOUNT = 2;
-        public static final int VOID_DAMAGE_OFFSET = 3;
-        public static final int BLOCK_ENTITIES = 4;
-        public static final int TICKING_BLOCK_ENTITIES = 5;
-        public static final int HARDCORE = 6;
-        public static final int DIFFICULTY = 7;
-        public static final int RAINING = 8;
-        public static final int THUNDERING = 9;
-        public static final int MAX_TNT_PER_TICK = 10;
-    }
+    // Constants world_prop.
+    public static final int WORLD_PROP_VOID_DAMAGE = 1;
+    public static final int WORLD_PROP_VOID_DAMAGE_AMOUNT = 2;
+    public static final int WORLD_PROP_VOID_DAMAGE_OFFSET = 3;
+    public static final int WORLD_PROP_BLOCK_ENTITIES = 4;
+    public static final int WORLD_PROP_TICKING_BLOCK_ENTITIES = 5;
+    public static final int WORLD_PROP_HARDCORE = 6;
+    public static final int WORLD_PROP_DIFFICULTY = 7;
+    public static final int WORLD_PROP_RAINING = 8;
+    public static final int WORLD_PROP_THUNDERING = 9;
+    public static final int WORLD_PROP_MAX_TNT_PER_TICK = 10;
 
-    /** Constants poi_occupancy. */
-    public static final class poi_occupancy {
-        private poi_occupancy() {}
-        public static final int HAS_SPACE = 0;
-        public static final int IS_OCCUPIED = 1;
-        public static final int ANY = 2;
-    }
+    // Constants poi_occupancy.
+    public static final int POI_OCCUPANCY_HAS_SPACE = 0;
+    public static final int POI_OCCUPANCY_IS_OCCUPIED = 1;
+    public static final int POI_OCCUPANCY_ANY = 2;
 
-    /** Constants data_scope. */
-    public static final class data_scope {
-        private data_scope() {}
-        public static final int WORLD = 0;
-        public static final int CHUNK = 1;
-    }
+    // Constants data_scope.
+    public static final int DATA_SCOPE_WORLD = 0;
+    public static final int DATA_SCOPE_CHUNK = 1;
 
-    /** Constants weather. */
-    public static final class weather {
-        private weather() {}
-        public static final int CLEAR = 0;
-        public static final int RAIN = 1;
-        public static final int THUNDER = 2;
-    }
+    // Constants weather.
+    public static final int WEATHER_CLEAR = 0;
+    public static final int WEATHER_RAIN = 1;
+    public static final int WEATHER_THUNDER = 2;
 
-    /** Constants environment. */
-    public static final class environment {
-        private environment() {}
-        public static final int NORMAL = 0;
-        public static final int NETHER = 1;
-        public static final int THE_END = 2;
-        public static final int CUSTOM = 3;
-    }
+    // Constants environment.
+    public static final int ENVIRONMENT_NORMAL = 0;
+    public static final int ENVIRONMENT_NETHER = 1;
+    public static final int ENVIRONMENT_THE_END = 2;
+    public static final int ENVIRONMENT_CUSTOM = 3;
 
-    /** Constants spawn_category. */
-    public static final class spawn_category {
-        private spawn_category() {}
-        public static final int MONSTER = 0;
-        public static final int CREATURE = 1;
-        public static final int AMBIENT = 2;
-        public static final int AXOLOTLS = 3;
-        public static final int UNDERGROUND_WATER_CREATURE = 4;
-        public static final int WATER_CREATURE = 5;
-        public static final int WATER_AMBIENT = 6;
-    }
+    // Constants spawn_category.
+    public static final int SPAWN_CATEGORY_MONSTER = 0;
+    public static final int SPAWN_CATEGORY_CREATURE = 1;
+    public static final int SPAWN_CATEGORY_AMBIENT = 2;
+    public static final int SPAWN_CATEGORY_AXOLOTLS = 3;
+    public static final int SPAWN_CATEGORY_UNDERGROUND_WATER_CREATURE = 4;
+    public static final int SPAWN_CATEGORY_WATER_CREATURE = 5;
+    public static final int SPAWN_CATEGORY_WATER_AMBIENT = 6;
 
-    /** Constants spawn_flag. */
-    public static final class spawn_flag {
-        private spawn_flag() {}
-        public static final int MONSTERS = 1;
-        public static final int ANIMALS = 2;
-    }
+    // Constants spawn_flag.
+    public static final int SPAWN_FLAG_MONSTERS = 1;
+    public static final int SPAWN_FLAG_ANIMALS = 2;
 
-    /** Constants dragon_fight_action. */
-    public static final class dragon_fight_action {
-        private dragon_fight_action() {}
-        public static final int GENERATE_PORTAL = 1;
-        public static final int RESET_CRYSTALS = 2;
-        public static final int SET_RESPAWN_PHASE = 3;
-        public static final int INITIATE_RESPAWN = 4;
-        public static final int SET_PREVIOUSLY_KILLED = 5;
-        public static final int SPAWN_GATEWAY = 6;
-    }
+    // Constants dragon_fight_action.
+    public static final int DRAGON_FIGHT_ACTION_GENERATE_PORTAL = 1;
+    public static final int DRAGON_FIGHT_ACTION_RESET_CRYSTALS = 2;
+    public static final int DRAGON_FIGHT_ACTION_SET_RESPAWN_PHASE = 3;
+    public static final int DRAGON_FIGHT_ACTION_INITIATE_RESPAWN = 4;
+    public static final int DRAGON_FIGHT_ACTION_SET_PREVIOUSLY_KILLED = 5;
+    public static final int DRAGON_FIGHT_ACTION_SPAWN_GATEWAY = 6;
 
-    /** Constants world_create_flag. */
-    public static final class world_create_flag {
-        private world_create_flag() {}
-        public static final int SEED = 1;
-        public static final int NO_STRUCTURES = 2;
-        public static final int EXISTING = 4;
-        public static final int SPAWN = 8;
-        public static final int FLAT_BASE = 16;
-        public static final int AMPLIFIED_BASE = 32;
-        public static final int LARGE_BIOMES_BASE = 64;
-    }
+    // Constants world_create_flag.
+    public static final int WORLD_CREATE_FLAG_SEED = 1;
+    public static final int WORLD_CREATE_FLAG_NO_STRUCTURES = 2;
+    public static final int WORLD_CREATE_FLAG_EXISTING = 4;
+    public static final int WORLD_CREATE_FLAG_SPAWN = 8;
+    public static final int WORLD_CREATE_FLAG_FLAT_BASE = 16;
+    public static final int WORLD_CREATE_FLAG_AMPLIFIED_BASE = 32;
+    public static final int WORLD_CREATE_FLAG_LARGE_BIOMES_BASE = 64;
 
-    /** Constants world_flag. */
-    public static final class world_flag {
-        private world_flag() {}
-        public static final int LOADED = 1;
-        public static final int EXTRA = 2;
-    }
+    // Constants world_flag.
+    public static final int WORLD_FLAG_LOADED = 1;
+    public static final int WORLD_FLAG_EXTRA = 2;
 
-    /** Constants explode_flag. */
-    public static final class explode_flag {
-        private explode_flag() {}
-        public static final int BREAK_BLOCKS = 1;
-        public static final int FIRE = 2;
-    }
+    // Constants explode_flag.
+    public static final int EXPLODE_FLAG_BREAK_BLOCKS = 1;
+    public static final int EXPLODE_FLAG_FIRE = 2;
 
-    /** Constants raytrace_flag. */
-    public static final class raytrace_flag {
-        private raytrace_flag() {}
-        public static final int BLOCKS = 1;
-        public static final int FLUIDS = 2;
-        public static final int ENTITIES = 4;
-        public static final int OUTLINE = 8;
-        public static final int SOURCE_FLUIDS = 16;
-    }
+    // Constants raytrace_flag.
+    public static final int RAYTRACE_FLAG_BLOCKS = 1;
+    public static final int RAYTRACE_FLAG_FLUIDS = 2;
+    public static final int RAYTRACE_FLAG_ENTITIES = 4;
+    public static final int RAYTRACE_FLAG_OUTLINE = 8;
+    public static final int RAYTRACE_FLAG_SOURCE_FLUIDS = 16;
 
-    /** Constants feature_flag. */
-    public static final class feature_flag {
-        private feature_flag() {}
-        public static final int SEEDED = 1;
-        public static final int CAPTURE = 2;
-    }
+    // Constants feature_flag.
+    public static final int FEATURE_FLAG_SEEDED = 1;
+    public static final int FEATURE_FLAG_CAPTURE = 2;
 
-    /** Constants ray_hit. */
-    public static final class ray_hit {
-        private ray_hit() {}
-        public static final int MISS = 0;
-        public static final int BLOCK = 1;
-        public static final int ENTITY = 2;
-    }
+    // Constants ray_hit.
+    public static final int RAY_HIT_MISS = 0;
+    public static final int RAY_HIT_BLOCK = 1;
+    public static final int RAY_HIT_ENTITY = 2;
 
-    /** Constants collide_flag. */
-    public static final class collide_flag {
-        private collide_flag() {}
-        public static final int BORDER = 1;
-    }
+    // Constants collide_flag.
+    public static final int COLLIDE_FLAG_BORDER = 1;
 
-    /** Constants box_hit. */
-    public static final class box_hit {
-        private box_hit() {}
-        public static final int COLLISION = 1;
-        public static final int LIQUID = 2;
-    }
+    // Constants box_hit.
+    public static final int BOX_HIT_COLLISION = 1;
+    public static final int BOX_HIT_LIQUID = 2;
 
-    /** Constants move_flag. */
-    public static final class move_flag {
-        private move_flag() {}
-        public static final int ON_GROUND = 1;
-        public static final int COLLIDED_X = 2;
-        public static final int COLLIDED_Y = 4;
-        public static final int COLLIDED_Z = 8;
-        public static final int HORIZONTAL_COLLISION = 16;
-    }
+    // Constants move_flag.
+    public static final int MOVE_FLAG_ON_GROUND = 1;
+    public static final int MOVE_FLAG_COLLIDED_X = 2;
+    public static final int MOVE_FLAG_COLLIDED_Y = 4;
+    public static final int MOVE_FLAG_COLLIDED_Z = 8;
+    public static final int MOVE_FLAG_HORIZONTAL_COLLISION = 16;
 
-    /** Constants lightning_flag. */
-    public static final class lightning_flag {
-        private lightning_flag() {}
-        public static final int VISUAL_ONLY = 1;
-    }
+    // Constants lightning_flag.
+    public static final int LIGHTNING_FLAG_VISUAL_ONLY = 1;
 
-    /** Constants distance_limits. */
-    public static final class distance_limits {
-        private distance_limits() {}
-        public static final int MIN = 2;
-        public static final int MAX = 32;
-    }
+    // Constants distance_limits.
+    public static final int DISTANCE_LIMITS_MIN = 2;
+    public static final int DISTANCE_LIMITS_MAX = 32;
 
-    /** Constants query_limits. */
-    public static final class query_limits {
-        private query_limits() {}
-        public static final int MAX_EXTENT = 64;
-        public static final int MAX_POI_RADIUS = 256;
-    }
+    // Constants query_limits.
+    public static final int QUERY_LIMITS_MAX_EXTENT = 64;
+    public static final int QUERY_LIMITS_MAX_POI_RADIUS = 256;
 
     /** Record WorldCreate: layout, size and field offsets. */
     public static final class WorldCreate {

@@ -16,13 +16,10 @@ public final class SoulAdvancements {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 2;
 
-    /** Constants advancement_frame. */
-    public static final class advancement_frame {
-        private advancement_frame() {}
-        public static final int TASK = 0;
-        public static final int CHALLENGE = 1;
-        public static final int GOAL = 2;
-    }
+    // Constants advancement_frame.
+    public static final int ADVANCEMENT_FRAME_TASK = 0;
+    public static final int ADVANCEMENT_FRAME_CHALLENGE = 1;
+    public static final int ADVANCEMENT_FRAME_GOAL = 2;
 
     /** Record ToastSpec: layout, size and field offsets. */
     public static final class ToastSpec {

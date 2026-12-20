@@ -216,7 +216,7 @@ public abstract class VBlockData extends BlockProperties implements BlockData, C
     /** The state can occlude ({@code canOcclude}), unlike the block type's, which is whether it conducts redstone. */
     @Override
     public boolean isOccluding() {
-        return BlockFacts.of(state).has(org.openbukkit.abi.SoulData.block_state_flag.OCCLUDING);
+        return BlockFacts.of(state).has(org.openbukkit.abi.SoulData.BLOCK_STATE_FLAG_OCCLUDING);
     }
 
     @Override
@@ -241,12 +241,12 @@ public abstract class VBlockData extends BlockProperties implements BlockData, C
 
     @Override
     public boolean isRandomlyTicked() {
-        return BlockFacts.of(state).has(org.openbukkit.abi.SoulData.block_state_flag.RANDOM_TICKS);
+        return BlockFacts.of(state).has(org.openbukkit.abi.SoulData.BLOCK_STATE_FLAG_RANDOM_TICKS);
     }
 
     @Override
     public boolean requiresCorrectToolForDrops() {
-        return BlockFacts.of(state).has(org.openbukkit.abi.SoulData.block_state_flag.REQUIRES_TOOL);
+        return BlockFacts.of(state).has(org.openbukkit.abi.SoulData.BLOCK_STATE_FLAG_REQUIRES_TOOL);
     }
 
     @Override
@@ -272,9 +272,9 @@ public abstract class VBlockData extends BlockProperties implements BlockData, C
             throw new NullPointerException("The face must be one of the six sides of a block (" + face + ")");
         }
         int kind = switch (support) {
-            case FULL -> org.openbukkit.abi.SoulBlocks.support_type.FULL;
-            case CENTER -> org.openbukkit.abi.SoulBlocks.support_type.CENTER;
-            case RIGID -> org.openbukkit.abi.SoulBlocks.support_type.RIGID;
+            case FULL -> org.openbukkit.abi.SoulBlocks.SUPPORT_TYPE_FULL;
+            case CENTER -> org.openbukkit.abi.SoulBlocks.SUPPORT_TYPE_CENTER;
+            case RIGID -> org.openbukkit.abi.SoulBlocks.SUPPORT_TYPE_RIGID;
         };
         var s = org.openbukkit.jvm.Native.scratch();
         java.lang.foreign.MemorySegment out = s.alloc(4);
@@ -342,7 +342,7 @@ public abstract class VBlockData extends BlockProperties implements BlockData, C
     @Override
     public boolean isReplaceable() {
         int[] info = NativeAccess.blockType(getMaterial().getKey().toString());
-        return info != null && (info[3] & org.openbukkit.abi.SoulData.block_type_flag.REPLACEABLE) != 0;
+        return info != null && (info[3] & org.openbukkit.abi.SoulData.BLOCK_TYPE_FLAG_REPLACEABLE) != 0;
     }
 
     @Override

@@ -16,14 +16,11 @@ public final class SoulRaids {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 0;
 
-    /** Constants raid_status. */
-    public static final class raid_status {
-        private raid_status() {}
-        public static final int ONGOING = 0;
-        public static final int VICTORY = 1;
-        public static final int LOSS = 2;
-        public static final int STOPPED = 3;
-    }
+    // Constants raid_status.
+    public static final int RAID_STATUS_ONGOING = 0;
+    public static final int RAID_STATUS_VICTORY = 1;
+    public static final int RAID_STATUS_LOSS = 2;
+    public static final int RAID_STATUS_STOPPED = 3;
 
     /** Record RaidInfo: layout, size and field offsets. */
     public static final class RaidInfo {

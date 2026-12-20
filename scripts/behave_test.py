@@ -434,6 +434,8 @@ def disable_probe(side):
     acc = side.results.setdefault("_probe", {})
     for k, v in r.get("failures", {}).items():
         acc.setdefault("failures", {}).setdefault(k, {"n": 0, "at": v.get("at", "")})["n"] += v.get("n", 0)
+    for k, n in r.get("probed", {}).items():
+        acc.setdefault("probed", {})[k] = acc.setdefault("probed", {}).get(k, 0) + n
 
 
 def guarded_log(side):

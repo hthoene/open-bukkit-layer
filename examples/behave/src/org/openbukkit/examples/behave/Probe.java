@@ -43,7 +43,7 @@ import org.bukkit.scheduler.BukkitTask;
  * <ul>
  *   <li>the listener of every event ({@link #on}): the event's own entities, blocks, worlds,
  *       inventories and chunks, and the players and spawn blocks of the other worlds
- *       ({@code <event>(other world)}); asynchronous events ({@code <event>(async)}) only read;
+ *       ({@code <event>(other-world)}); asynchronous events ({@code <event>(async)}) only read;
  *   <li>{@code PluginMessage}: the listener of {@link #CHANNEL} (Paper's main thread) and an
  *       asynchronous task it starts, as a plugin's own Netty decoder reads the player
  *       ({@code PluginMessage(async)});
@@ -88,6 +88,10 @@ final class Probe {
     private static final int MAX_OBJECTS = 6;
     private static final int MAX_FRAMES = 8;
     private static final String PROBE_WORLD = "bh_probe_world";
+    /** {@code -Dbehave.probe.skip=<regex>}: calls whose name it finds are left out (to tell which call causes an effect). */
+    private static final java.util.regex.Pattern SKIP = System.getProperty("behave.probe.skip") == null
+            ? null
+            : java.util.regex.Pattern.compile(System.getProperty("behave.probe.skip"));
     private static final List<String> ENTITIES = List.of("pig", "zombie", "villager", "stand", "cart");
 
     private final Map<String, Integer> probed = new ConcurrentHashMap<>();
@@ -134,7 +138,7 @@ final class Probe {
                     && c.getMessage().equals("/bcmd probe-world")) {
                 world(event);
             }
-            others(event + "(other world)", own, writes);
+            others(event + "(other-world)", own, writes);
         } finally {
             inside.set(false);
         }
@@ -285,7 +289,9 @@ final class Probe {
                 probe(event, w.getBlockAt(0, 64, 0), true);
                 return null;
             });
-            read(event, "unloadWorld", () -> Bukkit.unloadWorld(w, false));
+            if (Boolean.FALSE.equals(read(event, "unloadWorld", () -> Bukkit.unloadWorld(w, false)))) {
+                fail(event, "unloadWorld", new IllegalStateException("returned false"));
+            }
         }
     }
 
@@ -427,7 +433,7 @@ final class Probe {
         if (!writes) {
             return;
         }
-        write(path, kind + ".setItem(empty slot,null)", () -> {
+        write(path, kind + ".setItem(emptySlot,null)", () -> {
             int slot = inv.firstEmpty();
             if (slot >= 0) {
                 inv.setItem(slot, null);
@@ -443,6 +449,9 @@ final class Probe {
     }
 
     private <T> T read(String path, String what, Supplier<T> r) {
+        if (SKIP != null && SKIP.matcher(what).find()) {
+            return null;
+        }
         try {
             return r.get();
         } catch (Throwable t) {
@@ -452,7 +461,10 @@ final class Probe {
     }
 
     private void fail(String path, String what, Throwable t) {
-        String msg = String.valueOf(t.getMessage()).replaceAll("[0-9]+(\\.[0-9]+)?", "#");
+        // Numbers and an object's own text ("CraftBlock{...}") vary by server and run.
+        String msg = String.valueOf(t.getMessage())
+                .replaceAll("\\w*\\{.*", "{}")
+                .replaceAll("-?[0-9]+(\\.[0-9]+)?", "#");
         String key = path + " " + what + " " + t.getClass().getSimpleName() + ": "
                 + (msg.length() > 160 ? msg.substring(0, 160) : msg);
         if (failures.merge(key, 1, Integer::sum) == 1) {

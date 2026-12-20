@@ -117,14 +117,17 @@ public final class Packets {
         if (ListeningWhitelist.isEmpty(whitelist)) {
             return;
         }
-        for (PacketType type : whitelist.getTypes()) {
-            if (!type.isSupported()) {
+        for (PacketType listened : whitelist.getTypes()) {
+            if (!listened.isSupported()) {
                 warn(
                         listener,
-                        "listens to " + type.name() + " (" + type.getProtocol() + "), which Minecraft "
+                        "listens to " + listened.name() + " (" + listened.getProtocol() + "), which Minecraft "
                                 + Bukkit.getMinecraftVersion() + " does not have; ignored");
                 continue;
             }
+            // An old name (BLOCK_PLACE) listens to its packet's type (USE_ITEM_ON), as ProtocolLib.
+            PacketType type =
+                    PacketType.byVanillaName(listened.getProtocol(), listened.getSender(), listened.vanillaName());
             if (type.getProtocol() == PacketType.Protocol.PLAY
                     && Codecs.of(type.isServer(), type.vanillaName()) == null) {
                 warn(

@@ -154,9 +154,10 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
         Configuration.Client.getInstance();
     }
 
+    /** Every type once: an old name of a packet (BLOCK_PLACE for USE_ITEM_ON) is the same type. */
     public static Iterable<PacketType> values() {
         loadAll();
-        return List.copyOf(ALL);
+        return List.copyOf(new java.util.LinkedHashSet<>(ALL));
     }
 
     public static PacketType findLegacy(int packetId) {
@@ -673,13 +674,16 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
             public static final PacketType UPDATE_ENTITY_NBT =
                     new PacketType(PROTOCOL, SENDER, "", "UPDATE_ENTITY_NBT");
             public static final PacketType CRAFT_PROGRESS_BAR =
-                    new PacketType(PROTOCOL, SENDER, "", "CRAFT_PROGRESS_BAR");
-            public static final PacketType ENTITY_MOVE_LOOK = new PacketType(PROTOCOL, SENDER, "", "ENTITY_MOVE_LOOK");
-            public static final PacketType STATISTICS = new PacketType(PROTOCOL, SENDER, "", "STATISTICS");
-            public static final PacketType OPEN_SIGN_ENTITY = new PacketType(PROTOCOL, SENDER, "", "OPEN_SIGN_ENTITY");
-            public static final PacketType UPDATE_SIGN = new PacketType(PROTOCOL, SENDER, "", "UPDATE_SIGN");
+                    new PacketType(PROTOCOL, SENDER, "container_set_data", "CRAFT_PROGRESS_BAR");
+            public static final PacketType ENTITY_MOVE_LOOK =
+                    new PacketType(PROTOCOL, SENDER, "move_entity_pos_rot", "ENTITY_MOVE_LOOK");
+            public static final PacketType STATISTICS = new PacketType(PROTOCOL, SENDER, "award_stats", "STATISTICS");
+            public static final PacketType OPEN_SIGN_ENTITY =
+                    new PacketType(PROTOCOL, SENDER, "open_sign_editor", "OPEN_SIGN_ENTITY");
+            public static final PacketType UPDATE_SIGN =
+                    new PacketType(PROTOCOL, SENDER, "block_entity_data", "UPDATE_SIGN");
             public static final PacketType BED = new PacketType(PROTOCOL, SENDER, "", "BED");
-            public static final PacketType USE_BED = new PacketType(PROTOCOL, SENDER, "", "USE_BED");
+            public static final PacketType USE_BED = new PacketType(PROTOCOL, SENDER, "", "BED");
             public static final PacketType SPAWN_ENTITY_WEATHER =
                     new PacketType(PROTOCOL, SENDER, "", "SPAWN_ENTITY_WEATHER");
             public static final PacketType TITLE = new PacketType(PROTOCOL, SENDER, "", "TITLE");
@@ -856,7 +860,7 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
             public static final PacketType TRANSACTION = new PacketType(PROTOCOL, SENDER, "", "TRANSACTION");
             public static final PacketType FLYING = new PacketType(PROTOCOL, SENDER, "", "FLYING");
             public static final PacketType CHAT_PREVIEW = new PacketType(PROTOCOL, SENDER, "", "CHAT_PREVIEW");
-            public static final PacketType BLOCK_PLACE = new PacketType(PROTOCOL, SENDER, "", "BLOCK_PLACE");
+            public static final PacketType BLOCK_PLACE = new PacketType(PROTOCOL, SENDER, "use_item_on", "BLOCK_PLACE");
 
             static {
                 for (PacketType t : ALL) {
@@ -946,10 +950,10 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
             public static final PacketType DISCONNECT =
                     new PacketType(PROTOCOL, SENDER, "login_disconnect", "DISCONNECT");
             public static final PacketType ENCRYPTION_BEGIN =
-                    new PacketType(PROTOCOL, SENDER, "hello", "ENCRYPTION_BEGIN");
+                    new PacketType(PROTOCOL, SENDER, "key", "ENCRYPTION_BEGIN");
             public static final PacketType SUCCESS = new PacketType(PROTOCOL, SENDER, "login_finished", "SUCCESS");
             public static final PacketType SET_COMPRESSION =
-                    new PacketType(PROTOCOL, SENDER, "login_compression", "SET_COMPRESSION");
+                    new PacketType(PROTOCOL, SENDER, "setup_compression", "SET_COMPRESSION");
             public static final PacketType CUSTOM_PAYLOAD =
                     new PacketType(PROTOCOL, SENDER, "custom_query", "CUSTOM_PAYLOAD");
             public static final PacketType COOKIE_REQUEST =

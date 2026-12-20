@@ -143,7 +143,11 @@ public final class Taps {
         try {
             TapChannel.Server s = server;
             late = Mirrors.pluginChannels();
+            // A plugin that replaced the acceptor's child handler (Sonar) wraps every new channel.
+            boolean wrapped =
+                    s.pipeline().get(ACCEPTOR) instanceof Acceptor a && !(a.childHandler instanceof LocalRelay);
             boolean wanted = ChannelInitializeListenerHolder.any()
+                    || wrapped
                     || s.pipeline().names().stream()
                             .anyMatch(n -> !n.equals(ACCEPTOR) && !n.startsWith("DefaultChannelPipeline$TailContext"))
                     || !late.isEmpty()

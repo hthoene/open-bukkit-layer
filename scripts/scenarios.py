@@ -993,6 +993,8 @@ SCENARIOS = [
         "a /plsend", "wait 2", "chat title",
         "con give pt00000 stone 3", "wait 1", "a /plinv", "wait 2", "chat inventory",
         "probe kept player pt00000",
+        # The same packet types as the real ProtocolLib, its old names (BLOCK_PLACE) as aliases.
+        "a /pltypes", "wait 2", "chat types",
     ]},
     {"name": "Citizens", "plugins": ["Citizens"],
      "reference_gap": "Citizens 2.0.44 b4278 disables itself on Minecraft 26.4 (not compatible)",

@@ -53,6 +53,11 @@ public final class NmsMode {
         return attached;
     }
 
+    /** Whether Mojang's classes are attached but the shadow server has not started yet (plugins load). */
+    static boolean pending() {
+        return attached && !started;
+    }
+
     /** Whether the shadow server runs (CraftBukkit handles work). */
     public static boolean running() {
         return running;

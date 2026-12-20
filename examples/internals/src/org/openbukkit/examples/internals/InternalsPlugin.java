@@ -79,10 +79,15 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
     private boolean cancel;
     private String seen = "none";
     private Workstations workstations;
+    private final LoginChannels logins = new LoginChannels();
 
     @Override
     public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
+        // Only where a scenario asks for it: the handler has the bots' packets tapped.
+        if (new java.io.File(getDataFolder(), "login-channels").exists()) {
+            getServer().getPluginManager().registerEvents(logins, this);
+        }
         workstations = new Workstations(getLogger());
         getServer().getPluginManager().registerEvents(workstations, this);
         if (getServer().getPluginManager().getPlugin("CommandAPI") != null) {
@@ -276,6 +281,7 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "pets" -> Pets.run(getLogger(), world, level);
                 case "keepalive" -> KeepAlives.run(getLogger(), level);
                 case "refresh" -> refresh(world, player);
+                case "logins" -> logins.report(getLogger());
                 default -> {
                     return false;
                 }

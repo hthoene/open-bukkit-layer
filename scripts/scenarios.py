@@ -813,7 +813,8 @@ SCENARIOS = [
     # NpcPlugin disables itself unless Paper's PaperConfigurations exists (its Spigot check) and
     # listens to PaperPlayerCustomClickEvent, the class of the custom click events the server fires.
     {"name": "NpcPlugin", "plugins": ["NpcPlugin"], "steps": ["wait 3"]},
-    {"name": "Internals calls", "plugins": ["local:internals"], "steps": [
+    {"name": "Internals calls", "plugins": ["local:internals"],
+     "files": {"plugins/OpenBukkitInternals/login-channels": ""}, "steps": [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
         "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",
         "run executor it executor", "run book it book", "run mend it mend",
@@ -834,7 +835,11 @@ SCENARIOS = [
         "run pets it pets",
         # An NPC's connection with a latency of its own (NpcPlugin): Paper's KeepAlive and cookie.
         "run keepalive it keepalive",
+        # The bots' login connections as BlockReports finds them while their logins are validated,
+        # by the address object, with a handler that sees their packets in play.
+        "a hello", "wait 1", "run logins it logins",
     ],
+     "expect": {"console:logins": [r"login channels: validated true, all found true, packets read true"]},
      "deviations": {
          "console:tracking": {"why": "Spigot's TrackingRange answers the ranges of spigot.yml; Soulshale tracks"
                                      " every entity at its type's Vanilla range, the range the caller passes in",
@@ -993,6 +998,8 @@ SCENARIOS = [
         "a /plsend", "wait 2", "chat title",
         "con give pt00000 stone 3", "wait 1", "a /plinv", "wait 2", "chat inventory",
         "probe kept player pt00000",
+        # The same packet types as the real ProtocolLib, its old names (BLOCK_PLACE) as aliases.
+        "a /pltypes", "wait 2", "chat types",
     ]},
     {"name": "Citizens", "plugins": ["Citizens"],
      "reference_gap": "Citizens 2.0.44 b4278 disables itself on Minecraft 26.4 (not compatible)",

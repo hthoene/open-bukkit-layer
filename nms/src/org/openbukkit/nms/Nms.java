@@ -618,6 +618,15 @@ public final class Nms {
         Taps.afterJoin(uuid);
     }
 
+    /**
+     * Lists the connection of a player's login that the network tap does not see in the shadow
+     * server's connections, as on Paper; the remote address object it has (plugins compare it by
+     * identity with their {@code PlayerConnection}'s).
+     */
+    public static java.net.InetSocketAddress listLogin(UUID uuid, java.net.InetSocketAddress address) {
+        return LoginConnections.list(uuid, address);
+    }
+
     /** A player left. */
     public static void quit(UUID uuid) {
         ShadowMenus.quit(uuid);

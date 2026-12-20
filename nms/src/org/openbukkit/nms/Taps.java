@@ -142,8 +142,13 @@ public final class Taps {
     static void check() {
         try {
             TapChannel.Server s = server;
+            LoginConnections.expire();
             late = Mirrors.pluginChannels();
+            // A plugin that replaced the acceptor's child handler (Sonar) wraps every new channel.
+            boolean wrapped =
+                    s.pipeline().get(ACCEPTOR) instanceof Acceptor a && !(a.childHandler instanceof LocalRelay);
             boolean wanted = ChannelInitializeListenerHolder.any()
+                    || wrapped
                     || s.pipeline().names().stream()
                             .anyMatch(n -> !n.equals(ACCEPTOR) && !n.startsWith("DefaultChannelPipeline$TailContext"))
                     || !late.isEmpty()
@@ -422,6 +427,22 @@ public final class Taps {
                                     + "): their packets pass them from then on");
         }
         return c;
+    }
+
+    /** Puts a connection into the shadow server's connections (a login the tap does not see). */
+    static void list(Connection c) {
+        List<Connection> list = connections;
+        if (list != null) {
+            list.add(c);
+        }
+    }
+
+    /** Takes a connection of {@link #list} out again. */
+    static void unlist(Connection c) {
+        List<Connection> list = connections;
+        if (list != null) {
+            list.remove(c);
+        }
     }
 
     private static void forget(TapChannel c) {

@@ -55,9 +55,14 @@ final class VirtualChannel extends AbstractChannel {
     }
 
     VirtualChannel(UUID player, String address) {
+        this(player, InetSocketAddress.createUnresolved(address == null ? "0.0.0.0" : address, 0));
+    }
+
+    /** A channel whose remote address is {@code remote} itself (plugins compare its address by identity). */
+    VirtualChannel(UUID player, InetSocketAddress remote) {
         super(null);
         this.player = player;
-        this.remote = InetSocketAddress.createUnresolved(address == null ? "0.0.0.0" : address, 0);
+        this.remote = remote;
     }
 
     /** Whether a plugin added a handler to this channel (FartherViewDistance at join). */

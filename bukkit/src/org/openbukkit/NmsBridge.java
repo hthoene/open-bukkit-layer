@@ -233,6 +233,10 @@ final class NmsBridge implements NmsHost {
         Nms.afterJoin(player);
     }
 
+    static java.net.InetSocketAddress listLogin(UUID player, java.net.InetSocketAddress address) {
+        return Nms.listLogin(player, address);
+    }
+
     static void quit(UUID player) {
         Nms.quit(player);
         RESENT.remove(player);

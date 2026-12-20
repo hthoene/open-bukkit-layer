@@ -53,6 +53,11 @@ public final class NmsMode {
         return attached;
     }
 
+    /** Whether Mojang's classes are attached but the shadow server has not started yet (plugins load). */
+    static boolean pending() {
+        return attached && !started;
+    }
+
     /** Whether the shadow server runs (CraftBukkit handles work). */
     public static boolean running() {
         return running;
@@ -907,6 +912,15 @@ public final class NmsMode {
                         SoulCore.LOG_LEVEL_ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
             }
         }
+    }
+
+    /**
+     * A login's connection the network tap does not see, listed in the shadow server's connections
+     * as on Paper (plugins look it up by the address object of its {@code PlayerConnection}): the
+     * address object to report for the login ({@code address} itself unless it was listed before).
+     */
+    static java.net.InetSocketAddress listLogin(UUID player, java.net.InetSocketAddress address) {
+        return running ? NmsBridge.listLogin(player, address) : address;
     }
 
     /** The tapped connection that logs in with {@code name}, null without NMS mode or when the tap does not have it. */

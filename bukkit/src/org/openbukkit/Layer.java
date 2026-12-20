@@ -364,11 +364,15 @@ public final class Layer implements JvmPlugin {
      * loaded when the real plugin is installed or another plugin depends on it: ProtocolLib takes
      * the place of a real jar built for another Minecraft release (one for this release runs
      * itself in NMS mode, {@link #runsItself}); the Floodgate API
-     * (Bedrock players of Soulshale's own Bedrock frontend) only when no real Floodgate is there.
+     * (Bedrock players of Soulshale's own Bedrock frontend) only when no real Floodgate is there
+     * and the frontend is on: without it, as on Paper without Floodgate, there is no floodgate
+     * plugin (ResourcePackManager takes Floodgate without Geyser for a proxy in front).
      */
     private void bundled(Map<String, Candidate> found) {
         bundled(found, "ProtocolLib", "protocollib", true, "on the server's packet interface");
-        bundled(found, "floodgate", "floodgate", false, "for the server's Bedrock players");
+        if (ownBedrock()) {
+            bundled(found, "floodgate", "floodgate", false, "for the server's Bedrock players");
+        }
         bedrock(found);
     }
 
@@ -841,7 +845,11 @@ public final class Layer implements JvmPlugin {
                     loadAgain.add(new Deferred(c, forget(plugin, loader)));
                 }
             } catch (Throwable t) {
-                if (!(NmsMode.tooEarly(t) || Ctx.wrongPhase(t)) || c.bootstrapper != null) {
+                // A failure while Mojang's internals are not up yet, also one that the plugin
+                // caught and turned into another (Sonar reads the server's network through
+                // CraftServer's fields, null now, and fails logging its error).
+                boolean early = NmsMode.tooEarly(t) || NmsMode.pending();
+                if (!(early || Ctx.wrongPhase(t)) || c.bootstrapper != null) {
                     throw t;
                 }
                 // Paper has Mojang's registries before plugins load; here they come with the
@@ -850,10 +858,11 @@ public final class Layer implements JvmPlugin {
                 Native.log(
                         SoulCore.LOG_LEVEL_INFO,
                         description.getName()
-                                + (NmsMode.tooEarly(t)
+                                + (early
                                         ? " uses Minecraft's internals while it loads; "
                                         : " calls the server while it loads; ")
-                                + "it loads again when they are up");
+                                + "it loads again when they are up"
+                                + (NmsMode.tooEarly(t) || Ctx.wrongPhase(t) ? "" : " (" + t + ")"));
                 loadAgain.add(new Deferred(c, forget(plugin, loader)));
             }
         } finally {

@@ -5,7 +5,6 @@ import com.google.common.collect.ImmutableMultimap;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
-import io.netty.channel.ChannelPipeline;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,7 +13,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
@@ -80,8 +78,12 @@ final class Mirrors {
 
     /** Forgets a player who left. */
     static void quit(UUID uuid) {
+        LoginConnections.Login login = LoginConnections.forget(uuid);
         PlayerMirror m = PLAYERS.remove(uuid);
         if (m == null) {
+            if (login != null) {
+                login.channel().close();
+            }
             return;
         }
         ServerPlayer p = m.player;
@@ -236,16 +238,13 @@ final class Mirrors {
             Fields.set(tap.connection, Connection.class, "packetListener", listener);
             return p;
         }
-        ShadowConnection connection = new ShadowConnection(info.uuid());
-        VirtualChannel channel = new VirtualChannel(info.uuid(), null);
-        ChannelPipeline pipeline = channel.pipeline();
-        Connection.configureSerialization(pipeline, PacketFlow.SERVERBOUND, false, null);
-        connection.configurePacketHandler(pipeline);
-        VirtualChannel.loop().register(channel).syncUninterruptibly();
-        // The register future completes before channelActive (which sets Connection.channel)
-        // runs in the same loop task: wait for a task queued after it.
-        channel.eventLoop().submit(() -> {}).syncUninterruptibly();
-        connection.setupOutboundProtocol(Nms.clientbound());
+        // The connection of the player's login when it is listed (plugins may have added their
+        // handlers to it), else one of its own.
+        LoginConnections.Login login = LoginConnections.get(info.uuid());
+        ShadowConnection connection = login != null ? login.connection() : new ShadowConnection(info.uuid());
+        if (login == null) {
+            LoginConnections.open(connection, new VirtualChannel(info.uuid(), (String) null));
+        }
         Fields.set(listener, ServerCommonPacketListenerImpl.class, "connection", connection);
         connection.setupInboundProtocol(Nms.serverbound(), listener);
         return p;
@@ -257,16 +256,14 @@ final class Mirrors {
      * moves them to a tapped channel ({@link #tapped}).
      */
     static java.util.Set<UUID> pluginChannels() {
-        java.util.Set<UUID> out = java.util.Set.of();
+        java.util.Set<UUID> out = new java.util.HashSet<>();
         for (Map.Entry<UUID, PlayerMirror> e : PLAYERS.entrySet()) {
             if (channel(e.getValue().player) instanceof VirtualChannel v && v.isActive() && v.pluginHandlers()) {
-                if (out.isEmpty()) {
-                    out = new java.util.HashSet<>();
-                }
                 out.add(e.getKey());
             }
         }
-        return out;
+        LoginConnections.withPluginHandlers(out);
+        return out.isEmpty() ? java.util.Set.of() : out;
     }
 
     private static io.netty.channel.Channel channel(ServerPlayer p) {
@@ -281,18 +278,29 @@ final class Mirrors {
      */
     static java.util.List<String> tapped(UUID uuid, TapChannel tap) {
         PlayerMirror m = PLAYERS.get(uuid);
-        if (m == null || !(channel(m.player) instanceof VirtualChannel own)) {
+        LoginConnections.Login login = LoginConnections.forget(uuid);
+        VirtualChannel own;
+        if (m != null && channel(m.player) instanceof VirtualChannel mirrored) {
+            own = mirrored;
+            ServerGamePacketListenerImpl listener = m.player.connection;
+            Fields.set(tap.connection, Connection.class, "packetListener", listener);
+            Fields.set(listener, ServerCommonPacketListenerImpl.class, "connection", tap.connection);
+        } else if (m == null && login != null) {
+            // No mirror yet: it takes the tapped connection when it is created.
+            own = login.channel();
+        } else {
             return java.util.List.of();
         }
-        ServerGamePacketListenerImpl listener = m.player.connection;
-        Fields.set(tap.connection, Connection.class, "packetListener", listener);
-        Fields.set(listener, ServerCommonPacketListenerImpl.class, "connection", tap.connection);
-        return own.moveHandlers(
+        java.util.List<String> moved = own.moveHandlers(
                 tap,
                 task -> tap.loop.call(() -> {
                     task.run();
                     return null;
                 }));
+        if (m == null) {
+            own.close();
+        }
+        return moved;
     }
 
     /** The player's profile as the server has it: its name and properties (the skin in {@code textures}). */

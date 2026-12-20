@@ -692,6 +692,10 @@ final class SelfTestKinds {
 
     /** NMS mode starts for plugins that reach Minecraft's internals in ways the class scan does not see (#521). */
     static void nmsDetection() throws Exception {
+        check(
+                Ctx.wrongPhase(new RuntimeException(new Ctx.WrongPhase("ServerTickManager failed with status 7")))
+                        && !Ctx.wrongPhase(new IllegalStateException("x")),
+                "a call the server cannot make while plugins load is told apart (Tweaks loads again)");
         File kept = File.createTempFile("selftest", ".jar");
         kept.deleteOnExit();
         File deleted = new File(kept.getParentFile(), "selftest-deleted-" + UUID.randomUUID() + ".jar");

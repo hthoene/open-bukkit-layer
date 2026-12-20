@@ -231,19 +231,10 @@ public final class Layer implements JvmPlugin {
         drivers.join();
         // As Bukkit: every plugin is created before the first one loads (ViaVersion's add-ons
         // register with ViaVersion in their constructors, before its onLoad).
-        List<Created> created = new ArrayList<>();
-        for (Candidate c : order(found)) {
-            try {
-                created.add(create(c));
-            } catch (UnsupportedClassVersionError e) {
-                Native.log(SoulCore.LOG_LEVEL_ERROR, "Could not load " + c.file.getName() + ": " + newerJava(e));
-            } catch (Throwable t) {
-                Native.log(SoulCore.LOG_LEVEL_ERROR, "Could not load " + c.file.getName() + ": " + Native.trace(t));
-            }
-        }
         // Names (and provided names) of plugins that load again later: a plugin that needs one
         // loads again after it, as its classes come only then.
         Set<String> later = new HashSet<>();
+        List<Created> created = createAll(found, later);
         for (Created p : created) {
             try {
                 PluginDescriptionFile d = p.candidate.description;
@@ -777,6 +768,56 @@ public final class Layer implements JvmPlugin {
         }
     }
 
+    /**
+     * Creates the plugins in load order; those that read tags or call the server when they are
+     * created load again later (their names go to {@code later}).
+     */
+    private List<Created> createAll(Map<String, Candidate> found, Set<String> later) {
+        List<Created> created = new ArrayList<>();
+        for (Candidate c : order(found)) {
+            try {
+                org.openbukkit.registry.VTag.readBeforePacks();
+                Created p = create(c);
+                if (org.openbukkit.registry.VTag.readBeforePacks()) {
+                    if (c.bootstrapper == null) {
+                        // Paper has the data packs' tags when it creates plugins (TARDIS reads
+                        // them in its constructor); here they come with the worlds.
+                        Native.log(
+                                SoulCore.LOG_LEVEL_INFO,
+                                c.description.getName() + " reads tags when it is created; it loads again when"
+                                        + " they are up");
+                        loadAgain.add(new Deferred(c, forget(p.plugin, p.loader)));
+                        later.add(c.description.getName());
+                        later.addAll(c.description.getProvides());
+                        continue;
+                    }
+                    Native.log(
+                            SoulCore.LOG_LEVEL_WARN,
+                            c.description.getName() + " read tags in its bootstrapper's createPlugin, before the"
+                                    + " data packs loaded: what it read there was empty (Paper has them then)");
+                }
+                created.add(p);
+            } catch (UnsupportedClassVersionError e) {
+                Native.log(SoulCore.LOG_LEVEL_ERROR, "Could not load " + c.file.getName() + ": " + newerJava(e));
+            } catch (Throwable t) {
+                if (Ctx.wrongPhase(t) && c.bootstrapper == null) {
+                    // The constructor called the server before its services are up (Tweaks reads
+                    // the proxy setting); Paper has them then.
+                    Native.log(
+                            SoulCore.LOG_LEVEL_INFO,
+                            c.description.getName() + " calls the server when it is created; it loads again when"
+                                    + " the server is up");
+                    loadAgain.add(new Deferred(c, plugins.size()));
+                    later.add(c.description.getName());
+                    later.addAll(c.description.getProvides());
+                    continue;
+                }
+                Native.log(SoulCore.LOG_LEVEL_ERROR, "Could not load " + c.file.getName() + ": " + Native.trace(t));
+            }
+        }
+        return created;
+    }
+
     /** Runs a created plugin's {@code onLoad}. */
     void onLoad(Created created) throws Throwable {
         Candidate c = created.candidate;
@@ -800,7 +841,7 @@ public final class Layer implements JvmPlugin {
                     loadAgain.add(new Deferred(c, forget(plugin, loader)));
                 }
             } catch (Throwable t) {
-                if (!NmsMode.tooEarly(t) || c.bootstrapper != null) {
+                if (!(NmsMode.tooEarly(t) || Ctx.wrongPhase(t)) || c.bootstrapper != null) {
                     throw t;
                 }
                 // Paper has Mojang's registries before plugins load; here they come with the
@@ -808,7 +849,10 @@ public final class Layer implements JvmPlugin {
                 // fresh static state) once NMS mode runs, before any plugin enables.
                 Native.log(
                         SoulCore.LOG_LEVEL_INFO,
-                        description.getName() + " uses Minecraft's internals while it loads; "
+                        description.getName()
+                                + (NmsMode.tooEarly(t)
+                                        ? " uses Minecraft's internals while it loads; "
+                                        : " calls the server while it loads; ")
                                 + "it loads again when they are up");
                 loadAgain.add(new Deferred(c, forget(plugin, loader)));
             }

@@ -112,11 +112,36 @@ public final class Ctx {
                 yield new UnsupportedOperationException(what + " is not supported by this server"
                         + (message == null || message.isEmpty() ? "" : ": " + message));
             }
+            case SoulCore.STATUS_WRONG_PHASE -> {
+                String message = Native.lastError();
+                yield new WrongPhase(what + " failed with status " + status
+                        + (message == null || message.isEmpty() ? "" : ": " + message));
+            }
             default -> {
                 String message = Native.lastError();
                 yield new IllegalStateException(what + " failed with status " + status
                         + (message == null || message.isEmpty() ? "" : ": " + message));
             }
         };
+    }
+
+    /**
+     * A call the server cannot make in this phase: while plugins load, before the server's
+     * services are up (Paper has them then), the plugin loads again once they are.
+     */
+    static final class WrongPhase extends IllegalStateException {
+        WrongPhase(String message) {
+            super(message);
+        }
+    }
+
+    /** Whether {@code t} or one of its causes is a {@link WrongPhase}. */
+    static boolean wrongPhase(Throwable t) {
+        for (Throwable c = t; c != null; c = c.getCause()) {
+            if (c instanceof WrongPhase) {
+                return true;
+            }
+        }
+        return false;
     }
 }

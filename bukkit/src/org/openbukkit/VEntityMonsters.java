@@ -86,16 +86,42 @@ final class VEntityMonsters {
 
     // ----- Piglins and hoglins
 
-    public interface KPiglinAbstract extends PiglinAbstract {
+    /** Zoglins: Bukkit's age lock and breeding, which do nothing for them (as Paper). */
+    public interface KZoglin extends Zoglin {
         @Override
         default boolean getAgeLock() {
-            return VEntityKinds.bool(this, "AgeLocked");
+            return false;
         }
 
         @Override
-        default void setAgeLock(boolean lock) {
-            VEntityKinds.merge(this, "AgeLocked", VEntityKinds.b(lock));
+        default void setAgeLock(boolean lock) {}
+
+        @Override
+        default boolean canBreed() {
+            return false;
         }
+
+        @Override
+        default void setBreed(boolean breed) {}
+    }
+
+    /** Piglins and piglin brutes: Bukkit's age lock and breeding, which do nothing for them (as Paper). */
+    public interface KPiglinAbstract extends PiglinAbstract {
+        @Override
+        default boolean getAgeLock() {
+            return false;
+        }
+
+        @Override
+        default void setAgeLock(boolean lock) {}
+
+        @Override
+        default boolean canBreed() {
+            return false;
+        }
+
+        @Override
+        default void setBreed(boolean breed) {}
 
         @Override
         default boolean isImmuneToZombification() {

@@ -105,6 +105,8 @@ final class ScenarioProbe implements CommandExecutor {
 
     private static final class DeathAttributes implements Listener {
         private volatile List<Number> result = List.of();
+        /** A dying merchant's offer count and a dying ageable's age lock, by entity type (a block logger's reads). */
+        private final java.util.Map<String, Object> reads = new java.util.concurrent.ConcurrentSkipListMap<>();
 
         @EventHandler
         public void onDeath(EntityDeathEvent event) {
@@ -114,6 +116,12 @@ final class ScenarioProbe implements CommandExecutor {
                         health.getBaseValue(),
                         health.getValue(),
                         health.getModifiers().size());
+            }
+            String type = event.getEntity().getType().getKey().getKey();
+            if (event.getEntity() instanceof org.bukkit.entity.AbstractVillager merchant) {
+                reads.put(type, merchant.getRecipes().size());
+            } else if (event.getEntity() instanceof org.bukkit.entity.Ageable ageable) {
+                reads.put(type, ageable.getAgeLock());
             }
         }
     }
@@ -218,6 +226,7 @@ final class ScenarioProbe implements CommandExecutor {
                 yield "started";
             }
             case "death_attributes_result" -> deathAttributes.result;
+            case "death_reads" -> deathAttributes.reads;
             case "respawn_world" -> listen(respawnWorld = new RespawnWorld());
             case "respawn_world_result" -> respawnWorld.result;
             case "async_stat" -> asyncStatistic(a[0]);

@@ -53,6 +53,116 @@ final class SelfTestKinds {
         entityData(world);
         goneNotNull(world);
         removedShared(world);
+        deathReads(world);
+    }
+
+    /**
+     * What a block logger reads of every dying entity (CoreProtect's EntityDeathListener) answers for every entity
+     * type, and Bukkit's age lock is Paper's: an {@code AgeableMob}'s own (squids, dolphins, sulfur cubes), always
+     * false for piglins and zoglins.
+     */
+    private static void deathReads(VWorld world) throws Exception {
+        // CoreProtect 25.0's reads in EntityDeathListener.logEntityDeath: receiver type, then its methods.
+        java.util.Map<Class<?>, java.util.List<String>> reads = new java.util.LinkedHashMap<>();
+        reads.put(org.bukkit.entity.LivingEntity.class, java.util.List.of("getCustomName", "isCustomNameVisible"));
+        reads.put(org.bukkit.entity.Ageable.class, java.util.List.of("getAge", "getAgeLock", "isAdult", "canBreed"));
+        reads.put(org.bukkit.entity.AbstractVillager.class, java.util.List.of("getRecipes"));
+        reads.put(
+                org.bukkit.entity.Villager.class,
+                java.util.List.of("getProfession", "getVillagerType", "getVillagerLevel", "getVillagerExperience"));
+        reads.put(org.bukkit.entity.ZombieVillager.class, java.util.List.of("getVillagerProfession", "isBaby"));
+        reads.put(org.bukkit.entity.Zombie.class, java.util.List.of("isBaby"));
+        reads.put(org.bukkit.entity.Piglin.class, java.util.List.of("isBaby"));
+        reads.put(org.bukkit.entity.Zoglin.class, java.util.List.of("isBaby"));
+        reads.put(
+                org.bukkit.entity.AbstractHorse.class,
+                java.util.List.of("getDomestication", "getMaxDomestication", "getJumpStrength"));
+        reads.put(org.bukkit.entity.ChestedHorse.class, java.util.List.of("isCarryingChest"));
+        reads.put(org.bukkit.entity.Horse.class, java.util.List.of("getColor", "getStyle", "getInventory"));
+        reads.put(org.bukkit.entity.Llama.class, java.util.List.of("getColor", "getInventory"));
+        reads.put(org.bukkit.entity.Tameable.class, java.util.List.of("isTamed", "getOwner"));
+        reads.put(org.bukkit.entity.Bee.class, java.util.List.of("getAnger", "hasNectar", "hasStung"));
+        reads.put(org.bukkit.entity.Cat.class, java.util.List.of("getCatType", "getCollarColor", "isSitting"));
+        reads.put(org.bukkit.entity.Wolf.class, java.util.List.of("getCollarColor", "isSitting"));
+        reads.put(org.bukkit.entity.Fox.class, java.util.List.of("getFoxType", "isSitting"));
+        reads.put(org.bukkit.entity.Creeper.class, java.util.List.of("isPowered"));
+        reads.put(org.bukkit.entity.Enderman.class, java.util.List.of("getCarriedBlock"));
+        reads.put(org.bukkit.entity.IronGolem.class, java.util.List.of("isPlayerCreated"));
+        reads.put(org.bukkit.entity.MushroomCow.class, java.util.List.of("getVariant"));
+        reads.put(org.bukkit.entity.Panda.class, java.util.List.of("getMainGene", "getHiddenGene"));
+        reads.put(org.bukkit.entity.Parrot.class, java.util.List.of("getVariant"));
+        reads.put(org.bukkit.entity.Phantom.class, java.util.List.of("getSize"));
+        reads.put(org.bukkit.entity.Slime.class, java.util.List.of("getSize"));
+        reads.put(org.bukkit.entity.Pig.class, java.util.List.of("hasSaddle"));
+        reads.put(org.bukkit.entity.Raider.class, java.util.List.of("isPatrolLeader"));
+        reads.put(org.bukkit.entity.Sheep.class, java.util.List.of("getColor", "isSheared"));
+        reads.put(org.bukkit.entity.Spellcaster.class, java.util.List.of("getSpell"));
+        reads.put(
+                org.bukkit.entity.TropicalFish.class,
+                java.util.List.of("getBodyColor", "getPattern", "getPatternColor"));
+        java.util.List<String> stubs = new java.util.ArrayList<>();
+        for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {
+            Class<?> api = type.getEntityClass();
+            if (api == null || !api.isInterface() || type == org.bukkit.entity.EntityType.PLAYER) {
+                continue;
+            }
+            UUID id = UUID.randomUUID();
+            VEntityKinds.DETACHED.put(id, new java.util.LinkedHashMap<>());
+            try {
+                org.bukkit.entity.Entity e = VEntity.create(world, id, type);
+                for (var read : reads.entrySet()) {
+                    if (!read.getKey().isInstance(e)) {
+                        continue;
+                    }
+                    for (String name : read.getValue()) {
+                        try {
+                            read.getKey().getMethod(name).invoke(e);
+                        } catch (java.lang.reflect.InvocationTargetException ex) {
+                            if (ex.getCause() instanceof UnsupportedOperationException u
+                                    && u.getMessage() != null
+                                    && u.getMessage().contains("is not implemented yet")) {
+                                stubs.add(type + "." + name);
+                            }
+                        }
+                    }
+                }
+            } finally {
+                VEntityKinds.DETACHED.remove(id);
+            }
+        }
+        check(stubs.isEmpty(), "a death logger's entity reads answer for every entity type: " + stubs);
+        for (org.bukkit.entity.EntityType type : java.util.List.of(
+                org.bukkit.entity.EntityType.SQUID,
+                org.bukkit.entity.EntityType.GLOW_SQUID,
+                org.bukkit.entity.EntityType.DOLPHIN,
+                org.bukkit.entity.EntityType.SULFUR_CUBE,
+                org.bukkit.entity.EntityType.PIGLIN,
+                org.bukkit.entity.EntityType.PIGLIN_BRUTE,
+                org.bukkit.entity.EntityType.ZOGLIN)) {
+            UUID id = UUID.randomUUID();
+            java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+            data.put("AgeLocked", (byte) 1);
+            VEntityKinds.DETACHED.put(id, data);
+            try {
+                var e = (org.bukkit.entity.Ageable) VEntity.create(world, id, type);
+                boolean own = type == org.bukkit.entity.EntityType.SQUID
+                        || type == org.bukkit.entity.EntityType.GLOW_SQUID
+                        || type == org.bukkit.entity.EntityType.DOLPHIN
+                        || type == org.bukkit.entity.EntityType.SULFUR_CUBE;
+                boolean locked = e.getAgeLock();
+                e.setAgeLock(false);
+                check(
+                        locked == own
+                                && data.get("AgeLocked").equals((byte) (own ? 0 : 1))
+                                && (type == org.bukkit.entity.EntityType.SQUID
+                                        || type == org.bukkit.entity.EntityType.GLOW_SQUID
+                                        || type == org.bukkit.entity.EntityType.DOLPHIN
+                                        || !e.canBreed()),
+                        type + " age lock and breeding as Paper: " + data);
+            } finally {
+                VEntityKinds.DETACHED.remove(id);
+            }
+        }
     }
 
     /**
@@ -192,14 +302,16 @@ final class SelfTestKinds {
                 }
             }
             for (java.lang.reflect.Method set : defaults.values()) {
-                // Zombies: Bukkit's Ageable members do nothing for them, as on Paper.
+                // Zombies, piglins, zoglins: Bukkit's age lock does nothing for them, as on Paper.
                 if (!set.getName().startsWith("set")
                         || set.getParameterCount() != 1
                         || skip.contains(set.getName())
                         || SKIP_GAPS.contains(set.getName())
                         // #736: horse kinds are entity types (Paper throws for a change).
                         || set.getParameterTypes()[0] == org.bukkit.entity.Horse.Variant.class
-                        || e instanceof org.bukkit.entity.Zombie
+                        || (e instanceof org.bukkit.entity.Zombie
+                                        || e instanceof org.bukkit.entity.PiglinAbstract
+                                        || e instanceof org.bukkit.entity.Zoglin)
                                 && set.getName().equals("setAgeLock")) {
                     continue;
                 }

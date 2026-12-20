@@ -40,6 +40,8 @@ final class VEntityMobs {
 
     static void register() {
         VEntityKinds.register(Breedable.class, KBreedable.class);
+        VEntityKinds.register(Squid.class, KAgeableMob.class);
+        VEntityKinds.register(Dolphin.class, KAgeableMob.class);
         VEntityKinds.register(Animals.class, KAnimals.class);
         VEntityKinds.register(Tameable.class, KTameable.class);
         VEntityKinds.register(
@@ -88,6 +90,7 @@ final class VEntityMobs {
         VEntityKinds.register(Endermite.class, VEntityMonsters.KEndermite.class);
         VEntityKinds.register(Phantom.class, VEntityMonsters.KPhantom.class);
         VEntityKinds.register(PiglinAbstract.class, VEntityMonsters.KPiglinAbstract.class);
+        VEntityKinds.register(Zoglin.class, VEntityMonsters.KZoglin.class);
         VEntityKinds.register(Piglin.class, VEntityMonsters.KPiglin.class);
         VEntityKinds.register(Hoglin.class, VEntityMonsters.KHoglin.class);
         VEntityKinds.register(Raider.class, VEntityMonsters.KRaider.class);
@@ -215,7 +218,33 @@ final class VEntityMobs {
 
     // ----- Breeding, taming, sitting, collars, leashes, buckets
 
-    public interface KBreedable extends Breedable {
+    public interface KBreedable extends Breedable, KAgeableMob {
+        @Override
+        default boolean getAgeLock() {
+            return KAgeableMob.super.getAgeLock();
+        }
+
+        @Override
+        default void setAgeLock(boolean lock) {
+            KAgeableMob.super.setAgeLock(lock);
+        }
+
+        @Override
+        default boolean canBreed() {
+            return KAgeableMob.super.canBreed();
+        }
+
+        @Override
+        default void setBreed(boolean breed) {
+            KAgeableMob.super.setBreed(breed);
+        }
+    }
+
+    /**
+     * Vanilla's {@code AgeableMob} as Paper's {@code CraftAgeable} serves it: the lock is its {@code AgeLocked},
+     * breeding needs an age of 0 (animals, squids, dolphins).
+     */
+    public interface KAgeableMob extends Ageable {
         @Override
         default boolean getAgeLock() {
             return bool(this, "AgeLocked");

@@ -585,9 +585,13 @@ SCENARIOS = [
         "a /hearts pt00001", "wait 1", "chat hearts",
     ]},
     # A plugin's bootstrap raises Sharpness to level 10 (RegistryEntryAddEvent) and adds a pot pattern.
+    # Potion types list their effects from the server, without NMS mode.
     {"name": "Registry entries", "plugins": ["local:registries"], "steps": [
         "probe sharpness registry enchantment minecraft:sharpness",
         "probe pattern registry decorated_pot_pattern openbukkit:probe",
+        "probe swiftness registry potion minecraft:long_swiftness",
+        "probe healing registry potion minecraft:strong_healing",
+        "probe turtle registry potion minecraft:turtle_master",
         "a /give pt00000 diamond_sword", "wait 1", "a /enchant pt00000 minecraft:sharpness 10", "wait 1",
         "a /enchant pt00000 minecraft:sharpness 11", "wait 1", "chat enchant",
         "probe sword player pt00000",

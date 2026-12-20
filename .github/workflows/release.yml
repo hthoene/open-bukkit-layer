@@ -146,3 +146,16 @@ jobs:
           cd dist
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes \
             --title "Open Bukkit Layer ${GITHUB_REF_NAME#v}" *.tar.gz SHA256SUMS SHA256SUMS.sigstore.json
+      # The site openbukkit.org checks for a new release only every few hours on its own; this starts its update for
+      # the tag now. Needs the secret SITE_DISPATCH_TOKEN (fine-grained, Actions: read and write on the site's
+      # repository only); without it, or when the start fails, the site takes the release over at its next check.
+      - name: Start the site update
+        env:
+          GH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::no SITE_DISPATCH_TOKEN; the site takes $GITHUB_REF_NAME over at its next scheduled check"
+            exit 0
+          fi
+          gh workflow run release.yml -R hthoene/openbukkit-website --ref main -f tag="$GITHUB_REF_NAME" \
+            || echo "::warning::could not start the site update; it takes $GITHUB_REF_NAME over at its next scheduled check"

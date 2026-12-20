@@ -336,7 +336,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default String getClientBrandName() {
-        if (((VPlayer) this).ended()) {
+        if (((VPlayer) this).answersKept()) {
             return ((VPlayer) this).finalBrand();
         }
         if (!isValid()) {

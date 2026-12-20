@@ -874,7 +874,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (this instanceof VPlayer player) {
             Boolean visible = Commands.visibleByDefault(player);
             if (visible != null) return visible;
-            if (removedData == null && !player.ended() && SoulPlayers.hostMinor() >= 19)
+            if (removedData == null && !player.answersKept() && SoulPlayers.hostMinor() >= 19)
                 return playerVisibleByDefault(player);
         }
         return prop(SoulEntities.PROP_VISIBLE_BY_DEFAULT, 1) != 0;

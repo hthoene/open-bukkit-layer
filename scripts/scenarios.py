@@ -846,7 +846,8 @@ SCENARIOS = [
                 "console:edge": [r"edge: STONE"],
                 "console:seen": [r"callback world sa_callback"],
                 "console:quit": [r"quit: world CREATIVE 11 0\.3 7\.0 13, online after: false, after quit: "
-                                 r"0\.2 false world CREATIVE 7\.0 \d+ STONE x5 null null 127\.0\.0\.1 AIR true"]}},
+                                 r"0\.2 false world CREATIVE 7\.0 \d+ STONE x5 null null 127\.0\.0\.1 AIR true, "
+                                 r"other thread: CREATIVE 7\.0 0\.3 true"]}},
     {"name": "Client views", "plugins": ["local:clientviews"],
      "drop": [r"view: got level_event (1025|2001) ", r"view: got health 20\.0 food=20 ",
               r"view: got (entity_event (self|other) (3|15|19|22|23|24|28)|experience 0\.00 level=0 total=0)$",

@@ -351,6 +351,10 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             into.setPitch(lastPitch);
             return into;
         }
+        if (this instanceof VPlayerProps p && p.keptLocation() instanceof Location at) {
+            // another thread reads while the quit listeners run: where the quit found the player
+            return copy(at, into);
+        }
         checkSession();
         if (this instanceof VPlayer player) {
             Location at = Commands.origin(player);
@@ -378,6 +382,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Location.SIZE);
         int status = SoulEntities.location(Ctx.current(), s.uuid(uuid), out);
+        if (status == SoulCore.STATUS_NOT_FOUND
+                && this instanceof VPlayerProps p
+                && p.keptLocation() instanceof Location at) {
+            // the read waited for the world while the player quit
+            return copy(at, into);
+        }
         Ctx.check(status, "Entity.getLocation");
         VWorld w = Layer.server.world(EntityApi.worldIndex(out, SoulCore.Location.world));
         if (w == null) throw new IllegalStateException("Entity world is unavailable");
@@ -391,6 +401,14 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (mine) {
             remember(into.getWorld(), into.getX(), into.getY(), into.getZ(), into.getYaw(), into.getPitch());
         }
+        return into;
+    }
+
+    private static Location copy(Location from, Location into) {
+        into.setWorld(from.getWorld());
+        into.set(from.getX(), from.getY(), from.getZ());
+        into.setYaw(from.getYaw());
+        into.setPitch(from.getPitch());
         return into;
     }
 
@@ -568,6 +586,11 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(uuid, prop, status);
+        if (status[0] == SoulCore.STATUS_NOT_FOUND
+                && this instanceof VPlayerProps p
+                && p.finalProp(prop) instanceof Double last) {
+            return last; // the read waited for the world while the player quit
+        }
         if (status[0] == SoulCore.STATUS_INVALID_ARGUMENT && localPlayerProperty(prop)) return kept(prop, fallback);
         Ctx.check(status[0], "Entity property " + prop);
         return value;

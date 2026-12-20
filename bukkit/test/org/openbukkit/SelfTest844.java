@@ -67,7 +67,7 @@ final class SelfTest844 {
         }
     }
 
-    static void run() {
+    static void run() throws InterruptedException {
         long saved = Native.epoch;
         try {
             World w = new World();
@@ -137,8 +137,47 @@ final class SelfTest844 {
             w.loaded = false;
             check(maps.height(1, 500, 20, 0) == Integer.MIN_VALUE, "a chunk that is not loaded goes to the server");
             w.loaded = true;
+            handedOver(w);
         } finally {
             Native.epoch = saved;
+        }
+    }
+
+    /**
+     * #1842: the section read last is read again without asking whose callback runs. A thread
+     * that gave the callback up (and another that ran one meanwhile, writing blocks) never reads
+     * it from the cache again: every change of the callback's owner advances the epoch.
+     */
+    private static void handedOver(World w) throws InterruptedException {
+        java.lang.foreign.MemorySegment before = Ctx.callback();
+        java.lang.foreign.MemorySegment ctx = java.lang.foreign.MemorySegment.ofAddress(8);
+        try {
+            Ctx.set(ctx);
+            BlockCache cache = new BlockCache(w);
+            for (int i = 0; i < 32; i++) {
+                cache.read(1, -3, 4, 20, -64, 320);
+            }
+            check(cache.again(1, -2, 4, 20) == w.at(-2, 4, 20), "the owner reads its last section again");
+            Ctx.set(java.lang.foreign.MemorySegment.NULL);
+            check(cache.again(1, -2, 4, 20) == -1, "after giving the callback up the section is not read again");
+            Ctx.set(ctx);
+            cache.read(1, -3, 4, 20, -64, 320);
+            check(cache.again(1, -2, 4, 20) == w.at(-2, 4, 20), "confirmed again by the new owner");
+            Ctx.set(java.lang.foreign.MemorySegment.NULL);
+            Thread other = new Thread(() -> {
+                Ctx.set(ctx);
+                w.generation++;
+                w.epoch++;
+                Native.epoch += 2; // a write of the other thread's callback
+                Ctx.set(java.lang.foreign.MemorySegment.NULL);
+            });
+            other.start();
+            other.join();
+            check(
+                    cache.again(1, -2, 4, 20) == -1,
+                    "a thread that handed the callback over never reads what another owner changed");
+        } finally {
+            Ctx.set(before);
         }
     }
 }

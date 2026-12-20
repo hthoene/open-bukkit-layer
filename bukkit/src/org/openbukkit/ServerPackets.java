@@ -194,12 +194,10 @@ public final class ServerPackets {
     private static int run(MemorySegment user, MemorySegment ctx, MemorySegment event) {
         MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
-        Native.epoch++;
         try {
             dispatch(user, event);
         } finally {
             Ctx.set(previous);
-            Native.epoch++;
         }
         return SoulCore.STATUS_OK;
     }

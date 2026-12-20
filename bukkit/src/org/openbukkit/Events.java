@@ -363,7 +363,6 @@ final class Events {
         MemorySegment previous = Ctx.callback();
         int kind = ALL.get(JAVA_INT, header.address() + SoulCore.EventHeader.kind);
         Ctx.set(lentByCaller(previous, kind) ? previous : ctx);
-        Native.epoch++;
         EventPriority priority = PRIORITIES[(int) user.address()];
         long key = header.address();
         depth++;
@@ -404,7 +403,6 @@ final class Events {
         } finally {
             depth--;
             Ctx.set(previous);
-            Native.epoch++;
         }
         return SoulCore.STATUS_OK;
     }

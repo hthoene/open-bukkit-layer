@@ -216,7 +216,6 @@ final class Commands {
     private static int execute(MemorySegment user, MemorySegment ctx, MemorySegment invocation, MemorySegment result) {
         MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
-        Native.epoch++;
         try {
             MemorySegment inv = invocation.reinterpret(SoulCommands.CommandInvocation.SIZE);
             int number = inv.get(JAVA_INT, SoulCommands.CommandInvocation.command);
@@ -242,7 +241,6 @@ final class Commands {
             return SoulCore.STATUS_ERROR;
         } finally {
             Ctx.set(previous);
-            Native.epoch++;
         }
         return SoulCore.STATUS_OK;
     }
@@ -320,7 +318,6 @@ final class Commands {
     private static int suggest(MemorySegment user, MemorySegment ctx, MemorySegment request, MemorySegment sink) {
         MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
-        Native.epoch++;
         try {
             long size = Integer.toUnsignedLong(
                     request.reinterpret(JAVA_INT.byteSize()).get(JAVA_INT, 0));
@@ -377,7 +374,6 @@ final class Commands {
             Native.log(SoulCore.LOG_LEVEL_WARN, "Tab completion failed: " + Native.trace(t));
         } finally {
             Ctx.set(previous);
-            Native.epoch++;
         }
         return SoulCore.STATUS_OK;
     }

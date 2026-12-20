@@ -43,10 +43,16 @@ public final class Ctx {
         return status == SoulCore.STATUS_OK ? out.get(java.lang.foreign.ValueLayout.ADDRESS, 0) : MemorySegment.NULL;
     }
 
-    /** Enters (or, with {@link MemorySegment#NULL}, leaves) a callback's context on this thread. */
+    /**
+     * Enters (or, with {@link MemorySegment#NULL}, leaves) a callback's context on this thread, and
+     * advances {@link Native#epoch}: a value this thread read and confirmed at the current epoch
+     * was read while it owned the callback, without a change of owner since ({@link
+     * BlockCache#again} relies on it instead of asking whose callback runs).
+     */
     public static void set(MemorySegment ctx) {
         current = ctx;
         Native.owner = ctx.equals(MemorySegment.NULL) ? null : Thread.currentThread();
+        Native.epoch++;
     }
 
     /** The thread that loads the plugins (constructors, bootstrappers, {@code onLoad}); null otherwise. */

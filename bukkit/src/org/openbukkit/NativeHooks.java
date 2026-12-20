@@ -42,7 +42,6 @@ public final class NativeHooks {
     private static int run(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
-        Native.epoch++;
         try {
             Hook hook = HOOKS.get((int) user.address());
             if (hook != null) {
@@ -52,7 +51,6 @@ public final class NativeHooks {
             RepeatedErrors.log(SoulCore.LOG_LEVEL_ERROR, "Native event hook failed", t);
         } finally {
             Ctx.set(previous);
-            Native.epoch++;
         }
         return SoulCore.STATUS_OK;
     }

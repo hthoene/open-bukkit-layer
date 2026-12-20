@@ -38,15 +38,14 @@ final class SelfTest790 {
      * materials are given to the layer's state table as the server would report them.
      */
     private static int[] states(Material... materials) throws ReflectiveOperationException {
-        var table = Materials.class.getDeclaredField("byState");
+        var table = Materials.class.getDeclaredField("BY_STATE");
         table.setAccessible(true);
-        Material[] byState = java.util.Arrays.copyOf((Material[]) table.get(null), 1 << 16);
+        Material[] byState = (Material[]) table.get(null);
         int[] ids = new int[materials.length];
         for (int i = 0; i < materials.length; i++) {
-            ids[i] = 60_000 + i;
+            ids[i] = byState.length - materials.length + i;
             byState[ids[i]] = materials[i];
         }
-        table.set(null, byState);
         return ids;
     }
 

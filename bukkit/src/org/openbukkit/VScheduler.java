@@ -506,6 +506,35 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         self[0] = asyncHeld(plugin, self, task, delay, period);
     }
 
+    @Override
+    public BukkitTask runTaskTimer(Plugin plugin, Object task, long delay, long period) {
+        return timer(plugin, task, delay, period, false);
+    }
+
+    @Override
+    public BukkitTask runTaskTimerAsynchronously(Plugin plugin, Object task, long delay, long period) {
+        return timer(plugin, task, delay, period, true);
+    }
+
+    /** The task of a {@code Runnable} or a {@code Consumer}; Paper refuses other objects. */
+    private BukkitTask timer(Plugin plugin, Object task, long delay, long period, boolean async) {
+        if (plugin == null) throw new IllegalArgumentException("Plugin cannot be null");
+        if (task instanceof Runnable r) return async ? async(plugin, r, delay, period) : sync(plugin, r, delay, period);
+        if (task instanceof java.util.function.Consumer<?> c) {
+            @SuppressWarnings("unchecked")
+            var body = (java.util.function.Consumer<? super BukkitTask>) c;
+            Task[] self = new Task[1];
+            self[0] = async
+                    ? asyncHeld(plugin, self, body, delay, period)
+                    : sync(plugin, consume(self, body), delay, period);
+            return self[0];
+        }
+        if (!(task instanceof java.util.concurrent.Callable<?>)) {
+            throw new IllegalArgumentException("Task must be Runnable, Consumer, or Callable");
+        }
+        throw new AssertionError("Illegal task class " + task);
+    }
+
     /** An asynchronous task whose body gets the task; the body waits until the task is known. */
     private Task asyncHeld(
             Plugin plugin, Task[] self, java.util.function.Consumer<? super BukkitTask> body, long delay, long period) {

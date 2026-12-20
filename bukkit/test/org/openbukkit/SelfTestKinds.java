@@ -748,6 +748,10 @@ final class SelfTestKinds {
         check(
                 scan.apply(java.util.Map.of("x/lib/takenaka/accessor/platform/MapperPlatforms.class", "")) != null,
                 "takenaka's accessors start NMS mode (ScreamingBedWars)");
+        java.util.logging.Logger plugin = Layer.pluginLogger("SelfTestPluginLog");
+        check(
+                plugin.getHandlers().length == 0 && plugin.getUseParentHandlers(),
+                "a plugin's logger logs through its parents, which it can turn off (BetterRTP)");
         legacyBytecode();
     }
 

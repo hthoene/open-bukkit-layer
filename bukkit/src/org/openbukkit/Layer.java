@@ -81,6 +81,20 @@ public final class Layer implements JvmPlugin {
         return logger;
     }
 
+    /**
+     * A plugin's logger: as Paper's, it has no handler of its own and logs through the root logger
+     * ({@link #rootLogger}), so a plugin that turns its parent handlers off (BetterRTP writing its
+     * own log file) keeps those records out of the server log.
+     */
+    static Logger pluginLogger(String name) {
+        Logger logger = Logger.getLogger(name);
+        for (Handler h : logger.getHandlers()) {
+            logger.removeHandler(h);
+        }
+        logger.setUseParentHandlers(true);
+        return logger;
+    }
+
     /** Sends what reaches the JUL root logger (plugin libraries) through Log4j to the server log. */
     static void rootLogger() {
         Log4j.install();
@@ -707,7 +721,8 @@ public final class Layer implements JvmPlugin {
             ownLibraries = LibraryLoader.LIBRARY_LOADER_FACTORY == null;
             libraries = libraryLoader.createLoader(description);
         }
-        Logger pluginLogger = logger(description.getPrefix() != null ? description.getPrefix() : description.getName());
+        Logger pluginLogger =
+                pluginLogger(description.getPrefix() != null ? description.getPrefix() : description.getName());
         // As on Paper, a Paper plugin's loader is a PaperPluginClassLoader with a library loader
         // (Libby's PaperLibraryManager adds downloaded jars to it).
         VPluginClassLoader loader = c.paper

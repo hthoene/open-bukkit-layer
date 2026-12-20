@@ -213,5 +213,11 @@
     "url": "https://cdn.modrinth.com/data/9eGKb6K1/versions/D1HSyonS/voicechat-bukkit-2.6.28.jar",
     "version": "bukkit-2.6.28",
     "sha256": "0765ea4edcd45e244fd2aa2f96d5ccaebb29494903e7186f39ea300d575718bc"
+  },
+  "Emotecraft": {
+    "source": "modrinth:pZ2wrerK",
+    "url": "https://cdn.modrinth.com/data/pZ2wrerK/versions/gummoss8/emotecraft-paper-for-MC26.1-26.4-3.6.0-b.build.182.jar",
+    "version": "3.6.0-b.build.182-paper",
+    "sha256": "b10054e55f6d33d349cf3140e10675b1363b82ed09b9af4a73b089bd6c492586"
   }
 }

@@ -30,6 +30,23 @@ marker no longer holds there.
 
 NUMBERS = [r"\d+(\.\d+)?"]
 
+# Emotecraft's plugin messages as its client sends them (protocol of 3.6.0): its built-in waving
+# emote streamed, then stopped while it plays (it plays 2.5 s).
+EMOTE_WAVING = (
+    "0000000801019907000001e9000000006c42480000414000004234000033b912f80aa045e6a2d49b5677e6f35c050462"
+    "6f64790404850100000000c1013e0efa3541200000e1023e4498094210000081013e4498093a83126f086c6566745f61"
+    "726d04038101bdb2b8c2412000008101be97e9d842180000a103be97e9d83a83126f086c6566745f6c65671c04850100"
+    "000000c101be0efa3541200000e102be449809421000008101be4498093a83126f04850100000000c101000000004120"
+    "0000e10200000000421000008101000000003a83126f04850100000000c1013e80000041200000e1023e9999a0421000"
+    "0081013e9999a03a83126f0972696768745f61726d060381013fc90fdb4100000081013fc90fdb4220000081013fc90f"
+    "db3a83126f088101404ea5a14120000081013fd43b6740a000008101404ea5a140a0000081013fd43b6740a000008101"
+    "404ea5a140a0000081013fd43b6740a000008101404ea5a140a000008101404ea5a13a83126f0972696768745f6c6567"
+    "1c04850100000000c101be0efa3541200000e102be449809421000008101be4498093a83126f04850100000000c10100"
+    "00000041200000e10200000000421000008101000000003a83126f04850100000000c101be80000041200000e102be99"
+    "99a0421000008101be9999a03a83126f0000000000"
+)
+EMOTE_STOP = "000000080a010a010000001033b912f80aa045e6a2d49b5677e6f35c"
+
 SKRIPT = """command /sktest [<text>]:
 \ttrigger:
 \t\tsend "hello %player% arg %arg-1%" to player
@@ -172,6 +189,14 @@ SCENARIOS = [
         "a !payload voicechat:update_state 00", "a !payload openbukkit:see", "wait 2",
         "probe seen visibility_result",
     ], "expect": {"seen": [r'^\[\["pt00000=true/true", "pt00001=true/true"\], \[\]\]$']}},
+    # Emotecraft relays an emote to the players that see its sender from its Netty handler
+    # (Entity.getTrackedBy on the network thread); the start and the stop of an emote are relayed.
+    {"name": "Emotecraft", "plugins": ["Emotecraft"], "steps": [
+        "a !payload minecraft:register 656d6f746563726166743a656d6f7465",
+        "b !payload minecraft:register 656d6f746563726166743a656d6f7465", "wait 2",
+        "b !payload emotecraft:emote " + EMOTE_WAVING, "b !payload emotecraft:emote " + EMOTE_STOP,
+        "wait 2",
+    ]},
     {"name": "EssentialsX", "plugins": ["EssentialsX", "Vault"], "mask": [r"\d+ seconds?"], "steps": [
         "a /sethome base", "con tp pt00000 20.5 200 20.5", "a /home base", "wait 2",
         "probe home player pt00000", "chat homes",
@@ -1104,4 +1129,5 @@ SUITE = [
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Respawn event world", "Bundle contents",
     "GrimAC", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
+    "Emotecraft",
 ]

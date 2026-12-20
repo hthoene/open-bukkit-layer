@@ -219,5 +219,11 @@
     "url": "https://cdn.modrinth.com/data/pZ2wrerK/versions/gummoss8/emotecraft-paper-for-MC26.1-26.4-3.6.0-b.build.182.jar",
     "version": "3.6.0-b.build.182-paper",
     "sha256": "b10054e55f6d33d349cf3140e10675b1363b82ed09b9af4a73b089bd6c492586"
+  },
+  "Vystorm-Core": {
+    "source": "hangar:Vystorm-Core",
+    "url": "https://hangarcdn.papermc.io/plugins/Vystorm/Vystorm-Core/versions/0.89.0/PAPER/Vystorm_Core-0.89.0-Vystorm-Core-26.2.jar",
+    "version": "0.89.0",
+    "sha256": "a81cf46e04a63ccb5cbd18f530e2a81d1e925e7da60fa63a2648ba0ec768effa"
   }
 }

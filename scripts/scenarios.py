@@ -83,6 +83,11 @@ items:
 """
 
 SCENARIOS = [
+    # A resource pack server on the game port (Vystorm-Core): at its start it downloads its pack over
+    # the Minecraft port, where a Netty handler it added through Paper's channel listeners answers.
+    {"name": "Resource pack on the game port", "plugins": ["Vystorm-Core"], "steps": [
+        "wait 3", r"log selftest \[ResourcePacks\] Self-test",
+    ], "mask": [r"127\.0\.0\.1:\d+"], "expect": {"log:selftest": [r"\.zip -> 200;"]}},
     {"name": "Player interaction actions", "plugins": ["EssentialsX"], "steps": [
         "fill -2 199 5 2 199 11 smooth_stone", "con setblock 1 200 0 stone",
         "probe listen interaction pt00000", "a !use 1 200 0 1", "await 5 interaction_result ~ used/",
@@ -1151,5 +1156,5 @@ SUITE = [
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Respawn event world", "Bundle contents",
     "GrimAC", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
-    "Emotecraft",
+    "Emotecraft", "Resource pack on the game port",
 ]

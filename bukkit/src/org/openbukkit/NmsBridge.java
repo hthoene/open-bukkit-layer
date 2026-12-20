@@ -510,7 +510,22 @@ final class NmsBridge implements NmsHost {
         return SoulCore.STATUS_OK;
     }
 
-    private static final TapErrors TAP_ERRORS = new TapErrors();
+    static final TapErrors TAP_ERRORS = new TapErrors();
+
+    @Override
+    public boolean httpTap(boolean on) {
+        return HttpPort.tap(on);
+    }
+
+    @Override
+    public int httpWrite(long connection, byte[] data) {
+        return HttpPort.write(connection, data);
+    }
+
+    @Override
+    public void httpClose(long connection) {
+        HttpPort.close(connection);
+    }
 
     /**
      * The network tap's error log: the stack trace of an error once a minute, the count of the

@@ -88,6 +88,11 @@ public final class Taps {
         }
     }
 
+    /** The shadow server's listening channel; null before the start. */
+    static TapChannel.Server server() {
+        return server;
+    }
+
     /** Gives the shadow server its network (at start, before plugins enable). */
     @SuppressWarnings("unchecked")
     static void init(MinecraftServer s) {
@@ -147,10 +152,13 @@ public final class Taps {
             // A plugin that replaced the acceptor's child handler (Sonar) wraps every new channel.
             boolean wrapped =
                     s.pipeline().get(ACCEPTOR) instanceof Acceptor a && !(a.childHandler instanceof LocalRelay);
-            boolean wanted = ChannelInitializeListenerHolder.any()
+            boolean handlers = ChannelInitializeListenerHolder.any()
                     || wrapped
                     || s.pipeline().names().stream()
-                            .anyMatch(n -> !n.equals(ACCEPTOR) && !n.startsWith("DefaultChannelPipeline$TailContext"))
+                            .anyMatch(n -> !n.equals(ACCEPTOR) && !n.startsWith("DefaultChannelPipeline$TailContext"));
+            // Such handlers may answer HTTP on the game port (a resource pack server), as on Paper.
+            HttpChannel.check(handlers);
+            boolean wanted = handlers
                     || !late.isEmpty()
                     || BY_CONNECTION.values().stream().anyMatch(c -> c.late);
             if (wanted != tapping) {

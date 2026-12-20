@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.network 1.4: its constants, records and functions. */
+/** Interface soulshale.network 1.5: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulNetwork {
     private SoulNetwork() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 4;
+    public static final int VERSION_MINOR = 5;
 
     // Constants packet_state.
     public static final int PACKET_STATE_HANDSHAKE = 0;
@@ -57,6 +57,17 @@ public final class SoulNetwork {
     public static final int NETWORK_LIMITS_MAX_PLUGIN_MESSAGE = 32767;
     public static final int NETWORK_LIMITS_MAX_CHANNELS = 128;
     public static final int NETWORK_LIMITS_MAX_PENDING_TRANSACTIONS = 65536;
+
+    // Constants http_event.
+    public static final int HTTP_EVENT_REQUEST = 0;
+    public static final int HTTP_EVENT_DATA = 1;
+    public static final int HTTP_EVENT_WRITABLE = 2;
+    public static final int HTTP_EVENT_CLOSED = 3;
+
+    // Constants http_limits.
+    public static final int HTTP_LIMITS_MAX_HEAD = 8192;
+    public static final int HTTP_LIMITS_MAX_BUFFERED = 4194304;
+    public static final int HTTP_LIMITS_IDLE_SECONDS = 30;
 
     /** Record PacketSpec: layout, size and field offsets. */
     public static final class PacketSpec {
@@ -166,6 +177,39 @@ public final class SoulNetwork {
             JAVA_LONG.withName("round_trip")).withName("TransactionEvent");
     }
 
+    /** Record HttpSpec: layout, size and field offsets. */
+    public static final class HttpSpec {
+        private HttpSpec() {}
+        public static final long SIZE = 32;
+        public static final long size = 0;
+        public static final long run = 8;
+        public static final long drop = 16;
+        public static final long user = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("run"),
+            ADDRESS.withName("drop"),
+            ADDRESS.withName("user")).withName("HttpSpec");
+    }
+
+    /** Record HttpEvent: layout, size and field offsets. */
+    public static final class HttpEvent {
+        private HttpEvent() {}
+        public static final long SIZE = 48;
+        public static final long size = 0;
+        public static final long kind = 4;
+        public static final long connection = 8;
+        public static final long address = 16;
+        public static final long data = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("kind"),
+            JAVA_LONG.withName("connection"),
+            SoulCore.Str.LAYOUT.withName("address"),
+            SoulCore.Bytes.LAYOUT.withName("data")).withName("HttpEvent");
+    }
+
     /** Descriptors of the callback types (for upcall stubs). */
     public static final class Fn {
         private Fn() {}
@@ -174,12 +218,13 @@ public final class SoulNetwork {
         public static final FunctionDescriptor PacketInsertFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, SoulCore.Bytes.LAYOUT);
         public static final FunctionDescriptor PacketTransactionFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS);
         public static final FunctionDescriptor TransactionFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+        public static final FunctionDescriptor HttpFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
     }
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.network";
     public static final int MAJOR = 1;
-    public static final int MINOR = 4;
+    public static final int MINOR = 5;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -489,6 +534,66 @@ public final class SoulNetwork {
         Native.bump();
         try {
             return (int) H_encode.H.invokeExact(plugin, state, direction, id, value, flags, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_subscribe_http {
+        static final MethodHandle H = Native.link(T.TABLE, "network.subscribe_http", 168, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS), false);
+    }
+    /** network.subscribe_http [host] -> u64 (normal). */
+    public static int subscribe_http(int plugin, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_subscribe_http.H.invokeExact(plugin, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_unsubscribe_http {
+        static final MethodHandle H = Native.link(T.TABLE, "network.unsubscribe_http", 176, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG), false);
+    }
+    /** network.unsubscribe_http [host] (normal). */
+    public static int unsubscribe_http(int plugin, long handler) {
+        Native.bump();
+        try {
+            return (int) H_unsubscribe_http.H.invokeExact(plugin, handler);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_http_write {
+        static final MethodHandle H = Native.link(T.TABLE, "network.http_write", 184, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SoulCore.Bytes.LAYOUT), false);
+    }
+    /** network.http_write [host] (normal). */
+    public static int http_write(int plugin, long connection, MemorySegment data) {
+        Native.bump();
+        try {
+            return (int) H_http_write.H.invokeExact(plugin, connection, data);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_http_close {
+        static final MethodHandle H = Native.link(T.TABLE, "network.http_close", 192, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG), false);
+    }
+    /** network.http_close [host] (normal). */
+    public static int http_close(int plugin, long connection) {
+        Native.bump();
+        try {
+            return (int) H_http_close.H.invokeExact(plugin, connection);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

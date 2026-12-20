@@ -2,8 +2,11 @@
 package org.openbukkit;
 
 import com.google.common.base.Function;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.damage.DamageType;
@@ -28,16 +31,72 @@ final class DamageModifiers {
     private static final Double ZERO = -0.0;
     private static final Function<Double, Double> NONE = d -> ZERO;
 
+    /** The modifiers an event of the server has, in the order the server takes them. */
+    private static final Set<DamageModifier> KEYS = Collections.unmodifiableSet(EnumSet.of(
+            DamageModifier.BASE,
+            DamageModifier.HARD_HAT,
+            DamageModifier.BLOCKING,
+            DamageModifier.ARMOR,
+            DamageModifier.RESISTANCE,
+            DamageModifier.MAGIC,
+            DamageModifier.ABSORPTION));
+
+    private static final DamageModifier[] ORDER = KEYS.toArray(DamageModifier[]::new);
+
+    /**
+     * An {@code EnumMap} whose key set, while it holds exactly {@link #KEYS}, is that one shared
+     * set: the event's constructor compares the key sets of the values and the functions, which
+     * is then the same set (it only reads them; Bukkit's events never add or remove a modifier).
+     */
+    static final class ModifierMap<V> extends EnumMap<DamageModifier, V> {
+        ModifierMap(EnumMap<DamageModifier, ? extends V> m) {
+            super(m);
+        }
+
+        @Override
+        public Set<DamageModifier> keySet() {
+            if (size() == ORDER.length) {
+                boolean all = true;
+                for (DamageModifier k : ORDER) {
+                    all &= containsKey(k);
+                }
+                if (all) {
+                    return KEYS;
+                }
+            }
+            return super.keySet();
+        }
+    }
+
     /** Empty maps of the modifiers: copies of them skip looking up the enum's constants. */
     private static final EnumMap<DamageModifier, Double> EMPTY = new EnumMap<>(DamageModifier.class);
 
     private static final EnumMap<DamageModifier, Function<Double, Double>> EMPTY_FUNCTIONS =
             new EnumMap<>(DamageModifier.class);
 
-    // Events keep the functions for setDamage. Only the stateless ones can be shared.
-    private static final Map<DamageModifier, Function<Double, Double>> DEFAULTS =
-            java.util.Collections.unmodifiableMap(functions(false, false, 0f, 0f, -1, false, 0f, 0.0));
-    private static final DamageModifier[] ORDER = DEFAULTS.keySet().toArray(DamageModifier[]::new);
+    /** The functions where none applies; events get copies, as they keep the functions for setDamage. */
+    private static final ModifierMap<Function<Double, Double>> DEFAULTS =
+            functions(false, false, 0f, 0f, -1, false, 0f, 0.0);
+
+    /** Bits of {@link #tags}: the damage type tags that decide which modifiers apply. */
+    private static final int DAMAGES_HELMET = 1;
+
+    private static final int BYPASSES_ARMOR = 2;
+    private static final int BYPASSES_EFFECTS = 4;
+    private static final int BYPASSES_RESISTANCE = 8;
+    private static final int BYPASSES_ENCHANTMENTS = 16;
+
+    /** The tags of {@code type} that decide which modifiers apply, as bits; none for no type. */
+    static int tags(DamageType type) {
+        if (type == null) {
+            return 0;
+        }
+        return (DamageTypeTags.DAMAGES_HELMET.isTagged(type) ? DAMAGES_HELMET : 0)
+                | (DamageTypeTags.BYPASSES_ARMOR.isTagged(type) ? BYPASSES_ARMOR : 0)
+                | (DamageTypeTags.BYPASSES_EFFECTS.isTagged(type) ? BYPASSES_EFFECTS : 0)
+                | (DamageTypeTags.BYPASSES_RESISTANCE.isTagged(type) ? BYPASSES_RESISTANCE : 0)
+                | (DamageTypeTags.BYPASSES_ENCHANTMENTS.isTagged(type) ? BYPASSES_ENCHANTMENTS : 0);
+    }
 
     record Modifiers(Map<DamageModifier, Double> values, Map<DamageModifier, Function<Double, Double>> functions) {}
 
@@ -81,19 +140,28 @@ final class DamageModifiers {
             float toughness,
             int resistance,
             double absorption) {
-        helmet = helmet && type != null && DamageTypeTags.DAMAGES_HELMET.isTagged(type);
-        boolean armor = type == null || !DamageTypeTags.BYPASSES_ARMOR.isTagged(type);
-        boolean effects = type == null || !DamageTypeTags.BYPASSES_EFFECTS.isTagged(type);
-        int resisted =
-                resistance >= 0 && effects && (type == null || !DamageTypeTags.BYPASSES_RESISTANCE.isTagged(type))
-                        ? resistance
-                        : -1;
-        boolean enchants =
-                effects && protection > 0f && (type == null || !DamageTypeTags.BYPASSES_ENCHANTMENTS.isTagged(type));
+        return of(tags(type), amount, protection, helmet, points, toughness, resistance, absorption);
+    }
+
+    /** {@link #of(DamageType, double, float, boolean, float, float, int, double)} with the type's {@link #tags}. */
+    static Modifiers of(
+            int tags,
+            double amount,
+            float protection,
+            boolean helmet,
+            float points,
+            float toughness,
+            int resistance,
+            double absorption) {
+        helmet = helmet && (tags & DAMAGES_HELMET) != 0;
+        boolean armor = (tags & BYPASSES_ARMOR) == 0;
+        boolean effects = (tags & BYPASSES_EFFECTS) == 0;
+        int resisted = resistance >= 0 && effects && (tags & BYPASSES_RESISTANCE) == 0 ? resistance : -1;
+        boolean enchants = effects && protection > 0f && (tags & BYPASSES_ENCHANTMENTS) == 0;
         var f = helmet || armor || resisted >= 0 || enchants || absorption != 0.0
                 ? functions(helmet, armor, points, toughness, resisted, enchants, protection, absorption)
-                : DEFAULTS;
-        EnumMap<DamageModifier, Double> v = new EnumMap<>(EMPTY);
+                : new ModifierMap<>(DEFAULTS);
+        ModifierMap<Double> v = new ModifierMap<>(EMPTY);
         v.put(DamageModifier.BASE, amount);
         double left = amount;
         for (DamageModifier modifier : ORDER) {
@@ -108,7 +176,7 @@ final class DamageModifiers {
         return new Modifiers(v, f);
     }
 
-    private static Map<DamageModifier, Function<Double, Double>> functions(
+    private static ModifierMap<Function<Double, Double>> functions(
             boolean helmet,
             boolean armor,
             float points,
@@ -117,7 +185,7 @@ final class DamageModifiers {
             boolean enchants,
             float protection,
             double absorption) {
-        EnumMap<DamageModifier, Function<Double, Double>> f = new EnumMap<>(EMPTY_FUNCTIONS);
+        ModifierMap<Function<Double, Double>> f = new ModifierMap<>(EMPTY_FUNCTIONS);
         // setDamage starts at the base amount and adds each function's result, including BASE.
         f.put(DamageModifier.BASE, NONE);
         f.put(DamageModifier.HARD_HAT, helmet ? d -> -(d - (double) ((float) (double) d * 0.75f)) : NONE);

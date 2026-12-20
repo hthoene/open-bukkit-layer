@@ -102,6 +102,7 @@ extern "C" fn upcall_loop(f: extern "C" fn(i32) -> i32, n: u64) -> u64 {
 
 /// Defaults of `plugins/<id>/config.toml`.
 const DEFAULT_CONFIG: &str = r#"# Open Bukkit Layer: the Java virtual machine inside the server.
+# Every setting, with examples: https://github.com/hthoene/open-bukkit-layer/blob/main/docs/configuration.md
 [jvm]
 # Java home of a runtime of the Java release `java` in plugin.toml names, or newer; empty: the
 # runtime in runtime/ (Soulshale's plugins.openbukkit.auto-setup unpacks one there), then
@@ -253,7 +254,8 @@ fn str(s: &str) -> abi::Str {
     }
 }
 
-/// Reads a string through a `StrBuf` call, growing the buffer when it was too small.
+/// Reads a string through a `StrBuf` call, growing the buffer when it was too small
+/// (`BUFFER_TOO_SMALL` with the needed length).
 fn read_string(call: impl Fn(*mut abi::StrBuf) -> Status) -> Option<String> {
     let mut buf = vec![0u8; 256];
     loop {
@@ -262,8 +264,13 @@ fn read_string(call: impl Fn(*mut abi::StrBuf) -> Status) -> Option<String> {
             cap: buf.len(),
             len: 0,
         };
-        if call(&raw mut out) != status::OK {
-            return None;
+        match call(&raw mut out) {
+            status::OK => {}
+            status::BUFFER_TOO_SMALL if out.len > buf.len() => {
+                buf.resize(out.len, 0);
+                continue;
+            }
+            _ => return None,
         }
         if out.len <= buf.len() {
             buf.truncate(out.len);
@@ -1234,6 +1241,25 @@ unsafe extern "C" fn disable(ctx: abi::Ctx) -> Status {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A config string longer than the first buffer (a long `jvm.options`): the host answers
+    /// `BUFFER_TOO_SMALL` with the needed length, and the value is read in full, not dropped.
+    #[test]
+    fn read_string_grows_on_buffer_too_small() {
+        let value = "x".repeat(1000);
+        let read = read_string(|out| {
+            // SAFETY: read_string passes a valid buffer.
+            let buf = unsafe { &mut *out };
+            buf.len = value.len();
+            if buf.cap < value.len() {
+                return status::BUFFER_TOO_SMALL;
+            }
+            // SAFETY: the buffer holds `cap` bytes, at least the value's.
+            unsafe { std::ptr::copy_nonoverlapping(value.as_ptr(), buf.ptr, value.len()) };
+            status::OK
+        });
+        assert_eq!(read.as_deref(), Some(value.as_str()));
+    }
 
     /// A systemd service in a nested slice (#634): the limit sits on the service, a larger one
     /// on its slice, none on the mount root.

@@ -493,6 +493,8 @@ final class ScenarioProbe implements CommandExecutor {
         m.put("flying", p.isFlying());
         m.put("allowFlight", p.getAllowFlight());
         m.put("op", p.isOp());
+        m.put("invisible", p.isInvisible());
+        m.put("pose", p.getPose().name());
         m.put(
                 "vehicle",
                 p.getVehicle() == null ? null : p.getVehicle().getType().name());

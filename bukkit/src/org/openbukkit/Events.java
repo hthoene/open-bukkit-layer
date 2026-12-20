@@ -579,7 +579,7 @@ final class Events {
             }
             VPlayer player = Layer.server.pending(id, name);
             // As Paper's connection objects: every one of the login reports the same address.
-            NmsBridge.TappedLogin tapped = NmsBridge.tappedLogin(name);
+            NmsBridge.TappedLogin tapped = NmsMode.tappedLogin(name);
             InetSocketAddress socket = tapped != null ? tapped.address() : new InetSocketAddress(inet, 0);
             player.loginAddress(socket);
             String hostname = PreLogin.hostname(e);

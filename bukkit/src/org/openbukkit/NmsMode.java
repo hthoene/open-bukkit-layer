@@ -899,6 +899,12 @@ public final class NmsMode {
         }
     }
 
+    /** The tapped connection that logs in with {@code name}, null without NMS mode or when the tap does not have it. */
+    static NmsBridge.TappedLogin tappedLogin(String name) {
+        // NmsBridge implements a class of nms.jar: only loaded once NMS mode is attached
+        return attached ? NmsBridge.tappedLogin(name) : null;
+    }
+
     /** A player left. */
     static void quit(UUID player) {
         if (running) {

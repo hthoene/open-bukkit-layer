@@ -6,7 +6,8 @@
 # size limits (scripts/SizeCheck.java), API signatures match, Paper's additions to Mojang's
 # classes are built or listed, Paper's internals that popular plugins use are there or listed, the
 # layer refuses off the main thread where the pinned Paper does (scripts/PaperRefusalScan.java), no
-# commit silently undoes commits already on main (scripts/revert-guard.py).
+# commit silently undoes commits already on main (scripts/revert-guard.py), no downcall is linked
+# critical (no safepoint while it runs) unless scripts/critical-downcalls.txt allows it.
 # The steps run in parallel as far as they depend on each other, and every step runs (a step whose
 # input failed is skipped); the failed steps' output follows, then the time of each step.
 # Compiled classes are kept in the cache under a hash of everything the compiler reads (sources,
@@ -106,6 +107,7 @@ step clippy "" cargo clippy --workspace --all-targets -- -D warnings
 step bindgen "" cargo run -q -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- --check --baseline embedding/abi \
     --header embedding/include/soulshale.h --conformance embedding/conformance openbukkit-jvm/java/src
 step abi-offsets "" python3 scripts/abi_offsets.py
+step critical-downcalls "" python3 scripts/critical_downcalls.py
 step capabilities "" python3 scripts/capabilities.py --check-bindings
 
 classes jvm "" openbukkit-jvm/java/src

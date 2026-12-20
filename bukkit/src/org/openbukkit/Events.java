@@ -252,6 +252,14 @@ final class Events {
         }
     }
 
+    /** Subscribes a kind the layer needs itself (not a listener) once the plugins are loaded; whether it is subscribed. */
+    static boolean need(int kind) {
+        if (!subscribed.contains(kind) && LATE && started) {
+            subscribeLate(kind);
+        }
+        return subscribed.contains(kind);
+    }
+
     /** Subscribes a kind (and the kinds it implies) after load. */
     private static synchronized void subscribeLate(int kind) {
         Set<Integer> kinds = new HashSet<>(Set.of(kind));

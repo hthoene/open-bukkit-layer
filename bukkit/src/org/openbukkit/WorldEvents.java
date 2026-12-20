@@ -258,7 +258,7 @@ final class WorldEvents {
                 return plain;
             }
         }
-        return VEntity.create(w, id, type);
+        return Facades.watch(VEntity.create(w, id, type));
     }
 
     static BlockFace face(int index) {

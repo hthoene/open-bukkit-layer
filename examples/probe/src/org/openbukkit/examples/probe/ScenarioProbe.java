@@ -140,6 +140,7 @@ final class ScenarioProbe implements CommandExecutor {
     }
 
     private RespawnWorld respawnWorld;
+    private GoneEquipmentProbe goneEquipment;
 
     private String listen(Listener listener) {
         Bukkit.getPluginManager().registerEvents(listener, plugin);
@@ -380,6 +381,8 @@ final class ScenarioProbe implements CommandExecutor {
             }
             case "inventory_session_result" -> inventoryResult;
             case "old_reads" -> oldReads;
+            case "gone_equipment" -> listen(goneEquipment = new GoneEquipmentProbe(plugin));
+            case "gone_equipment_result" -> goneEquipment.result();
             default -> Map.of("error", "unknown query " + kind);
         };
     }

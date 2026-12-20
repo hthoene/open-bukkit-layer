@@ -43,6 +43,12 @@ final class RestingEvents {
         HEARD_BY[SoulEvents.EVENT_BLOCK_FLUID_FLOW] = new Class<?>[] {BlockFromToEvent.class};
         HEARD_BY[SoulEvents.EVENT_BLOCK_IGNITE] = new Class<?>[] {BlockIgniteEvent.class};
         HEARD_BY[SoulEvents.EVENT_BLOCK_BURN] = new Class<?>[] {BlockBurnEvent.class};
+        // removals of entities the layer watches come while it rests ({@link Facades})
+        HEARD_BY[SoulEvents.EVENT_ENTITY_WORLD_CHANGE] = new Class<?>[] {
+            com.destroystokyo.paper.event.entity.EntityAddToWorldEvent.class,
+            com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent.class,
+            org.bukkit.event.entity.EntityRemoveEvent.class
+        };
     }
 
     /** Arms ({@code on}) or rests a subscription by its handle. */

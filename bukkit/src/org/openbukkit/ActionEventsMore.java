@@ -267,6 +267,13 @@ final class ActionEventsMore {
     }
 
     private static Events.State removed(ActionEvents.A a) {
+        // The facade plugins hold keeps the entity's last state (after the listeners, which see
+        // it in its world); not one unloaded or moved to another world, which lives on (Paper's
+        // entity object moves with it).
+        VEntity kept = Facades.removing(a.entity().getUniqueId());
+        if (a.cause() == SoulEvents.REMOVE_CAUSE_UNLOAD) {
+            kept = null;
+        }
         if (a.cause() == SoulEvents.REMOVE_CAUSE_PLUGIN && ApiEvents.removedNow(a.entity())) {
             return null;
         }
@@ -304,7 +311,12 @@ final class ActionEventsMore {
             };
             events.add(new EntityRemoveEvent(a.entity(), cause));
         }
-        return events.isEmpty() ? null : new EventStates.Fire(a.e(), events, null);
+        if (events.isEmpty()) {
+            if (kept != null) kept.keepRemoved();
+            return null;
+        }
+        var fire = new EventStates.Fire(a.e(), events, null);
+        return kept == null ? fire : fire.then(kept::keepRemoved);
     }
 
     private static Events.State dragon(ActionEvents.A a) {

@@ -89,10 +89,12 @@ final class Probe {
     private static final int MAX_OBJECTS = 6;
     private static final int MAX_FRAMES = 8;
     private static final String PROBE_WORLD = "bh_probe_world";
-    /** {@code -Dbehave.probe.skip=<regex>}: calls whose name it finds are left out (to tell which call causes an effect). */
-    private static final java.util.regex.Pattern SKIP = System.getProperty("behave.probe.skip") == null
-            ? null
-            : java.util.regex.Pattern.compile(System.getProperty("behave.probe.skip"));
+    /**
+     * {@code -Dbehave.probe.skip=<regex>}, or the environment variable {@code BEHAVE_PROBE_SKIP} that reaches Paper
+     * as well: calls whose name it finds are left out (to tell which call causes an effect); {@code
+     * \.set|spawnParticle|createWorld} leaves out every write, {@code .} every call.
+     */
+    private static final java.util.regex.Pattern SKIP = skip();
 
     private static final List<String> ENTITIES = List.of("pig", "zombie", "villager", "stand", "cart");
 
@@ -454,6 +456,11 @@ final class Probe {
                 inv.setItem(slot, null);
             }
         });
+    }
+
+    private static java.util.regex.Pattern skip() {
+        String re = System.getProperty("behave.probe.skip", System.getenv("BEHAVE_PROBE_SKIP"));
+        return re == null || re.isEmpty() ? null : java.util.regex.Pattern.compile(re);
     }
 
     private void write(String path, String what, Runnable r) {

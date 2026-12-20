@@ -575,6 +575,22 @@ public abstract class VEntityCommon extends VEntityBase {
         };
     }
 
+    /**
+     * The server is about to remove the entity (its removal event, {@link Facades}): this facade
+     * keeps the entity's state and answers from it from now on, as Paper's removed entity keeps
+     * its fields. Nothing when it answers as removed already or the entity cannot be read.
+     */
+    final void keepRemoved() {
+        if (removedData != null) return;
+        try {
+            getLocation();
+            Object[] now = dataNow();
+            if (now != null) keepData(now);
+        } catch (IllegalStateException e) {
+            // gone before its event ended: it answers as an entity the layer never read
+        }
+    }
+
     /** Keeps the data read before a call ({@link #dataNow}) when the entity is gone after it (an armor stand's kill), as Paper's detached entity keeps its fields. */
     final void keepIfGone(Object[] now) {
         if (now != null && removedData == null && goneNow()) keepData(now);

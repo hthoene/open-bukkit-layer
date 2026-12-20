@@ -49,8 +49,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (npc != null) {
             return npc;
         }
+        VEntity cached = Facades.cached(world, uuid, null);
+        if (cached != null) {
+            return cached;
+        }
         try {
-            return (VEntity) NEW.invokeExact(world, uuid);
+            return Facades.put((VEntity) NEW.invokeExact(world, uuid));
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
@@ -77,11 +81,15 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 || !type.getEntityClass().isInterface()) {
             return create(world, uuid);
         }
+        VEntity cached = Facades.cached(world, uuid, type);
+        if (cached != null) {
+            return cached;
+        }
         MethodHandle h = typed(type);
         try {
             VEntity e = (VEntity) h.invokeExact(world, uuid);
             e.knownType = type;
-            return e;
+            return Facades.put(e);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
@@ -178,7 +186,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         e.lastZ = at.getZ();
         e.lastYaw = at.getYaw();
         e.lastPitch = at.getPitch();
-        return e;
+        return Facades.watch(e);
     }
 
     /** Where the layer last saw the entity, null when never. */

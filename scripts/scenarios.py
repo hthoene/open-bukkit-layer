@@ -135,6 +135,18 @@ SCENARIOS = [
         "con execute in minecraft:the_nether run tp pt00001 0.5 120 0.5", "wait 3",
         "con kill pt00001", "wait 4", "probe died respawn_world_result",
     ], "expect": {"died": [r'^"NETHER/NETHER/NORMAL"$']}},
+    # Knokko's CustomItems reads a spawned mob's equipment through its spawn event's entity up to
+    # 28 ticks later, also once the mob is gone: Paper answers from the entity object it keeps
+    # (the probe reads up to 70 ticks after the spawn, the killed mob is gone by then).
+    {"name": "Equipment of a removed mob", "plugins": [], "steps": [
+        "probe listen gone_equipment",
+        'con summon zombie 5 200 -2 {NoAI:1b,equipment:{mainhand:{id:"minecraft:iron_sword"},'
+        'head:{id:"minecraft:iron_helmet"}},drop_chances:{mainhand:0f,head:0f}}',
+        "con kill @e[type=zombie]", "wait 5", "probe reads gone_equipment_result",
+    ], "expect": {"reads": [
+        r'"answers": \["IRON_SWORD/IRON_HELMET"\]', r'"same": true', r'"threw": \[\]',
+        r'"validAtEnd": false', r'"written": "DIAMOND_SWORD"',
+    ]}},
     {"name": "Removal data", "plugins": [], "steps": [
         "probe data removal_data pt00000",
     ], "expect": {"data": [r'^\["PLUGIN/true/true/42", "PLUGIN/false/false/null"\]$']}},

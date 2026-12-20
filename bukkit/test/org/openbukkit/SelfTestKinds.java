@@ -54,6 +54,32 @@ final class SelfTestKinds {
         goneNotNull(world);
         removedShared(world);
         deathReads(world);
+        facadePerEntity(world);
+    }
+
+    /**
+     * One facade per entity, as Paper's one entity object: a lookup answers the facade plugins
+     * hold; once the server removed the mob, its equipment writes only its kept state (Knokko's
+     * CustomItems reads and upgrades a spawned mob's equipment after it despawned).
+     */
+    private static void facadePerEntity(VWorld world) {
+        UUID id = UUID.randomUUID();
+        VEntity zombie = (VEntity) VEntity.create(world, id, org.bukkit.entity.EntityType.ZOMBIE);
+        boolean same = VEntity.create(world, id, org.bukkit.entity.EntityType.ZOMBIE) == zombie
+                && VEntity.create(world, id) == zombie;
+        java.util.Map<String, Object> helmet = new java.util.HashMap<>();
+        helmet.put("id", "minecraft:iron_helmet");
+        helmet.put("count", 1);
+        java.util.Map<String, Object> equipment = new java.util.HashMap<>();
+        equipment.put("head", helmet);
+        java.util.Map<String, Object> data = new java.util.HashMap<>();
+        data.put("equipment", equipment);
+        zombie.keepData(new Object[] {data, 0.08, 0.0, 0.6, 1.95, -1.0});
+        // without a server: a write that reached one would throw
+        ((org.bukkit.entity.LivingEntity) zombie).getEquipment().setHelmet(null);
+        check(
+                same && equipment.isEmpty() && VEntity.create(world, id, org.bukkit.entity.EntityType.ZOMBIE) != zombie,
+                "a lookup answers the facade plugins hold; a removed mob's equipment keeps its last state");
     }
 
     /**

@@ -278,7 +278,7 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
     /**
      * Every tick in its own world: feeds up to 32 players (round robin) and changes a block above
      * the spawn; every 5 s gives dirt to players low on it (what survival load bots place) and
-     * puts a cow next to every fourth player without one (what they attack).
+     * puts a cow next to every eighth player without one (what they attack).
      */
     private void syncTask() {
         ticks++;
@@ -318,8 +318,8 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
                     p.getInventory().addItem(new ItemStack(Material.DIRT, 64));
                 }
             });
-            // Every fourth player only: a load bot chases a mob near it before it builds.
-            if ((p.getUniqueId().hashCode() & 3) != 0) {
+            // Every eighth player only: a load bot chases any mob within 16 blocks before it builds.
+            if ((p.getUniqueId().hashCode() & 7) != 0) {
                 continue;
             }
             UUID mob = mobs.get(p.getUniqueId());

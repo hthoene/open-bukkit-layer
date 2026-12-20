@@ -342,6 +342,10 @@ final class Fixture {
         quiet(() -> p.getInventory().clear());
         quiet(() -> p.setItemOnCursor(null));
         quiet(() -> p.getInventory().setHeldItemSlot(0));
+        // Attack strength from zero: the item the world battery drops at the player's feet is
+        // picked up some ticks later, which restarts the strength at a time that depends on how
+        // fast the harness sends its next command.
+        quiet(p::resetCooldown);
         quiet(() -> p.setLevel(0));
         quiet(() -> p.setExp(0));
         quiet(() -> p.setTotalExperience(0));

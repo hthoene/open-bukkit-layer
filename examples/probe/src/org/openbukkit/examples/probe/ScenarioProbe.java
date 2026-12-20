@@ -260,6 +260,7 @@ final class ScenarioProbe implements CommandExecutor {
                 yield out;
             }
             case "registry" -> registry(a[0], a[1]);
+            case "unspawned_attributes" -> unspawnedAttributes(a[0]);
             case "skin" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 yield p == null ? null : skin(p);
@@ -475,6 +476,30 @@ final class ScenarioProbe implements CommandExecutor {
         if (value instanceof org.bukkit.enchantments.Enchantment e) {
             out.put("max_level", e.getMaxLevel());
         }
+        return out;
+    }
+
+    /**
+     * The attributes of an armor stand made outside the world (FreeMinecraftModels reads them
+     * before it spawns), a base set then, and the base once it is added.
+     */
+    private static Object unspawnedAttributes(String player) {
+        var at = Bukkit.getPlayerExact(player).getLocation();
+        var stand = at.getWorld().createEntity(at, org.bukkit.entity.ArmorStand.class);
+        var health = stand.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("max_health", health == null ? null : health.getBaseValue() + "/" + health.getValue());
+        out.put("attack_damage", stand.getAttribute(org.bukkit.attribute.Attribute.ATTACK_DAMAGE) != null);
+        var scale = stand.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+        out.put("scale", scale == null ? null : scale.getValue());
+        if (scale != null) {
+            scale.setBaseValue(2);
+            out.put("scale_set", scale.getValue());
+        }
+        var added = at.getWorld().addEntity(stand);
+        var after = added.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+        out.put("scale_added", after == null ? null : after.getBaseValue());
+        added.remove();
         return out;
     }
 

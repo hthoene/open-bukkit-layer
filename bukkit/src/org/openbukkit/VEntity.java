@@ -546,6 +546,10 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (attribute == null) {
             throw new IllegalArgumentException("attribute cannot be null");
         }
+        var unspawned = undrafted();
+        if (unspawned != null) {
+            return unspawnedBase(unspawned, attribute) == null ? null : VAttribute.create(this, attribute);
+        }
         int key = Api.key(attribute.getKey().toString());
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
@@ -598,8 +602,41 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         touched.add(key);
     }
 
+    /**
+     * The data of an entity made outside the world that the server keeps no draft of (an armor
+     * stand of {@code createEntity}) while its type's default attributes are known; else null.
+     */
+    private java.util.Map<String, Object> undrafted() {
+        var state = draft;
+        return state != null && state.handle() == 0 && EntityDefaults.known(getType()) ? state.nbt : null;
+    }
+
+    /** As on Paper's new entity: the base it was given, else its type's default; null without the attribute. */
+    private Double unspawnedBase(java.util.Map<String, Object> data, org.bukkit.attribute.Attribute attribute) {
+        Double base = EntityDefaults.base(getType(), attribute.getKey().toString());
+        if (base == null) return null;
+        Object saved = savedAttribute(data, attribute.getKey().toString());
+        return saved instanceof java.util.Map<?, ?> m && m.get("base") instanceof Number n ? n.doubleValue() : base;
+    }
+
+    /** The entry of an attribute in saved entity data ({@code attributes}), null without one. */
+    private static Object savedAttribute(java.util.Map<String, Object> data, String attribute) {
+        if (data.get("attributes") instanceof List<?> list) {
+            for (Object o : list) {
+                if (o instanceof java.util.Map<?, ?> m && attribute.equals(m.get("id"))) return m;
+            }
+        }
+        return null;
+    }
+
     /** The base and value of an attribute ({@link VAttribute}). */
     double[] attribute(org.bukkit.attribute.Attribute attribute) {
+        var unspawned = undrafted();
+        if (unspawned != null) {
+            Double base = unspawnedBase(unspawned, attribute);
+            if (base == null) throw new IllegalStateException("AttributeInstance.getValue: no such attribute");
+            return new double[] {base, base};
+        }
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getValue");
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
@@ -611,6 +648,20 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     void setAttributeBase(org.bukkit.attribute.Attribute attribute, double value) {
+        var unspawned = undrafted();
+        if (unspawned != null) {
+            // kept in its data: the server reads the base when it adds the entity
+            String id = attribute.getKey().toString();
+            List<Object> list =
+                    unspawned.get("attributes") instanceof List<?> l ? new ArrayList<>(l) : new ArrayList<>();
+            list.removeIf(o -> o instanceof java.util.Map<?, ?> m && id.equals(m.get("id")));
+            java.util.Map<String, Object> entry = new java.util.LinkedHashMap<>();
+            entry.put("id", id);
+            entry.put("base", value);
+            list.add(entry);
+            unspawned.put("attributes", list);
+            return;
+        }
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.setBaseValue");
         var state = draft;
         if (state != null && state.handle() != 0) {
@@ -630,6 +681,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     /** The modifiers of an attribute: its own, then for a player those of its equipment. */
     List<Modifier> attributeModifiers(org.bukkit.attribute.Attribute attribute) {
+        if (undrafted() != null) return List.of(); // a new entity has none until it is added
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getModifiers");
         var s = Native.scratch();
         List<Modifier> out = new ArrayList<>();

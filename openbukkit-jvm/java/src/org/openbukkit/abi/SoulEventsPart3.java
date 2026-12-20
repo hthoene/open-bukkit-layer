@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.37, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.39, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
@@ -1086,16 +1086,20 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record PortalCreateEvent: layout, size and field offsets. */
     public static final class PortalCreateEvent {
         private PortalCreateEvent() {}
-        public static final long SIZE = 48;
+        public static final long SIZE = 80;
         public static final long header = 0;
         public static final long world = 12;
         public static final long pos = 20;
         public static final long entity = 32;
+        public static final long blocks = 48;
+        public static final long states = 64;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
             SoulCore.BlockPos.LAYOUT.withName("pos"),
-            SoulCore.Uuid.LAYOUT.withName("entity")).withName("PortalCreateEvent");
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            SoulCore.Items.LAYOUT.withName("blocks"),
+            SoulCore.Items.LAYOUT.withName("states")).withName("PortalCreateEvent");
     }
 
     /** Record WorldLoadEvent: layout, size and field offsets. */

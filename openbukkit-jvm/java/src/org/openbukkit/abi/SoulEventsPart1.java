@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.37, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.39, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -49,6 +49,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_PLAYER_ADVANCEMENT_REVOKE = 322;
     public static final int EVENT_PLAYER_TRACK_ENTITY = 323;
     public static final int EVENT_PLAYER_UNTRACK_ENTITY = 324;
+    public static final int EVENT_BLOCK_COMMAND = 325;
     public static final int EVENT_PLAYER_FOOD_LEVEL_CHANGE = 291;
     public static final int EVENT_PLAYER_BUCKET = 292;
     public static final int EVENT_PLAYER_LOCALE_CHANGE = 293;
@@ -218,6 +219,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_LECTERN_TAKE = 1573;
     public static final int EVENT_LECTERN_INSERT = 1574;
     public static final int EVENT_LECTERN_PAGE = 1575;
+    public static final int EVENT_TRADE_RESULT_UPDATE = 1576;
     public static final int EVENT_CHUNK_LOAD = 1793;
     public static final int EVENT_CHUNK_UNLOAD = 1794;
     public static final int EVENT_WORLD_SAVE = 1795;
@@ -314,6 +316,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int TELEPORT_CAUSE_SPECTATE = 5;
     public static final int TELEPORT_CAUSE_END_GATEWAY = 6;
     public static final int TELEPORT_CAUSE_DISMOUNT = 7;
+    public static final int TELEPORT_CAUSE_NETHER_PORTAL = 8;
+    public static final int TELEPORT_CAUSE_END_PORTAL = 9;
 
     // Constants resource_pack_status.
     public static final int RESOURCE_PACK_STATUS_SUCCESSFULLY_LOADED = 0;
@@ -520,6 +524,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int GAMEPLAY_ACTION_SLIME_CHANGE_DIRECTION = 55;
     public static final int GAMEPLAY_ACTION_PLAYER_NATURAL_SPAWN = 56;
     public static final int GAMEPLAY_ACTION_ENTITY_INTERACT = 57;
+    public static final int GAMEPLAY_ACTION_ARROW_BODY_COUNT = 58;
 
     // Constants hanging_cause.
     public static final int HANGING_CAUSE_DEFAULT = 0;

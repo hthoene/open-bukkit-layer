@@ -214,18 +214,43 @@ final class WorldStateEvents {
         org.bukkit.entity.Entity entity = id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0
                 ? null
                 : WorldEvents.entity(w, id, null);
-        org.bukkit.block.BlockState corner = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.PortalCreateEvent.pos))
-                .getState();
-        corner.setType(org.bukkit.Material.NETHER_PORTAL);
         return EventStates.Fire.of(
                 e,
                 new PortalCreateEvent(
-                        new java.util.ArrayList<>(java.util.List.of(corner)),
+                        portalBlocks(e, w),
                         w,
                         entity,
                         entity == null
                                 ? PortalCreateEvent.CreateReason.FIRE
                                 : PortalCreateEvent.CreateReason.NETHER_PAIR));
+    }
+
+    /**
+     * Every block the portal sets with its new state (events 1.39: a traveller's exit portal
+     * with platform and frame, the portal blocks of a lit frame); an older server's corner only.
+     */
+    private static java.util.List<org.bukkit.block.BlockState> portalBlocks(MemorySegment e, VWorld w) {
+        java.util.List<org.bukkit.block.BlockState> out = new java.util.ArrayList<>();
+        int n = e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.PortalCreateEvent.states + SoulCore.Items.SIZE
+                ? 0
+                : Math.min(
+                        WorldEvents.count(e, SoulEvents.PortalCreateEvent.blocks),
+                        WorldEvents.count(e, SoulEvents.PortalCreateEvent.states));
+        if (n == 0) {
+            org.bukkit.block.BlockState corner = WorldEvents.block(
+                            w, WorldEvents.pos(e, SoulEvents.PortalCreateEvent.pos))
+                    .getState();
+            corner.setType(org.bukkit.Material.NETHER_PORTAL);
+            out.add(corner);
+            return out;
+        }
+        MemorySegment blocks = WorldEvents.items(e, SoulEvents.PortalCreateEvent.blocks, SoulCore.BlockPos.SIZE);
+        MemorySegment states = WorldEvents.items(e, SoulEvents.PortalCreateEvent.states, JAVA_INT.byteSize());
+        for (int i = 0; i < n; i++) {
+            int[] p = WorldEvents.pos(blocks, i * SoulCore.BlockPos.SIZE);
+            out.add(VBlockState.create(w, p[0], p[1], p[2], states.getAtIndex(JAVA_INT, i)));
+        }
+        return out;
     }
 
     private static Events.State worldEvent(int kind, MemorySegment e) {

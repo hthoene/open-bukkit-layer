@@ -74,8 +74,8 @@ dependencies = [
 
 [[package]]
 name = "soulshale-abi"
-version = "0.1.0-beta.34"
-source = "git+https://github.com/hthoene/soulshale?rev=8db53636b44b74703b57ced78b209459d63fdddf#8db53636b44b74703b57ced78b209459d63fdddf"
+version = "0.1.0-beta.35"
+source = "git+https://github.com/hthoene/soulshale?rev=2b092eb9e5c2357f83d74538b0c61eb7b369e297#2b092eb9e5c2357f83d74538b0c61eb7b369e297"
 
 [[package]]
 name = "syn"

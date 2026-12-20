@@ -87,10 +87,12 @@ final class Events {
     /**
      * Event classes that need a second native kind besides {@link #KINDS}: {@code
      * ArrowBodyCountChangeEvent} comes with the respawn and from the server's stuck arrows
-     * (events 1.38; an older server never fires that action).
+     * (events 1.38; an older server never fires that action), {@code ServerCommandEvent} from
+     * the console and from command blocks (events 1.39).
      */
-    static final Map<String, Integer> ALSO =
-            Map.of("org/bukkit/event/entity/ArrowBodyCountChangeEvent", SoulEvents.EVENT_GAMEPLAY_ACTION);
+    static final Map<String, Integer> ALSO = Map.of(
+            "org/bukkit/event/entity/ArrowBodyCountChangeEvent", SoulEvents.EVENT_GAMEPLAY_ACTION,
+            "org/bukkit/event/server/ServerCommandEvent", SoulEvents.EVENT_BLOCK_COMMAND);
 
     /** Adds the native kinds of the event class {@code internalName} to {@code kinds}. */
     static void kindsOf(String internalName, Set<Integer> kinds) {
@@ -1207,7 +1209,7 @@ final class Events {
     // ----- Teleport and respawn
 
     private static final class Teleport extends State {
-        private static final java.util.Set<io.papermc.paper.entity.TeleportFlag.Relative> DISMOUNT_FLAGS =
+        private static final java.util.Set<io.papermc.paper.entity.TeleportFlag.Relative> VELOCITY_FLAGS =
                 java.util.Set.of(
                         io.papermc.paper.entity.TeleportFlag.Relative.VELOCITY_X,
                         io.papermc.paper.entity.TeleportFlag.Relative.VELOCITY_Y,
@@ -1230,11 +1232,17 @@ final class Events {
                 case SoulEvents.TELEPORT_CAUSE_SPECTATE -> PlayerTeleportEvent.TeleportCause.SPECTATE;
                 case SoulEvents.TELEPORT_CAUSE_END_GATEWAY -> PlayerTeleportEvent.TeleportCause.END_GATEWAY;
                 case SoulEvents.TELEPORT_CAUSE_DISMOUNT -> PlayerTeleportEvent.TeleportCause.DISMOUNT;
+                case SoulEvents.TELEPORT_CAUSE_NETHER_PORTAL -> PlayerTeleportEvent.TeleportCause.NETHER_PORTAL;
+                case SoulEvents.TELEPORT_CAUSE_END_PORTAL -> PlayerTeleportEvent.TeleportCause.END_PORTAL;
                 default -> PlayerTeleportEvent.TeleportCause.UNKNOWN;
             };
-            // Vanilla's dismount teleport keeps the player's velocity (its delta flags)
-            event = cause == PlayerTeleportEvent.TeleportCause.DISMOUNT
-                    ? new PlayerTeleportEvent(player, from, to.clone(), cause, DISMOUNT_FLAGS)
+            // Vanilla's dismount and portal teleports keep the player's velocity (their delta flags)
+            boolean keepsVelocity = switch (cause) {
+                case DISMOUNT, NETHER_PORTAL, END_PORTAL -> true;
+                default -> false;
+            };
+            event = keepsVelocity
+                    ? new PlayerTeleportEvent(player, from, to.clone(), cause, VELOCITY_FLAGS)
                     : new PlayerTeleportEvent(player, from, to.clone(), cause);
             event.setCancelled(cancelled());
             silent = cause == PlayerTeleportEvent.TeleportCause.PLUGIN && player.localTeleport;

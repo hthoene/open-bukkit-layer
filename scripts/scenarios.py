@@ -591,6 +591,8 @@ SCENARIOS = [
         "a /give pt00000 diamond_sword", "wait 1", "a /enchant pt00000 minecraft:sharpness 10", "wait 1",
         "a /enchant pt00000 minecraft:sharpness 11", "wait 1", "chat enchant",
         "probe sword player pt00000",
+        # An armor stand made outside the world has its type's attributes before it is added.
+        "probe stand unspawned_attributes pt00000",
     ]},
     # Paper's Player.loadData and saveData: the saved data file read again over the online player.
     {"name": "Player.loadData", "plugins": [], "steps": [

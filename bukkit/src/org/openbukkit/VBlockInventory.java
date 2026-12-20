@@ -44,6 +44,12 @@ public abstract class VBlockInventory extends VInventory {
     private long liveEpoch;
     private volatile VCustomInventory reserve;
     private volatile boolean removed;
+    /**
+     * The block entity this live inventory was made for, once its block is gone from its loaded
+     * chunk: as Paper, later writes land in the removed block entity, never in the world. Empty at
+     * first (breaking the block dropped its items); null while the block entity is there.
+     */
+    private volatile VCustomInventory removedEntity;
 
     synchronized VCustomInventory reserve(long handle, int identity) {
         if (reserve == null)
@@ -56,10 +62,10 @@ public abstract class VBlockInventory extends VInventory {
         VCustomInventory store = reserve;
         if (store == null) {
             if (bound != null) bound.requireTarget();
-            return null;
+            return removedEntity;
         }
         if (!removed && !VMenuTarget.original(store.block)) removed = true;
-        return removed ? store : null;
+        return removed ? store : removedEntity;
     }
 
     String menuType() {
@@ -203,13 +209,41 @@ public abstract class VBlockInventory extends VInventory {
         return snapshot != null ? snapshot.nbt() : NativeAccess.blockEntityData(world, x, y, z);
     }
 
-    private void write(String key, Object value) {
-        if (snapshot != null) {
-            snapshot.put(key, value);
-        } else {
-            if (!NativeAccess.mergeBlockEntityData(world, x, y, z, Map.of(key, value)))
-                throw new IllegalStateException("Cannot write block inventory");
+    /** False when the server refused a live write. */
+    private boolean write(String key, Object value) {
+        if (snapshot == null) return NativeAccess.mergeBlockEntityData(world, x, y, z, Map.of(key, value));
+        snapshot.put(key, value);
+        return true;
+    }
+
+    /** A live write the server refused: to the removed block entity when the block is gone, else an error. */
+    private void refused(int first, ItemStack[] stacks) {
+        if (!toRemoved(first, stacks)) throw new IllegalStateException("Cannot write block inventory");
+    }
+
+    /**
+     * Writes to the removed block entity when the block is gone from its loaded chunk (broken, or
+     * replaced by a block without block entity): Paper writes there without an error. An unloaded
+     * chunk or world keeps the server's answer.
+     */
+    private boolean toRemoved(int first, ItemStack[] stacks) {
+        if (bound != null || !removedFromLoadedChunk()) return false;
+        VCustomInventory store;
+        synchronized (this) {
+            if (removedEntity == null) removedEntity = VCustomInventory.create(type, size, null, null);
+            store = removedEntity;
         }
+        for (int i = 0; i < stacks.length; i++) store.setItem(first + i, stacks[i]);
+        return true;
+    }
+
+    private boolean removedFromLoadedChunk() {
+        if (snapshot != null || Layer.server.world(world.id) != world || !world.isChunkLoaded(x >> 4, z >> 4))
+            return false;
+        int state = NativeAccess.state(world, x, y, z);
+        return state >= 0
+                && !(Materials.of(state).asBlockType() instanceof org.openbukkit.registry.VBlockType t
+                        && t.hasBlockEntity());
     }
 
     /**
@@ -239,7 +273,9 @@ public abstract class VBlockInventory extends VInventory {
             }
             return NativeAccess.deferBlock(world, x, y, z, status, () -> {
                 if (independent() != null) return;
-                Ctx.check(NativeBatch.setSlots(h, first, copy), "deferred block slots");
+                int done = NativeBatch.setSlots(h, first, copy);
+                if (done != org.openbukkit.abi.SoulCore.status.NOT_FOUND || !toRemoved(first, copy))
+                    Ctx.check(done, "deferred block slots");
             });
         }
         return status == org.openbukkit.abi.SoulCore.status.OK;
@@ -277,6 +313,8 @@ public abstract class VBlockInventory extends VInventory {
         NativeBatch.Holder h = holder();
         if (h != null) {
             int status = NativeBatch.setMaxStack(h, size);
+            if (status == org.openbukkit.abi.SoulCore.status.NOT_FOUND && bound == null && removedFromLoadedChunk())
+                return;
             if (status != NativeBatch.MISSING && status != org.openbukkit.abi.SoulCore.status.UNSUPPORTED) {
                 Ctx.check(status, "Inventory.setMaxStackSize");
             }
@@ -353,7 +391,7 @@ public abstract class VBlockInventory extends VInventory {
             return;
         }
         if (single != null) {
-            write(single, VTileState.itemNbt(items[0]));
+            if (!write(single, VTileState.itemNbt(items[0]))) refused(0, items);
             return;
         }
         List<Object> list = new ArrayList<>();
@@ -365,7 +403,7 @@ public abstract class VBlockInventory extends VInventory {
                 list.add(item);
             }
         }
-        write("Items", list);
+        if (!write("Items", list)) refused(0, items);
     }
 
     @Override
@@ -399,7 +437,7 @@ public abstract class VBlockInventory extends VInventory {
             return;
         }
         if (single != null) {
-            write(single, VTileState.itemNbt(stack));
+            if (!write(single, VTileState.itemNbt(stack))) refused(index, new ItemStack[] {stack});
             return;
         }
         // The other slots stay as the block entity holds them: only the changed one is encoded.
@@ -424,7 +462,7 @@ public abstract class VBlockInventory extends VInventory {
         if (item != null) {
             list.add(item);
         }
-        write("Items", list);
+        if (!write("Items", list)) refused(index, new ItemStack[] {stack});
     }
 
     @Override

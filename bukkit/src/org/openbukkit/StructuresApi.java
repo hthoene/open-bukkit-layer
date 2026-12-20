@@ -107,8 +107,8 @@ final class StructuresApi {
         spec.set(JAVA_INT, SoulStructures.PlaceSpec.flags, entities ? SoulStructures.place_flag.ENTITIES : 0);
         spec.set(JAVA_INT, SoulStructures.PlaceSpec.palette, palette);
         MemorySegment out = s.alloc(Integer.BYTES);
+        // As Paper (placeInWorld's result unused): placing nothing, as at integrity 0, is no error.
         Ctx.check(SoulStructures.place(Ctx.current(), world(s, world), template, spec, out), "Structure.place");
-        if (out.get(JAVA_INT, 0) == 0) throw new IllegalStateException("Structure was not placed");
     }
 
     /**

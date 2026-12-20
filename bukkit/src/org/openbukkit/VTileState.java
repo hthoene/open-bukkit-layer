@@ -73,7 +73,6 @@ public abstract class VTileState
     }
 
     private Map<String, Object> liveData() {
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, this::liveData);
         requireTarget();
         return NativeAccess.readTile(world, x, y, z);
     }
@@ -222,7 +221,6 @@ public abstract class VTileState
     @Override
     public boolean update(boolean force, boolean applyPhysics) {
         if (!isPlaced()) return true;
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> update(force, applyPhysics));
         boolean atomic = SoulBlocks.hostMinor() >= 12;
         if (binding != null && !atomic) requireTarget();
         if (inventoryKey != null && isSnapshot()) {

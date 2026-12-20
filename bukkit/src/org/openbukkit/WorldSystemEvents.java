@@ -300,7 +300,8 @@ final class WorldSystemEvents {
             case SoulEvents.LIGHTNING_CAUSE_CUSTOM -> LightningStrikeEvent.Cause.CUSTOM;
             default -> LightningStrikeEvent.Cause.UNKNOWN;
         };
-        return EventStates.Fire.of(e, new LightningStrikeEvent(w, bolt, cause));
+        // The server adds the bolt after the event as a fresh one.
+        return ((VEntity) bolt).announcedBy(EventStates.Fire.of(e, new LightningStrikeEvent(w, bolt, cause)), true);
     }
 
     private static Events.State raid(int kind, MemorySegment e) {

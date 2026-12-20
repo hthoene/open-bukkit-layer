@@ -52,6 +52,7 @@ final class SelfTestKinds {
         entityRoundTrips(world);
         entityData(world);
         goneNotNull(world);
+        removedShared(world);
     }
 
     /**
@@ -102,6 +103,29 @@ final class SelfTestKinds {
                                 instanceof org.bukkit.Location at
                         && at.getWorld() == world,
                 "a gone armor stand never read answers a location in its world");
+    }
+
+    /** A facade of an entity another facade removed (the event's, while a handler removed it with its own) answers from that removal's kept state, as Paper's one object per entity does. */
+    private static void removedShared(VWorld world) {
+        UUID id = UUID.randomUUID();
+        VEntity remover = (VEntity) VEntity.create(world, id, org.bukkit.entity.EntityType.ARMOR_STAND);
+        VEntity held = (VEntity) VEntity.create(world, id, org.bukkit.entity.EntityType.ARMOR_STAND);
+        VEntity other = (VEntity) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ARMOR_STAND);
+        remover.keepData(new Object[] {new java.util.HashMap<String, Object>(), 0.08, 0.0, 0.5, 1.975, -1.0});
+        VEntity.gone(held, new IllegalStateException("not loaded or not found"));
+        boolean otherThrows = false;
+        try {
+            VEntity.gone(other, new IllegalStateException("not loaded or not found"));
+        } catch (IllegalStateException e) {
+            otherThrows = true;
+        }
+        held.keep(org.openbukkit.abi.SoulEntities.PROP_HEIGHT, 1.0);
+        check(
+                !held.isValid()
+                        && held.kept(org.openbukkit.abi.SoulEntities.PROP_WIDTH, 0) == 0.5
+                        && remover.kept(org.openbukkit.abi.SoulEntities.PROP_HEIGHT, 0) == 1.0
+                        && otherThrows,
+                "a removed entity's other facade answers from the removal's kept state, another entity's does not");
     }
 
     /** Every mixin setter of every entity type, given a value, makes its getter answer that value. */

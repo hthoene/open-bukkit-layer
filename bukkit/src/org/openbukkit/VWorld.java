@@ -96,7 +96,6 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public Location getSpawnLocation() {
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(id, this::getSpawnLocation);
         MemorySegment out = Native.scratch().alloc(SoulCore.Location.SIZE);
         Ctx.check(SoulWorlds.spawn(Ctx.current(), nativeWorld(), out), "World.getSpawnLocation");
         Location at = Events.location(out, 0);
@@ -273,9 +272,6 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     /** Whether a chunk is force-loaded ({@code /forceload}). */
     @Override
     public boolean isChunkForceLoaded(int x, int z) {
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(id, () -> isChunkForceLoaded(x, z));
-        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(SoulChunks.is_force_loaded(Ctx.current(), nativeWorld(), x, z, out), "World.isChunkForceLoaded");
@@ -306,6 +302,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
      */
     @Override
     public boolean unloadChunk(int x, int z, boolean save) {
+        PaperRefusals.CHUNK_UNLOAD.check();
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(SoulChunks.unload(Ctx.current(), nativeWorld(), x, z, save ? 1 : 0, out), "World.unloadChunk");
@@ -470,6 +467,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public Collection<Entity> getNearbyEntities(Location location, double x, double y, double z) {
+        PaperRefusals.NEARBY_ENTITIES.check();
         if (location == null || !equals(location.getWorld())) {
             throw new IllegalArgumentException("Location is from different world");
         }
@@ -500,6 +498,15 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     @Override
     public Collection<Entity> getNearbyEntities(
             org.bukkit.util.BoundingBox box, java.util.function.Predicate<? super Entity> filter) {
+        PaperRefusals.NEARBY_ENTITIES.check();
+        return entitiesIn(box, filter);
+    }
+
+    /**
+     * The entities in a box that pass {@code filter} (null: all), for the layer's own searches
+     * that Paper answers from any thread (a chunk's entities, a structure's, a leash knot).
+     */
+    List<Entity> entitiesIn(org.bukkit.util.BoundingBox box, java.util.function.Predicate<? super Entity> filter) {
         List<Entity> result = new ArrayList<>();
         inBox(box.getMinX(), box.getMinY(), box.getMinZ(), box.getMaxX(), box.getMaxY(), box.getMaxZ(), e -> {
             if (filter == null || filter.test(e)) {
@@ -533,9 +540,6 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     /** Vanilla's {@code skyDarken}: how much the time of day and the weather darken sky light (0 to 11). */
     int skyDarken() {
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(id, this::skyDarken);
-        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(SoulWorlds.sky_darken(Ctx.current(), nativeWorld(), out), "World sky darkness");
@@ -593,7 +597,12 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
      */
     @Override
     public List<Entity> getEntities() {
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(id, this::getEntities);
+        PaperRefusals.ENTITIES.check();
+        return allEntities();
+    }
+
+    /** The world's entities without Paper's off-main refusal, for the calls Paper answers from any thread. */
+    private List<Entity> allEntities() {
         if (NativeBatch.entityQueries()) {
             // one call for the world's entities (entities 1.21)
             List<Found> all = foundInto(
@@ -686,15 +695,6 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             double y1,
             double z1,
             java.util.function.Consumer<Entity> sink) {
-        if (Ctx.asyncTask()) {
-            List<Entity> matches = Layer.server.scheduler.onWorldAndWait(id, () -> {
-                List<Entity> out = new ArrayList<>();
-                inBox(x0, y0, z0, x1, y1, z1, out::add);
-                return out;
-            });
-            matches.forEach(sink);
-            return;
-        }
         if (!(x0 <= x1 && y0 <= y1 && z0 <= z1)) {
             return;
         }
@@ -703,7 +703,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             if (getMaxHeight() - getMinHeight() > side) {
                 throw new IllegalStateException("World exceeds the entity query height");
             }
-            for (Entity e : getEntities()) {
+            for (Entity e : allEntities()) {
                 Location at = e.getLocation();
                 if (at.getX() >= x0
                         && at.getX() <= x1
@@ -937,7 +937,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public Entity getEntity(UUID uuid) {
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(VScheduler.GLOBAL, () -> getEntity(uuid));
+        PaperRefusals.ENTITIES.check();
         VPlayer player = Layer.server.players.get(uuid);
         if (player != null && !player.leaving) {
             return player.getWorld() == this ? player : null;
@@ -958,7 +958,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public int getEntityCount() {
-        return getEntities().size();
+        return allEntities().size();
     }
 
     @Override
@@ -968,8 +968,9 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public void save(boolean flush) {
-        if (!Ctx.mine() || Layer.server.world(id) != this) {
-            throw new IllegalStateException("World.save requires a loaded world and an exclusive callback");
+        PaperRefusals.WORLD_SAVE.check();
+        if (Layer.server.world(id) != this) {
+            throw new IllegalStateException("World.save requires a loaded world");
         }
         if (SoulWorlds.hostMinor() < 19) throw new UnsupportedOperationException("World.save requires worlds 1.19");
         Ctx.check(SoulWorlds.save_now(Ctx.current(), Native.scratch().world(handle), flush ? 1 : 0), "World.save");
@@ -1078,10 +1079,6 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
      */
     @Override
     public int getHighestBlockYAt(int x, int z) {
-        if (Ctx.asyncTask()) {
-            // a plugin's async task: one read on the world instead of one per block
-            return Layer.server.scheduler.onWorldAndWait(id, () -> getHighestBlockYAt(x, z));
-        }
         int height = NativeBatch.height(this, x, z, NativeBatch.MOTION_BLOCKING);
         if (height != Integer.MIN_VALUE) {
             return height - 1;
@@ -1131,6 +1128,39 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     }
 
     @Override
+    public void playSound(net.kyori.adventure.sound.Sound sound) {
+        PaperRefusals.PLAY_SOUND.check();
+        for (Player p : getPlayers()) p.playSound(sound);
+    }
+
+    @Override
+    public void playSound(net.kyori.adventure.sound.Sound sound, net.kyori.adventure.sound.Sound.Emitter emitter) {
+        PaperRefusals.PLAY_SOUND.check();
+        if (emitter instanceof Entity entity) {
+            Location at = entity.getLocation();
+            playSound(sound, at.getX(), at.getY(), at.getZ());
+        } else {
+            playSound(sound);
+        }
+    }
+
+    @Override
+    public void playSound(net.kyori.adventure.sound.Sound sound, double x, double y, double z) {
+        PaperRefusals.PLAY_SOUND.check();
+        sound(
+                sound.name().asString(),
+                sound.source().ordinal(),
+                x,
+                y,
+                z,
+                sound.volume(),
+                sound.pitch(),
+                sound.seed()
+                        .orElseGet(() ->
+                                java.util.concurrent.ThreadLocalRandom.current().nextLong()));
+    }
+
+    @Override
     public void playSound(
             Location location,
             org.bukkit.Sound sound,
@@ -1138,6 +1168,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             float volume,
             float pitch,
             long seed) {
+        PaperRefusals.PLAY_SOUND.check();
         if (location != null && sound != null) {
             sound(
                     VPlayer.soundKey(sound),
@@ -1166,6 +1197,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     @Override
     public void playSound(
             Location location, String sound, org.bukkit.SoundCategory category, float volume, float pitch, long seed) {
+        PaperRefusals.PLAY_SOUND.check();
         if (location != null && sound != null) {
             sound(
                     IdentifierException.check(sound),
@@ -1199,23 +1231,27 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             float volume,
             float pitch,
             long seed) {
+        PaperRefusals.PLAY_SOUND.check();
         playSound(entity.getLocation(), sound, category, volume, pitch, seed);
     }
 
     @Override
     public void playSound(
             Entity entity, org.bukkit.Sound sound, org.bukkit.SoundCategory category, float volume, float pitch) {
+        PaperRefusals.PLAY_SOUND.check();
         playSound(entity.getLocation(), sound, category, volume, pitch);
     }
 
     @Override
     public void playSound(
             Entity entity, String sound, org.bukkit.SoundCategory category, float volume, float pitch, long seed) {
+        PaperRefusals.PLAY_SOUND.check();
         playSound(entity.getLocation(), sound, category, volume, pitch, seed);
     }
 
     @Override
     public void playSound(Entity entity, String sound, org.bukkit.SoundCategory category, float volume, float pitch) {
+        PaperRefusals.PLAY_SOUND.check();
         playSound(entity.getLocation(), sound, category, volume, pitch);
     }
 

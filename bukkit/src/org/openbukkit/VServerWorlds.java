@@ -87,9 +87,7 @@ public abstract class VServerWorlds extends VServerAccess {
         if (keyed) {
             name = WorldNames.paperName(key, name, existing);
         }
-        if (!Ctx.mine()) {
-            throw new IllegalStateException("Server.createWorld requires an exclusive callback");
-        }
+        PaperRefusals.syncEvent("WorldInitEvent");
         org.bukkit.generator.ChunkGenerator chunkGenerator = creator.generator();
         org.bukkit.generator.BiomeProvider biomeProvider = creator.biomeProvider();
         if (chunkGenerator == null) {
@@ -290,7 +288,7 @@ public abstract class VServerWorlds extends VServerAccess {
         // thread (PlotSquared looks its world up by name while generating its chunks)
         Api.refreshWorlds();
         list(world.id, world);
-        MemorySegment ctx = Ctx.current();
+        MemorySegment ctx = Ctx.callback();
         Ctx.set(MemorySegment.NULL);
         try {
             pluginManager.callEvent(new org.bukkit.event.world.WorldInitEvent(world));
@@ -330,12 +328,11 @@ public abstract class VServerWorlds extends VServerAccess {
 
     @Override
     public boolean unloadWorld(World world, boolean save) {
-        if (!(world instanceof VWorld loaded)
-                || !Ctx.mine()
-                || world(loaded.id) != loaded
-                || SoulWorlds.hostMinor() < 19) {
+        if (!(world instanceof VWorld loaded) || world(loaded.id) != loaded || SoulWorlds.hostMinor() < 19) {
             return false;
         }
+        // Paper fires its unload event after the checks that answer false (main world, players in it)
+        if (loaded.id != 0 && loaded.getPlayers().isEmpty()) PaperRefusals.syncEvent("WorldUnloadEvent");
         int status = SoulWorlds.unload_now(Ctx.current(), Native.scratch().world(loaded.handle), save ? 1 : 0);
         if (status != SoulCore.STATUS_OK) return false;
         Api.forgetWorld(loaded.handle);

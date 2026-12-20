@@ -75,10 +75,15 @@ final class ContainerEvents {
         };
     }
 
+    /** A prepare event's result as Paper reads it from the result slot: null when it is empty. */
+    static ItemStack result(ItemStack stack) {
+        return stack == null || stack.isEmpty() ? null : stack;
+    }
+
     /** Writes a changed stack into a stack handle field (a new handle the host takes). */
     static Runnable stackBack(
             MemorySegment e, long offset, java.util.function.Supplier<ItemStack> now, ItemStack first) {
-        ItemStack[] written = {first.clone()};
+        ItemStack[] written = {first == null ? ItemStack.empty() : first.clone()};
         return () -> {
             ItemStack s = now.get();
             ItemStack v = s == null ? ItemStack.empty() : s;
@@ -208,14 +213,8 @@ final class ContainerEvents {
         if (!Events.listens(InventoryMoveItemEvent.class)) {
             return null;
         }
-        NativeAccess.eventStarts();
         InventoryMoveItemEvent move = new InventoryMoveItemEvent(from, item, to, sourceMoves);
-        org.bukkit.Location fromAt = from.getLocation();
-        org.bukkit.Location toAt = to.getLocation();
-        // No dupes: a move between containers a plugin wrote in this event, the write queued
-        // after it, does not happen (the plugin's write does).
-        return EventStates.Fire.of(e, move)
-                .veto(() -> NativeAccess.eventWrote(fromAt) || NativeAccess.eventWrote(toAt));
+        return EventStates.Fire.of(e, move);
     }
 
     /** The first slot of an inventory holding a stack like this one; -1 for none. */
@@ -285,7 +284,7 @@ final class ContainerEvents {
                 return null;
             }
             return new AnvilPrepare(
-                    e, VMenuViews.anvilView(p), WorldEvents.stack(e, SoulEvents.AnvilPrepareEvent.result));
+                    e, VMenuViews.anvilView(p), result(WorldEvents.stack(e, SoulEvents.AnvilPrepareEvent.result)));
         }
 
         @Override

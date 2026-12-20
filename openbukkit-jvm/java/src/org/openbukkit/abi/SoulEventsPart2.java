@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.36, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.37, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -132,6 +132,29 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             SoulCore.Str.LAYOUT.withName("node"),
             JAVA_INT.withName("change"),
             MemoryLayout.paddingLayout(4)).withName("PermissionsEvent");
+    }
+
+    /** Record TrackEntityEvent: layout, size and field offsets. */
+    public static final class TrackEntityEvent {
+        private TrackEntityEvent() {}
+        public static final long SIZE = 104;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long entity = 32;
+        public static final long kind = 48;
+        public static final long removed = 52;
+        public static final long at = 56;
+        public static final long network_id = 96;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("kind"),
+            JAVA_INT.withName("removed"),
+            SoulCore.Location.LAYOUT.withName("at"),
+            JAVA_INT.withName("network_id"),
+            MemoryLayout.paddingLayout(4)).withName("TrackEntityEvent");
     }
 
     /** Record PickItemEvent: layout, size and field offsets. */
@@ -1366,25 +1389,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             SoulCore.Uuid.LAYOUT.withName("entity"),
             JAVA_INT.withName("radius"),
             MemoryLayout.paddingLayout(4)).withName("GameSignalEvent");
-    }
-
-    /** Record EntityBlockFormEvent: layout, size and field offsets. */
-    public static final class EntityBlockFormEvent {
-        private EntityBlockFormEvent() {}
-        public static final long SIZE = 56;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long pos = 20;
-        public static final long old_state = 32;
-        public static final long new_state = 36;
-        public static final long entity = 40;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("old_state"),
-            JAVA_INT.withName("new_state"),
-            SoulCore.Uuid.LAYOUT.withName("entity")).withName("EntityBlockFormEvent");
     }
 
 }

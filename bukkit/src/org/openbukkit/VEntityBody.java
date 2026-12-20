@@ -86,10 +86,6 @@ final class VEntityBody {
 
     static double number(Entity e, int prop, String what) {
         need(what);
-        int world = VEntityTraits.asyncWorld(e);
-        if (world >= 0) {
-            return Layer.server.scheduler.onWorldAndWait(world, () -> number(e, prop, what));
-        }
         Double kept = VEntityBase.removedKept(e, prop);
         if (kept != null) {
             return kept;
@@ -152,6 +148,15 @@ final class VEntityBody {
     static boolean standKilledQuietly(Entity e) {
         return e instanceof org.bukkit.entity.ArmorStand
                 && removeCause(e) == org.openbukkit.abi.SoulEvents.REMOVE_CAUSE_DEATH;
+    }
+
+    /**
+     * Whether a plugin removed the entity already: a later removal of the server (the pickup of an
+     * item a pickup handler removed) fires only Paper's {@code EntityRemoveEvent} once more, as
+     * its {@code setRemoved} does; the entity left its world once.
+     */
+    static boolean removedByPlugin(Entity e) {
+        return removeCause(e) == org.openbukkit.abi.SoulEvents.REMOVE_CAUSE_PLUGIN;
     }
 
     /** The remembered cause of the entity's removal, -1 when the layer did not see it. */

@@ -53,7 +53,6 @@ public final class VRaid implements Raid {
     static List<Raid> list(VWorld world) {
         List<Raid> out = new ArrayList<>();
         if (!SoulRaids.available()) throw new UnsupportedOperationException("World.getRaids");
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> list(world));
         int status = Native.forEach(
                 sink -> SoulRaids.list(Ctx.current(), Api.world(world.id()), sink),
                 rec -> out.add(new VRaid(world, rec.get(JAVA_INT, SoulRaids.RaidInfo.id), info(rec))));
@@ -121,7 +120,6 @@ public final class VRaid implements Raid {
     }
 
     private Info current() {
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, this::current);
         Info[] found = new Info[1];
         int status = Native.forEach(sink -> SoulRaids.list(Ctx.current(), Api.world(world.id()), sink), rec -> {
             if (rec.get(JAVA_INT, SoulRaids.RaidInfo.id) == id) {

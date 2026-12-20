@@ -77,6 +77,7 @@ public final class Npcs {
      */
     public static boolean spawn(
             Location at, UUID id, String type, String name, String properties, boolean listed, boolean ai) {
+        PaperRefusals.ENTITY_ADD.check();
         int kind = Api.key(type);
         if (kind == 0) {
             Native.log(SoulCore.LOG_LEVEL_WARN, "NPC " + type + " " + id + " not spawned (unknown type)");
@@ -165,6 +166,7 @@ public final class Npcs {
 
     /** Removes an NPC from its world. */
     public static void remove(Entity npc) {
+        PaperRefusals.ENTITY_REMOVE.check();
         var s = Native.scratch();
         int status = SoulEntities.remove(Ctx.current(), s.uuid(npc.getUniqueId()));
         if (status != SoulCore.STATUS_NOT_FOUND) {
@@ -210,12 +212,7 @@ public final class Npcs {
         MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
         bytes.set(java.lang.foreign.ValueLayout.ADDRESS, SoulCore.Bytes.ptr, data);
         bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulCore.Bytes.len, b.length);
-        ServerPackets.pluginSends(player, b, 0);
-        if (SoulNetwork.send(Native.plugin, s.uuid(player), bytes, 0) != SoulCore.STATUS_OK) {
-            ServerPackets.pluginSendFailed(player, b, 0);
-            return false;
-        }
-        return true;
+        return SoulNetwork.send(Native.plugin, s.uuid(player), bytes, 0) == SoulCore.STATUS_OK;
     }
 
     /** Appends a protocol VarInt. */

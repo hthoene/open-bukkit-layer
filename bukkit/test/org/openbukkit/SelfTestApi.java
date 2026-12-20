@@ -1153,7 +1153,11 @@ final class SelfTestApi {
                 (proxy, method, args) -> method.getName().equals("getWorld")
                         ? world
                         : java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args));
-        check(!player.breakBlock(VBlock.withState(world, 0, 64, 0, 1)), "a deferred dig is not a successful break");
+        check(
+                "BlockBreakEvent may only be triggered synchronously."
+                        .equals(SelfTestRefusals.offMain(() -> SelfTestRefusals.refusal(
+                                () -> player.breakBlock(VBlock.withState(world, 0, 64, 0, 1))))),
+                "Player.breakBlock off the main thread refused by its synchronous event, as on Paper");
         check(NativeAccess.state(world, 30000000, 64, 0) < 0, "outside world bounds");
         var sign = VTileKinds.of(
                 world,

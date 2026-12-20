@@ -333,7 +333,7 @@ final class Events {
     private static final Map<Long, State> STATES = new HashMap<>();
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
-        MemorySegment previous = Ctx.current();
+        MemorySegment previous = Ctx.callback();
         int kind = ALL.get(JAVA_INT, header.address() + SoulCore.EventHeader.kind);
         Ctx.set(lentByCaller(previous, kind) ? previous : ctx);
         Native.epoch++;
@@ -376,10 +376,6 @@ final class Events {
             Native.log(SoulCore.LOG_LEVEL_ERROR, "Event dispatch failed: " + Native.trace(t));
         } finally {
             depth--;
-            if (depth == 0) {
-                // the queued writes of this event were checked within its stages
-                NativeAccess.eventStarts();
-            }
             Ctx.set(previous);
             Native.epoch++;
         }

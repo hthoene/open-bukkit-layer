@@ -97,6 +97,7 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
     }
 
     private void set(int state, boolean applyPhysics, String what) {
+        if (applyPhysics) PaperRefusals.blockPlace(state, this::stateId);
         int load = applyPhysics ? NativeAccess.preparePhysics(world, x, z) : 0;
         // CraftBukkit removes the old block entity first: no contents, experience, record or book drop.
         int mode = (applyPhysics ? SoulBlocks.SET_MODE_UPDATE : SoulBlocks.SET_MODE_NO_PHYSICS)
@@ -122,15 +123,13 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
 
     @Override
     public org.bukkit.block.BlockState getState(boolean useSnapshot) {
-        boolean async = Ctx.asyncTask();
         int id = stateId();
-        if ((async || VPluginManager.inAsyncEvent())
+        if (Ctx.offMain()
                 && Materials.of(id).asBlockType() instanceof org.openbukkit.registry.VBlockType t
                 && t.hasBlockEntity()) {
             // as Paper: Vanilla's Level.getBlockEntity gives nothing off the main thread
             throw new IllegalStateException("Block entity is null, asynchronous access? " + this);
         }
-        if (async) return Layer.server.scheduler.onWorldAndWait(world.id, () -> getState(useSnapshot));
         var state = VBlockState.create(world, x, y, z, id, fixedState < 0);
         if (!useSnapshot && state instanceof VTileState tile) tile.bind();
         return state;
@@ -264,9 +263,6 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
 
     /** {@code {sky, block}} light here. */
     private int[] light() {
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(world.id, this::light);
-        }
         NativeAccess.requireChunk(world, x >> 4, z >> 4);
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulBlocks.Light.SIZE);
@@ -465,9 +461,6 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
     /** As Paper: nothing when a tool is given that is not the preferred one. */
     @Override
     public java.util.Collection<ItemStack> getDrops(ItemStack tool, org.bukkit.entity.Entity entity) {
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(world.id, () -> getDrops(tool, entity));
-        }
         return tool == null || BlockFacts.preferredTool(tool, stateId()) ? drops(tool, entity) : java.util.List.of();
     }
 
@@ -507,9 +500,6 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
     }
 
     private int signal(int face, int kind) {
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(world.id, () -> signal(face, kind));
-        }
         NativeAccess.requireChunk(world, x >> 4, z >> 4);
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
@@ -523,9 +513,6 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
     public boolean canPlace(org.bukkit.block.data.BlockData data) {
         if (data == null) {
             throw new IllegalArgumentException("Data cannot be null");
-        }
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(world.id, () -> canPlace(data));
         }
         NativeAccess.requireChunk(world, x >> 4, z >> 4);
         var s = Native.scratch();
@@ -701,7 +688,6 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
 
     /** The block's collision boxes in world coordinates ({@code min} then {@code max}). */
     private java.util.List<double[]> ownBoxes() {
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, this::ownBoxes);
         NativeAccess.requireChunk(world, x >> 4, z >> 4);
         var s = Native.scratch();
         MemorySegment area = s.alloc(SoulCore.Aabb.SIZE);

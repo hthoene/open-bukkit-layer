@@ -4,7 +4,8 @@
 # hand-written ABI record positions, no two-letter ABI name prefix, Java compiles without
 # warnings and passes Error Prone's error checks, Java is formatted (scripts/format.sh) and keeps the
 # size limits (scripts/SizeCheck.java), API signatures match, Paper's additions to Mojang's
-# classes are built or listed, Paper's internals that popular plugins use are there or listed, no
+# classes are built or listed, Paper's internals that popular plugins use are there or listed, the
+# layer refuses off the main thread where the pinned Paper does (scripts/PaperRefusalScan.java), no
 # commit silently undoes commits already on main (scripts/revert-guard.py).
 # The steps run in parallel as far as they depend on each other, and every step runs (a step whose
 # input failed is skipped); the failed steps' output follows, then the time of each step.
@@ -70,6 +71,20 @@ compile() {
     mv -T "$out.tmp.$BASHPID" "$out" 2>/dev/null || rm -rf "$out.tmp.$BASHPID"
 }
 
+REFUSALS="$STORE/paper-refusals-$({
+    stat -c '%n %s %Y' -- "$PAPER_SERVER_JAR"
+    cat scripts/PaperRefusalScan.java "$JAVA_HOME/release"
+} | sha256sum | cut -c1-32).txt"
+paper_refusals_scan() {
+    if [[ -f "$REFUSALS" ]]; then
+        touch "$REFUSALS"
+        echo "unchanged, scanned before: $REFUSALS"
+        return 0
+    fi
+    "$JAVA" scripts/PaperRefusalScan.java scan "$PAPER_SERVER_JAR" "$CLASSPATH_MC" "$REFUSALS.tmp.$BASHPID"
+    mv -T "$REFUSALS.tmp.$BASHPID" "$REFUSALS"
+}
+
 # Size limits: only the files whose content has not passed this SizeCheck.java.
 size_check() {
     mapfile -t files < <(find bukkit nms openbukkit-jvm/java compat examples scripts embedding/java/src -name '*.java')
@@ -110,6 +125,10 @@ step api-coverage "bukkit" bash scripts/api-coverage.sh --check "${CLASSES[bukki
 # each one or lists it as a known gap with its reason (scripts/internals-scan.sh renews the list).
 step internals "bukkit" "$JAVA" scripts/InternalsScan.java check scripts/internals-refs.txt scripts/internals-gaps.txt \
     "${CLASSES[bukkit]}:${CLASSES[nms]}:${CLASSES[jvm]}:$CLASSPATH_LIBS:$CLASSPATH_MC" "$BUILD/check/internals.md"
+# Paper's refusals off its main thread: the layer's table (PaperRefusals) is the pinned Paper's.
+# The scan of the Paper jar runs while the layer compiles and is kept per jar and scanner.
+step paper-refusals-scan "" paper_refusals_scan
+step paper-refusals "bukkit paper-refusals-scan" "$JAVA" scripts/PaperRefusalScan.java check "$REFUSALS" "${CLASSES[bukkit]}:${CLASSES[jvm]}:$CLASSPATH_LIBS"
 step api-signatures "bukkit" "$JAVA" scripts/ApiSignatures.java "$CLASSPATH_LEGACY_API" "$CLASSPATH_LIBS" "${CLASSES[bukkit]}" scripts/api-signatures-baseline.txt
 for compat in compat/*/; do
     name="$(basename "$compat")"

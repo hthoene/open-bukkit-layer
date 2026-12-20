@@ -65,9 +65,6 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     /** The attack strength {@code adjustTicks} after now (the server reports it half a tick ahead). */
     @Override
     default float getCooledAttackStrength(float adjustTicks) {
-        if (Ctx.asyncTask()) {
-            return ((VPlayer) this).live(() -> getCooledAttackStrength(adjustTicks));
-        }
         float period = getCooldownPeriod();
         float scale = getAttackCooldown();
         if (scale >= 1) {
@@ -219,11 +216,6 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     @Override
     default void setRespawnLocation(Location location, boolean force) {
         VPlayer player = (VPlayer) this;
-        if (Ctx.asyncTask()) {
-            Location copy = location == null ? null : location.clone();
-            player.change(() -> setRespawnLocation(copy, force));
-            return;
-        }
         player.requireSession();
         if (location == null) {
             setRespawn(Map.of());

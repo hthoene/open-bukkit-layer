@@ -26,13 +26,18 @@ use std::path::PathBuf;
 
 use soulshale_abi::layout::{self, Abi, Change, StructLayout};
 
-/// Functions that only read and never call back into a plugin: linked as "critical" (no thread
+/// Functions that never wait and never call back into a plugin: linked as "critical" (no thread
 /// state transition). Each also gets a `<name>_transition` variant with a normal linkage, for
-/// measurements.
-const CRITICAL: &[&str] = &[
+/// measurements. Only functions without a world qualify: a call on a world may wait for the
+/// world's owner (the handover), and a thread waiting inside a critical call holds up every
+/// safepoint of the JVM while the owner may need one (a plugin's chunk generator).
+const CRITICAL: &[&str] = &["blocks.state_type"];
+
+/// Functions that only read and never call back into a plugin: linked normally (they may wait
+/// for a world's owner), but without a new epoch, as they change nothing the layer caches.
+const READS: &[&str] = &[
     "blocks.get",
     "blocks.read_key",
-    "blocks.state_type",
     "entities.location",
     "entities.kind",
     "entities.get",
@@ -366,6 +371,13 @@ impl Gen {
             let ret = Ty::Value("JAVA_INT", "int", 4);
             let desc = Self::descriptor(&params, Some(&ret));
             let critical = CRITICAL.contains(&format!("{area}.{}", f.name).as_str());
+            // A function on a world may wait for its owner: never critical.
+            assert!(
+                !critical || f.owner == "global",
+                "{area}.{} is [{}]: only [global] functions may be critical",
+                f.name,
+                f.owner
+            );
             let mut variants = vec![(f.name.to_owned(), critical)];
             if critical {
                 variants.push((format!("{}_transition", f.name), false));
@@ -389,12 +401,13 @@ impl Gen {
                 let pass = names.join(", ");
                 // A call that may change the world or call back into plugins starts and ends a
                 // new epoch: values read from the host before it are stale afterwards.
-                let (enter, leave) = if crit {
-                    ("", "")
+                let read = READS.contains(&format!("{area}.{}", f.name).as_str());
+                let (enter, leave) = if crit || read {
+                    (String::new(), String::new())
                 } else {
                     (
-                        "Native.bump();\n        ",
-                        " finally {\n            Native.bump();\n        }",
+                        "Native.bump();\n        ".to_owned(),
+                        " finally {\n            Native.bump();\n        }".to_owned(),
                     )
                 };
                 let result = f

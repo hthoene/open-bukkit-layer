@@ -44,7 +44,7 @@ public final class Native {
     public static int loads;
     /**
      * The read epoch: advanced by every host call that may change a world or call back into
-     * plugins (all but the critical, read-only ones) and by every callback into the plugin.
+     * plugins (all but the read-only ones) and by every callback into the plugin.
      * A value read from the host stays valid while the epoch is unchanged (one call into the
      * plugin at a time). Only the {@link #owner} thread advances it and may rely on it.
      */

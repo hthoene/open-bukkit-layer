@@ -15,7 +15,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.IntSupplier;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.DyeColor;
@@ -204,28 +203,8 @@ public interface VPlayerFakes extends Player {
         VPlayer player = (VPlayer) this;
         player.requireSession();
         String what = save ? "Player.saveData" : "Player.loadData";
-        if (Ctx.asyncTask()) {
-            Layer.server.scheduler.onWorldAndWait(player.worldId(), () -> {
-                playerData(save);
-                return null;
-            });
-            return;
-        }
-        if (!Ctx.mine()) {
-            throw new IllegalStateException(what + ": no owner context");
-        }
         var uuid = Native.scratch().uuid(getUniqueId());
         Ctx.check(save ? SoulPlayers.save_live(Ctx.current(), uuid) : SoulPlayers.load_data(Ctx.current(), uuid), what);
-    }
-
-    // ----- Calls on the player's world
-
-    /**
-     * Runs a call that needs the player's world: at once when this thread owns it, else as a
-     * task on the world (the call builds its arguments again there).
-     */
-    private void onWorld(IntSupplier call, String what) {
-        ((VPlayer) this).request(call, what);
     }
 
     // ----- Item cooldowns
@@ -337,28 +316,30 @@ public interface VPlayerFakes extends Player {
         }
         UUID uuid = getUniqueId();
         String snbt = VItemStack.snbt(book);
-        onWorld(
-                () -> {
-                    long stack = Api.stack(snbt);
-                    try {
-                        return SoulPlayers.open_book(
-                                Ctx.current(), Native.scratchKept().uuid(uuid), stack);
-                    } finally {
-                        Api.release(stack);
-                    }
-                },
-                "Player.openBook");
+        ((VPlayer) this)
+                .request(
+                        () -> {
+                            long stack = Api.stack(snbt);
+                            try {
+                                return SoulPlayers.open_book(
+                                        Ctx.current(), Native.scratchKept().uuid(uuid), stack);
+                            } finally {
+                                Api.release(stack);
+                            }
+                        },
+                        "Player.openBook");
     }
 
     private void openSign(int x, int y, int z, Side side) {
         UUID uuid = getUniqueId();
         boolean front = Objects.requireNonNull(side, "side") == Side.FRONT;
-        onWorld(
-                () -> {
-                    var s = Native.scratch();
-                    return SoulPlayers.open_sign(Ctx.current(), s.uuid(uuid), s.pos(x, y, z), front ? 1 : 0);
-                },
-                "Player.openSign");
+        ((VPlayer) this)
+                .request(
+                        () -> {
+                            var s = Native.scratch();
+                            return SoulPlayers.open_sign(Ctx.current(), s.uuid(uuid), s.pos(x, y, z), front ? 1 : 0);
+                        },
+                        "Player.openSign");
     }
 
     @Override

@@ -351,6 +351,8 @@ public final class SelfTest {
     }
 
     public static void main(String[] args) throws Throwable {
+        // This thread stands for Paper's main thread; SelfTestRefusals calls from threads of their own.
+        Ctx.loading(true);
         abiLayouts();
         bareLayer();
         versionAndGenerated(args);
@@ -454,10 +456,12 @@ public final class SelfTest {
         SelfTest790.run((VWorld) world);
         SelfTest824.run();
         SelfTestTracking.run((VWorld) world);
+        SelfTestInTurn.run();
         SelfTest844.run();
         SelfTestWorldNames.run();
         SelfTest1030.run();
         SelfTest1134.run((VWorld) world);
+        SelfTestRefusals.run((VWorld) world, (VPlayer) player);
         SelfTestEnableOnce.run();
         SelfTestKinds.worldParts();
         SelfTestKinds.worldServerAccess(world);

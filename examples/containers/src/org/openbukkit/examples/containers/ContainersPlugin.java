@@ -72,7 +72,8 @@ import org.bukkit.structure.Structure;
  *   <li>{@code villager x y z}, {@code vrecipes}: a villager's offers.
  *   <li>{@code effects}: particles and a sound for the world's players.
  *   <li>{@code offline}: the players the server knows.
- *   <li>{@code struct x1 y1 z1 x2 y2 z2 dx dy dz}: a structure of a box, placed shifted.
+ *   <li>{@code struct x1 y1 z1 x2 y2 z2 dx dy dz [integrity]}: a structure of a box, placed
+ *       shifted (integrity 0 places nothing and is no error).
  * </ul>
  */
 public final class ContainersPlugin extends JavaPlugin implements Listener {
@@ -256,18 +257,21 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
                 names.sort(null);
                 yield names.toString();
             }
-            case "struct" -> {
-                Location from = block(a, 0).getLocation();
-                Location to = block(a, 3).getLocation().add(1, 1, 1);
-                Structure s = Bukkit.getStructureManager().createStructure();
-                s.fill(from, to, false);
-                Location place =
-                        from.clone().add(Integer.parseInt(a[6]), Integer.parseInt(a[7]), Integer.parseInt(a[8]));
-                s.place(place, true, StructureRotation.NONE, Mirror.NONE, 0, 1, new java.util.Random(1));
-                yield "size " + s.getSize() + ", blocks " + s.getPaletteCount();
-            }
+            case "struct" -> struct(a);
             default -> "unknown";
         };
+    }
+
+    /** A structure of a box, placed shifted with the integrity given (1 without). */
+    private static String struct(String[] a) {
+        Location from = block(a, 0).getLocation();
+        Location to = block(a, 3).getLocation().add(1, 1, 1);
+        Structure s = Bukkit.getStructureManager().createStructure();
+        s.fill(from, to, false);
+        Location place = from.clone().add(Integer.parseInt(a[6]), Integer.parseInt(a[7]), Integer.parseInt(a[8]));
+        float integrity = a.length > 9 ? Float.parseFloat(a[9]) : 1;
+        s.place(place, true, StructureRotation.NONE, Mirror.NONE, 0, integrity, new java.util.Random(1));
+        return "size " + s.getSize() + ", blocks " + s.getPaletteCount();
     }
 
     private static List<MerchantRecipe> recipes() {

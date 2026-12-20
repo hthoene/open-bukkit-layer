@@ -5,10 +5,31 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.36, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.37, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record UnknownEntityEvent: layout, size and field offsets. */
+    public static final class UnknownEntityEvent {
+        private UnknownEntityEvent() {}
+        public static final long SIZE = 72;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long entity_id = 32;
+        public static final long attack = 36;
+        public static final long hand = 40;
+        public static final long point = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("entity_id"),
+            JAVA_INT.withName("attack"),
+            JAVA_INT.withName("hand"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Vec3.LAYOUT.withName("point")).withName("UnknownEntityEvent");
+    }
 
     /** Record RecipeBookSettingsEvent: layout, size and field offsets. */
     public static final class RecipeBookSettingsEvent {

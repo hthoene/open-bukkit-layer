@@ -162,6 +162,10 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     }
 
     long pendingEpoch = -1;
+    /** Whether the event that announced the pending entity still runs (see {@link #announcedBy}). */
+    private boolean inAnnouncingEvent;
+    /** Whether the server adds the pending entity as a fresh one (see {@link #announcedBy}). */
+    private boolean fresh;
 
     /** An entity about to be added at a place: reads before it exists answer from here. */
     static Entity pending(VWorld world, UUID uuid, EntityType type, Location at) {
@@ -264,16 +268,11 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     /** The network id once read; 0 before. */
     private volatile int networkId;
 
-    /**
-     * A spawn packet sent to a player named this entity, read in the layer's callback on the
-     * network thread: its network id, and where it was as the server sent it ({@link #remember}),
-     * so the listeners of the spawn read them without the world.
-     */
-    final void spawnSent(int id, World w, double x, double y, double z, float yaw, float pitch) {
+    /** The network id an event of the server names the entity with (its tracking), also once it is gone. */
+    final void networkIdIs(int id) {
         if (id > 0 && networkId == 0) {
             networkId = id;
         }
-        remember(w, x, y, z, yaw, pitch);
     }
 
     // ----- Metadata (Metadatable): kept per entity UUID for the server's lifetime, as Bukkit's
@@ -376,7 +375,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             into.setPitch(lastPitch);
             return into;
         }
-        if (Ctx.asyncTask()) return onOwner(() -> getLocation(into));
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Location.SIZE);
         int status = SoulEntities.location(Ctx.current(), s.uuid(uuid), out);
@@ -426,9 +424,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (knownType != null) {
             return knownType;
         }
-        if (Ctx.asyncTask()) {
-            return onOwner(this::getType);
-        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(SoulEntities.kind(Ctx.current(), s.uuid(uuid), out), "Entity.getType");
@@ -447,7 +442,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     @Override
     public List<Entity> getPassengers() {
         checkSession();
-        if (Ctx.asyncTask()) return onOwner(this::getPassengers);
         if (VWorldGaps.Unspawned.isUnspawned(this)) return List.of();
         List<Entity> riders = removedRiders;
         if (riders != null) {
@@ -469,17 +463,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     @Override
     public java.util.Set<org.bukkit.entity.Player> getTrackedBy() {
         checkSession();
-        if (VWorldGaps.Unspawned.isUnspawned(this) || removedRiders != null) return java.util.Set.of();
-        if (Ctx.asyncTask()) return onOwner(this::getTrackedBy);
+        if (VWorldGaps.Unspawned.isUnspawned(this) || removedRiders != null || awaitsSpawn()) {
+            return java.util.Set.of();
+        }
         var s = Native.scratch();
         int[] status = new int[1];
         List<UUID> ids = EntityApi.uuids(sink -> SoulEntities.viewers(Ctx.current(), s.uuid(uuid), sink), status);
-        if (status[0] == SoulCore.STATUS_WRONG_PHASE) {
-            java.util.Set<org.bukkit.entity.Player> sent = ServerPackets.trackedBy(uuid, this);
-            if (sent != null) {
-                return sent;
-            }
-        }
         Ctx.check(status[0], "Entity.getTrackedBy");
         java.util.Set<org.bukkit.entity.Player> result = new java.util.HashSet<>();
         for (UUID id : ids) {
@@ -503,9 +492,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 || VWorldGaps.Unspawned.isUnspawned(this)
                 || this instanceof VEntity v && v.removedData != null) {
             return false;
-        }
-        if (Ctx.asyncTask()) {
-            return onOwner(this::isValid);
         }
         // Paper: false once the entity left its world (removed, died, exploded, unloaded).
         boolean mine = Ctx.mine();
@@ -533,7 +519,25 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     }
 
     boolean awaitsSpawn() {
-        return pendingEpoch >= 0 && pendingEpoch == Native.epoch;
+        return pendingEpoch >= 0 && (pendingEpoch == Native.epoch || inAnnouncingEvent);
+    }
+
+    /**
+     * Lets the pending entity await its spawn in every stage of the event that announced it, not
+     * only in the first (each stage is a read epoch of its own). {@code fresh}: the server adds it
+     * with a fresh entity's values, which its reads answer until then (Paper's entity has them
+     * before it is added).
+     */
+    EventStates.Fire announcedBy(EventStates.Fire fire, boolean fresh) {
+        if (fire == null) return null;
+        inAnnouncingEvent = true;
+        this.fresh = fresh;
+        return fire.then(() -> inAnnouncingEvent = false);
+    }
+
+    /** Whether a read answers a fresh entity's value: the entity is not in the world yet. */
+    final boolean freshUntilSpawn() {
+        return fresh && awaitsSpawn();
     }
 
     // ----- What the API interfaces of entity kinds ask often (Tameable, Projectile, Ageable,
@@ -559,7 +563,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (this instanceof VEntity v && v.removedData != null) return kept(prop, fallback);
         var state = VWorldGaps.Unspawned.state(this);
         if (state != null) return state.property(prop, fallback);
-        if (Ctx.asyncTask()) return onOwner(() -> prop(prop, fallback));
+        if (freshUntilSpawn()) return fallback;
         checkSession();
         Native.scratch();
         int[] status = new int[1];
@@ -574,6 +578,25 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 && (prop == VEntityTraits.JUMPING
                         || prop == VEntityTraits.NO_ACTION_TICKS
                         || prop == SoulEntities.PROP_BODY_YAW);
+    }
+
+    /** Takes the kept state of {@code from}, another facade of the same removed entity: both answer and keep alike from now on. */
+    final void shareGone(VEntityBase from) {
+        synchronized (from) {
+            if (from.kept == null) from.kept = new java.util.concurrent.ConcurrentHashMap<>();
+            if (from.detached == null) from.detached = java.util.Collections.synchronizedMap(new java.util.HashMap<>());
+        }
+        kept = from.kept;
+        detached = from.detached;
+        removedRiders = from.removedRiders;
+        if (from.lastWorld != null) {
+            lastWorld = from.lastWorld;
+            lastX = from.lastX;
+            lastY = from.lastY;
+            lastZ = from.lastZ;
+            lastYaw = from.lastYaw;
+            lastPitch = from.lastPitch;
+        }
     }
 
     /** The kept value of a property ({@link #keep}), null when none. */
@@ -664,7 +687,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     public static void gone(Object self, IllegalStateException e) {
         if (!(self instanceof VEntity v)
                 || e.getClass() == IllegalStateException.class && ANSWERS.contains(e.getMessage())
-                || v.removedData == null) {
+                || !v.adoptRemoved()) {
             throw e;
         }
     }
@@ -862,20 +885,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
     }
 
-    protected final <T> T onOwner(java.util.function.Supplier<T> body) {
-        return Layer.server.scheduler.onWorldAndWait(worldId(), () -> {
-            checkSession();
-            return body.get();
-        });
-    }
-
     protected final void write(java.util.function.IntSupplier call, String what) {
         if (VWorldGaps.Unspawned.isUnspawned(this) || this instanceof VEntity v && v.removedData != null) {
             throw new UnsupportedOperationException(what + " requires a live entity");
         }
         checkSession();
-        int status = Ctx.asyncTask() ? onOwner(call::getAsInt) : call.getAsInt();
-        Ctx.check(status, what);
+        Ctx.check(call.getAsInt(), what);
     }
 
     protected void setProp(int prop, double value, String what) {
@@ -889,13 +904,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         var state = VWorldGaps.Unspawned.state(this);
         if (state != null) {
             state.setProperty(prop, value);
-            return;
-        }
-        if (Ctx.asyncTask()) {
-            onOwner(() -> {
-                setProp(prop, value, what);
-                return null;
-            });
             return;
         }
         checkSession();

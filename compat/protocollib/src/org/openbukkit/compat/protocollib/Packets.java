@@ -27,7 +27,6 @@ import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.openbukkit.Ctx;
-import org.openbukkit.ServerPackets;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
@@ -225,7 +224,7 @@ public final class Packets {
     /** The native packet listener: runs the Java listeners of one packet type. */
     @SuppressWarnings("unused")
     private static int run(MemorySegment user, MemorySegment ctx, MemorySegment event) {
-        MemorySegment previous = Ctx.current();
+        MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
         Native.epoch++;
         try {
@@ -339,15 +338,9 @@ public final class Packets {
         bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
         bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
         int flags = filters ? 0 : SoulNetwork.PACKET_SEND_SKIP_LISTENERS;
-        if (send) {
-            ServerPackets.pluginSends(player.getUniqueId(), body, flags);
-        }
         int status = send
                 ? SoulNetwork.send(Native.plugin, uuid, bytes, flags)
                 : SoulNetwork.receive(Native.plugin, uuid, bytes, flags);
-        if (send && status != SoulCore.STATUS_OK) {
-            ServerPackets.pluginSendFailed(player.getUniqueId(), body, flags);
-        }
         if (status == SoulCore.STATUS_NOT_FOUND) {
             return;
         }

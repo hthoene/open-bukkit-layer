@@ -5,10 +5,29 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.36, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.37, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record EntityBlockFormEvent: layout, size and field offsets. */
+    public static final class EntityBlockFormEvent {
+        private EntityBlockFormEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long old_state = 32;
+        public static final long new_state = 36;
+        public static final long entity = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("old_state"),
+            JAVA_INT.withName("new_state"),
+            SoulCore.Uuid.LAYOUT.withName("entity")).withName("EntityBlockFormEvent");
+    }
 
     /** Record SculkBloomEvent: layout, size and field offsets. */
     public static final class SculkBloomEvent {
@@ -1368,27 +1387,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Uuid.LAYOUT.withName("player"),
             JAVA_INT.withName("hand"),
             MemoryLayout.paddingLayout(4)).withName("ArmSwingEvent");
-    }
-
-    /** Record UnknownEntityEvent: layout, size and field offsets. */
-    public static final class UnknownEntityEvent {
-        private UnknownEntityEvent() {}
-        public static final long SIZE = 72;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long entity_id = 32;
-        public static final long attack = 36;
-        public static final long hand = 40;
-        public static final long point = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("entity_id"),
-            JAVA_INT.withName("attack"),
-            JAVA_INT.withName("hand"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Vec3.LAYOUT.withName("point")).withName("UnknownEntityEvent");
     }
 
 }

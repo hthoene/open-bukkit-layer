@@ -56,6 +56,7 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
     /** Loads a chunk now; without {@code generate} only one that was generated in full. */
     @Override
     default boolean loadChunk(int x, int z, boolean generate) {
+        PaperRefusals.CHUNK_LOAD.check();
         // Vanilla's worlds end at 30,000,000 blocks: no chunk is made beyond
         if (generate && (Math.abs((long) x) > 1_875_000 || Math.abs((long) z) > 1_875_000)) {
             throw new IllegalArgumentException("Chunk " + x + ", " + z + " is outside the world");
@@ -158,7 +159,7 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
         if ((out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) & SoulWorlds.BOX_HIT_COLLISION) != 0) {
             return true;
         }
-        for (Entity e : getNearbyEntities(box)) {
+        for (Entity e : self().entitiesIn(box, null)) {
             boolean solid = e instanceof org.bukkit.entity.Boat
                     || e instanceof org.bukkit.entity.Shulker shulker && !shulker.isDead();
             if (solid && e.getBoundingBox().overlaps(box)) {

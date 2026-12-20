@@ -90,10 +90,6 @@ final class VBlockRound3 {
     static MemorySegment act(TileState s, int action, long arg, UUID target, int[] at, String what) {
         placed(s);
         need(what);
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(
-                    ((VWorld) s.getWorld()).id, () -> act(s, action, arg, target, at, what));
-        }
         var n = Native.scratch();
         MemorySegment spec = n.alloc(SoulBlocks.BlockActionSpec.SIZE);
         spec.fill((byte) 0);
@@ -243,8 +239,6 @@ final class VBlockRound3 {
         /** Whether the slot could not cook before. */
         @Override
         default boolean startCooking(int index) {
-            if (!isSnapshot() && Ctx.asyncTask())
-                return Layer.server.scheduler.onWorldAndWait(((VWorld) getWorld()).id, () -> startCooking(index));
             int mask = stopped();
             stopped(mask & ~bit(index), "Campfire.startCooking");
             return (mask & bit(index)) != 0;
@@ -253,8 +247,6 @@ final class VBlockRound3 {
         /** Whether the slot could cook before. */
         @Override
         default boolean stopCooking(int index) {
-            if (!isSnapshot() && Ctx.asyncTask())
-                return Layer.server.scheduler.onWorldAndWait(((VWorld) getWorld()).id, () -> stopCooking(index));
             int mask = stopped();
             stopped(mask | bit(index), "Campfire.stopCooking");
             return (mask & bit(index)) == 0;

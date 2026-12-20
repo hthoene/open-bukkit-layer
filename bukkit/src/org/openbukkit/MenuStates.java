@@ -37,6 +37,15 @@ final class MenuStates {
         Ctx.check(status, operation);
     }
 
+    /**
+     * The view of the menu whose {@code InventoryOpenEvent} runs for {@code p} now, null outside
+     * one: events of the menu inside it (a prepare event of what a handler wrote) are on that view,
+     * as on Paper, whose menu has its title before the open event.
+     */
+    static VInventoryView opening(VPlayer p) {
+        return current instanceof MenuOpen open && open.player == p ? open.view : null;
+    }
+
     // ----- Menus
 
     /** The view of a player's menu event: the plugin's when it opened it, else the server menu's. */
@@ -114,15 +123,6 @@ final class MenuStates {
         return view;
     }
 
-    /**
-     * Whether a plugin wrote the container the clicked menu shows while the write could only be
-     * queued after the event: the click would then move the stacks as they were before the
-     * write, and the write would undo or double them.
-     */
-    private static boolean wroteShownContainer(org.bukkit.inventory.InventoryView view) {
-        return view.getTopInventory() instanceof VMenuInventory m && NativeAccess.eventWrote(m.opener);
-    }
-
     private abstract static class Menu extends Events.State {
         final Event event;
         private boolean failed;
@@ -130,7 +130,6 @@ final class MenuStates {
         Menu(MemorySegment header, Event event) {
             super(header);
             this.event = event;
-            NativeAccess.eventStarts();
             if (event instanceof org.bukkit.event.Cancellable c) {
                 c.setCancelled(cancelled());
             }
@@ -156,11 +155,10 @@ final class MenuStates {
                 current = outer;
                 Events.inMenuEvent = was;
             }
-            // No dupes: a click or drag over a container a plugin wrote in this event, the write
-            // queued after it, does not happen (the plugin's write does).
+            // No dupes: a click or drag whose plugin write the server refused does not happen.
             if (p != EventPriority.MONITOR
                     && event instanceof org.bukkit.event.inventory.InventoryInteractEvent ie
-                    && (failed || wroteShownContainer(ie.getView()))) {
+                    && failed) {
                 ie.setCancelled(true);
             }
             if (p != EventPriority.MONITOR && event instanceof org.bukkit.event.Cancellable c) {

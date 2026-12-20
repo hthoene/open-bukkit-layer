@@ -191,9 +191,6 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
 
     private static org.bukkit.Location respawnPosition(VWorld world, org.bukkit.Location at, boolean forced) {
         NativeProps.worlds("OfflinePlayer.getRespawnLocation");
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(world.id, () -> respawnPosition(world, at, forced));
-        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Location.SIZE);
         MemorySegment from = WorldApi.location(world.id, at);

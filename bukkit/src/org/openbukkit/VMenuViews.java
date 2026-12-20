@@ -737,6 +737,9 @@ final class VMenuViews {
 
     /** The anvil view of a player's open anvil: its open view, else a new one. */
     static Anvil anvilView(VPlayer p) {
+        if (MenuStates.opening(p) instanceof Anvil a) {
+            return a;
+        }
         if (p.openView instanceof Anvil a) {
             return a;
         }

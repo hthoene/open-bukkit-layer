@@ -210,7 +210,6 @@ public abstract class VServer extends VServerWorlds {
         connectOrder.remove(player);
         VPlayerViews.forget(player.getUniqueId());
         VPlayerBorders.forget(player.getUniqueId());
-        ServerPackets.forget(player.getUniqueId());
         player.leaveScoreboard();
         NmsMode.quit(player.getUniqueId());
         if (players.isEmpty()) {
@@ -622,6 +621,43 @@ public abstract class VServer extends VServerWorlds {
     }
 
     @Override
+    public void playSound(net.kyori.adventure.sound.Sound sound) {
+        if (sound.seed().isEmpty()) PaperRefusals.SOUND_SEED.check();
+        net.kyori.adventure.sound.Sound seeded = seeded(sound);
+        for (Player p : getOnlinePlayers()) p.playSound(seeded);
+    }
+
+    @Override
+    public void playSound(net.kyori.adventure.sound.Sound sound, double x, double y, double z) {
+        PaperRefusals.PLAY_SOUND.check();
+        net.kyori.adventure.sound.Sound seeded = seeded(sound);
+        for (World w : getWorlds()) w.playSound(seeded, x, y, z);
+    }
+
+    @Override
+    public void playSound(net.kyori.adventure.sound.Sound sound, net.kyori.adventure.sound.Sound.Emitter emitter) {
+        if (sound.seed().isEmpty()) PaperRefusals.SOUND_SEED.check();
+        net.kyori.adventure.sound.Sound seeded = seeded(sound);
+        if (emitter == net.kyori.adventure.sound.Sound.Emitter.self()) {
+            for (Player p : getOnlinePlayers()) p.playSound(seeded, emitter);
+        } else if (emitter instanceof org.bukkit.entity.Entity entity) {
+            PaperRefusals.SOUND_EMITTER.check();
+            entity.getWorld().playSound(seeded, entity);
+        } else {
+            throw new IllegalArgumentException("Sound emitter must be an Entity or self(), but was: " + emitter);
+        }
+    }
+
+    /** The sound with one seed for every player, as Paper draws it once. */
+    private static net.kyori.adventure.sound.Sound seeded(net.kyori.adventure.sound.Sound sound) {
+        return sound.seed().isPresent()
+                ? sound
+                : net.kyori.adventure.sound.Sound.sound(sound)
+                        .seed(java.util.concurrent.ThreadLocalRandom.current().nextLong())
+                        .build();
+    }
+
+    @Override
     public Iterable<? extends net.kyori.adventure.audience.Audience> audiences() {
         List<net.kyori.adventure.audience.Audience> out = new ArrayList<>(players.values());
         out.add(console);
@@ -815,11 +851,11 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public org.bukkit.entity.Entity getEntity(UUID id) {
+        PaperRefusals.ENTITIES.check();
         VPlayer player = players.get(id);
         if (player != null) {
             return player;
         }
-        if (Ctx.asyncTask()) return scheduler.onWorldAndWait(VScheduler.GLOBAL, () -> getEntity(id));
         RuntimeException failure = null;
         for (VWorld w : worlds) {
             if (w == null) continue;
@@ -1030,6 +1066,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public boolean dispatchCommand(CommandSender sender, String line) {
         if (sender == null || line == null) throw new IllegalArgumentException("Sender and command are required");
+        PaperRefusals.DISPATCH_COMMAND.check(line);
         return commandMap.dispatch(sender, line) || VanillaDispatch.run(sender, line, false);
     }
 

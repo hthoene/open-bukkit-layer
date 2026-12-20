@@ -620,6 +620,9 @@ SCENARIOS = [
         "run put_out ct put -2 200 -2 27 DIAMOND 1",
         # The chest as a structure (block entity data read and written), placed 6 blocks north.
         "run struct ct struct -2 200 -2 -2 200 -2 0 0 -6", "wait 1", "run struct_get ct get -2 200 -8",
+        # At integrity 0 nothing is placed, which is no error.
+        "run struct_none ct struct -2 200 -2 -2 200 -2 0 0 -10 0", "wait 1",
+        "probe struct_none_block blocks world -2 200 -12 -2 200 -12",
         # Stacks with and without components, cut to the stack size, changed through a mirror.
         "run kinds ct kinds -2 200 -2",
         # Reads within one command see every write made before them (another inventory, a mirror).

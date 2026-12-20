@@ -38,6 +38,7 @@ public abstract class VWorldActions extends VWorldRules {
     /** A bolt a plugin strikes (the strike event's cause is {@code CUSTOM}, as in Paper). */
     private org.bukkit.entity.LightningStrike strike(Location loc, int flags, String what) {
         VEntityKinds.notNull(loc, "Location");
+        PaperRefusals.syncEvent("LightningStrikeEvent");
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         Ctx.check(
@@ -87,6 +88,7 @@ public abstract class VWorldActions extends VWorldRules {
 
     private Spawned spawnNow(
             Location loc, org.bukkit.entity.EntityType type, String nbt, DropSource source, long prepared) {
+        PaperRefusals.ENTITY_ADD.check();
         int kind = Api.key(type.getKey().toString());
         WorldEvents.spawnStarts();
         Boolean outer = WorldEvents.PLUGIN_SPAWN.get();
@@ -367,9 +369,6 @@ public abstract class VWorldActions extends VWorldRules {
     /** One ray of the host from a point along a normalized direction. */
     private org.bukkit.util.RayTraceResult rayTraceOnce(
             double x, double y, double z, org.bukkit.util.Vector dir, double length, int flags) {
-        if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(id, () -> rayTraceOnce(x, y, z, dir, length, flags));
-        }
         var s = Native.scratch();
         MemorySegment ray = s.alloc(SoulWorlds.RaySpec.SIZE);
         ray.fill((byte) 0);

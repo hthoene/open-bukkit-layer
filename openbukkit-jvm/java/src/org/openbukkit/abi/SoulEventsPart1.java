@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.36, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.37, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -47,6 +47,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_PLAYER_CUSTOM_CLICK = 290;
     public static final int EVENT_PLAYER_ADVANCEMENT_CRITERION_REVOKE = 321;
     public static final int EVENT_PLAYER_ADVANCEMENT_REVOKE = 322;
+    public static final int EVENT_PLAYER_TRACK_ENTITY = 323;
+    public static final int EVENT_PLAYER_UNTRACK_ENTITY = 324;
     public static final int EVENT_PLAYER_FOOD_LEVEL_CHANGE = 291;
     public static final int EVENT_PLAYER_BUCKET = 292;
     public static final int EVENT_PLAYER_LOCALE_CHANGE = 293;

@@ -217,10 +217,6 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
                 };
             }
         }
-        if (Ctx.asyncTask()) {
-            // An async task (LevelledMobs' nametags): Paper reads there; the entity's world answers.
-            return entity.onOwner(() -> read(key));
-        }
         entity.checkSession();
         var s = Native.scratch();
         int[] kind = new int[1];
@@ -327,9 +323,6 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
             synchronized (removed) {
                 return keys(removedValues(removed).keySet());
             }
-        }
-        if (Ctx.asyncTask()) {
-            return entity.onOwner(this::getKeys);
         }
         var s = Native.scratch();
         entity.checkSession();

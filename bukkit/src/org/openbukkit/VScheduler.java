@@ -30,44 +30,11 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
     private final ExecutorService async = Executors.newCachedThreadPool(AsyncThread::new);
 
-    /** A thread of the layer's async tasks: it may wait for a world's owner ({@link #onWorldAndWait}). */
+    /** A thread of the layer's async tasks. */
     static final class AsyncThread extends Thread {
         AsyncThread(Runnable r) {
             super(r, "Open Bukkit Layer async");
             setDaemon(true);
-        }
-    }
-
-    /**
-     * Runs {@code body} on a world's owner in its next tick and waits for its result: reads that
-     * Paper allows from async tasks (an entity's persistent data). Only from an {@link AsyncThread}.
-     */
-    <T> T onWorldAndWait(int world, java.util.function.Supplier<T> body) {
-        java.util.concurrent.CompletableFuture<T> result = new java.util.concurrent.CompletableFuture<>();
-        var claimed = new java.util.concurrent.atomic.AtomicBoolean();
-        onWorld(world, () -> {
-            if (!claimed.compareAndSet(false, true)) return;
-            try {
-                result.complete(body.get());
-            } catch (RuntimeException | Error e) {
-                result.completeExceptionally(e);
-            }
-        });
-        try {
-            return result.get(10, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (java.util.concurrent.TimeoutException | InterruptedException e) {
-            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            if (claimed.compareAndSet(false, true)) {
-                throw new IllegalStateException("World call cancelled before execution", e);
-            }
-            // Once the owner has started, only its actual result can settle a write.
-        } catch (java.util.concurrent.ExecutionException e) {
-            throw Native.rethrow(e.getCause());
-        }
-        try {
-            return result.join();
-        } catch (java.util.concurrent.CompletionException e) {
-            throw Native.rethrow(e.getCause());
         }
     }
 
@@ -209,7 +176,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         if (task == null || task.cancelled) {
             return SoulCore.STATUS_OK;
         }
-        MemorySegment previous = Ctx.current();
+        MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
         Native.epoch++;
         long start = System.nanoTime();

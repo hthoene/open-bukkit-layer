@@ -270,9 +270,12 @@ final class ActionEventsMore {
         if (a.cause() == SoulEvents.REMOVE_CAUSE_PLUGIN && ApiEvents.removedNow(a.entity())) {
             return null;
         }
-        VEntityBody.removed(a.entity(), a.cause());
+        boolean again = VEntityBody.removedByPlugin(a.entity());
+        if (!again) {
+            VEntityBody.removed(a.entity(), a.cause());
+        }
         List<Event> events = new ArrayList<>();
-        if (Events.listens(EntityRemoveFromWorldEvent.class)) {
+        if (!again && Events.listens(EntityRemoveFromWorldEvent.class)) {
             events.add(new EntityRemoveFromWorldEvent(a.entity(), a.entity().getWorld()));
         }
         // Paper's ArmorStand.kill removes the stand without a cause: no EntityRemoveEvent.

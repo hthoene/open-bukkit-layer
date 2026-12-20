@@ -9,6 +9,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.openbukkit.jvm.Native;
 
 /**
  * #748: Paper's {@code AsyncPlayerPreLoginEvent} as the layer fires it, with the handshake's host and
@@ -57,6 +58,28 @@ final class SelfTest748 {
                 (VEntity) VEntity.pending(world, UUID.randomUUID(), org.bukkit.entity.EntityType.LIGHTNING_BOLT, at);
         check(pending.awaitsSpawn(), "lightning: an announced bolt awaits its spawn");
         check(pending.customName() == null, "lightning: an announced bolt has no name");
+        var header = java.lang.foreign.Arena.ofAuto().allocate(org.openbukkit.abi.SoulCore.EventHeader.SIZE);
+        var fire = pending.announcedBy(
+                EventStates.Fire.of(
+                        header,
+                        new org.bukkit.event.weather.LightningStrikeEvent(
+                                world,
+                                (org.bukkit.entity.LightningStrike) pending,
+                                org.bukkit.event.weather.LightningStrikeEvent.Cause.CUSTOM)),
+                true);
+        Native.epoch++;
+        check(pending.awaitsSpawn(), "lightning: an announced bolt awaits its spawn in every stage of its event");
+        check(pending.customName() == null, "lightning: an announced bolt has no name in a later stage of its event");
+        check(
+                pending.getFireTicks() == 0
+                        && pending.getVelocity().isZero()
+                        && pending.getTrackedBy().isEmpty()
+                        && pending.getEntityId() == pending.getUniqueId().hashCode(),
+                "lightning: an announced bolt has a fresh entity's values in a later stage of its event");
+        pending.setFireTicks(pending.getFireTicks());
+        pending.setVelocity(pending.getVelocity());
+        fire.done();
+        check(!pending.awaitsSpawn(), "lightning: the bolt no longer awaits its spawn once its event is over");
         var bolt = world.strikeLightning(at);
         check(
                 bolt != null && bolt.getType() == org.bukkit.entity.EntityType.LIGHTNING_BOLT,

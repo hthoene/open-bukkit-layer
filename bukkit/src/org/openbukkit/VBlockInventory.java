@@ -266,18 +266,6 @@ public abstract class VBlockInventory extends VInventory {
         }
         int status = NativeBatch.setSlots(h, first, stacks);
         if (bound != null && status != NativeBatch.MISSING) Ctx.check(status, "Live block slots");
-        if (status == org.openbukkit.abi.SoulCore.STATUS_WRONG_OWNER) {
-            ItemStack[] copy = new ItemStack[stacks.length];
-            for (int i = 0; i < stacks.length; i++) {
-                copy[i] = stacks[i] == null ? null : stacks[i].clone();
-            }
-            return NativeAccess.deferBlock(world, x, y, z, status, () -> {
-                if (independent() != null) return;
-                int done = NativeBatch.setSlots(h, first, copy);
-                if (done != org.openbukkit.abi.SoulCore.STATUS_NOT_FOUND || !toRemoved(first, copy))
-                    Ctx.check(done, "deferred block slots");
-            });
-        }
         return status == org.openbukkit.abi.SoulCore.STATUS_OK;
     }
 
@@ -288,9 +276,6 @@ public abstract class VBlockInventory extends VInventory {
      */
     @Override
     public int getMaxStackSize() {
-        if (liveAsync()) {
-            return Layer.server.scheduler.onWorldAndWait(world.id, this::getMaxStackSize);
-        }
         NativeBatch.Holder h = holder();
         int max = h == null ? -1 : NativeBatch.maxStack(h);
         return max >= 0 ? max : super.getMaxStackSize();
@@ -299,13 +284,6 @@ public abstract class VBlockInventory extends VInventory {
     @Override
     public void setMaxStackSize(int size) {
         super.setMaxStackSize(size);
-        if (liveAsync()) {
-            Layer.server.scheduler.onWorldAndWait(world.id, () -> {
-                setLiveMaxStack(size);
-                return null;
-            });
-            return;
-        }
         setLiveMaxStack(size);
     }
 
@@ -319,11 +297,6 @@ public abstract class VBlockInventory extends VInventory {
                 Ctx.check(status, "Inventory.setMaxStackSize");
             }
         }
-    }
-
-    /** As Paper, the live contents are read from any thread: here on the world's owner. */
-    private boolean liveAsync() {
-        return snapshot == null && world != null && Ctx.asyncTask();
     }
 
     /**
@@ -411,9 +384,6 @@ public abstract class VBlockInventory extends VInventory {
         if (index < 0 || index >= size) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
-        if (liveAsync()) {
-            return Layer.server.scheduler.onWorldAndWait(world.id, () -> slot(index));
-        }
         VCustomInventory store = independent();
         if (store != null) return store.slot(index);
         NativeBatch.Holder h = holder();
@@ -467,9 +437,6 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     public ItemStack[] getContents() {
-        if (liveAsync()) {
-            return Layer.server.scheduler.onWorldAndWait(world.id, this::getContents);
-        }
         VCustomInventory store = independent();
         if (store != null) return store.getContents();
         NativeBatch.Holder h = holder();

@@ -892,8 +892,8 @@ final class SelfTestEvents {
         try {
             pathfinder.findPath(new org.bukkit.Location(world, 0, 64, 0));
             throw new AssertionError("A path query for an unavailable mob must fail");
-        } catch (IllegalStateException expected) {
-            // An unavailable mob is distinct from a successful search without a path.
+        } catch (IllegalStateException | UnsupportedOperationException expected) {
+            // An unavailable mob (here: no server) is distinct from a successful search without a path.
         }
         var input = new VPlayerMore.Input(
                 org.openbukkit.abi.SoulPlayers.INPUT_KEY_FORWARD | org.openbukkit.abi.SoulPlayers.INPUT_KEY_SHIFT);

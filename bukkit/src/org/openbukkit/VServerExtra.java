@@ -97,6 +97,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
 
     @Override
     public synchronized boolean addRecipe(Recipe recipe) {
+        PaperRefusals.RECIPE_ADD.check();
         if (!(recipe instanceof Keyed keyed) || recipes.containsKey(keyed.getKey())) {
             return false;
         }
@@ -113,6 +114,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
 
     @Override
     public synchronized boolean addRecipes(Iterable<Recipe> list) {
+        PaperRefusals.RECIPES_ADD.check();
         boolean all = true;
         for (Recipe r : list) {
             all &= addRecipe(r);
@@ -379,7 +381,6 @@ public abstract class VServerExtra implements Server, VServerPaper {
     /** Saves every online player's data now. */
     @Override
     public void savePlayers() {
-        if (!Ctx.mine()) throw new IllegalStateException("Server.savePlayers requires an exclusive callback");
         if (SoulServer.hostMinor() < 9)
             throw new UnsupportedOperationException("Server.savePlayers requires server 1.9");
         Ctx.check(SoulServer.save_players_now(Ctx.current()), "Server.savePlayers");

@@ -237,29 +237,14 @@ public final class SoulBlocks {
     }
 
     private static final class H_get {
-        static final MethodHandle H = Native.link(T.TABLE, "blocks.get", 32, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, SoulCore.BlockPos.LAYOUT, ADDRESS), true);
+        static final MethodHandle H = Native.link(T.TABLE, "blocks.get", 32, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, SoulCore.BlockPos.LAYOUT, ADDRESS), false);
     }
-    /** blocks.get [read(world, pos)] -> BlockState (critical). */
+    /** blocks.get [read(world, pos)] -> BlockState (normal). */
     public static int get(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment out) {
         try {
             return (int) H_get.H.invokeExact(ctx, world, pos, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
-        }
-    }
-
-    private static final class H_get_transition {
-        static final MethodHandle H = Native.link(T.TABLE, "blocks.get", 32, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, SoulCore.BlockPos.LAYOUT, ADDRESS), false);
-    }
-    /** blocks.get [read(world, pos)] -> BlockState (normal). */
-    public static int get_transition(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment out) {
-        Native.bump();
-        try {
-            return (int) H_get_transition.H.invokeExact(ctx, world, pos, out);
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
-        } finally {
-            Native.bump();
         }
     }
 
@@ -669,29 +654,14 @@ public final class SoulBlocks {
     }
 
     private static final class H_read_key {
-        static final MethodHandle H = Native.link(T.TABLE, "blocks.read_key", 256, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS), true);
+        static final MethodHandle H = Native.link(T.TABLE, "blocks.read_key", 256, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
     }
-    /** blocks.read_key [read(world)] -> ReadKey (critical). */
+    /** blocks.read_key [read(world)] -> ReadKey (normal). */
     public static int read_key(MemorySegment ctx, MemorySegment world, MemorySegment out) {
         try {
             return (int) H_read_key.H.invokeExact(ctx, world, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
-        }
-    }
-
-    private static final class H_read_key_transition {
-        static final MethodHandle H = Native.link(T.TABLE, "blocks.read_key", 256, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
-    }
-    /** blocks.read_key [read(world)] -> ReadKey (normal). */
-    public static int read_key_transition(MemorySegment ctx, MemorySegment world, MemorySegment out) {
-        Native.bump();
-        try {
-            return (int) H_read_key_transition.H.invokeExact(ctx, world, out);
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
-        } finally {
-            Native.bump();
         }
     }
 

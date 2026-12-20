@@ -674,29 +674,14 @@ public final class SoulPlayers {
     }
 
     private static final class H_state {
-        static final MethodHandle H = Native.link(T.TABLE, "players.state", 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), true);
+        static final MethodHandle H = Native.link(T.TABLE, "players.state", 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
-    /** players.state [read(player)] -> PlayerState (critical). */
+    /** players.state [read(player)] -> PlayerState (normal). */
     public static int state(MemorySegment ctx, MemorySegment player, MemorySegment out) {
         try {
             return (int) H_state.H.invokeExact(ctx, player, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
-        }
-    }
-
-    private static final class H_state_transition {
-        static final MethodHandle H = Native.link(T.TABLE, "players.state", 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
-    }
-    /** players.state [read(player)] -> PlayerState (normal). */
-    public static int state_transition(MemorySegment ctx, MemorySegment player, MemorySegment out) {
-        Native.bump();
-        try {
-            return (int) H_state_transition.H.invokeExact(ctx, player, out);
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
-        } finally {
-            Native.bump();
         }
     }
 

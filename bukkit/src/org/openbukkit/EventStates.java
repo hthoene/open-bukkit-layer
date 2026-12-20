@@ -192,6 +192,8 @@ final class EventStates {
         private Runnable done;
         /** Whether an event after a cancelled one is not fired any further (Paper fires it only after one that went through). */
         private boolean chain;
+        /** Whether the layer alone fires the events one after the other, each through all its priorities, as Paper calls them. */
+        private boolean inTurn;
 
         Fire(MemorySegment header, List<Event> events, Runnable after) {
             super(header);
@@ -221,22 +223,15 @@ final class EventStates {
             return this;
         }
 
-        /** Cancels the events before the {@code MONITOR} stage whenever {@code veto} answers true. */
-        Fire veto(java.util.function.BooleanSupplier veto) {
-            this.veto = veto;
+        /**
+         * The events one after the other where the layer has every stage ({@link #allStages}):
+         * each goes through all its priorities before the next starts, as Paper calls them
+         * (a handler of the last sees what the handlers of the first did, and its own changes
+         * come after their monitors).
+         */
+        Fire inTurn() {
+            this.inTurn = true;
             return this;
-        }
-
-        private java.util.function.BooleanSupplier veto;
-
-        private void vetoed() {
-            if (veto != null && veto.getAsBoolean()) {
-                for (Event e : events) {
-                    if (e instanceof Cancellable c) {
-                        c.setCancelled(true);
-                    }
-                }
-            }
         }
 
         /** Runs {@code done} after the {@code MONITOR} stage. */
@@ -259,6 +254,26 @@ final class EventStates {
          */
         @Override
         void allStages() {
+            if (inTurn && after == null && events.size() > 1) {
+                boolean cancelled = false;
+                for (Event e : events) {
+                    if (chain && cancelled) {
+                        break;
+                    }
+                    if (e instanceof Cancellable c) {
+                        c.setCancelled(c.isCancelled() || cancelled);
+                    }
+                    for (RegisteredListener l : e.getHandlers().getRegisteredListeners()) {
+                        VPluginManager.callListener(e, l);
+                    }
+                    cancelled |= e instanceof Cancellable c && c.isCancelled();
+                }
+                if (cancellable) {
+                    cancel(cancelled);
+                }
+                done();
+                return;
+            }
             if (events.size() != 1 || after != null) {
                 super.allStages();
                 return;
@@ -267,14 +282,12 @@ final class EventStates {
             boolean written = !cancellable;
             for (RegisteredListener l : e.getHandlers().getRegisteredListeners()) {
                 if (!written && l.getPriority() == EventPriority.MONITOR) {
-                    vetoed();
                     cancel(((Cancellable) e).isCancelled());
                     written = true;
                 }
                 VPluginManager.callListener(e, l);
             }
             if (!written) {
-                vetoed();
                 cancel(((Cancellable) e).isCancelled());
             }
             done();
@@ -294,10 +307,6 @@ final class EventStates {
                 cancelled |= e instanceof Cancellable c && c.isCancelled();
             }
             if (p != EventPriority.MONITOR) {
-                if (veto != null && veto.getAsBoolean()) {
-                    vetoed();
-                    cancelled = true;
-                }
                 if (cancellable) {
                     cancel(cancelled);
                 }

@@ -65,8 +65,16 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
 
     /** Kinds in the order of stats.json. */
     private static final String[] KINDS = {
-        "join", "move", "interact", "interact_entity", "place", "break", "damage",
-        "sync_task", "async_other_world", "listener_other_world"
+        "join",
+        "move",
+        "interact",
+        "interact_entity",
+        "place",
+        "break",
+        "damage",
+        "sync_task",
+        "async_other_world",
+        "listener_other_world"
     };
     /** Distinct failure messages kept at most (more are counted under one entry). */
     private static final int MAX_MESSAGES = 100;
@@ -95,16 +103,18 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
         getServer().getScheduler().runTaskTimer(this, this::syncTask, 1L, 1L);
         getServer().getScheduler().runTaskTimerAsynchronously(this, this::asyncTask, 20L, 2L);
         Path stats = getDataFolder().toPath().resolve("stats.json");
-        writer = new Thread(() -> {
-            while (running) {
-                writeStats(stats);
-                try {
-                    Thread.sleep(1000);
-                } catch (InterruptedException e) {
-                    return;
-                }
-            }
-        }, "WriteLoad stats");
+        writer = new Thread(
+                () -> {
+                    while (running) {
+                        writeStats(stats);
+                        try {
+                            Thread.sleep(1000);
+                        } catch (InterruptedException e) {
+                            return;
+                        }
+                    }
+                },
+                "WriteLoad stats");
         writer.setDaemon(true);
         writer.start();
     }
@@ -155,7 +165,9 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
     private void failed(Kind k, Throwable e) {
         k.errors.increment();
         String message = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage());
-        message = message.replaceAll("[0-9]+", "#").replace('"', '\'').replace('\\', '/')
+        message = message.replaceAll("[0-9]+", "#")
+                .replace('"', '\'')
+                .replace('\\', '/')
                 .replaceAll("\\p{Cntrl}", " ");
         if (message.length() > 160) {
             message = message.substring(0, 160);
@@ -201,12 +213,10 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
     }
 
     private void writePlayer(String kind, Player player, boolean all) {
-        write(kind, () -> player.getPersistentDataContainer().set(key, PersistentDataType.LONG,
-                moves.get()));
+        write(kind, () -> player.getPersistentDataContainer().set(key, PersistentDataType.LONG, moves.get()));
         if (all) {
             write(kind, () -> player.setVelocity(player.getVelocity()));
-            write(kind, () -> player.addPotionEffect(
-                    new PotionEffect(PotionEffectType.SPEED, 40, 0, true, false)));
+            write(kind, () -> player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 40, 0, true, false)));
         }
     }
 
@@ -216,8 +226,7 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
         if (world == null) {
             return;
         }
-        write(kind, () -> toggle(world.getBlockAt(x, 100, 8), Material.NETHERRACK,
-                Material.BLACKSTONE));
+        write(kind, () -> toggle(world.getBlockAt(x, 100, 8), Material.NETHERRACK, Material.BLACKSTONE));
     }
 
     @EventHandler
@@ -246,8 +255,9 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
         timed("interact_entity", () -> {
             writePlayer("interact_entity", event.getPlayer(), true);
             Entity target = event.getRightClicked();
-            write("interact_entity", () -> target.getPersistentDataContainer().set(key,
-                    PersistentDataType.LONG, moves.get()));
+            write(
+                    "interact_entity",
+                    () -> target.getPersistentDataContainer().set(key, PersistentDataType.LONG, moves.get()));
         });
     }
 
@@ -268,11 +278,13 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
         if (!(event.getEntity() instanceof LivingEntity living)) {
             return;
         }
-        timed("damage", () -> write("damage", () -> {
-            AttributeInstance max = living.getAttribute(Attribute.MAX_HEALTH);
-            double cap = max == null ? living.getHealth() : max.getValue();
-            living.setHealth(Math.min(cap, living.getHealth() + 0.5));
-        }));
+        timed(
+                "damage",
+                () -> write("damage", () -> {
+                    AttributeInstance max = living.getAttribute(Attribute.MAX_HEALTH);
+                    double cap = max == null ? living.getHealth() : max.getValue();
+                    living.setHealth(Math.min(cap, living.getHealth() + 0.5));
+                }));
     }
 
     /**
@@ -292,9 +304,15 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
                 }
             }
             Location spawn = world.getSpawnLocation();
-            write("sync_task", () -> toggle(world.getBlockAt(spawn.getBlockX(),
-                    Math.min(spawn.getBlockY() + 20, world.getMaxHeight() - 1), spawn.getBlockZ()),
-                    Material.AIR, Material.GLASS));
+            write(
+                    "sync_task",
+                    () -> toggle(
+                            world.getBlockAt(
+                                    spawn.getBlockX(),
+                                    Math.min(spawn.getBlockY() + 20, world.getMaxHeight() - 1),
+                                    spawn.getBlockZ()),
+                            Material.AIR,
+                            Material.GLASS));
             for (int i = 0; i < Math.min(32, players.size()); i++) {
                 Player p = players.get(next++ % players.size());
                 write("sync_task", () -> {
@@ -339,8 +357,9 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
 
     /** Every 2 ticks off the main thread: reads and changes a block in the other world. */
     private void asyncTask() {
-        timed("async_other_world", () -> writeOther("async_other_world",
-                8 + (int) (toggles.incrementAndGet() % 2) * 2));
+        timed(
+                "async_other_world",
+                () -> writeOther("async_other_world", 8 + (int) (toggles.incrementAndGet() % 2) * 2));
     }
 
     private void writeStats(Path file) {
@@ -349,12 +368,21 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
         boolean first = true;
         for (Map.Entry<String, Kind> e : kinds.entrySet()) {
             Kind k = e.getValue();
-            out.append(first ? "" : ",").append('"').append(e.getKey()).append("\":{")
-                    .append("\"calls\":").append(k.calls.sum())
-                    .append(",\"writes\":").append(k.writes.sum())
-                    .append(",\"errors\":").append(k.errors.sum())
-                    .append(",\"ns\":").append(k.nanos.sum())
-                    .append(",\"max_ns\":").append(k.maxNanos.get()).append('}');
+            out.append(first ? "" : ",")
+                    .append('"')
+                    .append(e.getKey())
+                    .append("\":{")
+                    .append("\"calls\":")
+                    .append(k.calls.sum())
+                    .append(",\"writes\":")
+                    .append(k.writes.sum())
+                    .append(",\"errors\":")
+                    .append(k.errors.sum())
+                    .append(",\"ns\":")
+                    .append(k.nanos.sum())
+                    .append(",\"max_ns\":")
+                    .append(k.maxNanos.get())
+                    .append('}');
             first = false;
         }
         out.append("},\"hist_log2_ns\":[");
@@ -364,7 +392,10 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
         out.append("],\"errors\":{");
         first = true;
         for (Map.Entry<String, LongAdder> e : messages.entrySet()) {
-            out.append(first ? "" : ",").append('"').append(e.getKey()).append("\":")
+            out.append(first ? "" : ",")
+                    .append('"')
+                    .append(e.getKey())
+                    .append("\":")
                     .append(e.getValue().sum());
             first = false;
         }

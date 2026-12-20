@@ -22,6 +22,26 @@ The layer lives in `plugins/openbukkit/` (settings in `plugins/openbukkit/config
 a Java runtime of the release `java` in `package/plugin.toml` names, or newer; hosts can install
 one by themselves. Without plugin jars there is no Java and no extra cost.
 
+## Configure it
+
+The layer writes `plugins/openbukkit/config.toml` with every setting and its default on the first
+start; edit it and restart the server. The most common changes:
+
+```toml
+[jvm]
+# Largest Java heap of the plugins in MiB; 0 (default): sized from the memory limit.
+max-heap = 4096
+
+[bukkit]
+# Minecraft's internals for plugins that use them: "auto" (default), "on" or "off".
+nms = "auto"
+# Tell a plugin that refuses this Minecraft version an older one; "off" gives the real one.
+pretend-versions = "MyPlugin=26.3, CoreProtect=off"
+```
+
+Every setting, with its default, examples and when you need it, is in
+[docs/configuration.md](docs/configuration.md).
+
 ## What works
 
 - **Tested plugins:** EssentialsX (with Chat and Spawn), LuckPerms, Vault, WorldEdit,

@@ -102,6 +102,7 @@ extern "C" fn upcall_loop(f: extern "C" fn(i32) -> i32, n: u64) -> u64 {
 
 /// Defaults of `plugins/<id>/config.toml`.
 const DEFAULT_CONFIG: &str = r#"# Open Bukkit Layer: the Java virtual machine inside the server.
+# Every setting, with examples: https://github.com/hthoene/open-bukkit-layer/blob/main/docs/configuration.md
 [jvm]
 # Java home of a runtime of the Java release `java` in plugin.toml names, or newer; empty: the
 # runtime in runtime/ (Soulshale's plugins.openbukkit.auto-setup unpacks one there), then

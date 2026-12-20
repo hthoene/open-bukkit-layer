@@ -151,7 +151,7 @@ final class SelfTest750 {
         try (var arena = Arena.ofConfined()) {
             var sender = arena.allocate(Sender.LAYOUT);
             sender.set(JAVA_INT, Sender.size, (int) Sender.SIZE);
-            sender.set(JAVA_INT, Sender.kind, org.openbukkit.abi.SoulCommands.sender.PLAYER);
+            sender.set(JAVA_INT, Sender.kind, org.openbukkit.abi.SoulCommands.SENDER_PLAYER);
             sender.set(JAVA_DOUBLE, Sender.pos + SoulCore.Vec3.x, 3.5);
             sender.set(JAVA_DOUBLE, Sender.pos + SoulCore.Vec3.y, 65);
             sender.set(JAVA_DOUBLE, Sender.pos + SoulCore.Vec3.z, -4.25);
@@ -177,9 +177,9 @@ final class SelfTest750 {
                     .build();
             String node = CommandTrees.of("travel", tree, "").get(1).permission();
             check(
-                    Commands.permissionFor(player, node, at) == org.openbukkit.abi.SoulCommands.permission.ALLOW
+                    Commands.permissionFor(player, node, at) == org.openbukkit.abi.SoulCommands.PERMISSION_ALLOW
                             && Commands.permissionFor(player, node, at.clone().add(1, 0, 0))
-                                    == org.openbukkit.abi.SoulCommands.permission.DENY
+                                    == org.openbukkit.abi.SoulCommands.PERMISSION_DENY
                             && Commands.origin(player) == null,
                     "command requirement checks the current sender location");
             check(

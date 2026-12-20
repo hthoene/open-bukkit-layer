@@ -152,7 +152,7 @@ public abstract class VCustomInventory extends VInventory {
             String snbt = Api.takeInventory(out.get(JAVA_LONG, 0));
             items[i] = snbt.isEmpty() ? null : VItemStack.fromSnbt(snbt);
         }
-        if (v != version()) MenuStates.checkInventory(SoulCore.status.ERROR, "Inventory changed during read");
+        if (v != version()) MenuStates.checkInventory(SoulCore.STATUS_ERROR, "Inventory changed during read");
         seen = v;
     }
 

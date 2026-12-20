@@ -43,7 +43,7 @@ final class BlockFacts {
     }
 
     private static final Map<Integer, Facts> FACTS = new ConcurrentHashMap<>();
-    private static final Facts NONE = new Facts(0, 0, 0, SoulData.push_reaction.NORMAL, 0, null);
+    private static final Facts NONE = new Facts(0, 0, 0, SoulData.PUSH_REACTION_NORMAL, 0, null);
 
     /** The facts of a state id; empty facts for an unknown state. */
     static Facts of(int state) {
@@ -54,7 +54,7 @@ final class BlockFacts {
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulData.BlockStateInfo.SIZE);
         out.set(JAVA_INT, SoulData.BlockStateInfo.size, (int) SoulData.BlockStateInfo.SIZE);
-        if (SoulData.block_state_info(Native.plugin, state, out) != SoulCore.status.OK) {
+        if (SoulData.block_state_info(Native.plugin, state, out) != SoulCore.STATUS_OK) {
             return NONE;
         }
         int[] keys = {
@@ -78,7 +78,7 @@ final class BlockFacts {
     }
 
     private static Sound sound(int key) {
-        return key == SoulCore.key.NONE ? null : VEntityKinds.registry(RegistryKey.SOUND_EVENT, Api.keyName(key));
+        return key == SoulCore.KEY_NONE ? null : VEntityKinds.registry(RegistryKey.SOUND_EVENT, Api.keyName(key));
     }
 
     /** A block sound type ({@code SoundType}) as Bukkit's sound group. */
@@ -130,9 +130,9 @@ final class BlockFacts {
     /** Bukkit's piston reaction of a state's {@code PushReaction}. */
     static PistonMoveReaction pistonReaction(int state) {
         return switch (of(state).pushReaction) {
-            case SoulData.push_reaction.DESTROY -> PistonMoveReaction.BREAK;
-            case SoulData.push_reaction.BLOCK -> PistonMoveReaction.BLOCK;
-            case SoulData.push_reaction.PUSH_ONLY -> PistonMoveReaction.PUSH_ONLY;
+            case SoulData.PUSH_REACTION_DESTROY -> PistonMoveReaction.BREAK;
+            case SoulData.PUSH_REACTION_BLOCK -> PistonMoveReaction.BLOCK;
+            case SoulData.PUSH_REACTION_PUSH_ONLY -> PistonMoveReaction.PUSH_ONLY;
             default -> PistonMoveReaction.MOVE;
         };
     }
@@ -264,18 +264,18 @@ final class BlockFacts {
 
     /** Bukkit's {@code isPreferredTool}: the state drops without a correct tool or {@code tool} is one. */
     static boolean preferredTool(ItemStack tool, int state) {
-        return !of(state).has(SoulData.block_state_flag.REQUIRES_TOOL) || correctTool(tool, state);
+        return !of(state).has(SoulData.BLOCK_STATE_FLAG_REQUIRES_TOOL) || correctTool(tool, state);
     }
 
     /** The ABI face of a block face; -1 for other faces ({@code SELF}, diagonals). */
     static int face(BlockFace face) {
         return switch (face) {
-            case DOWN -> SoulCore.face.DOWN;
-            case UP -> SoulCore.face.UP;
-            case NORTH -> SoulCore.face.NORTH;
-            case SOUTH -> SoulCore.face.SOUTH;
-            case WEST -> SoulCore.face.WEST;
-            case EAST -> SoulCore.face.EAST;
+            case DOWN -> SoulCore.FACE_DOWN;
+            case UP -> SoulCore.FACE_UP;
+            case NORTH -> SoulCore.FACE_NORTH;
+            case SOUTH -> SoulCore.FACE_SOUTH;
+            case WEST -> SoulCore.FACE_WEST;
+            case EAST -> SoulCore.FACE_EAST;
             default -> -1;
         };
     }

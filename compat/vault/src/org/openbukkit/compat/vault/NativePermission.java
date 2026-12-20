@@ -25,7 +25,7 @@ final class NativePermission extends Permission {
     }
 
     static String primary(UUID player, String world) {
-        return NativeServices.groupValue(player, "", world(world), SoulServices.group_value.PRIMARY_GROUP, "");
+        return NativeServices.groupValue(player, "", world(world), SoulServices.GROUP_VALUE_PRIMARY_GROUP, "");
     }
 
     @Override
@@ -35,7 +35,7 @@ final class NativePermission extends Permission {
 
     @Override
     public boolean isEnabled() {
-        return NativeServices.foreignPriority(SoulServices.contract.GROUPS, null) >= 0;
+        return NativeServices.foreignPriority(SoulServices.CONTRACT_GROUPS, null) >= 0;
     }
 
     @Override

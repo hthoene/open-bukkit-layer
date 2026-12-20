@@ -64,47 +64,47 @@ final class WorldSystemEvents {
     private WorldSystemEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(GenericGameEvent.class, SoulEvents.event.GENERIC_GAME_EVENT);
-        m.put(LootGenerateEvent.class, SoulEvents.event.LOOT_GENERATE);
-        m.put(SpawnChangeEvent.class, SoulEvents.event.SPAWN_CHANGE);
-        m.put(WorldDifficultyChangeEvent.class, SoulEvents.event.DIFFICULTY_CHANGE);
-        m.put(WorldGameRuleChangeEvent.class, SoulEvents.event.GAME_RULE_CHANGE);
-        m.put(WorldBorderBoundsChangeEvent.class, SoulEvents.event.BORDER_SIZE_CHANGE);
-        m.put(WorldBorderBoundsChangeFinishEvent.class, SoulEvents.event.BORDER_SIZE_FINISH);
-        m.put(WorldBorderCenterChangeEvent.class, SoulEvents.event.BORDER_CENTER_CHANGE);
-        m.put(LightningStrikeEvent.class, SoulEvents.event.LIGHTNING_STRIKE);
-        m.put(RaidTriggerEvent.class, SoulEvents.event.RAID_TRIGGER);
-        m.put(RaidSpawnWaveEvent.class, SoulEvents.event.RAID_SPAWN_WAVE);
-        m.put(RaidFinishEvent.class, SoulEvents.event.RAID_FINISH);
-        m.put(RaidStopEvent.class, SoulEvents.event.RAID_STOP);
-        m.put(PlayerAdvancementCriterionRevokeEvent.class, SoulEvents.event.PLAYER_ADVANCEMENT_CRITERION_REVOKE);
-        m.put(PlayerAdvancementRevokeEvent.class, SoulEvents.event.PLAYER_ADVANCEMENT_REVOKE);
-        m.put(EntityPortalEnterEvent.class, SoulEvents.event.ENTITY_PORTAL_ENTER);
-        m.put(EntityPortalReadyEvent.class, SoulEvents.event.ENTITY_PORTAL_READY);
-        m.put(EntityPortalExitEvent.class, SoulEvents.event.ENTITY_PORTAL_EXIT);
+        m.put(GenericGameEvent.class, SoulEvents.EVENT_GENERIC_GAME_EVENT);
+        m.put(LootGenerateEvent.class, SoulEvents.EVENT_LOOT_GENERATE);
+        m.put(SpawnChangeEvent.class, SoulEvents.EVENT_SPAWN_CHANGE);
+        m.put(WorldDifficultyChangeEvent.class, SoulEvents.EVENT_DIFFICULTY_CHANGE);
+        m.put(WorldGameRuleChangeEvent.class, SoulEvents.EVENT_GAME_RULE_CHANGE);
+        m.put(WorldBorderBoundsChangeEvent.class, SoulEvents.EVENT_BORDER_SIZE_CHANGE);
+        m.put(WorldBorderBoundsChangeFinishEvent.class, SoulEvents.EVENT_BORDER_SIZE_FINISH);
+        m.put(WorldBorderCenterChangeEvent.class, SoulEvents.EVENT_BORDER_CENTER_CHANGE);
+        m.put(LightningStrikeEvent.class, SoulEvents.EVENT_LIGHTNING_STRIKE);
+        m.put(RaidTriggerEvent.class, SoulEvents.EVENT_RAID_TRIGGER);
+        m.put(RaidSpawnWaveEvent.class, SoulEvents.EVENT_RAID_SPAWN_WAVE);
+        m.put(RaidFinishEvent.class, SoulEvents.EVENT_RAID_FINISH);
+        m.put(RaidStopEvent.class, SoulEvents.EVENT_RAID_STOP);
+        m.put(PlayerAdvancementCriterionRevokeEvent.class, SoulEvents.EVENT_PLAYER_ADVANCEMENT_CRITERION_REVOKE);
+        m.put(PlayerAdvancementRevokeEvent.class, SoulEvents.EVENT_PLAYER_ADVANCEMENT_REVOKE);
+        m.put(EntityPortalEnterEvent.class, SoulEvents.EVENT_ENTITY_PORTAL_ENTER);
+        m.put(EntityPortalReadyEvent.class, SoulEvents.EVENT_ENTITY_PORTAL_READY);
+        m.put(EntityPortalExitEvent.class, SoulEvents.EVENT_ENTITY_PORTAL_EXIT);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.GENERIC_GAME_EVENT -> gameEvent(h.reinterpret(SoulEvents.GameSignalEvent.SIZE));
-            case SoulEvents.event.LOOT_GENERATE -> loot(h.reinterpret(SoulEvents.LootEvent.SIZE));
-            case SoulEvents.event.SPAWN_CHANGE -> spawn(h.reinterpret(SoulEvents.SpawnChangeEvent.SIZE));
-            case SoulEvents.event.DIFFICULTY_CHANGE -> difficulty(h.reinterpret(SoulEvents.DifficultyEvent.SIZE));
-            case SoulEvents.event.GAME_RULE_CHANGE -> gameRule(h.reinterpret(SoulEvents.GameRuleEvent.SIZE));
-            case SoulEvents.event.BORDER_SIZE_CHANGE,
-                    SoulEvents.event.BORDER_SIZE_FINISH,
-                    SoulEvents.event.BORDER_CENTER_CHANGE -> border(kind, h.reinterpret(SoulEvents.BorderEvent.SIZE));
-            case SoulEvents.event.LIGHTNING_STRIKE -> lightning(h.reinterpret(SoulEvents.LightningEvent.SIZE));
-            case SoulEvents.event.RAID_TRIGGER,
-                    SoulEvents.event.RAID_SPAWN_WAVE,
-                    SoulEvents.event.RAID_FINISH,
-                    SoulEvents.event.RAID_STOP -> raid(kind, h.reinterpret(SoulEvents.RaidEvent.SIZE));
-            case SoulEvents.event.PLAYER_ADVANCEMENT_CRITERION_REVOKE ->
+            case SoulEvents.EVENT_GENERIC_GAME_EVENT -> gameEvent(h.reinterpret(SoulEvents.GameSignalEvent.SIZE));
+            case SoulEvents.EVENT_LOOT_GENERATE -> loot(h.reinterpret(SoulEvents.LootEvent.SIZE));
+            case SoulEvents.EVENT_SPAWN_CHANGE -> spawn(h.reinterpret(SoulEvents.SpawnChangeEvent.SIZE));
+            case SoulEvents.EVENT_DIFFICULTY_CHANGE -> difficulty(h.reinterpret(SoulEvents.DifficultyEvent.SIZE));
+            case SoulEvents.EVENT_GAME_RULE_CHANGE -> gameRule(h.reinterpret(SoulEvents.GameRuleEvent.SIZE));
+            case SoulEvents.EVENT_BORDER_SIZE_CHANGE,
+                    SoulEvents.EVENT_BORDER_SIZE_FINISH,
+                    SoulEvents.EVENT_BORDER_CENTER_CHANGE -> border(kind, h.reinterpret(SoulEvents.BorderEvent.SIZE));
+            case SoulEvents.EVENT_LIGHTNING_STRIKE -> lightning(h.reinterpret(SoulEvents.LightningEvent.SIZE));
+            case SoulEvents.EVENT_RAID_TRIGGER,
+                    SoulEvents.EVENT_RAID_SPAWN_WAVE,
+                    SoulEvents.EVENT_RAID_FINISH,
+                    SoulEvents.EVENT_RAID_STOP -> raid(kind, h.reinterpret(SoulEvents.RaidEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_ADVANCEMENT_CRITERION_REVOKE ->
                 criterion(h.reinterpret(SoulEvents.AdvancementCriterionEvent.SIZE));
-            case SoulEvents.event.PLAYER_ADVANCEMENT_REVOKE -> revoke(h.reinterpret(SoulEvents.AdvancementEvent.SIZE));
-            case SoulEvents.event.ENTITY_PORTAL_ENTER,
-                    SoulEvents.event.ENTITY_PORTAL_READY,
-                    SoulEvents.event.ENTITY_PORTAL_EXIT -> portal(kind, h.reinterpret(SoulEvents.PortalEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_ADVANCEMENT_REVOKE -> revoke(h.reinterpret(SoulEvents.AdvancementEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_PORTAL_ENTER,
+                    SoulEvents.EVENT_ENTITY_PORTAL_READY,
+                    SoulEvents.EVENT_ENTITY_PORTAL_EXIT -> portal(kind, h.reinterpret(SoulEvents.PortalEvent.SIZE));
             default -> null;
         };
     }
@@ -216,7 +216,7 @@ final class WorldSystemEvents {
                 Events.setText(
                         e.get(ADDRESS, SoulEvents.GameRuleEvent.value_out),
                         event.getValue(),
-                        org.openbukkit.abi.SoulCore.text_format.PLAIN);
+                        org.openbukkit.abi.SoulCore.TEXT_FORMAT_PLAIN);
             }
         });
     }
@@ -224,8 +224,8 @@ final class WorldSystemEvents {
     private static Events.State border(int kind, MemorySegment e) {
         VWorld w = Events.world(e, SoulEvents.BorderEvent.world);
         Class<? extends Event> type = switch (kind) {
-            case SoulEvents.event.BORDER_SIZE_CHANGE -> WorldBorderBoundsChangeEvent.class;
-            case SoulEvents.event.BORDER_SIZE_FINISH -> WorldBorderBoundsChangeFinishEvent.class;
+            case SoulEvents.EVENT_BORDER_SIZE_CHANGE -> WorldBorderBoundsChangeEvent.class;
+            case SoulEvents.EVENT_BORDER_SIZE_FINISH -> WorldBorderBoundsChangeFinishEvent.class;
             default -> WorldBorderCenterChangeEvent.class;
         };
         if (w == null || !Events.listens(type)) {
@@ -235,7 +235,7 @@ final class WorldSystemEvents {
         double oldSize = e.get(JAVA_DOUBLE, SoulEvents.BorderEvent.old_size);
         double newSize = e.get(JAVA_DOUBLE, SoulEvents.BorderEvent.new_size);
         long duration = e.get(JAVA_LONG, SoulEvents.BorderEvent.duration);
-        if (kind == SoulEvents.event.BORDER_SIZE_CHANGE) {
+        if (kind == SoulEvents.EVENT_BORDER_SIZE_CHANGE) {
             var event = new WorldBorderBoundsChangeEvent(
                     w,
                     wb,
@@ -250,7 +250,7 @@ final class WorldSystemEvents {
                 e.set(JAVA_LONG, SoulEvents.BorderEvent.duration, event.getDurationTicks());
             });
         }
-        if (kind == SoulEvents.event.BORDER_SIZE_FINISH) {
+        if (kind == SoulEvents.EVENT_BORDER_SIZE_FINISH) {
             return EventStates.Fire.of(e, new WorldBorderBoundsChangeFinishEvent(w, wb, oldSize, newSize, 0));
         }
         Location from = new Location(
@@ -293,11 +293,11 @@ final class WorldSystemEvents {
             return null;
         }
         var cause = switch (e.get(JAVA_INT, SoulEvents.LightningEvent.cause)) {
-            case SoulEvents.lightning_cause.WEATHER -> LightningStrikeEvent.Cause.WEATHER;
-            case SoulEvents.lightning_cause.TRIDENT -> LightningStrikeEvent.Cause.TRIDENT;
-            case SoulEvents.lightning_cause.COMMAND -> LightningStrikeEvent.Cause.COMMAND;
-            case SoulEvents.lightning_cause.TRAP -> LightningStrikeEvent.Cause.TRAP;
-            case SoulEvents.lightning_cause.CUSTOM -> LightningStrikeEvent.Cause.CUSTOM;
+            case SoulEvents.LIGHTNING_CAUSE_WEATHER -> LightningStrikeEvent.Cause.WEATHER;
+            case SoulEvents.LIGHTNING_CAUSE_TRIDENT -> LightningStrikeEvent.Cause.TRIDENT;
+            case SoulEvents.LIGHTNING_CAUSE_COMMAND -> LightningStrikeEvent.Cause.COMMAND;
+            case SoulEvents.LIGHTNING_CAUSE_TRAP -> LightningStrikeEvent.Cause.TRAP;
+            case SoulEvents.LIGHTNING_CAUSE_CUSTOM -> LightningStrikeEvent.Cause.CUSTOM;
             default -> LightningStrikeEvent.Cause.UNKNOWN;
         };
         return EventStates.Fire.of(e, new LightningStrikeEvent(w, bolt, cause));
@@ -306,9 +306,9 @@ final class WorldSystemEvents {
     private static Events.State raid(int kind, MemorySegment e) {
         VWorld w = Events.world(e, SoulEvents.RaidEvent.world);
         Class<? extends Event> type = switch (kind) {
-            case SoulEvents.event.RAID_TRIGGER -> RaidTriggerEvent.class;
-            case SoulEvents.event.RAID_SPAWN_WAVE -> RaidSpawnWaveEvent.class;
-            case SoulEvents.event.RAID_FINISH -> RaidFinishEvent.class;
+            case SoulEvents.EVENT_RAID_TRIGGER -> RaidTriggerEvent.class;
+            case SoulEvents.EVENT_RAID_SPAWN_WAVE -> RaidSpawnWaveEvent.class;
+            case SoulEvents.EVENT_RAID_FINISH -> RaidFinishEvent.class;
             default -> RaidStopEvent.class;
         };
         if (w == null || !Events.listens(type)) {
@@ -328,11 +328,11 @@ final class WorldSystemEvents {
             }
         }
         Event event = switch (kind) {
-            case SoulEvents.event.RAID_TRIGGER -> {
+            case SoulEvents.EVENT_RAID_TRIGGER -> {
                 Player player = Layer.server.players.get(uuid(e, SoulEvents.RaidEvent.player));
                 yield player == null ? null : new RaidTriggerEvent(raid, w, player);
             }
-            case SoulEvents.event.RAID_SPAWN_WAVE -> {
+            case SoulEvents.EVENT_RAID_SPAWN_WAVE -> {
                 List<Raider> raiders = new ArrayList<>();
                 entities.forEach(en -> {
                     if (en instanceof Raider r) {
@@ -344,7 +344,7 @@ final class WorldSystemEvents {
                         : null;
                 yield new RaidSpawnWaveEvent(raid, w, leader, raiders);
             }
-            case SoulEvents.event.RAID_FINISH -> {
+            case SoulEvents.EVENT_RAID_FINISH -> {
                 List<Player> heroes = new ArrayList<>();
                 entities.forEach(en -> {
                     if (en instanceof Player p) {
@@ -358,10 +358,10 @@ final class WorldSystemEvents {
                         raid,
                         w,
                         switch (e.get(JAVA_INT, SoulEvents.RaidEvent.reason)) {
-                            case SoulEvents.raid_stop_reason.PEACE -> RaidStopEvent.Reason.PEACE;
-                            case SoulEvents.raid_stop_reason.TIMEOUT -> RaidStopEvent.Reason.TIMEOUT;
-                            case SoulEvents.raid_stop_reason.UNSPAWNABLE -> RaidStopEvent.Reason.UNSPAWNABLE;
-                            case SoulEvents.raid_stop_reason.NOT_IN_VILLAGE -> RaidStopEvent.Reason.NOT_IN_VILLAGE;
+                            case SoulEvents.RAID_STOP_REASON_PEACE -> RaidStopEvent.Reason.PEACE;
+                            case SoulEvents.RAID_STOP_REASON_TIMEOUT -> RaidStopEvent.Reason.TIMEOUT;
+                            case SoulEvents.RAID_STOP_REASON_UNSPAWNABLE -> RaidStopEvent.Reason.UNSPAWNABLE;
+                            case SoulEvents.RAID_STOP_REASON_NOT_IN_VILLAGE -> RaidStopEvent.Reason.NOT_IN_VILLAGE;
                             default -> RaidStopEvent.Reason.FINISHED;
                         });
         };
@@ -399,8 +399,8 @@ final class WorldSystemEvents {
 
     private static Events.State portal(int kind, MemorySegment e) {
         Class<? extends Event> type = switch (kind) {
-            case SoulEvents.event.ENTITY_PORTAL_ENTER -> EntityPortalEnterEvent.class;
-            case SoulEvents.event.ENTITY_PORTAL_READY -> EntityPortalReadyEvent.class;
+            case SoulEvents.EVENT_ENTITY_PORTAL_ENTER -> EntityPortalEnterEvent.class;
+            case SoulEvents.EVENT_ENTITY_PORTAL_READY -> EntityPortalReadyEvent.class;
             default -> EntityPortalExitEvent.class;
         };
         if (!Events.listens(type)) {
@@ -414,14 +414,14 @@ final class WorldSystemEvents {
             return null;
         }
         PortalType portal = switch (e.get(JAVA_INT, SoulEvents.PortalEvent.portal)) {
-            case SoulEvents.portal_kind.END -> PortalType.ENDER;
-            case SoulEvents.portal_kind.END_GATEWAY -> PortalType.END_GATEWAY;
+            case SoulEvents.PORTAL_KIND_END -> PortalType.ENDER;
+            case SoulEvents.PORTAL_KIND_END_GATEWAY -> PortalType.END_GATEWAY;
             default -> PortalType.NETHER;
         };
-        if (kind == SoulEvents.event.ENTITY_PORTAL_ENTER) {
+        if (kind == SoulEvents.EVENT_ENTITY_PORTAL_ENTER) {
             return EventStates.Fire.of(e, new EntityPortalEnterEvent(entity, to, portal));
         }
-        if (kind == SoulEvents.event.ENTITY_PORTAL_READY) {
+        if (kind == SoulEvents.EVENT_ENTITY_PORTAL_READY) {
             World target = portalTarget(entity.getWorld());
             return EventStates.Fire.of(e, new EntityPortalReadyEvent(entity, target, portal));
         }

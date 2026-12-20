@@ -40,14 +40,14 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     default void setWardenWarningLevel(int warningLevel) {
         ((VPlayer) this)
                 .change(() -> NativeProps.setProp(
-                        this, SoulEntities.prop.PLAYER_WARDEN_LEVEL, warningLevel, "Player.setWardenWarningLevel"));
+                        this, SoulEntities.PROP_PLAYER_WARDEN_LEVEL, warningLevel, "Player.setWardenWarningLevel"));
     }
 
     @Override
     default void setWardenWarningCooldown(int cooldown) {
         ((VPlayer) this)
                 .change(() -> NativeProps.setProp(
-                        this, SoulEntities.prop.PLAYER_WARDEN_COOLDOWN, cooldown, "Player.setWardenWarningCooldown"));
+                        this, SoulEntities.PROP_PLAYER_WARDEN_COOLDOWN, cooldown, "Player.setWardenWarningCooldown"));
     }
 
     @Override
@@ -55,7 +55,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         ((VPlayer) this)
                 .change(() -> NativeProps.setProp(
                         this,
-                        SoulEntities.prop.PLAYER_WARDEN_SINCE_WARNING,
+                        SoulEntities.PROP_PLAYER_WARDEN_SINCE_WARNING,
                         time,
                         "Player.setWardenTimeSinceLastWarning"));
     }
@@ -66,7 +66,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         ((VPlayer) this)
                 .change(() -> NativeProps.act(
                         this,
-                        SoulEntities.entity_action.WARDEN_WARN,
+                        SoulEntities.ENTITY_ACTION_WARDEN_WARN,
                         0,
                         null,
                         null,
@@ -77,7 +77,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     default void setEnchantmentSeed(int seed) {
         ((VPlayer) this)
                 .change(() -> NativeProps.setProp(
-                        this, SoulEntities.prop.PLAYER_ENCHANTMENT_SEED, seed, "Player.setEnchantmentSeed"));
+                        this, SoulEntities.PROP_PLAYER_ENCHANTMENT_SEED, seed, "Player.setEnchantmentSeed"));
     }
 
     @Override
@@ -85,7 +85,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         ((VPlayer) this)
                 .change(() -> NativeProps.setProp(
                         this,
-                        SoulEntities.prop.PLAYER_SEEN_CREDITS,
+                        SoulEntities.PROP_PLAYER_SEEN_CREDITS,
                         hasSeenWinScreen ? 1 : 0,
                         "Player.setHasSeenWinScreen"));
     }
@@ -95,13 +95,13 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     /** {@code resetAttackStrengthTicker}: the next attack charges from zero. */
     @Override
     default void resetCooldown() {
-        NativeProps.act(this, SoulEntities.entity_action.RESET_ATTACK_STRENGTH, 0, null, null, "Player.resetCooldown");
+        NativeProps.act(this, SoulEntities.ENTITY_ACTION_RESET_ATTACK_STRENGTH, 0, null, null, "Player.resetCooldown");
     }
 
     /** The ticks the server counts the player floating in the air (its flight kick) start again. */
     @Override
     default void resetFlyingTicks() {
-        NativeProps.act(this, SoulEntities.entity_action.RESET_FLYING_TICKS, 0, null, null, "Player.resetFlyingTicks");
+        NativeProps.act(this, SoulEntities.ENTITY_ACTION_RESET_FLYING_TICKS, 0, null, null, "Player.resetFlyingTicks");
     }
 
     /** {@code startAutoSpinAttack(duration, damage, item)}: a riptide spin as with the trident. */
@@ -120,7 +120,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         }
         NativeProps.act(
                 this,
-                SoulEntities.entity_action.RIPTIDE,
+                SoulEntities.ENTITY_ACTION_RIPTIDE,
                 duration,
                 null,
                 Snbt.write(data),
@@ -280,7 +280,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         return new PlayerPostEffects() {
             private List<Key> current() {
                 String text =
-                        NativeProps.actText(self, SoulEntities.entity_action.POST_EFFECTS, "PlayerPostEffects.values");
+                        NativeProps.actText(self, SoulEntities.ENTITY_ACTION_POST_EFFECTS, "PlayerPostEffects.values");
                 List<Key> out = new ArrayList<>();
                 for (String k : text.split(",")) {
                     if (!k.isEmpty()) {
@@ -297,7 +297,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
                 }
                 return NativeProps.act(
                                         self,
-                                        SoulEntities.entity_action.SET_POST_EFFECTS,
+                                        SoulEntities.ENTITY_ACTION_SET_POST_EFFECTS,
                                         0,
                                         null,
                                         b.toString(),

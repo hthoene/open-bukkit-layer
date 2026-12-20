@@ -16,77 +16,47 @@ public final class SoulNetwork {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 4;
 
-    /** Constants packet_state. */
-    public static final class packet_state {
-        private packet_state() {}
-        public static final int HANDSHAKE = 0;
-        public static final int STATUS = 1;
-        public static final int LOGIN = 2;
-        public static final int CONFIGURATION = 3;
-        public static final int PLAY = 4;
-    }
+    // Constants packet_state.
+    public static final int PACKET_STATE_HANDSHAKE = 0;
+    public static final int PACKET_STATE_STATUS = 1;
+    public static final int PACKET_STATE_LOGIN = 2;
+    public static final int PACKET_STATE_CONFIGURATION = 3;
+    public static final int PACKET_STATE_PLAY = 4;
 
-    /** Constants packet_direction. */
-    public static final class packet_direction {
-        private packet_direction() {}
-        public static final int CLIENTBOUND = 0;
-        public static final int SERVERBOUND = 1;
-    }
+    // Constants packet_direction.
+    public static final int PACKET_DIRECTION_CLIENTBOUND = 0;
+    public static final int PACKET_DIRECTION_SERVERBOUND = 1;
 
-    /** Constants packet_id. */
-    public static final class packet_id {
-        private packet_id() {}
-        public static final int ANY = -1;
-    }
+    // Constants packet_id.
+    public static final int PACKET_ID_ANY = -1;
 
-    /** Constants packet_listen. */
-    public static final class packet_listen {
-        private packet_listen() {}
-        public static final int BROADCAST = 1;
-        public static final int IGNORE_CANCELLED = 2;
-        public static final int CONCURRENT = 4;
-    }
+    // Constants packet_listen.
+    public static final int PACKET_LISTEN_BROADCAST = 1;
+    public static final int PACKET_LISTEN_IGNORE_CANCELLED = 2;
+    public static final int PACKET_LISTEN_CONCURRENT = 4;
 
-    /** Constants packet_event. */
-    public static final class packet_event {
-        private packet_event() {}
-        public static final int BROADCAST = 1;
-        public static final int REPLACED = 2;
-    }
+    // Constants packet_event.
+    public static final int PACKET_EVENT_BROADCAST = 1;
+    public static final int PACKET_EVENT_REPLACED = 2;
 
-    /** Constants packet_send. */
-    public static final class packet_send {
-        private packet_send() {}
-        public static final int SKIP_LISTENERS = 1;
-    }
+    // Constants packet_send.
+    public static final int PACKET_SEND_SKIP_LISTENERS = 1;
 
-    /** Constants packet_value. */
-    public static final class packet_value {
-        private packet_value() {}
-        public static final int SNBT = 1;
-    }
+    // Constants packet_value.
+    public static final int PACKET_VALUE_SNBT = 1;
 
-    /** Constants packet_place. */
-    public static final class packet_place {
-        private packet_place() {}
-        public static final int BEFORE = 0;
-        public static final int AFTER = 1;
-    }
+    // Constants packet_place.
+    public static final int PACKET_PLACE_BEFORE = 0;
+    public static final int PACKET_PLACE_AFTER = 1;
 
-    /** Constants transaction_id. */
-    public static final class transaction_id {
-        private transaction_id() {}
-        public static final int FIRST = 1073741824;
-    }
+    // Constants transaction_id.
+    public static final int TRANSACTION_ID_FIRST = 1073741824;
 
-    /** Constants network_limits. */
-    public static final class network_limits {
-        private network_limits() {}
-        public static final int MAX_BODY = 8388608;
-        public static final int MAX_PLUGIN_MESSAGE = 32767;
-        public static final int MAX_CHANNELS = 128;
-        public static final int MAX_PENDING_TRANSACTIONS = 65536;
-    }
+    // Constants network_limits.
+    public static final int NETWORK_LIMITS_MAX_BODY = 8388608;
+    public static final int NETWORK_LIMITS_MAX_PLUGIN_MESSAGE = 32767;
+    public static final int NETWORK_LIMITS_MAX_CHANNELS = 128;
+    public static final int NETWORK_LIMITS_MAX_PENDING_TRANSACTIONS = 65536;
 
     /** Record PacketSpec: layout, size and field offsets. */
     public static final class PacketSpec {

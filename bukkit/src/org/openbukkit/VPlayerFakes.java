@@ -111,7 +111,7 @@ public interface VPlayerFakes extends Player {
         MemorySegment.copy(s.items(lines, 0), 0, spec, SoulPlayers.SignSpec.back, SoulCore.Items.SIZE);
         MemorySegment.copy(
                 s.str(color.name().toLowerCase(Locale.ROOT)), 0, spec, SoulPlayers.SignSpec.color, SoulCore.Str.SIZE);
-        spec.set(JAVA_INT, SoulPlayers.SignSpec.flags, glowing ? SoulPlayers.sign_flag.GLOWING : 0);
+        spec.set(JAVA_INT, SoulPlayers.SignSpec.flags, glowing ? SoulPlayers.SIGN_FLAG_GLOWING : 0);
         SoulPlayers.send_sign(
                 Native.plugin, s.uuid(getUniqueId()), s.pos(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()), spec);
     }
@@ -139,20 +139,20 @@ public interface VPlayerFakes extends Player {
 
     private static int slot(EquipmentSlot slot) {
         return switch (Objects.requireNonNull(slot, "slot")) {
-            case HAND -> SoulPlayers.equipment_slot.MAINHAND;
-            case OFF_HAND -> SoulPlayers.equipment_slot.OFFHAND;
-            case FEET -> SoulPlayers.equipment_slot.FEET;
-            case LEGS -> SoulPlayers.equipment_slot.LEGS;
-            case CHEST -> SoulPlayers.equipment_slot.CHEST;
-            case HEAD -> SoulPlayers.equipment_slot.HEAD;
-            case BODY -> SoulPlayers.equipment_slot.BODY;
-            case SADDLE -> SoulPlayers.equipment_slot.SADDLE;
+            case HAND -> SoulPlayers.EQUIPMENT_SLOT_MAINHAND;
+            case OFF_HAND -> SoulPlayers.EQUIPMENT_SLOT_OFFHAND;
+            case FEET -> SoulPlayers.EQUIPMENT_SLOT_FEET;
+            case LEGS -> SoulPlayers.EQUIPMENT_SLOT_LEGS;
+            case CHEST -> SoulPlayers.EQUIPMENT_SLOT_CHEST;
+            case HEAD -> SoulPlayers.EQUIPMENT_SLOT_HEAD;
+            case BODY -> SoulPlayers.EQUIPMENT_SLOT_BODY;
+            case SADDLE -> SoulPlayers.EQUIPMENT_SLOT_SADDLE;
         };
     }
 
     /** A new stack handle of a Bukkit stack (the empty stack for null or air). */
     private static long handle(ItemStack item) {
-        return item == null || item.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(item));
+        return item == null || item.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : Api.stack(VItemStack.snbt(item));
     }
 
     @Override

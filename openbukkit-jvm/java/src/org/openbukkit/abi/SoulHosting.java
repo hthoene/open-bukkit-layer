@@ -16,19 +16,13 @@ public final class SoulHosting {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 2;
 
-    /** Constants hosting_limits. */
-    public static final class hosting_limits {
-        private hosting_limits() {}
-        public static final int MAX_HOSTED_PLUGINS = 4096;
-    }
+    // Constants hosting_limits.
+    public static final int HOSTING_LIMITS_MAX_HOSTED_PLUGINS = 4096;
 
-    /** Constants child_state. */
-    public static final class child_state {
-        private child_state() {}
-        public static final int LOADING = 0;
-        public static final int ENABLED = 1;
-        public static final int DISABLED = 2;
-    }
+    // Constants child_state.
+    public static final int CHILD_STATE_LOADING = 0;
+    public static final int CHILD_STATE_ENABLED = 1;
+    public static final int CHILD_STATE_DISABLED = 2;
 
     /** Record HostedPlugin: layout, size and field offsets. */
     public static final class HostedPlugin {

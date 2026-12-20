@@ -16,96 +16,69 @@ public final class SoulBlocks {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 13;
 
-    /** Constants set_mode. */
-    public static final class set_mode {
-        private set_mode() {}
-        public static final int UPDATE = 0;
-        public static final int NO_PHYSICS = 1;
-        public static final int SKIP_BLOCK_ENTITY_DROPS = 256;
-        public static final int LOAD_EDGE_CHUNKS = 512;
-    }
+    // Constants set_mode.
+    public static final int SET_MODE_UPDATE = 0;
+    public static final int SET_MODE_NO_PHYSICS = 1;
+    public static final int SET_MODE_SKIP_BLOCK_ENTITY_DROPS = 256;
+    public static final int SET_MODE_LOAD_EDGE_CHUNKS = 512;
 
-    /** Constants block_limits. */
-    public static final class block_limits {
-        private block_limits() {}
-        public static final int MAX_BOX_VOLUME = 16777216;
-    }
+    // Constants block_limits.
+    public static final int BLOCK_LIMITS_MAX_BOX_VOLUME = 16777216;
 
-    /** Constants block_prop. */
-    public static final class block_prop {
-        private block_prop() {}
-        public static final int TEMPERATURE = 1;
-        public static final int SIGN_EDITOR = 2;
-        public static final int LID_OPEN = 3;
-        public static final int CHEST_BLOCKED = 4;
-        public static final int FURNACE_COOK_SPEED = 5;
-        public static final int CAMPFIRE_STOPPED = 6;
-        public static final int BREWING_RECIPE_TIME = 7;
-        public static final int SCULK_LISTENER_RANGE = 8;
-        public static final int CREAKING_HEART_CREAKING = 9;
-        public static final int ENDER_CHEST_BLOCKED = 10;
-        public static final int CLEAR_CUSTOM_NAME = 11;
-        public static final int CLEAR_PROFILE = 12;
-        public static final int CLEAR_NOTE_BLOCK_SOUND = 13;
-        public static final int CLEAR_EXIT_PORTAL = 14;
-        public static final int CLEAR_FLOWER = 15;
-    }
+    // Constants block_prop.
+    public static final int BLOCK_PROP_TEMPERATURE = 1;
+    public static final int BLOCK_PROP_SIGN_EDITOR = 2;
+    public static final int BLOCK_PROP_LID_OPEN = 3;
+    public static final int BLOCK_PROP_CHEST_BLOCKED = 4;
+    public static final int BLOCK_PROP_FURNACE_COOK_SPEED = 5;
+    public static final int BLOCK_PROP_CAMPFIRE_STOPPED = 6;
+    public static final int BLOCK_PROP_BREWING_RECIPE_TIME = 7;
+    public static final int BLOCK_PROP_SCULK_LISTENER_RANGE = 8;
+    public static final int BLOCK_PROP_CREAKING_HEART_CREAKING = 9;
+    public static final int BLOCK_PROP_ENDER_CHEST_BLOCKED = 10;
+    public static final int BLOCK_PROP_CLEAR_CUSTOM_NAME = 11;
+    public static final int BLOCK_PROP_CLEAR_PROFILE = 12;
+    public static final int BLOCK_PROP_CLEAR_NOTE_BLOCK_SOUND = 13;
+    public static final int BLOCK_PROP_CLEAR_EXIT_PORTAL = 14;
+    public static final int BLOCK_PROP_CLEAR_FLOWER = 15;
 
-    /** Constants block_action. */
-    public static final class block_action {
-        private block_action() {}
-        public static final int JUKEBOX_START = 1;
-        public static final int JUKEBOX_EJECT = 2;
-        public static final int POT_WOBBLE = 3;
-        public static final int CATALYST_BLOOM = 4;
-        public static final int SHRIEKER_SHRIEK = 5;
-        public static final int CREAKING_HEART_SPAWN = 6;
-        public static final int CREAKING_HEART_SPREAD = 7;
-        public static final int BREAK_AS_PLAYER = 8;
-    }
+    // Constants block_action.
+    public static final int BLOCK_ACTION_JUKEBOX_START = 1;
+    public static final int BLOCK_ACTION_JUKEBOX_EJECT = 2;
+    public static final int BLOCK_ACTION_POT_WOBBLE = 3;
+    public static final int BLOCK_ACTION_CATALYST_BLOOM = 4;
+    public static final int BLOCK_ACTION_SHRIEKER_SHRIEK = 5;
+    public static final int BLOCK_ACTION_CREAKING_HEART_SPAWN = 6;
+    public static final int BLOCK_ACTION_CREAKING_HEART_SPREAD = 7;
+    public static final int BLOCK_ACTION_BREAK_AS_PLAYER = 8;
 
-    /** Constants destroy_flag. */
-    public static final class destroy_flag {
-        private destroy_flag() {}
-        public static final int DROP_ITEMS = 1;
-        public static final int DROP_XP = 2;
-        public static final int EFFECTS = 4;
-        public static final int CHECK_TOOL = 8;
-    }
+    // Constants destroy_flag.
+    public static final int DESTROY_FLAG_DROP_ITEMS = 1;
+    public static final int DESTROY_FLAG_DROP_XP = 2;
+    public static final int DESTROY_FLAG_EFFECTS = 4;
+    public static final int DESTROY_FLAG_CHECK_TOOL = 8;
 
-    /** Constants signal_kind. */
-    public static final class signal_kind {
-        private signal_kind() {}
-        public static final int DIRECT_TO = 0;
-        public static final int NEIGHBOR = 1;
-        public static final int SIGNAL = 2;
-        public static final int DIRECT = 3;
-    }
+    // Constants signal_kind.
+    public static final int SIGNAL_KIND_DIRECT_TO = 0;
+    public static final int SIGNAL_KIND_NEIGHBOR = 1;
+    public static final int SIGNAL_KIND_SIGNAL = 2;
+    public static final int SIGNAL_KIND_DIRECT = 3;
 
-    /** Constants tick_kind. */
-    public static final class tick_kind {
-        private tick_kind() {}
-        public static final int SCHEDULED = 0;
-        public static final int RANDOM = 1;
-        public static final int FLUID = 2;
-    }
+    // Constants tick_kind.
+    public static final int TICK_KIND_SCHEDULED = 0;
+    public static final int TICK_KIND_RANDOM = 1;
+    public static final int TICK_KIND_FLUID = 2;
 
-    /** Constants support_type. */
-    public static final class support_type {
-        private support_type() {}
-        public static final int FULL = 0;
-        public static final int CENTER = 1;
-        public static final int RIGID = 2;
-    }
+    // Constants support_type.
+    public static final int SUPPORT_TYPE_FULL = 0;
+    public static final int SUPPORT_TYPE_CENTER = 1;
+    public static final int SUPPORT_TYPE_RIGID = 2;
 
-    /** Constants heightmap. */
-    public static final class heightmap {
-        private heightmap() {}
-        public static final int WORLD_SURFACE = 0;
-        public static final int OCEAN_FLOOR = 1;
-        public static final int MOTION_BLOCKING = 2;
-        public static final int MOTION_BLOCKING_NO_LEAVES = 3;
-    }
+    // Constants heightmap.
+    public static final int HEIGHTMAP_WORLD_SURFACE = 0;
+    public static final int HEIGHTMAP_OCEAN_FLOOR = 1;
+    public static final int HEIGHTMAP_MOTION_BLOCKING = 2;
+    public static final int HEIGHTMAP_MOTION_BLOCKING_NO_LEAVES = 3;
 
     /** Record Light: layout, size and field offsets. */
     public static final class Light {

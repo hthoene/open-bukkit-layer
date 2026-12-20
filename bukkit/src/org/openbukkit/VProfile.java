@@ -136,7 +136,7 @@ public abstract class VProfile implements PlayerProfile {
                         signature == null || signature.isJsonNull() ? null : signature.getAsString()));
             }
         } catch (RuntimeException e) {
-            Native.log(org.openbukkit.abi.SoulCore.log_level.WARN, "Unreadable profile properties: " + e);
+            Native.log(org.openbukkit.abi.SoulCore.LOG_LEVEL_WARN, "Unreadable profile properties: " + e);
         }
     }
 

@@ -452,12 +452,12 @@ public final class NmsMode {
         if (VBuildInfo.otherMinecraft()) {
             off = "the server runs Minecraft " + VServer.MINECRAFT + "; NMS mode is made for Minecraft "
                     + VBuildInfo.NMS_MINECRAFT + " only (plugins that use only the Bukkit/Paper API are not affected)";
-            Native.log(SoulCore.log_level.WARN, "NMS mode is off for " + String.join(", ", names) + ": " + off);
+            Native.log(SoulCore.LOG_LEVEL_WARN, "NMS mode is off for " + String.join(", ", names) + ": " + off);
             return;
         }
         if (!(NmsMode.class.getClassLoader() instanceof LayerLoader loader)) {
             off = "the layer runs from the JVM's class path (jvm.class-path); NMS mode needs the default";
-            Native.log(SoulCore.log_level.WARN, "NMS mode is off: " + off);
+            Native.log(SoulCore.LOG_LEVEL_WARN, "NMS mode is off: " + off);
             return;
         }
         long start = System.nanoTime();
@@ -491,12 +491,12 @@ public final class NmsMode {
             attached = true;
         } catch (Throwable t) {
             off = "Mojang's classes could not be loaded: " + t;
-            Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "NMS mode is off: " + Native.trace(t));
             return;
         }
-        Native.log(SoulCore.log_level.INFO, "NMS mode for " + String.join(", ", names));
+        Native.log(SoulCore.LOG_LEVEL_INFO, "NMS mode for " + String.join(", ", names));
         Native.log(
-                SoulCore.log_level.DEBUG,
+                SoulCore.LOG_LEVEL_DEBUG,
                 "NMS mode for " + String.join(", ", reasons) + ": Mojang's classes attached in "
                         + (System.nanoTime() - start) / 1_000_000 + " ms; bootstrapping in the background");
         bootstrap = CompletableFuture.runAsync(NmsBridge::bootstrap, r -> {
@@ -535,7 +535,7 @@ public final class NmsMode {
             return;
         }
         Native.log(
-                SoulCore.log_level.INFO,
+                SoulCore.LOG_LEVEL_INFO,
                 "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
                         + " ms for Mojang's bootstrap (PacketEvents reads the server while it loads)");
     }
@@ -567,7 +567,7 @@ public final class NmsMode {
                 .anyMatch(m -> bukkitVersion.contains(m.group().substring(2).replace('_', '.')));
         if (!known) {
             Native.log(
-                    SoulCore.log_level.WARN,
+                    SoulCore.LOG_LEVEL_WARN,
                     jar.getName() + " contains a PacketEvents that does not know Minecraft " + VServer.MINECRAFT
                             + " (no release of its version table is part of " + bukkitVersion
                             + "): it cannot start, as on Paper " + VServer.MINECRAFT
@@ -610,7 +610,7 @@ public final class NmsMode {
             try {
                 org.openbukkit.nms.Nms.shutdown();
             } catch (Throwable t) {
-                Native.log(SoulCore.log_level.WARN, "NMS mode did not stop cleanly: " + t);
+                Native.log(SoulCore.LOG_LEVEL_WARN, "NMS mode did not stop cleanly: " + t);
             }
         }
     }
@@ -631,7 +631,7 @@ public final class NmsMode {
             List<String> differences = NmsBridge.start();
             if (!differences.isEmpty()) {
                 off = "Mojang's registries differ from the server's: " + String.join("; ", differences);
-                Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + off);
+                Native.log(SoulCore.LOG_LEVEL_ERROR, "NMS mode is off: " + off);
                 return;
             }
             running = true;
@@ -647,12 +647,12 @@ public final class NmsMode {
                     1,
                     VScheduler.GLOBAL);
             Native.log(
-                    SoulCore.log_level.INFO,
+                    SoulCore.LOG_LEVEL_INFO,
                     "NMS mode ready in " + (System.nanoTime() - start) / 1_000_000 + " ms (waited "
                             + (booted - start) / 1_000_000 + " ms for the bootstrap)");
         } catch (Throwable t) {
             off = "the shadow server failed to start: " + t;
-            Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "NMS mode is off: " + Native.trace(t));
         }
     }
 
@@ -882,7 +882,7 @@ public final class NmsMode {
             try {
                 NmsBridge.afterJoin(player);
             } catch (Throwable t) {
-                Native.log(SoulCore.log_level.ERROR, "NMS mode: after the join of " + player + ": " + Native.trace(t));
+                Native.log(SoulCore.LOG_LEVEL_ERROR, "NMS mode: after the join of " + player + ": " + Native.trace(t));
             }
         }
     }
@@ -894,7 +894,7 @@ public final class NmsMode {
                 NmsBridge.joined(player);
             } catch (Throwable t) {
                 Native.log(
-                        SoulCore.log_level.ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
+                        SoulCore.LOG_LEVEL_ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
             }
         }
     }
@@ -930,7 +930,7 @@ public final class NmsMode {
                         .orElse(null);
             }
         } catch (Exception e) {
-            Native.log(SoulCore.log_level.WARN, "No " + path + " from Minecraft's server jar: " + e);
+            Native.log(SoulCore.LOG_LEVEL_WARN, "No " + path + " from Minecraft's server jar: " + e);
             return null;
         }
     }
@@ -943,7 +943,7 @@ public final class NmsMode {
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
         int status = SoulHosting.vanilla_server_jar(Native.plugin, buf);
-        if (status != SoulCore.status.OK) {
+        if (status != SoulCore.STATUS_OK) {
             throw new IOException("the server has no Minecraft server jar (status " + status + ")");
         }
         Path jar = Path.of(Native.string(buf, true));

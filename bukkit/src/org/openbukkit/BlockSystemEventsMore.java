@@ -31,13 +31,13 @@ final class BlockSystemEventsMore {
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.BLOCK_BREAK_BLOCK -> breakBlock(h.reinterpret(SoulEvents.BlockBreakBlockEvent.SIZE));
-            case SoulEvents.event.BLOCK_BREAK_PROGRESS -> progress(h.reinterpret(SoulEvents.BreakProgressEvent.SIZE));
-            case SoulEvents.event.BLOCK_PRE_DISPENSE -> preDispense(h.reinterpret(SoulEvents.PreDispenseEvent.SIZE));
-            case SoulEvents.event.PLAYER_SHEAR_BLOCK -> shear(h.reinterpret(SoulEvents.ShearBlockEvent.SIZE));
-            case SoulEvents.event.TARGET_HIT -> target(h.reinterpret(SoulEvents.TargetHitEvent.SIZE));
-            case SoulEvents.event.BLOCK_DESTROY -> destroy(h.reinterpret(SoulEvents.BlockDestroyEvent.SIZE));
-            case SoulEvents.event.COMPOST_ITEM -> compost(h.reinterpret(SoulEvents.CompostEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_BREAK_BLOCK -> breakBlock(h.reinterpret(SoulEvents.BlockBreakBlockEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_BREAK_PROGRESS -> progress(h.reinterpret(SoulEvents.BreakProgressEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_PRE_DISPENSE -> preDispense(h.reinterpret(SoulEvents.PreDispenseEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_SHEAR_BLOCK -> shear(h.reinterpret(SoulEvents.ShearBlockEvent.SIZE));
+            case SoulEvents.EVENT_TARGET_HIT -> target(h.reinterpret(SoulEvents.TargetHitEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_DESTROY -> destroy(h.reinterpret(SoulEvents.BlockDestroyEvent.SIZE));
+            case SoulEvents.EVENT_COMPOST_ITEM -> compost(h.reinterpret(SoulEvents.CompostEvent.SIZE));
             default -> WorldSystemEvents.create(kind, h);
         };
     }

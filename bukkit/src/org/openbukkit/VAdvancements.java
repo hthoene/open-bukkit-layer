@@ -95,9 +95,9 @@ final class VAdvancements {
                         text(str(rec, d + SoulAdvancements.AdvancementDisplay.description)),
                         iconSnbt,
                         key(str(rec, d + SoulAdvancements.AdvancementDisplay.background)),
-                        frame == SoulAdvancements.advancement_frame.CHALLENGE
+                        frame == SoulAdvancements.ADVANCEMENT_FRAME_CHALLENGE
                                 ? AdvancementDisplayType.CHALLENGE
-                                : frame == SoulAdvancements.advancement_frame.GOAL
+                                : frame == SoulAdvancements.ADVANCEMENT_FRAME_GOAL
                                         ? AdvancementDisplayType.GOAL
                                         : AdvancementDisplayType.TASK,
                         rec.get(JAVA_INT, d + SoulAdvancements.AdvancementDisplay.show_toast) != 0,
@@ -146,7 +146,7 @@ final class VAdvancements {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         int status = SoulAdvancements.load(Native.plugin, s.str(key.toString()), s.str(json), out);
-        if (status == SoulCore.status.INVALID_ARGUMENT) {
+        if (status == SoulCore.STATUS_INVALID_ARGUMENT) {
             throw new IllegalArgumentException("The server rejects the advancement " + key + ": " + Native.lastError());
         }
         Ctx.check(status, "load advancement");

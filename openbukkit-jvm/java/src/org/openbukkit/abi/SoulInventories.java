@@ -16,15 +16,12 @@ public final class SoulInventories {
     public static final int VERSION_MAJOR = 1;
     public static final int VERSION_MINOR = 8;
 
-    /** Constants holder. */
-    public static final class holder {
-        private holder() {}
-        public static final int ENTITY = 1;
-        public static final int BLOCK = 2;
-        public static final int BLOCK_ENTITY = 3;
-        public static final int CONTAINER = 4;
-        public static final int MENU = 5;
-    }
+    // Constants holder.
+    public static final int HOLDER_ENTITY = 1;
+    public static final int HOLDER_BLOCK = 2;
+    public static final int HOLDER_BLOCK_ENTITY = 3;
+    public static final int HOLDER_CONTAINER = 4;
+    public static final int HOLDER_MENU = 5;
 
     /** Record Holder: layout, size and field offsets. */
     public static final class Holder {

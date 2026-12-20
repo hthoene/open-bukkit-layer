@@ -40,11 +40,11 @@ final class ClientPackets {
             MemorySegment out = s.alloc(4);
             return SoulNetwork.packet_id(
                                     Native.plugin,
-                                    SoulNetwork.packet_state.PLAY,
-                                    SoulNetwork.packet_direction.CLIENTBOUND,
+                                    SoulNetwork.PACKET_STATE_PLAY,
+                                    SoulNetwork.PACKET_DIRECTION_CLIENTBOUND,
                                     s.str(n),
                                     out)
-                            == SoulCore.status.OK
+                            == SoulCore.STATUS_OK
                     ? out.get(JAVA_INT, 0)
                     : -1;
         });
@@ -83,7 +83,7 @@ final class ClientPackets {
         bytes.set(java.lang.foreign.ValueLayout.ADDRESS, SoulCore.Bytes.ptr, data);
         bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulCore.Bytes.len, b.length);
         ServerPackets.pluginSends(player, b, flags);
-        if (SoulNetwork.send(Native.plugin, s.uuid(player), bytes, flags) != SoulCore.status.OK) {
+        if (SoulNetwork.send(Native.plugin, s.uuid(player), bytes, flags) != SoulCore.STATUS_OK) {
             ServerPackets.pluginSendFailed(player, b, flags);
             return false;
         }

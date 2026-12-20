@@ -266,7 +266,7 @@ public abstract class VBlockInventory extends VInventory {
         }
         int status = NativeBatch.setSlots(h, first, stacks);
         if (bound != null && status != NativeBatch.MISSING) Ctx.check(status, "Live block slots");
-        if (status == org.openbukkit.abi.SoulCore.status.WRONG_OWNER) {
+        if (status == org.openbukkit.abi.SoulCore.STATUS_WRONG_OWNER) {
             ItemStack[] copy = new ItemStack[stacks.length];
             for (int i = 0; i < stacks.length; i++) {
                 copy[i] = stacks[i] == null ? null : stacks[i].clone();
@@ -274,11 +274,11 @@ public abstract class VBlockInventory extends VInventory {
             return NativeAccess.deferBlock(world, x, y, z, status, () -> {
                 if (independent() != null) return;
                 int done = NativeBatch.setSlots(h, first, copy);
-                if (done != org.openbukkit.abi.SoulCore.status.NOT_FOUND || !toRemoved(first, copy))
+                if (done != org.openbukkit.abi.SoulCore.STATUS_NOT_FOUND || !toRemoved(first, copy))
                     Ctx.check(done, "deferred block slots");
             });
         }
-        return status == org.openbukkit.abi.SoulCore.status.OK;
+        return status == org.openbukkit.abi.SoulCore.STATUS_OK;
     }
 
     /**
@@ -313,9 +313,9 @@ public abstract class VBlockInventory extends VInventory {
         NativeBatch.Holder h = holder();
         if (h != null) {
             int status = NativeBatch.setMaxStack(h, size);
-            if (status == org.openbukkit.abi.SoulCore.status.NOT_FOUND && bound == null && removedFromLoadedChunk())
+            if (status == org.openbukkit.abi.SoulCore.STATUS_NOT_FOUND && bound == null && removedFromLoadedChunk())
                 return;
-            if (status != NativeBatch.MISSING && status != org.openbukkit.abi.SoulCore.status.UNSUPPORTED) {
+            if (status != NativeBatch.MISSING && status != org.openbukkit.abi.SoulCore.STATUS_UNSUPPORTED) {
                 Ctx.check(status, "Inventory.setMaxStackSize");
             }
         }

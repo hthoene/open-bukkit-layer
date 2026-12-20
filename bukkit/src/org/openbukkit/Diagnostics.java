@@ -68,7 +68,7 @@ final class Diagnostics {
         for (String line : lines) {
             sender.sendMessage(line);
             if (sender != server().console) {
-                Native.log(SoulCore.log_level.INFO, line);
+                Native.log(SoulCore.LOG_LEVEL_INFO, line);
             }
         }
     }
@@ -227,7 +227,7 @@ final class Diagnostics {
                             }))));
         } catch (Throwable t) {
             out.add("bench failed: " + t);
-            Native.log(SoulCore.log_level.ERROR, Native.trace(t));
+            Native.log(SoulCore.LOG_LEVEL_ERROR, Native.trace(t));
         }
         return out;
     }
@@ -291,7 +291,7 @@ final class Diagnostics {
                     }
                     ticker.cancel();
                     Native.log(
-                            SoulCore.log_level.INFO,
+                            SoulCore.LOG_LEVEL_INFO,
                             "gc stress done: " + (gcCount() - count) + " collections, " + (gcTime() - before)
                                     + " ms total pause");
                 },

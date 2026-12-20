@@ -43,9 +43,9 @@ public interface VPlayerGaps extends Player {
                     effect.getType().getKey().toString(),
                     effect.getAmplifier(),
                     effect.getDuration(),
-                    (effect.isAmbient() ? org.openbukkit.abi.SoulEntities.effect_flag.AMBIENT : 0)
-                            | (effect.hasParticles() ? 0 : org.openbukkit.abi.SoulEntities.effect_flag.HIDE_PARTICLES)
-                            | (effect.hasIcon() ? 0 : org.openbukkit.abi.SoulEntities.effect_flag.HIDE_ICON));
+                    (effect.isAmbient() ? org.openbukkit.abi.SoulEntities.EFFECT_FLAG_AMBIENT : 0)
+                            | (effect.hasParticles() ? 0 : org.openbukkit.abi.SoulEntities.EFFECT_FLAG_HIDE_PARTICLES)
+                            | (effect.hasIcon() ? 0 : org.openbukkit.abi.SoulEntities.EFFECT_FLAG_HIDE_ICON));
             return;
         }
         // Shown as newly added: the client blends its visuals in (8).
@@ -147,13 +147,13 @@ public interface VPlayerGaps extends Player {
             var s = org.openbukkit.jvm.Native.scratch();
             int status = org.openbukkit.abi.SoulClient.request_cookie(
                     org.openbukkit.jvm.Native.plugin, s.uuid(getUniqueId()), s.str(key.toString()));
-            if (status != org.openbukkit.abi.SoulCore.status.OK) {
+            if (status != org.openbukkit.abi.SoulCore.STATUS_OK) {
                 Cookies.PENDING
                         .getOrDefault(getUniqueId(), Map.of())
                         .getOrDefault(key.toString(), new ConcurrentLinkedQueue<>())
                         .remove(future);
                 future.completeExceptionally(new IllegalStateException(
-                        status == org.openbukkit.abi.SoulCore.status.NOT_FOUND
+                        status == org.openbukkit.abi.SoulCore.STATUS_NOT_FOUND
                                 ? "Player is not online"
                                 : org.openbukkit.jvm.Native.lastError()));
             }
@@ -198,8 +198,8 @@ public interface VPlayerGaps extends Player {
                 return;
             }
             ServerPackets.listen(
-                    org.openbukkit.abi.SoulNetwork.packet_state.PLAY,
-                    org.openbukkit.abi.SoulNetwork.packet_direction.SERVERBOUND,
+                    org.openbukkit.abi.SoulNetwork.PACKET_STATE_PLAY,
+                    org.openbukkit.abi.SoulNetwork.PACKET_DIRECTION_SERVERBOUND,
                     "minecraft:cookie_response",
                     Cookies::answer);
         }
@@ -216,15 +216,15 @@ public interface VPlayerGaps extends Player {
                 spec.set(
                         java.lang.foreign.ValueLayout.JAVA_INT,
                         org.openbukkit.abi.SoulEvents.SubscribeSpec.kind,
-                        org.openbukkit.abi.SoulEvents.event.COOKIE_RESPONSE);
+                        org.openbukkit.abi.SoulEvents.EVENT_COOKIE_RESPONSE);
                 spec.set(
                         java.lang.foreign.ValueLayout.JAVA_INT,
                         org.openbukkit.abi.SoulEvents.SubscribeSpec.priority,
-                        org.openbukkit.abi.SoulCore.priority.LOWEST);
+                        org.openbukkit.abi.SoulCore.PRIORITY_LOWEST);
                 spec.set(
                         java.lang.foreign.ValueLayout.JAVA_INT,
                         org.openbukkit.abi.SoulEvents.SubscribeSpec.flags,
-                        org.openbukkit.abi.SoulEvents.subscribe_flag.CONCURRENT);
+                        org.openbukkit.abi.SoulEvents.SUBSCRIBE_FLAG_CONCURRENT);
                 spec.set(
                         java.lang.foreign.ValueLayout.ADDRESS, org.openbukkit.abi.SoulEvents.SubscribeSpec.run, upcall);
                 spec.set(
@@ -267,10 +267,10 @@ public interface VPlayerGaps extends Player {
                 }
             } catch (Throwable t) {
                 org.openbukkit.jvm.Native.log(
-                        org.openbukkit.abi.SoulCore.log_level.ERROR,
+                        org.openbukkit.abi.SoulCore.LOG_LEVEL_ERROR,
                         "Cookie answer dispatch failed: " + org.openbukkit.jvm.Native.trace(t));
             }
-            return org.openbukkit.abi.SoulCore.status.OK;
+            return org.openbukkit.abi.SoulCore.STATUS_OK;
         }
 
         /** {@code cookie_response}: the key, then the payload when the client has one. */

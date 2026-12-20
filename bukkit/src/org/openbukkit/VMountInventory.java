@@ -58,7 +58,7 @@ public abstract class VMountInventory extends VInventory
         String[] snbt = new String[1];
         while (chest < MAX_CHEST
                 && EntityApi.slot(mount.getUniqueId(), name(chest + 2), snbt)
-                        == org.openbukkit.abi.SoulCore.status.OK) {
+                        == org.openbukkit.abi.SoulCore.STATUS_OK) {
             chest++;
         }
         return 2 + chest;

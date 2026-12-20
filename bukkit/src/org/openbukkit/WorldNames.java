@@ -48,7 +48,7 @@ final class WorldNames {
         String legacy = legacyName(key);
         if (taken != null) {
             Native.log(
-                    SoulCore.log_level.WARN,
+                    SoulCore.LOG_LEVEL_WARN,
                     "World " + key + ": its name " + name + " is the name of the world " + taken.getName()
                             + "; it keeps its former name " + legacy);
             return legacy;
@@ -75,7 +75,7 @@ final class WorldNames {
         YamlConfiguration spigotYml = live ? org.spigotmc.SpigotConfig.config : ConfigFiles.load(spigot);
         move(spigot, spigotYml, "world-settings", key, legacy, name, report);
         for (String line : report) {
-            Native.log(line.startsWith("World ") ? SoulCore.log_level.INFO : SoulCore.log_level.WARN, line);
+            Native.log(line.startsWith("World ") ? SoulCore.LOG_LEVEL_INFO : SoulCore.LOG_LEVEL_WARN, line);
         }
         return report;
     }
@@ -136,7 +136,7 @@ final class WorldNames {
             }
             if (TOLD.add(name.toLowerCase(Locale.ROOT))) {
                 Native.log(
-                        SoulCore.log_level.WARN,
+                        SoulCore.LOG_LEVEL_WARN,
                         "A plugin asked for the world " + name + ", which is named " + w.getName()
                                 + " as on Paper now; change the name in its config");
             }

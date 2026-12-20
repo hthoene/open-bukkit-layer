@@ -45,14 +45,14 @@ public final class Packets {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         int status = SoulNetwork.packet_id(Native.plugin, protocol.state(), sender.direction(), s.str(vanilla), out);
-        return status == SoulCore.status.OK ? out.get(JAVA_INT, 0) : -1;
+        return status == SoulCore.STATUS_OK ? out.get(JAVA_INT, 0) : -1;
     }
 
     public static String nameOf(PacketType.Protocol protocol, PacketType.Sender sender, int id) {
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(128);
         if (SoulNetwork.packet_name(Native.plugin, protocol.state(), sender.direction(), id, buf)
-                != SoulCore.status.OK) {
+                != SoulCore.STATUS_OK) {
             return null;
         }
         String name = Native.string(buf, true);
@@ -162,16 +162,16 @@ public final class Packets {
                 JAVA_INT, SoulNetwork.PacketSpec.direction, sub.type.getSender().direction());
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, sub.type.getProtocol().state());
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, sub.type.getCurrentId());
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.PRIORITY_NORMAL);
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, 0);
         spec.set(ADDRESS, SoulNetwork.PacketSpec.run, run);
         spec.set(ADDRESS, SoulNetwork.PacketSpec.drop, MemorySegment.NULL);
         spec.set(ADDRESS, SoulNetwork.PacketSpec.user, MemorySegment.ofAddress(index + 1L));
         MemorySegment out = s.alloc(8);
         int status = SoulNetwork.subscribe(Native.plugin, spec, out);
-        if (status != SoulCore.status.OK) {
+        if (status != SoulCore.STATUS_OK) {
             Native.log(
-                    SoulCore.log_level.ERROR,
+                    SoulCore.LOG_LEVEL_ERROR,
                     "[ProtocolLib] Could not listen to " + sub.type + " (status " + status + ")");
             return;
         }
@@ -218,7 +218,7 @@ public final class Packets {
                         ? "A plugin"
                         : listener.getPlugin().getName()) + " " + what;
         if (WARNED.add(text)) {
-            Native.log(SoulCore.log_level.WARN, text);
+            Native.log(SoulCore.LOG_LEVEL_WARN, text);
         }
     }
 
@@ -232,7 +232,7 @@ public final class Packets {
             int index = (int) user.address() - 1;
             Subscription sub = index >= 0 && index < BY_INDEX.size() ? BY_INDEX.get(index) : null;
             if (sub == null || sub.listeners.isEmpty()) {
-                return SoulCore.status.OK;
+                return SoulCore.STATUS_OK;
             }
             MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
             long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
@@ -264,7 +264,7 @@ public final class Packets {
                             ? "?"
                             : e.listener().getPlugin().getName();
                     Native.log(
-                            SoulCore.log_level.ERROR,
+                            SoulCore.LOG_LEVEL_ERROR,
                             "[ProtocolLib] " + name + " failed on " + sub.type.name() + ": " + Native.trace(t));
                 }
             }
@@ -274,12 +274,12 @@ public final class Packets {
                 replace(ev, result.encode());
             }
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "[ProtocolLib] Packet listener failed: " + Native.trace(t));
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "[ProtocolLib] Packet listener failed: " + Native.trace(t));
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return SoulCore.status.OK;
+        return SoulCore.STATUS_OK;
     }
 
     private static void replace(MemorySegment ev, byte[] body) throws Throwable {
@@ -298,9 +298,9 @@ public final class Packets {
         bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
         bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
         int status = (int) set.invokeExact(out.get(ADDRESS, SoulNetwork.PacketOut.state), bytes);
-        if (status != SoulCore.status.OK) {
+        if (status != SoulCore.STATUS_OK) {
             Native.log(
-                    SoulCore.log_level.WARN,
+                    SoulCore.LOG_LEVEL_WARN,
                     "[ProtocolLib] The server refused a changed packet (status " + status + ")");
         }
     }
@@ -338,20 +338,20 @@ public final class Packets {
         MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
         bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
         bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
-        int flags = filters ? 0 : SoulNetwork.packet_send.SKIP_LISTENERS;
+        int flags = filters ? 0 : SoulNetwork.PACKET_SEND_SKIP_LISTENERS;
         if (send) {
             ServerPackets.pluginSends(player.getUniqueId(), body, flags);
         }
         int status = send
                 ? SoulNetwork.send(Native.plugin, uuid, bytes, flags)
                 : SoulNetwork.receive(Native.plugin, uuid, bytes, flags);
-        if (send && status != SoulCore.status.OK) {
+        if (send && status != SoulCore.STATUS_OK) {
             ServerPackets.pluginSendFailed(player.getUniqueId(), body, flags);
         }
-        if (status == SoulCore.status.NOT_FOUND) {
+        if (status == SoulCore.STATUS_NOT_FOUND) {
             return;
         }
-        if (status != SoulCore.status.OK) {
+        if (status != SoulCore.STATUS_OK) {
             throw new IllegalStateException("Open Bukkit Layer: the server refused the packet (status " + status + ")");
         }
     }
@@ -360,6 +360,6 @@ public final class Packets {
     public static int protocolVersion() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SoulNetwork.protocol_version(Native.plugin, out) == SoulCore.status.OK ? out.get(JAVA_INT, 0) : -1;
+        return SoulNetwork.protocol_version(Native.plugin, out) == SoulCore.STATUS_OK ? out.get(JAVA_INT, 0) : -1;
     }
 }

@@ -48,33 +48,33 @@ final class PlayerMenuEvents {
     private PlayerMenuEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(PlayerRecipeBookClickEvent.class, SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK);
+        m.put(PlayerRecipeBookClickEvent.class, SoulEvents.EVENT_PLAYER_RECIPE_BOOK_CLICK);
         m.put(
                 com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent.class,
-                SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK);
-        m.put(PlayerRecipeDiscoverEvent.class, SoulEvents.event.RECIPE_DISCOVER);
-        m.put(PlayerInventorySlotChangeEvent.class, SoulEvents.event.INVENTORY_SLOT_CHANGE);
-        m.put(PlayerArmorChangeEvent.class, SoulEvents.event.ARMOR_CHANGE);
-        m.put(PlayerStonecutterRecipeSelectEvent.class, SoulEvents.event.MENU_SELECT);
-        m.put(PlayerLoomPatternSelectEvent.class, SoulEvents.event.MENU_SELECT);
-        m.put(PlayerChangeBeaconEffectEvent.class, SoulEvents.event.BEACON_EFFECT);
-        m.put(PlayerBundleItemSelectEvent.class, SoulEvents.event.BUNDLE_SELECT);
-        m.put(PlayerTakeLecternBookEvent.class, SoulEvents.event.LECTERN_TAKE);
-        m.put(PlayerInsertLecternBookEvent.class, SoulEvents.event.LECTERN_INSERT);
-        m.put(PlayerLecternPageChangeEvent.class, SoulEvents.event.LECTERN_PAGE);
+                SoulEvents.EVENT_PLAYER_RECIPE_BOOK_CLICK);
+        m.put(PlayerRecipeDiscoverEvent.class, SoulEvents.EVENT_RECIPE_DISCOVER);
+        m.put(PlayerInventorySlotChangeEvent.class, SoulEvents.EVENT_INVENTORY_SLOT_CHANGE);
+        m.put(PlayerArmorChangeEvent.class, SoulEvents.EVENT_ARMOR_CHANGE);
+        m.put(PlayerStonecutterRecipeSelectEvent.class, SoulEvents.EVENT_MENU_SELECT);
+        m.put(PlayerLoomPatternSelectEvent.class, SoulEvents.EVENT_MENU_SELECT);
+        m.put(PlayerChangeBeaconEffectEvent.class, SoulEvents.EVENT_BEACON_EFFECT);
+        m.put(PlayerBundleItemSelectEvent.class, SoulEvents.EVENT_BUNDLE_SELECT);
+        m.put(PlayerTakeLecternBookEvent.class, SoulEvents.EVENT_LECTERN_TAKE);
+        m.put(PlayerInsertLecternBookEvent.class, SoulEvents.EVENT_LECTERN_INSERT);
+        m.put(PlayerLecternPageChangeEvent.class, SoulEvents.EVENT_LECTERN_PAGE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK ->
+            case SoulEvents.EVENT_PLAYER_RECIPE_BOOK_CLICK ->
                 bookClick(h.reinterpret(SoulEvents.RecipeBookClickEvent.SIZE));
-            case SoulEvents.event.RECIPE_DISCOVER -> discover(h.reinterpret(SoulEvents.RecipeDiscoverEvent.SIZE));
-            case SoulEvents.event.INVENTORY_SLOT_CHANGE, SoulEvents.event.ARMOR_CHANGE ->
+            case SoulEvents.EVENT_RECIPE_DISCOVER -> discover(h.reinterpret(SoulEvents.RecipeDiscoverEvent.SIZE));
+            case SoulEvents.EVENT_INVENTORY_SLOT_CHANGE, SoulEvents.EVENT_ARMOR_CHANGE ->
                 slot(kind, h.reinterpret(SoulEvents.SlotChangeEvent.SIZE));
-            case SoulEvents.event.MENU_SELECT -> select(h.reinterpret(SoulEvents.MenuSelectEvent.SIZE));
-            case SoulEvents.event.BEACON_EFFECT -> beacon(h.reinterpret(SoulEvents.BeaconEffectEvent.SIZE));
-            case SoulEvents.event.BUNDLE_SELECT -> bundle(h.reinterpret(SoulEvents.BundleSelectEvent.SIZE));
-            case SoulEvents.event.LECTERN_TAKE, SoulEvents.event.LECTERN_INSERT, SoulEvents.event.LECTERN_PAGE ->
+            case SoulEvents.EVENT_MENU_SELECT -> select(h.reinterpret(SoulEvents.MenuSelectEvent.SIZE));
+            case SoulEvents.EVENT_BEACON_EFFECT -> beacon(h.reinterpret(SoulEvents.BeaconEffectEvent.SIZE));
+            case SoulEvents.EVENT_BUNDLE_SELECT -> bundle(h.reinterpret(SoulEvents.BundleSelectEvent.SIZE));
+            case SoulEvents.EVENT_LECTERN_TAKE, SoulEvents.EVENT_LECTERN_INSERT, SoulEvents.EVENT_LECTERN_PAGE ->
                 lectern(kind, h.reinterpret(SoulEvents.LecternEvent.SIZE));
             default -> null;
         };
@@ -186,7 +186,7 @@ final class PlayerMenuEvents {
 
     private static Events.State slot(int kind, MemorySegment e) {
         VPlayer p = player(e, SoulEvents.SlotChangeEvent.player);
-        boolean armor = kind == SoulEvents.event.ARMOR_CHANGE;
+        boolean armor = kind == SoulEvents.EVENT_ARMOR_CHANGE;
         if (p == null || !Events.listens(armor ? PlayerArmorChangeEvent.class : PlayerInventorySlotChangeEvent.class)) {
             return null;
         }
@@ -255,7 +255,7 @@ final class PlayerMenuEvents {
             String v = now.get();
             if (!v.equals(last[0])) {
                 last[0] = v;
-                Events.setText(out, v, SoulCore.text_format.PLAIN);
+                Events.setText(out, v, SoulCore.TEXT_FORMAT_PLAIN);
             }
         };
     }
@@ -267,7 +267,7 @@ final class PlayerMenuEvents {
     }
 
     private static int effectKey(PotionEffectType type) {
-        return type == null ? SoulCore.key.NONE : Api.key(type.getKey().toString());
+        return type == null ? SoulCore.KEY_NONE : Api.key(type.getKey().toString());
     }
 
     private static Events.State beacon(MemorySegment e) {
@@ -332,7 +332,7 @@ final class PlayerMenuEvents {
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.LecternEvent.pos));
         ItemStack book = WorldEvents.stack(e, SoulEvents.LecternEvent.book);
-        if (kind == SoulEvents.event.LECTERN_INSERT) {
+        if (kind == SoulEvents.EVENT_LECTERN_INSERT) {
             if (!Events.listens(PlayerInsertLecternBookEvent.class)) {
                 return null;
             }
@@ -340,7 +340,7 @@ final class PlayerMenuEvents {
             return EventStates.Fire.of(
                     e, event, ContainerEvents.stackBack(e, SoulEvents.LecternEvent.book, event::getBook, book));
         }
-        boolean take = kind == SoulEvents.event.LECTERN_TAKE;
+        boolean take = kind == SoulEvents.EVENT_LECTERN_TAKE;
         if (!Events.listens(take ? PlayerTakeLecternBookEvent.class : PlayerLecternPageChangeEvent.class)
                 || !(block.getState() instanceof Lectern lectern)
                 || !(lectern.getInventory() instanceof LecternInventory inv)) {

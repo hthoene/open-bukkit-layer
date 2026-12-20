@@ -47,28 +47,28 @@ final class MenuEvents {
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         // One handler list (PrepareInventoryResultEvent's): EventStates.implied adds the anvil.
-        m.put(PrepareInventoryResultEvent.class, SoulEvents.event.PREPARE_RESULT);
-        m.put(PrepareResultEvent.class, SoulEvents.event.PREPARE_RESULT);
-        m.put(PrepareSmithingEvent.class, SoulEvents.event.PREPARE_RESULT);
-        m.put(PrepareGrindstoneEvent.class, SoulEvents.event.PREPARE_RESULT);
-        m.put(com.destroystokyo.paper.event.inventory.PrepareGrindstoneEvent.class, SoulEvents.event.PREPARE_RESULT);
-        m.put(PrepareItemCraftEvent.class, SoulEvents.event.CRAFT_PREPARE);
-        m.put(EnchantItemEvent.class, SoulEvents.event.ENCHANT_ITEM);
-        m.put(PrepareItemEnchantEvent.class, SoulEvents.event.ENCHANT_PREPARE);
-        m.put(InventoryCreativeEvent.class, SoulEvents.event.INVENTORY_CREATIVE);
-        m.put(SmithItemEvent.class, SoulEvents.event.INVENTORY_CLICK);
-        m.put(CartographyItemEvent.class, SoulEvents.event.INVENTORY_CLICK);
-        m.put(AnvilDamagedEvent.class, SoulEvents.event.ANVIL_DAMAGE);
+        m.put(PrepareInventoryResultEvent.class, SoulEvents.EVENT_PREPARE_RESULT);
+        m.put(PrepareResultEvent.class, SoulEvents.EVENT_PREPARE_RESULT);
+        m.put(PrepareSmithingEvent.class, SoulEvents.EVENT_PREPARE_RESULT);
+        m.put(PrepareGrindstoneEvent.class, SoulEvents.EVENT_PREPARE_RESULT);
+        m.put(com.destroystokyo.paper.event.inventory.PrepareGrindstoneEvent.class, SoulEvents.EVENT_PREPARE_RESULT);
+        m.put(PrepareItemCraftEvent.class, SoulEvents.EVENT_CRAFT_PREPARE);
+        m.put(EnchantItemEvent.class, SoulEvents.EVENT_ENCHANT_ITEM);
+        m.put(PrepareItemEnchantEvent.class, SoulEvents.EVENT_ENCHANT_PREPARE);
+        m.put(InventoryCreativeEvent.class, SoulEvents.EVENT_INVENTORY_CREATIVE);
+        m.put(SmithItemEvent.class, SoulEvents.EVENT_INVENTORY_CLICK);
+        m.put(CartographyItemEvent.class, SoulEvents.EVENT_INVENTORY_CLICK);
+        m.put(AnvilDamagedEvent.class, SoulEvents.EVENT_ANVIL_DAMAGE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.PREPARE_RESULT -> prepare(h.reinterpret(SoulEvents.ResultPrepareEvent.SIZE));
-            case SoulEvents.event.CRAFT_PREPARE -> craft(h.reinterpret(SoulEvents.CraftPrepareEvent.SIZE));
-            case SoulEvents.event.ENCHANT_PREPARE -> offers(h.reinterpret(SoulEvents.EnchantPrepareEvent.SIZE));
-            case SoulEvents.event.ENCHANT_ITEM -> enchant(h.reinterpret(SoulEvents.EnchantEvent.SIZE));
-            case SoulEvents.event.INVENTORY_CREATIVE -> creative(h.reinterpret(SoulEvents.CreativeSlotEvent.SIZE));
-            case SoulEvents.event.ANVIL_DAMAGE -> anvilDamage(h.reinterpret(SoulEvents.AnvilDamageEvent.SIZE));
+            case SoulEvents.EVENT_PREPARE_RESULT -> prepare(h.reinterpret(SoulEvents.ResultPrepareEvent.SIZE));
+            case SoulEvents.EVENT_CRAFT_PREPARE -> craft(h.reinterpret(SoulEvents.CraftPrepareEvent.SIZE));
+            case SoulEvents.EVENT_ENCHANT_PREPARE -> offers(h.reinterpret(SoulEvents.EnchantPrepareEvent.SIZE));
+            case SoulEvents.EVENT_ENCHANT_ITEM -> enchant(h.reinterpret(SoulEvents.EnchantEvent.SIZE));
+            case SoulEvents.EVENT_INVENTORY_CREATIVE -> creative(h.reinterpret(SoulEvents.CreativeSlotEvent.SIZE));
+            case SoulEvents.EVENT_ANVIL_DAMAGE -> anvilDamage(h.reinterpret(SoulEvents.AnvilDamageEvent.SIZE));
             default -> null;
         };
     }
@@ -122,7 +122,7 @@ final class MenuEvents {
                 && takes(type)
                 && current != null
                 && !current.isEmpty()
-                && Events.subscribed.contains(SoulEvents.event.CRAFT_ITEM)) {
+                && Events.subscribed.contains(SoulEvents.EVENT_CRAFT_ITEM)) {
             return null;
         }
         if (server && t == InventoryType.SMITHING && slot == VMenuViews.resultSlot(t)) {
@@ -245,7 +245,7 @@ final class MenuEvents {
                                 JAVA_INT,
                                 at + SoulEvents.EnchantOffer.enchantment,
                                 o == null
-                                        ? SoulCore.key.NONE
+                                        ? SoulCore.KEY_NONE
                                         : Api.key(o.getEnchantment().getKey().toString()));
                         list.set(JAVA_INT, at + SoulEvents.EnchantOffer.level, o == null ? 0 : o.getEnchantmentLevel());
                         list.set(JAVA_INT, at + SoulEvents.EnchantOffer.cost, o == null ? 0 : o.getCost());

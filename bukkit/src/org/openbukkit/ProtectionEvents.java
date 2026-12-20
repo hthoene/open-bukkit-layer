@@ -62,19 +62,19 @@ final class ProtectionEvents {
                 PlayerOpenSignEvent.class,
                 org.bukkit.event.player.PlayerSignOpenEvent.class,
                 LingeringPotionSplashEvent.class)) {
-            m.put(c, SoulEvents.event.GAMEPLAY_ACTION);
+            m.put(c, SoulEvents.EVENT_GAMEPLAY_ACTION);
         }
-        m.put(PlayerDropItemEvent.class, SoulEvents.event.PLAYER_DROP_ITEM);
+        m.put(PlayerDropItemEvent.class, SoulEvents.EVENT_PLAYER_DROP_ITEM);
     }
 
     static Events.State create(int kind, MemorySegment h) {
-        return kind == SoulEvents.event.PLAYER_DROP_ITEM ? drop(h.reinterpret(SoulEvents.PlayerItemEvent.SIZE)) : null;
+        return kind == SoulEvents.EVENT_PLAYER_DROP_ITEM ? drop(h.reinterpret(SoulEvents.PlayerItemEvent.SIZE)) : null;
     }
 
     /** The actions of 2.10; null for others. */
     static Events.State action(int action, ActionEvents.A a) {
         return switch (action) {
-            case SoulEvents.gameplay_action.HANGING_PLACE -> {
+            case SoulEvents.GAMEPLAY_ACTION_HANGING_PLACE -> {
                 if (!Events.listens(HangingPlaceEvent.class) || !(a.entity() instanceof Hanging hanging)) {
                     yield null;
                 }
@@ -91,8 +91,8 @@ final class ProtectionEvents {
                                 hand(a.value()),
                                 a.item()));
             }
-            case SoulEvents.gameplay_action.HANGING_BREAK -> hangingBreak(a);
-            case SoulEvents.gameplay_action.ENTITY_PLACE -> {
+            case SoulEvents.GAMEPLAY_ACTION_HANGING_BREAK -> hangingBreak(a);
+            case SoulEvents.GAMEPLAY_ACTION_ENTITY_PLACE -> {
                 if (!Events.listens(EntityPlaceEvent.class)) {
                     yield null;
                 }
@@ -105,7 +105,7 @@ final class ProtectionEvents {
                                 face(a.cause()),
                                 hand(a.value())));
             }
-            case SoulEvents.gameplay_action.ARMOR_STAND_MANIPULATE -> {
+            case SoulEvents.GAMEPLAY_ACTION_ARMOR_STAND_MANIPULATE -> {
                 if (!Events.listens(PlayerArmorStandManipulateEvent.class)
                         || !(a.entity() instanceof Player p)
                         || !(a.other() instanceof ArmorStand stand)) {
@@ -116,7 +116,7 @@ final class ProtectionEvents {
                         new PlayerArmorStandManipulateEvent(
                                 p, stand, a.item(), a.otherItem(), slot(a.cause()), hand(a.value())));
             }
-            case SoulEvents.gameplay_action.BUCKET_ENTITY -> {
+            case SoulEvents.GAMEPLAY_ACTION_BUCKET_ENTITY -> {
                 if (!Events.listens(PlayerBucketEntityEvent.class)
                         || !(a.entity() instanceof Player p)
                         || a.other() == null) {
@@ -125,7 +125,7 @@ final class ProtectionEvents {
                 yield EventStates.Fire.of(
                         a.e(), new PlayerBucketEntityEvent(p, a.other(), a.item(), a.otherItem(), hand(a.value())));
             }
-            case SoulEvents.gameplay_action.OPEN_SIGN -> {
+            case SoulEvents.GAMEPLAY_ACTION_OPEN_SIGN -> {
                 // Paper's event, then Bukkit's deprecated one, as Paper fires both.
                 boolean legacy = Events.listens(org.bukkit.event.player.PlayerSignOpenEvent.class);
                 if (!Events.listens(PlayerOpenSignEvent.class) && !legacy
@@ -151,7 +151,7 @@ final class ProtectionEvents {
                 }
                 yield new EventStates.Fire(a.e(), events, null).chain();
             }
-            case SoulEvents.gameplay_action.LINGERING_SPLASH -> {
+            case SoulEvents.GAMEPLAY_ACTION_LINGERING_SPLASH -> {
                 if (!Events.listens(LingeringPotionSplashEvent.class)
                         || !(a.entity() instanceof ThrownPotion potion)
                         || !(a.other() instanceof AreaEffectCloud cloud)) {
@@ -170,10 +170,10 @@ final class ProtectionEvents {
             return null;
         }
         HangingBreakEvent.RemoveCause cause = switch (a.cause()) {
-            case SoulEvents.hanging_cause.ENTITY -> HangingBreakEvent.RemoveCause.ENTITY;
-            case SoulEvents.hanging_cause.EXPLOSION -> HangingBreakEvent.RemoveCause.EXPLOSION;
-            case SoulEvents.hanging_cause.OBSTRUCTION -> HangingBreakEvent.RemoveCause.OBSTRUCTION;
-            case SoulEvents.hanging_cause.PHYSICS -> HangingBreakEvent.RemoveCause.PHYSICS;
+            case SoulEvents.HANGING_CAUSE_ENTITY -> HangingBreakEvent.RemoveCause.ENTITY;
+            case SoulEvents.HANGING_CAUSE_EXPLOSION -> HangingBreakEvent.RemoveCause.EXPLOSION;
+            case SoulEvents.HANGING_CAUSE_OBSTRUCTION -> HangingBreakEvent.RemoveCause.OBSTRUCTION;
+            case SoulEvents.HANGING_CAUSE_PHYSICS -> HangingBreakEvent.RemoveCause.PHYSICS;
             default -> HangingBreakEvent.RemoveCause.DEFAULT;
         };
         Entity remover = a.other();

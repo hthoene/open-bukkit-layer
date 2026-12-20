@@ -657,11 +657,11 @@ public final class Native {
         Scratch s = scratchKept();
         MemorySegment buf = s.strBuf(256);
         int status = call.apply(buf);
-        if (status == SoulCore.status.BUFFER_TOO_SMALL) {
+        if (status == SoulCore.STATUS_BUFFER_TOO_SMALL) {
             buf = s.strBuf(buf.get(JAVA_LONG, SoulCore.StrBuf.len));
             status = call.apply(buf);
         }
-        return status == SoulCore.status.OK ? string(buf, true) : null;
+        return status == SoulCore.STATUS_OK ? string(buf, true) : null;
     }
 
     // ----- List sinks: the host pushes the elements of a list result one after another.
@@ -704,13 +704,13 @@ public final class Native {
     public static java.util.List<String> strings(Function<MemorySegment, Integer> call) {
         java.util.List<String> out = new java.util.ArrayList<>();
         int status = forEach(call, item -> out.add(string(item)));
-        return status == SoulCore.status.OK ? out : null;
+        return status == SoulCore.STATUS_OK ? out : null;
     }
 
     /** The UUIDs of a list result of {@code Uuid} elements. */
     public static java.util.List<UUID> uuids(Function<MemorySegment, Integer> call) {
         java.util.List<UUID> out = new java.util.ArrayList<>();
         int status = forEach(call, item -> out.add(uuid(item)));
-        return status == SoulCore.status.OK ? out : null;
+        return status == SoulCore.STATUS_OK ? out : null;
     }
 }

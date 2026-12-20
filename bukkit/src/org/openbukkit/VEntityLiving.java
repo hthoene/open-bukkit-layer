@@ -552,8 +552,41 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             case BODY -> 6;
             case SADDLE -> 7;
         };
+        if (this instanceof VEntity v && v.adoptRemoved()) {
+            return removedCanUse(this, slot);
+        }
         return VEntityTraits.actFlag(
                 this, VEntityTraits.CAN_USE_SLOT, id, null, null, "LivingEntity.canUseEquipmentSlot");
+    }
+
+    /**
+     * Vanilla's {@code canUseSlot} of a removed entity: the saddle or body slot a mob can use only
+     * while it is alive is closed (a pig's, a camel's or a nautilus' saddle, a happy ghast's or a
+     * sulfur cube's body); the horse, its undead kinds and llamas answer every slot.
+     */
+    private static boolean removedCanUse(LivingEntity e, EquipmentSlot slot) {
+        if (e instanceof org.bukkit.entity.ArmorStand stand) {
+            return slot != EquipmentSlot.BODY
+                    && slot != EquipmentSlot.SADDLE
+                    && !stand.hasEquipmentLock(slot, org.bukkit.entity.ArmorStand.LockType.ADDING_OR_CHANGING)
+                    && (!slot.isHand() || stand.hasArms());
+        }
+        if (e instanceof org.bukkit.entity.Horse
+                || e instanceof org.bukkit.entity.ZombieHorse
+                || e instanceof org.bukkit.entity.SkeletonHorse
+                || e instanceof org.bukkit.entity.Llama) {
+            return true;
+        }
+        if (e instanceof org.bukkit.entity.AbstractNautilus) {
+            return slot != EquipmentSlot.SADDLE && slot != EquipmentSlot.BODY;
+        }
+        if (e instanceof org.bukkit.entity.Steerable || e instanceof org.bukkit.entity.AbstractHorse) {
+            return slot != EquipmentSlot.SADDLE;
+        }
+        if (e instanceof org.bukkit.entity.HappyGhast || e instanceof org.bukkit.entity.SulfurCube) {
+            return slot != EquipmentSlot.BODY;
+        }
+        return true;
     }
 
     /** The colour of the entity on the locator bar ({@code locator_bar_icon}), null for its default. */

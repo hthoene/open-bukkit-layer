@@ -85,8 +85,17 @@ final class SelfTestKinds {
         zombie.keepData(new Object[] {data, 0.08, 0.0, 0.6, 1.95, -1.0});
         // without a server: a write that reached one would throw
         ((org.bukkit.entity.LivingEntity) zombie).getEquipment().setHelmet(null);
+        // as Vanilla's canUseSlot, a removed pig's saddle slot is closed, its other slots stay open
+        VEntity pig = (VEntity) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.PIG);
+        pig.keepData(new Object[] {new java.util.HashMap<String, Object>(), 0.08, 0.0, 0.9, 0.9, -1.0});
+        org.bukkit.entity.LivingEntity gone = (org.bukkit.entity.LivingEntity) pig;
+        boolean slots = !gone.canUseEquipmentSlot(org.bukkit.inventory.EquipmentSlot.SADDLE)
+                && gone.canUseEquipmentSlot(org.bukkit.inventory.EquipmentSlot.HEAD);
         check(
-                same && equipment.isEmpty() && VEntity.create(world, id, org.bukkit.entity.EntityType.ZOMBIE) != zombie,
+                same
+                        && slots
+                        && equipment.isEmpty()
+                        && VEntity.create(world, id, org.bukkit.entity.EntityType.ZOMBIE) != zombie,
                 "a lookup answers the facade plugins hold; a removed mob's equipment keeps its last state");
     }
 

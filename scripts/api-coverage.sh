@@ -26,7 +26,9 @@ if [[ "${1:-}" == --check ]]; then
 elif [[ "${1:-}" == --calls ]]; then
     CLASSES="$BUILD/classes/bukkit"
     OUT="$2"
-    CHECK=(--calls "$OUT")
+    # Calls that behave as on Paper are told apart by Paper's own classes (ApiCoverage.java, PaperSide).
+    [[ -n "${PAPER_SERVER_JAR:-}" ]] || { fetch_minecraft; fetch_paper; }
+    CHECK=(--calls "$OUT" --paper "$PAPER_SERVER_JAR" --reviewed scripts/api-calls-reviewed.txt)
 elif [[ "${1:-}" != --no-compile ]]; then
     fetch_minecraft
     compile_java "$BUILD/coverage/jvm" "" openbukkit-jvm/java/src

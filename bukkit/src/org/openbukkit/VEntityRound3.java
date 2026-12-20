@@ -658,54 +658,70 @@ final class VEntityRound3 {
         }
     }
 
-    /** Boats move by Vanilla's own rules now; these tunings are not supported any more, as on Paper. */
+    /**
+     * Boats move by Vanilla's own rules now; Paper still keeps these tunings as fields (unsaved,
+     * without effect, Vanilla's defaults): read back as set.
+     */
     public interface KBoatLegacy extends Boat {
-        @Override
-        @SuppressWarnings("deprecation")
-        default double getMaxSpeed() {
-            throw new UnsupportedOperationException("Not supported anymore");
-        }
+        /** Kept values that are no server property: Paper's work-on-land flag and its tunings. */
+        int KEPT_WORK_ON_LAND = -8;
+
+        int KEPT_MAX_SPEED = -9;
+        int KEPT_OCCUPIED_DECELERATION = -10;
+        int KEPT_UNOCCUPIED_DECELERATION = -11;
 
         @Override
         @SuppressWarnings("deprecation")
+        default double getMaxSpeed() {
+            return ((VEntity) this).kept(KEPT_MAX_SPEED, 0.4);
+        }
+
+        /** As Paper: a negative speed is ignored. */
+        @Override
+        @SuppressWarnings("deprecation")
         default void setMaxSpeed(double speed) {
-            throw new UnsupportedOperationException("Not supported anymore");
+            if (speed >= 0) {
+                ((VEntity) this).keep(KEPT_MAX_SPEED, speed);
+            }
         }
 
         @Override
         @SuppressWarnings("deprecation")
         default double getOccupiedDeceleration() {
-            throw new UnsupportedOperationException("Not supported anymore");
+            return ((VEntity) this).kept(KEPT_OCCUPIED_DECELERATION, 0.2);
         }
 
+        /** As Paper: a negative rate is ignored. */
         @Override
         @SuppressWarnings("deprecation")
         default void setOccupiedDeceleration(double rate) {
-            throw new UnsupportedOperationException("Not supported anymore");
+            if (rate >= 0) {
+                ((VEntity) this).keep(KEPT_OCCUPIED_DECELERATION, rate);
+            }
         }
 
         @Override
         @SuppressWarnings("deprecation")
         default double getUnoccupiedDeceleration() {
-            throw new UnsupportedOperationException("Not supported anymore");
+            return ((VEntity) this).kept(KEPT_UNOCCUPIED_DECELERATION, -1.0);
         }
 
         @Override
         @SuppressWarnings("deprecation")
         default void setUnoccupiedDeceleration(double rate) {
-            throw new UnsupportedOperationException("Not supported anymore");
+            ((VEntity) this).keep(KEPT_UNOCCUPIED_DECELERATION, rate);
         }
 
         @Override
         @SuppressWarnings("deprecation")
         default boolean getWorkOnLand() {
-            throw new UnsupportedOperationException("Not supported anymore");
+            return ((VEntity) this).kept(KEPT_WORK_ON_LAND, 0) != 0;
         }
 
         @Override
         @SuppressWarnings("deprecation")
         default void setWorkOnLand(boolean workOnLand) {
-            throw new UnsupportedOperationException("Not supported anymore");
+            ((VEntity) this).keep(KEPT_WORK_ON_LAND, workOnLand ? 1 : 0);
         }
     }
 

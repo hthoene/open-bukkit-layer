@@ -9,7 +9,7 @@ import org.bukkit.command.RemoteConsoleCommandSender;
  * The sender of a command that came in over RCON, as {@code RemoteServerCommandEvent} hands it
  * out: the console's permissions, named {@code Rcon} as in Vanilla, with the client's address.
  */
-public abstract class VRemoteConsole extends VConsole implements RemoteConsoleCommandSender {
+public abstract class VRemoteConsole extends VServerSender implements RemoteConsoleCommandSender {
     private static final MethodHandle NEW = Impl.constructor(VRemoteConsole.class, InetSocketAddress.class);
     private final InetSocketAddress address;
 
@@ -28,6 +28,11 @@ public abstract class VRemoteConsole extends VConsole implements RemoteConsoleCo
     @Override
     public String getName() {
         return "Rcon";
+    }
+
+    @Override
+    public void setOp(boolean value) {
+        throw new UnsupportedOperationException("Cannot change operator status of remote controller.");
     }
 
     @Override

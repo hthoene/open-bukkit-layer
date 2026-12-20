@@ -83,7 +83,6 @@ final class SelfTest739 {
         org.bukkit.entity.Arrow arrow = entity(world, EntityType.ARROW);
         org.bukkit.entity.minecart.ExplosiveMinecart tnt = entity(world, EntityType.TNT_MINECART);
         org.bukkit.entity.minecart.HopperMinecart hopper = entity(world, EntityType.HOPPER_MINECART);
-        org.bukkit.entity.Boat boat = entity(world, EntityType.OAK_BOAT);
         check(
                 wired(hook::getMaxFishHookDistance)
                         && wired(hook::isRainInfluenced)
@@ -122,10 +121,8 @@ final class SelfTest739 {
                 () -> arrow.hitEntity(witch),
                 () -> tnt.explode(2));
         check(
-                refuses(boat::getMaxSpeed, UnsupportedOperationException.class)
-                        && refuses(() -> boat.setWorkOnLand(true), UnsupportedOperationException.class)
-                        && refuses(hopper::getPickupCooldown, UnsupportedOperationException.class),
-                "Paper's removed boat and hopper minecart settings refuse as on Paper");
+                refuses(hopper::getPickupCooldown, UnsupportedOperationException.class),
+                "Paper's removed hopper minecart setting refuses as on Paper");
         arrow.setShotFromCrossbow(true);
     }
 

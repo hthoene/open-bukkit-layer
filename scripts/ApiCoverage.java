@@ -24,6 +24,10 @@
 // Usage: java scripts/ApiCoverage.java <paper-api.jar> <layer classes dir> <out dir>
 //            [<family base>=<interface>]... [--check]
 // --check: fails when a method is a mismatch (the quick check).
+// --calls <scan dir>: classifies the plugin calls of <scan dir>/api-refs.tsv (api-calls.tsv, api-gaps.tsv);
+// --paper <server jar>: with them, a call that runs the same code as on Paper or code with the same
+// issue as Paper's own is "paper", not a gap (class PaperSide);
+// --reviewed <file>: findings checked against Paper by hand (scripts/api-calls-reviewed.txt) are "reviewed".
 // Writes <out dir>/coverage.md (per package) and <out dir>/methods.tsv (every method with status).
 
 import java.io.IOException;
@@ -52,7 +56,14 @@ import java.util.regex.Pattern;
 
 public class ApiCoverage {
     record Method(
-            String name, String desc, int flags, boolean returns, String issue, String signature, List<String> calls) {
+            String name,
+            String desc,
+            int flags,
+            boolean returns,
+            String issue,
+            String literal,
+            String signature,
+            List<String> calls) {
         String key() {
             return name + desc.substring(0, desc.indexOf(')') + 1);
         }
@@ -127,6 +138,8 @@ public class ApiCoverage {
         }
         Map<String, String> families = new HashMap<>();
         Path callsDir = null;
+        Path paperJar = null;
+        Set<String> reviewed = new HashSet<>();
         boolean check = false;
         Audit audit = new Audit();
         for (int i = 3; i < args.length; i++) {
@@ -136,6 +149,17 @@ public class ApiCoverage {
             }
             if (args[i].equals("--calls")) {
                 callsDir = Path.of(args[++i]);
+                continue;
+            }
+            if (args[i].equals("--reviewed")) {
+                for (String line : Files.readAllLines(Path.of(args[++i]))) {
+                    String[] f = line.split("\t", 3);
+                    if (!line.startsWith("#") && f.length == 3) reviewed.add(f[0] + "\t" + f[1]);
+                }
+                continue;
+            }
+            if (args[i].equals("--paper")) {
+                paperJar = Path.of(args[++i]);
                 continue;
             }
             if (args[i].equals("--check")) {
@@ -156,17 +180,7 @@ public class ApiCoverage {
 
         Set<String> reached = reachedInterfaces(types);
 
-        // Layer types serving each interface (also the layer's interfaces whose default methods the
-        // generated classes take, e.g. an inventory kind's named slots).
-        Map<String, List<Type>> serving = new HashMap<>();
-        for (Type t : types.values()) {
-            if (t.api) {
-                continue;
-            }
-            for (String s : supertypes(types, t.name)) {
-                serving.computeIfAbsent(s, k -> new ArrayList<>()).add(t);
-            }
-        }
+        Map<String, List<Type>> serving = serving(types);
 
         List<Row> rows = new ArrayList<>();
         Map<String, String> rowStatus = new HashMap<>();
@@ -234,7 +248,7 @@ public class ApiCoverage {
             audit.run(types, reached, apiImplemented, serving, rows);
         }
         if (callsDir != null) {
-            pluginCalls(callsDir, types, serving, families, rows);
+            pluginCalls(callsDir, layer, types, families, rows, paperJar, reviewed);
         } else if (!check) {
             System.out.print(md);
         }
@@ -501,6 +515,23 @@ public class ApiCoverage {
                 || (m.name.equals("toString") && m.desc.equals("()Ljava/lang/String;"));
     }
 
+    /**
+     * Layer types serving each type they extend or implement (also the layer's interfaces whose
+     * default methods the generated classes take, e.g. an inventory kind's named slots).
+     */
+    static Map<String, List<Type>> serving(Map<String, Type> types) {
+        Map<String, List<Type>> serving = new HashMap<>();
+        for (Type t : types.values()) {
+            if (t.api) {
+                continue;
+            }
+            for (String s : supertypes(types, t.name)) {
+                serving.computeIfAbsent(s, k -> new ArrayList<>()).add(t);
+            }
+        }
+        return serving;
+    }
+
     /** All supertypes (classes and interfaces, the type itself included) that are known. */
     static Set<String> supertypes(Map<String, Type> types, String name) {
         Set<String> out = new LinkedHashSet<>();
@@ -584,15 +615,22 @@ public class ApiCoverage {
 
     // Plugin calls use the binary owner and full descriptor, including inherited methods,
     // default methods, constructors and calls compiled against a different API version.
+    // With the Paper server jar a finding that behaves as on Paper is "paper" (PaperSide).
     static void pluginCalls(
             Path dir,
+            Path layer,
             Map<String, Type> types,
-            Map<String, List<Type>> serving,
             Map<String, String> families,
-            List<Row> rows)
+            List<Row> rows,
+            Path paperJar,
+            Set<String> reviewed)
             throws IOException {
         Set<String> loaded = new HashSet<>();
         for (String type : List.copyOf(types.keySet())) loadParents(types, type, loaded);
+        // The library types (Adventure, the JDK) are known only now: the layer types serving them too.
+        Map<String, List<Type>> serving = serving(types);
+        Set<String> proxied = PaperSide.standInMethods(layer);
+        PaperSide paper = paperJar == null ? null : new PaperSide(paperJar, types);
         Set<String> supplied = new HashSet<>();
         for (Type type : types.values()) {
             if (type.api && (type.flags & ClassFile.ACC_ABSTRACT) == 0) supplied.addAll(supertypes(types, type.name));
@@ -636,6 +674,14 @@ public class ApiCoverage {
                 return names;
             });
             String[] result = inspect(types, owner, signature, receivers, indirect, supplied);
+            if (result[0].equals("missing") && PaperSide.standIn(types, serving, owner, signature, proxied)) {
+                result = new String[] {"implemented", PaperSide.STAND_IN};
+            }
+            if (paper != null && paper.same(owner, signature, result, receivers)) {
+                result = new String[] {"paper", result[1]};
+            } else if (reviewed.contains(result[0] + "\t" + call)) {
+                result = new String[] {"reviewed", result[1]};
+            }
             if (owner.equals("org/bukkit/RegionAccessor")) {
                 Method region = find(types, "org/openbukkit/VLimitedRegion", signature, true);
                 if (region == null) result = new String[] {"partial", "org/openbukkit/VLimitedRegion"};
@@ -709,6 +755,7 @@ public class ApiCoverage {
                 if (best != null) return best;
                 if (!abs) return new String[] {method.issue.isEmpty() ? "api" : method.issue, name};
                 if (isObjectMethod(method)
+                        || (type.flags & ClassFile.ACC_ANNOTATION) != 0
                         || supplied.contains(owner)
                         || PLUGIN_SIDE.stream().anyMatch(owner::equals)
                         || receivers.isEmpty()) return new String[] {"external", name};
@@ -748,6 +795,16 @@ public class ApiCoverage {
         return "";
     }
 
+    /** The value a "constant" method returns, to compare it with Paper's. */
+    static String literal(CodeModel code) {
+        for (var element : code) {
+            if (element instanceof java.lang.classfile.instruction.ConstantInstruction c) {
+                return String.valueOf(c.constantValue());
+            }
+        }
+        return "";
+    }
+
     static Type read(byte[] bytes, boolean api) {
         ClassModel c = ClassFile.of().parse(bytes);
         List<Method> methods = new ArrayList<>();
@@ -771,8 +828,18 @@ public class ApiCoverage {
                             }
                         }));
             }
+            String literal = problem.equals("constant")
+                    ? m.code().map(ApiCoverage::literal).orElse("")
+                    : "";
             methods.add(new Method(
-                    m.methodName().stringValue(), m.methodType().stringValue(), flags, returns, problem, sig, calls));
+                    m.methodName().stringValue(),
+                    m.methodType().stringValue(),
+                    flags,
+                    returns,
+                    problem,
+                    literal,
+                    sig,
+                    calls));
             if (api && isPublicType && (flags & (ClassFile.ACC_PUBLIC | ClassFile.ACC_PROTECTED)) != 0) {
                 String desc = m.methodType().stringValue();
                 refs(desc.substring(desc.indexOf(')') + 1), referenced);
@@ -1119,5 +1186,139 @@ class Audit {
                 .append(c[1])
                 .append(" |\n"));
         return s.toString();
+    }
+}
+
+/**
+ * What a plugin call runs on Paper (--paper <patched server jar>), to tell the layer's review
+ * candidates from Paper's own behaviour: Paper's targets of a call are the methods its concrete
+ * server classes that extend or implement the call's owner dispatch to (and the owner's own method
+ * when the owner is a concrete class). A layer finding (empty, constant, conditional, throws) is
+ * "paper" when every target has the same issue (constants: the same value), e.g. a deprecated
+ * method that throws on Paper too, or when no Paper server class serves the owner and the code
+ * found is the API's or a library's own (plugin-side classes such as JavaPlugin, library
+ * internals): then both servers run the same bytes.
+ */
+class PaperSide {
+    static final String STAND_IN = "org/openbukkit/registry/KeyedStandIn";
+    static final Set<String> ISSUES = Set.of("empty", "constant", "conditional", "throws");
+
+    final Map<String, ApiCoverage.Type> types;
+    final Map<String, ApiCoverage.Type> paper;
+    final Map<String, List<String>> servers = new HashMap<>();
+
+    PaperSide(Path jar, Map<String, ApiCoverage.Type> types) throws IOException {
+        this.types = types;
+        // Paper's view: the API and the libraries, with the server's classes over the layer's.
+        paper = new HashMap<>(types);
+        List<String> own = new ArrayList<>();
+        try (JarFile file = new JarFile(jar.toFile())) {
+            for (var e : java.util.Collections.list(file.entries())) {
+                if (e.getName().endsWith(".class") && !e.getName().contains("module-info")) {
+                    ApiCoverage.Type t = ApiCoverage.read(file.getInputStream(e).readAllBytes(), false);
+                    paper.put(t.name(), t);
+                    own.add(t.name());
+                }
+            }
+        }
+        Set<String> seen = new HashSet<>();
+        for (String name : own) {
+            ApiCoverage.loadParents(paper, name, seen);
+        }
+        for (String name : own) {
+            ApiCoverage.Type t = paper.get(name);
+            if (t.isInterface() || (t.flags() & ClassFile.ACC_ABSTRACT) != 0) {
+                continue;
+            }
+            for (String s : ApiCoverage.supertypes(paper, name)) {
+                servers.computeIfAbsent(s, k -> new ArrayList<>()).add(name);
+            }
+        }
+    }
+
+    /**
+     * Whether the finding behaves as on Paper: the issues (and constants) of what the layer runs,
+     * the found method or, for an issue of the layer's own classes, the method of each receiver,
+     * are those of Paper's targets.
+     */
+    boolean same(String owner, String signature, String[] result, List<String> receivers) {
+        if (!ISSUES.contains(result[0])) {
+            return false;
+        }
+        ApiCoverage.Type via = types.get(result[1]);
+        boolean shared = via != null && via.api();
+        Set<String> layer = new HashSet<>();
+        if (shared) {
+            ApiCoverage.Method m = ApiCoverage.find(types, result[1], signature, true);
+            if (m == null) {
+                // A static or private method: no dispatch, both servers run the API's or library's code.
+                return true;
+            }
+            layer.add(m.issue() + " " + m.literal());
+        } else {
+            for (String c : receivers) {
+                ApiCoverage.Method m = ApiCoverage.find(types, c, signature, true);
+                if (m != null) {
+                    layer.add(m.issue() + " " + m.literal());
+                }
+            }
+        }
+        Set<String> targets = new HashSet<>();
+        ApiCoverage.Type type = paper.get(owner);
+        if (type != null && !type.isInterface() && (type.flags() & ClassFile.ACC_ABSTRACT) == 0) {
+            ApiCoverage.Method m = ApiCoverage.find(paper, owner, signature, true);
+            if (m != null) {
+                targets.add(m.issue() + " " + m.literal());
+            }
+        }
+        for (String c : servers.getOrDefault(owner, List.of())) {
+            ApiCoverage.Method m = ApiCoverage.find(paper, c, signature, true);
+            if (m != null) {
+                targets.add(m.issue() + " " + m.literal());
+            }
+        }
+        return targets.isEmpty() ? shared : targets.equals(layer);
+    }
+
+    /**
+     * The method names that KeyedStandIn answers for the registry entries of interface types no
+     * layer class implements (its invoke switch: the string constants that are method names).
+     */
+    static Set<String> standInMethods(Path layer) throws IOException {
+        Path file = layer.resolve(STAND_IN + ".class");
+        Set<String> names = new HashSet<>();
+        if (!Files.exists(file)) {
+            return names;
+        }
+        ClassModel c = ClassFile.of().parse(Files.readAllBytes(file));
+        for (MethodModel m : c.methods()) {
+            if (!m.methodName().stringValue().equals("invoke")) {
+                continue;
+            }
+            m.code()
+                    .ifPresent(code -> code.elementStream().forEach(e -> {
+                        if (e instanceof java.lang.classfile.instruction.ConstantInstruction ci
+                                && ci.constantValue() instanceof String v
+                                && v.matches("[a-z][A-Za-z]*")) {
+                            names.add(v);
+                        }
+                    }));
+        }
+        return names;
+    }
+
+    /** A Keyed interface no layer class implements: the registry hands out KeyedStandIn proxies. */
+    static boolean standIn(
+            Map<String, ApiCoverage.Type> types,
+            Map<String, List<ApiCoverage.Type>> serving,
+            String owner,
+            String signature,
+            Set<String> proxied) {
+        ApiCoverage.Type type = types.get(owner);
+        return type != null
+                && type.isInterface()
+                && proxied.contains(signature.substring(0, signature.indexOf('(')))
+                && ApiCoverage.supertypes(types, owner).contains("org/bukkit/Keyed")
+                && serving.getOrDefault(owner, List.of()).stream().allMatch(ApiCoverage.Type::isInterface);
     }
 }

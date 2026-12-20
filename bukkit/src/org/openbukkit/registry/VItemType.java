@@ -247,6 +247,10 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta>, KeyedElemen
 
     @Override
     public boolean isEnabledByFeature(World world) {
+        if (world == null) {
+            throw new IllegalArgumentException("World cannot be null");
+        }
+        // No entry of this Minecraft version needs an experimental feature: enabled in every world.
         return true;
     }
 

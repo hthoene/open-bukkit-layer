@@ -611,6 +611,10 @@ public abstract class VPlayer extends VPlayerDisplay
     /** The status the client reported last for a resource pack, null before any. */
     volatile org.bukkit.event.player.PlayerResourcePackStatusEvent.Status resourcePackStatus;
 
+    /** The callbacks of the packs {@code sendResourcePacks} sent, by pack id, until the pack's final status. */
+    final java.util.Map<UUID, net.kyori.adventure.resource.ResourcePackCallback> packCallbacks =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     @Override
     public org.bukkit.event.player.PlayerResourcePackStatusEvent.Status getResourcePackStatus() {
         return resourcePackStatus;

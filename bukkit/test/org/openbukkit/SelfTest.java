@@ -441,6 +441,7 @@ public final class SelfTest {
         SelfTestEvents.worldEffects();
         playerClient();
         SelfTestKinds.entityKinds((VWorld) world);
+        SelfTestFindings.run((VWorld) world);
         wardenAnger((VWorld) world);
         offThreadLocation((VWorld) world);
         SelfTestEvents.entityMore((VWorld) world);

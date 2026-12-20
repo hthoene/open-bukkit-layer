@@ -299,11 +299,13 @@ public enum PaperRefusals {
                 "Cannot perform command async",
                 AFTER + DISPATCH_COMMAND.name()
             },
+            // Paper changes its visibility table, then throws; the layer throws first: half a change helps no plugin.
             {
                 "net.minecraft.server.level.ChunkMap$TrackedEntity.removePlayer",
                 "player tracker clear",
                 TRACKER_CLEAR.name()
             },
+            // Paper changes its visibility table, then throws; the layer throws first: half a change helps no plugin.
             {
                 "net.minecraft.server.level.ChunkMap$TrackedEntity.updatePlayer",
                 "player tracker update",
@@ -338,6 +340,7 @@ public enum PaperRefusals {
                 "BlockCommandSender.sendMessage reaches it; the sender exists while its command block runs on the main"
                         + " thread, so the layer lets a later message through"
             },
+            // Paper changes its block, then throws; the layer throws first: half a change helps no plugin.
             {"net.minecraft.world.level.block.state.BlockBehaviour.onPlace", "block onPlace", BLOCK_PLACE.name()},
             {server + ".addRecipes", "Recipes Add", RECIPES_ADD.name()},
             {server + ".dispatchCommand", "Command Dispatched Async: {}", DISPATCH_COMMAND.name()},

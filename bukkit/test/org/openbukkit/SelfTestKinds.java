@@ -59,7 +59,7 @@ final class SelfTestKinds {
 
     /**
      * One facade per entity, as Paper's one entity object: a lookup answers the facade plugins
-     * hold; once the server removed the mob, its equipment writes only its kept state (Knokko's
+     * hold (not one made before its spawn); once the server removed the mob, its equipment writes only its kept state (Knokko's
      * CustomItems reads and upgrades a spawned mob's equipment after it despawned).
      */
     private static void facadePerEntity(VWorld world) {
@@ -67,6 +67,14 @@ final class SelfTestKinds {
         VEntity zombie = (VEntity) VEntity.create(world, id, org.bukkit.entity.EntityType.ZOMBIE);
         boolean same = VEntity.create(world, id, org.bukkit.entity.EntityType.ZOMBIE) == zombie
                 && VEntity.create(world, id) == zombie;
+        // an entity made before its spawn: lookups (its spawn events) answer the spawned entity
+        org.bukkit.entity.Entity draft = VWorldGaps.Unspawned.create(
+                world,
+                org.bukkit.entity.EntityType.ZOMBIE,
+                new org.bukkit.Location(world, 1, 2, 3),
+                java.util.Map.of());
+        same &= VEntity.create(world, draft.getUniqueId(), org.bukkit.entity.EntityType.ZOMBIE) != draft;
+        VWorldGaps.Unspawned.release(draft);
         java.util.Map<String, Object> helmet = new java.util.HashMap<>();
         helmet.put("id", "minecraft:iron_helmet");
         helmet.put("count", 1);

@@ -52,7 +52,9 @@ final class Facades {
     static VEntity cached(VWorld world, UUID uuid, EntityType type) {
         Ref ref = BY_UUID.get(uuid);
         VEntity e = ref == null ? null : ref.get();
-        if (e == null || e.world != world || e.removedData != null) {
+        // not an entity made before its spawn (createEntity, a spawn consumer's): its events
+        // read the spawned entity
+        if (e == null || e.world != world || e.removedData != null || e.draft != null) {
             return null;
         }
         if (type == null || e.knownType == type) {

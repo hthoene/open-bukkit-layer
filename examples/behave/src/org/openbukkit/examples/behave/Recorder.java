@@ -39,7 +39,7 @@ import org.bukkit.event.vehicle.VehicleEvent;
 /**
  * Records every event of the Paper API: at start it finds all event classes of the API jar that
  * have a handler list of their own and registers one MONITOR listener for each (and a LOWEST one
- * for the mutation policy). An event is recorded with its API class name, whether it is
+ * for the mutation policy, a NORMAL one for the {@link Probe}). An event is recorded with its API class name, whether it is
  * asynchronous and cancelled, and the values of all its getters, normalized ({@link Norm}).
  * Frequent timing events (ticks, chunk loading, movement of mobs) are only counted.
  */
@@ -131,6 +131,9 @@ final class Recorder implements Listener {
             try {
                 Bukkit.getPluginManager()
                         .registerEvent(c, this, EventPriority.LOWEST, (l, e) -> mutate(e), plugin, false);
+                // A plugin's usual reads and harmless writes of the event's objects (Probe).
+                Bukkit.getPluginManager()
+                        .registerEvent(c, this, EventPriority.NORMAL, (l, e) -> plugin.probe.on(e), plugin, false);
                 Bukkit.getPluginManager()
                         .registerEvent(c, this, EventPriority.MONITOR, (l, e) -> record(e), plugin, false);
                 registered.add(c.getSimpleName());

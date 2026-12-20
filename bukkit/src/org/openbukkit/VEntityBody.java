@@ -150,6 +150,15 @@ final class VEntityBody {
                 && removeCause(e) == org.openbukkit.abi.SoulEvents.remove_cause.DEATH;
     }
 
+    /**
+     * Whether a plugin removed the entity already: a later removal of the server (the pickup of an
+     * item a pickup handler removed) fires only Paper's {@code EntityRemoveEvent} once more, as
+     * its {@code setRemoved} does; the entity left its world once.
+     */
+    static boolean removedByPlugin(Entity e) {
+        return removeCause(e) == org.openbukkit.abi.SoulEvents.remove_cause.PLUGIN;
+    }
+
     /** The remembered cause of the entity's removal, -1 when the layer did not see it. */
     private static int removeCause(Entity e) {
         synchronized (REMOVED) {

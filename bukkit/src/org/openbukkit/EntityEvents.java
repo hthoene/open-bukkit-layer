@@ -153,7 +153,10 @@ final class EntityEvents {
         if (Events.listens(EntityPickupItemEvent.class)) {
             events.add(new EntityPickupItemEvent(who, item, remaining));
         }
-        return events.isEmpty() ? null : new EventStates.Fire(e, events, null);
+        // Paper calls each of them in turn, the next only while the one before went through.
+        return events.isEmpty()
+                ? null
+                : new EventStates.Fire(e, events, null).chain().inTurn();
     }
 
     @SuppressWarnings("deprecation")

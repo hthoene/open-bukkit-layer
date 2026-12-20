@@ -675,7 +675,10 @@ public abstract class VEntityCommon extends VEntityBase {
             // as Paper: Vanilla's entity lookup in a box without finite bounds finds none
             return new ArrayList<>();
         }
-        List<Entity> result = new ArrayList<>(world.getNearbyEntities(getLocation(), x, y, z));
+        // in the world it is in now (a player that changed worlds keeps its first facade)
+        org.bukkit.Location at = getLocation();
+        VWorld in = at.getWorld() instanceof VWorld now ? now : world;
+        List<Entity> result = new ArrayList<>(in.getNearbyEntities(at, x, y, z));
         result.remove(this);
         return result;
     }

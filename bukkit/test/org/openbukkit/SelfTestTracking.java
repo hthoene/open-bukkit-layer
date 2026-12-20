@@ -34,5 +34,27 @@ final class SelfTestTracking {
         // as the guard of a read the server refuses for the gone entity does
         check(other.adoptRemoved(), "another facade of it takes its state");
         check(other.getLocation().equals(last), "and answers alike: " + other.getLocation());
+        nearbyWhereItIs(world);
+    }
+
+    /** {@code Entity.getNearbyEntities} asks the world of the entity's location, not the facade's first. */
+    private static void nearbyWhereItIs(VWorld world) {
+        VWorld nether;
+        try {
+            nether = (VWorld) VWorld.NEW.invokeExact(1L, "minecraft:the_nether", "world_nether");
+        } catch (Throwable e) {
+            throw new AssertionError(e);
+        }
+        var cod = (VEntity) VEntity.create(world, UUID.randomUUID(), EntityType.COD);
+        cod.leftWorld(new Location(world, 0.5, 64, 0.5));
+        // where the server reports it now, read off the callback's thread (no remembered world)
+        cod.lastWorld = nether;
+        try {
+            cod.getNearbyEntities(1, 1, 1);
+        } catch (IllegalArgumentException e) {
+            check(!"Location is from different world".equals(e.getMessage()), "nearby in the facade's first world");
+        } catch (RuntimeException | LinkageError e) {
+            // the host call of the world it is in, which fails without a server
+        }
     }
 }

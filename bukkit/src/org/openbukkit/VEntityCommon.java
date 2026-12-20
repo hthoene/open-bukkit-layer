@@ -649,10 +649,11 @@ public abstract class VEntityCommon extends VEntityBase {
     /**
      * The server reports that the entity left its world (removed, unloaded) from {@code at}:
      * this facade answers as Paper's removed entity from there on, sharing the kept state of a
-     * facade that removed it ({@link #adoptRemoved}).
+     * facade that removed it ({@link #adoptRemoved}). A player stays: Paper keeps its object
+     * through respawns and world changes, and an ended session answers from its own final state.
      */
     final void leftWorld(org.bukkit.Location at) {
-        if (adoptRemoved()) {
+        if (this instanceof org.bukkit.entity.Player || adoptRemoved()) {
             return;
         }
         remember(at.getWorld(), at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());

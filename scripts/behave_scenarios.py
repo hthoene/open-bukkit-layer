@@ -173,7 +173,10 @@ SCENARIOS = [
     {"name": "move", "steps": ["a !move 1.5 200 0.5 90 0", "wait 1", "a !move 2.5 200 0.5 90 0", "wait 1"]},
     {"name": "move-cancel", "steps": ["bh policy PlayerMoveEvent cancel", "a !move 1.5 200 0.5 90 0", "wait 1"]},
     {"name": "swing", "steps": ["a !swing", "a !swing"]},
-    {"name": "death", "steps": [survival(), give("STONEx5"), "bh call playerA damage 100", "wait 2"]},
+    # The respawned player is the same Player object on Paper: reads and writes of it answer live.
+    {"name": "death", "steps": [survival(), give("STONEx5"), "bh call playerA damage 100", "wait 2",
+                                "bh call playerA getHeight", "bh call playerA getWidth",
+                                "bh call playerA setHealth 10", "bh call playerA getHealth"]},
     {"name": "death-keep", "steps": [survival(), give("STONEx5"), "bh policy PlayerDeathEvent set:setKeepInventory:0",
                                      "bh call playerA setHealth 0", "wait 2"]},
     {"name": "death-message", "steps": [survival(), "bh policy PlayerDeathEvent set:deathMessage:0",

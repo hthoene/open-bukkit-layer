@@ -123,6 +123,11 @@ SCENARIOS = [
                                        "con setblock 1 200 1 grindstone[face=floor]", "a !use 1 200 1 1", "wait 1", "a !close",
                                        "con setblock 1 200 1 cartography_table", "a !use 1 200 1 1", "wait 1", "a !close",
                                        "con setblock 1 200 1 loom", "a !use 1 200 1 1", "wait 1", "a !close"]},
+    # Workstations and a merchant a plugin opens by API (their prepare and trade result events).
+    {"name": "station-open-api", "steps": [s for m in ("openAnvil null", "openCartographyTable null", "openGrindstone null",
+                                                          "openSmithingTable null", "openStonecutter null",
+                                                          "openMerchant @merchant")
+                                           for s in (f"bh call playerA {m} true", "wait 1", "a !close")]},
     {"name": "chest-open-cancel", "steps": ["bh policy InventoryOpenEvent cancel", "a !use 2 200 2 1", "wait 1"]},
     {"name": "custom-inventory", "steps": ["bh call playerA openInventory @inventory", "wait 1", "a !click 0",
                                            "a !click 0", "a !click 4", "a !click 30", "a !close"]},

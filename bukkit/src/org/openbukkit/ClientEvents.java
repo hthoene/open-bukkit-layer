@@ -100,6 +100,7 @@ final class ClientEvents {
             case SoulEvents.EVENT_PLAYER_SPAWN_LOCATION ->
                 SpawnLocation.of(h.reinterpret(SoulEvents.SpawnLocationEvent.SIZE));
             case SoulEvents.EVENT_SERVER_COMMAND -> serverCommand(h.reinterpret(SoulEvents.ServerCommandEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_COMMAND -> blockCommand(h.reinterpret(SoulEvents.BlockCommandEvent.SIZE));
             case SoulEvents.EVENT_UNKNOWN_COMMAND -> unknownCommand(h.reinterpret(SoulEvents.UnknownCommandEvent.SIZE));
             default -> null;
         };
@@ -404,6 +405,40 @@ final class ClientEvents {
                 ? null
                 : remote ? new RemoteServerCommandEvent(sender, command) : new ServerCommandEvent(sender, command);
         return new ConsoleCommand(e, remote, sender, event, command);
+    }
+
+    /**
+     * Paper's {@code ServerCommandEvent} of a command block or command block minecart (events
+     * 1.39): the block's {@code BlockCommandSender} (named "@" unless the block has a name) or
+     * the minecart; a changed command line is the one that runs.
+     */
+    private static Events.State blockCommand(MemorySegment e) {
+        if (!Events.listens(ServerCommandEvent.class)) {
+            return null;
+        }
+        CommandSender sender = blockSender(e);
+        if (sender == null) {
+            return null;
+        }
+        String command = str(e, SoulEvents.BlockCommandEvent.command);
+        ServerCommandEvent event = new ServerCommandEvent(sender, command);
+        String[] line = {command};
+        return EventStates.Fire.of(e, event, () -> {
+            if (!event.getCommand().equals(line[0])) {
+                line[0] = event.getCommand();
+                setText(e.get(ADDRESS, SoulEvents.BlockCommandEvent.command_out), line[0], SoulCore.TEXT_FORMAT_PLAIN);
+            }
+        });
+    }
+
+    /** The command block at the event's block or its command block minecart; null when gone. */
+    private static CommandSender blockSender(MemorySegment e) {
+        UUID cart = uuid(e, SoulEvents.BlockCommandEvent.entity);
+        if (cart.getMostSignificantBits() != 0 || cart.getLeastSignificantBits() != 0) {
+            return Layer.server.getEntity(cart) instanceof CommandSender s ? s : null;
+        }
+        Location at = Events.location(e, SoulEvents.BlockCommandEvent.location);
+        return at.getWorld() == null ? null : VSenders.block(at.getBlock());
     }
 
     /**

@@ -187,7 +187,20 @@ public abstract class VMenuInventory extends VInventory {
         if (detached()) {
             if (staged == null) staged = new VItemStack[size];
             staged[index] = stack;
+            if (player.eventTop == this && player.eventView != null && player.eventView.top == this) {
+                MenuEvents.stagedWrite(player.eventView, this, index);
+            }
         } else player.sendMenuSlot(index, stack);
+    }
+
+    /** Whether no slot of the menu has a stack staged (a menu the server has not opened yet is empty). */
+    boolean stagedEmpty() {
+        if (staged != null) {
+            for (VItemStack v : staged) {
+                if (v != null && !v.isEmpty()) return false;
+            }
+        }
+        return true;
     }
 
     @Override

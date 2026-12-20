@@ -59,11 +59,13 @@ final class MenuEvents {
         m.put(SmithItemEvent.class, SoulEvents.EVENT_INVENTORY_CLICK);
         m.put(CartographyItemEvent.class, SoulEvents.EVENT_INVENTORY_CLICK);
         m.put(AnvilDamagedEvent.class, SoulEvents.EVENT_ANVIL_DAMAGE);
+        m.put(io.papermc.paper.event.inventory.TradeResultUpdateEvent.class, SoulEvents.EVENT_TRADE_RESULT_UPDATE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
             case SoulEvents.EVENT_PREPARE_RESULT -> prepare(h.reinterpret(SoulEvents.ResultPrepareEvent.SIZE));
+            case SoulEvents.EVENT_TRADE_RESULT_UPDATE -> tradeResult(h.reinterpret(SoulEvents.ResultPrepareEvent.SIZE));
             case SoulEvents.EVENT_CRAFT_PREPARE -> craft(h.reinterpret(SoulEvents.CraftPrepareEvent.SIZE));
             case SoulEvents.EVENT_ENCHANT_PREPARE -> offers(h.reinterpret(SoulEvents.EnchantPrepareEvent.SIZE));
             case SoulEvents.EVENT_ENCHANT_ITEM -> enchant(h.reinterpret(SoulEvents.EnchantEvent.SIZE));
@@ -159,6 +161,65 @@ final class MenuEvents {
         };
         return EventStates.Fire.of(
                 e, event, ContainerEvents.stackBack(e, SoulEvents.ResultPrepareEvent.result, event::getResult, result));
+    }
+
+    /**
+     * Paper's {@code TradeResultUpdateEvent} (events 1.39): the merchant menu computed its
+     * result, which the listeners only read; the recipe is the menu's selected one.
+     */
+    private static Events.State tradeResult(MemorySegment e) {
+        VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.ResultPrepareEvent.player));
+        if (p == null
+                || !Events.listens(io.papermc.paper.event.inventory.TradeResultUpdateEvent.class)
+                || !(view(p, "minecraft:merchant") instanceof org.bukkit.inventory.view.MerchantView view)) {
+            return null;
+        }
+        ItemStack result = ContainerEvents.result(WorldEvents.stack(e, SoulEvents.ResultPrepareEvent.result));
+        return EventStates.Fire.of(
+                e,
+                new io.papermc.paper.event.inventory.TradeResultUpdateEvent(
+                        view, view.getTopInventory().getSelectedRecipe(), result));
+    }
+
+    /**
+     * Paper's prepare event of a plugin's workstation or merchant menu that a listener writes
+     * into in its own {@code InventoryOpenEvent} ({@code Container.setItem}, {@code
+     * slotsChanged}), which the layer fires before the server has the menu: fired here, while
+     * every input is empty (the result is then empty, as Paper computes it). The server fires
+     * the events of later writes itself.
+     */
+    static void stagedWrite(VInventoryView view, VMenuInventory top, int index) {
+        if (!top.stagedEmpty()) {
+            return;
+        }
+        Event[] events = switch (top.menuType) {
+            case "minecraft:anvil" ->
+                index < 2 && view instanceof VMenuViews.Anvil anvil
+                        ? new Event[] {new org.bukkit.event.inventory.PrepareAnvilEvent(anvil, null)}
+                        : null;
+            case "minecraft:smithing" ->
+                index < 3
+                        // ItemCombinerMenu's and SmithingMenu's slotsChanged: two
+                        ? new Event[] {new PrepareSmithingEvent(view, null), new PrepareSmithingEvent(view, null)}
+                        : null;
+            case "minecraft:grindstone" -> index < 2 ? new Event[] {new PrepareGrindstoneEvent(view, null)} : null;
+            case "minecraft:cartography_table" -> index < 2 ? new Event[] {new PrepareResultEvent(view, null)} : null;
+            case "minecraft:stonecutter" -> index < 1 ? new Event[] {new PrepareResultEvent(view, null)} : null;
+            case "minecraft:merchant" ->
+                index < 2 && view instanceof org.bukkit.inventory.view.MerchantView merchant
+                        ? new Event[] {new io.papermc.paper.event.inventory.TradeResultUpdateEvent(merchant, null, null)
+                        }
+                        : null;
+            default -> null;
+        };
+        if (events == null) {
+            return;
+        }
+        for (Event event : events) {
+            if (Events.listens(event.getClass())) {
+                Layer.server.pluginManager.callEvent(event);
+            }
+        }
     }
 
     /** The constructor of the generated crafting grid, made on first use. */

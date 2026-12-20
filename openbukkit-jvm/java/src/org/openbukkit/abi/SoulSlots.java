@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.slots 1.12: its constants, records and functions. */
+/** Interface soulshale.slots 1.13: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulSlots {
     private SoulSlots() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 12;
+    public static final int VERSION_MINOR = 13;
 
     // Constants gen_stage.
     public static final int GEN_STAGE_AFTER_SURFACE = 1;
@@ -44,6 +44,9 @@ public final class SoulSlots {
     public static final int DENSITY_AXIS_X = 1;
     public static final int DENSITY_AXIS_Y = 2;
     public static final int DENSITY_AXIS_Z = 4;
+
+    // Constants density_flag.
+    public static final int DENSITY_FLAG_WRAP = 1;
 
     /** Record GenWorld: layout, size and field offsets. */
     public static final class GenWorld {
@@ -128,7 +131,7 @@ public final class SoulSlots {
     /** Record GeneratorSpec: layout, size and field offsets. */
     public static final class GeneratorSpec {
         private GeneratorSpec() {}
-        public static final long SIZE = 128;
+        public static final long SIZE = 136;
         public static final long size = 0;
         public static final long name = 8;
         public static final long flags = 24;
@@ -144,6 +147,7 @@ public final class SoulSlots {
         public static final long features = 104;
         public static final long spawn = 112;
         public static final long feature_factors = 120;
+        public static final long carvers = 128;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -161,7 +165,24 @@ public final class SoulSlots {
             ADDRESS.withName("densities"),
             ADDRESS.withName("features"),
             ADDRESS.withName("spawn"),
-            ADDRESS.withName("feature_factors")).withName("GeneratorSpec");
+            ADDRESS.withName("feature_factors"),
+            ADDRESS.withName("carvers")).withName("GeneratorSpec");
+    }
+
+    /** Record GenCarverRule: layout, size and field offsets. */
+    public static final class GenCarverRule {
+        private GenCarverRule() {}
+        public static final long SIZE = 32;
+        public static final long size = 0;
+        public static final long carver = 8;
+        public static final long scale = 24;
+        public static final long factor = 28;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("carver"),
+            JAVA_FLOAT.withName("scale"),
+            JAVA_INT.withName("factor")).withName("GenCarverRule");
     }
 
     /** Record GenFeatureRule: layout, size and field offsets. */
@@ -209,6 +230,7 @@ public final class SoulSlots {
         public static final long min = 16;
         public static final long max = 20;
         public static final long axes = 24;
+        public static final long flags = 28;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -216,7 +238,7 @@ public final class SoulSlots {
             JAVA_FLOAT.withName("min"),
             JAVA_FLOAT.withName("max"),
             JAVA_INT.withName("axes"),
-            MemoryLayout.paddingLayout(4)).withName("DensityInstance");
+            JAVA_INT.withName("flags")).withName("DensityInstance");
     }
 
     /** Record DensityGrid: layout, size and field offsets. */
@@ -336,12 +358,13 @@ public final class SoulSlots {
         public static final FunctionDescriptor GeneratorDensitiesFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
         public static final FunctionDescriptor GeneratorFeaturesFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
         public static final FunctionDescriptor GeneratorFeatureFactorsFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, SoulCore.Items.LAYOUT);
+        public static final FunctionDescriptor GeneratorCarversFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
     }
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.slots";
     public static final int MAJOR = 1;
-    public static final int MINOR = 12;
+    public static final int MINOR = 13;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

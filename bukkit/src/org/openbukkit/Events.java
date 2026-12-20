@@ -641,6 +641,7 @@ final class Events {
             VWorld world = world(e, SoulEvents.PlayerJoinEvent.world);
             String name = str(e, SoulEvents.PlayerJoinEvent.name);
             denied = ClientEvents.joinChecks(id, name);
+            VScheduler.joinBegins(id);
             VPlayer player = Layer.server.joined(id, name, world);
             try {
                 player.getLocation();
@@ -676,6 +677,7 @@ final class Events {
 
         @Override
         void done() {
+            VScheduler.joinEnded(event.getPlayer().getUniqueId());
             NmsMode.afterJoin(event.getPlayer().getUniqueId());
             VirtualStorage.joined(event.getPlayer().getUniqueId());
             // The command tree of the login went out before the player was known here: Paper sends

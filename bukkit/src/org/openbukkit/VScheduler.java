@@ -29,6 +29,17 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     private static final AtomicInteger IDS = new AtomicInteger();
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
     private final ExecutorService async = Executors.newCachedThreadPool(AsyncThread::new);
+    /**
+     * Players whose join event runs (from the server making them known to the plugins until its
+     * last listener): when it began. Paper starts async tasks at the start of a tick and lets
+     * players join later in it, after the worlds, so a timer's run never sees a player before
+     * the join listeners ran (GrimAC reads its permissions in its async tick once it finds the
+     * player). Soulshale lets them join right after the plugins' tasks: a timer's next run
+     * waits until those listeners ran.
+     */
+    private static final Map<java.util.UUID, Long> JOINING = new ConcurrentHashMap<>();
+    /** At most this long a run waits for a join (one whose end got lost does not hold it longer). */
+    private static final long JOIN_WAIT_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
 
     /** A thread of the layer's async tasks. */
     static final class AsyncThread extends Thread {
@@ -251,13 +262,56 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         return task;
     }
 
+    /** A player's join event begins (before the plugins know the player). */
+    static void joinBegins(java.util.UUID player) {
+        JOINING.put(player, System.nanoTime());
+    }
+
+    /** A player's join event ended: the async runs it held start. */
+    static void joinEnded(java.util.UUID player) {
+        if (JOINING.remove(player) != null) {
+            synchronized (JOINING) {
+                JOINING.notifyAll();
+            }
+        }
+    }
+
+    /** Waits while a join event runs (at most {@link #JOIN_WAIT_NANOS} after it began). */
+    static void awaitJoins() throws InterruptedException {
+        if (JOINING.isEmpty()) {
+            return;
+        }
+        long start = System.nanoTime();
+        JOINING.values().removeIf(since -> start - since > JOIN_WAIT_NANOS);
+        synchronized (JOINING) {
+            while (true) {
+                long now = System.nanoTime();
+                long wait = 0;
+                for (long since : JOINING.values()) {
+                    wait = Math.max(wait, since + JOIN_WAIT_NANOS - now);
+                }
+                if (wait <= 0) {
+                    return;
+                }
+                java.util.concurrent.TimeUnit.NANOSECONDS.timedWait(JOINING, wait);
+            }
+        }
+    }
+
     Task async(Plugin plugin, Runnable body, long delay, long period) {
         Task task = new Task(plugin, body, false, period > 0);
         TASKS.put(task.id, task);
         async.execute(() -> {
             try {
                 Thread.sleep(delay * 50);
+                boolean waited = delay > 0;
                 do {
+                    if (waited) {
+                        // Only runs that waited for their tick: one asked for now starts now (a
+                        // join listener may wait for it).
+                        awaitJoins();
+                    }
+                    waited = true;
                     if (task.cancelled) {
                         return;
                     }

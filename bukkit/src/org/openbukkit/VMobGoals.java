@@ -73,7 +73,6 @@ public final class VMobGoals implements MobGoals {
         }
         MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
-        Native.epoch++;
         try {
             return body.run(added.goal) ? 1 : 0;
         } catch (Throwable t) {
@@ -81,7 +80,6 @@ public final class VMobGoals implements MobGoals {
             return 0;
         } finally {
             Ctx.set(previous);
-            Native.epoch++;
         }
     }
 

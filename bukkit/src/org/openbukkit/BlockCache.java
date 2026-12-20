@@ -142,21 +142,21 @@ final class BlockCache {
     /**
      * Another read of the section read last while nothing called the host since: its state
      * without a lookup, or -1. That section lies inside the world, so any position may be asked.
+     * The cache was confirmed by this thread while it ran the callback; as every change of the
+     * callback's owner advances the epoch ({@link Ctx#set}), the same epoch means it still does.
      */
     static int again(VWorld w, int x, int y, int z) {
         BlockCache c = last;
-        if (c != null
-                && c.thread == Thread.currentThread()
-                && c.confirmed == Native.epoch
-                && c.world == w.id
-                && c.lastSy == y >> 4
-                && c.lastSx == x >> 4
-                && c.lastSz == z >> 4
-                && Ctx.mine()) {
-            if (c.hits < ENOUGH_HITS) {
-                c.hits++;
+        return c != null && c.thread == Thread.currentThread() ? c.again(w.id, x, y, z) : -1;
+    }
+
+    /** {@link #again(VWorld, int, int, int)} on this thread's cache. */
+    int again(int w, int x, int y, int z) {
+        if (confirmed == Native.epoch && world == w && lastSy == y >> 4 && lastSx == x >> 4 && lastSz == z >> 4) {
+            if (hits < ENOUGH_HITS) {
+                hits++;
             }
-            return c.lastStates[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
+            return lastStates[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
         }
         return -1;
     }

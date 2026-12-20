@@ -1027,7 +1027,6 @@ public final class Layer implements JvmPlugin {
     public int enable(MemorySegment ctx) {
         MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
-        Native.epoch++;
         try {
             // As Paper: STARTUP plugins see no worlds yet; the worlds then load (WorldInitEvent,
             // WorldLoadEvent), then the POSTWORLD plugins are enabled and the server is loaded.
@@ -1116,7 +1115,6 @@ public final class Layer implements JvmPlugin {
             return SoulCore.STATUS_OK;
         } finally {
             Ctx.set(previous);
-            Native.epoch++;
         }
     }
 
@@ -1189,7 +1187,6 @@ public final class Layer implements JvmPlugin {
     public int disable(MemorySegment ctx) {
         MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
-        Native.epoch++;
         try {
             server.stopping = true;
             server.pluginManager.disablePlugins();
@@ -1198,7 +1195,6 @@ public final class Layer implements JvmPlugin {
             return SoulCore.STATUS_OK;
         } finally {
             Ctx.set(previous);
-            Native.epoch++;
         }
     }
 

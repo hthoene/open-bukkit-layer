@@ -189,7 +189,6 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         }
         MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
-        Native.epoch++;
         long start = System.nanoTime();
         try {
             task.invoke();
@@ -201,7 +200,6 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                 SlowTasks.note(task, took);
             }
             Ctx.set(previous);
-            Native.epoch++;
             if (!task.repeating) {
                 TASKS.remove(task.id);
             }

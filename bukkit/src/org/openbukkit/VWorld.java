@@ -948,12 +948,35 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         MemorySegment kind = s.alloc(4);
         int status = SoulEntities.location(Ctx.current(), entity, at);
         if (status == SoulCore.STATUS_NOT_FOUND) return null;
+        if (status == SoulCore.STATUS_WRONG_OWNER && NativeBatch.entityQueries()) {
+            // The core looks for the entity in every world, and one it cannot reach now refuses
+            // (an unknown UUID in an event, such as a sit plugin's new seat): Paper looks only
+            // in this world.
+            return heldHere(uuid);
+        }
         Ctx.check(status, "World.getEntity location");
         if (Native.handle(at, SoulCore.Location.world) != handle) return null;
         Ctx.check(SoulEntities.kind(Ctx.current(), entity, kind), "World.getEntity type");
         String name = Api.keyName(kind.get(JAVA_INT, 0));
         if (name == null) throw new IllegalStateException("World.getEntity: unknown entity type");
         return VEntity.create(this, uuid, VEntity.typeOf(name));
+    }
+
+    /** The entity with this UUID among this world's entities, null if it has none. */
+    private Entity heldHere(UUID uuid) {
+        List<Found> all = foundInto(
+                (s, items, count) ->
+                        SoulEntities.all_into(Ctx.current(), s.world(handle), SoulCore.KEY_NONE, items, count),
+                ALL_ROOM,
+                "World.getEntity");
+        for (Found f : all) {
+            if (f.uuid.equals(uuid)) {
+                List<Entity> one = new ArrayList<>(1);
+                deliver(List.of(f), one::add);
+                return one.get(0);
+            }
+        }
+        return null;
     }
 
     @Override

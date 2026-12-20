@@ -794,8 +794,17 @@ public final class Layer implements JvmPlugin {
         thread.setContextClassLoader(loader);
         try {
             plugin.getLogger().info("Loading server plugin " + description.getFullName());
+            org.openbukkit.registry.VTag.readBeforePacks();
             try {
                 plugin.onLoad();
+                if (org.openbukkit.registry.VTag.readBeforePacks() && c.bootstrapper == null) {
+                    // Paper has the data packs' tags before plugins load (GSit reads its seat
+                    // blocks then); here they come with the worlds.
+                    Native.log(
+                            SoulCore.LOG_LEVEL_INFO,
+                            description.getName() + " reads tags while it loads; it loads again when they are up");
+                    loadAgain.add(new Deferred(c, forget(plugin, loader)));
+                }
             } catch (Throwable t) {
                 if (!NmsMode.tooEarly(t) || c.bootstrapper != null) {
                     throw t;

@@ -380,8 +380,35 @@ final class EntityEvents {
         return EventStates.Fire.of(e, new ProjectileHitEvent(projectile, target, block, face));
     }
 
+    /** Rider and vehicle of the mounts whose events fired when a plugin seated the rider ({@link #mounted}). */
+    private record Mount(java.util.UUID rider, java.util.UUID vehicle) {}
+
+    private static final java.util.Set<Mount> MOUNTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * The mount events of this mount fired already: the server's own for it do not fire again
+     * (the server sends them only while a plugin listens).
+     */
+    static void mounted(java.util.UUID rider, java.util.UUID vehicle) {
+        if (Events.listens(EntityMountEvent.class) || Events.listens(VehicleEnterEvent.class)) {
+            MOUNTED.add(new Mount(rider, vehicle));
+        }
+    }
+
+    /** The mount {@link #mounted} announced did not happen. */
+    static void notMounted(java.util.UUID rider, java.util.UUID vehicle) {
+        MOUNTED.remove(new Mount(rider, vehicle));
+    }
+
     private static Events.State vehicle(int kind, MemorySegment e) {
         boolean enter = kind == SoulEvents.EVENT_VEHICLE_ENTER;
+        if (enter && !MOUNTED.isEmpty()) {
+            Entity rider = entity(e, SoulEvents.VehicleEvent.passenger);
+            Entity on = entity(e, SoulEvents.VehicleEvent.vehicle);
+            if (rider != null && on != null && MOUNTED.remove(new Mount(rider.getUniqueId(), on.getUniqueId()))) {
+                return null;
+            }
+        }
         boolean mount = Events.listens(enter ? EntityMountEvent.class : EntityDismountEvent.class);
         boolean vehicleEvent = Events.listens(enter ? VehicleEnterEvent.class : VehicleExitEvent.class);
         if (!mount && !vehicleEvent) {

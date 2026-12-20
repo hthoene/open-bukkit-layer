@@ -384,8 +384,12 @@ public interface NmsHost {
         return null;
     }
 
-    /** Puts an entity on a vehicle; false when it cannot ride it. */
-    default boolean mount(UUID rider, UUID vehicle) {
+    /**
+     * Puts an entity on a vehicle {@link #spawnEntity} just made for a plugin that seated it first
+     * ({@code startRiding} before {@code addNewEntity}): the mount events fire now, as Paper fires
+     * them while the plugin seats it; false when one is cancelled or it cannot ride it.
+     */
+    default boolean mount(UUID rider, Entity vehicle) {
         return false;
     }
 

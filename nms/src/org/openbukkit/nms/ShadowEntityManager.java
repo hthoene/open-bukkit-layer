@@ -54,7 +54,7 @@ final class ShadowEntityManager extends PersistentEntitySectionManager<Entity> {
             return false;
         }
         for (Entity rider : entity.getPassengers()) {
-            if (!Nms.host().mount(rider.getUUID(), info.uuid())) {
+            if (!Nms.host().mount(rider.getUUID(), info)) {
                 Nms.host().removeEntity(info.uuid());
                 return false;
             }

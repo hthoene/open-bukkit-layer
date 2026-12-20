@@ -139,6 +139,16 @@ final class ShadowLevel extends ServerLevel {
         return dimensionName;
     }
 
+    /**
+     * Paper's {@code ServerLevel[<level name>]}, the name {@code CraftWorld.getName} gives: Mojang's
+     * reads the level data the shadow level does not have (plugins log entities, whose text shows
+     * their level).
+     */
+    @Override
+    public String toString() {
+        return "ServerLevel[" + ((org.bukkit.World) Nms.host().bukkitWorld(dimensionName)).getName() + "]";
+    }
+
     @SuppressWarnings("unchecked")
     List<ServerPlayer> playerList() {
         return (List<ServerPlayer>) Fields.get(this, ServerLevel.class, "players");

@@ -271,7 +271,11 @@ final class Probe {
                 continue;
             }
             read(path, "World.getBlockAt", () -> {
-                probe(path, w.getBlockAt(w.getSpawnLocation()), writes);
+                // Only a loaded chunk: Paper loads an unloaded one synchronously, which can hang its main thread.
+                Block spawn = w.getBlockAt(w.getSpawnLocation());
+                if (w.isChunkLoaded(spawn.getX() >> 4, spawn.getZ() >> 4)) {
+                    probe(path, spawn, writes);
+                }
                 return null;
             });
             for (Player p : w.getPlayers()) {

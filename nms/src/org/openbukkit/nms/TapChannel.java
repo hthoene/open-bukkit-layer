@@ -848,7 +848,7 @@ final class TapChannel extends AbstractChannel {
         Nms.host().sendPacket(p, body, true);
     }
 
-    private static SocketAddress address(String text) {
+    static SocketAddress address(String text) {
         if (text != null) {
             int colon = text.lastIndexOf(':');
             if (colon > 0) {
@@ -936,21 +936,42 @@ final class TapChannel extends AbstractChannel {
     static final class Server extends AbstractServerChannel {
         final InlineLoop loop = new InlineLoop();
         private final ChannelConfig config = new DefaultChannelConfig(this);
-        private final SocketAddress local;
         private volatile boolean open = true;
-
-        Server() {
-            this.local = new InetSocketAddress(InetAddress.ofLiteral("0.0.0.0"), 0);
-        }
 
         @Override
         protected boolean isCompatible(EventLoop eventLoop) {
             return eventLoop == loop;
         }
 
+        /**
+         * The game port as Paper's listening channel is bound to ({@code server-ip}, else the
+         * wildcard address): plugins compare their channels' local port with the server's port
+         * before they serve them (resource pack servers on the game port).
+         */
         @Override
         protected SocketAddress localAddress0() {
-            return local;
+            InetAddress address = InetAddress.ofLiteral("0.0.0.0");
+            int port;
+            try {
+                port = org.bukkit.Bukkit.getPort();
+                String ip = org.bukkit.Bukkit.getIp();
+                if (ip != null && !ip.isBlank()) {
+                    address = InetAddress.ofLiteral(ip.trim());
+                }
+            } catch (IllegalArgumentException e) {
+                // a host name: the wildcard address
+                port = org.bukkit.Bukkit.getPort();
+            } catch (RuntimeException e) {
+                // before the server runs
+                port = 0;
+            }
+            return new InetSocketAddress(address, port);
+        }
+
+        /** Not cached: the port is known only once the server runs. */
+        @Override
+        public SocketAddress localAddress() {
+            return localAddress0();
         }
 
         @Override

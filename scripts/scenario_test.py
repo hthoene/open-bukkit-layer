@@ -38,6 +38,7 @@ Step syntax (strings):
                            refuse ("view: violation ...")
   probe <label> <query>    records a probe answer (ssprobe queries: player, perm, blocks, ...)
   run <label> <command>    records what a console command prints to the log
+  log <label> <regex>      records the log lines so far that match (what a plugin reported at its start)
   motd <label>             records the server list entries of 8 requests (description, players)
 """
 
@@ -445,6 +446,9 @@ def step(side, s, masks, drop=()):
         side.server.send(command)
         time.sleep(RUN_WAIT)
         return "console:" + label, console_lines(side.server.text()[start:], masks, drop)
+    elif word == "log":
+        label, _, rx = rest.partition(" ")
+        return "log:" + label, [l for l in console_lines(side.server.text(), masks, drop) if re.search(rx, l)]
     elif word == "files":
         # The names in a folder of the server (None if it is missing): what a plugin left on disk.
         label, _, path = rest.partition(" ")

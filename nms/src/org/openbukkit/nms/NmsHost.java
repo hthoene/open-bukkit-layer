@@ -40,6 +40,29 @@ public interface NmsHost {
         return false;
     }
 
+    /** {@link #httpWrite}: written. */
+    int HTTP_OK = 0;
+    /** {@link #httpWrite}: the connection's buffer is full; an event tells when it has room. */
+    int HTTP_FULL = 1;
+    /** {@link #httpWrite}: the connection is closed. */
+    int HTTP_CLOSED = 2;
+
+    /**
+     * Starts or stops passing HTTP requests of the game port to {@link HttpChannel} (plugin
+     * interface {@code soulshale.network} 1.5); false when the server cannot.
+     */
+    default boolean httpTap(boolean on) {
+        return false;
+    }
+
+    /** Writes bytes to an HTTP connection a plugin took: {@link #HTTP_OK} or another result. */
+    default int httpWrite(long connection, byte[] data) {
+        return HTTP_CLOSED;
+    }
+
+    /** Closes an HTTP connection a plugin took once what was written is sent. */
+    default void httpClose(long connection) {}
+
     /**
      * Whether the server talks to a connection in any state ({@link #sendConnection} and the
      * others; plugin interface {@code soulshale.network} 1.1).

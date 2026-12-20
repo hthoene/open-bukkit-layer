@@ -167,6 +167,10 @@ public final class NativeAccess {
 
     /** The block state id, or -1 outside the world. */
     public static int state(World world, int x, int y, int z) {
+        int again = BlockCache.again((VWorld) world, x, y, z);
+        if (again >= 0) {
+            return again;
+        }
         if (x < -30000000 || x >= 30000000 || z < -30000000 || z >= 30000000) return -1;
         int cached = BlockCache.state((VWorld) world, x, y, z);
         if (cached >= 0) {

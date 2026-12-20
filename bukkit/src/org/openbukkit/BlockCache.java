@@ -45,12 +45,16 @@ final class BlockCache {
     private static final int SLOTS = 512;
 
     private static final long EMPTY = Long.MIN_VALUE;
+    /** No section has this Y ({@code y >> 4} of an int never is). */
+    private static final int NO_SECTION = Integer.MIN_VALUE;
     /** Reads straight from the server after the cache was dropped, before it fills again. */
     private static final int WARM_UP = 16;
     /** Fills judged at once: fewer than {@link #MIN_HITS} reads per fill do not pay for them. */
     private static final int JUDGED = 16;
 
     private static final int MIN_HITS = 32;
+    /** Hits beyond this many change no judgement: counting stops there, so repeated reads store nothing. */
+    private static final int ENOUGH_HITS = JUDGED * MIN_HITS;
     /** Reads straight from the server after fills did not pay. */
     private static final int BACK_OFF = 4096;
 
@@ -71,8 +75,14 @@ final class BlockCache {
     private final long[] heightKeys = new long[HEIGHT_SLOTS];
     private final int[][] heights = new int[HEIGHT_SLOTS][];
 
-    /** The section read last and its states: consecutive reads of one section skip the lookup. */
-    private long lastKey = EMPTY;
+    /**
+     * The section read last (its section coordinates, {@link #NO_SECTION} for none) and its
+     * states: consecutive reads of one section skip the lookup.
+     */
+    private int lastSx;
+
+    private int lastSy = NO_SECTION;
+    private int lastSz;
 
     private short[] lastStates;
 
@@ -130,6 +140,28 @@ final class BlockCache {
     }
 
     /**
+     * Another read of the section read last while nothing called the host since: its state
+     * without a lookup, or -1. That section lies inside the world, so any position may be asked.
+     */
+    static int again(VWorld w, int x, int y, int z) {
+        BlockCache c = last;
+        if (c != null
+                && c.thread == Thread.currentThread()
+                && c.confirmed == Native.epoch
+                && c.world == w.id
+                && c.lastSy == y >> 4
+                && c.lastSx == x >> 4
+                && c.lastSz == z >> 4
+                && Ctx.mine()) {
+            if (c.hits < ENOUGH_HITS) {
+                c.hits++;
+            }
+            return c.lastStates[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
+        }
+        return -1;
+    }
+
+    /**
      * Vanilla's {@code getHeight} of heightmap {@code map} ({@code blocks.heights}) at a column of
      * a loaded chunk as the cache has it, or {@link Integer#MIN_VALUE}: the caller asks the server.
      * A chunk's map is read whole with one call, which answers this read too, so filling always pays.
@@ -182,11 +214,13 @@ final class BlockCache {
         int sx = x >> 4;
         int sy = y >> 4;
         int sz = z >> 4;
-        long k = pack(sx, sy, sz);
-        if (k == lastKey) {
-            hits++;
+        if (sy == lastSy && sx == lastSx && sz == lastSz) {
+            if (hits < ENOUGH_HITS) {
+                hits++;
+            }
             return lastStates[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
         }
+        long k = pack(sx, sy, sz);
         int slot = slot(k);
         if (keys[slot] != k) {
             slot ^= 1;
@@ -195,8 +229,12 @@ final class BlockCache {
             }
         }
         recent[slot >> 1] = (slot & 1) != 0;
-        hits++;
-        lastKey = k;
+        if (hits < ENOUGH_HITS) {
+            hits++;
+        }
+        lastSx = sx;
+        lastSy = sy;
+        lastSz = sz;
         lastStates = states[slot];
         return lastStates[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
     }
@@ -222,7 +260,7 @@ final class BlockCache {
     }
 
     private int miss(int w, int sx, int sy, int sz, long k, int x, int y, int z) {
-        lastKey = EMPTY;
+        lastSy = NO_SECTION;
         if (direct > 0) {
             direct--;
             return -1;
@@ -252,7 +290,7 @@ final class BlockCache {
         keys[slot] = k;
         recent[slot >> 1] = (slot & 1) != 0;
         if (++fills == JUDGED) {
-            if (hits < JUDGED * MIN_HITS) {
+            if (hits < ENOUGH_HITS) {
                 direct = BACK_OFF;
             }
             fills = 0;
@@ -266,7 +304,7 @@ final class BlockCache {
         if (valid) {
             Arrays.fill(keys, EMPTY);
             Arrays.fill(heightKeys, EMPTY);
-            lastKey = EMPTY;
+            lastSy = NO_SECTION;
             valid = false;
             direct = WARM_UP;
         }

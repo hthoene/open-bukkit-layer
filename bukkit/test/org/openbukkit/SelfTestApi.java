@@ -200,6 +200,15 @@ final class SelfTestApi {
             refused = "Use BukkitRunnable#runTaskTimer(Plugin, long, long)".equals(e.getMessage());
         }
         check(refused, "BukkitScheduler's BukkitRunnable overloads refuse as on Paper");
+        String timer;
+        try {
+            ((org.bukkit.craftbukkit.scheduler.CraftScheduler) Layer.server.getScheduler())
+                    .runTaskTimer(null, (Object) runnable, 0L, 1L);
+            timer = "accepted";
+        } catch (IllegalArgumentException e) {
+            timer = e.getMessage();
+        }
+        check("Plugin cannot be null".equals(timer), "CraftScheduler.runTaskTimer(Plugin, Object, long, long) (ESU)");
         Class<?> effect = Impl.of(Class.forName("org.openbukkit.registry.KeyedClasses$Effect"));
         var ctor = effect.getDeclaredConstructor(org.bukkit.NamespacedKey.class, String.class);
         ctor.setAccessible(true);

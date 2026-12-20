@@ -144,6 +144,12 @@ public final class NmsMode {
     private static final String LOCALE_LIB = "/localelib/LocaleManager.class";
 
     /**
+     * ParticleLib (shaded under any package; BetterRTP): sends particles as Minecraft's packets,
+     * the class names joined from the server's package at runtime.
+     */
+    private static final String PARTICLE_LIB = "/particle/utils/PlayerConnectionCache.class";
+
+    /**
      * Volmit's packed plugin classes (Iris): XZ-packed in one resource and unpacked into a jar
      * only while the plugin loads, so the scan reads none of them; Iris needs Minecraft's
      * internals (its world generation adapters).
@@ -183,7 +189,8 @@ public final class NmsMode {
                 if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES)
                         || e.getName().endsWith(TAKENAKA_PLATFORMS)
                         || e.getName().endsWith(LAMP_ARGUMENT_TYPES)
-                        || e.getName().endsWith(LOCALE_LIB)) {
+                        || e.getName().endsWith(LOCALE_LIB)
+                        || e.getName().endsWith(PARTICLE_LIB)) {
                     // cloud (shaded under any package) maps Brigadier's argument types through Minecraft's registry
                     return e.getName();
                 }

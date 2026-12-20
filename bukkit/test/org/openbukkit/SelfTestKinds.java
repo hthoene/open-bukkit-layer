@@ -736,6 +736,9 @@ final class SelfTestKinds {
                         != null,
                 "cloud's argument types start NMS mode (AdvancedServerList)");
         check(
+                scan.apply(java.util.Map.of("me/x/libs/particle/utils/PlayerConnectionCache.class", "")) != null,
+                "ParticleLib starts NMS mode (BetterRTP)");
+        check(
                 scan.apply(java.util.Map.of(
                                 "plugin.yml", "name: F\nlibraries:\n  - dev.jorel:commandapi-paper-shade:12.1.0\n"))
                         != null,
@@ -749,6 +752,10 @@ final class SelfTestKinds {
         check(
                 scan.apply(java.util.Map.of("x/lib/takenaka/accessor/platform/MapperPlatforms.class", "")) != null,
                 "takenaka's accessors start NMS mode (ScreamingBedWars)");
+        java.util.logging.Logger plugin = Layer.pluginLogger("SelfTestPluginLog");
+        check(
+                plugin.getHandlers().length == 0 && plugin.getUseParentHandlers(),
+                "a plugin's logger logs through its parents, which it can turn off (BetterRTP)");
         legacyBytecode();
     }
 

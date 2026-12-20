@@ -117,6 +117,9 @@ public final class Taps {
      */
     static void afterJoin(UUID player) {
         TapChannel c = BY_PLAYER.get(player);
+        if (c != null) {
+            c.loop.release();
+        }
         net.minecraft.server.level.ServerPlayer p = Mirrors.player(player);
         if (c != null
                 && c.isActive()
@@ -455,6 +458,7 @@ public final class Taps {
         if (c == null) {
             return;
         }
+        c.loop.hold();
         synchronized (c.stateLock) {
             if (c.state == CONFIGURATION) {
                 c.enter(PLAY);
@@ -467,6 +471,7 @@ public final class Taps {
     static void quit(UUID player) {
         TapChannel c = BY_PLAYER.remove(player);
         if (c != null) {
+            c.loop.release();
             closeQuietly(c);
         }
     }

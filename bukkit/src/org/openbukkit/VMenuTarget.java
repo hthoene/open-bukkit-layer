@@ -23,6 +23,11 @@ record VMenuTarget(int kind, long world, UUID owner, Location pos, Location othe
             return entity(SoulMenuTargets.MENU_OWNER_TRADER, m.trader);
         }
         if (top instanceof VPlayerInventory p) return entity(SoulMenuTargets.MENU_OWNER_PLAYER, p.getHolder());
+        if (SoulMenuTargets.hostMinor() >= 1) {
+            if (top instanceof VMountInventory m) return entity(SoulMenuTargets.MENU_OWNER_MOUNT, m.mount);
+            if (top instanceof VMobInventory m && m.containerEntity() != null)
+                return entity(SoulMenuTargets.MENU_OWNER_ENTITY, m.containerEntity());
+        }
         if (top instanceof VEnderChest e) return entity(SoulMenuTargets.MENU_OWNER_ENDER, (VPlayer) e.getHolder());
         if (top instanceof VContainerState.VDoubleChest chest) {
             if (!((VBlockInventory) chest.getLeftSide()).live() || !((VBlockInventory) chest.getRightSide()).live())

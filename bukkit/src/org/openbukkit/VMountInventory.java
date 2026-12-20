@@ -76,6 +76,11 @@ public abstract class VMountInventory extends VInventory
     }
 
     @Override
+    public java.util.List<org.bukkit.entity.HumanEntity> getViewers() {
+        return VPlayerMenus.entityViewers(this);
+    }
+
+    @Override
     public InventoryType getType() {
         return InventoryType.CHEST;
     }

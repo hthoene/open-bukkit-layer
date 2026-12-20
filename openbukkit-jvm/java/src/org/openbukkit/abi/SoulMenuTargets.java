@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.menu_targets 1.0: its constants, records and functions. */
+/** Interface soulshale.menu_targets 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulMenuTargets {
     private SoulMenuTargets() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     // Constants menu_owner.
     public static final int MENU_OWNER_BLOCK = 1;
@@ -23,6 +23,8 @@ public final class SoulMenuTargets {
     public static final int MENU_OWNER_ENDER = 4;
     public static final int MENU_OWNER_TRADER = 5;
     public static final int MENU_OWNER_STATION = 6;
+    public static final int MENU_OWNER_ENTITY = 7;
+    public static final int MENU_OWNER_MOUNT = 8;
 
     /** Record MenuTarget: layout, size and field offsets. */
     public static final class MenuTarget {
@@ -55,7 +57,7 @@ public final class SoulMenuTargets {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.menu_targets";
     public static final int MAJOR = 1;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

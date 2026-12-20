@@ -59,6 +59,11 @@ public abstract class VMobInventory extends VInventory {
                 "Inventory.setItem");
     }
 
+    /** A container entity (a chest or hopper minecart, a chest boat) with a menu of its own, else null. */
+    Entity containerEntity() {
+        return container != null ? mob : null;
+    }
+
     @Override
     public int getSize() {
         if (mob instanceof org.bukkit.entity.Allay) return 1;
@@ -78,7 +83,7 @@ public abstract class VMobInventory extends VInventory {
 
     @Override
     public List<HumanEntity> getViewers() {
-        return List.of();
+        return VPlayerMenus.entityViewers(this);
     }
 
     @Override

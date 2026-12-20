@@ -83,6 +83,26 @@ final class Events {
             Map.entry("org/bukkit/event/world/AsyncStructureSpawnEvent", StructureEvents.KIND),
             Map.entry("org/bukkit/event/world/AsyncStructureGenerateEvent", StructureEvents.KIND));
 
+    /**
+     * Event classes that need a second native kind besides {@link #KINDS}: {@code
+     * ArrowBodyCountChangeEvent} comes with the respawn and from the server's stuck arrows
+     * (events 1.38; an older server never fires that action).
+     */
+    static final Map<String, Integer> ALSO =
+            Map.of("org/bukkit/event/entity/ArrowBodyCountChangeEvent", SoulEvents.EVENT_GAMEPLAY_ACTION);
+
+    /** Adds the native kinds of the event class {@code internalName} to {@code kinds}. */
+    static void kindsOf(String internalName, Set<Integer> kinds) {
+        Integer kind = KINDS.get(internalName);
+        if (kind != null) {
+            kinds.add(kind);
+            Integer also = ALSO.get(internalName);
+            if (also != null) {
+                kinds.add(also);
+            }
+        }
+    }
+
     /** True while Bukkit listeners of a menu event run: menu changes they make wait for the next tick. */
     static boolean inMenuEvent;
 
@@ -152,6 +172,10 @@ final class Events {
         Integer kind = KINDS.get(type.getName().replace('.', '/'));
         if (kind != null && LATE && started && !subscribed.contains(kind)) {
             subscribeLate(kind);
+        }
+        Integer also = ALSO.get(type.getName().replace('.', '/'));
+        if (also != null && LATE && started && !subscribed.contains(also)) {
+            subscribeLate(also);
         }
         if (kind != null && !subscribed.contains(kind) && warned.add(type)) {
             Native.log(

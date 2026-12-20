@@ -996,10 +996,7 @@ public final class Layer implements JvmPlugin {
             }
             for (PoolEntry p : model.constantPool()) {
                 if (p instanceof ClassEntry ce) {
-                    Integer kind = Events.KINDS.get(ce.asInternalName());
-                    if (kind != null) {
-                        kinds.add(kind);
-                    }
+                    Events.kindsOf(ce.asInternalName(), kinds);
                     if (ServerPackets.CLASSES.contains(ce.asInternalName())) {
                         packetEvents.add(ce.asInternalName());
                     }
@@ -1010,9 +1007,8 @@ public final class Layer implements JvmPlugin {
             for (var method : model.methods()) {
                 var params = method.methodTypeSymbol().parameterList();
                 String d = params.size() == 1 ? params.getFirst().descriptorString() : "";
-                Integer kind = d.startsWith("L") ? Events.KINDS.get(d.substring(1, d.length() - 1)) : null;
-                if (kind != null) {
-                    kinds.add(kind);
+                if (d.startsWith("L")) {
+                    Events.kindsOf(d.substring(1, d.length() - 1), kinds);
                 }
             }
         }

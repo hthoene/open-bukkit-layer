@@ -273,10 +273,13 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     /** A copy of the entity with all its data, in no world yet ({@code World.addEntity} spawns it). */
     @Override
     default Entity copy() {
+        if (this instanceof org.bukkit.entity.HumanEntity) {
+            throw new UnsupportedOperationException("Cannot copy human entities"); // as Paper
+        }
         org.bukkit.entity.EntitySnapshot snapshot =
                 this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0 ? snapshotNow() : createSnapshot();
         if (snapshot == null) {
-            throw new IllegalArgumentException("Error creating new entity."); // as Paper: a player has no copy
+            throw new IllegalArgumentException("Error creating new entity.");
         }
         return VWorldGaps.Unspawned.create(
                 (VWorld) getWorld(), getType(), getLocation(), VEntityKinds.compound(snapshot.getAsString()));
@@ -284,10 +287,13 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default Entity copy(Location to) {
+        if (this instanceof org.bukkit.entity.HumanEntity) {
+            throw new UnsupportedOperationException("Cannot copy human entities"); // as Paper
+        }
         org.bukkit.entity.EntitySnapshot snapshot =
                 this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0 ? snapshotNow() : createSnapshot();
         if (snapshot == null) {
-            throw new IllegalArgumentException("Error creating new entity."); // as Paper: a player has no copy
+            throw new IllegalArgumentException("Error creating new entity.");
         }
         return snapshot.createEntity(to);
     }

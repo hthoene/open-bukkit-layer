@@ -121,7 +121,8 @@ def _pickup_chain(events):
 KNOWN_EVENTS = [
     (r"^_startup$", lambda e: e.get("ev") == "PlayerFailMoveEvent",
      "Paper refuses a bot's first move after its join (MOVED_TOO_QUICKLY with from = to) when the join took long"),
-    (r"", lambda e: e.get("ev") == "BlockFromToEvent" and (_block_y(e.get("f", {}).get("getBlock")) or 199) < 199,
+    (r"", lambda e: e.get("ev") in ("BlockFromToEvent", "FluidLevelChangeEvent")
+     and (_block_y(e.get("f", {}).get("getBlock")) or 199) < 199,
      "the water of the fluid scenario that left the test platform falls on outside the reset area, in the "
      "harness's timing"),
     (r"", lambda e: e.get("ev") == "EntityLandEvent" and e.get("f", {}).get("getEntityType") in ("DROPPED_ITEM", "ITEM",

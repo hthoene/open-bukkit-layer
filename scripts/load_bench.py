@@ -192,25 +192,18 @@ def ratio(a, b):
     return f"{a / b:.2f}×" if a and b else "–"
 
 
-# Gates of one side's VBench calls against each other, checked whenever Soulshale ran: (call,
-# reference call, largest ratio). A cancellable server event with one trivial listener
-# (EntityDamageEvent through Damageable.damage), which on this layer crosses from the native
-# server into the JVM, against the same call without a listener: about 1.4 since the event's
-# Bukkit side is built without lookups by name, 2.3 before (Paper: 1.1).
-SELF_GATES = [("Damageable.damage (1 damage listener)", "Damageable.damage (no damage listener)", 1.8)]
+# Gates against Paper checked whenever Soulshale ran: (VBench call, largest Soulshale / Paper ratio
+# of the same run); a run without Paper's value fails them. A cancellable server event with one
+# trivial listener (EntityDamageEvent through Damageable.damage), which on this layer crosses from
+# the native server into the JVM. It was gated against the same call without a listener (at most
+# 1.8×), but that call no longer reaches the JVM at all and got much faster (1721 to 749 ns, below
+# Paper's), so the ratio punished the faster path; Paper is the reference that plugins feel.
+PAPER_GATES = [("Damageable.damage (1 damage listener)", 1.8)]
 
 
-def self_gate_failures(results):
-    """The SELF_GATES whose call costs Soulshale more than the limit times its reference call."""
-    failures = []
-    soul = results.get("soulshale", {}).get("vbench", {})
-    for name, ref, limit in SELF_GATES:
-        a, b = soul.get(ref), soul.get(name)
-        if not a or not b:
-            failures.append(f"gate {name}: not measured")
-        elif b / a > limit:
-            failures.append(f"gate {name}: {b / a:.2f}× of {ref} is above {limit}×")
-    return failures
+def paper_gate_failures(results):
+    """The PAPER_GATES whose call costs Soulshale more than the limit times Paper's in this run."""
+    return gate_failures([f"{name}={limit}" for name, limit in PAPER_GATES], results)
 
 
 def gate_failures(gates, results):
@@ -300,7 +293,7 @@ def main():
                                       bt_known(args.known))
     failures += [f"log guard: {k} ({v[:200]})" for k, v in sorted(guard.items())]
     if "soulshale" in results:
-        failures += self_gate_failures(results)
+        failures += paper_gate_failures(results)
     report = {"plugins": args.plugins.split(","), "bots": args.bots, "hold_s": args.hold,
               "paper_version": args.paper_version, "results": results, "failures": failures}
     with open(os.path.join(args.out, "report.json"), "w") as fh:

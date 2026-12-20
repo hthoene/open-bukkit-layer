@@ -475,6 +475,20 @@ final class ScenarioProbe implements CommandExecutor {
         if (value instanceof org.bukkit.enchantments.Enchantment e) {
             out.put("max_level", e.getMaxLevel());
         }
+        if (value instanceof org.bukkit.potion.PotionType t) {
+            out.put(
+                    "effect_type",
+                    t.getEffectType() == null
+                            ? null
+                            : t.getEffectType().getKey().toString());
+            out.put("instant", t.isInstant());
+            out.put(
+                    "effects",
+                    t.getPotionEffects().stream()
+                            .map(e -> e.getType().getKey() + " " + e.getDuration() + " " + e.getAmplifier() + " "
+                                    + e.isAmbient() + " " + e.hasParticles() + " " + e.hasIcon())
+                            .toList());
+        }
         return out;
     }
 

@@ -19,6 +19,82 @@ final class SelfTestEvents {
     }
 
     /**
+     * Resting native subscriptions (events 1.40): a kind rests only while no listener hears it, a
+     * registration arms it again, and one that comes between the check and the rest arms it again
+     * at once; a plugin's own {@code HandlerList.register} is redirected so that it arms them too.
+     */
+    static void restingEvents() throws Exception {
+        java.util.List<String> calls = new java.util.ArrayList<>();
+        RestingEvents.Arm arm = (handle, on) -> calls.add(handle + (on ? "+" : "-"));
+        var k = new RestingEvents.Kind(org.openbukkit.abi.SoulEvents.EVENT_ENTITY_DAMAGE, new long[] {7, 8});
+        check(
+                k.rest(kind -> false, arm) && k.resting && calls.equals(java.util.List.of("7-", "8-")),
+                "a kind without listeners rests all its subscriptions");
+        calls.clear();
+        k.wake(kind -> false, arm);
+        check(k.resting && calls.isEmpty(), "a resting kind stays resting without a listener");
+        k.wake(kind -> true, arm);
+        check(!k.resting && calls.equals(java.util.List.of("7+", "8+")), "a listener arms a resting kind");
+        calls.clear();
+        check(
+                !k.rest(kind -> true, arm) && !k.resting && calls.equals(java.util.List.of("7-", "8-", "7+", "8+")),
+                "a listener registered while the kind goes to rest arms it again at once");
+        var handlers = org.bukkit.event.entity.EntityDamageByEntityEvent.getHandlerList();
+        boolean before = RestingEvents.heard(org.openbukkit.abi.SoulEvents.EVENT_ENTITY_DAMAGE);
+        var plugin = (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(
+                SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class},
+                (proxy, m, a) -> switch (m.getName()) {
+                    case "getName" -> "Test";
+                    case "isEnabled" -> true;
+                    default -> null;
+                });
+        var listener = new org.bukkit.plugin.RegisteredListener(
+                new org.bukkit.event.Listener() {}, (l, e) -> {}, org.bukkit.event.EventPriority.NORMAL, plugin, false);
+        ClassLoader rewriting = new ClassLoader(SelfTest.class.getClassLoader()) {
+            @Override
+            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                if (!name.equals(ListenerSample.class.getName())) {
+                    return super.loadClass(name, resolve);
+                }
+                synchronized (getClassLoadingLock(name)) {
+                    Class<?> c = findLoadedClass(name);
+                    if (c == null) {
+                        try (InputStream in = getParent().getResourceAsStream(name.replace('.', '/') + ".class")) {
+                            byte[] b = ListenerCalls.rewrite(in.readAllBytes(), null);
+                            c = defineClass(name, b, 0, b.length);
+                        } catch (java.io.IOException e) {
+                            throw new ClassNotFoundException(name, e);
+                        }
+                    }
+                    return c;
+                }
+            }
+        };
+        byte[] original;
+        try (InputStream in = SelfTest.class
+                .getClassLoader()
+                .getResourceAsStream(ListenerSample.class.getName().replace('.', '/') + ".class")) {
+            original = in.readAllBytes();
+        }
+        boolean redirected =
+                java.lang.classfile.ClassFile.of().parse(ListenerCalls.rewrite(original, null)).methods().stream()
+                        .flatMap(m -> m.code().stream())
+                        .flatMap(c -> c.elementList().stream())
+                        .anyMatch(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction ii
+                                && ii.owner().asInternalName().equals("org/openbukkit/ListenerCalls"));
+        rewriting
+                .loadClass(ListenerSample.class.getName())
+                .getMethod("add", org.bukkit.event.HandlerList.class, org.bukkit.plugin.RegisteredListener.class)
+                .invoke(null, handlers, listener);
+        boolean heard = RestingEvents.heard(org.openbukkit.abi.SoulEvents.EVENT_ENTITY_DAMAGE);
+        handlers.unregister(listener);
+        check(
+                redirected && heard && RestingEvents.heard(org.openbukkit.abi.SoulEvents.EVENT_ENTITY_DAMAGE) == before,
+                "HandlerList.register of a plugin class goes through the layer, and its listener hears the kind");
+    }
+
+    /**
      * The events protection plugins rely on (#652): hanging, entity placing, armour stand,
      * bucket, sign and lingering potion actions, item drops; the pre-login events come with
      * their own native kind where the server has it, and a refusal there ends the login.

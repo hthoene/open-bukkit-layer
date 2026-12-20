@@ -163,7 +163,8 @@ final class LivingEvents {
                 hand,
                 e.get(JAVA_FLOAT, SoulEvents.ShootBowEvent.force),
                 true);
-        return EventStates.Fire.of(e, event);
+        // The projectile has its motion and fire before the event: no fresh values for it.
+        return ((VEntity) projectile).announcedBy(EventStates.Fire.of(e, event), false);
     }
 
     private static Events.State changeBlock(MemorySegment e) {

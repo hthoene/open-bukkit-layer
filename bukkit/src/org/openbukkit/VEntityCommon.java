@@ -109,6 +109,8 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public void setFireTicks(int ticks) {
+        // A bolt not in the world yet keeps a fresh entity's fire: setting that changes nothing.
+        if (ticks == 0 && freshUntilSpawn()) return;
         setProp(SoulEntities.prop.FIRE_TICKS, ticks, "Entity.setFireTicks");
     }
 
@@ -355,6 +357,7 @@ public abstract class VEntityCommon extends VEntityBase {
     @Override
     public org.bukkit.util.Vector getVelocity() {
         checkSession();
+        if (freshUntilSpawn()) return new org.bukkit.util.Vector();
         if (removedData == null && VEntityKinds.detached(this) == null && NativeProps.hasVelocity()) {
             var s = Native.scratch();
             MemorySegment out = s.alloc(SoulCore.Vec3.SIZE);
@@ -376,6 +379,8 @@ public abstract class VEntityCommon extends VEntityBase {
         double x = velocity.getX();
         double y = velocity.getY();
         double z = velocity.getZ();
+        // A bolt not in the world yet keeps a fresh entity's motion: setting that changes nothing.
+        if (velocity.isZero() && freshUntilSpawn()) return;
         if (removedData != null || VEntityKinds.detached(this) != null) {
             VEntityKinds.merge(this, "Motion", List.of(x, y, z));
             return;

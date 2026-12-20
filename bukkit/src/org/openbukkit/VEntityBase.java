@@ -162,6 +162,10 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     }
 
     long pendingEpoch = -1;
+    /** Whether the event that announced the pending entity still runs (see {@link #announcedBy}). */
+    private boolean inAnnouncingEvent;
+    /** Whether the server adds the pending entity as a fresh one (see {@link #announcedBy}). */
+    private boolean fresh;
 
     /** An entity about to be added at a place: reads before it exists answer from here. */
     static Entity pending(VWorld world, UUID uuid, EntityType type, Location at) {
@@ -464,7 +468,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     @Override
     public java.util.Set<org.bukkit.entity.Player> getTrackedBy() {
         checkSession();
-        if (VWorldGaps.Unspawned.isUnspawned(this) || removedRiders != null) return java.util.Set.of();
+        if (VWorldGaps.Unspawned.isUnspawned(this) || removedRiders != null || awaitsSpawn()) {
+            return java.util.Set.of();
+        }
         var s = Native.scratch();
         int[] status = new int[1];
         List<UUID> ids = EntityApi.uuids(sink -> SoulEntities.viewers(Ctx.current(), s.uuid(uuid), sink), status);
@@ -518,7 +524,25 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     }
 
     boolean awaitsSpawn() {
-        return pendingEpoch >= 0 && pendingEpoch == Native.epoch;
+        return pendingEpoch >= 0 && (pendingEpoch == Native.epoch || inAnnouncingEvent);
+    }
+
+    /**
+     * Lets the pending entity await its spawn in every stage of the event that announced it, not
+     * only in the first (each stage is a read epoch of its own). {@code fresh}: the server adds it
+     * with a fresh entity's values, which its reads answer until then (Paper's entity has them
+     * before it is added).
+     */
+    EventStates.Fire announcedBy(EventStates.Fire fire, boolean fresh) {
+        if (fire == null) return null;
+        inAnnouncingEvent = true;
+        this.fresh = fresh;
+        return fire.then(() -> inAnnouncingEvent = false);
+    }
+
+    /** Whether a read answers a fresh entity's value: the entity is not in the world yet. */
+    final boolean freshUntilSpawn() {
+        return fresh && awaitsSpawn();
     }
 
     // ----- What the API interfaces of entity kinds ask often (Tameable, Projectile, Ageable,
@@ -544,6 +568,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (this instanceof VEntity v && v.removedData != null) return kept(prop, fallback);
         var state = VWorldGaps.Unspawned.state(this);
         if (state != null) return state.property(prop, fallback);
+        if (freshUntilSpawn()) return fallback;
         checkSession();
         Native.scratch();
         int[] status = new int[1];

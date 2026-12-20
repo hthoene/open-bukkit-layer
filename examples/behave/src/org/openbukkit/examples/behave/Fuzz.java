@@ -261,7 +261,12 @@ final class Fuzz {
             rec.put("r", "!no-target");
             return rec;
         }
-        if (target instanceof Player && m.getName().equals("remove")) {
+        // Replacing or clearing the server's permission system would break every later scenario
+        // (Paper recurses until StackOverflowError once the plugin manager is its own permission
+        // manager); skipped instead of denied so the seeded calls stay the same.
+        if (target instanceof Player && m.getName().equals("remove")
+                || m.getName().equals("overridePermissionManager")
+                || m.getName().equals("clearPermissions")) {
             rec.put("r", "!skipped");
             return rec;
         }

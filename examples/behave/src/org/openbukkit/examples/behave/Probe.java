@@ -74,9 +74,10 @@ import org.bukkit.scheduler.BukkitTask;
  *   <li>{@code World.spawnParticle} of one particle: packets only (also off the main thread).
  *   <li>Chunk data and limited regions of the probe's own generator world: the same block again.
  * </ul>
- * Off Paper's main thread (asynchronous events and tasks, own threads) the probe only reads and
- * spawns a particle: a write of the value just read would race with the tick there and could undo
- * its change, or empty a slot that the tick filled in between. The events the probe's own calls
+ * Off Paper's main thread (asynchronous events and tasks, own threads) the probe writes only what
+ * the tick does not race with: a particle, the fire time of an entity that does not burn, a
+ * player's food level. Other writes of the value just read could undo the tick's change there, and
+ * the empty slot could be filled by the tick in between. The events the probe's own calls
  * cause are left out. Each path is probed at most {@link #PER_EVENT} times between two
  * {@link #begin()}s.
  */
@@ -92,6 +93,7 @@ final class Probe {
     private static final java.util.regex.Pattern SKIP = System.getProperty("behave.probe.skip") == null
             ? null
             : java.util.regex.Pattern.compile(System.getProperty("behave.probe.skip"));
+
     private static final List<String> ENTITIES = List.of("pig", "zombie", "villager", "stand", "cart");
 
     private final Map<String, Integer> probed = new ConcurrentHashMap<>();
@@ -398,8 +400,17 @@ final class Probe {
             l.getWorld().spawnParticle(Particle.CRIT, l, 1, 0, 0, 0, 0);
         });
         if (!writes) {
+            // Off the main thread only writes the tick does not race with: a fire time that stays
+            // (not burning) and a player's food level (it changes only when the player acts).
+            write(path, "Entity.setFireTicks(same,notBurning)", () -> {
+                int ticks = en.getFireTicks();
+                if (ticks <= 0) {
+                    en.setFireTicks(ticks);
+                }
+            });
             if (en instanceof Player p) {
                 read(path, "Player.getHealth", p::getHealth);
+                write(path, "Player.setFoodLevel(same)", () -> p.setFoodLevel(p.getFoodLevel()));
                 inventory(path, "PlayerInventory", p.getInventory(), false);
             }
             return;
@@ -462,9 +473,8 @@ final class Probe {
 
     private void fail(String path, String what, Throwable t) {
         // Numbers and an object's own text ("CraftBlock{...}") vary by server and run.
-        String msg = String.valueOf(t.getMessage())
-                .replaceAll("\\w*\\{.*", "{}")
-                .replaceAll("-?[0-9]+(\\.[0-9]+)?", "#");
+        String msg =
+                String.valueOf(t.getMessage()).replaceAll("\\w*\\{.*", "{}").replaceAll("-?[0-9]+(\\.[0-9]+)?", "#");
         String key = path + " " + what + " " + t.getClass().getSimpleName() + ": "
                 + (msg.length() > 160 ? msg.substring(0, 160) : msg);
         if (failures.merge(key, 1, Integer::sum) == 1) {

@@ -193,6 +193,20 @@ SCENARIOS = [
     {"name": "probe-commands", "steps": ["a /bcmd probe", 'con setblock 4 200 -4 command_block{Command:"bcmd probe"}',
                                          "con setblock 4 200 -3 redstone_block", "wait 1"]},
     {"name": "probe-world-in-event", "steps": ["a /bcmd probe-world", "wait 2"]},
+    # Taking writes inside events (a plugin removes, empties or gives where the event's own code
+    # still holds the object): nothing may be copied or lost.
+    {"name": "take-interact-remove-give", "steps": ["bh policy PlayerInteractAtEntityEvent call:pig:remove",
+                                                    "bh policy PlayerInteractEntityEvent call:playerInventory:setItem:5:STONEx1",
+                                                    "a !interact {eid:pig}", "wait 1"]},
+    {"name": "take-pickup-remove", "steps": [survival(), "bh policy EntityPickupItemEvent call:item:remove",
+                                             "bh call item setPickupDelay 0", "bh call playerA teleport 5.5,200,5.5",
+                                             "wait 2"]},
+    {"name": "take-place-empty-slot", "steps": [survival(), give("OAK_LOGx4"),
+                                                "bh policy BlockPlaceEvent call:playerInventory:setItem:0:null",
+                                                "a !use 1 199 1 1", "wait 1"]},
+    {"name": "take-drop-empty-slot", "steps": [survival(), give("STONEx10"),
+                                               "bh policy PlayerDropItemEvent call:playerInventory:setItem:0:null",
+                                               "a !drop", "wait 1"]},
     {"name": "messages", "steps": ["bh call playerA sendMessage hello_message", "bh call playerA sendActionBar bar_text",
                                    "bh call server broadcast server_text", "wait 1"]},
     # ---------------------------------------------------------------- entities
@@ -268,7 +282,8 @@ LAST = {"name": "kick", "steps": ["bh call playerB kick #0", "wait 2"]}
 STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "break-survival-exp", "drop", "slime",
               "bat-wake", "spread-grass", "lightning", "time", "tnt", "tnt-cancel", "fluid", "bucket-empty",
               "falling-block", "coral-fade", "pig-collide", "bucket-fill", "portal", "probe-plugin-message", "probe-paths", "probe-commands",
-              "probe-world-in-event"}
+              "probe-world-in-event", "take-interact-remove-give", "take-pickup-remove", "take-place-empty-slot",
+              "take-drop-empty-slot"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.
 STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
 

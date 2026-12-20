@@ -81,7 +81,8 @@ final class MenuEvents {
             return p.ownView();
         }
         VMenuInventory top = VMenuInventory.create(p, menuType);
-        VInventoryView open = p.openView;
+        VInventoryView opening = MenuStates.opening(p);
+        VInventoryView open = opening != null ? opening : p.openView;
         Class<? extends VInventoryView> typed = VMenuViews.viewClass(menuType);
         if (open != null && open.top.getType() == top.getType() && (typed == null || typed.isInstance(open))) {
             return open;

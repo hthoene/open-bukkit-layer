@@ -37,6 +37,15 @@ final class MenuStates {
         Ctx.check(status, operation);
     }
 
+    /**
+     * The view of the menu whose {@code InventoryOpenEvent} runs for {@code p} now, null outside
+     * one: events of the menu inside it (a prepare event of what a handler wrote) are on that view,
+     * as on Paper, whose menu has its title before the open event.
+     */
+    static VInventoryView opening(VPlayer p) {
+        return current instanceof MenuOpen open && open.player == p ? open.view : null;
+    }
+
     // ----- Menus
 
     /** The view of a player's menu event: the plugin's when it opened it, else the server menu's. */

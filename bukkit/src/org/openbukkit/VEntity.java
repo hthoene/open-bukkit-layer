@@ -22,6 +22,13 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     volatile VWorldGaps.Unspawned.State draft;
+    /**
+     * NMS mode: the Mojang entity this object is the Bukkit view of while that entity is only in
+     * a shadow level, never added to the world (a plugin's packet-only display, {@code
+     * getBukkitEntity()}): its data is read and written there ({@link NmsEntities#view}).
+     */
+    volatile Object shadow;
+
     boolean inSpawnEvent;
     /** A plugin removed the entity in its spawn event: Paper leaves it out of the world. */
     boolean removedInSpawnEvent;

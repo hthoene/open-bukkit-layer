@@ -900,8 +900,10 @@ final class NmsBridge implements NmsHost {
         if (p != null) {
             return p;
         }
-        // An entity a plugin created in a shadow level only (not in Soulshale's world) has none.
-        return world(e.level().dimension().identifier().toString()).getEntity(uuid);
+        VWorld w = world(e.level().dimension().identifier().toString());
+        org.bukkit.entity.Entity found = w.getEntity(uuid);
+        // An entity a plugin created in a shadow level only (not in Soulshale's world): a view of it, as on Paper.
+        return found != null ? found : NmsEntities.view(e, w);
     }
 
     @Override

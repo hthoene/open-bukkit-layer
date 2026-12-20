@@ -112,6 +112,12 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         running = false;
+        for (UUID mob : mobs.values()) {
+            Entity cow = getServer().getEntity(mob);
+            if (cow != null) {
+                cow.remove();
+            }
+        }
         if (writer != null) {
             writer.interrupt();
         }
@@ -272,7 +278,7 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
     /**
      * Every tick in its own world: feeds up to 32 players (round robin) and changes a block above
      * the spawn; every 5 s gives dirt to players low on it (what survival load bots place) and
-     * puts a cow next to every other player without one (what they attack).
+     * puts a cow next to every fourth player without one (what they attack).
      */
     private void syncTask() {
         ticks++;
@@ -312,8 +318,8 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
                     p.getInventory().addItem(new ItemStack(Material.DIRT, 64));
                 }
             });
-            // Every other player only: a load bot chases a mob near it before it builds.
-            if ((p.getUniqueId().hashCode() & 1) != 0) {
+            // Every fourth player only: a load bot chases a mob near it before it builds.
+            if ((p.getUniqueId().hashCode() & 3) != 0) {
                 continue;
             }
             UUID mob = mobs.get(p.getUniqueId());
@@ -322,7 +328,10 @@ public final class WriteLoadPlugin extends JavaPlugin implements Listener {
                 write("sync_task", () -> {
                     Location at = p.getLocation().add(3, 0, 0);
                     at.setY(p.getWorld().getHighestBlockYAt(at) + 1);
-                    mobs.put(p.getUniqueId(), p.getWorld().spawnEntity(at, EntityType.COW).getUniqueId());
+                    Entity cow = p.getWorld().spawnEntity(at, EntityType.COW);
+                    // Not saved with the world: a test leaves no mobs behind for later runs.
+                    cow.setPersistent(false);
+                    mobs.put(p.getUniqueId(), cow.getUniqueId());
                 });
             }
         }

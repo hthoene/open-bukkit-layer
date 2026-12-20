@@ -10,6 +10,7 @@ import static org.openbukkit.Events.world;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
@@ -213,6 +214,20 @@ final class PlayerEvents {
                 || name.endsWith(":minecraft.sneak_time");
     }
 
+    /** The callback {@code sendResourcePacks} gave for the pack, as Paper: until a final status. */
+    static void packCallback(VPlayer p, UUID id, PlayerResourcePackStatusEvent.Status status) {
+        var adventure = net.kyori.adventure.resource.ResourcePackStatus.valueOf(status.name());
+        var callback = adventure.intermediate() ? p.packCallbacks.get(id) : p.packCallbacks.remove(id);
+        if (callback == null) {
+            return;
+        }
+        try {
+            callback.packEventReceived(id, adventure, p);
+        } catch (RuntimeException ex) {
+            org.bukkit.Bukkit.getLogger().log(java.util.logging.Level.SEVERE, "A resource pack callback failed", ex);
+        }
+    }
+
     private static Events.State pack(MemorySegment e) {
         VPlayer p = player(e, SoulEvents.ResourcePackEvent.player);
         if (p == null) {
@@ -231,11 +246,12 @@ final class PlayerEvents {
             default -> PlayerResourcePackStatusEvent.Status.DISCARDED;
         };
         p.resourcePackStatus = status;
+        UUID id = uuid(e, SoulEvents.ResourcePackEvent.pack);
+        packCallback(p, id, status);
         if (!Events.listens(PlayerResourcePackStatusEvent.class)) {
             return null;
         }
-        return EventStates.Fire.of(
-                e, new PlayerResourcePackStatusEvent(p, uuid(e, SoulEvents.ResourcePackEvent.pack), status));
+        return EventStates.Fire.of(e, new PlayerResourcePackStatusEvent(p, id, status));
     }
 
     private static Events.State swap(MemorySegment e) {

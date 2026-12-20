@@ -132,6 +132,8 @@ public abstract class VPlayerMenus extends VPlayerProps {
             return view.scheduled || openView == view ? view : null;
         }
         if (!(inventory instanceof VInventory)) throw new ClassCastException("Inventory has no server container");
+        // As Paper: an inventory whose type has no menu (a jukebox, a decorated pot) opens nothing.
+        if (!(inventory instanceof VMountInventory) && VInventoryView.menuTypeOf(inventory) == null) return null;
         throw new UnsupportedOperationException("This inventory has no menu provider");
     }
 

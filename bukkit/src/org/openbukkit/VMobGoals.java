@@ -9,7 +9,6 @@ import com.destroystokyo.paper.entity.ai.Goal;
 import com.destroystokyo.paper.entity.ai.GoalKey;
 import com.destroystokyo.paper.entity.ai.GoalType;
 import com.destroystokyo.paper.entity.ai.MobGoals;
-import com.destroystokyo.paper.entity.ai.VanillaGoal;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -366,8 +365,11 @@ public final class VMobGoals implements MobGoals {
         return out;
     }
 
-    /** A Vanilla goal of a mob as {@code getAllGoals} returns it: its key and types. */
-    private static final class VanillaGoalView<T extends Mob> implements VanillaGoal<T> {
+    /**
+     * A Vanilla goal of a mob as {@code getAllGoals} returns it: its key and types. As Paper's
+     * wrapper it is a plain {@code Goal}, no {@code VanillaGoal}.
+     */
+    static final class VanillaGoalView<T extends Mob> implements Goal<T> {
         private final GoalKey<T> key;
         private final EnumSet<GoalType> types;
 

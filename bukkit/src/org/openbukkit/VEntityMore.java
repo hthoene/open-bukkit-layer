@@ -276,7 +276,7 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         org.bukkit.entity.EntitySnapshot snapshot =
                 this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0 ? snapshotNow() : createSnapshot();
         if (snapshot == null) {
-            throw new UnsupportedOperationException("Players cannot be copied");
+            throw new IllegalArgumentException("Error creating new entity."); // as Paper: a player has no copy
         }
         return VWorldGaps.Unspawned.create(
                 (VWorld) getWorld(), getType(), getLocation(), VEntityKinds.compound(snapshot.getAsString()));
@@ -287,7 +287,7 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         org.bukkit.entity.EntitySnapshot snapshot =
                 this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0 ? snapshotNow() : createSnapshot();
         if (snapshot == null) {
-            throw new UnsupportedOperationException("Players cannot be copied");
+            throw new IllegalArgumentException("Error creating new entity."); // as Paper: a player has no copy
         }
         return snapshot.createEntity(to);
     }

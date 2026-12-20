@@ -414,6 +414,11 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     /** {@code players.push_resource_pack}. */
     private void pushPack(UUID id, String url, byte[] hash, Component prompt, boolean force) {
+        pushPack(id, url, hex(hash), prompt, force);
+    }
+
+    /** {@code players.push_resource_pack} with the SHA-1 as hex ("" for none). */
+    private void pushPack(UUID id, String url, String hash, Component prompt, boolean force) {
         java.util.Objects.requireNonNull(id, "id");
         java.util.Objects.requireNonNull(url, "url");
         var s = Native.scratch();
@@ -421,7 +426,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         spec.set(JAVA_INT, SoulPlayers.ResourcePackSpec.size, (int) SoulPlayers.ResourcePackSpec.SIZE);
         MemorySegment.copy(s.uuid(id), 0, spec, SoulPlayers.ResourcePackSpec.id, SoulCore.Uuid.SIZE);
         MemorySegment.copy(s.str(url), 0, spec, SoulPlayers.ResourcePackSpec.url, SoulCore.Str.SIZE);
-        MemorySegment.copy(s.str(hex(hash)), 0, spec, SoulPlayers.ResourcePackSpec.hash, SoulCore.Str.SIZE);
+        MemorySegment.copy(s.str(hash), 0, spec, SoulPlayers.ResourcePackSpec.hash, SoulCore.Str.SIZE);
         MemorySegment.copy(
                 prompt == null ? s.text("", SoulCore.TEXT_FORMAT_PLAIN) : EntityApi.json(s, Texts.json(prompt)),
                 0,
@@ -436,6 +441,41 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         var s = Native.scratch();
         SoulPlayers.pop_resource_pack(
                 Native.plugin, s.uuid(getUniqueId()), s.uuid(id == null ? new UUID(0, 0) : id), all ? 1 : 0);
+    }
+
+    /** Adventure's packs: each pushed (after a clear when they replace), callbacks kept until a final status. */
+    @Override
+    default void sendResourcePacks(net.kyori.adventure.resource.ResourcePackRequest request) {
+        if (!isOnline()) {
+            return;
+        }
+        if (request.replace()) {
+            clearResourcePacks();
+        }
+        for (net.kyori.adventure.resource.ResourcePackInfo pack : request.packs()) {
+            if (request.callback() != net.kyori.adventure.resource.ResourcePackCallback.noOp()) {
+                ((VPlayer) this).packCallbacks.put(pack.id(), request.callback());
+            }
+            pushPack(pack.id(), pack.uri().toASCIIString(), pack.hash(), request.prompt(), request.required());
+        }
+    }
+
+    @Override
+    default void removeResourcePacks(UUID id, UUID... others) {
+        if (!isOnline()) {
+            return;
+        }
+        popPacks(java.util.Objects.requireNonNull(id, "id"), false);
+        for (UUID other : others) {
+            popPacks(java.util.Objects.requireNonNull(other, "id"), false);
+        }
+    }
+
+    @Override
+    default void clearResourcePacks() {
+        if (isOnline()) {
+            popPacks(null, true);
+        }
     }
 
     @Override

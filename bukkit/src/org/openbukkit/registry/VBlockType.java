@@ -252,6 +252,9 @@ public abstract class VBlockType implements BlockType.Typed<BlockData>, KeyedEle
 
     @Override
     public boolean isEnabledByFeature(World world) {
+        java.util.Objects.requireNonNull(
+                world, "World cannot be null"); // as Paper's block types: a NullPointerException
+        // No entry of this Minecraft version needs an experimental feature: enabled in every world.
         return true;
     }
 

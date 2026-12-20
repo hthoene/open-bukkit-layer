@@ -434,7 +434,16 @@ final class VEntityRound3 {
         }
     }
 
-    public interface KSulfurCube extends SulfurCube {
+    /** A sulfur cube: an {@code AgeableMob} with its own age lock that Paper's breeding members leave alone. */
+    public interface KSulfurCube extends SulfurCube, VEntityMobs.KAgeableMob {
+        @Override
+        default boolean canBreed() {
+            return false;
+        }
+
+        @Override
+        default void setBreed(boolean breed) {}
+
         @Override
         default int getFuseTicks() {
             return (int) number(this, SULFUR_CUBE_FUSE, "SulfurCube.getFuseTicks");

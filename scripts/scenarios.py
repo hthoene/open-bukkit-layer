@@ -1029,7 +1029,8 @@ SCENARIOS = [
     {"name": "CoreProtect", "plugins": ["CoreProtect"], "mask": NUMBERS,
      "reference_gap": "CoreProtect 25.0 disables itself on Minecraft 26.4 (not supported)",
      "expect": {"death": [r"^\[31\.0, 35\.0, 1\]$"], "loot": ["minecraft:porkchop"],
-                "chat:kills": [r"(?i)killed .*pig\b"]},
+                "chat:kills": [r"(?i)killed .*pig\b"],
+                "death_reads": [r'"glow_squid": false', r'"squid": false', r'"sulfur_cube": true', r'"villager": 1']},
      "steps": [
         "probe listen death_attributes",
         'con summon pig 6 200 -2 {NoAI:1b,attributes:[{id:"minecraft:max_health",base:31,'
@@ -1043,6 +1044,17 @@ SCENARIOS = [
         "a /co rollback u:pt00001 t:1h r:20", "wait 8", "probe rolled_back blocks world 2 200 2 3 200 2", "chat rollback",
         "a /co inspect", "wait 1", "chat inspect",
         "a /co lookup u:pt00000 a:kill t:1h", "wait 4", "chat kills",
+        # What its death listener reads of a dying villager (offers) and of squids and sulfur cubes (age lock).
+        'con summon villager 8 200 -2 {NoAI:1b,VillagerData:{profession:"minecraft:farmer",level:1,'
+        'type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:wheat",count:20},'
+        'sell:{id:"minecraft:emerald",count:1},maxUses:16}]}}',
+        "con summon squid 10 200 -2 {NoAI:1b}", "con summon glow_squid 12 200 -2 {NoAI:1b}",
+        "con summon sulfur_cube 14 200 -2 {NoAI:1b,AgeLocked:1b}", "wait 1",
+        "con damage @e[type=villager,limit=1,sort=nearest,x=8,y=200,z=-2] 50 minecraft:player_attack by pt00000",
+        "con damage @e[type=squid,limit=1,sort=nearest,x=10,y=200,z=-2] 50 minecraft:player_attack by pt00000",
+        "con damage @e[type=glow_squid,limit=1,sort=nearest,x=12,y=200,z=-2] 50 minecraft:player_attack by pt00000",
+        "con damage @e[type=sulfur_cube,limit=1,sort=nearest,x=14,y=200,z=-2] 50 minecraft:player_attack by pt00000",
+        "wait 2", "probe death_reads death_reads",
     ]},
     # GrimAC (PacketEvents shaded) checks a survival player's movement on the tapped network: an
     # impossible step is set back. Its player arguments are Minecraft's entity selector (cloud).

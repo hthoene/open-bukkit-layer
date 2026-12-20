@@ -36,14 +36,15 @@ final class DamageModifiers {
 
     // Events keep the functions for setDamage. Only the stateless ones can be shared.
     private static final Map<DamageModifier, Function<Double, Double>> DEFAULTS =
-            java.util.Collections.unmodifiableMap(functions(false, false, 0f, 0f, null, false, 0f, 0.0));
+            java.util.Collections.unmodifiableMap(functions(false, false, 0f, 0f, -1, false, 0f, 0.0));
     private static final DamageModifier[] ORDER = DEFAULTS.keySet().toArray(DamageModifier[]::new);
 
     record Modifiers(Map<DamageModifier, Double> values, Map<DamageModifier, Function<Double, Double>> functions) {}
 
     /**
      * The modifiers of {@code amount} damage of {@code type} to {@code victim}, whose enchantments
-     * protect it by {@code protection} ({@code EnchantmentHelper.getDamageProtection}).
+     * protect it by {@code protection} ({@code EnchantmentHelper.getDamageProtection}), with the
+     * rest read from the entity (a server before events 1.41).
      */
     static Modifiers of(LivingEntity victim, DamageType type, double amount, float protection) {
         boolean helmet = type != null && DamageTypeTags.DAMAGES_HELMET.isTagged(type) && hasHelmet(victim);
@@ -54,11 +55,43 @@ final class DamageModifiers {
         PotionEffect resistance = effects && (type == null || !DamageTypeTags.BYPASSES_RESISTANCE.isTagged(type))
                 ? effect(victim, PotionEffectType.RESISTANCE)
                 : null;
+        return of(
+                type,
+                amount,
+                protection,
+                helmet,
+                points,
+                toughness,
+                resistance == null ? -1 : resistance.getAmplifier(),
+                absorption(victim));
+    }
+
+    /**
+     * The modifiers of {@code amount} damage of {@code type} to an entity as the damage event
+     * reports it: its enchantments' {@code protection}, whether it wears a {@code helmet}, its
+     * armour {@code points} and {@code toughness}, the amplifier of its {@code resistance} (-1 for
+     * none) and its {@code absorption}. The damage type decides which of them apply.
+     */
+    static Modifiers of(
+            DamageType type,
+            double amount,
+            float protection,
+            boolean helmet,
+            float points,
+            float toughness,
+            int resistance,
+            double absorption) {
+        helmet = helmet && type != null && DamageTypeTags.DAMAGES_HELMET.isTagged(type);
+        boolean armor = type == null || !DamageTypeTags.BYPASSES_ARMOR.isTagged(type);
+        boolean effects = type == null || !DamageTypeTags.BYPASSES_EFFECTS.isTagged(type);
+        int resisted =
+                resistance >= 0 && effects && (type == null || !DamageTypeTags.BYPASSES_RESISTANCE.isTagged(type))
+                        ? resistance
+                        : -1;
         boolean enchants =
                 effects && protection > 0f && (type == null || !DamageTypeTags.BYPASSES_ENCHANTMENTS.isTagged(type));
-        double absorption = absorption(victim);
-        var f = helmet || armor || resistance != null || enchants || absorption != 0.0
-                ? functions(helmet, armor, points, toughness, resistance, enchants, protection, absorption)
+        var f = helmet || armor || resisted >= 0 || enchants || absorption != 0.0
+                ? functions(helmet, armor, points, toughness, resisted, enchants, protection, absorption)
                 : DEFAULTS;
         EnumMap<DamageModifier, Double> v = new EnumMap<>(EMPTY);
         v.put(DamageModifier.BASE, amount);
@@ -80,7 +113,7 @@ final class DamageModifiers {
             boolean armor,
             float points,
             float toughness,
-            PotionEffect resistance,
+            int resistance,
             boolean enchants,
             float protection,
             double absorption) {
@@ -92,7 +125,7 @@ final class DamageModifiers {
         f.put(DamageModifier.ARMOR, armor ? d -> -(d - afterArmor((float) (double) d, points, toughness)) : NONE);
         f.put(
                 DamageModifier.RESISTANCE,
-                resistance == null ? NONE : d -> -(d - afterResistance((float) (double) d, resistance.getAmplifier())));
+                resistance < 0 ? NONE : d -> -(d - afterResistance((float) (double) d, resistance)));
         f.put(
                 DamageModifier.MAGIC,
                 enchants ? d -> d <= 0 ? -0.0 : -(d - afterProtection((float) (double) d, protection)) : NONE);

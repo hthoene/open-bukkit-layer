@@ -19,6 +19,27 @@ final class SelfTestEvents {
     }
 
     /**
+     * The modifiers built from the damage event's reductions (events 1.41) take what the server
+     * takes: 20 damage against 9 armour with 3 toughness, Resistance II and 4 absorption leave
+     * 7.136 to the health ({@code CombatRules}, Resistance's fifths, then absorption).
+     */
+    static void damageModifiersFromTheEvent() {
+        var m = DamageModifiers.of(null, 20.0, 0f, true, 9f, 3f, 1, 4.0);
+        double left =
+                m.values().values().stream().mapToDouble(Double::doubleValue).sum();
+        float armored = 20f * (1f - 1.8f / 25f);
+        double expected = armored * 15 / 25.0f - 4.0;
+        check(Math.abs(left - expected) < 1e-4, "damage modifiers from the event's reductions: " + left);
+        check(
+                m.values().get(org.bukkit.event.entity.EntityDamageEvent.DamageModifier.HARD_HAT) == -0.0,
+                "no helmet modifier without a type that damages helmets");
+        var none = DamageModifiers.of(null, 20.0, 0f, false, 0f, 0f, -1, 0.0);
+        check(
+                none.values().get(org.bukkit.event.entity.EntityDamageEvent.DamageModifier.RESISTANCE) == -0.0,
+                "no Resistance modifier for an amplifier of -1");
+    }
+
+    /**
      * Resting native subscriptions (events 1.40): a kind rests only while no listener hears it, a
      * registration arms it again, and one that comes between the check and the rest arms it again
      * at once; a plugin's own {@code HandlerList.register} is redirected so that it arms them too.

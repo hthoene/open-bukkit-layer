@@ -77,6 +77,8 @@ public final class ServerPackets {
 
     static final byte[] CANCEL = new byte[0];
     private static final List<Handler> HANDLERS = new ArrayList<>();
+    /** The packet id each of {@link #HANDLERS} listens to. */
+    private static final List<Integer> IDS = new ArrayList<>();
     /** The linked {@code PacketOut.set} (also used by the tap on network threads). */
     private record SetBody(long address, MethodHandle handle) {}
 
@@ -97,15 +99,18 @@ public final class ServerPackets {
                     "minecraft:commands",
                     ServerPackets::commands);
         }
-        boolean track = referred.contains("io/papermc/paper/event/player/PlayerTrackEntityEvent");
-        recordTracked = referred.contains(UNTRACK);
-        if ((track || recordTracked)
+        // Before the network tap: Paper's tracker fires these events before Netty sees the
+        // packets, and a plugin's handler may turn a spawn into other packets (a bundle).
+        recordTracked =
+                referred.contains("io/papermc/paper/event/player/PlayerTrackEntityEvent") || referred.contains(UNTRACK);
+        if (recordTracked
                 && listen(
                         SoulNetwork.packet_state.PLAY,
                         SoulNetwork.packet_direction.CLIENTBOUND,
                         "minecraft:add_entity",
                         ServerPackets::track,
-                        false)) {
+                        false,
+                        SoulCore.priority.LOWEST)) {
             addEntityId = packetId(
                     SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND, "minecraft:add_entity");
         }
@@ -114,7 +119,19 @@ public final class ServerPackets {
                     SoulNetwork.packet_state.PLAY,
                     SoulNetwork.packet_direction.CLIENTBOUND,
                     "minecraft:remove_entities",
-                    ServerPackets::untrack);
+                    ServerPackets::untrack,
+                    false,
+                    SoulCore.priority.LOWEST);
+            // The client forgets every entity it was sent when it respawns or reconfigures.
+            for (String name : List.of("minecraft:respawn", "minecraft:start_configuration")) {
+                listen(
+                        SoulNetwork.packet_state.PLAY,
+                        SoulNetwork.packet_direction.CLIENTBOUND,
+                        name,
+                        ServerPackets::cleared,
+                        false,
+                        SoulCore.priority.LOWEST);
+            }
         }
         if (referred.contains(CONDUCT)) {
             listen(
@@ -170,6 +187,11 @@ public final class ServerPackets {
      * Whether the server took the listener.
      */
     static boolean listen(int state, int direction, String name, Handler handler, boolean concurrent) {
+        return listen(state, direction, name, handler, concurrent, SoulCore.priority.NORMAL);
+    }
+
+    private static boolean listen(
+            int state, int direction, String name, Handler handler, boolean concurrent, int priority) {
         int id = packetId(state, direction, name);
         if (id < 0) {
             Native.log(
@@ -179,13 +201,14 @@ public final class ServerPackets {
         }
         var s = Native.scratch();
         HANDLERS.add(handler);
+        IDS.add(id);
         MemorySegment spec = s.alloc(SoulNetwork.PacketSpec.SIZE);
         spec.fill((byte) 0);
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.size, (int) SoulNetwork.PacketSpec.SIZE);
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.direction, direction);
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, state);
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, id);
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, priority);
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, concurrent ? SoulNetwork.packet_listen.CONCURRENT : 0);
         spec.set(
                 ADDRESS,
@@ -238,7 +261,9 @@ public final class ServerPackets {
                 return;
             }
             MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
-            if (ev.get(JAVA_INT, SoulNetwork.PacketEvent.cancelled) != 0) {
+            // A listener before may have replaced the body by another packet.
+            if (ev.get(JAVA_INT, SoulNetwork.PacketEvent.cancelled) != 0
+                    || ev.get(JAVA_INT, SoulNetwork.PacketEvent.id) != IDS.get(index)) {
                 return;
             }
             long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
@@ -377,13 +402,13 @@ public final class ServerPackets {
             }
         }
         if (recordTracked) {
-            Map<Integer, org.bukkit.entity.Entity> seen =
-                    TRACKED.computeIfAbsent(player.getUniqueId(), k -> new ConcurrentHashMap<>());
-            if (seen.size() >= MAX_TRACKED) {
-                // Entities the client forgot without a removal (respawn, world change).
+            Seen seen = TRACKED.computeIfAbsent(player.getUniqueId(), k -> new Seen());
+            if (seen.byId.size() >= MAX_TRACKED) {
+                // Entities the client forgot without a removal.
                 seen.clear();
             }
-            seen.put(networkId, entity);
+            seen.byId.put(networkId, entity);
+            seen.ids.add(entity.getUniqueId());
         }
         return null;
     }
@@ -451,13 +476,29 @@ public final class ServerPackets {
 
     // ----- PlayerUntrackEntityEvent
 
-    /** Whether a plugin refers to {@code PlayerUntrackEntityEvent}: the spawns sent are remembered. */
-    static volatile boolean recordTracked;
     /**
-     * Per player: the entities it was sent by network id, as {@link #track} made them; the removal
-     * names the same entity, which may have left its world by then.
+     * Whether a plugin refers to {@code PlayerTrackEntityEvent} or {@code PlayerUntrackEntityEvent}:
+     * the spawns sent are remembered ({@link #trackedBy}).
      */
-    private static final Map<UUID, Map<Integer, org.bukkit.entity.Entity>> TRACKED = new ConcurrentHashMap<>();
+    static volatile boolean recordTracked;
+
+    /**
+     * The entities a player was sent: by network id, as {@link #track} made them (the removal names
+     * the same entity, which may have left its world by then), and their UUIDs. Written on the
+     * player's connection thread, read on any.
+     */
+    private record Seen(Map<Integer, org.bukkit.entity.Entity> byId, Set<UUID> ids) {
+        Seen() {
+            this(new ConcurrentHashMap<>(), ConcurrentHashMap.newKeySet());
+        }
+
+        void clear() {
+            byId.clear();
+            ids.clear();
+        }
+    }
+
+    private static final Map<UUID, Seen> TRACKED = new ConcurrentHashMap<>();
 
     private static final int MAX_TRACKED = 1 << 16;
 
@@ -468,7 +509,7 @@ public final class ServerPackets {
     }
 
     static byte[] untrack(Player player, byte[] body) {
-        Map<Integer, org.bukkit.entity.Entity> seen = TRACKED.get(player.getUniqueId());
+        Seen seen = TRACKED.get(player.getUniqueId());
         if (seen == null) {
             return null;
         }
@@ -476,12 +517,46 @@ public final class ServerPackets {
         r.varInt();
         int count = r.varInt();
         for (int i = 0; i < count; i++) {
-            org.bukkit.entity.Entity entity = seen.remove(r.varInt());
+            org.bukkit.entity.Entity entity = seen.byId.remove(r.varInt());
             if (entity != null) {
-                new io.papermc.paper.event.player.PlayerUntrackEntityEvent(player, entity).callEvent();
+                seen.ids.remove(entity.getUniqueId());
+                if (Events.listens(io.papermc.paper.event.player.PlayerUntrackEntityEvent.class)) {
+                    new io.papermc.paper.event.player.PlayerUntrackEntityEvent(player, entity).callEvent();
+                }
             }
         }
         return null;
+    }
+
+    /** A respawn or reconfiguration: the client forgets the entities it was sent. */
+    static byte[] cleared(long connection, UUID uuid, String address, byte[] body) {
+        Seen seen = TRACKED.get(uuid);
+        if (seen != null) {
+            seen.clear();
+        }
+        return null;
+    }
+
+    /**
+     * Paper's {@code getTrackedBy} where the world cannot be read (a network thread, as Emotecraft
+     * calls it from its Netty decoder): the online players other than {@code self} that were sent
+     * the entity's spawn and not its removal since, as Paper's tracker holds them; null while
+     * the spawns are not remembered.
+     */
+    static Set<Player> trackedBy(UUID entity, org.bukkit.entity.Entity self) {
+        if (!recordTracked) {
+            return null;
+        }
+        Set<Player> result = new java.util.HashSet<>();
+        for (Map.Entry<UUID, Seen> e : TRACKED.entrySet()) {
+            if (e.getValue().ids.contains(entity)) {
+                VPlayer player = Layer.server.players.get(e.getKey());
+                if (player != null && player != self) {
+                    result.add(player);
+                }
+            }
+        }
+        return result;
     }
 
     /** Forgets what a player who left was sent. */

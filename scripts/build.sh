@@ -20,6 +20,10 @@ build_bukkit() {
     sed -n 's/^version = "\(.*\)"/\1/p' package/plugin.toml > "$BUILD/classes/bukkit/org/openbukkit/layer-version"
     # The Minecraft version NMS mode is built for (NmsMode: off on a server of another version).
     grep -v '^#' nms/minecraft.txt | cut -d' ' -f1 > "$BUILD/classes/bukkit/org/openbukkit/nms-minecraft"
+    # The compilations against the layer's classes are reused while only method bodies changed.
+    if [[ -n "${OPENBUKKIT_CLASS_CACHE:-}" ]]; then
+        api_key "$BUILD/classes/bukkit"
+    fi
 }
 # build_compat <name> <compile class path> <bundled jars>
 build_compat() {

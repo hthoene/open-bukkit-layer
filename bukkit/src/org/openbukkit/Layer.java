@@ -270,7 +270,9 @@ public final class Layer implements JvmPlugin {
         }
         PluginPacks.finish();
         RegistryModifications.install();
-        bare = plugins.isEmpty();
+        // Plugins that load again once tags or Minecraft's internals are up count as loaded: the
+        // layer needs the same events, channels and English texts for them.
+        bare = plugins.isEmpty() && loadAgain.isEmpty();
         kinds.addAll(baseKinds(bare));
         if (!bare) {
             // The channels clients listen on (Player.getListeningPluginChannels).
@@ -296,7 +298,7 @@ public final class Layer implements JvmPlugin {
             // Loaded anew while the server runs: Mojang's bootstrap ends here, not in the tick.
             NmsMode.awaitBootstrap();
         }
-        if (!plugins.isEmpty()) {
+        if (!bare) {
             Translations.load();
         }
         Native.log(

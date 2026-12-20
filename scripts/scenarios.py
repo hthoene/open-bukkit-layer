@@ -414,7 +414,8 @@ SCENARIOS = [
         "a /spin", "wait 1", "a !players", "b !players", "chat spin",
         "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe spin_up player pt00000",
         "a !players", "b !players", "chat poses_up",
-    ]},
+    # GSit (and the probe) load again once the tags are up: the layer still has its English texts.
+    ], "expect": {"sit": [r'"openTitle": "Crafting"']}},
     # The default header animates (a typed greeting, time and date in turn): those parts are masked.
     {"name": "TAB", "plugins": ["TAB"], "mask": NUMBERS + [r">>.*<<", r"\|\| .*"], "steps": [
         "con tab reload", "wait 5", "chat tab", "view tab", "probe list player pt00000",

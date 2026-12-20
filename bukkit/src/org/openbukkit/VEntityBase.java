@@ -474,6 +474,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         var s = Native.scratch();
         int[] status = new int[1];
         List<UUID> ids = EntityApi.uuids(sink -> SoulEntities.viewers(Ctx.current(), s.uuid(uuid), sink), status);
+        if (status[0] == SoulCore.STATUS_WRONG_PHASE) {
+            java.util.Set<org.bukkit.entity.Player> sent = ServerPackets.trackedBy(uuid, this);
+            if (sent != null) {
+                return sent;
+            }
+        }
         Ctx.check(status[0], "Entity.getTrackedBy");
         java.util.Set<org.bukkit.entity.Player> result = new java.util.HashSet<>();
         for (UUID id : ids) {

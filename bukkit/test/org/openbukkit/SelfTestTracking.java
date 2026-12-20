@@ -126,6 +126,7 @@ final class SelfTestTracking {
                 track.getPlugin(),
                 false);
         PlayerTrackEntityEvent.getHandlerList().register(reader);
+        VPlayer other = VPlayer.create(world, UUID.randomUUID(), "Alex");
         boolean recorded = ServerPackets.recordTracked;
         int addEntity = ServerPackets.addEntityId;
         ServerPackets.recordTracked = true;
@@ -148,6 +149,33 @@ final class SelfTestTracking {
                             && read.get(0).equals(new org.bukkit.Location(world, 1.5, 64, -2.25, 90, -45))
                             && read.get(1).equals(7),
                     "the listener reads where the spawn shows the entity and its id: " + read);
+            // Emotecraft asks who sees a player from its Netty decoder (#1853): the spawns answer.
+            Layer.server.players.put(player.getUniqueId(), player);
+            Layer.server.players.put(other.getUniqueId(), other);
+            onNetworkThread(() -> ServerPackets.track(other, world, spawn(9, pig, 1)));
+            onNetworkThread(() -> ServerPackets.track(other, world, spawn(10, player.getUniqueId(), 1)));
+            // Entity.getTrackedBy's answer where the server refuses the read (no server here).
+            java.util.Set<?>[] trackedBy = new java.util.Set<?>[2];
+            onNetworkThread(() -> {
+                trackedBy[0] = ServerPackets.trackedBy(pig, entity);
+                trackedBy[1] = ServerPackets.trackedBy(player.getUniqueId(), player);
+            });
+            check(trackedBy[0].equals(java.util.Set.of(player, other)), "the pig is tracked by: " + trackedBy[0]);
+            check(trackedBy[1].equals(java.util.Set.of(other)), "the player is tracked by: " + trackedBy[1]);
+            ByteArrayOutputStream gone = new ByteArrayOutputStream();
+            varInt(gone, 2);
+            varInt(gone, 1);
+            varInt(gone, 10);
+            onNetworkThread(() -> ServerPackets.untrack(other, gone.toByteArray()));
+            check(ServerPackets.trackedBy(player.getUniqueId(), player).isEmpty(), "the removal ends the tracking");
+            seen.subList(1, seen.size()).clear();
+            ServerPackets.cleared(0, other.getUniqueId(), "", new byte[] {3});
+            check(
+                    ServerPackets.trackedBy(pig, null).equals(java.util.Set.of(player)),
+                    "a respawn forgets what the client was sent");
+            Layer.server.players.remove(player.getUniqueId());
+            check(ServerPackets.trackedBy(pig, null).isEmpty(), "only online players track");
+            Layer.server.players.put(player.getUniqueId(), player);
             ByteArrayOutputStream removal = new ByteArrayOutputStream();
             varInt(removal, 2);
             varInt(removal, 1);
@@ -171,6 +199,9 @@ final class SelfTestTracking {
             ServerPackets.recordTracked = recorded;
             ServerPackets.addEntityId = addEntity;
             ServerPackets.forget(player.getUniqueId());
+            ServerPackets.forget(other.getUniqueId());
+            Layer.server.players.remove(player.getUniqueId());
+            Layer.server.players.remove(other.getUniqueId());
             PlayerTrackEntityEvent.getHandlerList().unregister(track);
             PlayerTrackEntityEvent.getHandlerList().unregister(reader);
             PlayerUntrackEntityEvent.getHandlerList().unregister(untrack);

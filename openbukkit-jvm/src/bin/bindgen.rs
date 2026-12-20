@@ -31,6 +31,8 @@ use soulshale_abi::layout::{self, Abi, Change, StructLayout};
 /// measurements. Only functions without a world qualify: a call on a world may wait for the
 /// world's owner (the handover), and a thread waiting inside a critical call holds up every
 /// safepoint of the JVM while the owner may need one (a plugin's chunk generator).
+/// Each needs a line with its reason in `scripts/critical-downcalls.txt` (checked by
+/// `scripts/critical_downcalls.py`).
 const CRITICAL: &[&str] = &["blocks.state_type"];
 
 /// Functions that only read and never call back into a plugin: linked normally (they may wait

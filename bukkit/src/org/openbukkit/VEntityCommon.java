@@ -793,12 +793,13 @@ public abstract class VEntityCommon extends VEntityBase {
         checkSession();
         int[] status = new int[1];
         String json = Native.readString(buf -> status[0] = SoulEntities.name(Ctx.current(), s.uuid(uuid), buf));
+        // An entity a spawn event announced (a struck bolt) is not in the world before the event
+        // ends, nor readable while the world is busy adding it: it has no name of its own yet, in
+        // every stage of the event (each stage is a read epoch of its own).
         if (status[0] == SoulCore.status.NOT_FOUND) {
-            if (!awaitsSpawn()) requirePresent();
+            if (pendingEpoch < 0) requirePresent();
             return null;
         }
-        // An entity a spawn event announced (a struck bolt) is not readable while the world is
-        // busy adding it: it has no name of its own yet.
         if (status[0] == SoulCore.status.WRONG_OWNER && pendingEpoch >= 0) return null;
         Ctx.check(status[0], "Entity.customName");
         return net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()

@@ -9,6 +9,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.openbukkit.jvm.Native;
 
 /**
  * #748: Paper's {@code AsyncPlayerPreLoginEvent} as the layer fires it, with the handshake's host and
@@ -57,6 +58,8 @@ final class SelfTest748 {
                 (VEntity) VEntity.pending(world, UUID.randomUUID(), org.bukkit.entity.EntityType.LIGHTNING_BOLT, at);
         check(pending.awaitsSpawn(), "lightning: an announced bolt awaits its spawn");
         check(pending.customName() == null, "lightning: an announced bolt has no name");
+        Native.epoch++;
+        check(pending.customName() == null, "lightning: an announced bolt has no name in a later stage of its event");
         var bolt = world.strikeLightning(at);
         check(
                 bolt != null && bolt.getType() == org.bukkit.entity.EntityType.LIGHTNING_BOLT,

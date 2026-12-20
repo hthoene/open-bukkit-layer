@@ -813,7 +813,8 @@ SCENARIOS = [
     # NpcPlugin disables itself unless Paper's PaperConfigurations exists (its Spigot check) and
     # listens to PaperPlayerCustomClickEvent, the class of the custom click events the server fires.
     {"name": "NpcPlugin", "plugins": ["NpcPlugin"], "steps": ["wait 3"]},
-    {"name": "Internals calls", "plugins": ["local:internals"], "steps": [
+    {"name": "Internals calls", "plugins": ["local:internals"],
+     "files": {"plugins/OpenBukkitInternals/login-channels": ""}, "steps": [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
         "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",
         "run executor it executor", "run book it book", "run mend it mend",
@@ -834,7 +835,11 @@ SCENARIOS = [
         "run pets it pets",
         # An NPC's connection with a latency of its own (NpcPlugin): Paper's KeepAlive and cookie.
         "run keepalive it keepalive",
+        # The bots' login connections as BlockReports finds them while their logins are validated,
+        # by the address object, with a handler that sees their packets in play.
+        "a hello", "wait 1", "run logins it logins",
     ],
+     "expect": {"console:logins": [r"login channels: validated true, all found true, packets read true"]},
      "deviations": {
          "console:tracking": {"why": "Spigot's TrackingRange answers the ranges of spigot.yml; Soulshale tracks"
                                      " every entity at its type's Vanilla range, the range the caller passes in",

@@ -914,6 +914,15 @@ public final class NmsMode {
         }
     }
 
+    /**
+     * A login's connection the network tap does not see, listed in the shadow server's connections
+     * as on Paper (plugins look it up by the address object of its {@code PlayerConnection}): the
+     * address object to report for the login ({@code address} itself unless it was listed before).
+     */
+    static java.net.InetSocketAddress listLogin(UUID player, java.net.InetSocketAddress address) {
+        return running ? NmsBridge.listLogin(player, address) : address;
+    }
+
     /** The tapped connection that logs in with {@code name}, null without NMS mode or when the tap does not have it. */
     static NmsBridge.TappedLogin tappedLogin(String name) {
         // NmsBridge implements a class of nms.jar: only loaded once NMS mode is attached

@@ -702,7 +702,7 @@ final class ClientEvents {
         }
         VConfigConnection view = new VConfigConnection(
                 VProfile.create(uuid, online.getName()),
-                ServerPackets.address(address).getAddress());
+                NmsMode.listLogin(uuid, ServerPackets.address(address)).getAddress());
         var event = new PlayerConnectionValidateLoginEvent(view, null);
         Layer.server.pluginManager.callEvent(event);
         Component kick = view.kick != null
@@ -775,7 +775,9 @@ final class ClientEvents {
     private static InetSocketAddress loginAddress(UUID id) {
         Player joining = Layer.server.joining(id);
         InetSocketAddress address = joining == null ? null : joining.getAddress();
-        return address != null ? address : new InetSocketAddress(InetAddress.getLoopbackAddress(), 0);
+        // the object its listed connection has: plugins find that connection by it
+        return NmsMode.listLogin(
+                id, address != null ? address : new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
     }
 
     /** Paper's {@code PlayerConnectionInitialConfigureEvent}: the admitted player's configuration starts. */

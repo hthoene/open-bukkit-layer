@@ -9,6 +9,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.papermc.paper.network.ChannelInitializeListenerHolder;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket;
 import net.minecraft.network.protocol.login.LoginProtocols;
+import net.minecraft.network.protocol.login.ServerboundHelloPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerConnectionListener;
 
@@ -66,6 +68,8 @@ public final class Taps {
     private static boolean lateLogged;
     private static final Map<Long, TapChannel> BY_CONNECTION = new ConcurrentHashMap<>();
     private static final Map<UUID, TapChannel> BY_PLAYER = new ConcurrentHashMap<>();
+    /** Connections in their login by the (lower case) name of their hello. */
+    private static final Map<String, TapChannel> LOGGING_IN = new ConcurrentHashMap<>();
 
     @ChannelHandler.Sharable
     private static final class Acceptor extends ChannelInboundHandlerAdapter {
@@ -218,6 +222,13 @@ public final class Taps {
         if (state == LOGIN && direction == CLIENTBOUND && c.profile == null) {
             c.profile = profile(body);
         }
+        if (state == LOGIN && direction == SERVERBOUND && c.loginName == null) {
+            String name = helloName(body);
+            if (name != null) {
+                c.loginName = name.toLowerCase(Locale.ROOT);
+                LOGGING_IN.put(c.loginName, c);
+            }
+        }
         if (state == HANDSHAKE && direction == SERVERBOUND) {
             c.clientProtocol = protocol(body);
         }
@@ -225,6 +236,9 @@ public final class Taps {
             // Not while check() asks whether the connection is open (that would release the
             // hold Configuration.begin takes).
             synchronized (c.stateLock) {
+                if (c.state == LOGIN && c.loginName != null) {
+                    LOGGING_IN.remove(c.loginName, c);
+                }
                 boolean configured = c.state == CONFIGURATION && state == PLAY;
                 c.enter(state);
                 if (state == CONFIGURATION) {
@@ -271,6 +285,27 @@ public final class Taps {
             // not a body Mojang's code reads
         }
         return null;
+    }
+
+    /** The name of a login's hello body, null for another packet. */
+    private static String helloName(byte[] body) {
+        ByteBuf buf = Unpooled.wrappedBuffer(body);
+        try {
+            if (LoginProtocols.SERVERBOUND.codec().decode(buf) instanceof ServerboundHelloPacket p) {
+                return p.name();
+            }
+        } catch (RuntimeException e) {
+            // not a body Mojang's code reads
+        }
+        return null;
+    }
+
+    /**
+     * The tapped connection that logs in with {@code name} (as Paper's login connection has it), null
+     * when none is tapped.
+     */
+    public static io.netty.channel.Channel login(String name) {
+        return name == null ? null : LOGGING_IN.get(name.toLowerCase(Locale.ROOT));
     }
 
     /** The packet id of a body (its leading {@code VarInt}); -1 when unreadable. */
@@ -388,6 +423,10 @@ public final class Taps {
 
     private static void forget(TapChannel c) {
         BY_CONNECTION.remove(c.id, c);
+        String name = c.loginName;
+        if (name != null) {
+            LOGGING_IN.remove(name, c);
+        }
         UUID p = c.player;
         if (p != null) {
             BY_PLAYER.remove(p, c);

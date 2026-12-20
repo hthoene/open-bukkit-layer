@@ -346,7 +346,7 @@ final class ClientEvents {
             }
             Location start = at.clone();
             if (Events.listens(AsyncPlayerSpawnLocationEvent.class)) {
-                var connection = new VConfigConnection(VProfile.create(id, name), InetAddress.getLoopbackAddress());
+                var connection = new VConfigConnection(VProfile.create(id, name), loginAddress(id));
                 var async = new AsyncPlayerSpawnLocationEvent(
                         connection, at, flag(e, SoulEvents.SpawnLocationEvent.new_player));
                 Layer.server.pluginManager.callEvent(async);
@@ -624,13 +624,17 @@ final class ClientEvents {
     }
 
     /** Paper's {@code PlayerConnectionValidateLoginEvent} with the server's (and earlier listeners') verdict. */
-    static void validate(Events.State login, PlayerProfile profile, InetAddress address) {
+    static void validate(
+            Events.State login,
+            PlayerProfile profile,
+            InetSocketAddress address,
+            java.util.function.BooleanSupplier open) {
         if (!Events.listens(PlayerConnectionValidateLoginEvent.class)) {
             return;
         }
         MemorySegment e = login.header;
         Component message = login.cancelled() ? fromJson(str(e, SoulEvents.LoginEvent.message)) : null;
-        VLoginConnection connection = new VLoginConnection(profile, address);
+        VLoginConnection connection = new VLoginConnection(profile, address, open);
         var event = new PlayerConnectionValidateLoginEvent(connection, message);
         Layer.server.pluginManager.callEvent(event);
         if (connection.kick() != null) {
@@ -719,11 +723,8 @@ final class ClientEvents {
             }
         }
         if (validate) {
-            Player pending = Layer.server.joining(id);
-            InetAddress address = pending == null || pending.getAddress() == null
-                    ? InetAddress.getLoopbackAddress()
-                    : pending.getAddress().getAddress();
-            VConfigConnection connection = new VConfigConnection(profile, address);
+            // the address its login connection had: plugins tell the login's connections apart by it
+            VConfigConnection connection = new VConfigConnection(profile, loginAddress(id));
             var event = new PlayerConnectionValidateLoginEvent(connection, null);
             Layer.server.pluginManager.callEvent(event);
             if (!event.isAllowed()) {
@@ -733,6 +734,13 @@ final class ClientEvents {
             }
         }
         return null;
+    }
+
+    /** The address of a joining player's connection, as its login connection reported it. */
+    private static InetSocketAddress loginAddress(UUID id) {
+        Player joining = Layer.server.joining(id);
+        InetSocketAddress address = joining == null ? null : joining.getAddress();
+        return address != null ? address : new InetSocketAddress(InetAddress.getLoopbackAddress(), 0);
     }
 
     /** Paper's {@code PlayerConnectionInitialConfigureEvent}: the admitted player's configuration starts. */

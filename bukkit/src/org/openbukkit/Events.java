@@ -14,6 +14,7 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -553,6 +554,10 @@ final class Events {
                 preDenied |= cancelled() && !refusedBefore;
             }
             VPlayer player = Layer.server.pending(id, name);
+            // As Paper's connection objects: every one of the login reports the same address.
+            NmsBridge.TappedLogin tapped = NmsBridge.tappedLogin(name);
+            InetSocketAddress socket = tapped != null ? tapped.address() : new InetSocketAddress(inet, 0);
+            player.loginAddress(socket);
             String hostname = PreLogin.hostname(e);
             login = new PlayerLoginEvent(player, hostname.isEmpty() ? address : hostname, inet, inet);
             if (preDenied) {
@@ -561,7 +566,7 @@ final class Events {
             }
             ClientEvents.whitelist(this, profile);
             ClientEvents.serverFull(this, profile);
-            ClientEvents.validate(this, profile, inet);
+            ClientEvents.validate(this, profile, socket, tapped == null ? null : tapped.open());
             if (cancelled()) {
                 int reason = e.get(JAVA_INT, SoulEvents.LoginEvent.reason);
                 PlayerLoginEvent.Result result = switch (reason) {

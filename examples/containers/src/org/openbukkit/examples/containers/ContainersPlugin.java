@@ -63,7 +63,7 @@ import org.bukkit.structure.Structure;
  *       it and in the player's inventory, which must neither undo the click nor change an item.
  *   <li>{@code churn x y z ticks}: every tick one item moves from the first filled slot to the
  *       last slot (read and write in one tick, against a hopper that pulls at the same time).
- *   <li>{@code breakwrite x y z}: writes a slot, breaks the block and writes again in one tick.
+ *   <li>{@code breakwrite x y z}: writes a slot, breaks the block, writes and reads again in one tick.
  *   <li>{@code far}, {@code unloadwrite}, {@code reload x y z}: a chest in a chunk only this
  *       plugin keeps loaded, written and unloaded in one tick; unload and load again.
  *   <li>{@code pdc x y z key value}, {@code pdcget x y z}: a block's persistent data.
@@ -422,7 +422,9 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
         String second;
         try {
             inv.setItem(1, new ItemStack(Material.EMERALD, 10));
-            second = "written";
+            second = "written, reads " + describe(inv);
+            inv.setContents(new ItemStack[] {new ItemStack(Material.EMERALD, 3)});
+            second += ", contents written, reads " + describe(inv) + " slot 0 " + inv.getItem(0);
         } catch (RuntimeException e) {
             second = "refused";
         }

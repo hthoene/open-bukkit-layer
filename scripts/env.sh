@@ -353,9 +353,18 @@ class_key() {
 # A class path (a:b) as the Java tools read it: on Windows (Git Bash) C:\a;C:\b.
 java_path() {
     case "$(uname -s)" in
-        MINGW* | MSYS* | CYGWIN*) cygpath -wp -- "$1" ;;
+        MINGW* | MSYS* | CYGWIN*) [[ -z "$1" ]] || cygpath -wp -- "$1" ;;
         *) printf '%s\n' "$1" ;;
     esac
+}
+
+# The paths read from stdin, one per line, quoted for a javac argument file: on Windows (Git
+# Bash) as C:/a/b, the form javac reads there (Git Bash converts arguments, not file contents).
+java_arg_lines() {
+    case "$(uname -s)" in
+        MINGW* | MSYS* | CYGWIN*) cygpath -m -f - ;;
+        *) cat ;;
+    esac | sed 's/.*/"&"/'
 }
 
 # javac into <out dir>: javac_classes <out dir> <class path> <source dir>...
@@ -367,7 +376,7 @@ javac_classes() {
     shift 2
     mkdir -p "$out"
     sources="$(mktemp)"
-    find "$@" -name '*.java' >"$sources"
+    find "$@" -name '*.java' | java_arg_lines >"$sources"
     local analysis=()
     if [[ "${JAVA_ANALYSIS:-}" == 1 ]]; then
         local p
@@ -376,7 +385,7 @@ javac_classes() {
         done
         analysis+=(-J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED
             -J--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED
-            -XDcompilePolicy=simple --should-stop=ifError=FLOW -processorpath "$ERRORPRONE_CP"
+            -XDcompilePolicy=simple --should-stop=ifError=FLOW -processorpath "$(java_path "$ERRORPRONE_CP")"
             "-Xplugin:ErrorProne -XepDisableAllWarnings")
     fi
     "$JAVAC" "${analysis[@]}" --release "$JAVA_RELEASE" -encoding UTF-8 -Xlint:all,-deprecation,-removal,-serial,-processing,-options,-restricted,-path,-classfile -Werror \

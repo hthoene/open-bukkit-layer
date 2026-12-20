@@ -158,9 +158,11 @@ final class WorldEvents {
             case SoulEvents.EVENT_PLAYER_INTERACT -> Interact.of(header.reinterpret(SoulEvents.InteractEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_DAMAGE ->
                 Damage.of(header.reinterpret(
-                        NativeProps.hasEvents21()
+                        NativeProps.hasEvents41()
                                 ? SoulEvents.EntityDamageEvent.SIZE
-                                : SoulEvents.EntityDamageEvent.protection));
+                                : NativeProps.hasEvents21()
+                                        ? SoulEvents.EntityDamageEvent.armor
+                                        : SoulEvents.EntityDamageEvent.protection));
             case SoulEvents.EVENT_PLAYER_DEATH -> PlayerDeath.of(header.reinterpret(SoulEvents.PlayerDeathEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_DROPS -> Drops.of(header.reinterpret(SoulEvents.EntityDropsEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_EXPLODE -> Explode.of(header.reinterpret(SoulEvents.ExplodeEvent.SIZE));
@@ -758,7 +760,17 @@ final class WorldEvents {
                 // with the server's own reductions as modifiers: getFinalDamage is what it takes
                 float protection =
                         NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.protection) : 0f;
-                DamageModifiers.Modifiers m = DamageModifiers.of(living, type, amount, protection);
+                DamageModifiers.Modifiers m = NativeProps.hasEvents41()
+                        ? DamageModifiers.of(
+                                type,
+                                amount,
+                                protection,
+                                e.get(JAVA_INT, SoulEvents.EntityDamageEvent.helmet) != 0,
+                                e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.armor),
+                                e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.toughness),
+                                e.get(JAVA_INT, SoulEvents.EntityDamageEvent.resistance),
+                                e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.absorption))
+                        : DamageModifiers.of(living, type, amount, protection);
                 event = damager != null
                         ? new EntityDamageByEntityEvent(damager, victim, cause, built, m.values(), m.functions(), false)
                         : new EntityDamageEvent(victim, cause, built, m.values(), m.functions());

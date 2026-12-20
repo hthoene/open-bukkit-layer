@@ -51,6 +51,7 @@ final class NativeProps {
         static final boolean EVENTS_23 = on(SoulEvents.NAME, SoulEvents.MAJOR, 23);
         static final boolean EVENTS_24 = on(SoulEvents.NAME, SoulEvents.MAJOR, 24);
         static final boolean EVENTS_35 = on(SoulEvents.NAME, SoulEvents.MAJOR, 35);
+        static final boolean EVENTS_41 = on(SoulEvents.NAME, SoulEvents.MAJOR, 41);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -149,6 +150,11 @@ final class NativeProps {
     /** Events 1.35: the pre-login carries the profile's properties and takes a changed profile. */
     static boolean hasEvents35() {
         return Has.EVENTS_35;
+    }
+
+    /** Events 1.41: the damage event reports the armour, Resistance, absorption and helmet its modifiers need. */
+    static boolean hasEvents41() {
+        return Has.EVENTS_41;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

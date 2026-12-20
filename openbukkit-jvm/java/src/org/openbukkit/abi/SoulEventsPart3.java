@@ -5,10 +5,30 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.40, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.41, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record GameSignalEvent: layout, size and field offsets. */
+    public static final class GameSignalEvent {
+        private GameSignalEvent() {}
+        public static final long SIZE = 72;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long event = 20;
+        public static final long at = 24;
+        public static final long entity = 48;
+        public static final long radius = 64;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            JAVA_INT.withName("event"),
+            SoulCore.Vec3.LAYOUT.withName("at"),
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("radius"),
+            MemoryLayout.paddingLayout(4)).withName("GameSignalEvent");
+    }
 
     /** Record EntityBlockFormEvent: layout, size and field offsets. */
     public static final class EntityBlockFormEvent {
@@ -1376,21 +1396,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Uuid.LAYOUT.withName("player"),
             JAVA_INT.withName("keys"),
             MemoryLayout.paddingLayout(4)).withName("InputEvent");
-    }
-
-    /** Record ArmSwingEvent: layout, size and field offsets. */
-    public static final class ArmSwingEvent {
-        private ArmSwingEvent() {}
-        public static final long SIZE = 40;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long hand = 32;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("hand"),
-            MemoryLayout.paddingLayout(4)).withName("ArmSwingEvent");
     }
 
 }

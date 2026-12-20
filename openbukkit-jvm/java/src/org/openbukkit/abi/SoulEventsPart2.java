@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.40, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.41, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -188,7 +188,7 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     /** Record EntityDamageEvent: layout, size and field offsets. */
     public static final class EntityDamageEvent {
         private EntityDamageEvent() {}
-        public static final long SIZE = 96;
+        public static final long SIZE = 112;
         public static final long header = 0;
         public static final long world = 12;
         public static final long entity = 24;
@@ -198,6 +198,11 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
         public static final long attacker = 56;
         public static final long direct = 72;
         public static final long protection = 88;
+        public static final long armor = 92;
+        public static final long toughness = 96;
+        public static final long resistance = 100;
+        public static final long absorption = 104;
+        public static final long helmet = 108;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -210,7 +215,11 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             SoulCore.Uuid.LAYOUT.withName("attacker"),
             SoulCore.Uuid.LAYOUT.withName("direct"),
             JAVA_FLOAT.withName("protection"),
-            MemoryLayout.paddingLayout(4)).withName("EntityDamageEvent");
+            JAVA_FLOAT.withName("armor"),
+            JAVA_FLOAT.withName("toughness"),
+            JAVA_INT.withName("resistance"),
+            JAVA_FLOAT.withName("absorption"),
+            JAVA_INT.withName("helmet")).withName("EntityDamageEvent");
     }
 
     /** Record EntityDeathEvent: layout, size and field offsets. */
@@ -1369,26 +1378,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             SoulCore.Str.LAYOUT.withName("loot_table"),
             SoulCore.Items.LAYOUT.withName("drops"),
             ADDRESS.withName("drops_out")).withName("LootEvent");
-    }
-
-    /** Record GameSignalEvent: layout, size and field offsets. */
-    public static final class GameSignalEvent {
-        private GameSignalEvent() {}
-        public static final long SIZE = 72;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long event = 20;
-        public static final long at = 24;
-        public static final long entity = 48;
-        public static final long radius = 64;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            JAVA_INT.withName("event"),
-            SoulCore.Vec3.LAYOUT.withName("at"),
-            SoulCore.Uuid.LAYOUT.withName("entity"),
-            JAVA_INT.withName("radius"),
-            MemoryLayout.paddingLayout(4)).withName("GameSignalEvent");
     }
 
 }

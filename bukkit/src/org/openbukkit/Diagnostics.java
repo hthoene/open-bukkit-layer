@@ -197,21 +197,12 @@ final class Diagnostics {
             int status = SoulBlocks.get(Ctx.current(), handle, pos, id);
             out.add("blocks.get status " + status + " (0 = loaded, 3 = not loaded)");
             out.add(String.format(
-                    "host blocks.get, critical: %.1f ns",
+                    "host blocks.get: %.1f ns",
                     measure(
                             5_000_000,
                             n -> timed(n, k -> {
                                 for (long i = 0; i < k; i++) {
                                     SoulBlocks.get(Ctx.current(), handle, pos, id);
-                                }
-                            }))));
-            out.add(String.format(
-                    "host blocks.get, with thread transition: %.1f ns",
-                    measure(
-                            5_000_000,
-                            n -> timed(n, k -> {
-                                for (long i = 0; i < k; i++) {
-                                    SoulBlocks.get_transition(Ctx.current(), handle, pos, id);
                                 }
                             }))));
             out.add(String.format(

@@ -511,11 +511,10 @@ public final class SoulEntities {
     }
 
     private static final class H_location {
-        static final MethodHandle H = Native.link(T.TABLE, "entities.location", 8, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), true);
+        static final MethodHandle H = Native.link(T.TABLE, "entities.location", 8, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
-    /** entities.location [read(entity)] -> Location (critical). */
+    /** entities.location [read(entity)] -> Location (normal). */
     public static int location(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
-        if (Native.owner != Thread.currentThread()) return location_transition(ctx, entity, out);
         try {
             return (int) H_location.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
@@ -523,46 +522,15 @@ public final class SoulEntities {
         }
     }
 
-    private static final class H_location_transition {
-        static final MethodHandle H = Native.link(T.TABLE, "entities.location", 8, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
-    }
-    /** entities.location [read(entity)] -> Location (normal). */
-    public static int location_transition(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
-        Native.bump();
-        try {
-            return (int) H_location_transition.H.invokeExact(ctx, entity, out);
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
-        } finally {
-            Native.bump();
-        }
-    }
-
     private static final class H_kind {
-        static final MethodHandle H = Native.link(T.TABLE, "entities.kind", 16, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), true);
+        static final MethodHandle H = Native.link(T.TABLE, "entities.kind", 16, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
-    /** entities.kind [read(entity)] -> Key (critical). */
+    /** entities.kind [read(entity)] -> Key (normal). */
     public static int kind(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
-        if (Native.owner != Thread.currentThread()) return kind_transition(ctx, entity, out);
         try {
             return (int) H_kind.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
-        }
-    }
-
-    private static final class H_kind_transition {
-        static final MethodHandle H = Native.link(T.TABLE, "entities.kind", 16, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
-    }
-    /** entities.kind [read(entity)] -> Key (normal). */
-    public static int kind_transition(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
-        Native.bump();
-        try {
-            return (int) H_kind_transition.H.invokeExact(ctx, entity, out);
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
-        } finally {
-            Native.bump();
         }
     }
 
@@ -657,30 +625,14 @@ public final class SoulEntities {
     }
 
     private static final class H_get {
-        static final MethodHandle H = Native.link(T.TABLE, "entities.get", 72, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS), true);
+        static final MethodHandle H = Native.link(T.TABLE, "entities.get", 72, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS), false);
     }
-    /** entities.get [read(entity)] -> Value (critical). */
+    /** entities.get [read(entity)] -> Value (normal). */
     public static int get(MemorySegment ctx, MemorySegment entity, int prop, MemorySegment out) {
-        if (Native.owner != Thread.currentThread()) return get_transition(ctx, entity, prop, out);
         try {
             return (int) H_get.H.invokeExact(ctx, entity, prop, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
-        }
-    }
-
-    private static final class H_get_transition {
-        static final MethodHandle H = Native.link(T.TABLE, "entities.get", 72, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS), false);
-    }
-    /** entities.get [read(entity)] -> Value (normal). */
-    public static int get_transition(MemorySegment ctx, MemorySegment entity, int prop, MemorySegment out) {
-        Native.bump();
-        try {
-            return (int) H_get_transition.H.invokeExact(ctx, entity, prop, out);
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
-        } finally {
-            Native.bump();
         }
     }
 
@@ -1075,30 +1027,14 @@ public final class SoulEntities {
     }
 
     private static final class H_velocity {
-        static final MethodHandle H = Native.link(T.TABLE, "entities.velocity", 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), true);
+        static final MethodHandle H = Native.link(T.TABLE, "entities.velocity", 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
-    /** entities.velocity [read(entity)] -> Vec3 (critical). */
+    /** entities.velocity [read(entity)] -> Vec3 (normal). */
     public static int velocity(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
-        if (Native.owner != Thread.currentThread()) return velocity_transition(ctx, entity, out);
         try {
             return (int) H_velocity.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
-        }
-    }
-
-    private static final class H_velocity_transition {
-        static final MethodHandle H = Native.link(T.TABLE, "entities.velocity", 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
-    }
-    /** entities.velocity [read(entity)] -> Vec3 (normal). */
-    public static int velocity_transition(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
-        Native.bump();
-        try {
-            return (int) H_velocity_transition.H.invokeExact(ctx, entity, out);
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
-        } finally {
-            Native.bump();
         }
     }
 
@@ -1313,11 +1249,10 @@ public final class SoulEntities {
     }
 
     private static final class H_in_box_into {
-        static final MethodHandle H = Native.link(T.TABLE, "entities.in_box_into", 408, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, SoulCore.Aabb.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT, ADDRESS), true);
+        static final MethodHandle H = Native.link(T.TABLE, "entities.in_box_into", 408, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, SoulCore.Aabb.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT, ADDRESS), false);
     }
-    /** entities.in_box_into [read(world)] -> u32 (critical). */
+    /** entities.in_box_into [read(world)] -> u32 (normal). */
     public static int in_box_into(MemorySegment ctx, MemorySegment world, MemorySegment area, int kind, MemorySegment found, MemorySegment out) {
-        if (Native.owner != Thread.currentThread()) return in_box_into_transition(ctx, world, area, kind, found, out);
         try {
             return (int) H_in_box_into.H.invokeExact(ctx, world, area, kind, found, out);
         } catch (Throwable t) {
@@ -1325,46 +1260,15 @@ public final class SoulEntities {
         }
     }
 
-    private static final class H_in_box_into_transition {
-        static final MethodHandle H = Native.link(T.TABLE, "entities.in_box_into", 408, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, SoulCore.Aabb.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT, ADDRESS), false);
-    }
-    /** entities.in_box_into [read(world)] -> u32 (normal). */
-    public static int in_box_into_transition(MemorySegment ctx, MemorySegment world, MemorySegment area, int kind, MemorySegment found, MemorySegment out) {
-        Native.bump();
-        try {
-            return (int) H_in_box_into_transition.H.invokeExact(ctx, world, area, kind, found, out);
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
-        } finally {
-            Native.bump();
-        }
-    }
-
     private static final class H_all_into {
-        static final MethodHandle H = Native.link(T.TABLE, "entities.all_into", 416, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT, ADDRESS), true);
+        static final MethodHandle H = Native.link(T.TABLE, "entities.all_into", 416, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT, ADDRESS), false);
     }
-    /** entities.all_into [read(world)] -> u32 (critical). */
+    /** entities.all_into [read(world)] -> u32 (normal). */
     public static int all_into(MemorySegment ctx, MemorySegment world, int kind, MemorySegment found, MemorySegment out) {
-        if (Native.owner != Thread.currentThread()) return all_into_transition(ctx, world, kind, found, out);
         try {
             return (int) H_all_into.H.invokeExact(ctx, world, kind, found, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
-        }
-    }
-
-    private static final class H_all_into_transition {
-        static final MethodHandle H = Native.link(T.TABLE, "entities.all_into", 416, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT, ADDRESS), false);
-    }
-    /** entities.all_into [read(world)] -> u32 (normal). */
-    public static int all_into_transition(MemorySegment ctx, MemorySegment world, int kind, MemorySegment found, MemorySegment out) {
-        Native.bump();
-        try {
-            return (int) H_all_into_transition.H.invokeExact(ctx, world, kind, found, out);
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
-        } finally {
-            Native.bump();
         }
     }
 

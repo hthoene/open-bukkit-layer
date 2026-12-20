@@ -305,6 +305,24 @@ final class ShadowServer extends DedicatedServer {
         }
     }
 
+    private volatile net.minecraft.server.dedicated.DedicatedServerProperties properties;
+
+    /**
+     * server.properties as the server started with it (BlockReports reads
+     * {@code enforceSecureProfile}). Soulshale reads its settings itself: a value a plugin changes
+     * here does not reach it.
+     */
+    @Override
+    public net.minecraft.server.dedicated.DedicatedServerProperties getProperties() {
+        net.minecraft.server.dedicated.DedicatedServerProperties p = properties;
+        if (p == null) {
+            p = net.minecraft.server.dedicated.DedicatedServerProperties.fromFile(
+                    java.nio.file.Path.of("server.properties"));
+            properties = p;
+        }
+        return p;
+    }
+
     /** Vanilla's default of {@code sync-chunk-writes}: Soulshale writes its chunks itself. */
     @Override
     public boolean forceSynchronousWrites() {

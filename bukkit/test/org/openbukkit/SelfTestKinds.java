@@ -732,6 +732,9 @@ final class SelfTestKinds {
                         != null,
                 "cloud's argument types start NMS mode (AdvancedServerList)");
         check(
+                scan.apply(java.util.Map.of("me/x/libs/particle/utils/PlayerConnectionCache.class", "")) != null,
+                "ParticleLib starts NMS mode (BetterRTP)");
+        check(
                 scan.apply(java.util.Map.of(
                                 "plugin.yml", "name: F\nlibraries:\n  - dev.jorel:commandapi-paper-shade:12.1.0\n"))
                         != null,

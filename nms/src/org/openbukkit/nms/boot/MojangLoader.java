@@ -772,10 +772,13 @@ public final class MojangLoader extends URLClassLoader {
                                     "bukkitEntity",
                                     false)),
                     // persist: Paper's flag whether the entity is saved (GSit clears it on its seats); the
-                    // server saves by its own rules, so it is only kept for the plugin.
+                    // server saves by its own rules, so it is only kept for the plugin. trackedEntity:
+                    // Paper's tracker field (ESU reads it with Unsafe and skips entities without one);
+                    // the server tracks entities itself, moonrise$getTrackedEntity builds one on demand.
                     List.of(
                             new Field("bukkitEntity", "Lorg/bukkit/craftbukkit/entity/CraftEntity;"),
-                            new Field("persist", "Z")),
+                            new Field("persist", "Z"),
+                            new Field("trackedEntity", "L" + TRACKED_ENTITY + ";", ClassFile.ACC_PRIVATE)),
                     List.of("getEncodeId", "isInvulnerableToBase")),
             add(
                     "net/minecraft/world/entity/LivingEntity",
@@ -1038,6 +1041,8 @@ public final class MojangLoader extends URLClassLoader {
                     List.of("getEntities")),
             add("net/minecraft/server/level/ChunkMap", List.of(), List.of(open("entityMap"))),
             add(TRACKED_ENTITY, List.of(), List.of(open("seenBy"), open("serverEntity"))),
+            // Public and not final on Paper: EliteMobs raises attribute caps (max health) by writing it.
+            add("net/minecraft/world/entity/ai/attributes/RangedAttribute", List.of(), List.of(open("maxValue"))),
             // Paper's spoofedUUID: Floodgate sets it on the connection of a Bedrock player.
             add(
                     "net/minecraft/network/Connection",

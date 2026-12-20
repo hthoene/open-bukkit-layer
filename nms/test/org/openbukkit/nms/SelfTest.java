@@ -199,6 +199,19 @@ public final class SelfTest {
                         .getDeclaredField("gameProfile")
                         .getModifiers()),
                 "Paper's public Player.gameProfile");
+        int maxValue = net.minecraft.world.entity.ai.attributes.RangedAttribute.class
+                .getDeclaredField("maxValue")
+                .getModifiers();
+        check(
+                java.lang.reflect.Modifier.isPublic(maxValue) && !java.lang.reflect.Modifier.isFinal(maxValue),
+                "Paper's public, not final RangedAttribute.maxValue (EliteMobs)");
+        check(
+                net.minecraft.world.entity.Entity.class
+                        .getDeclaredField("trackedEntity")
+                        .getType()
+                        .getName()
+                        .equals("net.minecraft.server.level.ChunkMap$TrackedEntity"),
+                "Paper's Entity.trackedEntity (ESU)");
         // Iris finds these by their exact modifiers (protected int, private final List, protected final Either).
         int height = net.minecraft.world.level.levelgen.structure.ScatteredFeaturePiece.class
                 .getDeclaredField("heightPosition")
@@ -262,6 +275,9 @@ public final class SelfTest {
                         3),
                 "A refused block write fails in the shadow level");
         check(level.getWaypointManager() != null, "the shadow level has a waypoint manager (sit plugins)");
+        check(
+                ((net.minecraft.server.dedicated.DedicatedServer) Nms.server()).getProperties() != null,
+                "DedicatedServer.getProperties() reads server.properties (BlockReports)");
         check(
                 Nms.server().getWorldData().enabledFeatures().contains(net.minecraft.world.flag.FeatureFlags.VANILLA),
                 "MinecraftServer.getWorldData() (Worlds)");

@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.PortalType;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.AnimalTamer;
 import org.bukkit.entity.Entity;
@@ -208,7 +209,9 @@ final class EntityEvents {
                 case SoulEvents.portal_kind.END_GATEWAY -> PlayerTeleportEvent.TeleportCause.END_GATEWAY;
                 default -> PlayerTeleportEvent.TeleportCause.NETHER_PORTAL;
             };
-            PlayerPortalEvent pe = new PlayerPortalEvent(p, from, to, cause);
+            PlayerPortalEvent pe = portal == SoulEvents.portal_kind.END || portal == SoulEvents.portal_kind.END_GATEWAY
+                    ? new PlayerPortalEvent(p, from, to, cause)
+                    : new PlayerPortalEvent(p, from, to, cause, netherSearchRadius(to), true, 16);
             return EventStates.Fire.of(e, pe, () -> {
                 if (pe.getTo() != null) {
                     Events.writeLocation(e, SoulEvents.PortalEvent.to, pe.getTo());
@@ -223,13 +226,21 @@ final class EntityEvents {
             case SoulEvents.portal_kind.END_GATEWAY -> PortalType.END_GATEWAY;
             default -> PortalType.NETHER;
         };
-        event = new EntityPortalEvent(who, from, to, 128, true, 16, type);
+        event = new EntityPortalEvent(
+                who, from, to, type == PortalType.NETHER ? netherSearchRadius(to) : 128, true, 16, type);
         EntityPortalEvent ev = event;
         return EventStates.Fire.of(e, ev, () -> {
             if (ev.getTo() != null) {
                 Events.writeLocation(e, SoulEvents.PortalEvent.to, ev.getTo());
             }
         });
+    }
+
+    /** The exit portal search of a nether portal: 16 blocks into the Nether, 128 out of it. */
+    private static int netherSearchRadius(Location to) {
+        return to != null && to.getWorld() != null && to.getWorld().getEnvironment() == World.Environment.NETHER
+                ? 16
+                : 128;
     }
 
     private static Events.State transform(MemorySegment e) {

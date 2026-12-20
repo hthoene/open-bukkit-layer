@@ -681,8 +681,11 @@ final class WorldEvents {
         }
     }
 
-    /** What a damage type key of an event means to the API, parsed once per key. */
-    private record DamageKind(String typeKey, NamespacedKey k, EntityDamageEvent.DamageCause cause) {
+    /**
+     * What a damage type key of an event means to the API, parsed once per key: its type (null
+     * for one the registry lacks) and that type's {@link DamageModifiers#tags}.
+     */
+    private record DamageKind(String typeKey, EntityDamageEvent.DamageCause cause, DamageType type, int tags) {
         private static volatile DamageKind[] known = new DamageKind[64];
 
         static DamageKind of(int key) {
@@ -691,7 +694,9 @@ final class WorldEvents {
             if (kind == null) {
                 String name = Api.keyName(key);
                 String typeKey = name == null ? "" : name;
-                kind = new DamageKind(typeKey, NamespacedKey.fromString(typeKey), WorldEvents.cause(typeKey));
+                NamespacedKey k = NamespacedKey.fromString(typeKey);
+                DamageType type = k == null ? null : Registry.DAMAGE_TYPE.get(k);
+                kind = new DamageKind(typeKey, WorldEvents.cause(typeKey), type, DamageModifiers.tags(type));
                 remember(key, kind);
             }
             return kind;
@@ -740,7 +745,7 @@ final class WorldEvents {
             UUID directId = uuid(e, SoulEvents.EntityDamageEvent.direct);
             Entity attacker = entity(w, attackerId, null);
             Entity direct = directId.equals(attackerId) ? attacker : entity(w, directId, null);
-            DamageType type = kind.k == null ? null : Registry.DAMAGE_TYPE.get(kind.k);
+            DamageType type = kind.type;
             DamageSource.Builder source = DamageSource.builder(type != null ? type : DamageType.GENERIC);
             if (attacker != null) {
                 source.withCausingEntity(attacker);
@@ -762,7 +767,7 @@ final class WorldEvents {
                         NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.protection) : 0f;
                 DamageModifiers.Modifiers m = NativeProps.hasEvents41()
                         ? DamageModifiers.of(
-                                type,
+                                kind.tags,
                                 amount,
                                 protection,
                                 e.get(JAVA_INT, SoulEvents.EntityDamageEvent.helmet) != 0,

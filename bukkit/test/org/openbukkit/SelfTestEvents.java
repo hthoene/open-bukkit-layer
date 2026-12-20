@@ -37,6 +37,11 @@ final class SelfTestEvents {
         check(
                 none.values().get(org.bukkit.event.entity.EntityDamageEvent.DamageModifier.RESISTANCE) == -0.0,
                 "no Resistance modifier for an amplifier of -1");
+        check(
+                m.values().keySet() == m.functions().keySet()
+                        && none.values().keySet() == none.functions().keySet()
+                        && none.values().keySet().equals(none.values().keySet()),
+                "the values and functions share one key set (the event's constructor compares them)");
     }
 
     /**

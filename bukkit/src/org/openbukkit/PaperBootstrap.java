@@ -189,6 +189,19 @@ final class PaperBootstrap {
         return bootstrapper.createPlugin(context);
     }
 
+    /**
+     * Whether every handler of the bootstrapper acts once at hand-over, before the data packs load
+     * ({@link BootstrapEvents#handles}): the plugin can be created again later without them.
+     */
+    boolean onlyBeforePacks() {
+        for (LifecycleEventHandlerConfiguration<?> config : context.handlers()) {
+            if (!(config instanceof PaperCommands.Config<?> c && BootstrapEvents.handles(c.type))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** The bootstrapper's lifecycle handlers become the plugin's. */
     void handOver(JavaPlugin plugin) {
         for (LifecycleEventHandlerConfiguration<?> config : context.handlers()) {

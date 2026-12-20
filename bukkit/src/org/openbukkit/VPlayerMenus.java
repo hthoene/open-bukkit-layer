@@ -140,7 +140,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             // Paper shows a mob's own inventory as a chest of its size, which only rows of nine fit.
             throw new IllegalArgumentException("Unsupported custom inventory size " + inventory.getSize());
         }
-        // Another player's own menu, a chest half that is gone, an entity in another world or a server
+        // Another player's own menu, a chest half that is gone, a mount in another world or a server
         // without entity menus: nothing opens.
         return null;
     }
@@ -205,12 +205,13 @@ public abstract class VPlayerMenus extends VPlayerProps {
             }
         }
         if (menuEntity(top) instanceof org.bukkit.entity.Entity entity) {
-            // The server opens the entity's own menu; the name is only the type the view reports.
-            return SoulMenuTargets.hostMinor() >= 1 && entity.isValid() && entity.getWorld() == getWorld()
-                    ? (top instanceof VMountInventory
-                            ? "minecraft:mount"
-                            : VCustomInventory.menuType(top.getType().name(), top.getSize()))
-                    : null;
+            // The server opens the entity's own menu; the name is only the type the view reports. A
+            // container entity's opens in another world too, a mount's not: a client shows a mount's
+            // screen only for an entity it tracks.
+            if (SoulMenuTargets.hostMinor() < 1 || !entity.isValid()) return null;
+            if (!(top instanceof VMountInventory))
+                return VCustomInventory.menuType(top.getType().name(), top.getSize());
+            return entity.getWorld() == getWorld() ? "minecraft:mount" : null;
         }
         return top instanceof VBlockInventory block ? block.menuType() : null;
     }

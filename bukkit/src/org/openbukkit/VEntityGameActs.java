@@ -234,6 +234,8 @@ final class VEntityGameActs {
     public abstract static class VDragonPart implements org.bukkit.entity.EnderDragonPart {
         private static final MethodHandle NEW = Impl.constructor(VDragonPart.class, EnderDragon.class, int.class);
 
+        private static final org.bukkit.entity.Entity.Spigot SPIGOT = new org.bukkit.entity.Entity.Spigot();
+
         private final EnderDragon parent;
         private final int index;
 
@@ -307,6 +309,11 @@ final class VEntityGameActs {
         @Override
         public org.bukkit.Server getServer() {
             return parent.getServer();
+        }
+
+        @Override
+        public org.bukkit.entity.Entity.Spigot spigot() {
+            return SPIGOT;
         }
 
         @Override

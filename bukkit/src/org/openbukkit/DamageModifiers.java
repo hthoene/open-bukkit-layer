@@ -28,6 +28,12 @@ final class DamageModifiers {
     private static final Double ZERO = -0.0;
     private static final Function<Double, Double> NONE = d -> ZERO;
 
+    /** Empty maps of the modifiers: copies of them skip looking up the enum's constants. */
+    private static final EnumMap<DamageModifier, Double> EMPTY = new EnumMap<>(DamageModifier.class);
+
+    private static final EnumMap<DamageModifier, Function<Double, Double>> EMPTY_FUNCTIONS =
+            new EnumMap<>(DamageModifier.class);
+
     // Events keep the functions for setDamage. Only the stateless ones can be shared.
     private static final Map<DamageModifier, Function<Double, Double>> DEFAULTS =
             java.util.Collections.unmodifiableMap(functions(false, false, 0f, 0f, null, false, 0f, 0.0));
@@ -54,7 +60,7 @@ final class DamageModifiers {
         var f = helmet || armor || resistance != null || enchants || absorption != 0.0
                 ? functions(helmet, armor, points, toughness, resistance, enchants, protection, absorption)
                 : DEFAULTS;
-        Map<DamageModifier, Double> v = new EnumMap<>(DamageModifier.class);
+        EnumMap<DamageModifier, Double> v = new EnumMap<>(EMPTY);
         v.put(DamageModifier.BASE, amount);
         double left = amount;
         for (DamageModifier modifier : ORDER) {
@@ -78,7 +84,7 @@ final class DamageModifiers {
             boolean enchants,
             float protection,
             double absorption) {
-        Map<DamageModifier, Function<Double, Double>> f = new EnumMap<>(DamageModifier.class);
+        EnumMap<DamageModifier, Function<Double, Double>> f = new EnumMap<>(EMPTY_FUNCTIONS);
         // setDamage starts at the base amount and adds each function's result, including BASE.
         f.put(DamageModifier.BASE, NONE);
         f.put(DamageModifier.HARD_HAT, helmet ? d -> -(d - (double) ((float) (double) d * 0.75f)) : NONE);

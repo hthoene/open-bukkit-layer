@@ -73,6 +73,8 @@ public final class ServerPackets {
 
     static final byte[] CANCEL = new byte[0];
     private static final List<Handler> HANDLERS = new ArrayList<>();
+    /** The packet id each of {@link #HANDLERS} listens to. */
+    private static final List<Integer> IDS = new ArrayList<>();
     /** The linked {@code PacketOut.set} (also used by the tap on network threads). */
     private record SetBody(long address, MethodHandle handle) {}
 
@@ -156,6 +158,7 @@ public final class ServerPackets {
         }
         var s = Native.scratch();
         HANDLERS.add(handler);
+        IDS.add(id);
         MemorySegment spec = s.alloc(SoulNetwork.PacketSpec.SIZE);
         spec.fill((byte) 0);
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.size, (int) SoulNetwork.PacketSpec.SIZE);
@@ -215,7 +218,9 @@ public final class ServerPackets {
                 return;
             }
             MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
-            if (ev.get(JAVA_INT, SoulNetwork.PacketEvent.cancelled) != 0) {
+            // A listener before may have replaced the body by another packet.
+            if (ev.get(JAVA_INT, SoulNetwork.PacketEvent.cancelled) != 0
+                    || ev.get(JAVA_INT, SoulNetwork.PacketEvent.id) != IDS.get(index)) {
                 return;
             }
             long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);

@@ -134,7 +134,38 @@ public abstract class VPlayerMenus extends VPlayerProps {
         if (!(inventory instanceof VInventory)) throw new ClassCastException("Inventory has no server container");
         // As Paper: an inventory whose type has no menu (a jukebox, a decorated pot) opens nothing.
         if (!(inventory instanceof VMountInventory) && VInventoryView.menuTypeOf(inventory) == null) return null;
-        throw new UnsupportedOperationException("This inventory has no menu provider");
+        if (inventory instanceof VMobInventory mob
+                && mob.containerEntity() == null
+                && (inventory.getSize() % 9 != 0 || inventory.getSize() > 54)) {
+            // Paper shows a mob's own inventory as a chest of its size, which only rows of nine fit.
+            throw new IllegalArgumentException("Unsupported custom inventory size " + inventory.getSize());
+        }
+        // Another player's own menu, a chest half that is gone, an entity in another world or a server
+        // without entity menus: nothing opens.
+        return null;
+    }
+
+    /** The entity whose own menu shows this inventory, or null. */
+    private static org.bukkit.entity.Entity menuEntity(VInventory top) {
+        if (top instanceof VMountInventory mount) return mount.mount;
+        return top instanceof VMobInventory mob ? mob.containerEntity() : null;
+    }
+
+    private static boolean sameEntity(VInventory top, org.bukkit.entity.Entity entity) {
+        return menuEntity(top) instanceof org.bukkit.entity.Entity e
+                && e.getUniqueId().equals(entity.getUniqueId());
+    }
+
+    /** The players with the menu of an entity's inventory open (or being opened). */
+    static java.util.List<org.bukkit.entity.HumanEntity> entityViewers(VInventory inventory) {
+        org.bukkit.entity.Entity entity = menuEntity(inventory);
+        if (entity == null) return java.util.List.of();
+        java.util.List<org.bukkit.entity.HumanEntity> out = new java.util.ArrayList<>();
+        for (VPlayer player : Layer.server.players.values()) {
+            VInventoryView view = player.openView;
+            if (sameEntity(player.eventTop, entity) || view != null && sameEntity(view.top, entity)) out.add(player);
+        }
+        return out;
     }
 
     private static Component customTitle(org.bukkit.inventory.Inventory inventory) {
@@ -142,6 +173,10 @@ public abstract class VPlayerMenus extends VPlayerProps {
     }
 
     static Component liveTitle(VInventory top) {
+        if (menuEntity(top) instanceof org.bukkit.entity.Entity entity) {
+            Component name = entity.customName();
+            return name != null ? name : Component.translatable(entity.getType().translationKey());
+        }
         if (top instanceof VContainerState.VDoubleChest chest) {
             Component name = customTitle(chest.getLeftSide());
             if (name == null) name = customTitle(chest.getRightSide());
@@ -161,8 +196,20 @@ public abstract class VPlayerMenus extends VPlayerProps {
             return "minecraft:ender_chest";
         }
         if (top instanceof VContainerState.VDoubleChest chest) {
-            return chest.getLeftSide() instanceof VBlockInventory block && block.live()
-                    ? "minecraft:generic_9x6"
+            try {
+                return ((VBlockInventory) chest.getLeftSide()).live() && ((VBlockInventory) chest.getRightSide()).live()
+                        ? "minecraft:generic_9x6"
+                        : null;
+            } catch (IllegalStateException replaced) {
+                return null;
+            }
+        }
+        if (menuEntity(top) instanceof org.bukkit.entity.Entity entity) {
+            // The server opens the entity's own menu; the name is only the type the view reports.
+            return SoulMenuTargets.hostMinor() >= 1 && entity.isValid() && entity.getWorld() == getWorld()
+                    ? (top instanceof VMountInventory
+                            ? "minecraft:mount"
+                            : VCustomInventory.menuType(top.getType().name(), top.getSize()))
                     : null;
         }
         return top instanceof VBlockInventory block ? block.menuType() : null;
@@ -225,7 +272,8 @@ public abstract class VPlayerMenus extends VPlayerProps {
         if (view.target == null
                 && (view.top instanceof VPlayerInventory
                         || view.top instanceof VEnderChest e && e.getHolder() != this
-                        || view.top instanceof VMenuInventory m && m.trader != null)) return false;
+                        || view.top instanceof VMenuInventory m && m.trader != null
+                        || menuEntity(view.top) != null)) return false;
         if (view.target != null) view.target.reserve(view);
         if (view.fallback != null
                 && view.target != null

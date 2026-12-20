@@ -134,6 +134,18 @@ SCENARIOS = [
     {"name": "custom-inventory-cancel", "steps": ["bh policy InventoryClickEvent cancel",
                                                   "bh call playerA openInventory @inventory", "wait 1",
                                                   "a !click 0", "a !click 30", "a !close"]},
+    # Entity inventories a plugin opens: a chest minecart and an untamed donkey on their own slots, a mob's.
+    {"name": "open-entity-inventory", "steps": [
+        "con summon chest_minecart 1.5 200 -1.5 {Tags:[\"binv\"],Items:[{Slot:0b,id:\"minecraft:diamond\",count:2}]}",
+        "bh call playerA openInventory @tag:binv", "wait 1", "a !click 0", "a !click 1", "a !close",
+        "bh call playerA openInventory @tag:binv", "wait 1", "a !click 1", "a !close"]},
+    {"name": "open-mount-inventory", "steps": [
+        give("STONEx4"), "con summon donkey 1.5 200 -1.5 {Tags:[\"binv\"],NoAI:1b,ChestedHorse:1b}",
+        "bh call playerA openInventory @tag:binv", "wait 1", "a !click 44", "a !click 3", "a !close",
+        "bh call playerA openInventory @tag:binv", "wait 1", "a !click 3", "a !close"]},
+    {"name": "open-mob-inventory", "steps": [
+        "con summon villager 1.5 200 -1.5 {Tags:[\"binv\"],NoAI:1b}",
+        "bh call playerA openInventory @tag:binv", "wait 1", "a !close"]},
     {"name": "inventory-close-api", "steps": ["bh call playerA openInventory @inventory", "wait 1",
                                               "bh call playerA closeInventory"]},
     {"name": "use-snowball", "steps": [give("SNOWBALLx4"), "a !useitem", "wait 2"]},

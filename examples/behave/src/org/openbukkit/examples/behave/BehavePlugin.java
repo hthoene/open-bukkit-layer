@@ -202,6 +202,10 @@ public final class BehavePlugin extends JavaPlugin {
 
     private Object parse(Type generic, Class<?> c, String w) {
         try {
+            if (w.startsWith("@tag:")) {
+                Object t = fixture.tagged(w.substring(5), c);
+                return t != null ? t : NO;
+            }
             if (w.startsWith("@")) {
                 Object t = fixture.target(w.substring(1));
                 return t != null && c.isInstance(t) ? t : NO;

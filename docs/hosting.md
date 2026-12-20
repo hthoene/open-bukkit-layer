@@ -26,9 +26,9 @@ your server fills once per tick, so the game state can stay on your tick thread.
    `native/<target>/`, the jars) into your server's `plugins/` folder. The library must be built
    for your server's target triple.
 4. Put a plugin jar into `plugins/` and start the server with its folder as the working
-   directory. The layer needs a Java runtime (`jvm.java-home` in
-   `plugins/openbukkit/config.toml`, `JAVA_HOME`, or one unpacked into
-   `plugins/openbukkit/runtime/`).
+   directory. The layer needs a Java runtime (`java-home` under `[jvm]` in
+   `plugins/openbukkit/config.toml`, one unpacked into `plugins/openbukkit/runtime/`,
+   `JAVA_HOME`, or `java` on the `PATH`, in this order; see [Configuration](configuration.md#java-home)).
 5. Check it: the conformance kit (every function answers) and the smoke test with real plugins
    (below).
 
@@ -143,7 +143,8 @@ starts it with `-Xrs`, so `SIGINT`, `SIGTERM`, `SIGHUP` and `SIGQUIT` stay with 
 
 The JVM's heap counts against your process. The layer sizes it from the process's memory limit
 (cgroup `memory.max`) and what the process already uses, and returns unused heap; set it by hand
-with `options` under `[jvm]` in `plugins/openbukkit/config.toml` or `OPENBUKKIT_JVM_OPTIONS`.
+with `max-heap` under `[jvm]` in `plugins/openbukkit/config.toml`, or with `-Xmx` in `options` there
+or in `OPENBUKKIT_JVM_OPTIONS` (see [Configuration](configuration.md)).
 
 Boss bars, plugin scoreboards, per-player borders and the other per-player views go through the
 host's `soulshale.client` interface when it offers one; the JVM option

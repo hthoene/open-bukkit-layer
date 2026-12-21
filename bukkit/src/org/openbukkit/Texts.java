@@ -10,8 +10,9 @@ import net.kyori.adventure.translation.GlobalTranslator;
 public final class Texts {
     private Texts() {}
 
-    /** JSON of a component. */
+    /** JSON of a component (the host's texts: plugin translations are rendered per player from now on). */
     public static String json(Component c) {
+        PacketTranslations.check();
         return GsonComponentSerializer.gson().serialize(c);
     }
 
@@ -23,6 +24,7 @@ public final class Texts {
         if (c == null || !GlobalTranslator.translator().sources().iterator().hasNext()) {
             return c;
         }
+        PacketTranslations.check();
         return GlobalTranslator.render(c, locale);
     }
 
@@ -51,11 +53,16 @@ public final class Texts {
         return CONSOLE.serialize(c);
     }
 
-    /** {@code ComponentLogger}'s service: components logged by plugins keep their colours on the console. */
+    /**
+     * {@code ComponentLogger}'s service: components logged by plugins keep their colours on the
+     * console, with the plugins' translations for the default locale as on Paper.
+     */
     public static final class ConsoleLoggers implements net.kyori.adventure.text.logger.slf4j.ComponentLoggerProvider {
         @Override
         public net.kyori.adventure.text.logger.slf4j.ComponentLogger logger(LoggerHelper helper, String name) {
-            return helper.delegating(org.slf4j.LoggerFactory.getLogger(name), Texts::console);
+            return helper.delegating(
+                    org.slf4j.LoggerFactory.getLogger(name),
+                    c -> console(GlobalTranslator.render(c, java.util.Locale.getDefault())));
         }
     }
 

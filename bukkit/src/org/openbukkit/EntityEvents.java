@@ -65,6 +65,7 @@ final class EntityEvents {
         m.put(EntityDropItemEvent.class, SoulEvents.EVENT_ENTITY_DROP_ITEM);
         m.put(ProjectileLaunchEvent.class, SoulEvents.EVENT_PROJECTILE_LAUNCH);
         m.put(ProjectileHitEvent.class, SoulEvents.EVENT_PROJECTILE_HIT);
+        m.put(collideClass(), SoulEvents.EVENT_PROJECTILE_HIT);
         m.put(VehicleEnterEvent.class, SoulEvents.EVENT_VEHICLE_ENTER);
         m.put(EntityMountEvent.class, SoulEvents.EVENT_VEHICLE_ENTER);
         m.put(VehicleExitEvent.class, SoulEvents.EVENT_VEHICLE_EXIT);
@@ -384,8 +385,15 @@ final class EntityEvents {
         return events.isEmpty() ? null : new EventStates.Fire(e, events, null);
     }
 
+    @SuppressWarnings("deprecation")
+    private static Class<? extends Event> collideClass() {
+        return com.destroystokyo.paper.event.entity.ProjectileCollideEvent.class;
+    }
+
+    @SuppressWarnings("deprecation")
     private static Events.State hit(MemorySegment e) {
-        if (!Events.listens(ProjectileHitEvent.class)
+        boolean collide = Events.listens(collideClass());
+        if (!Events.listens(ProjectileHitEvent.class) && !collide
                 || !(entity(e, SoulEvents.ProjectileHitEvent.projectile) instanceof Projectile projectile)) {
             return null;
         }
@@ -396,7 +404,25 @@ final class EntityEvents {
             block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.ProjectileHitEvent.pos));
             face = WorldEvents.face(e.get(JAVA_INT, SoulEvents.ProjectileHitEvent.face));
         }
-        return EventStates.Fire.of(e, new ProjectileHitEvent(projectile, target, block, face));
+        ProjectileHitEvent hit = new ProjectileHitEvent(projectile, target, block, face);
+        if (target == null) {
+            return EventStates.Fire.of(e, hit);
+        }
+        // Paper (callProjectileHitEvent): an entity hit first fires ProjectileCollideEvent, cancelled
+        // without a call for a player's projectile at a player the shooter cannot see; the hit event
+        // starts with its state and decides.
+        if (projectile.getShooter() instanceof Player shooter
+                && target instanceof Player seen
+                && !shooter.canSee(seen)) {
+            EventStates.Fire fire = EventStates.Fire.of(e, hit);
+            hit.setCancelled(true);
+            return fire;
+        }
+        if (!collide) {
+            return EventStates.Fire.of(e, hit);
+        }
+        var event = new com.destroystokyo.paper.event.entity.ProjectileCollideEvent(projectile, target);
+        return new EventStates.Fire(e, List.of(event, hit), null).inTurn().lastDecides();
     }
 
     /** Rider and vehicle of the mounts whose events fired when a plugin seated the rider ({@link #mounted}). */

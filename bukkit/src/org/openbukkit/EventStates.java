@@ -194,6 +194,8 @@ final class EventStates {
         private boolean chain;
         /** Whether the layer alone fires the events one after the other, each through all its priorities, as Paper calls them. */
         private boolean inTurn;
+        /** Whether the last cancellable event alone decides (it starts with the state of those before it). */
+        private boolean lastDecides;
 
         Fire(MemorySegment header, List<Event> events, Runnable after) {
             super(header);
@@ -234,6 +236,12 @@ final class EventStates {
             return this;
         }
 
+        /** The last cancellable event decides whether the action is cancelled, as Paper's hit after its collide event. */
+        Fire lastDecides() {
+            this.lastDecides = true;
+            return this;
+        }
+
         /** Runs {@code done} after the {@code MONITOR} stage. */
         Fire then(Runnable done) {
             this.done = done;
@@ -266,7 +274,7 @@ final class EventStates {
                     for (RegisteredListener l : e.getHandlers().getRegisteredListeners()) {
                         VPluginManager.callListener(e, l);
                     }
-                    cancelled |= e instanceof Cancellable c && c.isCancelled();
+                    cancelled = next(cancelled, e);
                 }
                 if (cancellable) {
                     cancel(cancelled);
@@ -293,6 +301,14 @@ final class EventStates {
             done();
         }
 
+        /** Whether the events up to {@code e} cancel the action. */
+        private boolean next(boolean cancelled, Event e) {
+            if (!(e instanceof Cancellable c)) {
+                return cancelled;
+            }
+            return (cancelled && !lastDecides) || c.isCancelled();
+        }
+
         @Override
         void stage(EventPriority p) {
             boolean cancelled = false;
@@ -304,7 +320,7 @@ final class EventStates {
                     c.setCancelled(c.isCancelled() || cancelled);
                 }
                 Layer.server.pluginManager.call(e, p);
-                cancelled |= e instanceof Cancellable c && c.isCancelled();
+                cancelled = next(cancelled, e);
             }
             if (p != EventPriority.MONITOR) {
                 if (cancellable) {

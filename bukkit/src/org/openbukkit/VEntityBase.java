@@ -387,6 +387,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             into.setPitch(lastPitch);
             return into;
         }
+        if (this instanceof VPlayer p && FakeSpawn.of(p) instanceof FakeSpawn s) {
+            return copy(s.location(), into);
+        }
         if (this instanceof VPlayerProps p && p.keptLocation() instanceof Location at) {
             // another thread reads while the quit listeners run: where the quit found the player
             return copy(at, into);

@@ -631,7 +631,7 @@ final class NmsBridge extends NmsFakeHost {
         return List.copyOf(Layer.server.players.keySet());
     }
 
-    private static VWorld world(String dimension) {
+    static VWorld world(String dimension) {
         for (org.bukkit.World w : Layer.server.getWorlds()) {
             if (((VWorld) w).dimensionKey().equals(dimension)) {
                 return (VWorld) w;
@@ -936,7 +936,7 @@ final class NmsBridge extends NmsFakeHost {
     public Object bukkitEntity(Object entity) {
         net.minecraft.world.entity.Entity e = (net.minecraft.world.entity.Entity) entity;
         UUID uuid = e.getUUID();
-        VPlayer p = Layer.server.players.get(uuid);
+        VPlayer p = FakeSpawn.player(uuid);
         if (p != null) {
             return p;
         }
@@ -1028,7 +1028,7 @@ final class NmsBridge extends NmsFakeHost {
 
     @Override
     public void teleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {
-        VPlayer p = Layer.server.players.get(player);
+        VPlayer p = FakeSpawn.player(player);
         if (p != null) {
             p.teleport(
                     new Location(world(dimension), x, y, z, yaw, pitch),

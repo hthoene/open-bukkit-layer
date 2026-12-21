@@ -470,6 +470,7 @@ public final class SelfTest {
         SelfTestPluginLoaders.run();
         SelfTest1134.run((VWorld) world);
         SelfTestJoinHold.run();
+        SelfTestFakeSpawn.run((VWorld) world);
         SelfTestRefusals.run((VWorld) world, (VPlayer) player);
         SelfTestWaitGuard.run((VWorld) world);
         SelfTestEnableOnce.run();

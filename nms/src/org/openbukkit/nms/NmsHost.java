@@ -488,6 +488,17 @@ public interface NmsHost {
     /** A plugin set the glowing tag of a mirror in Mojang's way ({@code Entity.setGlowingTag}). */
     default void setGlowingTag(Object entity, boolean glowing) {}
 
+    /**
+     * {@link #placeFake} answered for a player its world places after its tick (a call in an
+     * event in the middle of the world's step): its Bukkit player answers from this data until it
+     * joins.
+     */
+    default void placing(
+            UUID id, String name, String dimension, double x, double y, double z, float yaw, float pitch) {}
+
+    /** A player {@link #placing} named never joined: its Bukkit player goes. */
+    default void placingFailed(UUID id) {}
+
     /** Moves a player (a plugin teleported its mirror); the server tells the client. */
     default void teleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {}
 

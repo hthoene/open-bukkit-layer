@@ -32,6 +32,9 @@ final class FakePlayers {
 
     private static final double EPSILON = 1.0e-6;
 
+    /** Ticks a player Soulshale places after its world's tick may take to join (a redirect to its saved world takes two). */
+    private static final int PENDING_TICKS = 20;
+
     /** The most motion packets Soulshale keeps for a placed player between two ticks. */
     private static final int KEPT_PACKETS = 64;
 
@@ -48,6 +51,12 @@ final class FakePlayers {
         volatile boolean hurt;
         /** The tick ({@link Nms#ticks}) whose first motion packet echoes a hurt the mirror already took. */
         int echoAt = -1;
+        /** Soulshale places it after its world's tick; the ticks waited for that. */
+        volatile boolean pending;
+
+        int waited;
+        /** Removed while pending: it quits once it joined. */
+        volatile boolean removed;
 
         Fake(ServerPlayer player) {
             this.player = player;
@@ -121,9 +130,28 @@ final class FakePlayers {
             Mirrors.forget(player);
             throw e;
         }
-        Mirrors.placed(player);
         NmsHost.Player info =
                 status == 0 && Mirrors.byUuid(uuid) == player ? Nms.host().player(uuid) : null;
+        if (info == null && status == 0 && Mirrors.byUuid(uuid) == player) {
+            // Called in an event in the middle of its world's step: the world places it after its
+            // tick and it stays this mirror (placing) until then.
+            Fake fake = new Fake(player);
+            fake.pending = true;
+            FAKES.put(uuid, fake);
+            Nms.host()
+                    .placing(
+                            uuid,
+                            player.getGameProfile().name(),
+                            level.dimensionName(),
+                            player.getX(),
+                            player.getY(),
+                            player.getZ(),
+                            player.getYRot(),
+                            player.getXRot());
+            Nms.ticking();
+            return;
+        }
+        Mirrors.placed(player);
         if (info == null) {
             if (status == 0) {
                 // Placed, but its mirror is gone: it leaves again rather than play unseen by the plugin.
@@ -154,6 +182,10 @@ final class FakePlayers {
         Fake fake = FAKES.get(uuid);
         if (fake == null || fake.player != player) {
             return false;
+        }
+        if (fake.pending) {
+            fake.removed = true;
+            return true;
         }
         FAKES.remove(uuid, fake);
         Nms.host().removeFake(uuid);
@@ -196,6 +228,9 @@ final class FakePlayers {
             Fake fake = e.getValue();
             ServerPlayer p = fake.player;
             NmsHost.Player info = Mirrors.byUuid(e.getKey()) == p ? Nms.host().player(e.getKey()) : null;
+            if (fake.pending && !joined(e.getKey(), fake, info)) {
+                continue;
+            }
             if (info == null) {
                 continue;
             }
@@ -241,7 +276,7 @@ final class FakePlayers {
         for (Map.Entry<UUID, Fake> e : FAKES.entrySet()) {
             Fake fake = e.getValue();
             ServerPlayer p = fake.player;
-            if (Mirrors.byUuid(e.getKey()) != p) {
+            if (fake.pending || Mirrors.byUuid(e.getKey()) != p) {
                 continue;
             }
             boolean moved = motion(fake, e.getKey(), tick);
@@ -255,6 +290,34 @@ final class FakePlayers {
                 }
             }
         }
+    }
+
+    /**
+     * Whether a player Soulshale places after its world's tick joined now: it is placed as by
+     * {@link #place} from then on (a removal meanwhile lets it quit now); one that did not join in
+     * {@link #PENDING_TICKS} is no mirror any more.
+     */
+    private static boolean joined(UUID uuid, Fake fake, NmsHost.Player info) {
+        ServerPlayer p = fake.player;
+        if (info == null) {
+            if (++fake.waited > PENDING_TICKS || Mirrors.byUuid(uuid) != p) {
+                FAKES.remove(uuid, fake);
+                Mirrors.forget(p);
+                Nms.host().placingFailed(uuid);
+            }
+            return false;
+        }
+        fake.pending = false;
+        Mirrors.placed(p);
+        if (fake.removed) {
+            FAKES.remove(uuid, fake);
+            Nms.host().removeFake(uuid);
+            return false;
+        }
+        Mirrors.player(uuid);
+        position(fake.sent, info);
+        position(fake.before, info);
+        return true;
     }
 
     /**

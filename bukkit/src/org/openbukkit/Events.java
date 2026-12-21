@@ -758,6 +758,9 @@ final class Events {
         void done() {
             VScheduler.joinEnded(event.getPlayer().getUniqueId());
             NmsMode.afterJoin(event.getPlayer().getUniqueId());
+            if (event.getPlayer() instanceof VPlayer p) {
+                FakeSpawn.joined(p);
+            }
             VirtualStorage.joined(event.getPlayer().getUniqueId());
             // The command tree of the login went out before the player was known here: Paper sends
             // it (and fires PlayerCommandSendEvent) after the join, so it goes out once more now.

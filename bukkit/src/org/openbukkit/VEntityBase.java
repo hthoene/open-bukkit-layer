@@ -402,6 +402,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 into.setPitch(at.getPitch());
                 return into;
             }
+            if (player.publishedLocation(into, false)) return into;
         }
         boolean mine = Ctx.mine();
         if (lastWorld != null

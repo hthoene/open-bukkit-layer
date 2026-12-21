@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.services 1.0: its constants, records and functions. */
+/** Interface soulshale.services 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulServices {
     private SoulServices() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     // Constants service_priority.
     public static final int SERVICE_PRIORITY_LOWEST = 0;
@@ -29,6 +29,7 @@ public final class SoulServices {
     public static final int CONTRACT_ECONOMY = 2;
     public static final int CONTRACT_GROUPS = 3;
     public static final int CONTRACT_PROTECTION = 4;
+    public static final int CONTRACT_AUDIO = 5;
 
     // Constants placeholder_flag.
     public static final int PLACEHOLDER_FLAG_BRACKETS = 1;
@@ -238,7 +239,7 @@ public final class SoulServices {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.services";
     public static final int MAJOR = 1;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

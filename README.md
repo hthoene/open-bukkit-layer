@@ -55,6 +55,11 @@ Every setting, with its default, examples and when you need it, is in
 - Proximity voice chat (Simple Voice Chat, Plasmo Voice): open the plugin's UDP port (Simple
   Voice Chat: `24454`; Plasmo Voice: the server's port number) in the firewall, in Docker
   publish it as UDP (`-p 24454:24454/udp`).
+- Plugins for Simple Voice Chat's API (CustomDiscs and other audio addons) also run on the
+  server's own voice chat (Soulshale Voice) without the Simple Voice Chat plugin: the layer then
+  provides the `voicechat` plugin with that API and downloads the API's jar once from the mod's
+  Maven repository. Groups, audio listeners and senders, MP3 and single sound packets are not
+  supported there and log a warning once.
 
 Some plugins reach into a server's internals. For those the layer ships its own compatibility
 adapters (`plugins/openbukkit/compat/openbukkit-compat-<plugin>.jar`). They are made by the Open

@@ -8,14 +8,17 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.fakeplayers 1.0: its constants, records and functions. */
+/** Interface soulshale.fakeplayers 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulFakePlayers {
     private SoulFakePlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
+
+    // Constants fake_player_limits.
+    public static final int FAKE_PLAYER_LIMITS_KEPT_PACKETS = 64;
 
     /** Record FakePlayerSpec: layout, size and field offsets. */
     public static final class FakePlayerSpec {
@@ -41,7 +44,7 @@ public final class SoulFakePlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.fakeplayers";
     public static final int MAJOR = 1;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -88,6 +91,21 @@ public final class SoulFakePlayers {
             throw Native.rethrow(t);
         } finally {
             if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_take_packet {
+        static final MethodHandle H = Native.link(T.TABLE, "fakeplayers.take_packet", 24, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** fakeplayers.take_packet [host] -> Bytes (normal). */
+    public static int take_packet(MemorySegment ctx, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_take_packet.H.invokeExact(ctx, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
             Native.bump();
         }
     }

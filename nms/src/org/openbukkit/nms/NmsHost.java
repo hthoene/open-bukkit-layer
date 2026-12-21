@@ -177,6 +177,14 @@ public interface NmsHost {
     }
 
     /**
+     * The oldest packet body the server kept for a player {@link #placeFake} placed: the motion of
+     * its own entity, which Paper sends to the plugin's connection; null when none is left.
+     */
+    default byte[] takeFakePacket(UUID id) {
+        return null;
+    }
+
+    /**
      * Feeds a serverbound play body into a player's connection as its client's, checked like
      * one; false when it cannot.
      */

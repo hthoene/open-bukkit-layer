@@ -153,7 +153,9 @@ host's `soulshale.client` interface when it offers one; the JVM option
 Bot plugins that make their own players (`PlayerList.placeNewPlayer` in NMS mode, as
 FakePlayerPlugin does) need the host's `soulshale.fakeplayers` interface: the host places the
 player without a client and takes its input as client packets (`network.receive`). Without it
-`placeNewPlayer` fails with `IllegalStateException`.
+`placeNewPlayer` fails with `IllegalStateException`. With its version 1.1 (`take_packet`) the
+motion the host gives such a player (knockback, `setVelocity`, explosions) reaches the plugin's
+player and connection; an older host leaves it out.
 
 ## Files
 

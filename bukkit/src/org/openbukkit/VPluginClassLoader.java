@@ -15,10 +15,12 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * The class loader of one plugin jar: the API and the layer first, then the jar, then its
- * {@code libraries:}, then the classes of the other plugins (Bukkit's shared class lookup). A Paper
- * plugin's loader is the subclass {@link io.papermc.paper.plugin.entrypoint.classloader.PaperPluginClassLoader}.
+ * {@code libraries:}, then the classes of the other plugins (Bukkit's shared class lookup). Plugins
+ * get one of its subclasses under Paper's names: {@link org.bukkit.plugin.java.PluginClassLoader} for
+ * a Bukkit plugin, {@link io.papermc.paper.plugin.entrypoint.classloader.PaperPluginClassLoader} for a
+ * Paper plugin.
  */
-public class VPluginClassLoader extends URLClassLoader implements ConfiguredPluginClassLoader {
+public abstract class VPluginClassLoader extends URLClassLoader implements ConfiguredPluginClassLoader {
     static {
         ClassLoader.registerAsParallelCapable();
     }
@@ -53,8 +55,8 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
         return bytes;
     }
 
-    // Listed at once for the shared class lookup; PaperPluginClassLoader only adds a field that
-    // lookups never read.
+    // Listed at once for the shared class lookup; the subclasses only add fields that lookups never
+    // read.
     @SuppressWarnings("this-escape")
     protected VPluginClassLoader(
             File file,
@@ -71,6 +73,11 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
         this.logger = logger;
         this.libraries = libraries;
         ALL.add(this);
+    }
+
+    /** The logger of a plugin, under its prefix as on Paper. */
+    protected static Logger pluginLogger(PluginDescriptionFile description) {
+        return Layer.pluginLogger(description.getPrefix() != null ? description.getPrefix() : description.getName());
     }
 
     /** Construction failed before registration. Leave the shared lookup and close only our loaders. */

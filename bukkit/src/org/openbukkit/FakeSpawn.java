@@ -6,8 +6,8 @@ import org.bukkit.Location;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
 /**
- * A bot plugin's player that Soulshale places after its world's tick: {@code placeNewPlayer} in an
- * event in the middle of the world's step, which cannot have the whole world before it returns. Its
+ * A bot plugin's player that Soulshale places at its world's next phase boundary: {@code placeNewPlayer}
+ * in an event in the middle of the world's step, which cannot have the whole world before it returns. Its
  * player object answers from the data it was placed with until it joins, and keeps the writes made
  * meanwhile (a teleport, a game mode), made after its join event as they are made after Paper's.
  */

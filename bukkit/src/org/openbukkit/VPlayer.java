@@ -51,7 +51,7 @@ public abstract class VPlayer extends VPlayerDisplay
      */
     volatile long arrival = ARRIVALS.incrementAndGet();
 
-    /** A bot plugin's player Soulshale places after its world's tick ({@link FakeSpawn}), null otherwise. */
+    /** A bot plugin's player Soulshale places at its world's next phase boundary ({@link FakeSpawn}), null otherwise. */
     volatile FakeSpawn placing;
 
     /** The player entered its world now. */

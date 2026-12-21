@@ -489,7 +489,7 @@ public interface NmsHost {
     default void setGlowingTag(Object entity, boolean glowing) {}
 
     /**
-     * {@link #placeFake} answered for a player its world places after its tick (a call in an
+     * {@link #placeFake} answered for a player its world places at its next phase boundary (a call in an
      * event in the middle of the world's step): its Bukkit player answers from this data until it
      * joins.
      */

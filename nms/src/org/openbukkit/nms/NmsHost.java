@@ -184,6 +184,14 @@ public interface NmsHost {
         return null;
     }
 
+    /** A player's motion on the server ({@code getDeltaMovement}); null when it is not online. */
+    default net.minecraft.world.phys.Vec3 velocity(UUID player) {
+        return null;
+    }
+
+    /** Runs {@code task} on the server thread as soon as the server is between ticks. */
+    default void betweenTicks(Runnable task) {}
+
     /**
      * Feeds a serverbound play body into a player's connection as its client's, checked like
      * one; false when it cannot.

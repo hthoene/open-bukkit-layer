@@ -719,12 +719,19 @@ final class WorldEvents {
     private static final class Damage extends Events.State {
         private final EntityDamageEvent event;
         private double damage;
+        private final NmsFakeHost.Motion motion;
 
         private Damage(MemorySegment e, EntityDamageEvent event) {
             super(e);
             this.event = event;
             this.damage = event.getDamage();
             event.setCancelled(cancelled());
+            motion = NmsMode.running() ? NmsFakeHost.motion(event.getEntity()) : null;
+        }
+
+        @Override
+        void done() {
+            if (motion != null) NmsFakeHost.motionSet(motion);
         }
 
         @SuppressWarnings("removal")

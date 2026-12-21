@@ -71,6 +71,40 @@ abstract class NmsFakeHost implements NmsHost {
         return body.length == 0 ? null : body;
     }
 
+    /** A placed player's mirror and its motion before an event's listeners ran. */
+    record Motion(
+            VPlayer player, net.minecraft.server.level.ServerPlayer mirror, net.minecraft.world.phys.Vec3 before) {}
+
+    /** The motion of {@code entity}'s mirror when it is a placed player; null for any other entity. */
+    static Motion motion(org.bukkit.entity.Entity entity) {
+        var mirror = entity instanceof VPlayer p ? org.openbukkit.nms.Nms.placedMirror(p.getUniqueId()) : null;
+        return mirror == null ? null : new Motion((VPlayer) entity, mirror, mirror.getDeltaMovement());
+    }
+
+    /**
+     * After an event's listeners: a motion they set on the mirror itself ({@code setDeltaMovement},
+     * as bot plugins do on a hit) goes to Soulshale's player, as on Paper, where it is the player's
+     * own and the knockback after the event starts from it.
+     */
+    static void motionSet(Motion m) {
+        var now = m.mirror.getDeltaMovement();
+        if (!now.equals(m.before)) {
+            m.player.setVelocity(new org.bukkit.util.Vector(now.x, now.y, now.z));
+            org.openbukkit.nms.Nms.motionSet(m.mirror);
+        }
+    }
+
+    @Override
+    public net.minecraft.world.phys.Vec3 velocity(UUID player) {
+        var v = Layer.server.getPlayer(player) instanceof VPlayer p ? p.getVelocity() : null;
+        return v == null ? null : new net.minecraft.world.phys.Vec3(v.getX(), v.getY(), v.getZ());
+    }
+
+    @Override
+    public void betweenTicks(Runnable task) {
+        Layer.server.scheduler.betweenTicks(task);
+    }
+
     @Override
     public boolean receivePacket(UUID player, byte[] body) {
         var s = Native.scratch();

@@ -88,6 +88,18 @@ final class VoiceProbe {
         return out;
     }
 
+    /** Per player (once all are done): whether it heard any sound packet (a plugin's audio channel too). */
+    Object heard() {
+        if (clients.values().stream().anyMatch(c -> !c.done)) {
+            return "running";
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Client c : clients.values()) {
+            out.put(c.name, c.error != null ? c.error : c.connected && c.heard > 0);
+        }
+        return out;
+    }
+
     private final class Client {
         final String name;
         final UUID uuid;

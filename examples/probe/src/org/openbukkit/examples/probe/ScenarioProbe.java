@@ -54,7 +54,8 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * picks_seen}, {@code held}, {@code item_types}), the vehicle events of
  * {@link VehicleProbe} ({@code vehicles_mode}, {@code vehicles_seen}, {@code vehicles_spawn}), the
  * visibility reads of {@link VisibilityProbe} ({@code visibility <viewer>}, {@code visibility_result}),
- * the voice clients of {@link VoiceProbe} ({@code voice <seconds> <names...>}, {@code voice_result})
+ * the voice clients of {@link VoiceProbe} ({@code voice <seconds> <names...>}, {@code voice_result},
+ * {@code voice_heard})
  * and its packet thread's reads while a listener holds the world's tick ({@code voice_stalled <ms>},
  * {@code voice_stalled_result}).
  */
@@ -412,6 +413,7 @@ final class ScenarioProbe implements CommandExecutor {
                 yield "started";
             }
             case "voice_result" -> voice.result();
+            case "voice_heard" -> voice.heard();
             case "voice_stalled" -> VoiceProbe.stalled(plugin, Integer.parseInt(a[0]));
             default -> VoiceProbe.stalledResult;
         };

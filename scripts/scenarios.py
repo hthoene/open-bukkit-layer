@@ -1259,8 +1259,10 @@ PLOT_SETUP = ["PlotSquared", "normal", "62", "42", "stone", "true", "grass_block
 # What PlotSquared and Multiverse report at a start about a plot world that is not loaded.
 PLOT_WORLD_CHECK = r"(?i)not properly loaded|already exists|/mv import|NullPointerException|getGenerator"
 # The lines of world generation (timing, and the host's notes on a plugin's generator), but not a
-# plugin's exception on a world's generator (World.getGenerator()).
-PLOT_DROP = [r"[Gg]enerat(?!or\(\))", r"Preparing", r"took \d+"]
+# plugin's exception on a world's generator (World.getGenerator()); PlotSquared's UUID cache, which
+# it fills asynchronously after a start (when its lines come is timing).
+PLOT_DROP = [r"[Gg]enerat(?!or\(\))", r"Preparing", r"took \d+",
+             r"\(UUID\) PlotSquared (will fetch UUIDs in groups of|has cached \S+% of UUIDs|has cached all UUIDs)"]
 # A plugin task's exception: the layer logs it after "Task # of <plugin> threw: ", Paper on a line
 # of its own.
 TASK_EXCEPTION = r"^(.* threw: )?(?=java\.lang\.\w+(Exception|Error))"

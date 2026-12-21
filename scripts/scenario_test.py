@@ -40,6 +40,17 @@ Step syntax (strings):
   run <label> <command>    records what a console command prints to the log
   log <label> <regex>      records the log lines so far that match (what a plugin reported at its start)
   motd <label>             records the server list entries of 8 requests (description, players)
+  movement <spec>          switches how both bots move (the load bot's --movement: still, random,
+                           straight:walk, ...), e.g. a walk for an anti-cheat plugin to watch
+In a bot step {eid:<world> <x> <y> <z> <r> <TYPE or player>} is the entity id of the entity of that
+type (or that player) nearest to the place on that server (for !attack and !interact).
+
+--flows runs the release gate (scenarios.FLOWS, the jars pinned in --lock): besides the
+differences, a scenario fails on what Soulshale's log must never show (HAZARDS: refused plugin
+calls, threads waiting longer than 1 s, the watchdog, a crash, an emergency save, a server that
+does not stop) and on anti-cheat flags (GrimAC) only Soulshale raised. Every finding has a key
+"<scenario> | <kind>: <detail>"; findings whose key a line of scripts/flows-known.txt matches are
+known (tracked by their ticket) and do not fail the run, any other does.
 """
 
 import argparse
@@ -229,6 +240,9 @@ class Side:
         self.seq = 0
         self.server = None
         self.bots = None
+        self.hung = False
+        self.log_text = ""
+        self.all_errors = self.errors = []
         self.prepare(jars)
 
     def prepare(self, jars):
@@ -350,6 +364,8 @@ class Side:
         if self.server and hasattr(self.server, "proc"):
             if self.server.proc.poll() is None:
                 self.server.stop()
+                # Killed after the stop's time limit: the server hung.
+                self.hung = self.server.proc.returncode == -9
             else:
                 self.server.logfile.close()
 
@@ -361,7 +377,11 @@ def step(side, s, masks, drop=()):
         side.server.send(rest)
         time.sleep(STEP_PAUSE)
     elif word in BOTS:
+        rest = re.sub(r"\{eid:([^}]*)\}", lambda m: str(side.probe("eid " + m.group(1))), rest)
         side.bots.send(f"say @{BOTS[word]} {rest}")
+        time.sleep(STEP_PAUSE)
+    elif word == "movement":
+        side.bots.send(f"movement {rest}")
         time.sleep(STEP_PAUSE)
     elif word == "fill":
         # After the teleport to the platform its chunks are still being generated; a fill that
@@ -522,6 +542,7 @@ def run_side(side):
         if os.path.exists(earlier):
             with open(earlier, errors="replace") as fh:
                 text = fh.read() + text
+        side.log_text = text
         side.all_errors = [pt.strip_ansi(l).strip()[:300] for l in text.splitlines()
                            if "/ERROR]" in l or "ERROR]:" in l or l.startswith("Exception in thread")
                            or "PacketEvents caught an unhandled exception while calling your listener" in l
@@ -545,6 +566,44 @@ def new_errors(paper, soul, masks):
         if error_key(l, masks) not in seen and not pt.ENVIRONMENT.search(l) and l not in out:
             out.append(l)
     return out
+
+
+# What Soulshale's log must never show in the release gate (--flows): a plugin call the host
+# refused, a thread that waited longer than a second for a world or a chunk, the watchdog, a crash
+# and an emergency save. Paper logs none of these lines.
+HAZARDS = [
+    ("refused", re.compile(r"was refused \(reason=")),
+    ("slow wait", re.compile(r"A thread waits longer than 1 s")),
+    ("watchdog", re.compile(r"has not responded for")),
+    ("crash", re.compile(r"crash report|crash-\d{4}-|panicked at|Encountered an unexpected exception")),
+    ("emergency save", re.compile(r"(?i)emergency save")),
+]
+# The probe's own reader thread (Baseline: a plugin thread reading positions) waits for busy
+# worlds by design; its waits are the harness's, not a plugin's.
+OWN_THREAD = re.compile(r"\[probe position [^\]]*/WARN\]")
+# A GrimAC alert as its console prints it: "<player> failed <check> (x<n>)".
+GRIM_FLAG = re.compile(r"\w+ failed ([\w-]+) \(x\d+")
+
+
+def hazards(side, masks):
+    """The HAZARDS lines of a server's log, one per kind and text (numbers masked)."""
+    out = []
+    for line in side.log_text.splitlines():
+        if OWN_THREAD.search(line):
+            continue
+        for kind, rx in HAZARDS:
+            if rx.search(line):
+                key = f"{kind}: {error_key(line, masks)[:240]}"
+                if key not in out:
+                    out.append(key)
+    if side.hung:
+        out.append("hang: the server did not stop within 60 s")
+    return out
+
+
+def grim_flags(side):
+    """The checks GrimAC flagged in a server's log (which bot is timing: both bots do the same)."""
+    return {m.group(1) for m in GRIM_FLAG.finditer(pt.strip_ansi(side.log_text))}
 
 
 def compare(paper, soul):
@@ -580,7 +639,9 @@ def unmet(scenario, soul):
 def run_scenario(args, scenario, jars, port):
     paper = Side("paper", args, scenario, jars, port)
     soul = Side("soulshale", args, scenario, jars, port + 1)
-    threads = [threading.Thread(target=run_side, args=(s,)) for s in (paper, soul)]
+    # "no_reference": Paper cannot even start with the scenario's plugins; Soulshale runs alone.
+    alone = scenario.get("no_reference")
+    threads = [threading.Thread(target=run_side, args=(s,)) for s in ((soul,) if alone else (paper, soul))]
     for t in threads:
         t.start()
     for t in threads:
@@ -592,13 +653,16 @@ def run_scenario(args, scenario, jars, port):
            "paper": paper.results, "soulshale": soul.results}
     # A side that did not run, or a reference that does not run the scenario's plugins, leaves
     # nothing to compare: never a pass.
+    if args.flows:
+        out["hazards"] = hazards(soul, scenario.get("mask", []))
+        out["flags"] = sorted(grim_flags(soul) - grim_flags(paper))
     failed = [f"{name} run failed: {e}" for name, e in (("Paper", paper.error), ("Soulshale", soul.error)) if e]
     unsupported = scenario.get("unsupported")
     if unsupported and not all(s.plugin_problem and s.server and re.search(unsupported["log"], s.server.text())
                                for s in (paper, soul)):
         unsupported = None
-    gap = None
-    if not unsupported and scenario.get("reference_gap"):
+    gap = alone
+    if not unsupported and not alone and scenario.get("reference_gap"):
         when = scenario.get("gap_when")
         holds = re.search(when[1], json.dumps(paper.results.get(when[0]))) if when else paper.plugin_problem
         gap = scenario["reference_gap"] if holds else None
@@ -627,7 +691,51 @@ def run_scenario(args, scenario, jars, port):
     if soul.plugin_problem:
         out["diffs"]["_plugins"] = (paper.plugin_problem, soul.plugin_problem)
     out["status"] = "differs" if out["diffs"] else "errors" if out["new_errors"] else status
+    if out["status"] == status and (out.get("hazards") or out.get("flags")):
+        out["status"] = "hazards"
     return out
+
+
+def findings(r):
+    """The release gate's findings of a scenario result: "<scenario> | <kind>: <detail>"."""
+    keys = [f"broken: {r['error']}"] if r["status"] == "broken" else []
+    keys += [f"hazard: {h}" for h in r.get("hazards", [])]
+    keys += [f"flag: {f}" for f in r.get("flags", [])]
+    keys += [f"error: {error_key(e, [])}" for e in r.get("new_errors", [])]
+    keys += [f"diff: {label}" for label in sorted(r.get("diffs", {}))]
+    return [f"{r['name']} | {k}" for k in keys]
+
+
+def load_known(path):
+    """The registered findings of the release gate: [(regex, reason)] (tab separated lines)."""
+    out = []
+    with open(path) as fh:
+        for line in fh:
+            if line.strip() and not line.startswith("#"):
+                rx, _, why = line.rstrip("\n").partition("\t")
+                out.append((re.compile(rx), why))
+    return out
+
+
+def classify(results, known):
+    """Marks each finding of the release gate known (a registered line matches its key) or new;
+    a scenario whose findings are all known gets the status "known". The registered lines that
+    matched nothing (their cause is fixed: remove them)."""
+    used = set()
+    for r in results:
+        if r["status"] in ("pass", "skip") + GAP_STATUSES:
+            continue
+        r["known"], r["unregistered"] = [], []
+        for key in findings(r):
+            hit = next(((i, why) for i, (rx, why) in enumerate(known) if rx.search(key)), None)
+            if hit:
+                used.add(hit[0])
+                r["known"].append(f"{key} ({hit[1]})")
+            else:
+                r["unregistered"].append(key)
+        if r["known"] and not r["unregistered"]:
+            r["status"] = "known"
+    return [known[i][1] for i in range(len(known)) if i not in used]
 
 
 # ---------------------------------------------------------------- templates
@@ -795,11 +903,16 @@ def main():
     ap.add_argument("--start-timeout", type=int, default=240)
     ap.add_argument("--suite", action="store_true",
                     help="the fixed set (scenarios.SUITE) with the pinned jars of --lock only; exit 1 unless all pass")
+    ap.add_argument("--flows", action="store_true",
+                    help="the release gate (scenarios.FLOWS) with the pinned jars of --lock; exit 1 on a finding"
+                         " not registered in --known")
+    ap.add_argument("--known", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "flows-known.txt"))
     ap.add_argument("--lock", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugins.lock.json"))
     ap.add_argument("--pin", action="store_true", help="renew --lock for the fixed set (see plugin_lock.py) and stop")
     args = ap.parse_args()
     if args.pin:
-        names = sorted({p for s in sc.SCENARIOS if s["name"] in sc.SUITE for p in s["plugins"] if ":" not in p})
+        names = sorted({p for s in sc.SCENARIOS + sc.FLOWS if s["name"] in sc.SUITE or s in sc.FLOWS
+                        for p in s["plugins"] if ":" not in p})
         lock = plugin_lock.load(args.lock) if os.path.exists(args.lock) else {}
         plugin_lock.save(args.lock, plugin_lock.pin(lock, names))
         return
@@ -812,12 +925,14 @@ def main():
     scenarios = sc.SCENARIOS
     if args.suite:
         scenarios = [s for s in scenarios if s["name"] in sc.SUITE]
+    if args.flows:
+        scenarios = sc.FLOWS
     if args.only:
         wanted = {pt.norm(x) for x in args.only.split(",")}
         scenarios = [s for s in scenarios if pt.norm(s["name"]) in wanted]
     args.paper_template = paper_template(args)
     args.soulshale_template = soulshale_template(args)
-    if args.suite:
+    if args.suite or args.flows:
         store = plugin_lock.LockedStore(args.cache, plugin_lock.load(args.lock), args.java_home)
     else:
         store = pt.Store(os.path.join(args.cache, "plugin-test"))
@@ -852,9 +967,10 @@ def main():
         if args.suite:
             held = {r["name"] for r in results if r["status"] in GAP_STATUSES}
             results += list(ex.map(one, retests(args, catalogue, [s for s, _, _ in todo if s["name"] in held], results)))
-    order = {s["name"]: i for i, s in enumerate(sc.SCENARIOS)}
+    order = {s["name"]: i for i, s in enumerate(sc.SCENARIOS + sc.FLOWS)}
     results.sort(key=lambda r: (order.get(r.get("retest_of", r["name"]), 999), "retest_of" in r))
-    report(args, results)
+    stale = classify(results, load_known(args.known)) if args.flows else []
+    report(args, results, stale)
     broken = [r for r in results if r["status"] == "broken"]
     for r in broken:
         log(f"FAILED {r['name']}: {r['error']}")
@@ -868,6 +984,16 @@ def main():
     for r in closed:
         log(f"FAILED {r['name']}: the known gap of {r['retest_of']} no longer holds ({r['status']}): renew the pins "
             "(scripts/scenario-test.sh --pin, nms/paper.txt) and adjust its marker in scripts/scenarios.py")
+    if args.flows:
+        for r in results:
+            for key in r.get("unregistered", []):
+                log(f"FAILED {key}")
+        for why in stale:
+            log(f"registered but not seen (fixed? remove it from {args.known}): {why}")
+        # A scenario skipped (a pinned jar missing) is not checked: also a failure.
+        if any(r["status"] not in ("pass", "known") + GAP_STATUSES for r in results):
+            sys.exit(1)
+        return
     if broken or closed or args.suite and any(r["status"] not in ("pass",) + GAP_STATUSES for r in results):
         sys.exit(1)
 
@@ -877,13 +1003,14 @@ def short(v, n=300):
     return (s if len(s) <= n else s[:n] + " ...").replace("|", "\\|").replace("\n", " ")
 
 
-def report(args, results):
+def report(args, results, stale=()):
     with open(os.path.join(args.out, "report.json"), "w") as fh:
         json.dump(results, fh, indent=1, ensure_ascii=False)
     count = {}
     for r in results:
         count[r["status"]] = count.get(r["status"], 0) + 1
-    lines = [f"# Scenario test (Paper {args.paper_version} vs. Soulshale)" + (": fixed set" if args.suite else ""), "",
+    title = ": fixed set" if args.suite else ": plugin flows (release gate)" if args.flows else ""
+    lines = [f"# Scenario test (Paper {args.paper_version} vs. Soulshale){title}", "",
              ", ".join(f"{v} {k}" for k, v in sorted(count.items())), "",
              "| Scenario | Plugins | Status | Differences |", "|---|---|---|---|"]
     for r in results:
@@ -899,6 +1026,9 @@ def report(args, results):
                 detail = f"no reference: {r['reference_gap']}" + ("; " + detail if detail else "")
             if r.get("unsupported"):
                 detail = f"unsupported: {r['unsupported']}" + ("; " + detail if detail else "")
+            if r.get("hazards") or r.get("flags"):
+                detail = (detail + "; " if detail else "") + "; ".join(r.get("hazards", [])[:3] + [
+                    f"Grim flags only on Soulshale: {', '.join(r['flags'])}"] * bool(r.get("flags")))
             if r.get("retest"):
                 detail += f" ({r['retest']})"
         lines.append(f"| {r['name']} | {', '.join(r['plugins'])} | {r['status']} | {short(detail)} |")
@@ -907,7 +1037,15 @@ def report(args, results):
         lines += ["", "## Errors only Soulshale logged", ""]
         for r in errors:
             lines += [f"### {r['name']}", ""] + [f"- `{short(e, 300)}`" for e in r["new_errors"][:15]] + [""]
-    if args.suite:
+    gate = [r for r in results if r.get("known") or r.get("unregistered")]
+    if gate:
+        lines += ["", "## Release gate findings", ""]
+        for r in gate:
+            lines += [f"- NEW `{short(k, 400)}`" for k in r["unregistered"]]
+            lines += [f"- known `{short(k, 400)}`" for k in r["known"]]
+    if stale:
+        lines += ["", "## Registered but not seen (fixed? remove the line)", ""] + [f"- {short(w)}" for w in stale]
+    if args.suite or args.flows:
         lock = plugin_lock.load(args.lock)
         lines += ["", "## Pinned plugins", "", "| Plugin | Version | SHA-256 |", "|---|---|---|"]
         lines += [f"| {k} | {e.get('version', '')} | `{e.get('sha256', '')[:16]}` |" for k, e in sorted(lock.items())]

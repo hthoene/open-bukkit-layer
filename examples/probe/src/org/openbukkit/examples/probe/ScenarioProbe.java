@@ -331,7 +331,17 @@ final class ScenarioProbe implements CommandExecutor {
     }
 
     private Object otherQuery(String kind, String[] a) throws ReflectiveOperationException {
-        return kind.equals("grim_view") ? GrimProbe.view(a[0], Double.parseDouble(a[1])) : inventoryQuery(kind, a);
+        return switch (kind) {
+            case "grim_view" -> GrimProbe.view(a[0], Double.parseDouble(a[1]));
+            // The world a player is in (its position follows a world's random spawn).
+            case "world" -> {
+                Player p = Bukkit.getPlayerExact(a[0]);
+                yield p == null ? null : p.getWorld().getName();
+            }
+            // The entity id of the entity of a type (or the player of a name) nearest to a place.
+            case "eid" -> eid(a);
+            default -> inventoryQuery(kind, a);
+        };
     }
 
     private Object inventoryQuery(String kind, String[] a) {
@@ -714,6 +724,28 @@ final class ScenarioProbe implements CommandExecutor {
             }
         }
         return counts;
+    }
+
+    private static Object eid(String[] a) {
+        World w = Bukkit.getWorld(a[0]);
+        if (w == null) {
+            return null;
+        }
+        Location at = new Location(w, Double.parseDouble(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]));
+        double r = Double.parseDouble(a[4]);
+        Entity best = null;
+        for (Entity e : w.getNearbyEntities(at, r, r, r)) {
+            boolean match = e instanceof Player p
+                    ? p.getName().equals(a[5])
+                    : e.getType().name().equals(a[5]);
+            if (match
+                    && (best == null
+                            || e.getLocation().distanceSquared(at)
+                                    < best.getLocation().distanceSquared(at))) {
+                best = e;
+            }
+        }
+        return best == null ? null : best.getEntityId();
     }
 
     private static Object entities(String[] a) {

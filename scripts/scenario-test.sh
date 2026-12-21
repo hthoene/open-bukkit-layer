@@ -16,7 +16,9 @@
 # where its scenario names a reference_gap, passes on Soulshale alone, or is unsupported by its
 # plugin on both servers; scenarios with such a marker are re-tested with the newest Paper build
 # and plugin versions, and the run fails once the marker no longer holds there),
-# --pin (renews scripts/plugins.lock.json, see scripts/plugin_lock.py), --older-host <version> (the
+# --flows (the release gate: scenarios.py FLOWS with the pinned jars; exits 1 on a difference, a
+# refused plugin call, a long wait, the watchdog, a crash or a GrimAC flag only on Soulshale unless
+# scripts/flows-known.txt registers it), --pin (renews scripts/plugins.lock.json, see scripts/plugin_lock.py), --older-host <version> (the
 # layer sees a simulated host of that older Minecraft version, scripts/older-host/<version>.txt:
 # its version, fewer registry entries, blocks, items and data components, older ABI minors).
 # Exits 1 when a server of either side does not start or its bots do not join (status broken).

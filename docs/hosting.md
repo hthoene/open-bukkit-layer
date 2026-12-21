@@ -168,6 +168,12 @@ EULA=true SERVER_CMD=/path/to/your-server LOADBOT_BIN=<loadbot> scripts/scenario
 EULA=true SERVER_CMD=/path/to/your-server LOADBOT_BIN=<loadbot> scripts/plugin-test.sh --only Vault,LuckPerms,EssentialsX,WorldEdit,WorldGuard,PlaceholderAPI,ProtocolLib
 ```
 
+`scripts/scenario-test.sh --flows` runs the plugin flows Soulshale's release check runs (admin and
+player flows of PlotSquared, Multiverse, GrimAC, CoreProtect, FancyNpcs and more, and everyday
+player interactions); besides differences it fails on a refused plugin call, a thread waiting
+longer than a second, the watchdog, a crash or an anti-cheat flag only your host raises, unless
+`scripts/flows-known.txt` registers it.
+
 `scripts/scenario-test.sh --suite` fails unless every scenario passes; `scripts/plugin-test.sh`
 reports per plugin whether it loaded, enabled and ran its commands without errors. The bot is
 `tools/loadbot` of the Soulshale repository, a plain Minecraft client. For both, the host:

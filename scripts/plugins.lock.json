@@ -140,6 +140,14 @@
     "version": "2.3.75-62963a7",
     "sha256": "6ceb9745aa74bdbe687fc86798aecf436c565d0aacd830fcdd926cf6a35495cc"
   },
+  "HuskSync": {
+    "source": "build",
+    "version": "4.2.0",
+    "url": "https://codeload.github.com/WiIIiam278/HuskSync/tar.gz/refs/tags/4.2.0",
+    "sha256": "84186071a3402af0a557856e127c45ddff317bdc55df9458eea6e86ff42aefee",
+    "command": "sed -i '/^\\/\\/ Fabric/,$d' settings.gradle && rm -rf fabric && git init -q && git -c user.name=build -c user.email=build@localhost commit -q --allow-empty -m source && ./gradlew --no-daemon :bukkit:26.4.1:shadowJar -x test",
+    "artifact": "target/HuskSync-Bukkit-*+mc.26.4.1.jar"
+  },
   "InteractiveChat": {
     "source": "modrinth:VOenPQ01",
     "url": "https://cdn.modrinth.com/data/VOenPQ01/versions/XMxzktgX/InteractiveChat-2026.1.3.0.jar",

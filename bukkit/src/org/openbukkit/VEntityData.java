@@ -43,94 +43,119 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     public <P, C> void set(NamespacedKey key, PersistentDataType<P, C> type, C value) {
         Object p = VPersistentData.primitiveOf(key, type, value, this);
         entity.checkSession();
-        int kind;
-        byte[] bytes;
-        switch (p) {
-            case Byte b -> {
-                kind = SoulCore.DATA_TYPE_BYTE;
-                bytes = new byte[] {b};
-            }
-            case Short v -> {
-                kind = SoulCore.DATA_TYPE_SHORT;
-                bytes = le(2).putShort(v).array();
-            }
-            case Integer v -> {
-                kind = SoulCore.DATA_TYPE_INT;
-                bytes = le(4).putInt(v).array();
-            }
-            case Long v -> {
-                kind = SoulCore.DATA_TYPE_LONG;
-                bytes = le(8).putLong(v).array();
-            }
-            case Float v -> {
-                kind = SoulCore.DATA_TYPE_FLOAT;
-                bytes = le(4).putFloat(v).array();
-            }
-            case Double v -> {
-                kind = SoulCore.DATA_TYPE_DOUBLE;
-                bytes = le(8).putDouble(v).array();
-            }
-            case byte[] v -> {
-                kind = SoulCore.DATA_TYPE_BYTE_ARRAY;
-                bytes = v.clone();
-            }
-            case String v -> {
-                kind = SoulCore.DATA_TYPE_STRING;
-                bytes = v.getBytes(StandardCharsets.UTF_8);
-            }
+        Stored v = scalar(p);
+        Stored stored = v != null ? v : nbtValue(nested(key, type, value));
+        entity.write(() -> store(key.toString(), stored), "PersistentDataContainer.set");
+    }
+
+    /** A value as the server stores it: its data type and bytes. */
+    private record Stored(int kind, byte[] bytes) {}
+
+    /** A primitive value as the server stores it; null for a compound or list. */
+    private static Stored scalar(Object p) {
+        return switch (p) {
+            case Byte b -> new Stored(SoulCore.DATA_TYPE_BYTE, new byte[] {b});
+            case Short v ->
+                new Stored(SoulCore.DATA_TYPE_SHORT, le(2).putShort(v).array());
+            case Integer v -> new Stored(SoulCore.DATA_TYPE_INT, le(4).putInt(v).array());
+            case Long v -> new Stored(SoulCore.DATA_TYPE_LONG, le(8).putLong(v).array());
+            case Float v ->
+                new Stored(SoulCore.DATA_TYPE_FLOAT, le(4).putFloat(v).array());
+            case Double v ->
+                new Stored(SoulCore.DATA_TYPE_DOUBLE, le(8).putDouble(v).array());
+            case byte[] v -> new Stored(SoulCore.DATA_TYPE_BYTE_ARRAY, v.clone());
+            case String v -> new Stored(SoulCore.DATA_TYPE_STRING, v.getBytes(StandardCharsets.UTF_8));
             case int[] v -> {
-                kind = SoulCore.DATA_TYPE_INT_ARRAY;
                 ByteBuffer b = le(v.length * 4);
                 b.asIntBuffer().put(v);
-                bytes = b.array();
+                yield new Stored(SoulCore.DATA_TYPE_INT_ARRAY, b.array());
             }
             case long[] v -> {
-                kind = SoulCore.DATA_TYPE_LONG_ARRAY;
                 ByteBuffer b = le(v.length * 8);
                 b.asLongBuffer().put(v);
-                bytes = b.array();
+                yield new Stored(SoulCore.DATA_TYPE_LONG_ARRAY, b.array());
             }
-            default -> {
-                Object nbt = nested(key, type, value);
-                kind = nbt instanceof java.util.Map<?, ?> ? SoulCore.DATA_TYPE_COMPOUND : SoulCore.DATA_TYPE_LIST;
-                bytes = Snbt.write(nbt).getBytes(StandardCharsets.UTF_8);
-            }
+            default -> null;
+        };
+    }
+
+    /** A value as NBT (a primitive, a compound or a list) as the server stores it. */
+    private static Stored nbtValue(Object nbt) {
+        if (nbt instanceof Map<?, ?> || nbt instanceof java.util.List<?>) {
+            int kind = nbt instanceof Map<?, ?> ? SoulCore.DATA_TYPE_COMPOUND : SoulCore.DATA_TYPE_LIST;
+            return new Stored(kind, Snbt.write(nbt).getBytes(StandardCharsets.UTF_8));
         }
-        entity.write(() -> store(key, kind, bytes), "PersistentDataContainer.set");
+        Stored v = scalar(nbt);
+        if (v == null) {
+            throw new IllegalArgumentException("Not a persistent data value: " + nbt);
+        }
+        return v;
     }
 
     /** Sets a value as NBT (a primitive, a compound or a list) as {@link #set} stores it. */
-    private void setNbt(NamespacedKey key, Object nbt) {
-        if (nbt instanceof java.util.Map<?, ?> || nbt instanceof java.util.List<?>) {
-            int kind = nbt instanceof java.util.Map<?, ?> ? SoulCore.DATA_TYPE_COMPOUND : SoulCore.DATA_TYPE_LIST;
-            byte[] bytes = Snbt.write(nbt).getBytes(StandardCharsets.UTF_8);
-            entity.write(() -> store(key, kind, bytes), "PersistentDataContainer.set");
-            return;
+    private void setNbt(String name, Object nbt) {
+        Stored stored = nbtValue(nbt);
+        entity.write(() -> store(name, stored), "PersistentDataContainer.set");
+    }
+
+    @Override
+    protected String nbtText() {
+        return Snbt.write(snapshot());
+    }
+
+    /**
+     * As Paper's putAll: every tag set, replacing values with the same key. Writes every tag it can
+     * before it reports one it cannot store (NBT-API clears the container first, so a value the
+     * server refuses must not cost the others).
+     */
+    @Override
+    protected void putNbtText(String snbt) {
+        Map<String, Object> tags = Snbt.compound(snbt);
+        entity.checkSession();
+        RuntimeException failed = null;
+        for (Map.Entry<String, Object> tag : tags.entrySet()) {
+            try {
+                if (namespaced(tag.getKey())) {
+                    setNbt(tag.getKey(), tag.getValue());
+                }
+            } catch (RuntimeException e) {
+                if (failed == null) {
+                    failed = e;
+                } else {
+                    failed.addSuppressed(e);
+                }
+            }
         }
-        PersistentDataType<?, ?> any = switch (nbt) {
-            case Byte b -> PersistentDataType.BYTE;
-            case Short v -> PersistentDataType.SHORT;
-            case Integer v -> PersistentDataType.INTEGER;
-            case Long v -> PersistentDataType.LONG;
-            case Float v -> PersistentDataType.FLOAT;
-            case Double v -> PersistentDataType.DOUBLE;
-            case byte[] v -> PersistentDataType.BYTE_ARRAY;
-            case String v -> PersistentDataType.STRING;
-            case int[] v -> PersistentDataType.INTEGER_ARRAY;
-            case long[] v -> PersistentDataType.LONG_ARRAY;
-            default -> throw new IllegalArgumentException("Not a persistent data value: " + nbt);
-        };
-        @SuppressWarnings("unchecked")
-        PersistentDataType<Object, Object> type = (PersistentDataType<Object, Object>) any;
-        set(key, type, nbt);
+        if (failed != null) {
+            throw failed;
+        }
+    }
+
+    @Override
+    protected void removeRaw(String name) {
+        if (namespaced(name)) {
+            remove(name);
+        }
+    }
+
+    @Override
+    protected void clearRaw() {
+        for (String name : names()) {
+            remove(name);
+        }
+    }
+
+    /** Whether a tag's name is a namespaced key ({@code namespace:key}), the only names the server stores. */
+    private static boolean namespaced(String name) {
+        return name.indexOf(':') > 0 && NamespacedKey.fromString(name) != null;
     }
 
     /** All values as NBT, keyed by their key's string. */
     private Map<String, Object> snapshot() {
         Map<String, Object> out = new java.util.LinkedHashMap<>();
-        for (NamespacedKey key : getKeys()) {
-            Object v = read(key);
-            if (v != null) out.put(key.toString(), v instanceof Nested n ? n.nbt() : v);
+        for (String name : names()) {
+            Object v = read(name);
+            if (v != null) out.put(name, v instanceof Nested n ? n.nbt() : v);
         }
         return out;
     }
@@ -149,7 +174,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         }
         nbt.forEach((name, v) -> {
             NamespacedKey key = NamespacedKey.fromString(name);
-            if (key != null) setNbt(key, v);
+            if (key != null) setNbt(key.toString(), v);
         });
     }
 
@@ -159,16 +184,17 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         VPersistentData.fromNbt(snapshot()).copyTo(other, replace);
     }
 
-    private int store(NamespacedKey key, int kind, byte[] bytes) {
+    private int store(String name, Stored value) {
+        byte[] bytes = value.bytes();
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(bytes.length, 1));
         MemorySegment.copy(bytes, 0, data, JAVA_BYTE, 0, bytes.length);
         MemorySegment rec = s.alloc(SoulCore.DataValue.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SoulCore.DataValue.kind, kind);
+        rec.set(JAVA_INT, SoulCore.DataValue.kind, value.kind());
         rec.set(ADDRESS, SoulCore.DataValue.bytes + SoulCore.Bytes.ptr, data);
         rec.set(JAVA_LONG, SoulCore.DataValue.bytes + SoulCore.Bytes.len, bytes.length);
-        return SoulEntities.set_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()), rec);
+        return SoulEntities.set_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(name), rec);
     }
 
     /** A nested container or list as NBT (a compound or a list), as an item's container holds it. */
@@ -203,10 +229,15 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     /** The stored primitive value of a key; null when there is none. */
     private Object read(NamespacedKey key) {
+        return read(key.toString());
+    }
+
+    /** The stored primitive value of a tag's name; null when there is none. */
+    private Object read(String name) {
         var removed = entity.removedData;
         if (removed != null) {
             synchronized (removed) {
-                Object value = removedValues(removed).get(key.toString());
+                Object value = removedValues(removed).get(name);
                 return switch (value) {
                     case byte[] a -> a.clone();
                     case int[] a -> a.clone();
@@ -222,8 +253,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         int[] kind = new int[1];
         byte[][] value = new byte[1][];
         int status = Native.forEach(
-                sink -> SoulEntities.data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()), sink),
-                item -> {
+                sink -> SoulEntities.data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(name), sink), item -> {
                     kind[0] = item.get(JAVA_INT, SoulCore.DataValue.kind);
                     long len = item.get(JAVA_LONG, SoulCore.DataValue.bytes + SoulCore.Bytes.len);
                     value[0] = len == 0
@@ -232,7 +262,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
                                     .reinterpret(len)
                                     .toArray(JAVA_BYTE);
                 });
-        if (status == SoulCore.STATUS_NOT_FOUND && !getKeys().contains(key)) {
+        if (status == SoulCore.STATUS_NOT_FOUND && !names().contains(name)) {
             return null;
         }
         Ctx.check(status, "PersistentDataContainer.get");
@@ -308,20 +338,29 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public void remove(NamespacedKey key) {
+        remove(key.toString());
+    }
+
+    private void remove(String name) {
         entity.write(
                 () -> {
                     var s = Native.scratch();
-                    return SoulEntities.remove_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()));
+                    return SoulEntities.remove_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(name));
                 },
                 "PersistentDataContainer.remove");
     }
 
     @Override
     public Set<NamespacedKey> getKeys() {
+        return keys(names());
+    }
+
+    /** The names of the stored tags. */
+    private java.util.List<String> names() {
         var removed = entity.removedData;
         if (removed != null) {
             synchronized (removed) {
-                return keys(removedValues(removed).keySet());
+                return new java.util.ArrayList<>(removedValues(removed).keySet());
             }
         }
         var s = Native.scratch();
@@ -332,7 +371,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
                         sink -> SoulEntities.data_keys(Ctx.current(), s.uuid(entity.getUniqueId()), sink),
                         item -> names.add(Native.string(item))),
                 "PersistentDataContainer.getKeys");
-        return keys(names);
+        return names;
     }
 
     private static Set<NamespacedKey> keys(Iterable<String> names) {

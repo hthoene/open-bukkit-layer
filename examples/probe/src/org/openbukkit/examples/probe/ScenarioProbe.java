@@ -160,7 +160,9 @@ final class ScenarioProbe implements CommandExecutor {
         String[] rest = Arrays.copyOfRange(args, 2, args.length);
         Object result;
         try {
-            result = args[1].startsWith("voice") ? voice(args[1], rest) : query(args[1], rest);
+            result = args[1].startsWith("voice")
+                    ? voice(args[1], rest)
+                    : args[1].startsWith("player_data") ? PlayerDataProbe.query(args[1], rest) : query(args[1], rest);
         } catch (RuntimeException | ReflectiveOperationException e) {
             result = Map.of("error", String.valueOf(e));
         }

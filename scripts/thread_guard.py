@@ -7,6 +7,10 @@ status 7", a call from a thread outside any tick) and every listener that threw
   log owner <call>                   a call rejected for its owner (Ctx.check WRONG_OWNER)
   log phase <call>                   a call rejected in this phase (status 7, e.g. from a network thread)
   log listener <event> <plugin>      a listener that threw (its first log line names the exception)
+  log refused <reason> <plugin>      a call another world's owner refused (Paper answers it)
+  log wait-cycle <call>              a host call that may wait for a world's owner made under a
+                                     lock that owner may wait for, or one that waits while another
+                                     thread waits for its lock (org.openbukkit.jvm.WaitGuard)
 
 A finding fails the lane unless a pattern of the registry (scripts/behave-known.txt) matches its
 key; a finding Paper's log has as well is no divergence.
@@ -17,6 +21,8 @@ import re
 OWNER = re.compile(r"(?:Exception|Error): ([^:\n]+?): not allowed from this thread or task")
 PHASE = re.compile(r"(?:Exception|Error): ([^:\n]+?) failed with status 7\b")
 LISTENER = re.compile(r"Could not pass event (\w+) to ([^\s:]+)")
+REFUSED = re.compile(r"plugin (\S+): a call on .* was refused \(reason=(\w+)")
+WAIT_CYCLE = re.compile(r"Wait cycle(?: risk)?: thread '[^']*' (?:makes host call|waits \d+ ms in host call) ([\w.]+)")
 
 
 def findings(text):
@@ -30,6 +36,12 @@ def findings(text):
         m = LISTENER.search(line)
         if m:
             out.setdefault(f"log listener {m.group(1)} {m.group(2)}", line.strip()[:300])
+        m = REFUSED.search(line)
+        if m:
+            out.setdefault(f"log refused {m.group(2)} {m.group(1)}", line.strip()[:300])
+        m = WAIT_CYCLE.search(line)
+        if m:
+            out.setdefault(f"log wait-cycle {m.group(1)}", line.strip()[:300])
     return out
 
 

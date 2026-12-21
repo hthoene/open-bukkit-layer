@@ -468,6 +468,7 @@ public final class SelfTest {
         SelfTest1134.run((VWorld) world);
         SelfTestJoinHold.run();
         SelfTestRefusals.run((VWorld) world, (VPlayer) player);
+        SelfTestWaitGuard.run((VWorld) world);
         SelfTestEnableOnce.run();
         SelfTestKinds.worldParts();
         SelfTestKinds.worldServerAccess(world);

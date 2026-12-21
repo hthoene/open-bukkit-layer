@@ -3,6 +3,7 @@
 package org.openbukkit.abi;
 
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.WaitGuard;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
@@ -68,12 +69,14 @@ public final class SoulLoot {
     }
     /** loot.roll [read(world)] -> Each<ItemStack> (normal). */
     public static int roll(MemorySegment ctx, MemorySegment world, int table, MemorySegment params, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("loot.roll");
         Native.bump();
         try {
             return (int) H_roll.H.invokeExact(ctx, world, table, params, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

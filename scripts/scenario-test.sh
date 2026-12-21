@@ -25,6 +25,9 @@
 source "$(dirname "$0")/env.sh"
 host_server
 : "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Soulshale repository}"
+# The layer's ABI checks (org.openbukkit.jvm.Native.CHECKS) on the test server, its wait guard
+# among them.
+export OPENBUKKIT_JVM_OPTIONS="${OPENBUKKIT_JVM_OPTIONS:-} -Dopenbukkit.abi.checks=true"
 ARGS=()
 BUILD_LAYER=1
 OLDER_HOST=""

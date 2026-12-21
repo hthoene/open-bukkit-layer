@@ -3,6 +3,7 @@
 package org.openbukkit.abi;
 
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.WaitGuard;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
@@ -254,12 +255,14 @@ public final class SoulBossBars {
     }
     /** bossbars.entity_bar [read(entity)] -> Each<EntityBarInfo> (normal). */
     public static int entity_bar(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("bossbars.entity_bar");
         Native.bump();
         try {
             return (int) H_entity_bar.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -269,12 +272,14 @@ public final class SoulBossBars {
     }
     /** bossbars.set_entity_bar [write(entity)] (normal). */
     public static int set_entity_bar(MemorySegment ctx, MemorySegment entity, MemorySegment state) {
+        if (Native.CHECKS) WaitGuard.enter("bossbars.set_entity_bar");
         Native.bump();
         try {
             return (int) H_set_entity_bar.H.invokeExact(ctx, entity, state);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -284,12 +289,14 @@ public final class SoulBossBars {
     }
     /** bossbars.set_entity_bar_name [write(entity)] (normal). */
     public static int set_entity_bar_name(MemorySegment ctx, MemorySegment entity, MemorySegment name) {
+        if (Native.CHECKS) WaitGuard.enter("bossbars.set_entity_bar_name");
         Native.bump();
         try {
             return (int) H_set_entity_bar_name.H.invokeExact(ctx, entity, name);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -299,12 +306,14 @@ public final class SoulBossBars {
     }
     /** bossbars.show_entity_bar [write(entity)] (normal). */
     public static int show_entity_bar(MemorySegment ctx, MemorySegment entity, MemorySegment player, int shown) {
+        if (Native.CHECKS) WaitGuard.enter("bossbars.show_entity_bar");
         Native.bump();
         try {
             return (int) H_show_entity_bar.H.invokeExact(ctx, entity, player, shown);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

@@ -3,6 +3,7 @@
 package org.openbukkit.abi;
 
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.WaitGuard;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
@@ -86,12 +87,14 @@ public final class SoulEvents extends SoulEventsPart1 {
     }
     /** events.fire [host] -> Bool (normal). */
     public static int fire(int plugin, MemorySegment ctx, int kind, MemorySegment data, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("events.fire");
         Native.bump();
         try {
             return (int) H_fire.H.invokeExact(plugin, ctx, kind, data, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -131,12 +134,14 @@ public final class SoulEvents extends SoulEventsPart1 {
     }
     /** events.fire_voice [host] -> Bool (normal). */
     public static int fire_voice(int plugin, int kind, MemorySegment player, int whispering, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("events.fire_voice");
         Native.bump();
         try {
             return (int) H_fire_voice.H.invokeExact(plugin, kind, player, whispering, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

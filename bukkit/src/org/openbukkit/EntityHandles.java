@@ -23,6 +23,10 @@ final class EntityHandles {
         if (shadow != null) {
             return shadow;
         }
+        var draft = VWorldGaps.Unspawned.state(entity);
+        if (draft != null) {
+            return NmsEntities.draft(entity, draft);
+        }
         if (entity instanceof DetachedHuman d) {
             return d.entity;
         }

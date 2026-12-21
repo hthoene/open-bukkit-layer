@@ -125,6 +125,13 @@ interface VWorldGaps extends World {
             volatile int refused;
 
             VWorldActions.DropSource source;
+            /**
+             * NMS mode: the Mojang entity {@code getHandle()} gave for this entity (as on Paper,
+             * where the entity is one before it is added) and its data then, null before.
+             */
+            Object mojang;
+
+            String mojangData;
             private Entity fresh;
             volatile long prepared;
             private java.lang.ref.Cleaner.Cleanable cleanup;
@@ -210,6 +217,8 @@ interface VWorldGaps extends World {
                 if (afterSpawn(property)) return afterSpawn.getOrDefault(property, fallback);
                 String name = key(property);
                 if (name != null && nbt.get(name) instanceof Number n) return n.doubleValue();
+                // Paper's entity has its id from its creation; the server gives one when it is added
+                if (property == SoulEntities.PROP_NETWORK_ID) return fallback;
                 if (name == null || property == SoulEntities.PROP_HEALTH) {
                     throw new UnsupportedOperationException("Property unavailable before spawn: " + property);
                 }
@@ -347,6 +356,7 @@ interface VWorldGaps extends World {
                         || e instanceof org.bukkit.entity.Creeper creeper && creeper.getIgniter() != null) {
                     throw new UnsupportedOperationException("Cannot preserve this entity's spawn data");
                 }
+                if (state.mojang != null) NmsMode.draftChanges(state);
                 Map<String, Object> data = state.spawnData();
                 data.remove("Pos");
                 VEntityKinds.requireSpawnData(data);

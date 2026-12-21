@@ -979,7 +979,9 @@ public final class VDialogs implements io.papermc.paper.registry.data.RegistryBu
     private static final class NmsResponse {
         static DialogResponseView of(String snbt) {
             try {
-                return PaperDialogResponseView.createUnvalidatedResponse(TagParser.parseCompoundFully(snbt));
+                return PaperDialogResponseView.createUnvalidatedResponse(
+                        // a copy: the parser's empty compounds and lists are shared
+                        TagParser.parseCompoundFully(snbt).copy());
             } catch (CommandSyntaxException e) {
                 return null;
             }

@@ -723,6 +723,11 @@ public final class NmsMode {
         return NmsEntities.create((VWorld) world, at, type, randomize);
     }
 
+    /** What a plugin changed through the Mojang entity of an entity made outside the world goes into its spawn data. */
+    static void draftChanges(VWorldGaps.Unspawned.State state) {
+        NmsEntities.draftChanges(state);
+    }
+
     /** The saved data (SNBT) of a Mojang entity that is only in a shadow level ({@link VEntity#shadow}). */
     static String shadowData(Object entity) {
         return NmsEntities.data(entity);

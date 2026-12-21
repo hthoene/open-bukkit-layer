@@ -4,6 +4,7 @@ package org.openbukkit;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.translation.GlobalTranslator;
 
 /** Text conversion between Bukkit's forms and the host's (plain or JSON). */
 public final class Texts {
@@ -12,6 +13,17 @@ public final class Texts {
     /** JSON of a component. */
     public static String json(Component c) {
         return GsonComponentSerializer.gson().serialize(c);
+    }
+
+    /**
+     * A component for a player of a locale: the translations plugins registered with Adventure's
+     * global translator rendered into it, as Paper renders them on sending (unchanged while none are).
+     */
+    public static Component translated(Component c, java.util.Locale locale) {
+        if (c == null || !GlobalTranslator.translator().sources().iterator().hasNext()) {
+            return c;
+        }
+        return GlobalTranslator.render(c, locale);
     }
 
     /** A legacy string with section-sign codes as a component. */

@@ -45,10 +45,14 @@ public final class Values {
         return tag.toString();
     }
 
-    /** A compound tag from its SNBT. */
+    /**
+     * A compound tag from its SNBT, a copy of its own: Mojang's parser gives every empty compound
+     * and list as one shared tag, which a plugin that changes the result (NBT-API) would change
+     * for every later parse.
+     */
     public static CompoundTag tag(String snbt) {
         try {
-            return TagParser.parseCompoundFully(snbt);
+            return TagParser.parseCompoundFully(snbt).copy();
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
             throw new IllegalArgumentException("SNBT: " + e.getMessage(), e);
         }

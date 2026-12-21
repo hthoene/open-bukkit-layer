@@ -33,14 +33,51 @@ final class ShadowServer extends DedicatedServer {
         return Nms.host().isServerThread();
     }
 
-    /** Where Mojang's packet handlers check their thread ({@code PacketUtils.ensureRunningOnSameThread}). */
+    /**
+     * Where Mojang's packet handlers check their thread ({@code PacketUtils.ensureRunningOnSameThread}).
+     * While plugins placed players ({@link FakePlayers}), every handler asks {@code
+     * scheduleIfPossible}: what a plugin feeds a placed player's listener (a bot's clicks) is its
+     * client's input and goes to Soulshale, which handles it with the player's real inventory and
+     * world; the rest runs at once as before.
+     */
     private static final net.minecraft.network.PacketProcessor PROCESSOR =
             new net.minecraft.network.PacketProcessor(null) {
                 @Override
                 public boolean isSameThread() {
-                    return Nms.host().isServerThread();
+                    boolean server = Nms.host().isServerThread();
+                    return server && (!FakePlayers.any() || DIRECT.get()[0]);
+                }
+
+                @Override
+                public <T extends net.minecraft.network.PacketListener & net.minecraft.network.PacketProcessor.Handler>
+                        void scheduleIfPossible(T listener, net.minecraft.network.protocol.Packet<? super T> packet) {
+                    if (listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl game
+                            && FakePlayers.input(game.player, packet)) {
+                        return;
+                    }
+                    if (Nms.host().isServerThread()) {
+                        handleNow(listener, packet);
+                        return;
+                    }
+                    super.scheduleIfPossible(listener, packet);
                 }
             };
+
+    /** The server thread runs a packet handler at once ({@link #handleNow}). */
+    private static final ThreadLocal<boolean[]> DIRECT = ThreadLocal.withInitial(() -> new boolean[1]);
+
+    /** Runs Mojang's handler of a packet now, on the server thread ({@link ShadowMenus}). */
+    static <T extends net.minecraft.network.PacketListener> void handleNow(
+            T listener, net.minecraft.network.protocol.Packet<? super T> packet) {
+        boolean[] direct = DIRECT.get();
+        boolean was = direct[0];
+        direct[0] = true;
+        try {
+            packet.handle(listener);
+        } finally {
+            direct[0] = was;
+        }
+    }
 
     @Override
     public net.minecraft.network.PacketProcessor packetProcessor() {
@@ -305,22 +342,31 @@ final class ShadowServer extends DedicatedServer {
         }
     }
 
-    private volatile net.minecraft.server.dedicated.DedicatedServerProperties properties;
-
     /**
-     * server.properties as the server started with it (BlockReports reads
+     * server.properties as the server started with it ({@link ShadowSettings}; BlockReports reads
      * {@code enforceSecureProfile}). Soulshale reads its settings itself: a value a plugin changes
      * here does not reach it.
      */
     @Override
     public net.minecraft.server.dedicated.DedicatedServerProperties getProperties() {
-        net.minecraft.server.dedicated.DedicatedServerProperties p = properties;
-        if (p == null) {
-            p = net.minecraft.server.dedicated.DedicatedServerProperties.fromFile(
-                    java.nio.file.Path.of("server.properties"));
-            properties = p;
+        return settings().getProperties();
+    }
+
+    /** {@code DedicatedServer.settings}, set when the server starts ({@link Nms}), else now. */
+    private ShadowSettings settings() {
+        Object settings = Fields.get(this, DedicatedServer.class, "settings");
+        if (settings instanceof ShadowSettings s) {
+            return s;
         }
-        return p;
+        synchronized (this) {
+            settings = Fields.get(this, DedicatedServer.class, "settings");
+            if (settings instanceof ShadowSettings s) {
+                return s;
+            }
+            ShadowSettings s = new ShadowSettings(java.nio.file.Path.of("server.properties"));
+            Fields.set(this, DedicatedServer.class, "settings", s);
+            return s;
+        }
     }
 
     /** Vanilla's default of {@code sync-chunk-writes}: Soulshale writes its chunks itself. */
@@ -451,6 +497,12 @@ final class ShadowServer extends DedicatedServer {
     @Override
     public net.minecraft.server.level.ServerLevel findRespawnDimension() {
         return overworld();
+    }
+
+    /** The overworld's rules: there is no server-wide copy ({@link ShadowGameRules}). */
+    @Override
+    public net.minecraft.world.level.gamerules.GameRules getGameRules() {
+        return overworld().getGameRules();
     }
 
     @Override

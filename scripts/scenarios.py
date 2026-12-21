@@ -983,6 +983,22 @@ SCENARIOS = [
         "a /plot list mine", "wait 2", "chat list",
         "run plots plot list all",
     ]},
+    # The same plot world created with NMS mode on (FastAsyncWorldEdit turns it on): the generator's
+    # biomes come through the world's shadow level, which it creates while the spawn search of the
+    # new world waits for that generator. The world loads and /plot auto works (no hang).
+    {"name": "PlotSquared world creation (NMS mode)", "plugins": ["PlotSquared", "WorldEdit", "Multiverse-Core"],
+     "mask": NUMBERS,
+     "files": {"plugins/openbukkit/config.toml": '[bukkit]\nnms = "on"\n'},
+     "reference_gap": "Paper 26.4 ignores the ChunkGenerator of a world a plugin creates (WorldCreator.generator):"
+                      " the plot world is Vanilla terrain without plots, the bots drown",
+     "gap_when": ["spawn", r"^\{(?!.*quartz_block)"],
+     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"],
+     "expect": {"spawn": [r"quartz_block"]}, "steps": [
+        "con mv create plots normal -s 7 -g PlotSquared", "wait 40", "probe worlds worlds",
+        "probe spawn blocks plots -3 60 -3 3 66 3",
+        "con mv tp pt00000 plots", "wait 5", "chat _tp",
+        "a /plot auto", "wait 8", "probe auto player pt00000", "chat auto",
+    ]},
     # TPort opens its menus as Mojang menus of Bukkit inventories with JSON titles (CraftContainer).
     {"name": "TPort", "plugins": ["TPort"], "steps": [
         "wait 2", "a /tport", "wait 2", "probe open player pt00000",
@@ -1165,7 +1181,8 @@ SCENARIOS = [
 SUITE = [
     "Player interaction actions",
     "Block break statistics", "Interaction drops", "Inventory session",
-    "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
+    "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "PlotSquared world creation (NMS mode)", "Multiverse-Core",
+    "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",

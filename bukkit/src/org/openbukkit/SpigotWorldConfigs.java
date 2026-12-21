@@ -50,11 +50,10 @@ final class SpigotWorldConfigs {
             } catch (RuntimeException e) {
                 // spigot.yml's defaults
             }
-            // In the server's permission check (a command tree it sends from the world's own
-            // thread) the world cannot answer: the tick task reads the limit.
-            if (!Commands.checking()) {
-                read(entry, world);
-            }
+            // The TNT limit comes with the next tick: the shadow level is created under the NMS
+            // lock, often by a generator thread, and a read that waits for the world there can
+            // wait for a thread that waits for that lock (a new world's spawn search); in the
+            // server's permission check the world's own thread cannot answer it either.
         }
         ENTRIES.add(entry);
         start();

@@ -8,6 +8,5 @@
 ^InvSee\+\+ \| error: 	InvSee++ 0.31.24 refuses Minecraft 26.4.1, also on Paper (#1823)
 ^Flow: Random teleport \| hazard: watchdog: 	With RandomTeleport the watchdog fires (#1931)
 ^Flow: Multiverse nether world \| diff: (a_in|chat:tp)$	A player entering a nether world of Multiverse lands on the nether's roof and gets no enter_the_nether advancement (#1933)
-^Flow: Plugin set \| (diff: (_plugins|worlds|spawn)$|error: (Error enabling PlotSquared: java.lang.LinkageError|Cannot execute command 'plot' in plugin PlotSquared))	PlotSquared does not enable beside FastAsyncWorldEdit: LinkageError, two WorldEdit World classes (#1936)
 ^Flow: TAB \| hazard: watchdog: 	TAB's tasks block the server thread for over 40 s (#1937)
 ^Flow: Plugin set \| (hazard: refused|error: plugin openbukkit: a call).*reason=reentrant	With the whole plugin set, calls on a joining player are refused as reentrant (#1923)

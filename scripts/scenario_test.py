@@ -860,7 +860,7 @@ def retests(args, catalogue, gaps, results):
 # ---------------------------------------------------------------- main
 
 def resolve_jars(args, store, catalogue, names):
-    jars = []
+    jars, gots = [], []
     for n in names:
         if n.startswith("local:"):
             jar = os.path.join(args.local, n[len("local:"):] + ".jar")
@@ -876,11 +876,16 @@ def resolve_jars(args, store, catalogue, names):
             got = store.fetch(entry) if entry else {"skip": "not found"}
         if "jar" not in got:
             return None, f"{n}: {got['skip']}"
-        more, why = store.closure(got)
+        gots.append((n, got))
+    # The dependencies after all named plugins: one of them may provide another's dependency.
+    own = pt.provided([got for _, got in gots])
+    for n, got in gots:
+        more, why = store.closure(got, own)
         if why:
             return None, f"{n}: {why}"
         jars += [j for j in more if j not in jars]
-    return jars, None
+    why = pt.double_provider(jars)
+    return (None, why) if why else (jars, None)
 
 
 def main():

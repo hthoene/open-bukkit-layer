@@ -305,12 +305,18 @@ class Store:
         entry = find_by_name(name)
         return self.fetch(entry) if entry else {"skip": "not found"}
 
-    def closure(self, got):
-        """The jars a plugin needs (its own first), or a reason why a dependency is missing."""
+    def closure(self, got, own=None):
+        """The jars a plugin needs (its own first), or a reason why a dependency is missing. A
+        dependency comes first from own (provided(...) of the plugins tested together): with
+        FastAsyncWorldEdit in the set, PlotSquared's WorldEdit is FastAsyncWorldEdit, not a second
+        WorldEdit beside it."""
+        own = own or {}
         jars, done = [got["jar"]], {norm(got["meta"]["name"])}
         todo = list(got["meta"]["depend"]) + USES.get(norm(got["meta"]["name"]), [])
         for d in got.get("deps", []):
             dep = self.fetch(d)
+            if "jar" in dep and own.get(norm(dep["meta"]["name"]), dep) is not dep:
+                continue  # one of the plugins tested together provides it
             if "jar" in dep and dep["jar"] not in jars:
                 jars.append(dep["jar"])
                 done.add(norm(dep["meta"]["name"]))
@@ -321,7 +327,7 @@ class Store:
                 continue
             done.add(norm(name))
             with self.lock:
-                dep = self.by_name.get(norm(name))
+                dep = own.get(norm(name)) or self.by_name.get(norm(name))
             if dep is None:
                 dep = self.lookup(name)
                 if "jar" not in dep:
@@ -330,6 +336,30 @@ class Store:
                 jars.append(dep["jar"])
             todo += dep["meta"]["depend"]
         return jars, None
+
+
+def provided(gots):
+    """The plugin names (their own, then what they provide) of fetched plugins: {norm name: got}."""
+    own = {}
+    for got in gots:
+        own.setdefault(norm(got["meta"]["name"]), got)
+    for got in gots:
+        for n in got["meta"]["provides"]:
+            own.setdefault(norm(n), got)
+    return own
+
+
+def double_provider(jars):
+    """Why jars tested together cannot be: two of them are or provide the same plugin (WorldEdit
+    beside FastAsyncWorldEdit, which brings its own WorldEdit classes), else None."""
+    seen = {}
+    for jar in jars:
+        meta = plugin_meta(jar) or {"name": "", "provides": []}
+        for n in {norm(x) for x in [meta["name"]] + meta["provides"] if x}:
+            if n in seen and seen[n] != meta["name"]:
+                return f"{seen[n]} and {meta['name']} are both {n}"
+            seen[n] = meta["name"]
+    return None
 
 
 # ---------------------------------------------------------------- runs
@@ -735,16 +765,19 @@ def main():
     combos = [] if args.no_combos else (args.combo or (DEFAULT_COMBOS if not args.only else []))
     for combo in combos:
         names = [n.strip() for n in combo.split(",") if n.strip()]
-        jars, tested, missing = [], [], []
+        jars, tested, missing, gots = [], [], [], []
         for n in names:
             got = store.by_name.get(norm(n))
             if got is None:
                 entry = find_by_name(n)
                 got = store.fetch(entry) if entry else {"skip": "not found"}
+            gots.append((n, got))
+        own = provided([got for _, got in gots if "jar" in got])
+        for n, got in gots:
             if "jar" not in got:
                 missing.append(n)
                 continue
-            more, why = store.closure(got)
+            more, why = store.closure(got, own)
             if why:
                 missing.append(f"{n}: {why}")
                 continue
@@ -753,6 +786,8 @@ def main():
         case = {"name": "combo: " + " + ".join(names), "source": "combo", "tested": tested, "jars": jars}
         if missing:
             case["skip"] = "missing " + ", ".join(missing)
+        elif double_provider(jars):
+            case["skip"] = double_provider(jars)
         cases.append(case)
 
     args.tested_names = {c["name"]: {norm(t) for t in c.get("tested", [])} for c in cases}

@@ -50,7 +50,11 @@ final class SpigotWorldConfigs {
             } catch (RuntimeException e) {
                 // spigot.yml's defaults
             }
-            read(entry, world);
+            // In the server's permission check (a command tree it sends from the world's own
+            // thread) the world cannot answer: the tick task reads the limit.
+            if (!Commands.checking()) {
+                read(entry, world);
+            }
         }
         ENTRIES.add(entry);
         start();

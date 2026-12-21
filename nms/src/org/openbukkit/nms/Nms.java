@@ -569,14 +569,23 @@ public final class Nms {
         throw new IllegalArgumentException("no world " + dimension);
     }
 
+    /**
+     * Creates the shadow level outside any lock: its creation reads the world's settings from the server, which
+     * waits for the world's thread, while that thread may ask for the same level (a command's permission check)
+     * and would wait for the lock. Of two levels created at the same time the first one stays.
+     */
     @SuppressWarnings("unchecked")
-    private static synchronized ShadowLevel level(String dimension, String type) {
-        return LEVELS.computeIfAbsent(dimension, d -> {
-            ShadowLevel level = ShadowLevel.create(server, d, type);
+    private static ShadowLevel level(String dimension, String type) {
+        ShadowLevel created = ShadowLevel.create(server, dimension, type);
+        synchronized (Nms.class) {
+            ShadowLevel level = LEVELS.putIfAbsent(dimension, created);
+            if (level != null) {
+                return level;
+            }
             ((Map<ResourceKey<Level>, ServerLevel>) Fields.get(server, MinecraftServer.class, "levels"))
-                    .put(level.dimension(), level);
-            return level;
-        });
+                    .put(created.dimension(), created);
+            return created;
+        }
     }
 
     /**

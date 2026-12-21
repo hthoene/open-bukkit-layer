@@ -326,8 +326,12 @@ final class ScenarioProbe implements CommandExecutor {
                 }
                 yield p != null;
             }
-            default -> inventoryQuery(kind, a);
+            default -> otherQuery(kind, a);
         };
+    }
+
+    private Object otherQuery(String kind, String[] a) throws ReflectiveOperationException {
+        return kind.equals("grim_view") ? GrimProbe.view(a[0], Double.parseDouble(a[1])) : inventoryQuery(kind, a);
     }
 
     private Object inventoryQuery(String kind, String[] a) {

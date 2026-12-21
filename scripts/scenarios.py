@@ -1243,6 +1243,14 @@ SUITE = [
 # two yes/no settings, the world's name.
 PLOT_SETUP = ["PlotSquared", "normal", "62", "42", "stone", "true", "grass_block", "stone_slab", "sandstone_slab",
               "7", "62", "quartz_block", "stone", "62", "true", "false"]
+# What PlotSquared and Multiverse report at a start about a plot world that is not loaded.
+PLOT_WORLD_CHECK = r"(?i)not properly loaded|already exists|/mv import|NullPointerException|getGenerator"
+# The lines of world generation (timing, and the host's notes on a plugin's generator), but not a
+# plugin's exception on a world's generator (World.getGenerator()).
+PLOT_DROP = [r"[Gg]enerat(?!or\(\))", r"Preparing", r"took \d+"]
+# A plugin task's exception: the layer logs it after "Task # of <plugin> threw: ", Paper on a line
+# of its own.
+TASK_EXCEPTION = r"^(.* threw: )?(?=java\.lang\.\w+(Exception|Error))"
 # Paper 26.4 ignores the ChunkGenerator of a world a plugin creates (see the PlotSquared scenario):
 # without PlotSquared's road blocks around the spawn of the new world Paper is no reference.
 PLOT_GAP = {"reference_gap": "Paper 26.4 ignores the ChunkGenerator of a world a plugin creates (WorldCreator.generator):"
@@ -1271,6 +1279,33 @@ FLOWS = [
         "a /plot info", "wait 2", "chat info",
         "b /plot auto", "wait 8", "chat auto_b",
         "run plots plot list all",
+        # At the next start Multiverse loads the plot world before PlotSquared checks its worlds:
+        # PlotSquared reports no world it could not load and the plots stay.
+        "restart", "probe restarted worlds", f"log restart_check {PLOT_WORLD_CHECK}",
+        "con mv tp pt00000 huhu", "wait 5", "probe restarted_in world pt00000", "run replots plot list all",
+    ]},
+    # A plot world PlotSquared knows but Multiverse does not (left by an interrupted setup or an
+    # admin's /mv remove): what both plugins report at the next start, and the admin's remedy, an
+    # import of the world with PlotSquared's generator, that holds over a further restart.
+    # (Paper's plot world is Vanilla terrain, see PLOT_GAP: its blocks are not compared.)
+    {"name": "Flow: PlotSquared world unknown to Multiverse", "plugins": ["PlotSquared", "WorldEdit", "Multiverse-Core"],
+     "mask": NUMBERS + [TASK_EXCEPTION], "drop": PLOT_DROP, "steps": [
+        "a /plot setup", "wait 1", *(f"a /plot setup {answer}" for answer in PLOT_SETUP),
+        "a /plot setup Huhu", "wait 30", "probe worlds worlds", "con mv tp pt00000 huhu", "wait 5", "a /plot auto", "wait 8",
+        "con mv tp pt00000 world", "wait 3", "con mv remove Huhu", "wait 3", "probe removed worlds",
+        "restart", "probe restarted worlds", f"log restart_check {PLOT_WORLD_CHECK}", "run unknown mv list",
+        "con mv import Huhu normal -g PlotSquared", "wait 20", "probe imported worlds",
+        "restart", "probe reimported worlds", f"log reimport_check {PLOT_WORLD_CHECK}",
+        "run plots plot list all",
+    ]},
+    # A plot world Multiverse still lists but cannot load (an admin deleted its folder): what both
+    # plugins report at the next start.
+    {"name": "Flow: PlotSquared world folder deleted", "plugins": ["PlotSquared", "WorldEdit", "Multiverse-Core"],
+     "mask": NUMBERS + [TASK_EXCEPTION], "drop": PLOT_DROP, "steps": [
+        "a /plot setup", "wait 1", *(f"a /plot setup {answer}" for answer in PLOT_SETUP),
+        "a /plot setup Huhu", "wait 30", "probe worlds worlds",
+        "restart world/dimensions/minecraft/huhu", "wait 10", "probe restarted worlds",
+        f"log restart_check {PLOT_WORLD_CHECK}|WORLD_FOLDER_INVALID", "run gone_list mv list",
     ]},
     # Worlds with and without a generator: created, visited, rejoined in, removed and deleted.
     {"name": "Flow: Multiverse worlds", "plugins": ["Multiverse-Core", "PlotSquared", "WorldEdit"],

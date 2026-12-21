@@ -219,6 +219,15 @@ public final class Layer implements JvmPlugin {
         Map<File, List<String>> scanned = new LinkedHashMap<>();
         for (Candidate c : found.values()) {
             scanned.put(c.file, replacedInternals(c.description.getName()));
+            String api = c.description.getAPIVersion();
+            if (c.paper && api != null && LegacyApi.older(api, "1.19")) {
+                // Paper refuses such a Paper plugin; it loads here.
+                Native.log(
+                        SoulCore.LOG_LEVEL_WARN,
+                        c.description.getName() + " declares api-version " + api.strip()
+                                + " in paper-plugin.yml, which Paper refuses as too old (1.19 or newer);"
+                                + " it is loaded anyway");
+            }
         }
         PretendVersions.configure(setting("bukkit.pretend-versions"));
         NmsMode.load(scanned, setting("bukkit.nms"), settingInt("bukkit.data-fixer-keep", 60));

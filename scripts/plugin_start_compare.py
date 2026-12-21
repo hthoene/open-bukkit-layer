@@ -11,7 +11,7 @@ world. Once the server is up, one bot joins; after --watch seconds the probe lis
 disabled plugins and the server stops. Compared (shutdown output is left out): plugins enabled,
 disabled or not loaded; warnings, error lines and exceptions (stack traces by their exception
 lines), without what each server logs with the probe plugin alone (one baseline run first) and
-without lines the test setup causes (plugin_test.ENVIRONMENT).
+without lines the test setup causes (plugin_test.ENVIRONMENT) or deliberate differences cause (DELIBERATE).
 
 Which plugins: those whose SHA-256 differs from the one recorded in --state (a JSON file; the
 first run starts from --previous, the list of the last index run), most downloaded first. A plugin
@@ -49,6 +49,9 @@ LOGGERS = re.compile(r"^(?:\[[^\]\s][^\]]*\](?: |$))+")
 NOISE = [r"@[0-9a-f]{4,}\b", r"\$\$Lambda[^\s:]*", r"0x[0-9a-f]+", r"\b[0-9a-f]{12,}\b",
          r"\b\d+\.\d+(?:\.\d+)?(?:-R\d+\.\d+(?:-SNAPSHOT)?|\.build\.\d+-\w+)",
          r"(?i)(?<=set-cookie: )[^;\"]*", r"(?<=token=)[\w-]+"]
+# Lines of deliberate differences from Paper, not compared.
+# decision 783: load plugins Paper refuses for old api-version (the layer warns once and loads them).
+DELIBERATE = re.compile(r"in paper-plugin\.yml, which Paper refuses as too old")
 SEVERITY = ["does not start", "disabled", "errors", "warnings"]
 # The exception an error line ends with ("Could not load x.jar: java.lang.NoClassDefFoundError: a/B").
 EMBEDDED = re.compile(r": ((?:[a-z_$][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error)\b.*)$")
@@ -173,7 +176,7 @@ def findings(text):
         stripped = line.lstrip()
         if not stripped.startswith(("at ", "Caused by:", "Suppressed:", "...")) and not pt.EXCEPTION.match(stripped):
             header = line
-        if pt.ENVIRONMENT.search(header) or pt.ENVIRONMENT.search(line):
+        if pt.ENVIRONMENT.search(header) or pt.ENVIRONMENT.search(line) or DELIBERATE.search(line):
             continue
         level = LEVEL.search(line)
         body = LOGGERS.sub("", st.LOG_PREFIX.sub("", line) if level else stripped).strip()

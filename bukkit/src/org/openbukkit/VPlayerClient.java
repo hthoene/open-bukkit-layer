@@ -44,11 +44,11 @@ public interface VPlayerClient extends Player, VPlayerProgress {
     }
 
     private void titleText(Component title) {
-        packet("minecraft:set_title_text", buf().component(title));
+        packet("minecraft:set_title_text", buf().component(Texts.translated(title, locale())));
     }
 
     private void subtitleText(Component subtitle) {
-        packet("minecraft:set_subtitle_text", buf().component(subtitle));
+        packet("minecraft:set_subtitle_text", buf().component(Texts.translated(subtitle, locale())));
     }
 
     @Override

@@ -164,6 +164,12 @@
     "version": "5.7.0",
     "sha256": "1efa6a66a790b928b376d9addf8b90cb9ec6dd11e35558db6acd472f0c7c9ece"
   },
+  "NBT-API": {
+    "source": "modrinth:nfGCP9fk",
+    "url": "https://cdn.modrinth.com/data/nfGCP9fk/versions/YbFHnngu/item-nbt-api-plugin-2.16.2.jar",
+    "version": "2.16.2",
+    "sha256": "5808e514107bc6c0b62a71f1bfa0a605e5467c7983c70bae2f41ff31b17e4ef4"
+  },
   "nightcore": {
     "source": "modrinth:Y4NRwMW5",
     "url": "https://cdn.modrinth.com/data/Y4NRwMW5/versions/AIeSQerQ/nightcore-2.16.6.jar",
@@ -195,6 +201,12 @@
     "url": "https://cdn.modrinth.com/data/yro4niHu/versions/j22EUw2Y/PlugManX-3.2.1.jar",
     "version": "3.2.1",
     "sha256": "660a48c5975ab1eae67a9273e8eb0fdb607f34d7644730e51041d3f8bdfedcf2"
+  },
+  "Prism": {
+    "source": "hangar:Prism",
+    "url": "https://hangarcdn.papermc.io/plugins/viveleroi/Prism/versions/4.5/PAPER/prism-paper-v4.5.jar",
+    "version": "4.5",
+    "sha256": "d0d205ba092e7af10fbf3957dd7df71c28e496d2fe75082da7e4197045f2aa43"
   },
   "ProtocolLib": {
     "source": "url",

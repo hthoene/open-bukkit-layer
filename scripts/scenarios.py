@@ -1386,6 +1386,24 @@ FLOWS = [
         "probe stone blocks world 4 200 -2 4 200 -2", "chat rollback",
         "a /co restore u:pt00001 t:1h r:20", "wait 8", "probe restored blocks world 2 200 2 4 200 2", "chat restore",
     ]},
+    # A player builds, breaks, opens a chest, kills a mob and dies; an admin looks each up and rolls
+    # the blocks back. Prism reads the NBT of every dead mob through NBT-API (getHandle of an entity
+    # made with World.createEntity).
+    {"name": "Flow: Prism", "plugins": ["Prism", "NBT-API"], "mask": NUMBERS,
+     "expect": {"built": ['"minecraft:oak_planks": 2'], "rolled_back": ['"minecraft:air": 3']}, "steps": [
+        "con setblock 4 200 -2 stone", "con setblock 6 200 2 chest[facing=west]", "wait 1",
+        "con item replace entity pt00001 hotbar.0 with oak_planks 16", "b !slot 0",
+        "b !use 2 199 2 1", "b !use 3 199 2 1", "b !dig 4 200 -2", "wait 2",
+        "b !use 6 200 2 1", "wait 1", "b !close",
+        "con summon zombie 6 200 -2 {NoAI:1b,Health:1f}", "con summon cow 2 200 -2 {NoAI:1b}", "wait 2",
+        "b !attack {eid:world 6 200 -2 2 ZOMBIE}", "wait 2", "con kill @e[type=cow]", "wait 2",
+        "con gamemode survival pt00001", "con kill pt00001", "wait 6",
+        "probe built blocks world 2 200 2 4 200 2",
+        "a /pr l a:block-place r:30", "wait 4", "chat placed", "a /pr l a:block-break r:30", "wait 4", "chat broken",
+        "a /pr l a:inventory-open r:30", "wait 4", "chat opened", "a /pr l a:entity-death r:30", "wait 4", "chat mobs",
+        "a /pr l a:player-death r:30", "wait 4", "chat died",
+        "a /pr rb a:block-place r:30", "wait 8", "probe rolled_back blocks world 2 200 2 4 200 2", "chat rollback",
+    ]},
     # Sneaking, sprinting, game mode changes, creative flight, teleports and a rejoin with GrimAC
     # watching: it may flag no check Paper's GrimAC does not flag (the load bot's moves carry no
     # input and no physics, so walks and jumps are left out: both sides flag those).

@@ -57,7 +57,7 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
 
     @Override
     public void sendMessage(Component message) {
-        send(Texts.json(message), SoulCore.TEXT_FORMAT_JSON);
+        send(Texts.json(Texts.translated(message, locale())), SoulCore.TEXT_FORMAT_JSON);
     }
 
     /** Whether the server sends chat of a chat type and deletes signed messages (players 1.16). */
@@ -80,13 +80,13 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
                 SoulCore.Str.SIZE);
         Component target = boundChatType.target();
         MemorySegment.copy(
-                s.text(Texts.json(message), SoulCore.TEXT_FORMAT_JSON),
+                s.text(Texts.json(Texts.translated(message, locale())), SoulCore.TEXT_FORMAT_JSON),
                 0,
                 spec,
                 SoulPlayers.ChatSpec.message,
                 SoulCore.Text.SIZE);
         MemorySegment.copy(
-                s.text(Texts.json(boundChatType.name()), SoulCore.TEXT_FORMAT_JSON),
+                s.text(Texts.json(Texts.translated(boundChatType.name(), locale())), SoulCore.TEXT_FORMAT_JSON),
                 0,
                 spec,
                 SoulPlayers.ChatSpec.sender,
@@ -94,7 +94,7 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
         MemorySegment.copy(
                 target == null
                         ? s.text("", SoulCore.TEXT_FORMAT_PLAIN)
-                        : s.text(Texts.json(target), SoulCore.TEXT_FORMAT_JSON),
+                        : s.text(Texts.json(Texts.translated(target, locale())), SoulCore.TEXT_FORMAT_JSON),
                 0,
                 spec,
                 SoulPlayers.ChatSpec.target,
@@ -280,7 +280,8 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
         SoulPlayers.send_action_bar(
                 Native.plugin,
                 s.uuid(uuid),
-                EntityApi.json(s, Texts.json(message == null ? Component.empty() : message)));
+                EntityApi.json(
+                        s, Texts.json(message == null ? Component.empty() : Texts.translated(message, locale()))));
     }
 
     @Override

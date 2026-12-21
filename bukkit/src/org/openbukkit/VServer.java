@@ -150,7 +150,7 @@ public abstract class VServer extends VServerWorlds {
         return p;
     }
 
-    /** A bot plugin's player Soulshale places after its world's tick: its player until it joins. */
+    /** A bot plugin's player Soulshale places at its world's next phase boundary: its player until it joins. */
     void placing(UUID id, String name, org.bukkit.Location at) {
         VPlayer p = VPlayer.create((VWorld) at.getWorld(), id, name);
         p.placing = new FakeSpawn(at);

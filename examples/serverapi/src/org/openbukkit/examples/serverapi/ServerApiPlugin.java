@@ -61,6 +61,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
     private boolean complete;
     private final DropCopies dropCopies = new DropCopies();
     private final BlockRegen blockRegen = new BlockRegen(this);
+    private final PlacedMobs placedMobs = new PlacedMobs();
     private final AsyncHeights asyncHeights = new AsyncHeights(this);
 
     private static boolean configured(Rabbit mob) {
@@ -188,6 +189,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(dropCopies, this);
         getServer().getPluginManager().registerEvents(blockRegen, this);
+        getServer().getPluginManager().registerEvents(placedMobs, this);
     }
 
     @EventHandler
@@ -355,6 +357,18 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         departing.getInventory().setItem(0, new org.bukkit.inventory.ItemStack(Material.STONE, 5));
     }
 
+    /** The commands of the listeners that act on the next event: arm one, log what it did. */
+    private void listenerCommand(String name, World w) {
+        switch (name) {
+            case "dropcopy", "dropcopycancel" -> dropCopies.arm(name.equals("dropcopycancel"));
+            case "dropcopied" ->
+                getLogger().info("drop copies: " + dropCopies.report(w, new Location(w, 6.5, 200, -2.5)));
+            case "regen" -> blockRegen.arm();
+            case "regenerated" -> getLogger().info("regen: " + blockRegen.result());
+            default -> placedMobs.command(name, getLogger());
+        }
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length != 1) {
@@ -478,12 +492,9 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                     getLogger().info("bush planted");
                 }
                 case "edge" -> getLogger().info("edge: " + edge(w));
-                case "dropcopy", "dropcopycancel" -> dropCopies.arm(args[0].equals("dropcopycancel"));
-                case "regen" -> blockRegen.arm();
+                case "dropcopy", "dropcopycancel", "dropcopied", "regen", "regenerated", "placemob", "placedmobs" ->
+                    listenerCommand(args[0], w);
                 case "heights", "locate", "searched" -> asyncHeights.command(args[0], w);
-                case "regenerated" -> getLogger().info("regen: " + blockRegen.result());
-                case "dropcopied" ->
-                    getLogger().info("drop copies: " + dropCopies.report(w, new Location(w, 6.5, 200, -2.5)));
                 case "preparequit" -> prepareQuit();
                 case "quit" ->
                     getLogger()

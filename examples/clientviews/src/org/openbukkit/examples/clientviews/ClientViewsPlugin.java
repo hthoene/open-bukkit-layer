@@ -146,6 +146,7 @@ public final class ClientViewsPlugin extends JavaPlugin {
             case "swing" -> a.swingMainHand();
             case "translated" -> translated(b);
             case "translatedkick" -> b.kick(Component.translatable("cv.kick"));
+            case "translatedchest" -> translatedChest(b);
             default -> {
                 return false;
             }
@@ -216,6 +217,17 @@ public final class ClientViewsPlugin extends JavaPlugin {
         getLogger()
                 .info("plain: "
                         + PlainTextComponentSerializer.plainText().serialize(Component.translatable("cv.item")));
+    }
+
+    /** A chest with an item named by a translation key, opened for b. */
+    private void translatedChest(Player b) {
+        Block block = b.getLocation().getBlock().getRelative(0, 0, 3);
+        block.setType(Material.CHEST);
+        ItemStack named = new ItemStack(Material.STONE);
+        named.editMeta(m -> m.displayName(Component.translatable("cv.chest")));
+        org.bukkit.block.Chest chest = (org.bukkit.block.Chest) block.getState();
+        chest.getBlockInventory().setItem(0, named);
+        b.openInventory(chest.getInventory());
     }
 
     private static String names(List<Player> players) {

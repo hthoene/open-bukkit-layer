@@ -395,6 +395,24 @@ SCENARIOS = [
         "con mv create gone normal -s 7", "wait 30", "restart world/dimensions/minecraft/gone",
         "probe gone_worlds worlds", "run gone_list mv list",
     ]},
+    # Multiverse-NetherPortals sends a nether portal of a Multiverse world to its linked nether world
+    # (PlayerPortalEvent.setTo): the player arrives there with a portal and leaves nothing behind.
+    # The portal is set as blocks: fire lights none in a plugin world yet.
+    {"name": "Multiverse-NetherPortals", "plugins": ["Multiverse-Core", "Multiverse-NetherPortals"], "mask": NUMBERS,
+     "steps": [
+        "a /mv setspawn", "wait 1",
+        "con mv create mvportal normal -s 7", "wait 30", "con mv create mvportal_nether nether -s 7", "wait 30",
+        "con mv tp pt00000 mvportal", 'await 30 world pt00000 ~ "mvportal"',
+        "con execute in minecraft:mvportal run forceload add -8 -8 8 8", "wait 3",
+        "con execute in minecraft:mvportal run fill -4 199 -4 4 199 4 smooth_stone",
+        "con execute in minecraft:mvportal run fill -4 200 -3 -1 204 -3 obsidian",
+        "con execute in minecraft:mvportal run fill -3 201 -3 -2 203 -3 nether_portal[axis=x]", "wait 1",
+        "probe portal blocks mvportal -3 201 -3 -2 203 -3",
+        "con execute in minecraft:mvportal run tp pt00000 -2.0 201 -2.5",
+        'await 30 world pt00000 ~ "mvportal_nether"', "wait 2", "probe nether world pt00000",
+        "probe arrived player pt00000", "run left execute in minecraft:mvportal if entity @a[distance=0..]",
+        "con mv tp pt00000 world", 'await 20 world pt00000 ~ "world"', "probe back world pt00000",
+    ]},
     # Worlds creates its worlds through Paper's ServerLevel constructor and the server's level
     # methods (Mojang's classes); a world of its key worlds:scen is named worlds_scen, and the
     # list shows the loaded worlds by their dimension folders (World.getWorldPath).
@@ -1243,7 +1261,7 @@ SUITE = [
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm",
-    "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
+    "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "Multiverse-NetherPortals", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Respawn event world", "Bundle contents",
     "GrimAC", "GrimAC NPC push", "CoreProtect in a created world", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",

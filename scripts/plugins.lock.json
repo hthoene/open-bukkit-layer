@@ -158,6 +158,12 @@
     "version": "5.8.2",
     "sha256": "792252b6bbcf17c94ab8385e595281c830d7a40c946aea1832d8a010702bb630"
   },
+  "Multiverse-NetherPortals": {
+    "source": "hangar:Multiverse-NetherPortals",
+    "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-NetherPortals/versions/5.1.0/PAPER/multiverse-netherportals-5.1.0.jar",
+    "version": "5.1.0",
+    "sha256": "a4b3750970b5b710aa942baaff07a8fcef56802cf286b9dcda7e69dd904492cc"
+  },
   "Multiverse-Core 5.7": {
     "source": "url",
     "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-Core/versions/5.7.0/PAPER/multiverse-core-5.7.0.jar",

@@ -901,7 +901,7 @@ SCENARIOS = [
     {"name": "Mobs placed in a block place event", "plugins": ["local:serverapi"], "steps": [
         "con item replace entity pt00000 weapon.mainhand with stone", "con sa mobplace", "a !use 0 199 -2 1",
         "wait 2", "run placed sa mobplaced", "probe stone blocks world 0 200 -2 0 200 -2",
-        # one spawned and removed in the same command keeps answering its place and size
+        # one spawned and removed in the same command keeps answering its place, size, health and fire
         "run removed sa mobremoved",
     ],
      "expect": {"console:placed": [r"pig valid true riders 0 vehicle null at 0,200,-2 health 10\.0 name null"
@@ -910,7 +910,8 @@ SCENARIOS = [
                                    r" teleported true to z -1 named sheep placed",
                                    r"cow removed valid false",
                                    r"near \{PIG pig placed=1, SHEEP sheep placed=1\}"],
-                "console:removed": [r"removed mob: valid false height 0\.90 at 4,200,-3"]}},
+                "console:removed": [r"removed mob: valid false height 0\.8999999761581421 width 0\.8999999761581421 at 4,200,-3"
+                                     r" health 10\.0 of 10\.0 fire 40 absorption 0\.0"]}},
     # A random-teleport plugin's search: an async task reads the highest block of columns in
     # chunks never generated, one after another. The world goes on ticking while each chunk
     # generates (Paper loads it off the main thread): at least a quarter of the ticks the reads take.

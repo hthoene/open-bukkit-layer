@@ -553,9 +553,16 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         if (!isValid()) return;
         getLocation();
-        // A queued spawn has no data in the server yet: its removal waits for it there.
-        boolean queued = queuedSpawn() != null;
-        Object[] before = queued ? null : dataNow();
+        Object[] before = null;
+        boolean queued = false;
+        try {
+            before = dataNow();
+        } catch (IllegalStateException e) {
+            // A queued spawn has no data in the server yet: its removal waits for it there.
+            // An entity spawned in this callback that is in the world keeps its data as any.
+            if (queuedSpawn() == null) throw e;
+            queued = true;
+        }
         ApiEvents.removing(
                 this,
                 () -> Ctx.check(

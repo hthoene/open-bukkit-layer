@@ -23,21 +23,18 @@ import org.openbukkit.jvm.Native;
 
 /**
  * Translations plugins registered with Adventure's global translator, rendered into the texts of
- * the packets a player gets (item names and lore, menu titles, boss bars, scoreboards, the tab
- * list, chat, kicks) for the player's locale, as Paper renders every text it encodes. The packet
- * listener is only installed once a plugin registered translations, and only a body that holds a
- * translatable text is decoded. Entity data and equipment (hot packets) are left as they are.
+ * the packets a player gets (menu titles, boss bars, scoreboards, the tab list, chat, kicks and
+ * entity names) for the player's locale, as Paper renders the texts it encodes. Like Paper it
+ * leaves the texts of item stacks (names, lore) as they are. The packet listener is only installed
+ * once a plugin registered translations, and only a body that holds a translatable text is
+ * decoded. Servers from {@code soulshale.network} 1.6 call it only for such bodies (a listener byte
+ * filter); entity data, which is hot, is only listened to there.
  */
 final class PacketTranslations {
     private PacketTranslations() {}
 
     /** Clientbound play packets with texts a client shows. */
     private static final List<String> PACKETS = List.of(
-            "minecraft:container_set_content",
-            "minecraft:container_set_slot",
-            "minecraft:set_cursor_item",
-            "minecraft:set_player_inventory",
-            "minecraft:merchant_offers",
             "minecraft:open_screen",
             "minecraft:boss_event",
             "minecraft:set_objective",
@@ -54,12 +51,8 @@ final class PacketTranslations {
             "minecraft:player_combat_kill",
             "minecraft:disconnect");
 
-    /** Item components that keep raw data (not texts) the client gets as they are. */
-    private static final List<String> RAW = List.of(
-            "minecraft:custom_data",
-            "minecraft:entity_data",
-            "minecraft:bucket_entity_data",
-            "minecraft:block_entity_data");
+    /** Hot clientbound play packets with texts: only with the server's byte filter. */
+    private static final List<String> FILTERED_PACKETS = List.of("minecraft:set_entity_data");
 
     /** A string tag named {@code translate} in binary NBT: what every translatable text holds. */
     private static final MemorySegment NEEDLE = MemorySegment.ofArray(needle());
@@ -113,6 +106,11 @@ final class PacketTranslations {
             for (String name : PACKETS) {
                 subscribe(name);
             }
+            if (SoulNetwork.hostMinor() >= 6) {
+                for (String name : FILTERED_PACKETS) {
+                    subscribe(name);
+                }
+            }
         }
     }
 
@@ -143,6 +141,11 @@ final class PacketTranslations {
                 Native.upcall(PacketTranslations.class, "run", SoulNetwork.Fn.PacketFn));
         spec.set(ADDRESS, SoulNetwork.PacketSpec.drop, MemorySegment.NULL);
         spec.set(ADDRESS, SoulNetwork.PacketSpec.user, MemorySegment.NULL);
+        // Copied by the server; older servers ignore it and `run` tests the body itself.
+        MemorySegment filter = s.alloc(NEEDLE.byteSize());
+        filter.copyFrom(NEEDLE);
+        spec.set(ADDRESS, SoulNetwork.PacketSpec.filter + SoulCore.Bytes.ptr, filter);
+        spec.set(JAVA_LONG, SoulNetwork.PacketSpec.filter + SoulCore.Bytes.len, NEEDLE.byteSize());
         int status = SoulNetwork.subscribe(Native.plugin, spec, s.alloc(8));
         if (status != SoulCore.STATUS_OK) {
             Native.log(
@@ -222,14 +225,16 @@ final class PacketTranslations {
 
     /**
      * Replaces, in a decoded value, every translatable text whose key a plugin translates for the
-     * locale by its rendered text; whether one was.
+     * locale by its rendered text; whether one was. The components of item stacks ({@code {id,
+     * count, components}}) stay as they are: Paper does not render translations into items.
      */
     @SuppressWarnings("unchecked")
     private static boolean translate(Object node, Locale locale) {
         boolean changed = false;
         if (node instanceof Map<?, ?> map) {
+            boolean stack = map.get("id") instanceof String && map.containsKey("components");
             for (var e : ((Map<String, Object>) map).entrySet()) {
-                if (RAW.contains(e.getKey())) {
+                if (stack && e.getKey().equals("components")) {
                     continue;
                 }
                 Object v = e.getValue();

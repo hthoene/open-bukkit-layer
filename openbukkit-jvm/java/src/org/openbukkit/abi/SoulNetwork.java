@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.network 1.5: its constants, records and functions. */
+/** Interface soulshale.network 1.6: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulNetwork {
     private SoulNetwork() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 5;
+    public static final int VERSION_MINOR = 6;
 
     // Constants packet_state.
     public static final int PACKET_STATE_HANDSHAKE = 0;
@@ -58,6 +58,7 @@ public final class SoulNetwork {
     public static final int NETWORK_LIMITS_MAX_PLUGIN_MESSAGE = 32767;
     public static final int NETWORK_LIMITS_MAX_CHANNELS = 128;
     public static final int NETWORK_LIMITS_MAX_PENDING_TRANSACTIONS = 65536;
+    public static final int NETWORK_LIMITS_MAX_FILTER = 256;
 
     // Constants http_event.
     public static final int HTTP_EVENT_REQUEST = 0;
@@ -73,7 +74,7 @@ public final class SoulNetwork {
     /** Record PacketSpec: layout, size and field offsets. */
     public static final class PacketSpec {
         private PacketSpec() {}
-        public static final long SIZE = 48;
+        public static final long SIZE = 64;
         public static final long size = 0;
         public static final long direction = 4;
         public static final long state = 8;
@@ -83,6 +84,7 @@ public final class SoulNetwork {
         public static final long run = 24;
         public static final long drop = 32;
         public static final long user = 40;
+        public static final long filter = 48;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("direction"),
@@ -92,7 +94,8 @@ public final class SoulNetwork {
             JAVA_INT.withName("flags"),
             ADDRESS.withName("run"),
             ADDRESS.withName("drop"),
-            ADDRESS.withName("user")).withName("PacketSpec");
+            ADDRESS.withName("user"),
+            SoulCore.Bytes.LAYOUT.withName("filter")).withName("PacketSpec");
     }
 
     /** Record PacketOut: layout, size and field offsets. */
@@ -225,7 +228,7 @@ public final class SoulNetwork {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.network";
     public static final int MAJOR = 1;
-    public static final int MINOR = 5;
+    public static final int MINOR = 6;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

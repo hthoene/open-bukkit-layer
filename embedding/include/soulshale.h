@@ -1,5 +1,7 @@
 /* The Soulshale plugin ABI 1.3, generated from soulshale-abi. Do not edit. */
 /* SPDX-License-Identifier: Apache-2.0 */
+/* Building a plugin with an AI agent? Start with
+   https://github.com/hthoene/soulshale/blob/dev/docs/plugins-agents.md */
 #ifndef SOULSHALE_H
 #define SOULSHALE_H
 
@@ -260,6 +262,7 @@ typedef struct SoulBossBarInfo SoulBossBarInfo;
 typedef struct SoulEntityBarState SoulEntityBarState;
 typedef struct SoulEntityBarInfo SoulEntityBarInfo;
 typedef struct SoulServerStats SoulServerStats;
+typedef struct SoulTickWindowStats SoulTickWindowStats;
 typedef struct SoulAccessEntry SoulAccessEntry;
 typedef struct SoulDamageSpec SoulDamageSpec;
 typedef struct SoulSpawnSpec SoulSpawnSpec;
@@ -8383,6 +8386,48 @@ struct SoulServerStats {
 };
 
 /**
+ * Since 1.10. What `tick_window` reports: the figures `tps` and `mspt` show.
+ */
+struct SoulTickWindowStats {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Ticks in the window (fewer than asked while fewer ran; 0 before the first tick).
+     */
+    uint32_t ticks;
+    /**
+     * Ticks per second (ticks over the time between their starts).
+     */
+    double tps;
+    /**
+     * Mean milliseconds per tick.
+     */
+    double mean;
+    /**
+     * Median milliseconds per tick.
+     */
+    double median;
+    /**
+     * 95th percentile of the milliseconds per tick.
+     */
+    double p95;
+    /**
+     * Shortest tick in milliseconds.
+     */
+    double min;
+    /**
+     * Longest tick in milliseconds.
+     */
+    double max;
+    /**
+     * The milliseconds per tick at the asked percentile.
+     */
+    double percentile;
+};
+
+/**
  * An entry of an access list (`access_set`).
  */
 struct SoulAccessEntry {
@@ -10232,6 +10277,14 @@ struct SoulPacketSpec {
      * Passed to `run` and `drop`.
      */
     void *user;
+    /**
+     * Since 1.6. The listener only sees packets whose body (as it would see it: after
+     * the replacements of earlier listeners) contains these bytes, e.g. a string tag
+     * named `translate`; the host tests that before it calls the plugin. Empty (or a
+     * smaller record): every packet. At most `network_limits::MAX_FILTER` bytes,
+     * copied by the host.
+     */
+    SoulBytes filter;
 };
 
 /**
@@ -13062,7 +13115,7 @@ struct SoulBossBars {
 /* Tier: core. */
 #define SOUL_SERVER_NAME "soulshale.server"
 #define SOUL_SERVER_MAJOR 1
-#define SOUL_SERVER_MINOR 9
+#define SOUL_SERVER_MINOR 10
 struct SoulServer {
     uint32_t size;
     uint16_t major;
@@ -13232,6 +13285,12 @@ struct SoulServer {
      * statistics and advancements. Failure can mean a partial save.
      */
     SoulStatus (*save_players_now)(SoulContext *ctx);
+    /**
+     * Since 1.10. The figures of the last `ticks` ticks of the server's tick history (at
+     * most 6000, the 5 minutes `tps` and `mspt` show) with the milliseconds per tick at
+     * `percentile` (0 to 1). `status::INVALID_ARGUMENT` for a percentile outside 0 to 1.
+     */
+    SoulStatus (*tick_window)(SoulPluginId plugin, uint32_t ticks, double percentile, SoulTickWindowStats *out);
 };
 
 /**
@@ -14878,14 +14937,15 @@ struct SoulScheduler {
 /* Tier: common. */
 #define SOUL_NETWORK_NAME "soulshale.network"
 #define SOUL_NETWORK_MAJOR 1
-#define SOUL_NETWORK_MINOR 5
+#define SOUL_NETWORK_MINOR 6
 struct SoulNetwork {
     uint32_t size;
     uint16_t major;
     uint16_t minor;
     /**
      * Adds a packet listener; writes its handle. At any time and from any thread. Packet
-     * types without a listener cost the server nothing.
+     * types without a listener cost the server nothing. Since 1.6
+     * `status::INVALID_ARGUMENT` for a filter longer than `network_limits::MAX_FILTER`.
      */
     SoulStatus (*subscribe)(SoulPluginId plugin, const SoulPacketSpec *spec, uint64_t *out);
     /**
@@ -17882,6 +17942,7 @@ struct SoulServices {
 #define SOUL_NETWORK_LIMITS_MAX_PLUGIN_MESSAGE 32767u
 #define SOUL_NETWORK_LIMITS_MAX_CHANNELS 128u
 #define SOUL_NETWORK_LIMITS_MAX_PENDING_TRANSACTIONS 65536u
+#define SOUL_NETWORK_LIMITS_MAX_FILTER 256u
 
 /**
  * Since 1.5. Kinds of `HttpEvent`.

@@ -422,7 +422,10 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         var s = Native.scratch();
         MemorySegment loc = EntityApi.location(s, to, worldId());
-        return SoulEntities.teleport(Ctx.current(), s.uuid(uuid), loc) == SoulCore.STATUS_OK;
+        boolean moved = SoulEntities.teleport(Ctx.current(), s.uuid(uuid), loc) == SoulCore.STATUS_OK;
+        // A queued spawn is moved when it is added: its reads until then answer the new place.
+        if (moved && queuedSpawn() != null) cacheLocation(to);
+        return moved;
     }
 
     @Override
@@ -550,11 +553,14 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         if (!isValid()) return;
         getLocation();
-        Object[] before = dataNow();
+        // A queued spawn has no data in the server yet: its removal waits for it there.
+        boolean queued = queuedSpawn() != null;
+        Object[] before = queued ? null : dataNow();
         ApiEvents.removing(
                 this,
                 () -> Ctx.check(
                         SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove"));
+        if (queued) spawned(null, null);
         if (before != null) keepData(before);
         NmsMode.removed(uuid);
         ApiEvents.removed(this);
@@ -710,7 +716,7 @@ public abstract class VEntityCommon extends VEntityBase {
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         int status = SoulEntities.vehicle(Ctx.current(), s.uuid(uuid), out);
         if (status == SoulCore.STATUS_NOT_FOUND) {
-            requirePresent();
+            if (queuedSpawn() == null) requirePresent();
             return null;
         }
         Ctx.check(status, "Entity.getVehicle");
@@ -868,6 +874,8 @@ public abstract class VEntityCommon extends VEntityBase {
         // ends, nor readable while the world is busy adding it: it has no name of its own yet, in
         // every stage of the event (each stage is a read epoch of its own).
         if (status[0] == SoulCore.STATUS_NOT_FOUND) {
+            if (queuedSpawn() instanceof java.util.Map<String, Object> data)
+                return VTileState.textOf(data.get("CustomName"));
             if (pendingEpoch < 0) requirePresent();
             return null;
         }
@@ -891,6 +899,10 @@ public abstract class VEntityCommon extends VEntityBase {
                     return SoulEntities.set_name(Ctx.current(), s.uuid(uuid), EntityApi.json(s, json));
                 },
                 "Entity.customName");
+        if (queuedSpawn() instanceof java.util.Map<String, Object> data) {
+            if (name == null) data.remove("CustomName");
+            else data.put("CustomName", VEntityKinds.textNbt(name));
+        }
     }
 
     @Override

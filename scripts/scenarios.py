@@ -895,6 +895,19 @@ SCENARIOS = [
         "run regen sa regenerated", "probe block blocks world 2 200 -2 2 200 -2",
     ],
      "expect": {"console:regen": [r"regen: set at the break's game time true day time true"]}},
+    # A mob-pickup plugin places mobs: its BlockPlaceEvent listener cancels the placement, spawns
+    # mobs (World.spawnEntity, an entity snapshot's createEntity) and reads, teleports, names and
+    # removes them at once, as they are in the world at once on Paper; each is there once after.
+    {"name": "Mobs placed in a block place event", "plugins": ["local:serverapi"], "steps": [
+        "con item replace entity pt00000 weapon.mainhand with stone", "con sa placemob", "a !use 0 199 -2 1",
+        "wait 2", "run placed sa placedmobs", "probe stone blocks world 0 200 -2 0 200 -2",
+    ],
+     "expect": {"console:placed": [r"pig valid true riders 0 vehicle null at 0,200,-2 health 10\.0 name null"
+                                   r" teleported true to z -1 named pig placed",
+                                   r"sheep valid true riders 0 vehicle null at 0,200,-2 health 5\.0 name woolly"
+                                   r" teleported true to z -1 named sheep placed",
+                                   r"cow removed valid false",
+                                   r"near \{PIG pig placed=1, SHEEP sheep placed=1\}"]}},
     # A random-teleport plugin's search: an async task reads the highest block of columns in
     # chunks never generated, one after another. The world goes on ticking while each chunk
     # generates (Paper loads it off the main thread): at least a quarter of the ticks the reads take.
@@ -1388,20 +1401,22 @@ FLOWS = [
         "con tab reload", "wait 5", "chat tab", "probe list player pt00000", "rejoin", "wait 5", "chat rejoined",
         "probe relist player pt00001",
     ]},
-    # Clicks on mobs and players of the player plugins: a mob picked up, a villager into a bucket, an
-    # armor stand placed, a player patted.
+    # Clicks on mobs and players of the player plugins: a mob picked up and placed again, a villager
+    # into a bucket, an armor stand placed, a player patted.
     {"name": "Flow: Mob and player clicks", "plugins": ["ClickMobs", "VillagerInABukkit", "armor-stand-arms", "PatPat"],
      "steps": [
         "con summon pig 2 200 -2 {NoAI:1b}", "con summon villager 6 200 -2 {NoAI:1b}", "wait 2",
         "con gamemode survival pt00001", "b !sneak", "wait 1",
-        "b !interact {eid:world 2 200 -2 2 PIG}", "wait 2", "probe pig entities world 2 200 -2 2", "probe b_inv player pt00001",
-        "b !unsneak", "con item replace entity pt00001 weapon.mainhand with bucket", "wait 1",
+        "b !interact {eid:world 2 200 -2 2 PIG} sneak", "wait 2", "probe pig entities world 2 200 -2 2", "probe b_inv player pt00001",
+        # ClickMobs spawns the mob in its BlockPlaceEvent and teleports it at once: one pig, one head used.
+        "b !unsneak", "b !use 2 199 -2 1", "wait 2", "probe placed entities world 2 200 -2 2",
+        "probe b_placed player pt00001", "chat place", "con item replace entity pt00001 weapon.mainhand with bucket", "wait 1",
         "b !interact {eid:world 6 200 -2 2 VILLAGER}", "wait 2", "probe villager entities world 6 200 -2 2",
         "probe b_inv2 player pt00001",
         "con item replace entity pt00000 weapon.mainhand with armor_stand", "a !use 0 199 -2 1", "wait 2",
         "run stand data get entity @e[type=armor_stand,limit=1,sort=nearest,x=0,y=200,z=-2] ShowArms",
         "con item replace entity pt00000 weapon.mainhand with air", "a !sneak",
-        "a !interact {eid:world 3.5 200 0.5 2 pt00001}", "wait 1", "a !unsneak", "chat clicks",
+        "a !interact {eid:world 3.5 200 0.5 2 pt00001} sneak", "wait 1", "a !unsneak", "chat clicks",
     ]},
     # What every player does: chat and commands, a chest, hitting a mob, damage, death and respawn,
     # a nether portal there and back, other dimensions, quitting and joining again.

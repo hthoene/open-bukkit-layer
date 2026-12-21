@@ -216,6 +216,18 @@ interface VWorldGaps extends World {
                 return fallback;
             }
 
+            /** A property's value in an entity's spawn data {@code nbt}, else {@code fallback}. */
+            static double spawnProperty(Map<String, Object> nbt, int property, double fallback) {
+                String name = key(property);
+                return name != null && nbt.get(name) instanceof Number n ? n.doubleValue() : fallback;
+            }
+
+            /** Sets a property's value in an entity's spawn data {@code nbt} where it has a field. */
+            static void setSpawnProperty(Map<String, Object> nbt, int property, double value) {
+                String name = key(property);
+                if (name != null) nbt.put(name, value);
+            }
+
             void setProperty(int property, double value) {
                 if (nativeProperty(property)) {
                     Ctx.check(
@@ -348,6 +360,7 @@ interface VWorldGaps extends World {
                 VEntity v = (VEntity) e;
                 v.world = destination;
                 v.draft = null;
+                v.spawned(target, data);
                 state.afterSpawn.forEach((p, value) -> v.setProp(p, value, "Entity property " + p));
                 return e;
             } finally {

@@ -189,6 +189,34 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return Facades.watch(e);
     }
 
+    /**
+     * The data and place of the entity's spawn by a plugin, in callback {@link #spawnCallback}. An
+     * event that lends the world read-only (a mob placed in a BlockPlaceEvent) has the server
+     * queue the spawn for the world's next apply point: until then reads find no entity, and the
+     * callback that spawned it reads it from here, as Paper's entity is in the world at once.
+     */
+    private volatile java.util.Map<String, Object> spawnData;
+
+    private long spawnCallback = -1;
+
+    /** Notes the spawn of the entity at {@code at} with {@code data} by a plugin's call. */
+    final void spawned(Location at, java.util.Map<String, Object> data) {
+        cacheLocation(at);
+        spawnData = data == null ? null : new java.util.HashMap<>(data);
+        spawnCallback = Ctx.outermost;
+    }
+
+    /**
+     * The data of the entity's spawn while a read that found no entity may be one its server
+     * queued: in the callback that spawned it. Null otherwise.
+     */
+    final java.util.Map<String, Object> queuedSpawn() {
+        if (spawnData == null || !Ctx.mine()) return null;
+        if (spawnCallback == Ctx.outermost) return spawnData;
+        spawnData = null;
+        return null;
+    }
+
     /** Where the layer last saw the entity, null when never. */
     Location lastSeen() {
         World w = lastWorld;
@@ -396,6 +424,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             // the read waited for the world while the player quit
             return copy(at, into);
         }
+        if (status == SoulCore.STATUS_NOT_FOUND && queuedSpawn() != null && lastSeen() instanceof Location at) {
+            return copy(at, into);
+        }
         Ctx.check(status, "Entity.getLocation");
         VWorld w = Layer.server.world(EntityApi.worldIndex(out, SoulCore.Location.world));
         if (w == null) throw new IllegalStateException("Entity world is unavailable");
@@ -435,6 +466,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         lastYaw = yaw;
         lastPitch = pitch;
         lastEpoch = Native.epoch;
+        if (spawnData != null && spawnCallback != Ctx.outermost) spawnData = null; // a later callback
     }
 
     /**
@@ -476,6 +508,8 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         var s = Native.scratch();
         int[] status = new int[1];
         List<UUID> ids = EntityApi.uuids(sink -> SoulEntities.passengers(Ctx.current(), s.uuid(uuid), sink), status);
+        // A queued spawn's riders are added with it: none ride it before.
+        if (status[0] == SoulCore.STATUS_NOT_FOUND && queuedSpawn() != null) return List.of();
         Ctx.check(status[0], "Entity.getPassengers");
         List<Entity> result = new ArrayList<>(ids.size());
         for (UUID id : ids) {
@@ -539,7 +573,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                     out.get(JAVA_FLOAT, SoulCore.Location.yaw),
                     out.get(JAVA_FLOAT, SoulCore.Location.pitch));
         }
-        if (status == SoulCore.STATUS_NOT_FOUND) return false;
+        if (status == SoulCore.STATUS_NOT_FOUND) return queuedSpawn() != null;
         Ctx.check(status, "Entity.isValid");
         return true;
     }
@@ -600,6 +634,15 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return last; // the read waited for the world while the player quit
         }
         if (status[0] == SoulCore.STATUS_INVALID_ARGUMENT && localPlayerProperty(prop)) return kept(prop, fallback);
+        if (status[0] == SoulCore.STATUS_NOT_FOUND && queuedSpawn() instanceof java.util.Map<String, Object> data) {
+            // A new mob has its type's full health unless its data gives one.
+            if (prop == SoulEntities.PROP_MAX_HEALTH
+                    || prop == SoulEntities.PROP_HEALTH && !data.containsKey("Health")) {
+                Double max = EntityDefaults.base(getType(), "minecraft:max_health");
+                if (max != null) return max;
+            }
+            return VWorldGaps.Unspawned.State.spawnProperty(data, prop, fallback);
+        }
         Ctx.check(status[0], "Entity property " + prop);
         return value;
     }
@@ -946,5 +989,8 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
         Ctx.check(status, what);
         unkeep(prop);
+        if (queuedSpawn() instanceof java.util.Map<String, Object> data) {
+            VWorldGaps.Unspawned.State.setSpawnProperty(data, prop, value);
+        }
     }
 }

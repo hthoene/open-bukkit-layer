@@ -68,7 +68,13 @@ public abstract class VWorldActions extends VWorldRules {
                     (VWorld) this, type, loc, nbt.isEmpty() ? java.util.Map.of() : Snbt.compound(nbt));
         }
         Ctx.check(spawned.status, "World.spawn " + type.getKey());
-        return VEntity.create((VWorld) this, spawned.uuid, type);
+        Entity entity = VEntity.create((VWorld) this, spawned.uuid, type);
+        if (entity instanceof VEntity v) {
+            Location at = loc.clone();
+            at.setWorld((VWorld) this);
+            v.spawned(at, nbt.isEmpty() ? Map.of() : Snbt.compound(nbt));
+        }
+        return entity;
     }
 
     record DropSource(VPlayer player, int slot, String expected, int count) {}

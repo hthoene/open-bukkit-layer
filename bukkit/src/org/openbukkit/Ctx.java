@@ -18,6 +18,12 @@ public final class Ctx {
     /** The running callback's context, or {@link MemorySegment#NULL} outside a callback. */
     private static MemorySegment current = MemorySegment.NULL;
 
+    /**
+     * Counts the outermost callbacks: advanced when one starts (callbacks it causes keep it). A
+     * value of it names the callback a plugin call ran in.
+     */
+    static long outermost;
+
     /** This thread's context outside every callback, asked of the host once per thread. */
     private static final ThreadLocal<MemorySegment> THREAD = ThreadLocal.withInitial(Ctx::threadContext);
 
@@ -50,6 +56,7 @@ public final class Ctx {
      * BlockCache#again} relies on it instead of asking whose callback runs).
      */
     public static void set(MemorySegment ctx) {
+        if (current.equals(MemorySegment.NULL) && !ctx.equals(MemorySegment.NULL)) outermost++;
         current = ctx;
         Native.owner = ctx.equals(MemorySegment.NULL) ? null : Thread.currentThread();
         Native.epoch++;

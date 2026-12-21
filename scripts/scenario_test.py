@@ -36,6 +36,8 @@ Step syntax (strings):
                            views (boss bars, scoreboard, teams, own border), the one-shot effects
                            they got since the last view step and what the vanilla client would
                            refuse ("view: violation ...")
+  names <label>            like chat, after the bots printed the names in other entities' data:
+                           custom names ("view: name ...") and named items ("view: item ...")
   probe <label> <query>    records a probe answer (ssprobe queries: player, perm, blocks, ...)
   run <label> <command>    records what a console command prints to the log
   log <label> <regex>      records the log lines so far that match (what a plugin reported at its start)
@@ -439,9 +441,9 @@ def step(side, s, masks, drop=()):
                 if any(l["bot"] == BOTS[who] and rx.search(chat_text(l)) for l in side.bots.lines):
                     break
             time.sleep(0.3)
-    elif word in ("chat", "view"):
-        if word == "view":
-            side.bots.send("say !view")
+    elif word in ("chat", "view", "names"):
+        if word != "chat":
+            side.bots.send("say !" + word)
             time.sleep(STEP_PAUSE)
         lines = side.bots.take()
         got = {}

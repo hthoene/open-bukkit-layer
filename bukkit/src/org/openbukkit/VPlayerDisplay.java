@@ -165,6 +165,8 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
 
     @Override
     public Location getEyeLocation() {
+        Location eye = new Location(null, 0, 0, 0);
+        if (!answersKept() && publishedLocation(eye, true)) return eye;
         Location at = getLocation();
         at.setY(at.getY() + getEyeHeight());
         return at;

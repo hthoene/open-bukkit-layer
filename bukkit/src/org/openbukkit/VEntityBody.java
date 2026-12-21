@@ -398,6 +398,11 @@ final class VEntityBody {
         @Override
         default void kill(org.bukkit.damage.DamageSource damageSource) {
             VEntityKinds.notNull(damageSource, "Damage source");
+            if (this instanceof VEntity v && v.removedData != null) {
+                // as Paper: a removed entity's health goes to 0, nothing else happens
+                v.keep(SoulEntities.PROP_HEALTH, 0);
+                return;
+            }
             Object[] before = this instanceof VEntity v ? v.dataNow() : null;
             // as Paper: a kill is no hit, the no-damage ticks and the last damage stay
             int noDamage = getNoDamageTicks();

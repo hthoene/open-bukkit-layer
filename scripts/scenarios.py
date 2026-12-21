@@ -208,6 +208,21 @@ SCENARIOS = [
         "a !payload voicechat:update_state 00", "a !payload openbukkit:see", "wait 2",
         "probe seen visibility_result",
     ], "expect": {"seen": [r'^\[\["pt00000=true/true", "pt00001=true/true"\], \[\]\]$']}},
+    # Two players talk at once (a microphone packet each 20 ms over the voice chat's UDP port, see
+    # the probe's VoiceProbe), also while a listener holds the world's tick for a second: the voice
+    # chat's packet thread reads the players for every packet (feet, eyes, world, game mode,
+    # permissions) and gets its answers at once, as on Paper, so it keeps up without dropping
+    # packets ("Your Server might be overloaded").
+    {"name": "Simple Voice Chat talking", "plugins": ["Simple Voice Chat"],
+     "files": {"plugins/voicechat/voicechat-server.properties": "port=-1\n"}, "steps": [
+        "a !payload voicechat:request_secret 00000014", "b !payload voicechat:request_secret 00000014",
+        "a !payload voicechat:update_state 00", "b !payload voicechat:update_state 00", "wait 2",
+        "probe start voice 10 pt00000 pt00001", "wait 3", "probe hold voice_stalled 1000", "a !sneak",
+        "await 30 voice_stalled_result ~ \\[", "a !unsneak", "probe reads voice_stalled_result",
+        "await 30 voice_result ~ queue_below_limit", "probe talk voice_result",
+    ], "expect": {"reads": [r'^\[true, \[\]\]$'],
+                  "talk": [r'^\{"pt00000": \[true, true, true\], "pt00001": \[true, true, true\], '
+                           r'"queue_below_limit": true\}$']}},
     # Emotecraft relays an emote to the players that see its sender from its Netty handler
     # (Entity.getTrackedBy on the network thread); the start and the stop of an emote are relayed.
     {"name": "Emotecraft", "plugins": ["Emotecraft"], "steps": [
@@ -901,7 +916,7 @@ SCENARIOS = [
     {"name": "Mobs placed in a block place event", "plugins": ["local:serverapi"], "steps": [
         "con item replace entity pt00000 weapon.mainhand with stone", "con sa mobplace", "a !use 0 199 -2 1",
         "wait 2", "run placed sa mobplaced", "probe stone blocks world 0 200 -2 0 200 -2",
-        # one spawned and removed in the same command keeps answering its place and size
+        # one spawned and removed in the same command keeps answering its place, size, health and fire
         "run removed sa mobremoved",
     ],
      "expect": {"console:placed": [r"pig valid true riders 0 vehicle null at 0,200,-2 health 10\.0 name null"
@@ -910,7 +925,8 @@ SCENARIOS = [
                                    r" teleported true to z -1 named sheep placed",
                                    r"cow removed valid false",
                                    r"near \{PIG pig placed=1, SHEEP sheep placed=1\}"],
-                "console:removed": [r"removed mob: valid false height 0\.90 at 4,200,-3"]}},
+                "console:removed": [r"removed mob: valid false height 0\.8999999761581421 width 0\.8999999761581421 at 4,200,-3"
+                                     r" health 10\.0 of 10\.0 fire 40 absorption 0\.0"]}},
     # A random-teleport plugin's search: an async task reads the highest block of columns in
     # chunks never generated, one after another. The world goes on ticking while each chunk
     # generates (Paper loads it off the main thread): at least a quarter of the ticks the reads take.
@@ -988,16 +1004,18 @@ SCENARIOS = [
         "run players_quit cv players",
     ]},
     # Keys of a translation a plugin registers with Adventure's global translator in a boss bar, a
-    # scoreboard, a team prefix, the tab list header, a broadcast, a menu title, a kick and the
-    # console: each rendered for the player's (and the console's) locale as on Paper.
+    # scoreboard, a team prefix, the tab list header, a broadcast, a menu title, a mob's name, a kick
+    # and the console: each rendered for the player's (and the console's) locale as on Paper. Item
+    # names (an item frame's item) keep their key, as Paper leaves the texts of items alone.
     {"name": "Plugin translations", "plugins": ["local:clientviews"],
      "drop": [r"view: got "],
      "expect": {"view:translated": [r"Translated bar", r"Translated side", r"Translated prefix", r"Translated header",
                                     r"Translated broadcast", r"Translated menu"],
+                "names:translated": [r"name Translated mob", r"item minecraft:stone cv\.frame"],
                 "chat:kicked": [r"Translated kick"], "log:translated": [r"Translated log", r"Translated console",
                                                                        r"plain: Translated item"]},
      "steps": [
-        "con cv translated", "wait 2", "view translated", "con cv translatedkick", "wait 2", "chat kicked",
+        "con cv translated", "wait 2", "view translated", "names translated", "con cv translatedkick", "wait 2", "chat kicked",
         "log translated Translated|plain:",
     ]},
     # Plugins of their own kind that show per-player views on 26.x: a sidebar, tab list teams and
@@ -1262,7 +1280,7 @@ SUITE = [
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Respawn event world", "Bundle contents",
     "GrimAC", "GrimAC NPC push", "CoreProtect in a created world", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
-    "Emotecraft", "Resource pack on the game port",
+    "Simple Voice Chat talking", "Emotecraft", "Resource pack on the game port",
 ]
 
 # The answers of PlotSquared's setup wizard (/plot setup) up to a new plot world, as an admin gives
@@ -1502,4 +1520,4 @@ FLOWS = [
     ]},
 ] + [s for s in SCENARIOS if s["name"] in (
     "FastAsyncWorldEdit", "SkinsRestorer", "Emotecraft", "InvSee++", "SetHome", "FancyNpcs", "GrimAC",
-    "CoreProtect", "Multiverse-Core", "PlotSquared")]
+    "CoreProtect", "Multiverse-Core", "PlotSquared", "Simple Voice Chat talking")]

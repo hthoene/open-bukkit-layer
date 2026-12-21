@@ -568,23 +568,33 @@ public abstract class VEntityCommon extends VEntityBase {
                 () -> Ctx.check(
                         SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove"));
         if (queued) spawned(null, null);
-        if (before != null) keepData(before);
+        if (before != null) {
+            keepData(before);
+            // and its health, as it was at the removal (a converted one's left with it before)
+            if (kept(KEPT_CONVERTED, 0) == 0
+                    && before[0] instanceof java.util.Map<?, ?> data
+                    && data.get("Health") instanceof Number n) {
+                keep(SoulEntities.PROP_HEALTH, n.doubleValue());
+            }
+        }
         NmsMode.removed(uuid);
         ApiEvents.removed(this);
     }
 
-    /** The data, default gravity, no-damage ticks and size of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
+    /** The data, default gravity, no-damage ticks, size and max health of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
     final Object[] dataNow() {
         if (removedData != null || this instanceof org.bukkit.entity.Player) return null;
         var before = nbt();
         double gravity = getDefaultGravity();
+        boolean living = this instanceof org.bukkit.entity.LivingEntity;
         return new Object[] {
             before,
             gravity,
-            this instanceof org.bukkit.entity.LivingEntity ? prop(SoulEntities.PROP_NO_DAMAGE_TICKS, 0) : 0.0,
+            living ? prop(SoulEntities.PROP_NO_DAMAGE_TICKS, 0) : 0.0,
             prop(SoulEntities.PROP_WIDTH, 0),
             prop(SoulEntities.PROP_HEIGHT, 0),
-            prop(SoulEntities.PROP_POSE, -1)
+            prop(SoulEntities.PROP_POSE, -1),
+            living ? prop(SoulEntities.PROP_MAX_HEALTH, 20) : 0.0
         };
     }
 
@@ -606,7 +616,11 @@ public abstract class VEntityCommon extends VEntityBase {
 
     /** Keeps the data read before a call ({@link #dataNow}) when the entity is gone after it (an armor stand's kill), as Paper's detached entity keeps its fields. */
     final void keepIfGone(Object[] now) {
-        if (now != null && removedData == null && goneNow()) keepData(now);
+        if (now != null && removedData == null && goneNow()) {
+            keepData(now);
+            // an armor stand a hit breaks answers no health
+            if (this instanceof org.bukkit.entity.LivingEntity) keep(SoulEntities.PROP_HEALTH, 0);
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -614,8 +628,10 @@ public abstract class VEntityCommon extends VEntityBase {
         var before = (java.util.Map<String, Object>) data[0];
         keep(KEPT_DEFAULT_GRAVITY, (Double) data[1]);
         if (this instanceof org.bukkit.entity.LivingEntity) {
-            // Paper's removed entity keeps its no-damage ticks
+            // Paper's removed entity keeps its no-damage ticks and attributes
             keep(SoulEntities.PROP_NO_DAMAGE_TICKS, (Double) data[2]);
+            keep(SoulEntities.PROP_MAX_HEALTH, (Double) data[6]);
+            if (before.get("AbsorptionAmount") instanceof Number n) keep(SoulEntities.PROP_ABSORPTION, n.doubleValue());
         }
         // and its size (its eyes, its box)
         keep(SoulEntities.PROP_WIDTH, (Double) data[3]);

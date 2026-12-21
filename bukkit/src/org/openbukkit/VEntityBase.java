@@ -402,6 +402,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 into.setPitch(at.getPitch());
                 return into;
             }
+            if (player.publishedLocation(into, false)) return into;
         }
         boolean mine = Ctx.mine();
         if (lastWorld != null
@@ -620,7 +621,13 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             Double last = p.finalProp(prop);
             if (last != null) return last;
         }
-        if (this instanceof VEntity v && v.removedData != null) return kept(prop, fallback);
+        if (this instanceof VEntity v && v.removedData instanceof java.util.Map<String, Object> data) {
+            // Paper's removed entity keeps its fields: what a plugin set since, else its data (its
+            // health only where it was kept: the data of a converted or killed one is older)
+            Double set = keptValue(prop);
+            if (set != null || prop == SoulEntities.PROP_HEALTH) return set != null ? set : fallback;
+            return VWorldGaps.Unspawned.State.spawnProperty(data, prop, fallback);
+        }
         var state = VWorldGaps.Unspawned.state(this);
         if (state != null) return state.property(prop, fallback);
         if (freshUntilSpawn()) return fallback;

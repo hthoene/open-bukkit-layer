@@ -689,6 +689,10 @@ final class VEntityTraits {
      * anew; without {@code force} only where it survives, else its old data comes back.
      */
     static boolean refresh(Hanging h, java.util.Map<String, Object> old, boolean force, String what) {
+        if (h instanceof VEntity v && v.draft != null) {
+            // Not spawned yet (a spawn consumer): the data goes in with the spawn.
+            return true;
+        }
         if (actFlag(h, HANGING_REFRESH, force ? 0 : 1, null, null, what)) {
             return true;
         }

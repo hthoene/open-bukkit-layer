@@ -46,7 +46,6 @@ KNOWN = {
 # disables itself otherwise): tested together, as servers run them.
 USES = {
     "prefix": ["LuckPerms"],
-    "fakeplayerplugin": ["spark"],
     "auctionhouse": ["Vault", "EssentialsX"],
     "quickshophikari": ["Vault", "EssentialsX"],
     "nexusauctionhouse": ["Vault", "EssentialsX"],

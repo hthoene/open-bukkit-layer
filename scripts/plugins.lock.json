@@ -104,6 +104,12 @@
     "version": "6.6.1",
     "sha256": "7ce3377f9f214c629fb4bf15fb2d5a617a4c4fa6d4988c209324a9867e2965fb"
   },
+  "FakePlayerPlugin": {
+    "source": "modrinth:oioBwOz4",
+    "url": "https://cdn.modrinth.com/data/oioBwOz4/versions/AdDwAl3l/fake-player-plugin-2.1.9.jar",
+    "version": "2.1.9",
+    "sha256": "1629940ae03dc3381206e25e966446a54c1f705797c9b220456e649f5c9d5ed7"
+  },
   "FancyNpcs": {
     "source": "hangar:FancyNpcs",
     "url": "https://hangarcdn.papermc.io/plugins/Oliver/FancyNpcs/versions/2.13.0/PAPER/FancyNpcs-2.13.0.jar",

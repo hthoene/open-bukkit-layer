@@ -1280,6 +1280,12 @@ PLUGIN_SET = ["PlotSquared", "FastAsyncWorldEdit", "Multiverse-Core", "ProtocolL
 # jars. Besides the differences, a hang, a crash, a refused call, a long wait or an anti-cheat flag
 # only on Soulshale fails a scenario (scenario_test.py HAZARDS).
 FLOWS = [
+    # spark's API as Paper bundles it, without the spark plugin: FakePlayerPlugin reads it when it
+    # enables, then an admin spawns a bot.
+    {"name": "Flow: FakePlayerPlugin bots", "plugins": ["FakePlayerPlugin"], "mask": NUMBERS, "steps": [
+        "log enable (?i)error enabling|NoClassDefFoundError", "a /fpp spawn --name ScenBot", "wait 5", "chat spawn",
+        "probe bot player ScenBot", "run list list",
+    ]},
     # The full setup wizard creates a new plot world; then a plot is claimed and built on.
     {"name": "Flow: PlotSquared setup wizard", "plugins": ["PlotSquared", "WorldEdit", "Multiverse-Core"],
      "mask": NUMBERS, "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], **PLOT_GAP,

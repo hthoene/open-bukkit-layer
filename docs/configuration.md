@@ -350,3 +350,12 @@ configuration reference):
   Paper or Spigot plugins.
 - `plugins.openbukkit.auto-update`: replaces an older installed layer at start. `config.toml`
   and the Java runtime stay.
+
+## spark's API
+
+As on Paper, which bundles spark, plugins find spark's API (`me.lucko.spark.api`) without the
+spark plugin: `SparkProvider.get()` answers once the plugins are enabled (before they load with
+`spark.enable-immediately: true` in `config/paper-global.yml`; none with `spark.enabled: false`).
+Its figures are the server's own: ticks per second and milliseconds per tick as `/tps` and `/mspt`
+show them (5 minutes at most), CPU use and the garbage collectors. The layer has no profiler and
+no `/spark` command: install the spark plugin for them. It then provides the API itself.

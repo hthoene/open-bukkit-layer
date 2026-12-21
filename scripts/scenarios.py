@@ -1566,6 +1566,39 @@ FLOWS = [
         "con tp @a 0.5 200 0.5", "wait 3", "con tp pt00001 3.5 200 0.5", "con gamemode survival @a", "wait 3",
         "rejoin", "wait 5", "b !sneak", "wait 1", "b !unsneak", "wait 3", "chat moved",
     ]},
+    # TAB with LuckPerms' groups and both default configs: prefixes, list names and the order every
+    # player's client shows (its own row included) follow each group change of players online, a
+    # parent that expires, a rejoin, a world change, a respawn and a reload.
+    {"name": "Flow: TAB with LuckPerms", "plugins": ["TAB", "LuckPerms", "local:clientviews"], "bots": 3,
+     # Pings, animated texts and the order of the console's messages are timing.
+     "drop": [r"^system: ", r"^tablist:", r"view: got ", r"score TAB-PlayerList"],
+     "expect": {"tablist:stayed": [r"tab 1 pt00002 shown='\[Member\]pt00002'"],
+                "tablist:relogged": [r"tab 2 pt00002 shown='\[Vip\+\]pt00002'"]}, "steps": [
+        "con lp creategroup admin", "con lp creategroup vip", "wait 1",
+        "con lp group admin setweight 100", "con lp group vip setweight 50",
+        "con lp group admin meta setprefix 100 [Admin]", "con lp group vip meta setprefix 50 [Vip]",
+        "con lp group default meta setprefix 1 [Member]", "wait 3", "tablist groups",
+        "con lp user pt00002 parent set admin", "con lp user pt00001 parent set vip", "wait 3", "tablist set",
+        # The heavier group stays the primary one of a player who only gets another parent.
+        "con lp user pt00002 parent add default", "wait 3", "tablist added_default",
+        "con lp user pt00002 parent set default", "wait 3", "tablist set_default",
+        "con lp user pt00000 parent add admin", "wait 3", "tablist added",
+        "con lp user pt00000 parent remove admin", "wait 3", "tablist removed",
+        "con lp group vip meta setprefix 50 [Vip+]", "wait 3", "tablist prefix",
+        "con lp user pt00000 parent addtemp admin 8s", "wait 3", "tablist temporary",
+        "wait 12", "tablist expired",
+        "con lp user pt00002 parent set admin", "rejoin", "wait 5", "tablist rejoined",
+        "con execute in minecraft:the_nether run tp pt00001 0.5 200 0.5", "con kill pt00000", "wait 5", "tablist moved",
+        "a /lp user pt00000 parent set vip", "wait 3", "a /lp user pt00000 parent set default", "wait 3", "tablist own",
+        # The two players who joined first leave: the one who stays still gets TAB's packets.
+        "con kick pt00000", "con kick pt00001", "wait 4", "con lp user pt00002 parent set default", "wait 3",
+        "tablist stayed", "rejoin", "wait 5", "con lp user pt00002 parent set admin", "wait 3", "tablist back",
+        "relogin", "wait 5", "con lp user pt00002 parent set vip", "wait 3", "tablist relogged",
+        "con tab reload", "wait 5", "tablist reloaded", "view teams",
+        # TAB's teams win over one of the main scoreboard and over those of a player's own scoreboard.
+        "con team add red", "con team modify red prefix \"[Red]\"", "con team join red pt00001", "wait 2", "tablist server_team",
+        "con clientviews board", "wait 3", "tablist own_board", "view own_board_teams",
+    ]},
     # TAB's tab list header and footer and its list names after a reload and a rejoin.
     # Whether a join message comes before or after the next tab list update is timing.
     {"name": "Flow: TAB", "plugins": ["TAB"], "mask": NUMBERS + [r">>.*<<", r"\|\| .*"], "drop": [r"player\.joined"],

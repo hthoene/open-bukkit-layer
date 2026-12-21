@@ -899,15 +899,18 @@ SCENARIOS = [
     # mobs (World.spawnEntity, an entity snapshot's createEntity) and reads, teleports, names and
     # removes them at once, as they are in the world at once on Paper; each is there once after.
     {"name": "Mobs placed in a block place event", "plugins": ["local:serverapi"], "steps": [
-        "con item replace entity pt00000 weapon.mainhand with stone", "con sa placemob", "a !use 0 199 -2 1",
-        "wait 2", "run placed sa placedmobs", "probe stone blocks world 0 200 -2 0 200 -2",
+        "con item replace entity pt00000 weapon.mainhand with stone", "con sa mobplace", "a !use 0 199 -2 1",
+        "wait 2", "run placed sa mobplaced", "probe stone blocks world 0 200 -2 0 200 -2",
+        # one spawned and removed in the same command keeps answering its place and size
+        "run removed sa mobremoved",
     ],
      "expect": {"console:placed": [r"pig valid true riders 0 vehicle null at 0,200,-2 health 10\.0 name null"
                                    r" teleported true to z -1 named pig placed",
                                    r"sheep valid true riders 0 vehicle null at 0,200,-2 health 5\.0 name woolly"
                                    r" teleported true to z -1 named sheep placed",
                                    r"cow removed valid false",
-                                   r"near \{PIG pig placed=1, SHEEP sheep placed=1\}"]}},
+                                   r"near \{PIG pig placed=1, SHEEP sheep placed=1\}"],
+                "console:removed": [r"removed mob: valid false height 0\.90 at 4,200,-3"]}},
     # A random-teleport plugin's search: an async task reads the highest block of columns in
     # chunks never generated, one after another. The world goes on ticking while each chunk
     # generates (Paper loads it off the main thread): at least a quarter of the ticks the reads take.

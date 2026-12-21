@@ -417,6 +417,7 @@ public final class SelfTest {
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         SelfTestApi.scoreboards();
         SelfTestApi.blockFacts();
+        SelfTestApi.standInTranslationKeys();
         SelfTestApi.menus();
         SelfTestApi.mapCanvases();
         SelfTestApi.menuViews();

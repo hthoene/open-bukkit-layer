@@ -17,6 +17,13 @@ final class SelfTestApi {
         System.out.println("ok: " + what);
     }
 
+    /** A registry stand-in keeps the API's own translation key where it has one, as Paper. */
+    static void standInTranslationKeys() {
+        check(
+                org.bukkit.entity.Villager.Profession.NONE.translationKey().equals("entity.minecraft.villager.none"),
+                "Villager.Profession.translationKey() is Minecraft's entity.minecraft.villager.<id>");
+    }
+
     /** #721: a broken bukkit.yml is reported with its line and what plugins get instead. */
     static void configFiles() throws Exception {
         String report = null;

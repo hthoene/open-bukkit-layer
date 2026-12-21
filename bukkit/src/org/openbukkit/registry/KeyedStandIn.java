@@ -62,7 +62,8 @@ public final class KeyedStandIn implements InvocationHandler {
                 }
                 break;
             case "translationKey", "getTranslationKey":
-                return translationKey;
+                // The API's own key where it has one (Villager.Profession, Biome), as Paper keeps it.
+                return m.isDefault() ? InvocationHandler.invokeDefault(proxy, m, args) : translationKey;
             case "equals":
                 return proxy == args[0];
             case "hashCode":

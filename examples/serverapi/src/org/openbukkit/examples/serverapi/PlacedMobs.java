@@ -31,18 +31,20 @@ final class PlacedMobs implements Listener {
     /**
      * {@code mobplace} arms the listener for the next placement, {@code mobplaced} logs the
      * report, {@code mobremoved} spawns a mob in world {@code w} and removes it at once (outside an
-     * event): on Paper the removed mob keeps answering its place and size.
+     * event): on Paper the removed mob keeps answering its place, size, health and fire.
      */
     void command(String name, World w, Logger log) {
         switch (name) {
             case "mobplaced" -> log.info("placed mobs: " + report());
             case "mobremoved" -> {
                 LivingEntity pig = (LivingEntity) w.spawnEntity(new Location(w, 4.5, 200, -2.5), EntityType.PIG);
+                pig.setFireTicks(40);
                 pig.remove();
                 Location place = pig.getLocation();
-                log.info("removed mob: valid " + pig.isValid() + " height "
-                        + String.format(java.util.Locale.ROOT, "%.2f", pig.getHeight()) + " at " + place.getBlockX()
-                        + "," + place.getBlockY() + "," + place.getBlockZ());
+                log.info("removed mob: valid " + pig.isValid() + " height " + pig.getHeight() + " width "
+                        + pig.getWidth() + " at " + place.getBlockX() + "," + place.getBlockY() + ","
+                        + place.getBlockZ() + " health " + pig.getHealth() + " of " + pig.getMaxHealth() + " fire "
+                        + pig.getFireTicks() + " absorption " + pig.getAbsorptionAmount());
             }
             default -> {
                 armed = true;

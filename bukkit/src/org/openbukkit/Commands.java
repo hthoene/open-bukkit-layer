@@ -299,6 +299,14 @@ final class Commands {
 
     private static final ScopedValue<Origin> ORIGIN = ScopedValue.newInstance();
 
+    /**
+     * Whether this thread runs a permission check of the server (a command tree it sends): the
+     * server may hold the sender's world there in a use it cannot lend.
+     */
+    static boolean checking() {
+        return ORIGIN.isBound();
+    }
+
     /** Only the sender of this callback, including when a provider makes a nested query. */
     static Location origin(VPlayer player) {
         Origin origin = ORIGIN.isBound() ? ORIGIN.get() : null;

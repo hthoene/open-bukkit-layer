@@ -150,6 +150,11 @@ Boss bars, plugin scoreboards, per-player borders and the other per-player views
 host's `soulshale.client` interface when it offers one; the JVM option
 `-Dopenbukkit.client-views=packets` makes the layer write their packets itself instead.
 
+Bot plugins that make their own players (`PlayerList.placeNewPlayer` in NMS mode, as
+FakePlayerPlugin does) need the host's `soulshale.fakeplayers` interface: the host places the
+player without a client and takes its input as client packets (`network.receive`). Without it
+`placeNewPlayer` fails with `IllegalStateException`.
+
 ## Files
 
 The layer reads `server.properties` and writes `bukkit.yml`, `commands.yml` and `config/` in the

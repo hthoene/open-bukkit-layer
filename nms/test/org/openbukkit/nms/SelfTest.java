@@ -155,6 +155,7 @@ public final class SelfTest {
         lateTap(uuid, player);
         channelListeners();
         objectHandlers();
+        fakePlayers(host, level);
         System.gc();
         System.out.printf(
                 "NMS self test passed; heap now +%d MiB, classes %d%n",
@@ -162,6 +163,74 @@ public final class SelfTest {
                 ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
         Nms.quit(uuid);
         System.exit(0);
+    }
+
+    /**
+     * #1960, what bot plugins do (FakePlayerPlugin): their own {@code ServerPlayer}, placed with
+     * {@code placeNewPlayer}, is online and the mirror at once; the position the plugin moves it to
+     * goes to Soulshale as its client's move and stays while that is on its way, a teleport of
+     * Soulshale reaches it, and {@code PlayerList.remove} lets it quit at once. The getters of
+     * {@code DedicatedServer} read its settings.
+     */
+    private static void fakePlayers(FakeHost host, ServerLevel level) throws Throwable {
+        var server = (net.minecraft.server.dedicated.DedicatedServer) Nms.server();
+        check(server.viewDistance() > 0 && server.getMotd() != null, "DedicatedServer.settings");
+        check(
+                level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.NATURAL_HEALTH_REGENERATION)
+                        && server.getGameRules() == level.getGameRules(),
+                "the level's game rules");
+        UUID id = UUID.randomUUID();
+        ServerPlayer bot = new ServerPlayer(
+                Nms.server(), level, new com.mojang.authlib.GameProfile(id, "Bot"), ClientInformation.createDefault());
+        bot.setPos(10.5, 80, -3.5);
+        Nms.server().getPlayerList().placeNewPlayer(null, bot, null);
+        NmsHost.Player info = host.placed.get(id);
+        check(info != null && info.x() == 10.5 && info.z() == -3.5, "placeNewPlayer places the plugin's player");
+        check(
+                Nms.player(id) == bot && Nms.server().getPlayerList().getPlayer(id) == bot && bot.getId() == 77,
+                "the plugin's player is the mirror at once");
+        // The plugin's physics (doTick) moves it; its touches take nothing Soulshale's player takes.
+        bot.doTick();
+        check(
+                ShadowLevel.reactsToTouch(net.minecraft.world.entity.item.ItemEntity.class)
+                        && ShadowLevel.reactsToTouch(net.minecraft.world.entity.ExperienceOrb.class)
+                        && ShadowLevel.reactsToTouch(net.minecraft.world.entity.projectile.arrow.Arrow.class)
+                        && !ShadowLevel.reactsToTouch(ArmorStand.class)
+                        && level.getEntities(bot, bot.getBoundingBox().inflate(100)).stream()
+                                .noneMatch(e -> ShadowLevel.reactsToTouch(e.getClass())),
+                "a placed player's touches find no item, orb or arrow");
+        bot.setPos(11.5, 80, -3.5);
+        Nms.tick();
+        byte[] move = host.fed.size() < 2 ? null : host.fed.get(host.fed.size() - 2);
+        byte[] tickEnd = host.fed.isEmpty() ? null : host.fed.get(host.fed.size() - 1);
+        byte[] expected = Nms.encode(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.PosRot(
+                11.5, 80, -3.5, 0, 0, bot.onGround(), false));
+        check(
+                java.util.Arrays.equals(move, expected)
+                        && java.util.Arrays.equals(
+                                tickEnd,
+                                Nms.encode(
+                                        net.minecraft.network.protocol.game.ServerboundClientTickEndPacket.INSTANCE)),
+                "its move goes to Soulshale as its client's, with the end of its tick");
+        Thread.sleep(30);
+        check(Nms.player(id) == bot && bot.getX() == 11.5, "the mirror keeps its move while it is on its way");
+        // What a bot plugin feeds its listener (an attack) is its client's input.
+        var attack = new net.minecraft.network.protocol.game.ServerboundAttackPacket(4242);
+        try {
+            attack.handle(bot.connection);
+        } catch (net.minecraft.server.RunningOnDifferentThreadException handedOver) {
+            // as Mojang's handlers off the server thread
+        }
+        check(
+                java.util.Arrays.equals(host.fed.get(host.fed.size() - 1), Nms.encode(attack)),
+                "a packet fed to its listener goes to Soulshale");
+        host.placed.put(id, FakeHost.at(info, id, "Bot", 77, info.dimension(), 100.5, 64, 7.5));
+        Thread.sleep(30);
+        check(Nms.player(id) == bot && bot.getX() == 100.5 && bot.getZ() == 7.5, "a teleport of Soulshale reaches it");
+        Nms.server().getPlayerList().remove(bot);
+        check(!host.placed.containsKey(id), "PlayerList.remove lets it quit");
+        Nms.quit(id);
+        check(Nms.server().getPlayerList().getPlayer(id) == null, "out of the player list");
     }
 
     /**
@@ -678,6 +747,8 @@ public final class SelfTest {
                         && Taps.channel(uuid) != null
                         && channel(player) == Taps.channel(uuid)
                         && Taps.channel(uuid).pipeline().get("selftest-late-write") != null
+                        // The tap closes the mirror's own channel on its event loop.
+                        && own.closeFuture().awaitUninterruptibly(1000)
                         && !own.isOpen()
                         && Taps.channel(uuid).pipeline().get(io.netty.handler.flow.FlowControlHandler.class) == null,
                 "handlers added to a player's channel in play see the server's packets from then on " + seen);
@@ -1117,6 +1188,10 @@ public final class SelfTest {
 
         @Override
         public Player player(UUID uuid) {
+            Player placed = this.placed.get(uuid);
+            if (placed != null) {
+                return placed;
+            }
             return new Player(
                     uuid,
                     "Tester",
@@ -1144,6 +1219,61 @@ public final class SelfTest {
                             net.minecraft.server.level.ParticleStatus.ALL),
                     false,
                     false);
+        }
+
+        /** The players a plugin placed itself ({@link #placeFake}), as Soulshale has them. */
+        final Map<UUID, Player> placed = new ConcurrentHashMap<>();
+        /** The serverbound bodies fed into players' connections ({@link #receivePacket}). */
+        final List<byte[]> fed = new CopyOnWriteArrayList<>();
+
+        @Override
+        public int placeFake(
+                UUID id,
+                String name,
+                String properties,
+                String dimension,
+                double x,
+                double y,
+                double z,
+                float yaw,
+                float pitch,
+                int viewDistance) {
+            placed.put(id, at(player(UUID.randomUUID()), id, name, 77, dimension, x, y, z));
+            return 0;
+        }
+
+        /** {@code info} as the player {@code id} at a position. */
+        static Player at(
+                Player info, UUID id, String name, int entityId, String dimension, double x, double y, double z) {
+            return new Player(
+                    id,
+                    name,
+                    entityId,
+                    dimension,
+                    x,
+                    y,
+                    z,
+                    0,
+                    0,
+                    info.gameMode(),
+                    info.ping(),
+                    null,
+                    null,
+                    info.viewDistance(),
+                    info.client(),
+                    false,
+                    false);
+        }
+
+        @Override
+        public boolean removeFake(UUID id) {
+            return placed.remove(id) != null;
+        }
+
+        @Override
+        public boolean receivePacket(UUID player, byte[] body) {
+            fed.add(body);
+            return true;
         }
 
         /** The flags plugins set on mirrors in Mojang's way: {@code invisible <uuid> <value>}. */

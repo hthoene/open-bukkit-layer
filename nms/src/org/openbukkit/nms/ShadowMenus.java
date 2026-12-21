@@ -146,7 +146,7 @@ final class ShadowMenus {
                 return;
             }
         }
-        ((Packet<ServerGamePacketListener>) packet).handle(p.connection);
+        ShadowServer.handleNow(p.connection, (Packet<ServerGamePacketListener>) packet);
         if (packet instanceof ServerboundContainerClosePacket) {
             Nms.host().transferViewers(menu, p.inventoryMenu, Nms.host().bukkitEntity(p));
         }

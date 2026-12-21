@@ -244,6 +244,11 @@ public final class Nms {
         Fields.set(s, MinecraftServer.class, "server", host.bukkitServer());
         Fields.set(s, MinecraftServer.class, "options", options());
         ShadowServerData.install(s, packs, features);
+        // DedicatedServer's getters read its settings (getMotd, viewDistance, ...).
+        s.getProperties();
+        // Read while a plugin's own player ticks (doTick); nobody subscribes to debug data here.
+        Fields.set(
+                s, MinecraftServer.class, "debugSubscribers", new net.minecraft.util.debug.ServerDebugSubscribers(s));
         // Paper's worldLoaderContext: the data packs' registries, from which plugins build the
         // dimensions of worlds they create (Worlds).
         Fields.set(
@@ -652,7 +657,7 @@ public final class Nms {
         return ticks;
     }
 
-    /** Has the host call {@link #tick} (plugin menus or synced inventories exist). */
+    /** Has the host call {@link #tick} (plugin menus, synced inventories or placed players exist). */
     static synchronized void ticking() {
         if (!ticking) {
             ticking = true;
@@ -661,16 +666,18 @@ public final class Nms {
     }
 
     /**
-     * The start of a tick on the layer's server thread while plugin menus or synced inventories
-     * exist: the menus' packets, the inventories' sync, the menus' changes to the clients.
+     * The start of a tick on the layer's server thread while plugin menus, synced inventories or
+     * placed players exist: the placed players' moves, the menus' packets, the inventories' sync,
+     * the menus' changes to the clients.
      */
     public static void tick() {
         ticks++;
+        FakePlayers.tick();
         ShadowMenus.handlePackets();
         ShadowInventories.tick();
         ShadowMenus.broadcast();
         synchronized (Nms.class) {
-            if (!ShadowMenus.any() && ShadowInventories.idle() && ticking) {
+            if (!ShadowMenus.any() && ShadowInventories.idle() && !FakePlayers.any() && ticking) {
                 ticking = false;
                 host.ticking(false);
             }

@@ -25,7 +25,7 @@ import org.openbukkit.nms.NmsHost;
  * The layer's side of NMS mode: Soulshale's state and effects for the shadow server, through the
  * layer's API objects and the plugin ABI. Loaded only in NMS mode (links Mojang's, NMS module's).
  */
-final class NmsBridge implements NmsHost {
+final class NmsBridge extends NmsFakeHost {
     private NmsBridge() {}
 
     private static final NmsBridge INSTANCE = new NmsBridge();

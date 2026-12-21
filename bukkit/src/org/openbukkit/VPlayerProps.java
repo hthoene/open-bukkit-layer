@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import java.lang.foreign.MemorySegment;
@@ -142,6 +144,33 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     /** Whether this handle answers reads from a kept state: the session ended, or another thread reads during the quit. */
     final boolean answersKept() {
         return view() != null;
+    }
+
+    /**
+     * Where the player is for a thread outside the layer's callbacks (a voice chat's packet
+     * thread, a plugin's own thread, an async task), into {@code into}: its feet, or with {@code
+     * eye} its eyes, as its world published them at the end of its last tick ({@code
+     * players.position}). Paper's player object answers such a thread at once; a read through the
+     * world's owner would wait for its tick on every call. False on the callback's thread, from a
+     * host without it or for a player in no world: the caller reads through the owner.
+     */
+    final boolean publishedLocation(org.bukkit.Location into, boolean eye) {
+        if (Ctx.mine() || SoulPlayers.hostMinor() < 9) return false;
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SoulPlayers.PlayerPosition.SIZE);
+        out.set(JAVA_INT, SoulPlayers.PlayerPosition.size, (int) SoulPlayers.PlayerPosition.SIZE);
+        if (SoulPlayers.position(Native.plugin, s.uuid(uuid), out) != SoulCore.STATUS_OK) return false;
+        VWorld w = Layer.server.world(EntityApi.worldIndex(out, SoulPlayers.PlayerPosition.world));
+        if (w == null) return false;
+        long at = eye ? SoulPlayers.PlayerPosition.eye : SoulPlayers.PlayerPosition.pos;
+        into.setWorld(w);
+        into.set(
+                out.get(JAVA_DOUBLE, at + SoulCore.Vec3.x),
+                out.get(JAVA_DOUBLE, at + SoulCore.Vec3.y),
+                out.get(JAVA_DOUBLE, at + SoulCore.Vec3.z));
+        into.setYaw(out.get(JAVA_FLOAT, SoulPlayers.PlayerPosition.yaw));
+        into.setPitch(out.get(JAVA_FLOAT, SoulPlayers.PlayerPosition.pitch));
+        return true;
     }
 
     /** Where the player was in the kept state reads answer from ({@link #answersKept}); null otherwise. */

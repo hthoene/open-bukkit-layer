@@ -53,7 +53,10 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * {@link DropPickProbe} ({@code drops_mode}, {@code drops_seen}, {@code picks_mode}, {@code
  * picks_seen}, {@code held}, {@code item_types}), the vehicle events of
  * {@link VehicleProbe} ({@code vehicles_mode}, {@code vehicles_seen}, {@code vehicles_spawn}), the
- * visibility reads of {@link VisibilityProbe} ({@code visibility <viewer>}, {@code visibility_result}).
+ * visibility reads of {@link VisibilityProbe} ({@code visibility <viewer>}, {@code visibility_result}),
+ * the voice clients of {@link VoiceProbe} ({@code voice <seconds> <names...>}, {@code voice_result})
+ * and its packet thread's reads while a listener holds the world's tick ({@code voice_stalled <ms>},
+ * {@code voice_stalled_result}).
  */
 final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
@@ -61,6 +64,7 @@ final class ScenarioProbe implements CommandExecutor {
     private InteractionDrops interactionDrops;
     private GameModeProbe gameMode;
     private VisibilityProbe visibility;
+    private VoiceProbe voice;
     private volatile String asyncItem;
     private DeathAttributes deathAttributes;
     private InteractionProbe interaction;
@@ -155,7 +159,7 @@ final class ScenarioProbe implements CommandExecutor {
         String[] rest = Arrays.copyOfRange(args, 2, args.length);
         Object result;
         try {
-            result = query(args[1], rest);
+            result = args[1].startsWith("voice") ? voice(args[1], rest) : query(args[1], rest);
         } catch (RuntimeException | ReflectiveOperationException e) {
             result = Map.of("error", String.valueOf(e));
         }
@@ -398,6 +402,18 @@ final class ScenarioProbe implements CommandExecutor {
             case "gone_equipment" -> listen(goneEquipment = new GoneEquipmentProbe(plugin));
             case "gone_equipment_result" -> goneEquipment.result();
             default -> Map.of("error", "unknown query " + kind);
+        };
+    }
+
+    private Object voice(String kind, String[] a) throws ReflectiveOperationException {
+        return switch (kind) {
+            case "voice" -> {
+                voice = new VoiceProbe(Integer.parseInt(a[0]), Arrays.copyOfRange(a, 1, a.length));
+                yield "started";
+            }
+            case "voice_result" -> voice.result();
+            case "voice_stalled" -> VoiceProbe.stalled(plugin, Integer.parseInt(a[0]));
+            default -> VoiceProbe.stalledResult;
         };
     }
 

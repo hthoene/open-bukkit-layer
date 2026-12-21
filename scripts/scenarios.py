@@ -208,6 +208,21 @@ SCENARIOS = [
         "a !payload voicechat:update_state 00", "a !payload openbukkit:see", "wait 2",
         "probe seen visibility_result",
     ], "expect": {"seen": [r'^\[\["pt00000=true/true", "pt00001=true/true"\], \[\]\]$']}},
+    # Two players talk at once (a microphone packet each 20 ms over the voice chat's UDP port, see
+    # the probe's VoiceProbe), also while a listener holds the world's tick for a second: the voice
+    # chat's packet thread reads the players for every packet (feet, eyes, world, game mode,
+    # permissions) and gets its answers at once, as on Paper, so it keeps up without dropping
+    # packets ("Your Server might be overloaded").
+    {"name": "Simple Voice Chat talking", "plugins": ["Simple Voice Chat"],
+     "files": {"plugins/voicechat/voicechat-server.properties": "port=-1\n"}, "steps": [
+        "a !payload voicechat:request_secret 00000014", "b !payload voicechat:request_secret 00000014",
+        "a !payload voicechat:update_state 00", "b !payload voicechat:update_state 00", "wait 2",
+        "probe start voice 10 pt00000 pt00001", "wait 3", "probe hold voice_stalled 1000", "a !sneak",
+        "await 30 voice_stalled_result ~ \\[", "a !unsneak", "probe reads voice_stalled_result",
+        "await 30 voice_result ~ queue_below_limit", "probe talk voice_result",
+    ], "expect": {"reads": [r'^\[true, \[\]\]$'],
+                  "talk": [r'^\{"pt00000": \[true, true, true\], "pt00001": \[true, true, true\], '
+                           r'"queue_below_limit": true\}$']}},
     # Emotecraft relays an emote to the players that see its sender from its Netty handler
     # (Entity.getTrackedBy on the network thread); the start and the stop of an emote are relayed.
     {"name": "Emotecraft", "plugins": ["Emotecraft"], "steps": [
@@ -1265,7 +1280,7 @@ SUITE = [
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Respawn event world", "Bundle contents",
     "GrimAC", "GrimAC NPC push", "CoreProtect in a created world", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
-    "Emotecraft", "Resource pack on the game port",
+    "Simple Voice Chat talking", "Emotecraft", "Resource pack on the game port",
 ]
 
 # The answers of PlotSquared's setup wizard (/plot setup) up to a new plot world, as an admin gives
@@ -1499,4 +1514,4 @@ FLOWS = [
     ]},
 ] + [s for s in SCENARIOS if s["name"] in (
     "FastAsyncWorldEdit", "SkinsRestorer", "Emotecraft", "InvSee++", "SetHome", "FancyNpcs", "GrimAC",
-    "CoreProtect", "Multiverse-Core", "PlotSquared")]
+    "CoreProtect", "Multiverse-Core", "PlotSquared", "Simple Voice Chat talking")]

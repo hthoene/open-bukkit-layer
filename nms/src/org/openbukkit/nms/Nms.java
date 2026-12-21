@@ -556,6 +556,21 @@ public final class Nms {
         }
     }
 
+    /** One of Mojang's clientbound play packets from its wire body ({@link #encode}'s); null when it does not decode. */
+    static net.minecraft.network.protocol.Packet<?> decodeClientbound(byte[] body) {
+        if (clientbound == null) {
+            return null;
+        }
+        io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.wrappedBuffer(body);
+        try {
+            return clientbound.codec().decode(buf);
+        } catch (RuntimeException e) {
+            return null;
+        } finally {
+            buf.release();
+        }
+    }
+
     static int maxPlayers() {
         return host.maxPlayers();
     }

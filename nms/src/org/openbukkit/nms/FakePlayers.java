@@ -5,8 +5,11 @@ import com.mojang.authlib.properties.Property;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 
 /**
  * Players a plugin made itself and placed with {@code PlayerList.placeNewPlayer} and its own
@@ -15,8 +18,10 @@ import net.minecraft.server.level.ServerPlayer;
  * returns, and the plugin's {@code ServerPlayer} is their mirror. The plugin moves the mirror
  * itself ({@code doTick}, {@code setPos}): its position goes to Soulshale as the client's moves at
  * the start of each tick, checked like any client's. A position Soulshale sets itself (a teleport,
- * a correction of a refused move) goes back to the mirror. Citizens' player NPCs come through
- * {@code addFreshEntity}, not here.
+ * a correction of a refused move) goes back to the mirror. The motion Soulshale gives the player
+ * (a hit's knockback, {@code setVelocity}, an explosion's push) goes to the mirror and the plugin's
+ * connection at the start of the next tick, as Paper moves its player and sends that connection
+ * the packets. Citizens' player NPCs come through {@code addFreshEntity}, not here.
  */
 final class FakePlayers {
     private FakePlayers() {}
@@ -25,6 +30,9 @@ final class FakePlayers {
     private static final int MOVE_TICKS = 3;
 
     private static final double EPSILON = 1.0e-6;
+
+    /** The most motion packets Soulshale keeps for a placed player between two ticks. */
+    private static final int KEPT_PACKETS = 64;
 
     /**
      * A placed player: what its mirror last sent ({@code x, y, z, yaw, pitch}), what Soulshale had
@@ -188,6 +196,7 @@ final class FakePlayers {
             }
             // A teleport of Soulshale's first: a move from before it would take the player back.
             refresh(p, info);
+            motion(p, e.getKey());
             double[] now = {p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()};
             synchronized (fake) {
                 if (same(fake.sent, now)) {
@@ -203,6 +212,31 @@ final class FakePlayers {
                 Nms.host().receivePacket(e.getKey(), body);
                 // A client ends its tick after its move: Soulshale takes one move per client tick.
                 Nms.host().receivePacket(e.getKey(), tickEnd());
+            }
+        }
+    }
+
+    /**
+     * The motion Soulshale gave a placed player since the last tick: Paper sets it on the player
+     * itself ({@code setDeltaMovement}, an explosion's {@code push}) and sends it to the player's
+     * connection, where a bot plugin's listener moves its player by it.
+     */
+    private static void motion(ServerPlayer p, UUID uuid) {
+        byte[] body;
+        for (int i = 0; i < KEPT_PACKETS && (body = Nms.host().takeFakePacket(uuid)) != null; i++) {
+            net.minecraft.network.protocol.Packet<?> packet = Nms.decodeClientbound(body);
+            if (packet instanceof ClientboundSetEntityMotionPacket m && m.id() == p.getId()) {
+                p.setDeltaMovement(m.movement());
+            } else if (packet instanceof ClientboundAddEntityMotionPacket a && a.id() == p.getId()) {
+                p.push(a.impulse());
+            } else {
+                continue;
+            }
+            // Soulshale's own connection of the mirror would send it back to the host.
+            if (p.connection != null
+                    && !(Fields.get(p.connection, ServerCommonPacketListenerImpl.class, "connection")
+                            instanceof ShadowConnection)) {
+                p.connection.send(packet);
             }
         }
     }

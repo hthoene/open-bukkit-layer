@@ -58,6 +58,20 @@ abstract class NmsFakeHost implements NmsHost {
     }
 
     @Override
+    public byte[] takeFakePacket(UUID id) {
+        if (SoulFakePlayers.hostMinor() < 1) {
+            return null;
+        }
+        var s = Native.scratch();
+        MemorySegment out = Native.sink(s);
+        if (SoulFakePlayers.take_packet(Ctx.current(), s.uuid(id), out) != SoulCore.STATUS_OK) {
+            return null;
+        }
+        byte[] body = Native.sunkBytes();
+        return body.length == 0 ? null : body;
+    }
+
+    @Override
     public boolean receivePacket(UUID player, byte[] body) {
         var s = Native.scratch();
         return SoulNetwork.receive(Native.plugin, s.uuid(player), NmsBridge.bytes(s, body), 0) == SoulCore.STATUS_OK;

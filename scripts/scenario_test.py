@@ -285,7 +285,7 @@ class Side:
         for path, content in self.scenario.get("files", {}).items():
             full = os.path.join(self.work, path)
             os.makedirs(os.path.dirname(full), exist_ok=True)
-            with open(full, "w") as fh:
+            with open(full, "wb" if isinstance(content, bytes) else "w") as fh:
                 fh.write(content)
         with open(os.path.join(self.work, "server.properties"), "w") as fh:
             fh.write(pt.PROPERTIES.format(port=self.port) + "gamemode=survival\nwhite-list=false\nenforce-whitelist=false\n")

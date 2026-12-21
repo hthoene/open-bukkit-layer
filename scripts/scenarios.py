@@ -30,7 +30,20 @@ hangar and modrinth pins are looked up, url and build pins are renewed by hand);
 marker no longer holds there.
 """
 
+import math
+import struct
+
 NUMBERS = [r"\d+(\.\d+)?"]
+
+
+def wav_tone(seconds=4, rate=48000, hz=440):
+    """A mono 16-bit PCM WAV of a sine tone: a music file a disc plugin can play."""
+    samples = b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * hz * i / rate)))
+                       for i in range(seconds * rate))
+    fmt = struct.pack("<HHIIHH", 1, 1, rate, rate * 2, 2, 16)
+    body = b"WAVE" + b"fmt " + struct.pack("<I", len(fmt)) + fmt + b"data" + struct.pack("<I", len(samples)) + samples
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
 
 # Emotecraft's plugin messages as its client sends them (protocol of 3.6.0): its built-in waving
 # emote streamed, then stopped while it plays (it plays 2.5 s).
@@ -223,6 +236,20 @@ SCENARIOS = [
     ], "expect": {"reads": [r'^\[true, \[\]\]$'],
                   "talk": [r'^\{"pt00000": \[true, true, true\], "pt00001": \[true, true, true\], '
                            r'"queue_below_limit": true\}$']}},
+    # CustomDiscs (MiniMessage texts from its own language file, audio through the voice chat's
+    # API): its help and reload texts, a local disc created from a music file, and the disc played
+    # in a jukebox (action bar, the sound packets a voice client in range hears).
+    {"name": "CustomDiscs SVC", "plugins": ["Simple Voice Chat", "PacketEvents", "CustomDiscs SVC"],
+     "files": {"plugins/voicechat/voicechat-server.properties": "port=-1\n",
+               "plugins/CustomDiscs/musicdata/scenario.wav": wav_tone()}, "steps": [
+        "a /cd help", "b /cd help", "a /cd reload", "wait 2", "chat texts",
+        "b !payload voicechat:request_secret 00000014", "b !payload voicechat:update_state 00", "wait 2",
+        "con give pt00000 minecraft:music_disc_cat", "wait 2",
+        'a /cd create local scenario.wav "Scenario song"', "wait 2", "chat create",
+        "con setblock 1 200 2 minecraft:jukebox", "wait 1",
+        "probe start voice 8 pt00001", "wait 2", "a !use 1 200 2", "wait 3", "chat play",
+        "await 20 voice_heard ~ pt00001", "probe heard voice_heard",
+    ], "expect": {"heard": [r'^\{"pt00001": true\}$']}},
     # Emotecraft relays an emote to the players that see its sender from its Netty handler
     # (Entity.getTrackedBy on the network thread); the start and the stop of an emote are relayed.
     {"name": "Emotecraft", "plugins": ["Emotecraft"], "steps": [
@@ -1301,7 +1328,7 @@ SUITE = [
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Respawn event world", "Bundle contents",
     "GrimAC", "GrimAC NPC push", "CoreProtect in a created world", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
-    "Simple Voice Chat talking", "Emotecraft", "Resource pack on the game port",
+    "Simple Voice Chat talking", "CustomDiscs SVC", "Emotecraft", "Resource pack on the game port",
 ]
 
 # The answers of PlotSquared's setup wizard (/plot setup) up to a new plot world, as an admin gives

@@ -304,13 +304,13 @@ class Store:
         entry = find_by_name(name)
         return self.fetch(entry) if entry else {"skip": "not found"}
 
-    def closure(self, got, own=None):
+    def closure(self, got, own=None, skip=()):
         """The jars a plugin needs (its own first), or a reason why a dependency is missing. A
         dependency comes first from own (provided(...) of the plugins tested together): with
         FastAsyncWorldEdit in the set, PlotSquared's WorldEdit is FastAsyncWorldEdit, not a second
-        WorldEdit beside it."""
+        WorldEdit beside it. Dependencies named in skip (normalised) take no jar."""
         own = own or {}
-        jars, done = [got["jar"]], {norm(got["meta"]["name"])}
+        jars, done = [got["jar"]], {norm(got["meta"]["name"]), *skip}
         todo = list(got["meta"]["depend"]) + USES.get(norm(got["meta"]["name"]), [])
         for d in got.get("deps", []):
             dep = self.fetch(d)

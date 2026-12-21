@@ -150,6 +150,21 @@ public abstract class VServer extends VServerWorlds {
         return p;
     }
 
+    /** A bot plugin's player Soulshale places after its world's tick: its player until it joins. */
+    void placing(UUID id, String name, org.bukkit.Location at) {
+        VPlayer p = VPlayer.create((VWorld) at.getWorld(), id, name);
+        p.placing = new FakeSpawn(at);
+        pending.put(id, new Pending(p, System.nanoTime()));
+    }
+
+    /** A player {@link #placing} named that did not join. */
+    void placingFailed(UUID id) {
+        Pending e = pending.get(id);
+        if (e != null && e.player().placing != null) {
+            pending.remove(id, e);
+        }
+    }
+
     /** An online player, else one who is logging in. */
     VPlayer joining(UUID id) {
         VPlayer p = players.get(id);

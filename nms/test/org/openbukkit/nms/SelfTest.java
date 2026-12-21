@@ -156,6 +156,7 @@ public final class SelfTest {
         channelListeners();
         objectHandlers();
         fakePlayers(host, level);
+        fakePlayersLater(host, level);
         System.gc();
         System.out.printf(
                 "NMS self test passed; heap now +%d MiB, classes %d%n",
@@ -231,6 +232,64 @@ public final class SelfTest {
         check(!host.placed.containsKey(id), "PlayerList.remove lets it quit");
         Nms.quit(id);
         check(Nms.server().getPlayerList().getPlayer(id) == null, "out of the player list");
+    }
+
+    /**
+     * #1969: {@code placeNewPlayer} in an event inside its world's step, which Soulshale places
+     * after the world's tick: the plugin's player stays the mirror (in the player list) until it
+     * joins and is a placed player from then on, a removal meanwhile lets it quit once it joined,
+     * and one that never joins stops being a mirror.
+     */
+    private static void fakePlayersLater(FakeHost host, ServerLevel level) {
+        var list = Nms.server().getPlayerList();
+        host.later = true;
+        UUID id = UUID.randomUUID();
+        ServerPlayer bot = new ServerPlayer(
+                Nms.server(),
+                level,
+                new com.mojang.authlib.GameProfile(id, "Later"),
+                ClientInformation.createDefault());
+        bot.setPos(4.5, 80, 2.5);
+        list.placeNewPlayer(null, bot, null);
+        Nms.tick();
+        check(
+                list.getPlayer(id) == bot && host.placings.contains("placing " + id) && !host.placed.containsKey(id),
+                "placeNewPlayer inside a world's step answers, the plugin's player stays its mirror");
+        host.placed.put(id, host.waiting.remove(id));
+        Nms.tick();
+        check(Nms.player(id) == bot && list.getPlayer(id) == bot, "it is the placed player once it joined");
+        list.remove(bot);
+        check(!host.placed.containsKey(id), "PlayerList.remove lets it quit");
+        Nms.quit(id);
+
+        UUID gone = UUID.randomUUID();
+        ServerPlayer removed = new ServerPlayer(
+                Nms.server(),
+                level,
+                new com.mojang.authlib.GameProfile(gone, "Gone"),
+                ClientInformation.createDefault());
+        list.placeNewPlayer(null, removed, null);
+        list.remove(removed);
+        host.placed.put(gone, host.waiting.remove(gone));
+        Nms.tick();
+        check(!host.placed.containsKey(gone), "a player removed while it waited quits once it joined");
+        Nms.quit(gone);
+
+        UUID never = UUID.randomUUID();
+        ServerPlayer lost = new ServerPlayer(
+                Nms.server(),
+                level,
+                new com.mojang.authlib.GameProfile(never, "Never"),
+                ClientInformation.createDefault());
+        list.placeNewPlayer(null, lost, null);
+        for (int i = 0; i < 25; i++) {
+            Nms.tick();
+        }
+        check(
+                list.getPlayer(never) == null && host.placings.contains("failed " + never),
+                "a player that never joins is no mirror any more");
+        host.waiting.clear();
+        host.later = false;
     }
 
     /**
@@ -1192,6 +1251,9 @@ public final class SelfTest {
             if (placed != null) {
                 return placed;
             }
+            if (waiting.containsKey(uuid)) {
+                return null;
+            }
             return new Player(
                     uuid,
                     "Tester",
@@ -1223,6 +1285,23 @@ public final class SelfTest {
 
         /** The players a plugin placed itself ({@link #placeFake}), as Soulshale has them. */
         final Map<UUID, Player> placed = new ConcurrentHashMap<>();
+        /** {@link #placeFake} as in an event inside the world's step: placed after the tick. */
+        volatile boolean later;
+        /** The players {@link #later} placed that Soulshale places after the tick. */
+        final Map<UUID, Player> waiting = new ConcurrentHashMap<>();
+        /** {@link #placing} and {@link #placingFailed} calls: {@code placing <uuid>}, {@code failed <uuid>}. */
+        final List<String> placings = new CopyOnWriteArrayList<>();
+
+        @Override
+        public void placing(
+                UUID id, String name, String dimension, double x, double y, double z, float yaw, float pitch) {
+            placings.add("placing " + id);
+        }
+
+        @Override
+        public void placingFailed(UUID id) {
+            placings.add("failed " + id);
+        }
         /** The serverbound bodies fed into players' connections ({@link #receivePacket}). */
         final List<byte[]> fed = new CopyOnWriteArrayList<>();
 
@@ -1238,7 +1317,8 @@ public final class SelfTest {
                 float yaw,
                 float pitch,
                 int viewDistance) {
-            placed.put(id, at(player(UUID.randomUUID()), id, name, 77, dimension, x, y, z));
+            Player at = at(player(UUID.randomUUID()), id, name, 77, dimension, x, y, z);
+            (later ? waiting : placed).put(id, at);
             return 0;
         }
 

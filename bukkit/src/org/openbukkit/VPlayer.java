@@ -51,6 +51,9 @@ public abstract class VPlayer extends VPlayerDisplay
      */
     volatile long arrival = ARRIVALS.incrementAndGet();
 
+    /** A bot plugin's player Soulshale places after its world's tick ({@link FakeSpawn}), null otherwise. */
+    volatile FakeSpawn placing;
+
     /** The player entered its world now. */
     void arrived() {
         arrival = ARRIVALS.incrementAndGet();
@@ -77,6 +80,9 @@ public abstract class VPlayer extends VPlayerDisplay
     }
 
     private VWorld currentWorld() {
+        if (FakeSpawn.of(this) instanceof FakeSpawn s) {
+            return (VWorld) s.location().getWorld();
+        }
         int id = EntityApi.worldIndex(info(), SoulPlayers.PlayerInfo.world);
         VWorld current = Layer.server.world(id);
         if (current == null) {
@@ -883,6 +889,9 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public GameMode getGameMode() {
+        if (FakeSpawn.of(this) instanceof FakeSpawn s) {
+            return s.gameMode();
+        }
         // players.info answers on any thread (LuckPerms reads the game mode asynchronously).
         if (!isOnline() && Layer.server.joining(uuid) == this) {
             // Before the player is in a world (pre-login, login): the mode a new player gets.
@@ -903,6 +912,10 @@ public abstract class VPlayer extends VPlayerDisplay
     public void setGameMode(GameMode mode) {
         if (mode == null) {
             throw new IllegalArgumentException("GameMode cannot be null");
+        }
+        if (FakeSpawn.of(this) instanceof FakeSpawn s) {
+            s.setGameMode(mode);
+            return;
         }
         // Paper: the change event's cause is PLUGIN; a cancelled change leaves the mode, quietly.
         PlayerEvents.GAME_MODE_BY_PLUGIN.set(Boolean.TRUE);
@@ -1056,6 +1069,10 @@ public abstract class VPlayer extends VPlayerDisplay
             throw new IllegalArgumentException("location" + (location == null ? "" : ".world") + " cannot be null");
         }
         location.checkFinite();
+        if (FakeSpawn.of(this) instanceof FakeSpawn s) {
+            s.teleport(location);
+            return true;
+        }
         if (!isValid() || !(location.getWorld() instanceof VWorld target) || teleportId() == null) {
             return false;
         }

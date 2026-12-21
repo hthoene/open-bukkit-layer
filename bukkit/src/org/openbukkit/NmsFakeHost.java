@@ -52,6 +52,16 @@ abstract class NmsFakeHost implements NmsHost {
     }
 
     @Override
+    public void placing(UUID id, String name, String dimension, double x, double y, double z, float yaw, float pitch) {
+        Layer.server.placing(id, name, new org.bukkit.Location(NmsBridge.world(dimension), x, y, z, yaw, pitch));
+    }
+
+    @Override
+    public void placingFailed(UUID id) {
+        Layer.server.placingFailed(id);
+    }
+
+    @Override
     public boolean removeFake(UUID id) {
         return SoulFakePlayers.available()
                 && SoulFakePlayers.remove(Ctx.current(), Native.scratch().uuid(id)) == SoulCore.STATUS_OK;

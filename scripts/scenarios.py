@@ -887,6 +887,13 @@ SCENARIOS = [
         "run regen sa regenerated", "probe block blocks world 2 200 -2 2 200 -2",
     ],
      "expect": {"console:regen": [r"regen: set at the break's game time true day time true"]}},
+    # A random-teleport plugin's search: an async task reads the highest block of columns in
+    # chunks never generated, one after another. The world goes on ticking while each chunk
+    # generates (Paper loads it off the main thread): at least a quarter of the ticks the reads take.
+    {"name": "Async heights", "plugins": ["local:serverapi"], "steps": [
+        "con sa heights", "wait 40", "run heights sa heightsread",
+    ], "mask": [r"\(\d+ of \d+ ticks\)"],
+     "expect": {"console:heights": [r"async heights: 6 of 6 columns, ticking on while loading: true"]}},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "run projectile sa projectile", "run creatures sa creatures",
         "run cmi sa cmi", "wait 1", "run cmiview sa cmiview",

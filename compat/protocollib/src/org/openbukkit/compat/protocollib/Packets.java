@@ -26,7 +26,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.openbukkit.Ctx;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
@@ -80,10 +79,13 @@ public final class Packets {
 
     // ----- Listeners
 
-    /** The Java listeners of one packet type and direction, and its native listener. */
+    /**
+     * The Java listeners of one packet type and direction, and its native listener. The listeners
+     * run on network threads while plugins add and remove some: a change replaces the whole list.
+     */
     private static final class Subscription {
         final PacketType type;
-        final List<Entry> listeners = new CopyOnWriteArrayList<>();
+        volatile List<Entry> listeners = List.of();
         long handle;
 
         Subscription(PacketType type) {
@@ -136,11 +138,10 @@ public final class Packets {
                                 + "none of its fields");
             }
             Subscription sub = SUBSCRIPTIONS.computeIfAbsent(type, Subscription::new);
-            sub.listeners.add(new Entry(listener, whitelist.getPriority()));
             List<Entry> sorted = new ArrayList<>(sub.listeners);
+            sorted.add(new Entry(listener, whitelist.getPriority()));
             sorted.sort(Comparator.comparingInt(e -> e.priority().getSlot()));
-            sub.listeners.clear();
-            sub.listeners.addAll(sorted);
+            sub.listeners = List.copyOf(sorted);
             if (sub.handle == 0) {
                 subscribe(sub);
             }
@@ -165,7 +166,9 @@ public final class Packets {
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, sub.type.getProtocol().state());
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, sub.type.getCurrentId());
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.PRIORITY_NORMAL);
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, 0);
+        // As ProtocolLib's listeners run in Netty's pipeline on Paper: on the network threads,
+        // outside the layer's lock, so a busy server thread holds no client's packets back.
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, SoulNetwork.PACKET_LISTEN_CONCURRENT);
         spec.set(ADDRESS, SoulNetwork.PacketSpec.run, run);
         spec.set(ADDRESS, SoulNetwork.PacketSpec.drop, MemorySegment.NULL);
         spec.set(ADDRESS, SoulNetwork.PacketSpec.user, MemorySegment.ofAddress(index + 1L));
@@ -185,7 +188,8 @@ public final class Packets {
             return;
         }
         for (Subscription sub : SUBSCRIPTIONS.values()) {
-            sub.listeners.removeIf(e -> e.listener() == listener);
+            sub.listeners =
+                    sub.listeners.stream().filter(e -> e.listener() != listener).toList();
             if (sub.listeners.isEmpty() && sub.handle != 0) {
                 SoulNetwork.unsubscribe(Native.plugin, sub.handle);
                 sub.handle = 0;
@@ -224,12 +228,13 @@ public final class Packets {
         }
     }
 
-    /** The native packet listener: runs the Java listeners of one packet type. */
+    /**
+     * The native packet listener: runs the Java listeners of one packet type. On a network thread
+     * (or the thread that encodes a packet) without the layer's lock and without a callback
+     * context, as a Netty thread on Paper; the packets of one connection come in order.
+     */
     @SuppressWarnings("unused")
     private static int run(MemorySegment user, MemorySegment ctx, MemorySegment event) {
-        MemorySegment previous = Ctx.callback();
-        Ctx.set(ctx);
-        Native.epoch++;
         try {
             int index = (int) user.address() - 1;
             Subscription sub = index >= 0 && index < BY_INDEX.size() ? BY_INDEX.get(index) : null;
@@ -277,9 +282,6 @@ public final class Packets {
             }
         } catch (Throwable t) {
             Native.log(SoulCore.LOG_LEVEL_ERROR, "[ProtocolLib] Packet listener failed: " + Native.trace(t));
-        } finally {
-            Ctx.set(previous);
-            Native.epoch++;
         }
         return SoulCore.STATUS_OK;
     }

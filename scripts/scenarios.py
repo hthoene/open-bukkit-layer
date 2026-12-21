@@ -1158,6 +1158,9 @@ SCENARIOS = [
         "b hello there", "wait 1", "b my secret word", "wait 2", "chat incoming",
         "con tellraw @a \"visible line\"", "con tellraw @a \"hidden line\"", "wait 2", "chat outgoing",
         "a /plsend", "wait 2", "chat title",
+        # Packet listeners get the client's packets while the server thread is busy (as Netty's
+        # threads on Paper): held back, an anti-cheat sees them in a burst (GrimAC's TimerLimit).
+        "a /plstall 2000", "wait 2", "chat stall",
         # AuthMe's inventory hiding: the plugin reads the inventory packet, cancels it and sends one of
         # empty slots; the server keeps the items.
         "con give pt00000 stone 3", "wait 1", "a /plinv", "wait 2", "chat inventory",
@@ -1175,6 +1178,7 @@ SCENARIOS = [
         "b hello there", "wait 1", "b my secret word", "wait 2", "chat incoming",
         "con tellraw @a \"visible line\"", "con tellraw @a \"hidden line\"", "wait 2", "chat outgoing",
         "a /plsend", "wait 2", "chat title",
+        "a /plstall 2000", "wait 2", "chat stall",
         "con give pt00000 stone 3", "wait 1", "a /plinv", "wait 2", "chat inventory",
         "probe kept player pt00000",
         # The same packet types as the real ProtocolLib, its old names (BLOCK_PLACE) as aliases.

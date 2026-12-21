@@ -16,6 +16,7 @@ import org.bukkit.Location;
 import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.WaitGuard;
 import org.openbukkit.nms.Items;
 import org.openbukkit.nms.Nms;
 import org.openbukkit.nms.NmsHost;
@@ -33,11 +34,31 @@ final class NmsBridge implements NmsHost {
 
     static void bootstrap() {
         Nms.bootstrap(INSTANCE);
+        guardLocks();
         org.openbukkit.nms.DataFixerLease.keep(NmsMode.dataFixerKeep);
         try {
             NmsEntities.listSchedulers(Nms.allocate());
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Test runs: the NMS module's class locks, which generator threads (a plugin's biomes through
+     * the shadow level), network threads (a player's mirror) and callbacks all take, must not be
+     * held across a call that may wait for a world's owner ({@link WaitGuard}).
+     */
+    private static void guardLocks() {
+        if (!Native.CHECKS) {
+            return;
+        }
+        WaitGuard.lock(Nms.class);
+        for (String name : List.of("Mirrors", "EntityIds", "ShadowMenus")) {
+            try {
+                WaitGuard.lock(Class.forName("org.openbukkit.nms." + name, false, Nms.class.getClassLoader()));
+            } catch (ClassNotFoundException e) {
+                throw new IllegalStateException(e);
+            }
         }
     }
 

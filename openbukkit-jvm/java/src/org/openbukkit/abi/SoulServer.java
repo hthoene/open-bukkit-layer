@@ -3,6 +3,7 @@
 package org.openbukkit.abi;
 
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.WaitGuard;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
@@ -574,12 +575,14 @@ public final class SoulServer {
     }
     /** server.save_players_now [host] (normal). */
     public static int save_players_now(MemorySegment ctx) {
+        if (Native.CHECKS) WaitGuard.enter("server.save_players_now");
         Native.bump();
         try {
             return (int) H_save_players_now.H.invokeExact(ctx);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

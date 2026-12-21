@@ -3,6 +3,7 @@
 package org.openbukkit.abi;
 
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.WaitGuard;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
@@ -255,12 +256,14 @@ public final class SoulAi {
     }
     /** ai.target [read(mob)] -> Uuid (normal). */
     public static int target(MemorySegment ctx, MemorySegment mob, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("ai.target");
         Native.bump();
         try {
             return (int) H_target.H.invokeExact(ctx, mob, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -270,12 +273,14 @@ public final class SoulAi {
     }
     /** ai.set_target [write(mob)] (normal). */
     public static int set_target(MemorySegment ctx, MemorySegment mob, MemorySegment target) {
+        if (Native.CHECKS) WaitGuard.enter("ai.set_target");
         Native.bump();
         try {
             return (int) H_set_target.H.invokeExact(ctx, mob, target);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -285,12 +290,14 @@ public final class SoulAi {
     }
     /** ai.navigate [write(mob)] (normal). */
     public static int navigate(MemorySegment ctx, MemorySegment mob, MemorySegment to, double speed) {
+        if (Native.CHECKS) WaitGuard.enter("ai.navigate");
         Native.bump();
         try {
             return (int) H_navigate.H.invokeExact(ctx, mob, to, speed);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -300,12 +307,14 @@ public final class SoulAi {
     }
     /** ai.move_to [write(mob)] (normal). */
     public static int move_to(MemorySegment ctx, MemorySegment mob, MemorySegment to, double speed) {
+        if (Native.CHECKS) WaitGuard.enter("ai.move_to");
         Native.bump();
         try {
             return (int) H_move_to.H.invokeExact(ctx, mob, to, speed);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -315,12 +324,14 @@ public final class SoulAi {
     }
     /** ai.attack [write(mob)] -> Bool (normal). */
     public static int attack(MemorySegment ctx, MemorySegment mob, MemorySegment target, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("ai.attack");
         Native.bump();
         try {
             return (int) H_attack.H.invokeExact(ctx, mob, target, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -330,12 +341,14 @@ public final class SoulAi {
     }
     /** ai.add_goal [write(mob)] -> u64 (normal). */
     public static int add_goal(MemorySegment ctx, MemorySegment mob, MemorySegment goal, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("ai.add_goal");
         Native.bump();
         try {
             return (int) H_add_goal.H.invokeExact(ctx, mob, goal, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -345,12 +358,14 @@ public final class SoulAi {
     }
     /** ai.remove_goal [write(mob)] (normal). */
     public static int remove_goal(MemorySegment ctx, MemorySegment mob, long goal) {
+        if (Native.CHECKS) WaitGuard.enter("ai.remove_goal");
         Native.bump();
         try {
             return (int) H_remove_goal.H.invokeExact(ctx, mob, goal);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -360,12 +375,14 @@ public final class SoulAi {
     }
     /** ai.clear_goals [write(mob)] (normal). */
     public static int clear_goals(MemorySegment ctx, MemorySegment mob, int which) {
+        if (Native.CHECKS) WaitGuard.enter("ai.clear_goals");
         Native.bump();
         try {
             return (int) H_clear_goals.H.invokeExact(ctx, mob, which);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -375,12 +392,14 @@ public final class SoulAi {
     }
     /** ai.spawn_npc [write(world)] -> Uuid (normal). */
     public static int spawn_npc(MemorySegment ctx, MemorySegment world, MemorySegment spec, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("ai.spawn_npc");
         Native.bump();
         try {
             return (int) H_spawn_npc.H.invokeExact(ctx, world, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -390,12 +409,14 @@ public final class SoulAi {
     }
     /** ai.set_npc_profile [write(npc)] (normal). */
     public static int set_npc_profile(MemorySegment ctx, MemorySegment npc, MemorySegment name, MemorySegment properties) {
+        if (Native.CHECKS) WaitGuard.enter("ai.set_npc_profile");
         Native.bump();
         try {
             return (int) H_set_npc_profile.H.invokeExact(ctx, npc, name, properties);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -405,12 +426,14 @@ public final class SoulAi {
     }
     /** ai.add_context_goal [write(mob)] -> u64 (normal). */
     public static int add_context_goal(MemorySegment ctx, MemorySegment mob, MemorySegment goal, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("ai.add_context_goal");
         Native.bump();
         try {
             return (int) H_add_context_goal.H.invokeExact(ctx, mob, goal, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -420,12 +443,14 @@ public final class SoulAi {
     }
     /** ai.goals [read(mob)] -> Each<GoalInfo> (normal). */
     public static int goals(MemorySegment ctx, MemorySegment mob, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("ai.goals");
         Native.bump();
         try {
             return (int) H_goals.H.invokeExact(ctx, mob, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -435,12 +460,14 @@ public final class SoulAi {
     }
     /** ai.remove_vanilla_goals [write(mob)] (normal). */
     public static int remove_vanilla_goals(MemorySegment ctx, MemorySegment mob, int key) {
+        if (Native.CHECKS) WaitGuard.enter("ai.remove_vanilla_goals");
         Native.bump();
         try {
             return (int) H_remove_vanilla_goals.H.invokeExact(ctx, mob, key);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -450,12 +477,14 @@ public final class SoulAi {
     }
     /** ai.find_path [write(mob)] -> Each<PathPoint> (normal). */
     public static int find_path(MemorySegment ctx, MemorySegment mob, MemorySegment to, int reach, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("ai.find_path");
         Native.bump();
         try {
             return (int) H_find_path.H.invokeExact(ctx, mob, to, reach, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -465,12 +494,14 @@ public final class SoulAi {
     }
     /** ai.path [read(mob)] -> Each<PathPoint> (normal). */
     public static int path(MemorySegment ctx, MemorySegment mob, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("ai.path");
         Native.bump();
         try {
             return (int) H_path.H.invokeExact(ctx, mob, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -480,12 +511,14 @@ public final class SoulAi {
     }
     /** ai.nav_flags [read(mob)] -> u32 (normal). */
     public static int nav_flags(MemorySegment ctx, MemorySegment mob, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("ai.nav_flags");
         Native.bump();
         try {
             return (int) H_nav_flags.H.invokeExact(ctx, mob, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -495,12 +528,14 @@ public final class SoulAi {
     }
     /** ai.set_nav_flags [write(mob)] (normal). */
     public static int set_nav_flags(MemorySegment ctx, MemorySegment mob, int flags) {
+        if (Native.CHECKS) WaitGuard.enter("ai.set_nav_flags");
         Native.bump();
         try {
             return (int) H_set_nav_flags.H.invokeExact(ctx, mob, flags);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -510,12 +545,14 @@ public final class SoulAi {
     }
     /** ai.look_at [write(mob)] (normal). */
     public static int look_at(MemorySegment ctx, MemorySegment mob, MemorySegment at, float yaw_speed, float pitch_max) {
+        if (Native.CHECKS) WaitGuard.enter("ai.look_at");
         Native.bump();
         try {
             return (int) H_look_at.H.invokeExact(ctx, mob, at, yaw_speed, pitch_max);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

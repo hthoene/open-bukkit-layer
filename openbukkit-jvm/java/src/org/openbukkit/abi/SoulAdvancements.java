@@ -3,6 +3,7 @@
 package org.openbukkit.abi;
 
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.WaitGuard;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
@@ -175,12 +176,14 @@ public final class SoulAdvancements {
     }
     /** advancements.progress [read(player)] -> Each<CriterionProgress> (normal). */
     public static int progress(MemorySegment ctx, MemorySegment player, MemorySegment key, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("advancements.progress");
         Native.bump();
         try {
             return (int) H_progress.H.invokeExact(ctx, player, key, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

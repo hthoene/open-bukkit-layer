@@ -3,6 +3,7 @@
 package org.openbukkit.abi;
 
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.WaitGuard;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
@@ -552,12 +553,14 @@ public final class SoulWorlds {
     }
     /** worlds.open [host] -> WorldHandle (normal). */
     public static int open(MemorySegment ctx, MemorySegment spec, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.open");
         Native.bump();
         try {
             return (int) H_open.H.invokeExact(ctx, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -672,12 +675,14 @@ public final class SoulWorlds {
     }
     /** worlds.spawn [read(world)] -> Location (normal). */
     public static int spawn(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.spawn");
         Native.bump();
         try {
             return (int) H_spawn.H.invokeExact(ctx, world, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -687,12 +692,14 @@ public final class SoulWorlds {
     }
     /** worlds.set_spawn [write(world)] (normal). */
     public static int set_spawn(MemorySegment ctx, MemorySegment world, MemorySegment to) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.set_spawn");
         Native.bump();
         try {
             return (int) H_set_spawn.H.invokeExact(ctx, world, to);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -702,12 +709,14 @@ public final class SoulWorlds {
     }
     /** worlds.border [read(world)] -> BorderInfo (normal). */
     public static int border(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.border");
         Native.bump();
         try {
             return (int) H_border.H.invokeExact(ctx, world, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -717,12 +726,14 @@ public final class SoulWorlds {
     }
     /** worlds.set_border [write(world)] (normal). */
     public static int set_border(MemorySegment ctx, MemorySegment world, MemorySegment border) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.set_border");
         Native.bump();
         try {
             return (int) H_set_border.H.invokeExact(ctx, world, border);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -732,12 +743,14 @@ public final class SoulWorlds {
     }
     /** worlds.explode [write(world)] (normal). */
     public static int explode(MemorySegment ctx, MemorySegment world, MemorySegment spec) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.explode");
         Native.bump();
         try {
             return (int) H_explode.H.invokeExact(ctx, world, spec);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -747,12 +760,14 @@ public final class SoulWorlds {
     }
     /** worlds.raytrace [read(world)] -> RayHit (normal). */
     public static int raytrace(MemorySegment ctx, MemorySegment world, MemorySegment ray, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.raytrace");
         Native.bump();
         try {
             return (int) H_raytrace.H.invokeExact(ctx, world, ray, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -762,12 +777,14 @@ public final class SoulWorlds {
     }
     /** worlds.collision_boxes [read(world)] -> Each<Aabb> (normal). */
     public static int collision_boxes(MemorySegment ctx, MemorySegment world, MemorySegment area, int flags, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.collision_boxes");
         Native.bump();
         try {
             return (int) H_collision_boxes.H.invokeExact(ctx, world, area, flags, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -777,12 +794,14 @@ public final class SoulWorlds {
     }
     /** worlds.box_check [read(world)] -> u32 (normal). */
     public static int box_check(MemorySegment ctx, MemorySegment world, MemorySegment area, int flags, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.box_check");
         Native.bump();
         try {
             return (int) H_box_check.H.invokeExact(ctx, world, area, flags, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -792,12 +811,14 @@ public final class SoulWorlds {
     }
     /** worlds.collide_move [read(world)] -> MoveResult (normal). */
     public static int collide_move(MemorySegment ctx, MemorySegment world, MemorySegment query, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.collide_move");
         Native.bump();
         try {
             return (int) H_collide_move.H.invokeExact(ctx, world, query, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -807,12 +828,14 @@ public final class SoulWorlds {
     }
     /** worlds.strike_lightning [write(world)] -> Uuid (normal). */
     public static int strike_lightning(MemorySegment ctx, MemorySegment world, MemorySegment pos, int flags, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.strike_lightning");
         Native.bump();
         try {
             return (int) H_strike_lightning.H.invokeExact(ctx, world, pos, flags, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -822,12 +845,14 @@ public final class SoulWorlds {
     }
     /** worlds.game_time [read(world)] -> i64 (normal). */
     public static int game_time(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.game_time");
         Native.bump();
         try {
             return (int) H_game_time.H.invokeExact(ctx, world, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -837,12 +862,14 @@ public final class SoulWorlds {
     }
     /** worlds.sky_darken [read(world)] -> i32 (normal). */
     public static int sky_darken(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.sky_darken");
         Native.bump();
         try {
             return (int) H_sky_darken.H.invokeExact(ctx, world, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -912,12 +939,14 @@ public final class SoulWorlds {
     }
     /** worlds.place_feature [write(world)] -> Each<FeatureBlock> (normal). */
     public static int place_feature(MemorySegment ctx, MemorySegment world, MemorySegment spec, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.place_feature");
         Native.bump();
         try {
             return (int) H_place_feature.H.invokeExact(ctx, world, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -927,12 +956,14 @@ public final class SoulWorlds {
     }
     /** worlds.spawn_limit [read(world)] -> i32 (normal). */
     public static int spawn_limit(MemorySegment ctx, MemorySegment world, int category, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.spawn_limit");
         Native.bump();
         try {
             return (int) H_spawn_limit.H.invokeExact(ctx, world, category, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -942,12 +973,14 @@ public final class SoulWorlds {
     }
     /** worlds.set_spawn_limit [write(world)] (normal). */
     public static int set_spawn_limit(MemorySegment ctx, MemorySegment world, int category, int limit) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.set_spawn_limit");
         Native.bump();
         try {
             return (int) H_set_spawn_limit.H.invokeExact(ctx, world, category, limit);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -957,12 +990,14 @@ public final class SoulWorlds {
     }
     /** worlds.ticks_per_spawn [read(world)] -> i32 (normal). */
     public static int ticks_per_spawn(MemorySegment ctx, MemorySegment world, int category, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.ticks_per_spawn");
         Native.bump();
         try {
             return (int) H_ticks_per_spawn.H.invokeExact(ctx, world, category, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -972,12 +1007,14 @@ public final class SoulWorlds {
     }
     /** worlds.set_ticks_per_spawn [write(world)] (normal). */
     public static int set_ticks_per_spawn(MemorySegment ctx, MemorySegment world, int category, int ticks) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.set_ticks_per_spawn");
         Native.bump();
         try {
             return (int) H_set_ticks_per_spawn.H.invokeExact(ctx, world, category, ticks);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -987,12 +1024,14 @@ public final class SoulWorlds {
     }
     /** worlds.spawn_flags [read(world)] -> u32 (normal). */
     public static int spawn_flags(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.spawn_flags");
         Native.bump();
         try {
             return (int) H_spawn_flags.H.invokeExact(ctx, world, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1002,12 +1041,14 @@ public final class SoulWorlds {
     }
     /** worlds.set_spawn_flags [write(world)] (normal). */
     public static int set_spawn_flags(MemorySegment ctx, MemorySegment world, int flags) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.set_spawn_flags");
         Native.bump();
         try {
             return (int) H_set_spawn_flags.H.invokeExact(ctx, world, flags);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1017,12 +1058,14 @@ public final class SoulWorlds {
     }
     /** worlds.bonus_chest [read(world)] -> Bool (normal). */
     public static int bonus_chest(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.bonus_chest");
         Native.bump();
         try {
             return (int) H_bonus_chest.H.invokeExact(ctx, world, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1032,12 +1075,14 @@ public final class SoulWorlds {
     }
     /** worlds.game_event [write(world)] (normal). */
     public static int game_event(MemorySegment ctx, MemorySegment world, int event, MemorySegment pos, MemorySegment source) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.game_event");
         Native.bump();
         try {
             return (int) H_game_event.H.invokeExact(ctx, world, event, pos, source);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1047,12 +1092,14 @@ public final class SoulWorlds {
     }
     /** worlds.locate_structure [write(world)] -> StructureHit (normal). */
     public static int locate_structure(MemorySegment ctx, MemorySegment world, MemorySegment from, MemorySegment structure, int radius, int skip_known, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.locate_structure");
         Native.bump();
         try {
             return (int) H_locate_structure.H.invokeExact(ctx, world, from, structure, radius, skip_known, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1062,12 +1109,14 @@ public final class SoulWorlds {
     }
     /** worlds.dragon_fight [read(world)] -> DragonFightInfo (normal). */
     public static int dragon_fight(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.dragon_fight");
         Native.bump();
         try {
             return (int) H_dragon_fight.H.invokeExact(ctx, world, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1077,12 +1126,14 @@ public final class SoulWorlds {
     }
     /** worlds.dragon_fight_act [write(world)] -> Bool (normal). */
     public static int dragon_fight_act(MemorySegment ctx, MemorySegment world, int action, long arg, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.dragon_fight_act");
         Native.bump();
         try {
             return (int) H_dragon_fight_act.H.invokeExact(ctx, world, action, arg, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1092,12 +1143,14 @@ public final class SoulWorlds {
     }
     /** worlds.locate_biome [read(world)] -> BiomeHit (normal). */
     public static int locate_biome(MemorySegment ctx, MemorySegment world, MemorySegment search, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.locate_biome");
         Native.bump();
         try {
             return (int) H_locate_biome.H.invokeExact(ctx, world, search, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1107,12 +1160,14 @@ public final class SoulWorlds {
     }
     /** worlds.prop [read(world)] -> Value (normal). */
     public static int prop(MemorySegment ctx, MemorySegment world, int prop, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.prop");
         Native.bump();
         try {
             return (int) H_prop.H.invokeExact(ctx, world, prop, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1122,12 +1177,14 @@ public final class SoulWorlds {
     }
     /** worlds.set_prop [write(world)] (normal). */
     public static int set_prop(MemorySegment ctx, MemorySegment world, int prop, MemorySegment value) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.set_prop");
         Native.bump();
         try {
             return (int) H_set_prop.H.invokeExact(ctx, world, prop, value);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1137,12 +1194,14 @@ public final class SoulWorlds {
     }
     /** worlds.lightning_target [write(world)] -> Value (normal). */
     public static int lightning_target(MemorySegment ctx, MemorySegment world, MemorySegment pos, int rod_only, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.lightning_target");
         Native.bump();
         try {
             return (int) H_lightning_target.H.invokeExact(ctx, world, pos, rod_only, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1152,12 +1211,14 @@ public final class SoulWorlds {
     }
     /** worlds.plugin_data [read(world)] -> Bytes (normal). */
     public static int plugin_data(MemorySegment ctx, MemorySegment world, int scope, int x, int z, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.plugin_data");
         Native.bump();
         try {
             return (int) H_plugin_data.H.invokeExact(ctx, world, scope, x, z, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1167,12 +1228,14 @@ public final class SoulWorlds {
     }
     /** worlds.set_plugin_data [write(world)] (normal). */
     public static int set_plugin_data(MemorySegment ctx, MemorySegment world, int scope, int x, int z, MemorySegment nbt) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.set_plugin_data");
         Native.bump();
         try {
             return (int) H_set_plugin_data.H.invokeExact(ctx, world, scope, x, z, nbt);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1182,12 +1245,14 @@ public final class SoulWorlds {
     }
     /** worlds.respawn_position [write(world)] -> Location (normal). */
     public static int respawn_position(MemorySegment ctx, MemorySegment world, MemorySegment at, int forced, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.respawn_position");
         Native.bump();
         try {
             return (int) H_respawn_position.H.invokeExact(ctx, world, at, forced, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1197,12 +1262,14 @@ public final class SoulWorlds {
     }
     /** worlds.poi [read(world)] -> Each<PoiHit> (normal). */
     public static int poi(MemorySegment ctx, MemorySegment world, MemorySegment center, int radius, int occupancy, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.poi");
         Native.bump();
         try {
             return (int) H_poi.H.invokeExact(ctx, world, center, radius, occupancy, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1212,12 +1279,14 @@ public final class SoulWorlds {
     }
     /** worlds.clock [read(world)] -> ClockInfo (normal). */
     public static int clock(MemorySegment ctx, MemorySegment world, int clock, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.clock");
         Native.bump();
         try {
             return (int) H_clock.H.invokeExact(ctx, world, clock, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1227,12 +1296,14 @@ public final class SoulWorlds {
     }
     /** worlds.set_clock [write(world)] (normal). */
     public static int set_clock(MemorySegment ctx, MemorySegment world, int clock, MemorySegment info) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.set_clock");
         Native.bump();
         try {
             return (int) H_set_clock.H.invokeExact(ctx, world, clock, info);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1242,12 +1313,14 @@ public final class SoulWorlds {
     }
     /** worlds.structure_at [write(world)] -> Bool (normal). */
     public static int structure_at(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment structure, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.structure_at");
         Native.bump();
         try {
             return (int) H_structure_at.H.invokeExact(ctx, world, pos, structure, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1302,12 +1375,14 @@ public final class SoulWorlds {
     }
     /** worlds.save_now [host] (normal). */
     public static int save_now(MemorySegment ctx, MemorySegment world, int flush) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.save_now");
         Native.bump();
         try {
             return (int) H_save_now.H.invokeExact(ctx, world, flush);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1317,12 +1392,14 @@ public final class SoulWorlds {
     }
     /** worlds.unload_now [host] (normal). */
     public static int unload_now(MemorySegment ctx, MemorySegment world, int save) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.unload_now");
         Native.bump();
         try {
             return (int) H_unload_now.H.invokeExact(ctx, world, save);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

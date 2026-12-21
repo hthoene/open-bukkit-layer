@@ -3,6 +3,7 @@
 package org.openbukkit.abi;
 
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.WaitGuard;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
@@ -198,12 +199,14 @@ public final class SoulRecipes {
     }
     /** recipes.discover [write(player)] -> Bool (normal). */
     public static int discover(MemorySegment ctx, MemorySegment player, MemorySegment key, int discovered, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("recipes.discover");
         Native.bump();
         try {
             return (int) H_discover.H.invokeExact(ctx, player, key, discovered, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -213,12 +216,14 @@ public final class SoulRecipes {
     }
     /** recipes.discovered [read(player)] -> Each<Str> (normal). */
     public static int discovered(MemorySegment ctx, MemorySegment player, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("recipes.discovered");
         Native.bump();
         try {
             return (int) H_discovered.H.invokeExact(ctx, player, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -243,12 +248,14 @@ public final class SoulRecipes {
     }
     /** recipes.craft [read(world)] -> Each<ItemStack> (normal). */
     public static int craft(MemorySegment ctx, MemorySegment world, MemorySegment grid, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("recipes.craft");
         Native.bump();
         try {
             return (int) H_craft.H.invokeExact(ctx, world, grid, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -258,12 +265,14 @@ public final class SoulRecipes {
     }
     /** recipes.craft_recipe [read(world)] -> Str (normal). */
     public static int craft_recipe(MemorySegment ctx, MemorySegment world, MemorySegment grid, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("recipes.craft_recipe");
         Native.bump();
         try {
             return (int) H_craft_recipe.H.invokeExact(ctx, world, grid, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

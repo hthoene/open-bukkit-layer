@@ -3,6 +3,7 @@
 package org.openbukkit.abi;
 
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.WaitGuard;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
@@ -494,10 +495,13 @@ public final class SoulEntities {
     }
     /** entities.location [read(entity)] -> Location (normal). */
     public static int location(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.location");
         try {
             return (int) H_location.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
         }
     }
 
@@ -506,10 +510,13 @@ public final class SoulEntities {
     }
     /** entities.kind [read(entity)] -> Key (normal). */
     public static int kind(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.kind");
         try {
             return (int) H_kind.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
         }
     }
 
@@ -518,12 +525,14 @@ public final class SoulEntities {
     }
     /** entities.teleport [write(entity)] (normal). */
     public static int teleport(MemorySegment ctx, MemorySegment entity, MemorySegment to) {
+        if (Native.CHECKS) WaitGuard.enter("entities.teleport");
         Native.bump();
         try {
             return (int) H_teleport.H.invokeExact(ctx, entity, to);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -533,12 +542,14 @@ public final class SoulEntities {
     }
     /** entities.set_velocity [write(entity)] (normal). */
     public static int set_velocity(MemorySegment ctx, MemorySegment entity, MemorySegment velocity) {
+        if (Native.CHECKS) WaitGuard.enter("entities.set_velocity");
         Native.bump();
         try {
             return (int) H_set_velocity.H.invokeExact(ctx, entity, velocity);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -548,12 +559,14 @@ public final class SoulEntities {
     }
     /** entities.spawn [write(world)] -> Uuid (normal). */
     public static int spawn(MemorySegment ctx, MemorySegment world, MemorySegment spec, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.spawn");
         Native.bump();
         try {
             return (int) H_spawn.H.invokeExact(ctx, world, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -563,12 +576,14 @@ public final class SoulEntities {
     }
     /** entities.remove [write(entity)] (normal). */
     public static int remove(MemorySegment ctx, MemorySegment entity) {
+        if (Native.CHECKS) WaitGuard.enter("entities.remove");
         Native.bump();
         try {
             return (int) H_remove.H.invokeExact(ctx, entity);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -578,12 +593,14 @@ public final class SoulEntities {
     }
     /** entities.near [read(world)] -> Each<Uuid> (normal). */
     public static int near(MemorySegment ctx, MemorySegment world, MemorySegment center, double radius, int kind, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.near");
         Native.bump();
         try {
             return (int) H_near.H.invokeExact(ctx, world, center, radius, kind, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -593,12 +610,14 @@ public final class SoulEntities {
     }
     /** entities.in_box [read(world)] -> Each<EntityInfo> (normal). */
     public static int in_box(MemorySegment ctx, MemorySegment world, MemorySegment area, int kind, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.in_box");
         Native.bump();
         try {
             return (int) H_in_box.H.invokeExact(ctx, world, area, kind, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -608,10 +627,13 @@ public final class SoulEntities {
     }
     /** entities.get [read(entity)] -> Value (normal). */
     public static int get(MemorySegment ctx, MemorySegment entity, int prop, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.get");
         try {
             return (int) H_get.H.invokeExact(ctx, entity, prop, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
         }
     }
 
@@ -620,12 +642,14 @@ public final class SoulEntities {
     }
     /** entities.set [write(entity)] (normal). */
     public static int set(MemorySegment ctx, MemorySegment entity, int prop, MemorySegment value) {
+        if (Native.CHECKS) WaitGuard.enter("entities.set");
         Native.bump();
         try {
             return (int) H_set.H.invokeExact(ctx, entity, prop, value);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -635,12 +659,14 @@ public final class SoulEntities {
     }
     /** entities.name [read(entity)] -> Str (normal). */
     public static int name(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.name");
         Native.bump();
         try {
             return (int) H_name.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -650,12 +676,14 @@ public final class SoulEntities {
     }
     /** entities.set_name [write(entity)] (normal). */
     public static int set_name(MemorySegment ctx, MemorySegment entity, MemorySegment name) {
+        if (Native.CHECKS) WaitGuard.enter("entities.set_name");
         Native.bump();
         try {
             return (int) H_set_name.H.invokeExact(ctx, entity, name);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -665,12 +693,14 @@ public final class SoulEntities {
     }
     /** entities.passengers [read(entity)] -> Each<Uuid> (normal). */
     public static int passengers(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.passengers");
         Native.bump();
         try {
             return (int) H_passengers.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -680,12 +710,14 @@ public final class SoulEntities {
     }
     /** entities.vehicle [read(entity)] -> Uuid (normal). */
     public static int vehicle(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.vehicle");
         Native.bump();
         try {
             return (int) H_vehicle.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -695,12 +727,14 @@ public final class SoulEntities {
     }
     /** entities.mount [write(entity)] (normal). */
     public static int mount(MemorySegment ctx, MemorySegment entity, MemorySegment vehicle) {
+        if (Native.CHECKS) WaitGuard.enter("entities.mount");
         Native.bump();
         try {
             return (int) H_mount.H.invokeExact(ctx, entity, vehicle);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -710,12 +744,14 @@ public final class SoulEntities {
     }
     /** entities.dismount [write(entity)] (normal). */
     public static int dismount(MemorySegment ctx, MemorySegment entity) {
+        if (Native.CHECKS) WaitGuard.enter("entities.dismount");
         Native.bump();
         try {
             return (int) H_dismount.H.invokeExact(ctx, entity);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -725,12 +761,14 @@ public final class SoulEntities {
     }
     /** entities.attribute [read(entity)] -> AttributeValue (normal). */
     public static int attribute(MemorySegment ctx, MemorySegment entity, int attribute, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.attribute");
         Native.bump();
         try {
             return (int) H_attribute.H.invokeExact(ctx, entity, attribute, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -740,12 +778,14 @@ public final class SoulEntities {
     }
     /** entities.set_attribute_base [write(entity)] (normal). */
     public static int set_attribute_base(MemorySegment ctx, MemorySegment entity, int attribute, double base) {
+        if (Native.CHECKS) WaitGuard.enter("entities.set_attribute_base");
         Native.bump();
         try {
             return (int) H_set_attribute_base.H.invokeExact(ctx, entity, attribute, base);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -755,12 +795,14 @@ public final class SoulEntities {
     }
     /** entities.modifiers [read(entity)] -> Each<AttributeModifier> (normal). */
     public static int modifiers(MemorySegment ctx, MemorySegment entity, int attribute, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.modifiers");
         Native.bump();
         try {
             return (int) H_modifiers.H.invokeExact(ctx, entity, attribute, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -770,12 +812,14 @@ public final class SoulEntities {
     }
     /** entities.add_modifier [write(entity)] (normal). */
     public static int add_modifier(MemorySegment ctx, MemorySegment entity, int attribute, MemorySegment modifier) {
+        if (Native.CHECKS) WaitGuard.enter("entities.add_modifier");
         Native.bump();
         try {
             return (int) H_add_modifier.H.invokeExact(ctx, entity, attribute, modifier);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -785,12 +829,14 @@ public final class SoulEntities {
     }
     /** entities.remove_modifier [write(entity)] (normal). */
     public static int remove_modifier(MemorySegment ctx, MemorySegment entity, int attribute, MemorySegment id) {
+        if (Native.CHECKS) WaitGuard.enter("entities.remove_modifier");
         Native.bump();
         try {
             return (int) H_remove_modifier.H.invokeExact(ctx, entity, attribute, id);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -800,12 +846,14 @@ public final class SoulEntities {
     }
     /** entities.add_effect [write(entity)] (normal). */
     public static int add_effect(MemorySegment ctx, MemorySegment entity, MemorySegment effect) {
+        if (Native.CHECKS) WaitGuard.enter("entities.add_effect");
         Native.bump();
         try {
             return (int) H_add_effect.H.invokeExact(ctx, entity, effect);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -815,12 +863,14 @@ public final class SoulEntities {
     }
     /** entities.remove_effect [write(entity)] (normal). */
     public static int remove_effect(MemorySegment ctx, MemorySegment entity, int effect) {
+        if (Native.CHECKS) WaitGuard.enter("entities.remove_effect");
         Native.bump();
         try {
             return (int) H_remove_effect.H.invokeExact(ctx, entity, effect);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -830,12 +880,14 @@ public final class SoulEntities {
     }
     /** entities.nbt [read(entity)] -> Str (normal). */
     public static int nbt(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.nbt");
         Native.bump();
         try {
             return (int) H_nbt.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -845,12 +897,14 @@ public final class SoulEntities {
     }
     /** entities.merge_nbt [write(entity)] (normal). */
     public static int merge_nbt(MemorySegment ctx, MemorySegment entity, MemorySegment snbt) {
+        if (Native.CHECKS) WaitGuard.enter("entities.merge_nbt");
         Native.bump();
         try {
             return (int) H_merge_nbt.H.invokeExact(ctx, entity, snbt);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -860,12 +914,14 @@ public final class SoulEntities {
     }
     /** entities.data [read(entity)] -> Each<DataValue> (normal). */
     public static int data(MemorySegment ctx, MemorySegment entity, MemorySegment key, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.data");
         Native.bump();
         try {
             return (int) H_data.H.invokeExact(ctx, entity, key, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -875,12 +931,14 @@ public final class SoulEntities {
     }
     /** entities.set_data [write(entity)] (normal). */
     public static int set_data(MemorySegment ctx, MemorySegment entity, MemorySegment key, MemorySegment value) {
+        if (Native.CHECKS) WaitGuard.enter("entities.set_data");
         Native.bump();
         try {
             return (int) H_set_data.H.invokeExact(ctx, entity, key, value);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -890,12 +948,14 @@ public final class SoulEntities {
     }
     /** entities.remove_data [write(entity)] (normal). */
     public static int remove_data(MemorySegment ctx, MemorySegment entity, MemorySegment key) {
+        if (Native.CHECKS) WaitGuard.enter("entities.remove_data");
         Native.bump();
         try {
             return (int) H_remove_data.H.invokeExact(ctx, entity, key);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -905,12 +965,14 @@ public final class SoulEntities {
     }
     /** entities.data_keys [read(entity)] -> Each<Str> (normal). */
     public static int data_keys(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.data_keys");
         Native.bump();
         try {
             return (int) H_data_keys.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -920,12 +982,14 @@ public final class SoulEntities {
     }
     /** entities.viewers [read(entity)] -> Each<Uuid> (normal). */
     public static int viewers(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.viewers");
         Native.bump();
         try {
             return (int) H_viewers.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -935,12 +999,14 @@ public final class SoulEntities {
     }
     /** entities.register_attribute [write(entity)] -> Bool (normal). */
     public static int register_attribute(MemorySegment ctx, MemorySegment entity, int attribute, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.register_attribute");
         Native.bump();
         try {
             return (int) H_register_attribute.H.invokeExact(ctx, entity, attribute, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -950,12 +1016,14 @@ public final class SoulEntities {
     }
     /** entities.act [write(entity)] -> Value (normal). */
     public static int act(MemorySegment ctx, MemorySegment entity, MemorySegment spec, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.act");
         Native.bump();
         try {
             return (int) H_act.H.invokeExact(ctx, entity, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -965,12 +1033,14 @@ public final class SoulEntities {
     }
     /** entities.damage [write(entity)] -> Bool (normal). */
     public static int damage(MemorySegment ctx, MemorySegment entity, float amount, MemorySegment source, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.damage");
         Native.bump();
         try {
             return (int) H_damage.H.invokeExact(ctx, entity, amount, source, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -980,12 +1050,14 @@ public final class SoulEntities {
     }
     /** entities.act_text [write(entity)] -> Str (normal). */
     public static int act_text(MemorySegment ctx, MemorySegment entity, MemorySegment spec, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.act_text");
         Native.bump();
         try {
             return (int) H_act_text.H.invokeExact(ctx, entity, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -995,12 +1067,14 @@ public final class SoulEntities {
     }
     /** entities.touch_attribute [write(entity)] (normal). */
     public static int touch_attribute(MemorySegment ctx, MemorySegment entity, int attribute) {
+        if (Native.CHECKS) WaitGuard.enter("entities.touch_attribute");
         Native.bump();
         try {
             return (int) H_touch_attribute.H.invokeExact(ctx, entity, attribute);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1010,10 +1084,13 @@ public final class SoulEntities {
     }
     /** entities.velocity [read(entity)] -> Vec3 (normal). */
     public static int velocity(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.velocity");
         try {
             return (int) H_velocity.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
         }
     }
 
@@ -1022,12 +1099,14 @@ public final class SoulEntities {
     }
     /** entities.get_many [read(entity)] (normal). */
     public static int get_many(MemorySegment ctx, MemorySegment entity, MemorySegment props, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.get_many");
         Native.bump();
         try {
             return (int) H_get_many.H.invokeExact(ctx, entity, props, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1037,12 +1116,14 @@ public final class SoulEntities {
     }
     /** entities.nbt_bytes [read(entity)] -> Bytes (normal). */
     public static int nbt_bytes(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.nbt_bytes");
         Native.bump();
         try {
             return (int) H_nbt_bytes.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1052,12 +1133,14 @@ public final class SoulEntities {
     }
     /** entities.merge_nbt_bytes [write(entity)] (normal). */
     public static int merge_nbt_bytes(MemorySegment ctx, MemorySegment entity, MemorySegment nbt) {
+        if (Native.CHECKS) WaitGuard.enter("entities.merge_nbt_bytes");
         Native.bump();
         try {
             return (int) H_merge_nbt_bytes.H.invokeExact(ctx, entity, nbt);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1067,12 +1150,14 @@ public final class SoulEntities {
     }
     /** entities.drop_slot [write(player)] -> Uuid (normal). */
     public static int drop_slot(MemorySegment ctx, MemorySegment player, int slot, long expected, int count, MemorySegment spec, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.drop_slot");
         Native.bump();
         try {
             return (int) H_drop_slot.H.invokeExact(ctx, player, slot, expected, count, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1082,12 +1167,14 @@ public final class SoulEntities {
     }
     /** entities.prepare_mob [write(world)] -> u64 (normal). */
     public static int prepare_mob(MemorySegment ctx, MemorySegment world, int kind, MemorySegment pos, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.prepare_mob");
         Native.bump();
         try {
             return (int) H_prepare_mob.H.invokeExact(ctx, world, kind, pos, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1097,12 +1184,14 @@ public final class SoulEntities {
     }
     /** entities.spawn_prepared [write(world)] -> Uuid (normal). */
     public static int spawn_prepared(MemorySegment ctx, MemorySegment world, long draft, MemorySegment spec, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.spawn_prepared");
         Native.bump();
         try {
             return (int) H_spawn_prepared.H.invokeExact(ctx, world, draft, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -1232,10 +1321,13 @@ public final class SoulEntities {
     }
     /** entities.in_box_into [read(world)] -> u32 (normal). */
     public static int in_box_into(MemorySegment ctx, MemorySegment world, MemorySegment area, int kind, MemorySegment found, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.in_box_into");
         try {
             return (int) H_in_box_into.H.invokeExact(ctx, world, area, kind, found, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
         }
     }
 
@@ -1244,10 +1336,13 @@ public final class SoulEntities {
     }
     /** entities.all_into [read(world)] -> u32 (normal). */
     public static int all_into(MemorySegment ctx, MemorySegment world, int kind, MemorySegment found, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("entities.all_into");
         try {
             return (int) H_all_into.H.invokeExact(ctx, world, kind, found, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
         }
     }
 

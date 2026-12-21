@@ -49,6 +49,22 @@ const READS: &[&str] = &[
     "players.state",
 ];
 
+/// `[host]` functions that wait for a world's owner or for other plugins' handlers (as the
+/// `[read]` and `[write]` ones may): test runs check the Java locks a thread holds while it
+/// calls them (`WaitGuard`).
+const HOST_WAITS: &[&str] = &[
+    "worlds.open",
+    "worlds.save_now",
+    "worlds.unload_now",
+    "server.save_players_now",
+    "players.move_now",
+    "chunks.read_queued",
+    "chunks.write_queued",
+    "chunks.capture_queued",
+    "events.fire",
+    "events.fire_voice",
+];
+
 /// The longest generated Java file (the Java sources' file length limit).
 const MAX_LINES: usize = 1500;
 /// The longest part of a unit that is split.
@@ -412,6 +428,29 @@ impl Gen {
                         " finally {\n            Native.bump();\n        }".to_owned(),
                     )
                 };
+                // A call that may wait for a world's owner: test runs check the Java locks its
+                // thread holds meanwhile (`WaitGuard`).
+                let waits = f.owner != "global"
+                    && (f.owner != "host"
+                        || HOST_WAITS.contains(&format!("{area}.{}", f.name).as_str()));
+                let (enter, leave) = if waits {
+                    (
+                        format!(
+                            "if (Native.CHECKS) WaitGuard.enter(\"{area}.{}\");\n        {enter}",
+                            f.name
+                        ),
+                        format!(
+                            " finally {{\n            if (Native.CHECKS) WaitGuard.leave();{}\n        }}",
+                            if leave.is_empty() {
+                                ""
+                            } else {
+                                "\n            Native.bump();"
+                            }
+                        ),
+                    )
+                } else {
+                    (enter, leave)
+                };
                 let result = f
                     .result
                     .map_or(String::new(), |r| format!(" -> {}", r.replace(' ', "")));
@@ -435,6 +474,7 @@ fn header(out: &mut String, class: &str, extends: &str, doc: &str, unit: &Abi) {
          // SPDX-License-Identifier: Apache-2.0\n\
          package org.openbukkit.abi;\n\n\
          import org.openbukkit.jvm.Native;\n\
+         import org.openbukkit.jvm.WaitGuard;\n\
          import java.lang.foreign.*;\n\
          import java.lang.invoke.MethodHandle;\n\
          import static java.lang.foreign.ValueLayout.*;\n\n\

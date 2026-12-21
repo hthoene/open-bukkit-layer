@@ -524,7 +524,8 @@ def run_side(side):
                 text = fh.read() + text
         side.all_errors = [pt.strip_ansi(l).strip()[:300] for l in text.splitlines()
                            if "/ERROR]" in l or "ERROR]:" in l or l.startswith("Exception in thread")
-                           or "PacketEvents caught an unhandled exception while calling your listener" in l]
+                           or "PacketEvents caught an unhandled exception while calling your listener" in l
+                           or "was refused (reason=" in l]
         side.errors = side.all_errors[:10]
 
 

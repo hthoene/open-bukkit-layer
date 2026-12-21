@@ -3,6 +3,7 @@
 package org.openbukkit.abi;
 
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.WaitGuard;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
@@ -154,12 +155,14 @@ public final class SoulStructures {
     }
     /** structures.capture [read(world)] -> u64 (normal). */
     public static int capture(MemorySegment ctx, MemorySegment world, MemorySegment area, int flags, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("structures.capture");
         Native.bump();
         try {
             return (int) H_capture.H.invokeExact(ctx, world, area, flags, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -169,12 +172,14 @@ public final class SoulStructures {
     }
     /** structures.place [write(world)] -> Bool (normal). */
     public static int place(MemorySegment ctx, MemorySegment world, long template, MemorySegment spec, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("structures.place");
         Native.bump();
         try {
             return (int) H_place.H.invokeExact(ctx, world, template, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

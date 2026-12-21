@@ -3,6 +3,7 @@
 package org.openbukkit.abi;
 
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.WaitGuard;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
@@ -375,12 +376,14 @@ public final class SoulCommands {
     }
     /** commands.run [write(world)] -> CommandResult (normal). */
     public static int run(MemorySegment ctx, MemorySegment world, MemorySegment sender, MemorySegment line, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("commands.run");
         Native.bump();
         try {
             return (int) H_run.H.invokeExact(ctx, world, sender, line, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

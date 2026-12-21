@@ -394,12 +394,17 @@ public final class Layer implements JvmPlugin {
      * itself in NMS mode, {@link #runsItself}); the Floodgate API
      * (Bedrock players of Soulshale's own Bedrock frontend) only when no real Floodgate is there
      * and the frontend is on: without it, as on Paper without Floodgate, there is no floodgate
-     * plugin (ResourcePackManager takes Floodgate without Geyser for a proxy in front).
+     * plugin (ResourcePackManager takes Floodgate without Geyser for a proxy in front). Simple
+     * Voice Chat's plugin API ({@link VoicechatApiJar}) only without the real plugin, on the
+     * server's own voice chat.
      */
     private void bundled(Map<String, Candidate> found) {
         bundled(found, "ProtocolLib", "protocollib", true, "on the server's packet interface");
         if (ownBedrock()) {
             bundled(found, "floodgate", "floodgate", false, "for the server's Bedrock players");
+        }
+        if (VoicechatApiJar.wanted(found)) {
+            bundled(found, VoicechatApiJar.PLUGIN, "voicechat", false, "on the server's voice chat");
         }
         bedrock(found);
     }
@@ -440,7 +445,7 @@ public final class Layer implements JvmPlugin {
     }
 
     /** Jars of {@link #bundled(Map)}: never attached to a real plugin as its adapter. */
-    private static final Set<String> BUNDLED = Set.of("protocollib", "floodgate");
+    private static final Set<String> BUNDLED = Set.of("protocollib", "floodgate", VoicechatApiJar.PLUGIN);
 
     private void bundled(Map<String, Candidate> found, String name, String compat, boolean replace, String what) {
         Path jar = compatJar(compat);
@@ -761,6 +766,8 @@ public final class Layer implements JvmPlugin {
             if (!c.file.getParentFile().getName().equals("compat")) {
                 attachCompat(description.getName(), loader);
                 loader.adaptToApi(server.getMinecraftVersion());
+            } else if (description.getName().equals(VoicechatApiJar.PLUGIN) && VoicechatApiJar.url() != null) {
+                loader.addLibrary(VoicechatApiJar.url());
             }
             thread.setContextClassLoader(loader);
             Set<java.net.URL> own = new HashSet<>(List.of(loader.getURLs()));

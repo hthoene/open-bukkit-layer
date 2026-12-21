@@ -47,7 +47,7 @@ type (or that player) nearest to the place on that server (for !attack and !inte
 
 --flows runs the release gate (scenarios.FLOWS, the jars pinned in --lock): besides the
 differences, a scenario fails on what Soulshale's log must never show (HAZARDS: refused plugin
-calls, threads waiting longer than 1 s, the watchdog, a crash, an emergency save, a server that
+calls, threads in a wait cycle or waiting longer than 10 s, the watchdog, a crash, an emergency save, a server that
 does not stop) and on anti-cheat flags (GrimAC) only Soulshale raised. Every finding has a key
 "<scenario> | <kind>: <detail>"; findings whose key a line of scripts/flows-known.txt matches are
 known (tracked by their ticket) and do not fail the run, any other does.
@@ -569,11 +569,12 @@ def new_errors(paper, soul, masks):
 
 
 # What Soulshale's log must never show in the release gate (--flows): a plugin call the host
-# refused, a thread that waited longer than a second for a world or a chunk, the watchdog, a crash
+# refused, a thread in a cycle of waits or waiting longer than 10 s for a world, a lock or a chunk
+# (shorter waits are a slow tick: debug level, like Paper's "Can't keep up"), the watchdog, a crash
 # and an emergency save. Paper logs none of these lines.
 HAZARDS = [
     ("refused", re.compile(r"was refused \(reason=")),
-    ("slow wait", re.compile(r"A thread waits longer than 1 s")),
+    ("slow wait", re.compile(r"A thread waits longer than \d+ s")),
     ("watchdog", re.compile(r"has not responded for")),
     ("crash", re.compile(r"crash report|crash-\d{4}-|panicked at|Encountered an unexpected exception")),
     ("emergency save", re.compile(r"(?i)emergency save")),

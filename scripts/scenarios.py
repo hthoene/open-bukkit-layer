@@ -899,15 +899,18 @@ SCENARIOS = [
     # mobs (World.spawnEntity, an entity snapshot's createEntity) and reads, teleports, names and
     # removes them at once, as they are in the world at once on Paper; each is there once after.
     {"name": "Mobs placed in a block place event", "plugins": ["local:serverapi"], "steps": [
-        "con item replace entity pt00000 weapon.mainhand with stone", "con sa placemob", "a !use 0 199 -2 1",
-        "wait 2", "run placed sa placedmobs", "probe stone blocks world 0 200 -2 0 200 -2",
+        "con item replace entity pt00000 weapon.mainhand with stone", "con sa mobplace", "a !use 0 199 -2 1",
+        "wait 2", "run placed sa mobplaced", "probe stone blocks world 0 200 -2 0 200 -2",
+        # one spawned and removed in the same command keeps answering its place and size
+        "run removed sa mobremoved",
     ],
      "expect": {"console:placed": [r"pig valid true riders 0 vehicle null at 0,200,-2 health 10\.0 name null"
                                    r" teleported true to z -1 named pig placed",
                                    r"sheep valid true riders 0 vehicle null at 0,200,-2 health 5\.0 name woolly"
                                    r" teleported true to z -1 named sheep placed",
                                    r"cow removed valid false",
-                                   r"near \{PIG pig placed=1, SHEEP sheep placed=1\}"]}},
+                                   r"near \{PIG pig placed=1, SHEEP sheep placed=1\}"],
+                "console:removed": [r"removed mob: valid false height 0\.90 at 4,200,-3"]}},
     # A random-teleport plugin's search: an async task reads the highest block of columns in
     # chunks never generated, one after another. The world goes on ticking while each chunk
     # generates (Paper loads it off the main thread): at least a quarter of the ticks the reads take.
@@ -966,11 +969,10 @@ SCENARIOS = [
          "console:players_quit": {"why": "Paper's BossBar.getPlayers still lists a player that quit; Soulshale"
                                           " drops it with the quit",
                                    "expect": [r"bar players: \[\], b online: false"]},
-         "view:swing": {"why": "Paper 26.4 sends no animate packet for swingMainHand of a player;"
-                               " Soulshale sends Vanilla's swing to the trackers and the player itself",
-                        "expect": [r'"pt00000": \[[^]]*view: got animate self action=0',
-                                   r'"pt00001": \[[^]]*view: got animate other action=0', r"^(?!.*violation)"]},
      },
+     # swingMainHand reaches the trackers and the player itself (Vanilla's swing_animation).
+     "expect": {"view:swing": [r'"pt00000": \[[^]]*view: got swing self hand=MainHand ',
+                               r'"pt00001": \[[^]]*view: got swing other hand=MainHand ']},
      "steps": [
         "view _prelude",
         "con cv bar", "con cv board", "con cv border", "wait 1", "view setup",
@@ -984,6 +986,19 @@ SCENARIOS = [
         "con cv bordernull", "con cv boardmain", "con cv barhide", "wait 1", "view hidden",
         "con cv bar", "con cv board", "con cv border", "wait 1", "con kick pt00001", "wait 3", "view quit",
         "run players_quit cv players",
+    ]},
+    # Keys of a translation a plugin registers with Adventure's global translator in a boss bar, a
+    # scoreboard, a team prefix, the tab list header, a broadcast, a menu title, a kick and the
+    # console: each rendered for the player's (and the console's) locale as on Paper.
+    {"name": "Plugin translations", "plugins": ["local:clientviews"],
+     "drop": [r"view: got "],
+     "expect": {"view:translated": [r"Translated bar", r"Translated side", r"Translated prefix", r"Translated header",
+                                    r"Translated broadcast", r"Translated menu"],
+                "chat:kicked": [r"Translated kick"], "log:translated": [r"Translated log", r"Translated console",
+                                                                       r"plain: Translated item"]},
+     "steps": [
+        "con cv translated", "wait 2", "view translated", "con cv translatedkick", "wait 2", "chat kicked",
+        "log translated Translated|plain:",
     ]},
     # Plugins of their own kind that show per-player views on 26.x: a sidebar, tab list teams and
     # boss bar announcements, as the bots' clients keep them.
@@ -1259,8 +1274,10 @@ PLOT_SETUP = ["PlotSquared", "normal", "62", "42", "stone", "true", "grass_block
 # What PlotSquared and Multiverse report at a start about a plot world that is not loaded.
 PLOT_WORLD_CHECK = r"(?i)not properly loaded|already exists|/mv import|NullPointerException|getGenerator"
 # The lines of world generation (timing, and the host's notes on a plugin's generator), but not a
-# plugin's exception on a world's generator (World.getGenerator()).
-PLOT_DROP = [r"[Gg]enerat(?!or\(\))", r"Preparing", r"took \d+"]
+# plugin's exception on a world's generator (World.getGenerator()); PlotSquared's UUID cache, which
+# it fills asynchronously after a start (when its lines come is timing).
+PLOT_DROP = [r"[Gg]enerat(?!or\(\))", r"Preparing", r"took \d+",
+             r"\(UUID\) PlotSquared (will fetch UUIDs in groups of|has cached \S+% of UUIDs|has cached all UUIDs)"]
 # A plugin task's exception: the layer logs it after "Task # of <plugin> threw: ", Paper on a line
 # of its own.
 TASK_EXCEPTION = r"^(.* threw: )?(?=java\.lang\.\w+(Exception|Error))"
@@ -1389,6 +1406,24 @@ FLOWS = [
         "a /co rollback u:pt00001 t:1h r:20", "wait 8", "probe rolled_back blocks world 2 200 2 4 200 2",
         "probe stone blocks world 4 200 -2 4 200 -2", "chat rollback",
         "a /co restore u:pt00001 t:1h r:20", "wait 8", "probe restored blocks world 2 200 2 4 200 2", "chat restore",
+    ]},
+    # A player builds, breaks, opens a chest, kills a mob and dies; an admin looks each up and rolls
+    # the blocks back. Prism reads the NBT of every dead mob through NBT-API (getHandle of an entity
+    # made with World.createEntity).
+    {"name": "Flow: Prism", "plugins": ["Prism", "NBT-API"], "mask": NUMBERS,
+     "expect": {"built": ['"minecraft:oak_planks": 2'], "rolled_back": ['"minecraft:air": 3']}, "steps": [
+        "con setblock 4 200 -2 stone", "con setblock 6 200 2 chest[facing=west]", "wait 1",
+        "con item replace entity pt00001 hotbar.0 with oak_planks 16", "b !slot 0",
+        "b !use 2 199 2 1", "b !use 3 199 2 1", "b !dig 4 200 -2", "wait 2",
+        "b !use 6 200 2 1", "wait 1", "b !close",
+        "con summon zombie 6 200 -2 {NoAI:1b,Health:1f}", "con summon cow 2 200 -2 {NoAI:1b}", "wait 2",
+        "b !attack {eid:world 6 200 -2 2 ZOMBIE}", "wait 2", "con kill @e[type=cow]", "wait 2",
+        "con gamemode survival pt00001", "con kill pt00001", "wait 6",
+        "probe built blocks world 2 200 2 4 200 2",
+        "a /pr l a:block-place r:30", "wait 4", "chat placed", "a /pr l a:block-break r:30", "wait 4", "chat broken",
+        "a /pr l a:inventory-open r:30", "wait 4", "chat opened", "a /pr l a:entity-death r:30", "wait 4", "chat mobs",
+        "a /pr l a:player-death r:30", "wait 4", "chat died",
+        "a /pr rb a:block-place r:30", "wait 8", "probe rolled_back blocks world 2 200 2 4 200 2", "chat rollback",
     ]},
     # Sneaking, sprinting, game mode changes, creative flight, teleports and a rejoin with GrimAC
     # watching: it may flag no check Paper's GrimAC does not flag (the load bot's moves carry no

@@ -5,6 +5,4 @@
 # (kinds: broken, hazard, flag, error, diff), a tab, the reason with its ticket. Remove a line once
 # its cause is fixed (the report lists the lines that matched nothing).
 ^InvSee\+\+ \| error: 	InvSee++ 0.31.24 refuses Minecraft 26.4.1, also on Paper (#1823)
-^Flow: Random teleport \| hazard: watchdog: 	With RandomTeleport the watchdog fires (#1931)
-^Flow: Multiverse nether world \| diff: (a_in|chat:tp)$	A player entering a nether world of Multiverse lands on the nether's roof and gets no enter_the_nether advancement (#1933)
 ^Flow: FakePlayerPlugin bots \| diff: (bot|console:list)$	FakePlayerPlugin 2.1.9 cannot spawn its bots in NMS mode: DedicatedServer settings and level game rules are null (#1960)

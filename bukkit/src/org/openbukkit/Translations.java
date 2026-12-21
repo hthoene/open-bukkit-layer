@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -24,6 +25,7 @@ import net.kyori.adventure.text.TranslationArgument;
 import net.kyori.adventure.text.flattener.ComponentFlattener;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.kyori.adventure.translation.GlobalTranslator;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulHosting;
 import org.openbukkit.jvm.Native;
@@ -117,6 +119,13 @@ final class Translations {
      */
     static void render(TranslatableComponent t, Consumer<Component> out) {
         String pattern = text(t.key());
+        // A key of a plugin's (neither the key nor the fallback a Vanilla one): its English text.
+        if (pattern == null
+                && (t.fallback() == null || text(t.fallback()) == null)
+                && GlobalTranslator.translator().canTranslate(t.key(), Locale.US)) {
+            out.accept(GlobalTranslator.render(t, Locale.US));
+            return;
+        }
         if (pattern == null) {
             pattern = t.fallback() != null ? t.fallback() : t.key();
         }

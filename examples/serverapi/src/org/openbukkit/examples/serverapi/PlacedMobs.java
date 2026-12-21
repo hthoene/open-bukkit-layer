@@ -28,14 +28,27 @@ final class PlacedMobs implements Listener {
     private Location at;
     private final List<String> made = new ArrayList<>();
 
-    /** {@code placemob} arms the listener for the next placement, {@code placedmobs} logs the report. */
-    void command(String name, Logger log) {
-        if (name.equals("placedmobs")) {
-            log.info("placed mobs: " + report());
-            return;
+    /**
+     * {@code mobplace} arms the listener for the next placement, {@code mobplaced} logs the
+     * report, {@code mobremoved} spawns a mob in world {@code w} and removes it at once (outside an
+     * event): on Paper the removed mob keeps answering its place and size.
+     */
+    void command(String name, World w, Logger log) {
+        switch (name) {
+            case "mobplaced" -> log.info("placed mobs: " + report());
+            case "mobremoved" -> {
+                LivingEntity pig = (LivingEntity) w.spawnEntity(new Location(w, 4.5, 200, -2.5), EntityType.PIG);
+                pig.remove();
+                Location place = pig.getLocation();
+                log.info("removed mob: valid " + pig.isValid() + " height "
+                        + String.format(java.util.Locale.ROOT, "%.2f", pig.getHeight()) + " at " + place.getBlockX()
+                        + "," + place.getBlockY() + "," + place.getBlockZ());
+            }
+            default -> {
+                armed = true;
+                made.clear();
+            }
         }
-        armed = true;
-        made.clear();
     }
 
     @EventHandler

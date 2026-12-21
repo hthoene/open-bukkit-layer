@@ -166,6 +166,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             if (plugin.isEnabled()) {
                 NativeServices.bridge(plugin, true);
                 callEvent(new org.bukkit.event.server.PluginEnableEvent(plugin));
+                PacketTranslations.check();
             }
         } catch (java.lang.reflect.InvocationTargetException e) {
             Native.log(

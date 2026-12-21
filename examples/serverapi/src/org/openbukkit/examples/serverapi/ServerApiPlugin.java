@@ -364,16 +364,13 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
             case "dropcopied" ->
                 getLogger().info("drop copies: " + dropCopies.report(w, new Location(w, 6.5, 200, -2.5)));
             case "regen" -> blockRegen.arm();
-            case "regenerated" -> getLogger().info("regen: " + blockRegen.result());
-            default -> placedMobs.command(name, getLogger());
+            default -> getLogger().info("regen: " + blockRegen.result());
         }
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length != 1) {
-            return false;
-        }
+        if (args.length != 1) return false;
         World w = Bukkit.getWorlds().get(0);
         StructureManager structures = Bukkit.getStructureManager();
         File file = new File(getDataFolder(), "house.nbt");
@@ -492,8 +489,8 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                     getLogger().info("bush planted");
                 }
                 case "edge" -> getLogger().info("edge: " + edge(w));
-                case "dropcopy", "dropcopycancel", "dropcopied", "regen", "regenerated", "placemob", "placedmobs" ->
-                    listenerCommand(args[0], w);
+                case "dropcopy", "dropcopycancel", "dropcopied", "regen", "regenerated" -> listenerCommand(args[0], w);
+                case "mobplace", "mobplaced", "mobremoved" -> placedMobs.command(args[0], w, getLogger());
                 case "heights", "locate", "searched" -> asyncHeights.command(args[0], w);
                 case "preparequit" -> prepareQuit();
                 case "quit" ->

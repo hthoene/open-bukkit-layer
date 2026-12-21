@@ -1030,6 +1030,14 @@ public abstract class VServer extends VServerWorlds {
                 return to.size();
             }
         }
+        if (PacketTranslations.keys(message)) {
+            // Paper sends to each: the console logs the plugins' translations, not their keys.
+            for (VPlayer p : players.values()) {
+                p.sendMessage(message);
+            }
+            console.sendMessage(message);
+            return players.size() + 1;
+        }
         var s = Native.scratch();
         SoulServer.broadcast(Native.plugin, s.text(Texts.json(message), SoulCore.TEXT_FORMAT_JSON));
         // Paper counts every recipient: the players and the console.

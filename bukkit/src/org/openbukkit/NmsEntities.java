@@ -79,6 +79,58 @@ final class NmsEntities {
                 org.openbukkit.nms.Values.tag(snbt)));
     }
 
+    /**
+     * {@code CraftEntity.getHandle()} of an entity a plugin made outside the world ({@code
+     * World.createEntity}; Prism reads one per type through NBT-API for its defaults): on Paper a
+     * Mojang entity before it is added. One of its type in the world's shadow level, in no list of
+     * it, kept with the entity and loaded with the entity's data at each call; what a plugin changes
+     * on it goes into the entity's data when it is added ({@link #draftChanges}).
+     */
+    static Object draft(VEntity entity, VWorldGaps.Unspawned.State state) {
+        synchronized (state) {
+            var e = (net.minecraft.world.entity.Entity) state.mojang;
+            if (e == null) {
+                var level = (net.minecraft.server.level.ServerLevel) NmsBridge.level((VWorld) entity.getWorld());
+                var type = (net.minecraft.world.entity.EntityType<?>)
+                        org.bukkit.craftbukkit.entity.CraftEntityType.bukkitToMinecraftHolder(entity.getType())
+                                .value();
+                // no spawn checks: they read the world's difficulty, which an event may not own
+                e = type.create(
+                        level,
+                        new net.minecraft.world.entity.EntitySpawnRequest(
+                                net.minecraft.world.entity.EntitySpawnReason.LOAD, true));
+                if (e == null) {
+                    throw new UnsupportedOperationException(
+                            "CraftEntity.getHandle: no Mojang class for " + entity.getType());
+                }
+                e.setUUID(entity.getUniqueId());
+                state.mojang = e;
+            }
+            load(e, Snbt.write(state.snapshot()));
+            state.mojangData = data(e);
+            return e;
+        }
+    }
+
+    /** The tags a plugin changed on the Mojang entity of {@link #draft} since its last load, into the entity's spawn data. */
+    static void draftChanges(VWorldGaps.Unspawned.State state) {
+        synchronized (state) {
+            String now = data(state.mojang);
+            if (now.equals(state.mojangData)) {
+                return;
+            }
+            var before = VEntityKinds.compound(state.mojangData);
+            var after = VEntityKinds.compound(now);
+            after.forEach((k, v) -> {
+                if (!k.equals("UUID") && !v.equals(before.get(k))) {
+                    state.nbt.put(k, v);
+                }
+            });
+            before.keySet().stream().filter(k -> !after.containsKey(k)).forEach(state.nbt::remove);
+            state.mojangData = now;
+        }
+    }
+
     /** A new Mojang entity of a Bukkit entity class at {@code at} ({@code CraftWorld.createEntity}). */
     static Object create(
             VWorld world, org.bukkit.Location at, Class<? extends org.bukkit.entity.Entity> type, boolean randomize) {

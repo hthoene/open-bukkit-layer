@@ -17,10 +17,14 @@ import org.bukkit.persistence.PersistentDataType;
 /**
  * A {@link PersistentDataContainer}: values in their primitive form, keyed by namespaced key. As NBT
  * it is a compound (an item's {@code custom_data.PublicBukkitValues}), written with {@link Snbt}.
+ * Tags whose name is not a namespaced key (NBT-API's {@code blocks} in a chunk's container) are kept
+ * as they are, as Paper keeps every tag of its compound; {@link #getKeys} leaves them out, as Paper's.
  */
 public final class VPersistentData extends org.bukkit.craftbukkit.persistence.DirtyCraftPersistentDataContainer
         implements PersistentDataContainer, PersistentDataAdapterContext {
     private final Map<NamespacedKey, Object> values = new LinkedHashMap<>();
+    /** Tags whose name is not a namespaced key, as NBT. */
+    private final Map<String, Object> raw = new LinkedHashMap<>();
 
     public VPersistentData() {}
 
@@ -29,12 +33,19 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
     static VPersistentData fromNbt(Map<String, Object> nbt) {
         VPersistentData d = new VPersistentData();
         nbt.forEach((k, v) -> {
-            NamespacedKey key = NamespacedKey.fromString(k);
+            NamespacedKey key = namespaced(k);
             if (key != null) {
                 d.values.put(key, v instanceof Map<?, ?> m ? fromNbt((Map<String, Object>) m) : v);
+            } else {
+                d.raw.put(k, v);
             }
         });
         return d;
+    }
+
+    /** The namespaced key a tag's name is ({@code namespace:key}), null for any other name. */
+    private static NamespacedKey namespaced(String name) {
+        return name.indexOf(':') > 0 ? NamespacedKey.fromString(name) : null;
     }
 
     @Override
@@ -44,26 +55,35 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     protected void putNbtText(String snbt) {
-        values.putAll(fromNbt(Snbt.compound(snbt)).values);
+        putAll(fromNbt(Snbt.compound(snbt)));
+    }
+
+    private void putAll(VPersistentData d) {
+        values.putAll(d.values);
+        raw.putAll(d.raw);
     }
 
     @Override
     protected void removeRaw(String key) {
-        NamespacedKey k = NamespacedKey.fromString(key);
+        NamespacedKey k = namespaced(key);
         if (k != null) {
             values.remove(k);
+        } else {
+            raw.remove(key);
         }
     }
 
     @Override
     protected void clearRaw() {
         values.clear();
+        raw.clear();
     }
 
     /** The NBT compound of this container. */
     Map<String, Object> toNbt() {
         Map<String, Object> out = new LinkedHashMap<>();
         values.forEach((k, v) -> out.put(k.toString(), nbt(v)));
+        out.putAll(raw);
         return out;
     }
 
@@ -127,9 +147,9 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
     @Override
     public void readFromBytes(byte[] bytes, boolean clear) throws IOException {
         if (clear) {
-            values.clear();
+            clearRaw();
         }
-        values.putAll(fromNbt(parse(bytes)).values);
+        putAll(fromNbt(parse(bytes)));
     }
 
     /** What {@link #serializeToBytes} wrote: binary NBT as Paper's, or SNBT as earlier versions of the layer wrote. */
@@ -247,7 +267,7 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public boolean isEmpty() {
-        return values.isEmpty();
+        return values.isEmpty() && raw.isEmpty();
     }
 
     @Override
@@ -256,7 +276,7 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
         if (!(other instanceof VPersistentData o)) {
             // a stored container (a block's, an entity's, an item's): its values as one write
             Map<String, Object> nbt = toNbt();
-            if (!replace) nbt.keySet().removeIf(k -> other.has(NamespacedKey.fromString(k)));
+            if (!replace) nbt.keySet().removeIf(k -> namespaced(k) instanceof NamespacedKey key && other.has(key));
             if (nbt.isEmpty()) return;
             try {
                 other.readFromBytes(BinaryNbt.write(nbt), false);
@@ -268,6 +288,11 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
         values.forEach((k, v) -> {
             if (replace || !o.values.containsKey(k)) {
                 o.values.put(k, v);
+            }
+        });
+        raw.forEach((k, v) -> {
+            if (replace || !o.raw.containsKey(k)) {
+                o.raw.put(k, v);
             }
         });
     }
@@ -286,7 +311,7 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public int getSize() {
-        return values.size();
+        return values.size() + raw.size();
     }
 
     @Override
@@ -301,7 +326,7 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     VPersistentData copy() {
         VPersistentData d = new VPersistentData();
-        d.values.putAll(values);
+        d.putAll(this);
         return d;
     }
 }

@@ -1298,7 +1298,8 @@ final class Events {
                     ? new PlayerTeleportEvent(player, from, to.clone(), cause, VELOCITY_FLAGS)
                     : new PlayerTeleportEvent(player, from, to.clone(), cause);
             event.setCancelled(cancelled());
-            silent = cause == PlayerTeleportEvent.TeleportCause.PLUGIN && player.localTeleport;
+            silent = cause == PlayerTeleportEvent.TeleportCause.PLUGIN
+                    && (player.localTeleport || player.queuedTeleport(to));
         }
 
         @Override

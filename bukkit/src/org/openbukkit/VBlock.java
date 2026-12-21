@@ -663,24 +663,45 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
     }
 
     /**
-     * The bounds of the block's collision boxes (Vanilla's collision shape), in world
-     * coordinates; an empty box at the block's corner when it has none (air, flowers).
+     * The bounds of the block's outline boxes (Vanilla's {@code getShape}, what the cursor
+     * selects), in world coordinates; an empty box at the origin when it has none (air, light).
+     * One snow layer has no collision but an outline 0.125 high (sit plugins seat on it).
      */
     @Override
     public org.bukkit.util.BoundingBox getBoundingBox() {
+        // A host before blocks 1.14 has no outline shapes: the collision boxes come closest.
+        java.util.List<double[]> own = SoulBlocks.hostMinor() >= 14 ? outlineBoxes() : ownBoxes();
+        if (own.isEmpty()) {
+            return new org.bukkit.util.BoundingBox();
+        }
         double[] lo = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
         double[] hi = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
-        java.util.List<double[]> own = ownBoxes();
         for (double[] box : own) {
             for (int a = 0; a < 3; a++) {
                 lo[a] = Math.min(lo[a], box[a]);
                 hi[a] = Math.max(hi[a], box[3 + a]);
             }
         }
-        // no shape: Paper's empty box at the origin
-        return !own.isEmpty()
-                ? new org.bukkit.util.BoundingBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
-                : new org.bukkit.util.BoundingBox();
+        return new org.bukkit.util.BoundingBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+    }
+
+    /** The block's outline boxes in world coordinates ({@code min} then {@code max}). */
+    private java.util.List<double[]> outlineBoxes() {
+        int state = stateId();
+        var s = Native.scratch();
+        MemorySegment pos = pos(s);
+        java.util.List<double[]> found = new java.util.ArrayList<>();
+        double[] cell = {x, y, z};
+        int status = Native.forEach(sink -> SoulBlocks.state_outline(Native.plugin, state, pos, sink), item -> {
+            double[] box = new double[6];
+            for (int a = 0; a < 3; a++) {
+                box[a] = cell[a] + item.get(JAVA_DOUBLE, SoulCore.Aabb.min + AXES[a]);
+                box[3 + a] = cell[a] + item.get(JAVA_DOUBLE, SoulCore.Aabb.max + AXES[a]);
+            }
+            found.add(box);
+        });
+        Ctx.check(status, "Block outline shape");
+        return found;
     }
 
     /** The offsets of {@code Vec3.x}, {@code y} and {@code z}. */

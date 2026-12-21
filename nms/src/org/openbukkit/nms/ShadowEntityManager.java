@@ -15,7 +15,7 @@ import net.minecraft.world.level.storage.TagValueOutput;
  * {@code ServerLevel.entityManager} of a shadow level, created without its constructor (its
  * entity getter is {@link ShadowEntities}): an entity
  * a plugin adds ({@code addFreshEntity}, or {@code entityManager.addNewEntity} directly like a sit
- * plugin's seat) is spawned in Soulshale's world with its data and riders, and the plugin's object
+ * plugin's seat) is spawned in Soulshale's world with its data, vehicle and riders, and the plugin's object
  * becomes the mirror of the new entity (and its Bukkit object, {@link NmsHost#adopted}, the new
  * entity's); removing it removes Soulshale's. Players are not added.
  */
@@ -53,6 +53,12 @@ final class ShadowEntityManager extends PersistentEntitySectionManager<Entity> {
         if (info == null) {
             return false;
         }
+        // Seated on an entity of the world first (a sit plugin's seat on a player's head).
+        Entity vehicle = entity.getVehicle();
+        if (vehicle != null && Mirrors.isMirror(vehicle) && !Nms.host().mount(info.uuid(), info(vehicle))) {
+            Nms.host().removeEntity(info.uuid());
+            return false;
+        }
         for (Entity rider : entity.getPassengers()) {
             if (!Nms.host().mount(rider.getUUID(), info)) {
                 Nms.host().removeEntity(info.uuid());
@@ -63,6 +69,20 @@ final class ShadowEntityManager extends PersistentEntitySectionManager<Entity> {
         entity.setLevelCallback(new Callback(entity, info.uuid()));
         Nms.host().adopted(entity);
         return true;
+    }
+
+    /** A mirror as the host names an entity. */
+    private NmsHost.Entity info(Entity e) {
+        return new NmsHost.Entity(
+                e.getUUID(),
+                EntityType.getKey(e.getType()).toString(),
+                e.getId(),
+                level.dimensionName(),
+                e.getX(),
+                e.getY(),
+                e.getZ(),
+                e.getYRot(),
+                e.getXRot());
     }
 
     @Override

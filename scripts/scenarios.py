@@ -1165,6 +1165,26 @@ SCENARIOS = [
          "why": "Paper 26.4 has no ArgumentTypeInfos, so cloud's entity selector (shaded in GrimAC) fails there with"
                 " an internal error; the layer's stand-in parses it with Paper's selector",
          "expect": [r"Profile for pt#", r"Client Brand: vanilla"]}}},
+    # What GrimAC knows of an NPC that FancyNpcs puts at a survival player (it pushes the player)
+    # and of its team's collision rule: Grim's simulation of the push must see what the client sees.
+    {"name": "GrimAC NPC push", "plugins": ["GrimAC", "FancyNpcs"], "steps": [
+        "con gamemode survival pt00000", "con gamemode survival pt00001", "wait 3",
+        "probe before grim_view pt00000 8",
+        "a /npc create scennpc", "wait 3", "probe created grim_view pt00000 8",
+        "con tp pt00000 6.5 200 0.5", "wait 3", "probe teleported grim_view pt00000 8", "chat out",
+    ]},
+    {"name": "CoreProtect in a created world", "plugins": ["Multiverse-Core", "CoreProtect"], "mask": NUMBERS,
+     "reference_gap": "CoreProtect 25.0 disables itself on Minecraft 26.4 (not supported)",
+     "steps": [
+        "con mv create cpworld normal -s 7", "wait 30",
+        "con mv tp pt00000 e:cpworld:0.5,201,0.5", "con mv tp pt00001 e:cpworld:2.5,201,0.5", "wait 5",
+        "con execute in minecraft:cpworld run fill -3 200 -3 3 200 3 stone",
+        "con execute in minecraft:cpworld run setblock 1 201 2 stone", "wait 1", "probe where player pt00000",
+        "b !dig 1 201 2", "wait 3", "a /co rollback time:1d", "wait 8", "chat rollback",
+        "a /co lookup time:1d", "wait 4", "chat lookup",
+        "con execute in minecraft:cpworld run setblock 0 201 2 stone", "b !dig 0 201 2", "wait 1",
+    ], "expect": {"chat:rollback": [r'Rollback completed for \\"#cpworld\\"'],
+                  "chat:lookup": [r"specify a user or radius"]}},
     # InteractiveChat shows the item in hand for [item] through its internals of 26.3 (it is
     # told 26.3, see PretendVersions) and ProtocolLib.
     {"name": "InteractiveChat", "plugins": ["InteractiveChat", "ProtocolLib"], "steps": [
@@ -1189,7 +1209,7 @@ SUITE = [
     "Craftorithm",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Respawn event world", "Bundle contents",
-    "GrimAC", "InteractiveChat", "TPort",
+    "GrimAC", "GrimAC NPC push", "CoreProtect in a created world", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
     "Emotecraft", "Resource pack on the game port",
 ]

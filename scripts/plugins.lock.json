@@ -170,17 +170,17 @@
     "version": "5.8.2",
     "sha256": "792252b6bbcf17c94ab8385e595281c830d7a40c946aea1832d8a010702bb630"
   },
-  "Multiverse-NetherPortals": {
-    "source": "hangar:Multiverse-NetherPortals",
-    "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-NetherPortals/versions/5.1.0/PAPER/multiverse-netherportals-5.1.0.jar",
-    "version": "5.1.0",
-    "sha256": "a4b3750970b5b710aa942baaff07a8fcef56802cf286b9dcda7e69dd904492cc"
-  },
   "Multiverse-Core 5.7": {
     "source": "url",
     "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-Core/versions/5.7.0/PAPER/multiverse-core-5.7.0.jar",
     "version": "5.7.0",
     "sha256": "1efa6a66a790b928b376d9addf8b90cb9ec6dd11e35558db6acd472f0c7c9ece"
+  },
+  "Multiverse-NetherPortals": {
+    "source": "hangar:Multiverse-NetherPortals",
+    "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-NetherPortals/versions/5.1.0/PAPER/multiverse-netherportals-5.1.0.jar",
+    "version": "5.1.0",
+    "sha256": "a4b3750970b5b710aa942baaff07a8fcef56802cf286b9dcda7e69dd904492cc"
   },
   "NBT-API": {
     "source": "modrinth:nfGCP9fk",
@@ -267,6 +267,14 @@
     "url": "https://hangarcdn.papermc.io/plugins/SRTeam/SkinsRestorer/versions/15.12.7/PAPER/SkinsRestorer.jar",
     "version": "15.12.7",
     "sha256": "5f28100e4b684434f90790211487868ca715ec80df2702d33a3d11829becac28"
+  },
+  "Soulshale Voice": {
+    "source": "build",
+    "version": "1.0.0 (main f8e2eae)",
+    "url": "https://codeload.github.com/hthoene/soulshale-voice/tar.gz/f8e2eae42531f14a353b1f064a6a63751a32715b",
+    "sha256": "f488c99990036b4c672fc0fe209f90044d739138b471b67d880792efcb96065d",
+    "command": "cargo build --locked --profile release-fast && triple=$(rustc -vV | sed -n 's/^host: //p') && mkdir -p pkg/native/$triple && cp plugin.toml pkg/ && cp target/release-fast/libsoulshale_voice.so pkg/native/$triple/ && cd pkg && python3 -m zipfile -c ../soulshale-voice.soul plugin.toml native",
+    "artifact": "soulshale-voice.soul"
   },
   "TAB": {
     "source": "modrinth:gG7VFbG0",

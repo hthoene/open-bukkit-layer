@@ -281,7 +281,11 @@ class Side:
                 fh.write('profile = "paper"\n\n[plugins.openbukkit]\nauto-update = false\n')
         shutil.copy2(self.args.probe, plugins)
         for j in jars:
-            shutil.copy2(j, plugins)
+            if j.endswith(".soul"):
+                if self.kind == "soulshale":
+                    shutil.copy2(j, os.path.join(plugins, re.sub(r"[^\w.-]", "_", os.path.basename(j))))
+            else:
+                shutil.copy2(j, plugins)
         for path, content in self.scenario.get("files", {}).items():
             full = os.path.join(self.work, path)
             os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -850,7 +854,7 @@ def retests(args, catalogue, gaps, results):
             continue
         row["retest"] = "re-tested with " + ", ".join(what)
         retest = dict(s, name=f"{s['name']} (newest: {', '.join(what)})", retest_of=s["name"])
-        jars, why = resolve_jars(ns, plugin_lock.LockedStore(args.cache, newer, args.java_home), catalogue, s["plugins"])
+        jars, why = resolve_jars(ns, plugin_lock.LockedStore(args.cache, newer, args.java_home), catalogue, s)
         if why:
             results.append({"name": retest["name"], "plugins": s["plugins"], "status": "broken",
                             "retest_of": s["name"], "error": why})
@@ -861,9 +865,18 @@ def retests(args, catalogue, gaps, results):
 
 # ---------------------------------------------------------------- main
 
-def resolve_jars(args, store, catalogue, names):
+def resolve_jars(args, store, catalogue, scenario):
     jars, gots = [], []
-    for n in names:
+    for n in scenario.get("native", []):
+        # Soulshale plugin packages, from the lock only (built from their pinned source).
+        entry = plugin_lock.entry_for(plugin_lock.load(args.lock), n)
+        if entry is None:
+            return None, f"{n}: not in {args.lock}"
+        try:
+            jars.append(plugin_lock.jar(n, entry, args.cache, args.java_home))
+        except Exception as e:  # noqa: BLE001 - a broken download or build skips the scenario with the reason
+            return None, f"{n}: {e}"
+    for n in scenario["plugins"]:
         if n.startswith("local:"):
             jar = os.path.join(args.local, n[len("local:"):] + ".jar")
             if not os.path.exists(jar):
@@ -881,12 +894,15 @@ def resolve_jars(args, store, catalogue, names):
         gots.append((n, got))
     # The dependencies after all named plugins: one of them may provide another's dependency.
     own = pt.provided([got for _, got in gots])
+    # Plugins the layer provides itself in this setup (its own voicechat API next to Soulshale
+    # Voice): a dependency on them takes no jar.
+    provided = {pt.norm(n) for n in scenario.get("layer_provides", [])}
     for n, got in gots:
-        more, why = store.closure(got, own)
+        more, why = store.closure(got, own, provided)
         if why:
             return None, f"{n}: {why}"
         jars += [j for j in more if j not in jars]
-    why = pt.double_provider(jars)
+    why = pt.double_provider([j for j in jars if not j.endswith(".soul")])
     return (None, why) if why else (jars, None)
 
 
@@ -947,7 +963,7 @@ def main():
     results = []
     todo = []
     for s in scenarios:
-        jars, why = resolve_jars(args, store, catalogue, s["plugins"])
+        jars, why = resolve_jars(args, store, catalogue, s)
         if why:
             results.append({"name": s["name"], "plugins": s["plugins"], "status": "skip", "skip": why})
         else:

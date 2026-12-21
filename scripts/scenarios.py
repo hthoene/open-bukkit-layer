@@ -12,6 +12,9 @@ no probe answers an error, no errors only it logs), status no-reference. Otherwi
 compares as usual.
 "no_reference": why Paper does not even start with the scenario's plugins (a plugin's exception
 stops it): only the Soulshale side runs, checked as with a reference_gap.
+"native": Soulshale plugin packages (.soul, by their scripts/plugins.lock.json entry) only the
+Soulshale side gets. "layer_provides": plugins the layer provides itself in that setup (its
+voicechat API next to Soulshale Voice): a dependency on them takes no jar.
 "gap_when": [<label>, <regex>]: the reference_gap holds while Paper's recorded result of <label>
 (as JSON) matches <regex>, instead of while Paper leaves a plugin disabled (Paper runs the plugin
 but does something wrong).
@@ -250,6 +253,26 @@ SCENARIOS = [
         "probe start voice 8 pt00001", "wait 2", "a !use 1 200 2", "wait 3", "chat play",
         "await 20 voice_heard ~ pt00001", "probe heard voice_heard",
     ], "expect": {"heard": [r'^\{"pt00001": true\}$']}},
+    # CustomDiscs without Simple Voice Chat: the layer offers Simple Voice Chat's plugin API on
+    # Soulshale Voice (a Soulshale plugin), and a disc played in a jukebox reaches a Simple Voice
+    # Chat client (location sounds, the disc category) and a Plasmo Voice client (source audio
+    # that decrypts with its key) through the load bot's voice listeners (!voice). The 4 s tone
+    # is 200 frames of 20 ms. Paper has no voice chat in this setup: Soulshale only.
+    {"name": "CustomDiscs on Soulshale Voice", "plugins": ["PacketEvents", "CustomDiscs SVC"],
+     "native": ["Soulshale Voice"], "layer_provides": ["voicechat"],
+     "no_reference": "Soulshale only: Soulshale Voice with the layer's voicechat API instead of Simple Voice Chat",
+     "files": {"plugins/soulshale-voice/config.toml": "port = -1\n",
+               "plugins/CustomDiscs/musicdata/scenario.wav": wav_tone()}, "steps": [
+        "a !voice svc", "b !voice plasmo", "until a voice: svc connected", "until b voice: plasmo connected",
+        "chat connected",
+        "con give pt00000 minecraft:music_disc_cat", "wait 2",
+        'a /cd create local scenario.wav "Scenario song"', "wait 2", "chat create",
+        "con setblock 1 200 2 minecraft:jukebox", "wait 1", "a !use 1 200 2", "wait 7",
+        "a !voice report", "b !voice report", "wait 2", "chat heard",
+    ], "expect": {
+        "chat:connected": [r"voice: svc connected", r"voice: plasmo connected"],
+        "chat:heard": [r"voice: svc connected true, location sound frames [1-9]\d{2,}, categories \[[^\]]*music_discs",
+                       r"voice: plasmo connected true, source audio frames ([1-9]\d{2,}), decrypted \1\b"]}},
     # Emotecraft relays an emote to the players that see its sender from its Netty handler
     # (Entity.getTrackedBy on the network thread); the start and the stop of an emote are relayed.
     {"name": "Emotecraft", "plugins": ["Emotecraft"], "steps": [
@@ -1328,7 +1351,7 @@ SUITE = [
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Respawn event world", "Bundle contents",
     "GrimAC", "GrimAC NPC push", "CoreProtect in a created world", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
-    "Simple Voice Chat talking", "CustomDiscs SVC", "Emotecraft", "Resource pack on the game port",
+    "Simple Voice Chat talking", "CustomDiscs SVC", "CustomDiscs on Soulshale Voice", "Emotecraft", "Resource pack on the game port",
 ]
 
 # The answers of PlotSquared's setup wizard (/plot setup) up to a new plot world, as an admin gives

@@ -347,7 +347,7 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
     @Override
     public RelighterFactory getRelighterFactory() {
         // The server relights changed blocks itself.
-        return (mode, world, queue) -> ServerRelighter.INSTANCE;
+        return ServerRelighterFactory.INSTANCE;
     }
 
     // ----- Biomes

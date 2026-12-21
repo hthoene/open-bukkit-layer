@@ -480,7 +480,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                 case "edge" -> getLogger().info("edge: " + edge(w));
                 case "dropcopy", "dropcopycancel" -> dropCopies.arm(args[0].equals("dropcopycancel"));
                 case "regen" -> blockRegen.arm();
-                case "heights", "heightsread" -> asyncHeights.command(args[0].equals("heights"), w);
+                case "heights", "locate", "searched" -> asyncHeights.command(args[0], w);
                 case "regenerated" -> getLogger().info("regen: " + blockRegen.result());
                 case "dropcopied" ->
                     getLogger().info("drop copies: " + dropCopies.report(w, new Location(w, 6.5, 200, -2.5)));

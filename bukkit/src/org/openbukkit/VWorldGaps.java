@@ -710,6 +710,8 @@ interface VWorldGaps extends World {
 
     /** {@code /locate structure} of an id or {@code #tag}; null when there is none in reach. */
     private StructureResult locate(Location origin, String structure, int radius, boolean findUnexplored) {
+        // Paper's search fires its synchronous StructuresLocateEvent first.
+        PaperRefusals.syncEvent("StructuresLocateEvent");
         var s = Native.scratch();
         MemorySegment from = s.alloc(SoulCore.BlockPos.SIZE);
         from.set(JAVA_INT, SoulCore.BlockPos.x, origin.getBlockX());

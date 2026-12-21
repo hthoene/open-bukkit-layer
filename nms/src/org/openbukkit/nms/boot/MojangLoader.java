@@ -1286,6 +1286,8 @@ public final class MojangLoader extends URLClassLoader {
             bytes = concurrentCache(bytes);
         } else if (path.equals(CHUNK_ACCESS)) {
             bytes = chunkCoordinates(bytes, this::unchanged);
+        } else if (path.equals(ForcedRiding.ENTITY)) {
+            bytes = ForcedRiding.transform(bytes, this::unchanged);
         }
         return path.startsWith("net/minecraft/") ? opener.open(path, bytes) : bytes;
     }

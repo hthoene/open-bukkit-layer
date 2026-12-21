@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.blocks 1.13: its constants, records and functions. */
+/** Interface soulshale.blocks 1.14: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulBlocks {
     private SoulBlocks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 13;
+    public static final int VERSION_MINOR = 14;
 
     // Constants set_mode.
     public static final int SET_MODE_UPDATE = 0;
@@ -163,7 +163,7 @@ public final class SoulBlocks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.blocks";
     public static final int MAJOR = 1;
-    public static final int MINOR = 13;
+    public static final int MINOR = 14;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -854,6 +854,21 @@ public final class SoulBlocks {
             throw Native.rethrow(t);
         } finally {
             if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_state_outline {
+        static final MethodHandle H = Native.link(T.TABLE, "blocks.state_outline", 328, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SoulCore.BlockPos.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.state_outline [global] -> Each<Aabb> (normal). */
+    public static int state_outline(int plugin, int state, MemorySegment pos, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_state_outline.H.invokeExact(plugin, state, pos, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
             Native.bump();
         }
     }

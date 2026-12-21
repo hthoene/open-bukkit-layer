@@ -48,6 +48,8 @@ final class Mirrors {
     private static final Map<UUID, PlayerMirror> PLAYERS = new ConcurrentHashMap<>();
     private static final Map<Integer, Entity> BY_ID = new ConcurrentHashMap<>();
     private static final Map<UUID, Entity> ENTITIES = new ConcurrentHashMap<>();
+    /** Adopted entities whose spawn the server queued: their network id comes once it is added ({@link #numbered}). */
+    private static final java.util.Set<UUID> UNNUMBERED = ConcurrentHashMap.newKeySet();
     /** The players of {@link #register} that Soulshale is placing. */
     private static final java.util.Set<UUID> PLACING = ConcurrentHashMap.newKeySet();
 
@@ -227,7 +229,9 @@ final class Mirrors {
     /** The mirror of a non-player entity; null for a type Mojang's code cannot create here. */
     static Entity entity(NmsHost.Entity info) {
         Entity e = ENTITIES.get(info.uuid());
-        if (e != null && e.getId() != info.entityId()) {
+        if (e != null && e.getId() != info.entityId() && UNNUMBERED.contains(info.uuid())) {
+            renumber(e, info.entityId());
+        } else if (e != null && e.getId() != info.entityId()) {
             removed(info.uuid());
             e = null;
         }
@@ -256,8 +260,23 @@ final class Mirrors {
         return e;
     }
 
+    /** An adopted entity of a queued spawn was added with its network id: its mirror takes it. */
+    static void numbered(UUID uuid, int entityId) {
+        Entity e = ENTITIES.get(uuid);
+        if (e != null && UNNUMBERED.remove(uuid)) {
+            renumber(e, entityId);
+        }
+    }
+
+    private static void renumber(Entity e, int entityId) {
+        BY_ID.remove(e.getId(), e);
+        e.setId(entityId);
+        BY_ID.put(entityId, e);
+    }
+
     /** Forgets an entity that was removed; its riders' mirrors no longer ride it. */
     static void removed(UUID uuid) {
+        UNNUMBERED.remove(uuid);
         Entity e = ENTITIES.remove(uuid);
         if (e != null) {
             BY_ID.remove(e.getId(), e);
@@ -273,9 +292,14 @@ final class Mirrors {
     static void adopt(Entity e, NmsHost.Entity info) {
         BY_ID.remove(e.getId(), e);
         e.setUUID(info.uuid());
-        e.setId(info.entityId());
+        if (info.entityId() > 0) {
+            e.setId(info.entityId());
+        } else {
+            // A queued spawn: the plugin's own id until the server added it.
+            UNNUMBERED.add(info.uuid());
+        }
         ENTITIES.put(info.uuid(), e);
-        BY_ID.put(info.entityId(), e);
+        BY_ID.put(e.getId(), e);
         PaperMembers.valid(e, true);
     }
 

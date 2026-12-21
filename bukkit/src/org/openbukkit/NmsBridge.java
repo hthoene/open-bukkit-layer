@@ -968,6 +968,10 @@ final class NmsBridge extends NmsFakeHost {
             return null;
         }
         try {
+            NmsHost.Entity queued = EntityHandles.queuedSpawn(e, type, world(dimension), x, y, z);
+            if (queued != null) {
+                return queued;
+            }
             Location at = e.getLocation();
             int networkId = (int) Npcs.get(e, SoulEntities.PROP_NETWORK_ID);
             if (networkId <= 0) {
@@ -999,7 +1003,8 @@ final class NmsBridge extends NmsFakeHost {
         org.bukkit.entity.Entity passenger = player != null ? player : Layer.server.getEntity(rider);
         if (passenger != null) {
             VWorld w = world(vehicle.dimension());
-            org.bukkit.entity.Entity seat = VEntity.create(w, vehicle.uuid(), VEntity.typeOf(vehicle.type()));
+            org.bukkit.entity.Entity seat = Layer.server.players.get(vehicle.uuid());
+            if (seat == null) seat = VEntity.create(w, vehicle.uuid(), VEntity.typeOf(vehicle.type()));
             if (!ApiEvents.mount(passenger, seat)) {
                 return false;
             }

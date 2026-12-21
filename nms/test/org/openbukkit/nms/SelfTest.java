@@ -149,6 +149,13 @@ public final class SelfTest {
                 player.startRiding(seat, true, true) && player.getVehicle() == seat,
                 "player mounts a packet-only seat (sit plugins)");
         player.stopRiding();
+        ArmorStand onHead = new ArmorStand(EntityTypes.ARMOR_STAND, level);
+        check(
+                !onHead.startRiding(player, false, true)
+                        && onHead.startRiding(player, true, true)
+                        && onHead.getVehicle() == player,
+                "a forced ride mounts a player as Paper's does, an unforced one does not (sit plugins)");
+        onHead.stopRiding();
         levelMembers(level, player);
         worldMembers(level);
         paperChunks(level);

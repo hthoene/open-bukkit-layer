@@ -1042,6 +1042,27 @@ public abstract class VPlayer extends VPlayerDisplay
 
     boolean localTeleport;
 
+    /**
+     * Where a teleport of the layer goes that the server queued (called in a callback that may
+     * not move the player now): its event fired already or, as Paper's {@code internalTeleport},
+     * fires none; the server's event once it moves the player stays silent too. Null when none.
+     */
+    private volatile Location queuedTeleport;
+
+    /** Whether a server's teleport event to {@code to} is the queued teleport of the layer (then forgotten). */
+    boolean queuedTeleport(Location to) {
+        Location queued = queuedTeleport;
+        if (queued == null
+                || queued.getWorld() != to.getWorld()
+                || queued.getX() != to.getX()
+                || queued.getY() != to.getY()
+                || queued.getZ() != to.getZ()) {
+            return false;
+        }
+        queuedTeleport = null;
+        return true;
+    }
+
     @Override
     public boolean teleport(Location location) {
         return teleport(location, PlayerTeleportEvent.TeleportCause.PLUGIN);
@@ -1141,9 +1162,11 @@ public abstract class VPlayer extends VPlayerDisplay
             // Older hosts also return OK when a native listener cancelled the move.
             Integer after = teleportId();
             if (after == null || after < 0 || after.equals(before)) {
+                queuedTeleport = before.equals(after) ? to.clone() : null;
                 return false;
             }
         }
+        queuedTeleport = null;
         pendingTransfer = null;
         movedFrom = null;
         return true;

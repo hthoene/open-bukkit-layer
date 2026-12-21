@@ -759,6 +759,11 @@ public final class Nms {
         });
     }
 
+    /** An entity a plugin's queued spawn added has its network id now ({@link NmsHost#spawnEntity} answered none). */
+    public static void numbered(UUID uuid, int entityId) {
+        Mirrors.numbered(uuid, entityId);
+    }
+
     /** An entity was removed. */
     public static void removed(UUID uuid) {
         Mirrors.removed(uuid);

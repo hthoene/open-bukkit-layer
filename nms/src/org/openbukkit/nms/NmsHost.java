@@ -454,7 +454,9 @@ public interface NmsHost {
 
     /**
      * Spawns an entity in a world as {@code /summon} does (type, position, SNBT data without
-     * id, position or UUID); null when it failed.
+     * id, position or UUID); null when it failed. A spawn the server queues (in a callback that
+     * may not add entities now) answers network id 0 and the asked position; {@code Nms.numbered}
+     * gives the id once it is added.
      */
     default Entity spawnEntity(String dimension, String type, double x, double y, double z, String snbt) {
         return null;

@@ -520,6 +520,20 @@ SCENARIOS = [
         "a /spin", "wait 1", "a !players", "b !players", "chat spin",
         "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe spin_up player pt00000",
         "a !players", "b !players", "chat poses_up",
+        # A click sits on the block's top by its outline (Block.getBoundingBox): one snow layer
+        # has no collision but an outline 0.125 high, more layers are higher than their collision.
+        "con setblock 0 200 2 snow[layers=1]", "con setblock 2 200 2 snow[layers=3]",
+        "con setblock 4 200 2 white_carpet", "wait 1",
+        "a !use 0 200 2", "wait 1", "probe snow1 player pt00000", "a !sneak", "wait 1", "a !unsneak", "wait 1",
+        "a !use 2 200 2", "wait 1", "probe snow3 player pt00000", "a !sneak", "wait 1", "a !unsneak", "wait 1",
+        "a !use 4 200 2", "wait 1", "probe carpet player pt00000", "a !sneak", "wait 1", "a !unsneak", "wait 1",
+        "probe seats_up player pt00000", "chat seats",
+        # A click on a player sits on their head (a seat entity rides them); their sneak ejects.
+        "a !interact {eid:world 3.5 200 0.5 2 pt00001}", "wait 1", "probe on_player player pt00000",
+        "probe carrier player pt00001", "probe seat_entity craft world 3.5 201 0.5 3 CraftEntity",
+        "a !players", "b !players", "chat player_sit",
+        "b !sneak", "wait 1", "b !unsneak", "wait 1", "probe off_player player pt00000",
+        "probe seat_gone entities world 3.5 201 0.5 3", "chat player_sit_up",
     # GSit (and the probe) load again once the tags are up: the layer still has its English texts.
     ], "expect": {"sit": [r'"openTitle": "Crafting"']}},
     # The default header animates (a typed greeting, time and date in turn): those parts are masked.

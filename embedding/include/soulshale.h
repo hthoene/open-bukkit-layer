@@ -422,6 +422,7 @@ typedef struct SoulTrim SoulTrim;
 typedef struct SoulServices SoulServices;
 typedef struct SoulAudio SoulAudio;
 typedef struct SoulFakePlayers SoulFakePlayers;
+typedef struct SoulTranslations SoulTranslations;
 
 /**
  * Result of a call: `status::OK` or an error code of `status`.
@@ -14244,7 +14245,7 @@ struct SoulWorlds {
 /* Tier: common. */
 #define SOUL_BLOCKS_NAME "soulshale.blocks"
 #define SOUL_BLOCKS_MAJOR 1
-#define SOUL_BLOCKS_MINOR 13
+#define SOUL_BLOCKS_MINOR 14
 struct SoulBlocks {
     uint32_t size;
     uint16_t major;
@@ -14460,6 +14461,12 @@ struct SoulBlocks {
      * a type or identity mismatch. A later physics change does not undo success.
      */
     SoulStatus (*update_state)(SoulContext *ctx, SoulWorldHandle world, SoulBlockPos pos, const SoulBlockUpdate *spec, SoulBool *out);
+    /**
+     * Since 1.14. The outline (selection) boxes of a state at `pos` without an entity
+     * (`getShape`, Bukkit's `Block.getBoundingBox`), relative to the block's corner: the
+     * random offset of flowers and other offset outlines at `pos` included.
+     */
+    SoulStatus (*state_outline)(SoulPluginId plugin, SoulBlockState state, SoulBlockPos pos, const SoulListSink_Aabb *out);
 };
 
 /**
@@ -16241,14 +16248,15 @@ struct SoulFakePlayers {
      * world. `status::DENIED` when a player with its id is online,
      * `status::NOT_LOADED` when its spawn chunks cannot be loaded. Every context may
      * call it; another world's owner hands its world over. An event in the middle of its
-     * world's step cannot have the whole world: there the world places the player after
-     * its tick (join event then) and the call answers at once.
+     * world's step cannot have the whole world: there the world places the player at the
+     * next phase boundary of its tick (join event then) and the call answers at once;
+     * writes to the player wait behind it.
      */
     SoulStatus (*place)(SoulContext *ctx, const SoulFakePlayerSpec *spec);
     /**
      * Lets a placed player quit at once (`PlayerList.remove`): quit event, saved data,
-     * out of the player list; from an event in the middle of its world's step after the
-     * world's tick. `status::NOT_FOUND` for a player this interface did not place or
+     * out of the player list; from an event in the middle of its world's step at the next
+     * phase boundary of the world's tick, behind the writes queued before. `status::NOT_FOUND` for a player this interface did not place or
      * one no longer online.
      */
     SoulStatus (*remove)(SoulContext *ctx, SoulUuid player);
@@ -16262,6 +16270,42 @@ struct SoulFakePlayers {
      * online. Every context may call it.
      */
     SoulStatus (*take_packet)(SoulContext *ctx, SoulUuid player, const SoulByteSink *out);
+};
+
+/**
+ * The plugins' own text keys, translated per player.
+ */
+/* Tier: common. */
+#define SOUL_TRANSLATIONS_NAME "soulshale.translations"
+#define SOUL_TRANSLATIONS_MAJOR 1
+#define SOUL_TRANSLATIONS_MINOR 0
+struct SoulTranslations {
+    uint32_t size;
+    uint16_t major;
+    uint16_t minor;
+    /**
+     * Adds the plugin's patterns for `locale` (Minecraft's names: `en_us`, `ru_ru`, or a
+     * language alone: `ru`): `json` is a JSON object of keys and patterns, like a
+     * Minecraft language file. A key registered before for that locale gets the new
+     * pattern. Any phase, also after `load`; the texts sent from then on use them.
+     * `status::INVALID_ARGUMENT` for an invalid locale or JSON that is no such object,
+     * `status::LIMIT` beyond `translation_limits`.
+     */
+    SoulStatus (*add)(SoulPluginId plugin, SoulStr locale, SoulBytes json);
+    /**
+     * The locale tried after the player's locale and language (`en_us` unless set).
+     */
+    SoulStatus (*set_default_locale)(SoulPluginId plugin, SoulStr locale);
+    /**
+     * Removes the plugin's patterns, those of its package's `lang/` folder included.
+     */
+    SoulStatus (*clear)(SoulPluginId plugin);
+    /**
+     * The pattern of `key` for `locale` as the server picks it for a player of that
+     * locale (over every plugin's patterns), for texts the server does not translate
+     * (items, the console). `status::NOT_FOUND` when no plugin has one.
+     */
+    SoulStatus (*pattern)(SoulPluginId plugin, SoulStr key, SoulStr locale, SoulStrBuf *out);
 };
 
 /**
@@ -18694,6 +18738,12 @@ struct SoulFakePlayers {
  * Limits of `FakePlayers`.
  */
 #define SOUL_FAKE_PLAYER_LIMITS_KEPT_PACKETS 64u
+
+/**
+ * Limits of `Translations`.
+ */
+#define SOUL_TRANSLATION_LIMITS_MAX_JSON 4194304u
+#define SOUL_TRANSLATION_LIMITS_MAX_KEYS 65536u
 
 #ifdef __cplusplus
 }

@@ -10,6 +10,8 @@ incompatibility with that Minecraft version, or a Paper bug, see gap_when). Only
 unloaded: then the Soulshale side runs alone (it must start, its bots join, every plugin enables,
 no probe answers an error, no errors only it logs), status no-reference. Otherwise the scenario
 compares as usual.
+"no_reference": why Paper does not even start with the scenario's plugins (a plugin's exception
+stops it): only the Soulshale side runs, checked as with a reference_gap.
 "gap_when": [<label>, <regex>]: the reference_gap holds while Paper's recorded result of <label>
 (as JSON) matches <regex>, instead of while Paper leaves a plugin disabled (Paper runs the plugin
 but does something wrong).
@@ -327,7 +329,11 @@ SCENARIOS = [
         "probe chest blocks world 0 205 0 0 205 0", "run chest_items data get block 0 205 0 Items",
     ]},
     {"name": "FastAsyncWorldEdit", "plugins": ["FastAsyncWorldEdit"], "drop": [r"[\d.]+s elapsed"],
-     "expect": {"biome": ["gold_block"], "cut": ["minecraft:air"],
+     "no_reference": "FastAsyncWorldEdit 2.16.3 (up to 26.3) stops Paper 26.4.1 at its start: its 1.21.11 adapter fails"
+                     " in initializeRegistries, then its command help throws NoCapablePlatformException",
+     "expect": {"set": ['^\\{"minecraft:stone": 27\\}$'], "replace": ['^\\{"minecraft:oak_planks": 27\\}$'],
+                "undo": ['^\\{"minecraft:stone": 27\\}$'], "paste": ['"minecraft:stone": 27'],
+                "biome": ["gold_block"], "cut": ["minecraft:air"],
                 "console:copied": ["Slot: 4b", "minecraft:diamond", "count: 9"],
                 "console:restored": ["Slot: 4b", "minecraft:diamond", "count: 9"],
                 "console:clipboard": ["Slot: 4b", "minecraft:diamond", "count: 9"],
@@ -559,7 +565,9 @@ SCENARIOS = [
         "a /spawn", "wait 3", "probe spawn player pt00000", "b /spawn", "wait 3", "probe spawn_b player pt00001",
         "chat spawn",
     ]},
-    {"name": "InvSee++", "plugins": ["InvSee++"], "steps": [
+    {"name": "InvSee++", "plugins": ["InvSee++"],
+     "unsupported": {"why": "InvSee++ 0.31.24 refuses Paper 26.4.1 (its own version check)",
+                     "log": r"is not supported by this release of InvSee\+\+"}, "steps": [
         "con give pt00001 iron_ingot 7", "wait 1", "a /invsee pt00001", "wait 2", "probe open player pt00000",
         "chat open", "a !close", "wait 1", "b /invsee pt00000", "wait 1", "chat nonop",
     ]},
@@ -1213,3 +1221,179 @@ SUITE = [
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
     "Emotecraft", "Resource pack on the game port",
 ]
+
+# The answers of PlotSquared's setup wizard (/plot setup) up to a new plot world, as an admin gives
+# them: generator, plot area type, plot height, plot size, plot filling, bedrock, plot floor, wall
+# block, claimed wall block, road width, road height, road block, wall filling, wall height,
+# two yes/no settings, the world's name.
+PLOT_SETUP = ["PlotSquared", "normal", "62", "42", "stone", "true", "grass_block", "stone_slab", "sandstone_slab",
+              "7", "62", "quartz_block", "stone", "62", "true", "false"]
+# Paper 26.4 ignores the ChunkGenerator of a world a plugin creates (see the PlotSquared scenario):
+# without PlotSquared's road blocks around the spawn of the new world Paper is no reference.
+PLOT_GAP = {"reference_gap": "Paper 26.4 ignores the ChunkGenerator of a world a plugin creates (WorldCreator.generator):"
+                             " the plot world is Vanilla terrain without plots",
+            "gap_when": ["spawn", r"^(?!.*quartz_block)"]}
+# Hannes' plugin set (a server where admins hit a hang and refused calls): the world, building,
+# anti-cheat, NPC, teleport and player plugins together.
+PLUGIN_SET = ["PlotSquared", "FastAsyncWorldEdit", "Multiverse-Core", "ProtocolLib", "SkinsRestorer", "armor-stand-arms",
+              "ClickMobs", "Emotecraft", "FancyNpcs", "GrimAC", "PatPat", "RandomTeleport", "SetHome", "TAB",
+              "VillagerInABukkit"]
+
+# The release gate (scripts/scenario-test.sh --flows): real admin and player flows of the most used
+# plugins, plus the everyday interactions of players, on Paper and on Soulshale with the pinned
+# jars. Besides the differences, a hang, a crash, a refused call, a long wait or an anti-cheat flag
+# only on Soulshale fails a scenario (scenario_test.py HAZARDS).
+FLOWS = [
+    # The full setup wizard creates a new plot world; then a plot is claimed and built on.
+    {"name": "Flow: PlotSquared setup wizard", "plugins": ["PlotSquared", "WorldEdit", "Multiverse-Core"],
+     "mask": NUMBERS, "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], **PLOT_GAP,
+     "expect": {"worlds": ["(?i)huhu"], "spawn": ["quartz_block"]}, "steps": [
+        "a /plot setup", "wait 1", *(f"a /plot setup {answer}" for answer in PLOT_SETUP),
+        "a /plot setup Huhu", "wait 30", "chat setup", "probe worlds worlds", "probe spawn blocks huhu -3 60 -3 3 66 3",
+        "probe where world pt00000",
+        "con mv tp pt00000 huhu", "con mv tp pt00001 huhu", "wait 5", "chat _tp",
+        "a /plot auto", "wait 8", "probe auto player pt00000", "chat auto",
+        "a /plot info", "wait 2", "chat info",
+        "b /plot auto", "wait 8", "chat auto_b",
+        "run plots plot list all",
+    ]},
+    # Worlds with and without a generator: created, visited, rejoined in, removed and deleted.
+    {"name": "Flow: Multiverse worlds", "plugins": ["Multiverse-Core", "PlotSquared", "WorldEdit"],
+     # Paper ignores the generator (see PLOT_GAP): its bot drowns in the Vanilla terrain of flowgen.
+     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+", r"[Dd]rown", r"player\.joined"], "steps": [
+        "con mv create flowplain normal -s 7", "wait 25", "con mv create flowgen normal -s 7 -g PlotSquared", "wait 25",
+        "probe worlds worlds", "run list mv list",
+        "con mv tp pt00000 flowplain", "con mv tp pt00001 flowgen", "wait 5",
+        "probe a_in world pt00000", "probe b_in world pt00001",
+        # Joining again in a world of the plugin (where the players were).
+        "rejoin", "wait 5", "probe a_rejoined world pt00000", "probe b_rejoined world pt00001", "chat rejoin",
+        "a /mv tp world", "wait 3", "probe a_back world pt00000",
+        "con mv remove flowplain", "wait 3", "probe removed worlds",
+        "con mv config confirm-mode DISABLE_CONSOLE", "wait 1",
+        # The world a player is still in is deleted: the player is moved out first.
+        "con mv delete flowgen", "wait 8", "probe deleted worlds", "probe b_moved world pt00001",
+        "files gone world/dimensions/minecraft", "run relist mv list", "chat mv",
+    ]},
+    # A world of Multiverse created and entered by a player while TAB updates the tab list.
+    {"name": "Flow: Multiverse with TAB", "plugins": ["TAB", "Multiverse-Core"], "mask": NUMBERS + [r">>.*<<", r"\|\| .*"],
+     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], "steps": [
+        "con mv create flowtab normal -s 7", "wait 30", "a /mv tp flowtab", "wait 5", "probe a_in world pt00000",
+        "b /mv tp flowtab", "wait 5", "probe b_in world pt00001", "chat tp",
+    ]},
+    # A nether world of Multiverse entered by a player: where it lands (the nether's roof is no spot).
+    {"name": "Flow: Multiverse nether world", "plugins": ["Multiverse-Core"],
+     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], "steps": [
+        "con mv create flownether nether -s 7", "wait 30", "a /mv tp flownether", "wait 5", "probe a_in player pt00000",
+        "chat tp",
+    ]},
+    # A random teleport in the default world and in a world of Multiverse.
+    {"name": "Flow: Random teleport", "plugins": ["RandomTeleport", "Multiverse-Core"],
+     "mask": NUMBERS + [r"Teleported to [-#, ]+"],
+     # Its countdown (an action bar and a title each second): how many is timing.
+     "drop": [r"^actionbar: \d+s │", r"^title: \d+s$"], "steps": [
+        # Finding a spot loads chunks: on a busy machine it takes longer than the countdown.
+        "a /rtp", "wait 20", "chat rtp", "probe a_world world pt00000",
+        "run a_far execute if entity @a[name=pt00000,distance=40..]",
+        "b /rtp", "wait 20", "chat rtp_b",
+        "con mv create flowrtp normal -s 7", "wait 25", "con mv tp pt00000 flowrtp", "wait 3",
+        "a /rtp", "wait 20", "chat rtp_world", "probe a_world2 world pt00000",
+    ]},
+    # An NPC created where an admin stands in a world of Multiverse, seen after a rejoin.
+    {"name": "Flow: FancyNpcs", "plugins": ["FancyNpcs", "Multiverse-Core"], "steps": [
+        "con mv create flownpc normal -s 7", "wait 25", "con mv tp pt00000 flownpc", "con mv tp pt00001 flownpc", "wait 3",
+        "a /npc create flowguide", "wait 2", "a /npc list", "a /npc info flowguide", "wait 2", "chat create",
+        "rejoin", "wait 3", "a !players", "b !players", "wait 1", "chat rejoined",
+        "a /npc remove flowguide", "wait 1", "a /npc list", "chat removed",
+    ]},
+    # A player builds and breaks; an admin inspects the blocks, looks the changes up, rolls them back
+    # and restores them.
+    {"name": "Flow: CoreProtect", "plugins": ["CoreProtect"], "mask": NUMBERS,
+     "reference_gap": "CoreProtect 25.0 disables itself on Minecraft 26.4 (not supported)",
+     "expect": {"built": ['"minecraft:oak_planks": 2'], "rolled_back": ['"minecraft:air": 3'],
+                "restored": ['"minecraft:oak_planks": 2'], "chat:inspect": ["placed oak_planks"]}, "steps": [
+        "con setblock 4 200 -2 stone", "wait 1",
+        "con item replace entity pt00001 hotbar.0 with oak_planks 16", "b !slot 0",
+        "b !use 2 199 2 1", "b !use 3 199 2 1", "b !dig 4 200 -2", "wait 6",
+        "probe built blocks world 2 200 2 4 200 2",
+        "a /co inspect", "wait 1", "a !use 2 200 2 1", "wait 2", "a !dig 3 200 2", "wait 2", "a /co inspect", "chat inspect",
+        "a /co lookup u:pt00001 t:1h", "wait 4", "chat lookup",
+        "a /co rollback u:pt00001 t:1h r:20", "wait 8", "probe rolled_back blocks world 2 200 2 4 200 2",
+        "probe stone blocks world 4 200 -2 4 200 -2", "chat rollback",
+        "a /co restore u:pt00001 t:1h r:20", "wait 8", "probe restored blocks world 2 200 2 4 200 2", "chat restore",
+    ]},
+    # Sneaking, sprinting, game mode changes, creative flight, teleports and a rejoin with GrimAC
+    # watching: it may flag no check Paper's GrimAC does not flag (the load bot's moves carry no
+    # input and no physics, so walks and jumps are left out: both sides flag those).
+    {"name": "Flow: GrimAC movement", "plugins": ["GrimAC"], "mask": NUMBERS, "steps": [
+        "con gamemode survival @a", "wait 3", "b !sneak", "wait 2", "b !unsneak", "b !sprint", "wait 2", "b !unsprint",
+        "con tp pt00001 5.5 200 2.5", "wait 2", "con tp pt00001 3.5 200 0.5", "wait 2",
+        "con gamemode creative @a", "wait 1", "movement spread:6", "wait 6", "movement still",
+        "con tp @a 0.5 200 0.5", "wait 3", "con tp pt00001 3.5 200 0.5", "con gamemode survival @a", "wait 3",
+        "rejoin", "wait 5", "b !sneak", "wait 1", "b !unsneak", "wait 3", "chat moved",
+    ]},
+    # TAB's tab list header and footer and its list names after a reload and a rejoin.
+    # Whether a join message comes before or after the next tab list update is timing.
+    {"name": "Flow: TAB", "plugins": ["TAB"], "mask": NUMBERS + [r">>.*<<", r"\|\| .*"], "drop": [r"player\.joined"],
+     "steps": [
+        "con tab reload", "wait 5", "chat tab", "probe list player pt00000", "rejoin", "wait 5", "chat rejoined",
+        "probe relist player pt00001",
+    ]},
+    # Clicks on mobs and players of the player plugins: a mob picked up, a villager into a bucket, an
+    # armor stand placed, a player patted.
+    {"name": "Flow: Mob and player clicks", "plugins": ["ClickMobs", "VillagerInABukkit", "armor-stand-arms", "PatPat"],
+     "steps": [
+        "con summon pig 2 200 -2 {NoAI:1b}", "con summon villager 6 200 -2 {NoAI:1b}", "wait 2",
+        "con gamemode survival pt00001", "b !sneak", "wait 1",
+        "b !interact {eid:world 2 200 -2 2 PIG}", "wait 2", "probe pig entities world 2 200 -2 2", "probe b_inv player pt00001",
+        "b !unsneak", "con item replace entity pt00001 weapon.mainhand with bucket", "wait 1",
+        "b !interact {eid:world 6 200 -2 2 VILLAGER}", "wait 2", "probe villager entities world 6 200 -2 2",
+        "probe b_inv2 player pt00001",
+        "con item replace entity pt00000 weapon.mainhand with armor_stand", "a !use 0 199 -2 1", "wait 2",
+        "run stand data get entity @e[type=armor_stand,limit=1,sort=nearest,x=0,y=200,z=-2] ShowArms",
+        "con item replace entity pt00000 weapon.mainhand with air", "a !sneak",
+        "a !interact {eid:world 3.5 200 0.5 2 pt00001}", "wait 1", "a !unsneak", "chat clicks",
+    ]},
+    # What every player does: chat and commands, a chest, hitting a mob, damage, death and respawn,
+    # a nether portal there and back, other dimensions, quitting and joining again.
+    # When an advancement's message comes (a diamond taken from the chest) is timing.
+    {"name": "Flow: Everyday interactions", "plugins": [], "mask": NUMBERS, "drop": [r"chat\.type\.advancement"], "steps": [
+        "a hello everyone", "b /me waves", "b /msg pt00000 hi there", "a /give pt00001 bread 3", "wait 1", "chat talk",
+        "con setblock 2 200 -2 chest[facing=south]", "con item replace block 2 200 -2 container.0 with diamond 5",
+        "con item replace block 2 200 -2 container.1 with oak_log 7", "wait 1",
+        "b !use 2 200 -2 1", "wait 1", "b !shift 0", "b !click 1", "b !click 40", "b !close", "wait 1",
+        "probe b_inv player pt00001", "run chest data get block 2 200 -2 Items",
+        "con summon zombie 6 200 -2 {NoAI:1b}", "con gamemode survival pt00001", "wait 1",
+        "b !attack {eid:world 6 200 -2 2 ZOMBIE}", "wait 1", "b !attack {eid:world 6 200 -2 2 ZOMBIE}", "wait 1",
+        "run zombie data get entity @e[type=zombie,limit=1,sort=nearest,x=6,y=200,z=-2] Health",
+        # The health after it is timing (natural regeneration): what the command reports.
+        "run hurt damage pt00001 5 minecraft:generic",
+        "con spawnpoint pt00001 3 200 0", "con kill pt00001", "wait 4",
+        # Where exactly a player respawns around the world spawn is random: whether at its spawn point.
+        "run respawned execute if entity @a[name=pt00001,x=3,y=200,z=0,distance=..2]", "chat death",
+        "con fill -4 200 -3 -1 204 -3 obsidian", "con fill -3 201 -3 -2 203 -3 air", "con setblock -3 201 -3 fire",
+        "wait 1", "probe portal blocks world -3 201 -3 -2 203 -3",
+        "con tp pt00000 -2.0 201 -2.5", "await 20 world pt00000 ~ nether", "probe a_nether world pt00000",
+        "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", 'await 20 world pt00000 ~ "world"',
+        "probe a_back world pt00000",
+        "con execute in minecraft:the_end run tp pt00001 0.5 100 0.5", "wait 3", "probe b_end world pt00001",
+        "rejoin", "wait 3", "probe b_rejoined world pt00001", "chat rejoin",
+        "con execute in minecraft:overworld run tp pt00001 3.5 200 0.5", "wait 2", "probe b_back world pt00001",
+    ]},
+    # The whole plugin set on one server: a join in a world of Multiverse, a random teleport, an NPC,
+    # a plot, then a new plot world through the setup wizard (the flow that hung a server).
+    {"name": "Flow: Plugin set", "plugins": PLUGIN_SET, "mask": NUMBERS,
+     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+", r"third-party launchers"],
+     "no_reference": "FastAsyncWorldEdit 2.16.3 stops Paper 26.4.1 at its start (see FastAsyncWorldEdit)",
+     "expect": {"worlds": ["(?i)huhu"], "spawn": ["quartz_block"]}, "steps": [
+        "con mv create flowset normal -s 7", "wait 25", "con mv tp pt00000 flowset", "con mv tp pt00001 flowset",
+        "wait 3", "rejoin", "wait 5", "chat join",
+        "a /rtp", "wait 8", "chat rtp", "a /npc create flowguide", "wait 2", "chat npc",
+        "a /sethome flowhome", "wait 1", "chat home",
+        "a /plot setup", "wait 1", *(f"a /plot setup {answer}" for answer in PLOT_SETUP),
+        "a /plot setup Huhu", "wait 30", "chat setup", "probe worlds worlds", "probe spawn blocks huhu -3 60 -3 3 66 3",
+        "con mv tp pt00000 huhu", "wait 5", "a /plot auto", "wait 8", "chat auto",
+        "con gamemode survival pt00001", "b !sneak", "wait 2", "b !unsneak", "chat end",
+    ]},
+] + [s for s in SCENARIOS if s["name"] in (
+    "FastAsyncWorldEdit", "SkinsRestorer", "Emotecraft", "InvSee++", "SetHome", "FancyNpcs", "GrimAC",
+    "CoreProtect", "Multiverse-Core", "PlotSquared")]

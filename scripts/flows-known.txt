@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Registered findings of the plugin flow release gate (scripts/scenario-test.sh --flows, the
+# scenarios of FLOWS in scripts/scenarios.py): known and tracked, so the gate fails only on new
+# ones. One per line: a regular expression on the finding's key "<scenario> | <kind>: <detail>"
+# (kinds: broken, hazard, flag, error, diff), a tab, the reason with its ticket. Remove a line once
+# its cause is fixed (the report lists the lines that matched nothing).
+^Flow: Mob and player clicks \| (error: .*VillagerInABukkit.*Remove minecraft:home|diff: (villager|b_inv2)$)	Villager.setMemory(..., null) in an event handler fails with status 5: VillagerInABukkit cannot bucket a villager (#1929)
+^InvSee\+\+ \| error: 	InvSee++ 0.31.24 refuses Minecraft 26.4.1, also on Paper (#1823)
+^Flow: Random teleport \| hazard: watchdog: 	With RandomTeleport the watchdog fires (#1931)
+^Flow: Multiverse nether world \| diff: (a_in|chat:tp)$	A player entering a nether world of Multiverse lands on the nether's roof and gets no enter_the_nether advancement (#1933)
+^Flow: Plugin set \| (diff: (_plugins|worlds|spawn)$|error: (Error enabling PlotSquared: java.lang.LinkageError|Cannot execute command 'plot' in plugin PlotSquared))	PlotSquared does not enable beside FastAsyncWorldEdit: LinkageError, two WorldEdit World classes (#1936)
+^Flow: TAB \| hazard: watchdog: 	TAB's tasks block the server thread for over 40 s (#1937)
+^Flow: Plugin set \| (hazard: refused|error: plugin openbukkit: a call).*reason=reentrant	With the whole plugin set, calls on a joining player are refused as reentrant (#1923)

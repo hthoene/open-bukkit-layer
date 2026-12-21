@@ -256,6 +256,10 @@ final class SelfTestEvents {
             all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
         }
         check(all, "Bukkit event classes map to their native events");
+        check(
+                Integer.valueOf(org.openbukkit.abi.SoulEvents.EVENT_PROJECTILE_HIT)
+                        .equals(Events.KINDS.get("com/destroystokyo/paper/event/entity/ProjectileCollideEvent")),
+                "Paper's ProjectileCollideEvent comes with the projectile hit");
         menuEventKinds();
         protectionEvents();
         VStatistics.Parsed jump = VStatistics.parse("minecraft.custom:minecraft.jump");

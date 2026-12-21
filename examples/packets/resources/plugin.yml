@@ -9,5 +9,7 @@ commands:
     description: Sends a title packet through ProtocolLib to the player.
   plinv:
     description: Sends the player's inventory again and replaces the inventory packet with one of empty slots, as AuthMe does.
+  plstall:
+    description: Holds the server thread for some milliseconds and tells whether the player's tick end packets reached ProtocolLib meanwhile.
   pltypes:
     description: Names the packet types ProtocolLib knows but cannot find on this server.

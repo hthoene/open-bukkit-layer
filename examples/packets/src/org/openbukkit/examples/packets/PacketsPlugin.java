@@ -27,11 +27,16 @@ import org.bukkit.plugin.java.JavaPlugin;
  * {@code /plsend} that sends a title packet it built itself and {@code /pltypes} that names the
  * packet types ProtocolLib knows but cannot find on this server. {@code /plinv} sends the player's
  * inventory again and, as AuthMe hides it, reads the inventory packet, cancels it and sends one
- * with only empty slots instead.
+ * with only empty slots instead. {@code /plstall <ms>} holds the server thread and tells whether the
+ * player's tick end packets reached ProtocolLib's listener meanwhile (on Paper they arrive on the
+ * network threads).
  */
 public final class PacketsPlugin extends JavaPlugin {
     private ProtocolManager packets;
     private final Set<UUID> hiding = ConcurrentHashMap.newKeySet();
+    /** When each player's last tick end packets reached the listener (newest last). */
+    private final java.util.Map<UUID, java.util.concurrent.ConcurrentLinkedDeque<Long>> tickEnds =
+            new ConcurrentHashMap<>();
 
     @Override
     public void onEnable() {
@@ -53,6 +58,19 @@ public final class PacketsPlugin extends JavaPlugin {
                         Player player = event.getPlayer();
                         if (hiding.remove(player.getUniqueId())) {
                             hideInventory(event, player);
+                        }
+                    }
+                });
+        packets.addPacketListener(
+                new PacketAdapter(this, ListenerPriority.MONITOR, PacketType.Play.Client.CLIENT_TICK_END) {
+                    @Override
+                    public void onPacketReceiving(PacketEvent event) {
+                        var times = tickEnds.computeIfAbsent(
+                                event.getPlayer().getUniqueId(),
+                                id -> new java.util.concurrent.ConcurrentLinkedDeque<>());
+                        times.addLast(System.nanoTime());
+                        while (times.size() > 400) {
+                            times.pollFirst();
                         }
                     }
                 });
@@ -85,6 +103,10 @@ public final class PacketsPlugin extends JavaPlugin {
         if (!(sender instanceof Player player)) {
             return false;
         }
+        if (command.getName().equals("plstall") && args.length == 1) {
+            stall(player, Long.parseLong(args[0]));
+            return true;
+        }
         if (command.getName().equals("plinv")) {
             hiding.add(player.getUniqueId());
             player.updateInventory();
@@ -94,6 +116,21 @@ public final class PacketsPlugin extends JavaPlugin {
         title.getChatComponents().write(0, WrappedChatComponent.fromText("Title from ProtocolLib"));
         packets.sendServerPacket(player, title);
         return true;
+    }
+
+    private void stall(Player player, long millis) {
+        long start = System.nanoTime();
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        long end = System.nanoTime();
+        var times = tickEnds.getOrDefault(player.getUniqueId(), new java.util.concurrent.ConcurrentLinkedDeque<>());
+        long during = times.stream().filter(t -> t > start && t < end).count();
+        // A client sends one per tick: at least half of them while the server thread waited.
+        boolean arrived = during * 50 * 2 >= millis;
+        player.sendMessage("tick ends during the stall: " + (arrived ? "arrived" : "held back"));
     }
 
     private void hideInventory(PacketEvent event, Player player) {

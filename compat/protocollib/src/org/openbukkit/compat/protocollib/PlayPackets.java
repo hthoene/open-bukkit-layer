@@ -21,7 +21,14 @@ final class PlayPackets {
 
     private static volatile boolean done;
 
-    static synchronized void init() {
+    static void init() {
+        if (!done) {
+            build();
+        }
+    }
+
+    /** Once, before the first look: the packet listeners look on many network threads at once. */
+    private static synchronized void build() {
         if (done) {
             return;
         }

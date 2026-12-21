@@ -985,6 +985,19 @@ SCENARIOS = [
         "con cv bar", "con cv board", "con cv border", "wait 1", "con kick pt00001", "wait 3", "view quit",
         "run players_quit cv players",
     ]},
+    # Keys of a translation a plugin registers with Adventure's global translator in a boss bar, a
+    # scoreboard, a team prefix, the tab list header, a broadcast, a menu title, a kick and the
+    # console: each rendered for the player's (and the console's) locale as on Paper.
+    {"name": "Plugin translations", "plugins": ["local:clientviews"],
+     "drop": [r"view: got "],
+     "expect": {"view:translated": [r"Translated bar", r"Translated side", r"Translated prefix", r"Translated header",
+                                    r"Translated broadcast", r"Translated menu"],
+                "chat:kicked": [r"Translated kick"], "log:translated": [r"Translated log", r"Translated console",
+                                                                       r"plain: Translated item"]},
+     "steps": [
+        "con cv translated", "wait 2", "view translated", "con cv translatedkick", "wait 2", "chat kicked",
+        "log translated Translated|plain:",
+    ]},
     # Plugins of their own kind that show per-player views on 26.x: a sidebar, tab list teams and
     # boss bar announcements, as the bots' clients keep them.
     {"name": "DonutScoreboard", "plugins": ["DonutScoreboard"], "mask": NUMBERS,

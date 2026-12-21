@@ -1210,6 +1210,8 @@ public final class Layer implements JvmPlugin {
             NmsMode.collectBootstrapGarbage();
             if (!bare) {
                 server.scheduler.sync(null, this::trimIdle, 400, 400, VScheduler.GLOBAL);
+                // Translations a plugin registers later (item names reach the host without Texts.json).
+                server.scheduler.sync(null, PacketTranslations::check, 20, 20, VScheduler.GLOBAL);
             }
             IdleGc.schedule(server);
             ClassCache.schedule(server);

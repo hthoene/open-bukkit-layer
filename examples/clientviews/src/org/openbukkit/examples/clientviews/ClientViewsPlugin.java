@@ -2,10 +2,16 @@
 package org.openbukkit.examples.clientviews;
 
 import java.net.URI;
+import java.text.MessageFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.kyori.adventure.translation.GlobalTranslator;
+import net.kyori.adventure.translation.TranslationStore;
 import org.bukkit.Bukkit;
 import org.bukkit.EntityEffect;
 import org.bukkit.Location;
@@ -48,6 +54,7 @@ public final class ClientViewsPlugin extends JavaPlugin {
     private BossBar bar;
     private Scoreboard board;
     private WorldBorder border;
+    private TranslationStore.StringBased<MessageFormat> translations;
 
     private static Player player(String name) {
         Player p = Bukkit.getPlayerExact(name);
@@ -137,11 +144,52 @@ public final class ClientViewsPlugin extends JavaPlugin {
                                 + names(List.copyOf(b.getTrackedBy())));
             case "shots" -> shots(a, b);
             case "swing" -> a.swingMainHand();
+            case "translated" -> translated(b);
+            case "translatedkick" -> b.kick(Component.translatable("cv.kick"));
             default -> {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * Texts with keys of a translation the plugin registers with Adventure's global translator, in
+     * every place Paper renders them for b's locale (and the console's).
+     */
+    private void translated(Player b) {
+        if (translations == null) {
+            translations = TranslationStore.messageFormat(Key.key("openbukkitclientviews", "texts"));
+            for (String key :
+                    List.of("bar", "side", "prefix", "menu", "header", "broadcast", "item", "log", "console", "kick")) {
+                translations.register("cv." + key, Locale.US, new MessageFormat("Translated " + key));
+            }
+            GlobalTranslator.translator().addSource(translations);
+        }
+        b.showBossBar(net.kyori.adventure.bossbar.BossBar.bossBar(
+                Component.translatable("cv.bar"),
+                0.5f,
+                net.kyori.adventure.bossbar.BossBar.Color.GREEN,
+                net.kyori.adventure.bossbar.BossBar.Overlay.PROGRESS));
+        Scoreboard tb = Bukkit.getScoreboardManager().getNewScoreboard();
+        tb.registerNewObjective("tside", Criteria.DUMMY, Component.translatable("cv.side"))
+                .setDisplaySlot(DisplaySlot.SIDEBAR);
+        Team team = tb.registerNewTeam("tteam");
+        team.prefix(Component.translatable("cv.prefix"));
+        team.addEntry("pt00001");
+        b.setScoreboard(tb);
+        b.sendPlayerListHeader(Component.translatable("cv.header"));
+        Bukkit.broadcast(Component.translatable("cv.broadcast"));
+        ItemStack stack = new ItemStack(Material.STONE);
+        stack.editMeta(m -> m.displayName(Component.translatable("cv.item")));
+        org.bukkit.inventory.Inventory menu = Bukkit.createInventory(null, 9, Component.translatable("cv.menu"));
+        menu.setItem(0, stack);
+        b.openInventory(menu);
+        getComponentLogger().info(Component.translatable("cv.log"));
+        Bukkit.getConsoleSender().sendMessage(Component.translatable("cv.console"));
+        getLogger()
+                .info("plain: "
+                        + PlainTextComponentSerializer.plainText().serialize(Component.translatable("cv.item")));
     }
 
     private static String names(List<Player> players) {

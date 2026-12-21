@@ -1389,6 +1389,27 @@ PLUGIN_SET = ["PlotSquared", "FastAsyncWorldEdit", "Multiverse-Core", "ProtocolL
 # plugins, plus the everyday interactions of players, on Paper and on Soulshale with the pinned
 # jars. Besides the differences, a hang, a crash, a refused call, a long wait or an anti-cheat flag
 # only on Soulshale fails a scenario (scenario_test.py HAZARDS).
+# HuskSync on the scenario's own Redis and MariaDB (scripts/scenario_services.py).
+HUSKSYNC_CONFIG = """check_for_updates: false
+database:
+  type: MARIADB
+  credentials:
+    host: 127.0.0.1
+    port: {mysql_port}
+    database: scenario
+    username: root
+    password: ''
+redis:
+  credentials:
+    host: 127.0.0.1
+    port: {redis_port}
+synchronization:
+  network_latency_milliseconds: 200
+  features:
+    persistent_data: true
+    attributes: true
+"""
+
 FLOWS = [
     # spark's API as Paper bundles it, without the spark plugin: FakePlayerPlugin reads it when it
     # enables, then an admin spawns a bot.
@@ -1595,6 +1616,21 @@ FLOWS = [
         "a /plot setup Huhu", "wait 30", "chat setup", "probe worlds worlds", "probe spawn blocks huhu -3 60 -3 3 66 3",
         "con mv tp pt00000 huhu", "wait 5", "a /plot auto", "wait 8", "chat auto",
         "con gamemode survival pt00001", "b !sneak", "wait 2", "b !unsneak", "chat end",
+    ]},
+    # HuskSync (Redis and MariaDB) saves a player's data when they leave and applies it when they
+    # join again: inventory, ender chest, level, effects, maximum health, and their persistent data
+    # through NBT-API (cleared, then the saved compound merged into it).
+    {"name": "Flow: HuskSync", "plugins": ["HuskSync"], "services": ["redis", "mariadb"], "mask": NUMBERS,
+     "files": {"plugins/HuskSync/config.yml": HUSKSYNC_CONFIG},
+     "expect": {"synced": ['"number": 42', r'kept \\"quoted', '"nested": "1.5 inner"', '"ender": "minecraft:emerald 3"',
+                           '"level": 7', "minecraft:speed 1", '"max_health": 30'],
+                "state": ["DIAMOND x5"]}, "steps": [
+        "wait 3", "probe set player_data_set pt00001",
+        "con give pt00001 diamond 5", "con item replace entity pt00001 enderchest.0 with emerald 3",
+        "con xp add pt00001 7 levels", "con effect give pt00001 minecraft:speed 600 1",
+        "con attribute pt00001 minecraft:max_health base set 30", "wait 2",
+        "rejoin", "wait 8", "probe synced player_data pt00001", "probe state player pt00001",
+        "rejoin", "wait 8", "probe again player_data pt00001", "chat sync",
     ]},
 ] + [s for s in SCENARIOS if s["name"] in (
     "FastAsyncWorldEdit", "SkinsRestorer", "Emotecraft", "InvSee++", "SetHome", "FancyNpcs", "GrimAC",

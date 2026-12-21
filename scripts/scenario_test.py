@@ -46,6 +46,7 @@ Step syntax (strings):
                            straight:walk, ...), e.g. a walk for an anti-cheat plugin to watch
 In a bot step {eid:<world> <x> <y> <z> <r> <TYPE or player>} is the entity id of the entity of that
 type (or that player) nearest to the place on that server (for !attack and !interact).
+A scenario's "services" (redis, mariadb) start per side before its server (scripts/scenario_services.py).
 
 --flows runs the release gate (scenarios.FLOWS, the jars pinned in --lock): besides the
 differences, a scenario fails on what Soulshale's log must never show (HAZARDS: refused plugin
@@ -73,6 +74,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plugin_lock  # noqa: E402
 import plugin_test as pt  # noqa: E402
+import scenario_services  # noqa: E402
 import scenarios as sc  # noqa: E402
 
 BOTS = {"a": "pt00000", "b": "pt00001"}
@@ -245,6 +247,7 @@ class Side:
         self.hung = False
         self.log_text = ""
         self.all_errors = self.errors = []
+        self.services = scenario_services.Services(scenario.get("services", []), self.work)
         self.prepare(jars)
 
     def prepare(self, jars):
@@ -290,7 +293,7 @@ class Side:
             full = os.path.join(self.work, path)
             os.makedirs(os.path.dirname(full), exist_ok=True)
             with open(full, "wb" if isinstance(content, bytes) else "w") as fh:
-                fh.write(content)
+                fh.write(content if isinstance(content, bytes) else self.services.fill(content))
         with open(os.path.join(self.work, "server.properties"), "w") as fh:
             fh.write(pt.PROPERTIES.format(port=self.port) + "gamemode=survival\nwhite-list=false\nenforce-whitelist=false\n")
         with open(os.path.join(self.work, "eula.txt"), "w") as fh:
@@ -527,6 +530,7 @@ PRELUDE = [
 def run_side(side):
     """Starts the server, runs the prelude and the steps; the recorded results by label."""
     try:
+        side.services.start()
         side.start()
         if not side.ready():
             return
@@ -543,6 +547,7 @@ def run_side(side):
         side.error = f"harness: {e}"
     finally:
         side.stop()
+        side.services.stop()
         text = side.server.text() if side.server else ""
         earlier = os.path.join(side.work, "server.log.1")
         if os.path.exists(earlier):

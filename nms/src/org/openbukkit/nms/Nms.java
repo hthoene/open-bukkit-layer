@@ -636,6 +636,20 @@ public final class Nms {
         return Mirrors.player(uuid);
     }
 
+    /** The mirror of a player a plugin placed itself ({@code placeNewPlayer}); null for any other. */
+    public static ServerPlayer placedMirror(UUID uuid) {
+        ServerPlayer p = FakePlayers.any() ? Mirrors.player(uuid) : null;
+        return p != null && FakePlayers.placed(p) ? p : null;
+    }
+
+    /**
+     * A listener set a placed player's motion on its mirror during its hurt, and the server's player
+     * took it: the hurt's knockback goes on from it, and the mirror takes the result between ticks.
+     */
+    public static void motionSet(ServerPlayer mirror) {
+        FakePlayers.hurt(mirror);
+    }
+
     /** A player joined: the mirror, and the player's tapped connection is in play from now on. */
     public static ServerPlayer joined(UUID uuid) {
         Taps.joined(uuid);

@@ -20,8 +20,9 @@ import net.minecraft.server.network.ServerCommonPacketListenerImpl;
  * the start of each tick, checked like any client's. A position Soulshale sets itself (a teleport,
  * a correction of a refused move) goes back to the mirror. The motion Soulshale gives the player
  * (a hit's knockback, {@code setVelocity}, an explosion's push) goes to the mirror and the plugin's
- * connection at the start of the next tick, as Paper moves its player and sends that connection
- * the packets. Citizens' player NPCs come through {@code addFreshEntity}, not here.
+ * connection between ticks, as Paper's tracker sends that connection the packets at the end of the
+ * tick, before the plugins' next tasks. Citizens' player NPCs come through {@code addFreshEntity},
+ * not here.
  */
 final class FakePlayers {
     private FakePlayers() {}
@@ -43,6 +44,10 @@ final class FakePlayers {
         final double[] sent = new double[5];
         final double[] before = new double[5];
         int sentTick;
+        /** A damage listener set the mirror's motion: the hurt's result goes to the mirror between ticks. */
+        volatile boolean hurt;
+        /** The tick ({@link Nms#ticks}) whose first motion packet echoes a hurt the mirror already took. */
+        int echoAt = -1;
 
         Fake(ServerPlayer player) {
             this.player = player;
@@ -196,7 +201,6 @@ final class FakePlayers {
             }
             // A teleport of Soulshale's first: a move from before it would take the player back.
             refresh(p, info);
-            motion(p, e.getKey());
             double[] now = {p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()};
             synchronized (fake) {
                 if (same(fake.sent, now)) {
@@ -214,19 +218,67 @@ final class FakePlayers {
                 Nms.host().receivePacket(e.getKey(), tickEnd());
             }
         }
+        if (!FAKES.isEmpty()) {
+            Nms.host().betweenTicks(FakePlayers::betweenTicks);
+        }
+    }
+
+    /**
+     * A damage listener set a placed player's motion on its mirror ({@code setDeltaMovement}, as
+     * bot plugins do on a hit) and Soulshale's player took it, so the hurt's knockback went on from
+     * it: on Paper both are the player's own motion at once, so the mirror takes Soulshale's result
+     * between ticks, before the plugins' next tasks move it.
+     */
+    static void hurt(ServerPlayer player) {
+        if (FAKES.get(player.getUUID()) instanceof Fake fake && fake.player == player) {
+            fake.hurt = true;
+        }
+    }
+
+    /** Between ticks: each placed player's motion packets of this tick, and the results of hurts. */
+    private static void betweenTicks() {
+        int tick = Nms.ticks();
+        for (Map.Entry<UUID, Fake> e : FAKES.entrySet()) {
+            Fake fake = e.getValue();
+            ServerPlayer p = fake.player;
+            if (Mirrors.byUuid(e.getKey()) != p) {
+                continue;
+            }
+            boolean moved = motion(fake, e.getKey(), tick);
+            if (fake.hurt) {
+                fake.hurt = false;
+                net.minecraft.world.phys.Vec3 v = Nms.host().velocity(e.getKey());
+                if (v != null && !moved) {
+                    p.setDeltaMovement(v);
+                    // A hurt after the tracker (the console's): its motion goes out with the next tick's.
+                    fake.echoAt = tick + 1;
+                }
+            }
+        }
     }
 
     /**
      * The motion Soulshale gave a placed player since the last tick: Paper sets it on the player
      * itself ({@code setDeltaMovement}, an explosion's {@code push}) and sends it to the player's
      * connection, where a bot plugin's listener moves its player by it.
+     *
+     * @return whether a {@code set_entity_motion} came
      */
-    private static void motion(ServerPlayer p, UUID uuid) {
+    private static boolean motion(Fake fake, UUID uuid, int tick) {
+        ServerPlayer p = fake.player;
+        boolean moved = false;
         byte[] body;
         for (int i = 0; i < KEPT_PACKETS && (body = Nms.host().takeFakePacket(uuid)) != null; i++) {
             net.minecraft.network.protocol.Packet<?> packet = Nms.decodeClientbound(body);
             if (packet instanceof ClientboundSetEntityMotionPacket m && m.id() == p.getId()) {
-                p.setDeltaMovement(m.movement());
+                moved = true;
+                if (fake.echoAt == tick) {
+                    // The motion of a hurt the mirror took already: Paper sends the player's motion now.
+                    fake.echoAt = -1;
+                    packet = new ClientboundSetEntityMotionPacket(p.getId(), p.getDeltaMovement());
+                } else {
+                    p.setDeltaMovement(m.movement());
+                }
             } else if (packet instanceof ClientboundAddEntityMotionPacket a && a.id() == p.getId()) {
                 p.push(a.impulse());
             } else {
@@ -239,6 +291,7 @@ final class FakePlayers {
                 p.connection.send(packet);
             }
         }
+        return moved;
     }
 
     private static volatile byte[] tickEnd;

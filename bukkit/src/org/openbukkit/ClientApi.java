@@ -62,7 +62,9 @@ final class ClientApi {
 
     /** A record of {@code size} bytes with its size field at {@code sizeField}. */
     private static MemorySegment record(Native.Scratch s, long size, long sizeField) {
-        MemorySegment r = s.alloc(size);
+        // Zeroed: scratch memory keeps what earlier calls wrote, and a field a caller leaves
+        // out (flags) must not take that.
+        MemorySegment r = s.alloc(size).fill((byte) 0);
         r.set(JAVA_INT, sizeField, (int) size);
         return r;
     }

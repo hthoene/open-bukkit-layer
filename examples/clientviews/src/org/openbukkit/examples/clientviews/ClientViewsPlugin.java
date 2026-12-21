@@ -160,8 +160,19 @@ public final class ClientViewsPlugin extends JavaPlugin {
     private void translated(Player b) {
         if (translations == null) {
             translations = TranslationStore.messageFormat(Key.key("openbukkitclientviews", "texts"));
-            for (String key :
-                    List.of("bar", "side", "prefix", "menu", "header", "broadcast", "item", "log", "console", "kick")) {
+            for (String key : List.of(
+                    "bar",
+                    "side",
+                    "prefix",
+                    "menu",
+                    "header",
+                    "broadcast",
+                    "item",
+                    "log",
+                    "console",
+                    "kick",
+                    "mob",
+                    "frame")) {
                 translations.register("cv." + key, Locale.US, new MessageFormat("Translated " + key));
             }
             GlobalTranslator.translator().addSource(translations);
@@ -185,6 +196,21 @@ public final class ClientViewsPlugin extends JavaPlugin {
         org.bukkit.inventory.Inventory menu = Bukkit.createInventory(null, 9, Component.translatable("cv.menu"));
         menu.setItem(0, stack);
         b.openInventory(menu);
+        // A named mob and an item frame with a named item (entity data) in b's sight.
+        World world = b.getWorld();
+        Location at = b.getLocation().getBlock().getLocation();
+        world.spawn(at.clone().add(3, 0, 0), org.bukkit.entity.Pig.class, pig -> {
+            pig.setAI(false);
+            pig.customName(Component.translatable("cv.mob"));
+            pig.setCustomNameVisible(true);
+        });
+        world.getBlockAt(at.clone().add(-3, 0, 0)).setType(Material.STONE);
+        ItemStack framed = new ItemStack(Material.STONE);
+        framed.editMeta(m -> m.displayName(Component.translatable("cv.frame")));
+        world.spawn(at.clone().add(-2, 0, 0), org.bukkit.entity.ItemFrame.class, frame -> {
+            frame.setFacingDirection(org.bukkit.block.BlockFace.EAST, true);
+            frame.setItem(framed);
+        });
         getComponentLogger().info(Component.translatable("cv.log"));
         Bukkit.getConsoleSender().sendMessage(Component.translatable("cv.console"));
         getLogger()

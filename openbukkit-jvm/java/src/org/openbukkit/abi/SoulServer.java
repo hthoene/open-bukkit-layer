@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.server 1.9: its constants, records and functions. */
+/** Interface soulshale.server 1.10: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulServer {
     private SoulServer() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 9;
+    public static final int VERSION_MINOR = 10;
 
     // Constants tick_flag.
     public static final int TICK_FLAG_FROZEN = 1;
@@ -53,6 +53,31 @@ public final class SoulServer {
             JAVA_INT.withName("max_players")).withName("ServerStats");
     }
 
+    /** Record TickWindowStats: layout, size and field offsets. */
+    public static final class TickWindowStats {
+        private TickWindowStats() {}
+        public static final long SIZE = 64;
+        public static final long size = 0;
+        public static final long ticks = 4;
+        public static final long tps = 8;
+        public static final long mean = 16;
+        public static final long median = 24;
+        public static final long p95 = 32;
+        public static final long min = 40;
+        public static final long max = 48;
+        public static final long percentile = 56;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("ticks"),
+            JAVA_DOUBLE.withName("tps"),
+            JAVA_DOUBLE.withName("mean"),
+            JAVA_DOUBLE.withName("median"),
+            JAVA_DOUBLE.withName("p95"),
+            JAVA_DOUBLE.withName("min"),
+            JAVA_DOUBLE.withName("max"),
+            JAVA_DOUBLE.withName("percentile")).withName("TickWindowStats");
+    }
+
     /** Record AccessEntry: layout, size and field offsets. */
     public static final class AccessEntry {
         private AccessEntry() {}
@@ -73,7 +98,7 @@ public final class SoulServer {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.server";
     public static final int MAJOR = 1;
-    public static final int MINOR = 9;
+    public static final int MINOR = 10;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -583,6 +608,21 @@ public final class SoulServer {
             throw Native.rethrow(t);
         } finally {
             if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_tick_window {
+        static final MethodHandle H = Native.link(T.TABLE, "server.tick_window", 272, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_DOUBLE, ADDRESS), false);
+    }
+    /** server.tick_window [global] -> TickWindowStats (normal). */
+    public static int tick_window(int plugin, int ticks, double percentile, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_tick_window.H.invokeExact(plugin, ticks, percentile, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
             Native.bump();
         }
     }

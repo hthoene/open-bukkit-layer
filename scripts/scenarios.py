@@ -966,11 +966,10 @@ SCENARIOS = [
          "console:players_quit": {"why": "Paper's BossBar.getPlayers still lists a player that quit; Soulshale"
                                           " drops it with the quit",
                                    "expect": [r"bar players: \[\], b online: false"]},
-         "view:swing": {"why": "Paper 26.4 sends no animate packet for swingMainHand of a player;"
-                               " Soulshale sends Vanilla's swing to the trackers and the player itself",
-                        "expect": [r'"pt00000": \[[^]]*view: got animate self action=0',
-                                   r'"pt00001": \[[^]]*view: got animate other action=0', r"^(?!.*violation)"]},
      },
+     # swingMainHand reaches the trackers and the player itself (Vanilla's swing_animation).
+     "expect": {"view:swing": [r'"pt00000": \[[^]]*view: got swing self hand=MainHand ',
+                               r'"pt00001": \[[^]]*view: got swing other hand=MainHand ']},
      "steps": [
         "view _prelude",
         "con cv bar", "con cv board", "con cv border", "wait 1", "view setup",

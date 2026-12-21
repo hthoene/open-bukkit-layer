@@ -26,6 +26,8 @@ Step syntax (strings):
                            (load bot actions; the clicks go to the menu opened last),
                            !customclick <id> [key=value ...] (a dialog's custom click with inputs)
   rejoin                   disconnect the bots and join again with the same names
+  relogin                  the bots join a second time while they are online: the server ends their
+                           older sessions
   wait <seconds>
   until <a|b> <regex> [s]  waits until the bot got a matching chat line (at most s seconds, 20)
   await <s> <query> ~ <regex>
@@ -38,6 +40,8 @@ Step syntax (strings):
                            refuse ("view: violation ...")
   names <label>            like chat, after the bots printed the names in other entities' data:
                            custom names ("view: name ...") and named items ("view: item ...")
+  tablist <label>          like chat, after the bots printed the player list as their clients show
+                           it ("view: tab <place> <name> shown='...' order=... team=...")
   probe <label> <query>    records a probe answer (ssprobe queries: player, perm, blocks, ...)
   run <label> <command>    records what a console command prints to the log
   log <label> <regex>      records the log lines so far that match (what a plugin reported at its start)
@@ -411,6 +415,12 @@ def step(side, s, masks, drop=()):
         side.bots.quit()
         if not side.join_bots("rejoin.log"):
             raise RuntimeError(side.error)
+    elif word == "relogin":
+        older = side.bots
+        joined = side.join_bots("relogin.log")
+        older.quit()
+        if not joined:
+            raise RuntimeError(side.error)
     elif word == "restart":
         # The server saves, stops and starts again on the same folder (the bots join again): what
         # plugins load at the next start (Multiverse's worlds). A path given is deleted while the
@@ -448,7 +458,7 @@ def step(side, s, masks, drop=()):
                 if any(l["bot"] == BOTS[who] and rx.search(chat_text(l)) for l in side.bots.lines):
                     break
             time.sleep(0.3)
-    elif word in ("chat", "view", "names"):
+    elif word in ("chat", "view", "names", "tablist"):
         if word != "chat":
             side.bots.send("say !" + word)
             time.sleep(STEP_PAUSE)

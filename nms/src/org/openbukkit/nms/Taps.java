@@ -142,7 +142,8 @@ public final class Taps {
 
     /**
      * Starts or stops tapping as plugins add or remove their handlers (on the listening channel
-     * or as Paper's {@link ChannelInitializeListenerHolder} listeners); drops idle connections.
+     * or as Paper's {@link ChannelInitializeListenerHolder} listeners), but not while a tapped
+     * player is online; drops idle connections.
      */
     static void check() {
         try {
@@ -158,9 +159,11 @@ public final class Taps {
                             .anyMatch(n -> !n.equals(ACCEPTOR) && !n.startsWith("DefaultChannelPipeline$TailContext"));
             // Such handlers may answer HTTP on the game port (a resource pack server), as on Paper.
             HttpChannel.check(handlers);
+            // A tapped player's channel is its connection's for plugins (TAB's handler and packets)
+            // until it leaves, also when it was tapped from its handshake for another player's sake.
             boolean wanted = handlers
                     || !late.isEmpty()
-                    || BY_CONNECTION.values().stream().anyMatch(c -> c.late);
+                    || BY_CONNECTION.values().stream().anyMatch(c -> c.player != null);
             if (wanted != tapping) {
                 if (wanted && !Nms.host().packetTap(true)) {
                     return;
@@ -398,7 +401,6 @@ public final class Taps {
         }
         c = new TapChannel(server, id, address);
         c.player = player;
-        c.late = true;
         TapChannel channel = c;
         // Mojang's pipeline as the server's initializer builds it when the channel registers (not
         // through the listening channel: its handlers saw this connection start long ago).
@@ -496,10 +498,20 @@ public final class Taps {
         }
     }
 
-    /** A player left: the channel closes (plugins see the disconnect). */
+    /**
+     * A player left: the channel closes (plugins see the disconnect). When the same player logs in
+     * again meanwhile, that connection waits in its configuration for this quit: it stays.
+     */
     static void quit(UUID player) {
-        TapChannel c = BY_PLAYER.remove(player);
+        TapChannel c = Mirrors.tap(player);
+        if (c == null) {
+            c = BY_PLAYER.get(player);
+            if (c != null && c.state != PLAY) {
+                return;
+            }
+        }
         if (c != null) {
+            BY_PLAYER.remove(player, c);
             c.loop.release();
             closeQuietly(c);
         }

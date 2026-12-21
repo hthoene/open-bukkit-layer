@@ -359,6 +359,17 @@ final class Mirrors {
         return out.isEmpty() ? java.util.Set.of() : out;
     }
 
+    /** The tapped channel a player's mirror has; null without a mirror or when it is not tapped. */
+    static TapChannel tap(UUID uuid) {
+        PlayerMirror m = PLAYERS.get(uuid);
+        return m != null
+                        && m.player.connection != null
+                        && Fields.get(m.player.connection, ServerCommonPacketListenerImpl.class, "connection")
+                                instanceof TapChannel.TapConnection t
+                ? t.channel
+                : null;
+    }
+
     private static io.netty.channel.Channel channel(ServerPlayer p) {
         Connection connection =
                 (Connection) Fields.get(p.connection, ServerCommonPacketListenerImpl.class, "connection");

@@ -35,3 +35,5 @@ Copyright (c) 2020-2023 GeyserMC), unmodified, inside compat/openbukkit-compat-f
 META-INF/LICENSE-cumulus.txt. The Floodgate API classes of compat/floodgate
 (org.geysermc.floodgate.*) are the Open Bukkit Layer's own implementation, written from Floodgate's public
 API (MIT); they contain no Floodgate code.
+The spark API classes of bukkit/ (me.lucko.spark.api.*) are the Open Bukkit Layer's own
+implementation, written from spark's public API (MIT); they contain no spark code.

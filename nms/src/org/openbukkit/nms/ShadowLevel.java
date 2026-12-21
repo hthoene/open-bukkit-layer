@@ -35,10 +35,12 @@ final class ShadowLevel extends ServerLevel {
     }
 
     private String dimensionName;
+    private ShadowGameRules gameRules;
 
     static ShadowLevel create(MinecraftServer server, String dimension, String type) {
         ShadowLevel level = Fields.allocate(ShadowLevel.class);
         level.dimensionName = dimension;
+        level.gameRules = new ShadowGameRules(dimension);
         var registries = Nms.registries();
         Holder<DimensionType> typeHolder = registries
                 .lookupOrThrow(Registries.DIMENSION_TYPE)
@@ -153,6 +155,49 @@ final class ShadowLevel extends ServerLevel {
     List<ServerPlayer> playerList() {
         return (List<ServerPlayer>) Fields.get(this, ServerLevel.class, "players");
     }
+
+    /** The world's own rules in Soulshale, as Paper's per-world rules ({@link ShadowGameRules}). */
+    @Override
+    public net.minecraft.world.level.gamerules.GameRules getGameRules() {
+        return gameRules;
+    }
+
+    /**
+     * A placed player's touches ({@code Player.aiStep} in a bot plugin's {@code doTick}) find no
+     * entity that reacts to a touch (items, orbs, arrows, slimes, pufferfish): Soulshale handles the
+     * player's touches as every player's, and its mirror acts as its client, whose touches change
+     * nothing. Otherwise both would take the same item.
+     */
+    @Override
+    public List<net.minecraft.world.entity.Entity> getEntities(
+            net.minecraft.world.entity.Entity except,
+            net.minecraft.world.phys.AABB box,
+            java.util.function.Predicate<? super net.minecraft.world.entity.Entity> predicate) {
+        List<net.minecraft.world.entity.Entity> found = super.getEntities(except, box, predicate);
+        if (predicate == net.minecraft.world.entity.EntitySelector.NO_SPECTATORS && FakePlayers.placed(except)) {
+            found = new java.util.ArrayList<>(found);
+            found.removeIf(e -> reactsToTouch(e.getClass()));
+        }
+        return found;
+    }
+
+    /** Whether an entity class reacts to a player's touch (overrides {@code playerTouch}). */
+    static boolean reactsToTouch(Class<?> type) {
+        return TOUCHED.get(type);
+    }
+
+    private static final ClassValue<Boolean> TOUCHED = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                return type.getMethod("playerTouch", net.minecraft.world.entity.player.Player.class)
+                                .getDeclaringClass()
+                        != net.minecraft.world.entity.Entity.class;
+            } catch (NoSuchMethodException e) {
+                return false;
+            }
+        }
+    };
 
     @Override
     public int getSeaLevel() {

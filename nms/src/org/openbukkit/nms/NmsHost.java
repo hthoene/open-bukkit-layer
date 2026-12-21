@@ -147,6 +147,43 @@ public interface NmsHost {
     /** Disconnects a player with a reason (JSON text). */
     void kick(UUID player, String reasonJson);
 
+    /** {@link #placeFake}: the server cannot place players of plugins. */
+    int FAKE_UNSUPPORTED = -1;
+
+    /**
+     * Places a player a plugin made itself, without a client (Paper's {@code placeNewPlayer} with
+     * the plugin's connection; {@code soulshale.fakeplayers}): online and in its world when this
+     * returns. Its saved data wins over the position, as on joining.
+     *
+     * @return 0 when placed, else the status ({@link #FAKE_UNSUPPORTED} without the interface)
+     */
+    default int placeFake(
+            UUID id,
+            String name,
+            String properties,
+            String dimension,
+            double x,
+            double y,
+            double z,
+            float yaw,
+            float pitch,
+            int viewDistance) {
+        return FAKE_UNSUPPORTED;
+    }
+
+    /** Lets a player {@link #placeFake} placed quit at once; false when it is none. */
+    default boolean removeFake(UUID id) {
+        return false;
+    }
+
+    /**
+     * Feeds a serverbound play body into a player's connection as its client's, checked like
+     * one; false when it cannot.
+     */
+    default boolean receivePacket(UUID player, byte[] body) {
+        return false;
+    }
+
     /** A world of Soulshale: its dimension key and its type in the {@code dimension_type} registry. */
     record World(String dimension, String type) {}
 

@@ -5,3 +5,4 @@
 # (kinds: broken, hazard, flag, error, diff), a tab, the reason with its ticket. Remove a line once
 # its cause is fixed (the report lists the lines that matched nothing).
 ^InvSee\+\+ \| error: 	InvSee++ 0.31.24 refuses Minecraft 26.4.1, also on Paper (#1823)
+^Flow: FakePlayerPlugin bots \| diff: hit$	A bot's knockback carries it shorter than on Paper (#1970)

@@ -208,6 +208,7 @@ public final class Layer implements JvmPlugin {
             }
         }
         bundled(found);
+        SparkStats.enableEarlyIfRequested(found.containsKey(SparkStats.PLUGIN));
         for (String name : PluginAdmin.parkedNames()) {
             Candidate c = found.remove(name);
             if (c != null) {
@@ -1208,6 +1209,8 @@ public final class Layer implements JvmPlugin {
                             : org.bukkit.event.server.ServerLoadEvent.LoadType.STARTUP));
             // Also lists the plugins that did not load (red in /plugins) when none enabled.
             server.pluginManager.reportHosted();
+            // As Paper's bundled spark: the server starts ticking.
+            SparkStats.enableAfterPlugins(server.pluginManager);
             if (reload) {
                 Commands.updateAll();
             } else {
@@ -1303,6 +1306,7 @@ public final class Layer implements JvmPlugin {
         try {
             server.stopping = true;
             server.pluginManager.disablePlugins();
+            SparkStats.disable();
             server.virtualStorage.shutdown();
             server.scheduler.cancelTasks(null);
             return SoulCore.STATUS_OK;

@@ -36,3 +36,4 @@ soulshale.client.*
 soulshale.structures.*
 soulshale.trim.*
 soulshale.services.*
+soulshale.fakeplayers.*

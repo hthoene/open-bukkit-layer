@@ -991,16 +991,19 @@ SCENARIOS = [
     # Keys of a translation a plugin registers with Adventure's global translator in a boss bar, a
     # scoreboard, a team prefix, the tab list header, a broadcast, a menu title, a mob's name, a kick
     # and the console: each rendered for the player's (and the console's) locale as on Paper. Item
-    # names (an item frame's item) keep their key, as Paper leaves the texts of items alone.
+    # names (an item frame's item, a chest's item) keep their key, as Paper leaves the texts of items
+    # alone.
     {"name": "Plugin translations", "plugins": ["local:clientviews"],
      "drop": [r"view: got "],
      "expect": {"view:translated": [r"Translated bar", r"Translated side", r"Translated prefix", r"Translated header",
                                     r"Translated broadcast", r"Translated menu"],
                 "names:translated": [r"name Translated mob", r"item minecraft:stone cv\.frame"],
+                "names:chest": [r"slot 0 item minecraft:stone cv\.chest"],
                 "chat:kicked": [r"Translated kick"], "log:translated": [r"Translated log", r"Translated console",
                                                                        r"plain: Translated item"]},
      "steps": [
-        "con cv translated", "wait 2", "view translated", "names translated", "con cv translatedkick", "wait 2", "chat kicked",
+        "con cv translated", "wait 2", "view translated", "names translated", "con cv translatedchest", "wait 2",
+        "names chest", "con cv translatedkick", "wait 2", "chat kicked",
         "log translated Translated|plain:",
     ]},
     # Plugins of their own kind that show per-player views on 26.x: a sidebar, tab list teams and

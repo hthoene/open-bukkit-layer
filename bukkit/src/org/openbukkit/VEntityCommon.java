@@ -548,7 +548,7 @@ public abstract class VEntityCommon extends VEntityBase {
         if (removedData != null || ApiEvents.announcing(this)) return;
         PaperRefusals.syncEvent("EntityRemoveEvent");
         checkSession();
-        if (awaitsSpawn()) {
+        if (awaitsSpawn() && !unadded) {
             if (!(this instanceof VEntity v && v.inSpawnEvent)) {
                 throw new IllegalStateException("Cannot remove an entity before spawn");
             }
@@ -569,7 +569,7 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         ApiEvents.removing(this, () -> {
             // The server announces no removal of an item that never joined the world.
-            if (unadded) ApiEvents.removedByCall(this);
+            if (unadded && this instanceof org.bukkit.entity.Item) ApiEvents.removedByCall(this);
             Ctx.check(SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove");
         });
         if (queued) spawned(null, null);

@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 1.24: its constants, records and functions. */
+/** Interface soulshale.entities 1.25: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 24;
+    public static final int VERSION_MINOR = 25;
 
     // Constants prop.
     public static final int PROP_HEALTH = 1;
@@ -483,7 +483,7 @@ public final class SoulEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 24;
+    public static final int MINOR = 25;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1397,6 +1397,23 @@ public final class SoulEntities {
         Native.bump();
         try {
             return (int) H_move_now.H.invokeExact(ctx, entity, to, flags);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_load_nbt_bytes {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.load_nbt_bytes", 448, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Bytes.LAYOUT), false);
+    }
+    /** entities.load_nbt_bytes [write(entity)] (normal). */
+    public static int load_nbt_bytes(MemorySegment ctx, MemorySegment entity, MemorySegment nbt) {
+        if (Native.CHECKS) WaitGuard.enter("entities.load_nbt_bytes");
+        Native.bump();
+        try {
+            return (int) H_load_nbt_bytes.H.invokeExact(ctx, entity, nbt);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

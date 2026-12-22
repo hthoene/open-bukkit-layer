@@ -212,6 +212,7 @@ final class Recorder implements Listener {
             Fuzz.callSetter(e, parts[1], parts.length > 2 ? parts[2] : "");
         } else if (p.startsWith("call:")) {
             policy.remove(name);
+            plugin.current = e;
             if (e instanceof org.bukkit.event.block.BlockDropItemEvent drop) {
                 plugin.fixture.dropping(drop.getItems());
             }
@@ -222,6 +223,7 @@ final class Recorder implements Listener {
                 }
                 plugin.fuzz.callInside(e, plugin.call(call.split(":")));
             }
+            plugin.current = null;
         } else if (p.startsWith("result:") && e instanceof org.bukkit.event.inventory.PrepareItemCraftEvent c) {
             org.bukkit.Material m = org.bukkit.Material.matchMaterial(p.substring(7));
             c.getInventory().setResult(m == null ? null : new org.bukkit.inventory.ItemStack(m));

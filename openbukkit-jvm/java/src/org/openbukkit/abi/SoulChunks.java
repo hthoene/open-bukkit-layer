@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.chunks 1.4: its constants, records and functions. */
+/** Interface soulshale.chunks 1.5: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulChunks {
     private SoulChunks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 4;
+    public static final int VERSION_MINOR = 5;
 
     // Constants chunk_state.
     public static final int CHUNK_STATE_UNLOADED = 0;
@@ -26,6 +26,7 @@ public final class SoulChunks {
     // Constants batch_flag.
     public static final int BATCH_FLAG_LOAD = 1;
     public static final int BATCH_FLAG_UPDATE = 2;
+    public static final int BATCH_FLAG_REPLACE_BLOCK_ENTITIES = 4;
 
     // Constants chunk_limits.
     public static final int CHUNK_LIMITS_MAX_CAPTURE_BATCH = 4096;
@@ -111,7 +112,7 @@ public final class SoulChunks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.chunks";
     public static final int MAJOR = 1;
-    public static final int MINOR = 4;
+    public static final int MINOR = 5;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

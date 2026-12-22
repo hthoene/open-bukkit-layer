@@ -556,6 +556,12 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int UNLEASH_REASON_LEASHED_GONE = 3;
     public static final int UNLEASH_REASON_UNKNOWN = 4;
 
+    // Constants fail_move_flag.
+    public static final int FAIL_MOVE_FLAG_ALLOWED = 1;
+    public static final int FAIL_MOVE_FLAG_WARN = 2;
+    public static final int FAIL_MOVE_FLAG_CLIPPED = 4;
+    public static final int FAIL_MOVE_FLAG_UNLOADED_CHUNK = 8;
+
     // Constants knockback_cause.
     public static final int KNOCKBACK_CAUSE_DAMAGE = 0;
     public static final int KNOCKBACK_CAUSE_ENTITY_ATTACK = 1;

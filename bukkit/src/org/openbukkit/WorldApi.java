@@ -48,6 +48,14 @@ final class WorldApi {
         return listed != null && listed.handle == handle;
     }
 
+    /** The handle of the world of a dimension key. */
+    static long find(String dimension) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SoulCore.WorldHandle.SIZE);
+        Ctx.check(SoulWorlds.find(Native.plugin, s.str(dimension), out), "World lookup");
+        return Native.handle(out, 0);
+    }
+
     static Info infoOf(long handle) {
         var s = Native.scratch();
         Info[] found = {null};

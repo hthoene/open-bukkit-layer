@@ -291,7 +291,7 @@ interface VWorldPaper extends World {
 
             @Override
             public List<Biome> getBiomes(WorldInfo info) {
-                String tag = switch (world.getEnvironment()) {
+                String tag = switch (world.typeEnvironment()) {
                     case NETHER -> "is_nether";
                     case THE_END -> "is_end";
                     default -> "is_overworld";

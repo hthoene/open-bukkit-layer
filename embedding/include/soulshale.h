@@ -14138,7 +14138,7 @@ struct SoulAi {
 /* Tier: core. */
 #define SOUL_WORLDS_NAME "soulshale.worlds"
 #define SOUL_WORLDS_MAJOR 1
-#define SOUL_WORLDS_MINOR 20
+#define SOUL_WORLDS_MINOR 21
 struct SoulWorlds {
     uint32_t size;
     uint16_t major;
@@ -17356,6 +17356,14 @@ struct SoulTranslations {
 #define SOUL_UNLEASH_REASON_UNKNOWN 4u
 
 /**
+ * Since 1.47. Flags of a failed move (`gameplay_action::FAIL_MOVE`).
+ */
+#define SOUL_FAIL_MOVE_FLAG_ALLOWED 1u
+#define SOUL_FAIL_MOVE_FLAG_WARN 2u
+#define SOUL_FAIL_MOVE_FLAG_CLIPPED 4u
+#define SOUL_FAIL_MOVE_FLAG_UNLOADED_CHUNK 8u
+
+/**
  * Since 1.4. Why an entity is pushed (`gameplay_action::KNOCKBACK`).
  */
 #define SOUL_KNOCKBACK_CAUSE_DAMAGE 0u
@@ -18308,6 +18316,7 @@ struct SoulTranslations {
  */
 #define SOUL_WORLD_FLAG_LOADED 1u
 #define SOUL_WORLD_FLAG_EXTRA 2u
+#define SOUL_WORLD_FLAG_FLAT 4u
 
 /**
  * Flags of an explosion (`explode`, the event `ENTITY_EXPLODE`).

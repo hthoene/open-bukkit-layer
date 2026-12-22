@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 1.23: its constants, records and functions. */
+/** Interface soulshale.players 1.24: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulPlayers {
     private SoulPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 23;
+    public static final int VERSION_MINOR = 24;
 
     // Constants sound_source.
     public static final int SOUND_SOURCE_MASTER = 0;
@@ -404,7 +404,7 @@ public final class SoulPlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 1;
-    public static final int MINOR = 23;
+    public static final int MINOR = 24;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1358,6 +1358,36 @@ public final class SoulPlayers {
         Native.bump();
         try {
             return (int) H_click_callback.H.invokeExact(plugin, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_display_name {
+        static final MethodHandle H = Native.link(T.TABLE, "players.display_name", 488, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** players.display_name [global] -> Str (normal). */
+    public static int display_name(int plugin, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_display_name.H.invokeExact(plugin, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_list_name {
+        static final MethodHandle H = Native.link(T.TABLE, "players.list_name", 496, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** players.list_name [global] -> Str (normal). */
+    public static int list_name(int plugin, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_list_name.H.invokeExact(plugin, player, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

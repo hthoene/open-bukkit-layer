@@ -54,7 +54,66 @@ final class SelfTestKinds {
         goneNotNull(world);
         removedShared(world);
         deathReads(world);
+        noStubs();
+        inventories(world);
         facadePerEntity(world);
+    }
+
+    /**
+     * Every method of every entity type's API is implemented, also what a type inherits from another interface
+     * (a pillager's {@code InventoryHolder.getInventory}): none of a generated class's methods is a stub.
+     */
+    private static void noStubs() {
+        // The server has no way yet to read or set whether a panda sits.
+        java.util.Set<String> open = java.util.Set.of("PANDA Sittable.isSitting", "PANDA Sittable.setSitting");
+        java.util.Set<String> stubs = new java.util.TreeSet<>();
+        for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {
+            Class<?> api = type.getEntityClass();
+            if (api == null || !api.isInterface() || type == org.bukkit.entity.EntityType.PLAYER) {
+                continue;
+            }
+            for (String stub : Impl.stubs(VEntity.class, VEntityKinds.interfaces(type))) {
+                stubs.add(type + " " + stub);
+            }
+        }
+        check(stubs.equals(open), "no entity type has another unimplemented method than " + open + ": " + stubs);
+    }
+
+    /**
+     * The mobs with an inventory answer it with Paper's size, type and holder, and keep in their data what plugins put
+     * there while they are in no world.
+     */
+    private static void inventories(VWorld world) {
+        java.util.Map<org.bukkit.entity.EntityType, Integer> sizes = java.util.Map.of(
+                org.bukkit.entity.EntityType.ALLAY, 1,
+                org.bukkit.entity.EntityType.PILLAGER, 5,
+                org.bukkit.entity.EntityType.PIGLIN, 8,
+                org.bukkit.entity.EntityType.VILLAGER, 8,
+                org.bukkit.entity.EntityType.WANDERING_TRADER, 8);
+        for (var mob : sizes.entrySet()) {
+            UUID id = UUID.randomUUID();
+            java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+            VEntityKinds.DETACHED.put(id, data);
+            try {
+                var e = (org.bukkit.inventory.InventoryHolder) VEntity.create(world, id, mob.getKey());
+                var inventory = e.getInventory();
+                int last = mob.getValue() - 1;
+                boolean holder = e instanceof org.bukkit.entity.AbstractVillager;
+                boolean empty = inventory.getItem(last) == null;
+                // no item exists without a server: the empty stack is written
+                inventory.setItem(last, null);
+                check(
+                        empty
+                                && inventory.getSize() == mob.getValue()
+                                && inventory.getType() == org.bukkit.event.inventory.InventoryType.CHEST
+                                && inventory.getHolder() == (holder ? e : null)
+                                && data.get("Inventory") instanceof java.util.List<?> kept
+                                && kept.size() == mob.getValue(),
+                        mob.getKey() + " inventory as Paper: " + inventory.getSize() + " " + data);
+            } finally {
+                VEntityKinds.DETACHED.remove(id);
+            }
+        }
     }
 
     /**
@@ -122,6 +181,7 @@ final class SelfTestKinds {
                 java.util.List.of("getDomestication", "getMaxDomestication", "getJumpStrength"));
         reads.put(org.bukkit.entity.ChestedHorse.class, java.util.List.of("isCarryingChest"));
         reads.put(org.bukkit.entity.Horse.class, java.util.List.of("getColor", "getStyle", "getInventory"));
+        reads.put(org.bukkit.inventory.InventoryHolder.class, java.util.List.of("getInventory")); // Prism 4.5
         reads.put(org.bukkit.entity.Llama.class, java.util.List.of("getColor", "getInventory"));
         reads.put(org.bukkit.entity.Tameable.class, java.util.List.of("isTamed", "getOwner"));
         reads.put(org.bukkit.entity.Bee.class, java.util.List.of("getAnger", "hasNectar", "hasStung"));

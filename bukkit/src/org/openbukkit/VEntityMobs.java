@@ -90,8 +90,11 @@ final class VEntityMobs {
         VEntityKinds.register(Endermite.class, VEntityMonsters.KEndermite.class);
         VEntityKinds.register(Phantom.class, VEntityMonsters.KPhantom.class);
         VEntityKinds.register(PiglinAbstract.class, VEntityMonsters.KPiglinAbstract.class);
+        VEntityKinds.register(org.bukkit.entity.Camel.class, KCamelSitting.class);
         VEntityKinds.register(Zoglin.class, VEntityMonsters.KZoglin.class);
         VEntityKinds.register(Piglin.class, VEntityMonsters.KPiglin.class);
+        VEntityKinds.register(Piglin.class, VEntityMonsters.KCarrier.class);
+        VEntityKinds.register(Pillager.class, VEntityMonsters.KCarrier.class);
         VEntityKinds.register(Hoglin.class, VEntityMonsters.KHoglin.class);
         VEntityKinds.register(Raider.class, VEntityMonsters.KRaider.class);
         VEntityKinds.register(Vindicator.class, VEntityMonsters.KVindicator.class);
@@ -324,6 +327,25 @@ final class VEntityMobs {
         @Override
         default void setSitting(boolean sitting) {
             merge(this, "Sitting", b(sitting));
+        }
+    }
+
+    /** Camels save their sitting as the sign of the tick they last sat down or stood up. */
+    public interface KCamelSitting extends org.bukkit.entity.Camel {
+        @Override
+        default boolean isSitting() {
+            return VEntityKinds.longOf(this, "LastPoseTick", 0) < 0;
+        }
+
+        @Override
+        default void setSitting(boolean sitting) {
+            if (sitting == isSitting()) {
+                return;
+            }
+            long now = VEntityKinds.detached(this) != null
+                    ? 1
+                    : Math.max(1, getWorld().getGameTime());
+            merge(this, "LastPoseTick", sitting ? -now : now);
         }
     }
 

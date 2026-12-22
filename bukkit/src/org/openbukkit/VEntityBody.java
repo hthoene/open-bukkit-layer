@@ -110,15 +110,7 @@ final class VEntityBody {
         VEntityKinds.register(Zombie.class, KPlainZombie.class, EntityType.ZOMBIE_VILLAGER);
         VEntityKinds.register(AbstractSkeleton.class, KSkeletonBurn.class);
         VEntityKinds.register(Phantom.class, KPhantomBurn.class);
-        // Frogs, happy ghasts, nautiluses and parrots check more than an item tag.
-        VEntityKinds.register(
-                org.bukkit.entity.Animals.class,
-                KBreedFood.class,
-                EntityType.FROG,
-                EntityType.HAPPY_GHAST,
-                EntityType.NAUTILUS,
-                EntityType.ZOMBIE_NAUTILUS,
-                EntityType.PARROT);
+        VEntityKinds.register(org.bukkit.entity.Animals.class, KBreedFood.class);
     }
 
     /** {@code soulshale.entities} 1.14: a player's {@code hurtDir} (where its camera last tilted from a hit). */
@@ -590,7 +582,8 @@ final class VEntityBody {
 
     /**
      * {@code Animal.isFood}: the type's food item tag ({@code #minecraft:<type>_food}; cows' for
-     * mooshrooms, horses' for donkeys, mules and skeleton horses, llamas' for trader llamas).
+     * mooshrooms, horses' for donkeys, mules and skeleton horses, llamas' for trader llamas). Parrots
+     * have none; a wild grown nautilus takes only its taming items.
      */
     public interface KBreedFood extends org.bukkit.entity.Animals {
         @Override
@@ -600,17 +593,21 @@ final class VEntityBody {
 
         @Override
         default boolean isBreedItem(org.bukkit.Material material) {
-            if (material == null) {
+            if (material == null || getType() == EntityType.PARROT) {
                 return false;
             }
             String type = switch (getType()) {
                 case MOOSHROOM -> "cow";
                 case DONKEY, MULE, SKELETON_HORSE -> "horse";
                 case TRADER_LLAMA -> "llama";
+                case NAUTILUS, ZOMBIE_NAUTILUS -> "nautilus";
                 default -> getType().getKey().getKey();
             };
+            boolean taming = this instanceof org.bukkit.entity.AbstractNautilus n && !n.isTamed() && n.isAdult();
             org.bukkit.Tag<org.bukkit.Material> food = Bukkit.getTag(
-                    org.bukkit.Tag.REGISTRY_ITEMS, NamespacedKey.minecraft(type + "_food"), org.bukkit.Material.class);
+                    org.bukkit.Tag.REGISTRY_ITEMS,
+                    NamespacedKey.minecraft(type + (taming ? "_taming_items" : "_food")),
+                    org.bukkit.Material.class);
             return food != null && food.isTagged(material);
         }
     }
@@ -692,6 +689,12 @@ final class VEntityBody {
         @SuppressWarnings("deprecation")
         default Villager.Profession getVillagerProfession() {
             return null;
+        }
+
+        /** As Paper: only zombie villagers have a profession. */
+        @Override
+        default void setVillagerProfession(Villager.Profession profession) {
+            throw new UnsupportedOperationException("Not supported.");
         }
     }
 

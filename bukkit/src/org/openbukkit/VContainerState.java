@@ -68,83 +68,13 @@ public abstract class VContainerState extends VTileState implements Container {
         return get("LootTableSeed") instanceof Number n ? n.longValue() : 0;
     }
 
-    /** Soulshale refills no lootable container (Paper's replenishable lootables are off). */
-    public boolean isRefillEnabled() {
-        return false;
+    /** {@link VLootRecords} of the kinds that are lootable. */
+    public Object lootTag(String key) {
+        return get(key);
     }
 
-    public boolean hasBeenFilled() {
-        return getLastFilled() != -1;
-    }
-
-    /** The plugins' looting and refill records, kept with the block entity (under a {@code Bukkit.} key). */
-    private static final String LOOTABLE = "Bukkit.OpenBukkitLootable";
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> lootable() {
-        return get(LOOTABLE) instanceof Map<?, ?> m
-                ? new java.util.LinkedHashMap<>((Map<String, Object>) m)
-                : new java.util.LinkedHashMap<>();
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> looted() {
-        return lootable().get("looted") instanceof Map<?, ?> m
-                ? new java.util.LinkedHashMap<>((Map<String, Object>) m)
-                : new java.util.LinkedHashMap<>();
-    }
-
-    private long lootableLong(String key) {
-        return lootable().get(key) instanceof Number n ? n.longValue() : -1;
-    }
-
-    public boolean hasPlayerLooted(java.util.UUID player) {
-        return getLastLooted(player) != null;
-    }
-
-    /** Paper's default {@code restrict-player-reloot}: a player loots a container once. */
-    public boolean canPlayerLoot(java.util.UUID player) {
-        return getLastLooted(player) == null;
-    }
-
-    public Long getLastLooted(java.util.UUID player) {
-        return looted().get(String.valueOf(player)) instanceof Number n ? n.longValue() : null;
-    }
-
-    public boolean setHasPlayerLooted(java.util.UUID player, boolean looted) {
-        Map<String, Object> players = looted();
-        String id = String.valueOf(player);
-        boolean before = players.containsKey(id);
-        if (looted) {
-            players.put(id, System.currentTimeMillis());
-        } else {
-            players.remove(id);
-        }
-        Map<String, Object> data = lootable();
-        data.put("looted", players);
-        put(LOOTABLE, data);
-        return before;
-    }
-
-    public boolean hasPendingRefill() {
-        long next = getNextRefill();
-        return next != -1 && next > getLastFilled();
-    }
-
-    public long getLastFilled() {
-        return lootableLong("lastFilled");
-    }
-
-    public long getNextRefill() {
-        return lootableLong("nextRefill");
-    }
-
-    public long setNextRefill(long refillAt) {
-        long before = getNextRefill();
-        Map<String, Object> data = lootable();
-        data.put("nextRefill", refillAt < 0 ? -1L : refillAt);
-        put(LOOTABLE, data);
-        return before;
+    public void lootTag(String key, Object value) {
+        put(key, value);
     }
 
     // ----- Chest
@@ -265,7 +195,8 @@ public abstract class VContainerState extends VTileState implements Container {
     }
 
     /** A chest: its inventory is both halves of a double chest. */
-    public abstract static class VChest extends VContainerState implements org.bukkit.block.Chest, VLidded {
+    public abstract static class VChest extends VContainerState
+            implements org.bukkit.block.Chest, VLidded, VLootRecords {
         protected VChest(VWorld world, int x, int y, int z, int state) {
             super(world, x, y, z, state);
         }

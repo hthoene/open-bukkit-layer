@@ -222,7 +222,8 @@ final class VBlockSources {
     }
 
     /** A dispenser's state: its projectile source and a dispense as on a redstone pulse. */
-    public abstract static class VDispenser extends VContainerState implements org.bukkit.block.Dispenser {
+    public abstract static class VDispenser extends VContainerState
+            implements org.bukkit.block.Dispenser, VLootRecords {
         protected VDispenser(VWorld world, int x, int y, int z, int state) {
             super(world, x, y, z, state);
         }
@@ -244,7 +245,7 @@ final class VBlockSources {
     }
 
     /** A dropper's state: a drop as on a redstone pulse. */
-    public abstract static class VDropper extends VContainerState implements org.bukkit.block.Dropper {
+    public abstract static class VDropper extends VContainerState implements org.bukkit.block.Dropper, VLootRecords {
         protected VDropper(VWorld world, int x, int y, int z, int state) {
             super(world, x, y, z, state);
         }

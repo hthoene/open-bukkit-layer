@@ -146,6 +146,14 @@ final class VEntityMonsters {
         }
     }
 
+    /** Vanilla's {@code InventoryCarrier}: the mob's own inventory. */
+    public interface KCarrier extends org.bukkit.inventory.InventoryHolder {
+        @Override
+        default org.bukkit.inventory.Inventory getInventory() {
+            return VMobInventory.create((org.bukkit.entity.Entity) this);
+        }
+    }
+
     public interface KHoglin extends Hoglin {
         @Override
         default boolean isImmuneToZombification() {

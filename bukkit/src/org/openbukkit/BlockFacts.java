@@ -18,10 +18,12 @@ import net.kyori.adventure.util.TriState;
 import org.bukkit.Color;
 import org.bukkit.Sound;
 import org.bukkit.SoundGroup;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.PistonMoveReaction;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.map.MapPalette;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.VoxelShape;
 import org.openbukkit.abi.SoulCore;
@@ -196,6 +198,47 @@ final class BlockFacts {
             }
         }
         return speed;
+    }
+
+    /** {@code BlockState.getDestroyProgress} of a player from its values ({@code Player.getDestroySpeed}). */
+    static float breakSpeed(org.bukkit.entity.Player player, int state) {
+        float hardness = of(state).destroySpeed();
+        if (hardness == -1.0f) {
+            return 0.0f;
+        }
+        ItemStack tool = player.getInventory().getItemInMainHand();
+        float speed = destroySpeed(tool, state, false);
+        if (speed > 1.0f) {
+            speed += attribute(player, Attribute.MINING_EFFICIENCY, 0.0);
+        }
+        int haste =
+                Math.max(amplifier(player, PotionEffectType.HASTE), amplifier(player, PotionEffectType.CONDUIT_POWER));
+        if (haste >= 0) {
+            speed *= 1.0f + (haste + 1) * 0.2f;
+        }
+        int fatigue = amplifier(player, PotionEffectType.MINING_FATIGUE);
+        if (fatigue >= 0) {
+            speed *= (float) Math.pow(0.3, fatigue + 1);
+        }
+        speed *= attribute(player, Attribute.BLOCK_BREAK_SPEED, 1.0);
+        if (player.isUnderWater()) {
+            speed *= attribute(player, Attribute.SUBMERGED_MINING_SPEED, 0.2);
+        }
+        if (!player.isOnGround()) {
+            speed /= 5.0f;
+        }
+        return speed / hardness / (preferredTool(tool, state) ? 30 : 100);
+    }
+
+    private static float attribute(org.bukkit.entity.Player player, Attribute attribute, double initial) {
+        var instance = player.getAttribute(attribute);
+        return (float) (instance == null ? initial : instance.getValue());
+    }
+
+    /** The amplifier of an effect the player has, -1 without it. */
+    private static int amplifier(org.bukkit.entity.Player player, PotionEffectType type) {
+        var effect = player.getPotionEffect(type);
+        return effect == null ? -1 : effect.getAmplifier();
     }
 
     /** What an enchantment at {@code level} adds to {@code mining_efficiency} (its {@code attributes} effects). */

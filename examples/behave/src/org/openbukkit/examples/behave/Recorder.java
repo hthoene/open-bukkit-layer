@@ -110,7 +110,7 @@ final class Recorder implements Listener {
     private volatile boolean recording = true;
     final Set<String> registered = new TreeSet<>();
     final Set<String> seen = ConcurrentHashMap.newKeySet();
-    /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>", "call:<target>:<method>[:<arg>...]"). */
+    /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>", "call:<target>:<method>[:<arg>...]", several joined by "+"). */
     final Map<String, String> policy = new ConcurrentHashMap<>();
 
     Recorder(BehavePlugin plugin) {
@@ -212,7 +212,9 @@ final class Recorder implements Listener {
             Fuzz.callSetter(e, parts[1], parts.length > 2 ? parts[2] : "");
         } else if (p.startsWith("call:")) {
             policy.remove(name);
-            plugin.fuzz.callInside(e, plugin.call(p.substring(5).split(":")));
+            for (String call : p.substring(5).split("\\+")) {
+                plugin.fuzz.callInside(e, plugin.call(call.split(":")));
+            }
         } else if (p.startsWith("fuzz:")) {
             policy.remove(name);
             String[] parts = p.split(":");

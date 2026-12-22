@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import com.destroystokyo.paper.ClientOption;
 import com.destroystokyo.paper.event.player.PlayerConnectionCloseEvent;
 import com.destroystokyo.paper.profile.PlayerProfile;
 import io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent;
@@ -23,9 +24,14 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.dialog.DialogLike;
+import net.kyori.adventure.identity.Identity;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.nbt.api.BinaryTagHolder;
+import net.kyori.adventure.pointer.Pointers;
+import net.kyori.adventure.resource.ResourcePackRequest;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.translation.Translator;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulNetwork;
 import org.openbukkit.jvm.Native;
@@ -36,7 +42,8 @@ import org.openbukkit.jvm.Native;
  * on a thread of its own, so a listener may wait (AuthMe waits for the answer to its login
  * dialog) without stopping the server or a network thread. The connection's audience shows and
  * closes dialogs with the configuration's packets, the client's custom clicks come as
- * {@code PlayerCustomClickEvent} with the same connection, and a connection that closes while
+ * {@code PlayerCustomClickEvent} with the same connection, resource packs go out and are answered
+ * there ({@link ConfigurePacks}), and a connection that closes while
  * the event runs gets Paper's {@code PlayerConnectionCloseEvent} (a listener's wait ends).
  * Only while a plugin jar refers to the event.
  */
@@ -58,6 +65,8 @@ final class ConfigurePhase {
 
     /** Held connections whose event runs, by connection number. */
     private static final Map<Long, VConfigConnection> ACTIVE = new ConcurrentHashMap<>();
+    /** The connections of {@link #ACTIVE} and those whose event is over, until they join or close. */
+    private static final Map<Long, VConfigConnection> CONFIGURING = new ConcurrentHashMap<>();
     /** The clicks of a held connection, one after the other. */
     private static final Map<Long, CompletableFuture<Void>> CLICKS = new ConcurrentHashMap<>();
 
@@ -100,9 +109,12 @@ final class ConfigurePhase {
                         "minecraft:select_known_packs",
                         ConfigurePhase::configuring,
                         true);
+        if (installed) {
+            ConfigurePacks.install();
+        }
     }
 
-    private static int packetId(String name) {
+    static int packetId(String name) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         int status = SoulNetwork.packet_id(
@@ -138,6 +150,7 @@ final class ConfigurePhase {
             return null;
         }
         VConfigConnection view = new VConfigConnection(e.profile, e.address, 0, connection);
+        CONFIGURING.put(connection, view);
         ACTIVE.put(connection, view);
         watch();
         EVENTS.execute(() -> run(view));
@@ -146,7 +159,7 @@ final class ConfigurePhase {
 
     private static void run(VConfigConnection view) {
         try {
-            if (Events.listens(AsyncPlayerConnectionConfigureEvent.class)) {
+            if (Events.listens(AsyncPlayerConnectionConfigureEvent.class) && view.packs.awaitServer()) {
                 Layer.server.pluginManager.callEvent(new AsyncPlayerConnectionConfigureEvent(view));
             }
         } catch (Throwable t) {
@@ -154,6 +167,7 @@ final class ConfigurePhase {
         } finally {
             ACTIVE.remove(view.configuring);
             CLICKS.remove(view.configuring);
+            view.release();
             // A connection a listener disconnected stays held: the client leaves with its message.
             if (view.kick == null) {
                 SoulNetwork.release_configuration(Native.plugin, view.configuring);
@@ -218,7 +232,7 @@ final class ConfigurePhase {
         return body(id, BinaryNbt.writeNetwork(VDialogs.text(reason)));
     }
 
-    private static byte[] body(int id, byte[] fields) {
+    static byte[] body(int id, byte[] fields) {
         ByteArrayOutputStream out = new ByteArrayOutputStream(fields.length + 5);
         while ((id & ~0x7f) != 0) {
             out.write((id & 0x7f) | 0x80);
@@ -229,24 +243,71 @@ final class ConfigurePhase {
         return out.toByteArray();
     }
 
-    private static void send(long connection, byte[] body) {
+    static void send(long connection, byte[] body) {
         // NOT_FOUND: the client left; a dialog for nobody is not shown, as on Paper.
-        SoulNetwork.send_connection(Native.plugin, connection, NmsBridge.bytes(Native.scratch(), body), 0);
+        SoulNetwork.send_connection(Native.plugin, connection, ServerPackets.bytes(Native.scratch(), body), 0);
     }
 
-    /** The audience of a connection in configuration: dialogs only, as the configuration has no chat. */
-    static Audience audience(long connection) {
+    /** The audience of a connection in configuration: dialogs and resource packs, as the configuration has no chat. */
+    static Audience audience(VConfigConnection view) {
+        PlayerProfile profile = view.getProfile();
+        Pointers pointers = Pointers.builder()
+                .withDynamic(Identity.NAME, profile::getName)
+                .withDynamic(Identity.UUID, profile::getId)
+                .withDynamic(Identity.LOCALE, () -> Translator.parseLocale(view.getClientOption(ClientOption.LOCALE)))
+                .build();
         return new Audience() {
             @Override
+            public Pointers pointers() {
+                return pointers;
+            }
+
+            @Override
             public void showDialog(DialogLike dialog) {
-                send(connection, showDialogBody(showDialog, dialog));
+                view.send(showDialogBody(showDialog, dialog));
             }
 
             @Override
             public void closeDialog() {
-                send(connection, body(clearDialog, new byte[0]));
+                view.send(body(clearDialog, new byte[0]));
+            }
+
+            @Override
+            public void sendResourcePacks(ResourcePackRequest request) {
+                view.packs.send(request);
+            }
+
+            @Override
+            public void removeResourcePacks(UUID id, UUID... others) {
+                view.packs.remove(id);
+                for (UUID other : others) {
+                    view.packs.remove(other);
+                }
+            }
+
+            @Override
+            public void clearResourcePacks() {
+                view.packs.clear();
             }
         };
+    }
+
+    /** The resource packs of a connection in its configuration, null for any other. */
+    static ConfigurePacks packs(long connection) {
+        VConfigConnection view = CONFIGURING.get(connection);
+        return view == null ? null : view.packs;
+    }
+
+    /** A player joined: the status of the packs its connection answered in the configuration, null for none. */
+    static PlayerResourcePackStatusEvent.Status joined(UUID player) {
+        for (VConfigConnection view : CONFIGURING.values()) {
+            if (view.getProfile().getId().equals(player) && !ACTIVE.containsKey(view.configuring)) {
+                CONFIGURING.remove(view.configuring);
+                view.packs.runCalls();
+                return view.packs.status();
+            }
+        }
+        return null;
     }
 
     /** Sends the configuration's disconnect; the layer's hold keeps the client from joining. */
@@ -278,8 +339,12 @@ final class ConfigurePhase {
      * fires it only for joined players): listeners that wait for its dialog stop waiting.
      */
     private static void closed() {
-        for (VConfigConnection view : ACTIVE.values()) {
-            if (open(view.configuring) || ACTIVE.remove(view.configuring) == null) {
+        for (VConfigConnection view : CONFIGURING.values()) {
+            if (open(view.configuring)) {
+                continue;
+            }
+            CONFIGURING.remove(view.configuring);
+            if (ACTIVE.remove(view.configuring) == null) {
                 continue;
             }
             try {
@@ -294,6 +359,7 @@ final class ConfigurePhase {
             } catch (Throwable t) {
                 Native.log(SoulCore.LOG_LEVEL_ERROR, "PlayerConnectionCloseEvent failed: " + Native.trace(t));
             }
+            view.packs.closed();
         }
     }
 }

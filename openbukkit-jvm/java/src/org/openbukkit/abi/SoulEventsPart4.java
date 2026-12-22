@@ -5,10 +5,55 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.43, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.44, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record VoiceEvent: layout, size and field offsets. */
+    public static final class VoiceEvent {
+        private VoiceEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long whispering = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("whispering"),
+            MemoryLayout.paddingLayout(4)).withName("VoiceEvent");
+    }
+
+    /** Record ClientOptionsEvent: layout, size and field offsets. */
+    public static final class ClientOptionsEvent {
+        private ClientOptionsEvent() {}
+        public static final long SIZE = 80;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long locale = 32;
+        public static final long view_distance = 48;
+        public static final long chat_visibility = 52;
+        public static final long chat_colors = 56;
+        public static final long skin_parts = 60;
+        public static final long main_hand = 64;
+        public static final long text_filtering = 68;
+        public static final long server_listings = 72;
+        public static final long particle_status = 76;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Str.LAYOUT.withName("locale"),
+            JAVA_INT.withName("view_distance"),
+            JAVA_INT.withName("chat_visibility"),
+            JAVA_INT.withName("chat_colors"),
+            JAVA_INT.withName("skin_parts"),
+            JAVA_INT.withName("main_hand"),
+            JAVA_INT.withName("text_filtering"),
+            JAVA_INT.withName("server_listings"),
+            JAVA_INT.withName("particle_status")).withName("ClientOptionsEvent");
+    }
 
     /** Record ClientLoadedEvent: layout, size and field offsets. */
     public static final class ClientLoadedEvent {
@@ -336,6 +381,7 @@ public abstract class SoulEventsPart4 {
         public static final FunctionDescriptor EventFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
         public static final FunctionDescriptor ChatRenderFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS);
         public static final FunctionDescriptor ChatRendererSetFn = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS);
+        public static final FunctionDescriptor ResourcePackAddFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Text.LAYOUT, JAVA_INT);
     }
 
 }

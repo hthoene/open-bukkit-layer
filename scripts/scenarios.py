@@ -21,6 +21,7 @@ but does something wrong).
 "unsupported": {"why", "log"}: the plugin refuses this Minecraft version on every server (its own
 version check). While both servers leave it disabled and both logs match "log", nothing can be
 compared: status unsupported.
+"properties": more lines of server.properties.
 "deviations": {<label>: {"why", "expect": [<regex>, ...]}}: results where Soulshale deliberately
 differs from Paper (Paper's behaviour is a bug there): the label is not compared with Paper, its
 Soulshale result (as JSON) must match every regex instead.
@@ -841,6 +842,26 @@ SCENARIOS = [
         "run dialog it dialog", "wait 1",
         "a !customclick scenario:dialog name=Steve sort=true amount=2.5f", "wait 1", "chat answered",
     ]},
+    # Resource packs a plugin sends in AsyncPlayerConnectionConfigureEvent, as ItemsAdder, Nexus and
+    # Oraxen do (examples/connectpacks): what the clients got, in order, and the answers its callbacks,
+    # events and hasResourcePack saw; bot a waits for two packs, b joins before its pack is loaded,
+    # c declines a required one, gets another instead and none in the end.
+    {"name": "Resource packs while connecting", "plugins": ["local:connectpacks"], "bots": 3, "steps": [
+        "rejoin", "wait 1", "chat packs", *(f"run notes_{n} connectpacks report pt0000{n}" for n in range(3)),
+        "con connectpacks play pt00000", "wait 1", "chat play_packs", "run notes_play connectpacks report pt00000",
+        # d leaves while the plugin waits for its answer.
+        "more 4", "wait 4", "run notes_left connectpacks report pt00003",
+    ], "deviations": {"console:notes_left": {
+        "why": "on Paper the event's thread waits for the answer of a client that has left; here its packs count as "
+               "discarded, which ends the wait",
+        "expect": [r"configures", r"connection closed", r"gone.zip DISCARDED for pt00003 on the main thread",
+                   r"answered true"]}}},
+    # The server's own pack comes first and is answered before the event, so the plugin's lie on top.
+    {"name": "Resource packs while connecting (server pack)", "plugins": ["local:connectpacks"], "bots": 3,
+     "properties": {"resource-pack": "http://127.0.0.1:9/server.zip", "resource-pack-sha1": "f" * 40,
+                    "resource-pack-id": "00000000-0000-0000-0000-000000000007"}, "steps": [
+        "rejoin", "wait 1", "chat packs", *(f"run notes_{n} connectpacks report pt0000{n}" for n in range(3)),
+    ]},
     # The CommandAPI's block state and loot table arguments go through CraftBlockStates.getBlockState,
     # CraftBlockEntityState.loadData and CraftLootTable.minecraftToBukkit. CommandAPI 12.1.0 knows
     # Minecraft up to 26.3: both servers run it with its fallback to its newest internals. On Paper it
@@ -1425,7 +1446,8 @@ SUITE = [
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "Multiverse-NetherPortals", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Leaving a vehicle", "Players leaving a vehicle", "Respawn event world", "Bundle contents",
     "GrimAC", "GrimAC NPC push", "CoreProtect in a created world", "InteractiveChat", "TPort",
-    "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
+    "CommandAPI", "PlugManX", "Dialog responses", "Resource packs while connecting",
+    "Resource packs while connecting (server pack)", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
     "Simple Voice Chat talking", "CustomDiscs SVC", "CustomDiscs on Soulshale Voice", "Emotecraft", "Resource pack on the game port",
 ]
 

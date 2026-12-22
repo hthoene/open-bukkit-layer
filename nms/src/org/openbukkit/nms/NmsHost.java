@@ -337,9 +337,9 @@ public interface NmsHost {
 
     /**
      * A plugin opened a menu of its own for a player (the shadow server runs it): the server's
-     * own open menu of the player closes.
+     * own open menu of the player closes. {@code shown}: the client was told to show it.
      */
-    default void menuOpened(java.util.UUID player) {}
+    default void menuOpened(java.util.UUID player, boolean shown) {}
 
     /**
      * A player clicks in a plugin's menu ({@code ContainerInput} ordinal as {@code input}):

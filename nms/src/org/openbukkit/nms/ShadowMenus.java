@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ServerGamePacketListener;
 import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
@@ -23,6 +24,7 @@ import net.minecraft.network.protocol.game.ServerboundSetBeaconPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Menus that plugins run themselves: a plugin opened one of Mojang's menus (often its own
@@ -33,12 +35,19 @@ import net.minecraft.world.inventory.ContainerInput;
  * through Mojang's own handlers with Bukkit's click and close events, between syncs of the
  * players' inventories with Soulshale ({@link ShadowInventories}). Every tick the open menus
  * send their changes to the client, as {@code ServerPlayer.tick} does.
+ *
+ * <p>As on Paper the open menu is {@code containerMenu}, also when the client was never told of it
+ * (a plugin assigns the menu without the open screen packet): the plugins see it as the open
+ * inventory, clicks in the client's own inventory do nothing and the client's next close ends it.
  */
 final class ShadowMenus {
     private ShadowMenus() {}
 
-    /** The container id of the plugin menu each player's client shows. */
-    private static final Map<UUID, Integer> OPEN = new ConcurrentHashMap<>();
+    /** A plugin menu's container id and whether the client was told to show it. */
+    private record Open(int id, boolean shown) {}
+
+    /** The plugin menu of each player. */
+    private static final Map<UUID, Open> OPEN = new ConcurrentHashMap<>();
     /** Packets of plugin menus to run: the player and the packet. */
     private static final Queue<Object[]> PACKETS = new ConcurrentLinkedQueue<>();
 
@@ -48,27 +57,52 @@ final class ShadowMenus {
         return !OPEN.isEmpty() || !PACKETS.isEmpty();
     }
 
-    /** A packet a mirror's connection sends: a screen it opens, or closes. */
+    /** A packet a mirror's connection sends: a screen it opens, or closes, or the contents of a menu. */
     static void sent(ServerPlayer player, Packet<?> packet) {
         UUID uuid = player.getUUID();
         if (packet instanceof ClientboundOpenScreenPacket open) {
-            if (!listening) {
-                synchronized (ShadowMenus.class) {
+            begin(player, new Open(open.getContainerId(), true));
+        } else if (packet instanceof ClientboundContainerClosePacket close) {
+            Open open = OPEN.get(uuid);
+            if (open != null && open.id == close.getContainerId()) {
+                OPEN.remove(uuid, open);
+            }
+        } else if (packet instanceof ClientboundContainerSetContentPacket content
+                && player.containerMenu != player.inventoryMenu
+                && player.containerMenu.containerId == content.containerId()) {
+            // ServerPlayer.initMenu of a menu the plugin assigned.
+            Open open = OPEN.get(uuid);
+            if (open == null || open.id != content.containerId()) {
+                begin(player, new Open(content.containerId(), false));
+            }
+        }
+    }
+
+    /** Runs the menu a plugin assigned to {@code containerMenu} without telling the client, if there is one. */
+    static void notice(ServerPlayer player) {
+        AbstractContainerMenu menu = player.containerMenu;
+        if (menu != player.inventoryMenu && !OPEN.containsKey(player.getUUID())) {
+            begin(player, new Open(menu.containerId, false));
+        }
+    }
+
+    private static void begin(ServerPlayer player, Open open) {
+        if (!listening) {
+            synchronized (ShadowMenus.class) {
+                if (!listening) {
+                    listening = Nms.host().listenMenus();
                     if (!listening) {
-                        listening = Nms.host().listenMenus();
-                        if (!listening) {
-                            Nms.host()
-                                    .log(NmsHost.WARN, "Plugin menus get no clicks: the server passes no menu packets");
-                        }
+                        Nms.host().log(NmsHost.WARN, "Plugin menus get no clicks: the server passes no menu packets");
                     }
                 }
             }
-            Nms.host().menuOpened(uuid);
-            OPEN.put(uuid, open.getContainerId());
-            Nms.ticking();
-        } else if (packet instanceof ClientboundContainerClosePacket close) {
-            OPEN.remove(uuid, close.getContainerId());
         }
+        OPEN.put(player.getUUID(), open);
+        Nms.host().menuOpened(player.getUUID(), open.shown);
+        // The server put the cursor's stack back into the inventory: the mirror's own menu must not
+        // bring it back as a plugin's change once it is the open menu again.
+        player.inventoryMenu.setCarried(ItemStack.EMPTY);
+        Nms.ticking();
     }
 
     /**
@@ -77,8 +111,10 @@ final class ShadowMenus {
      * tick, and the server must not handle it.
      */
     static boolean received(UUID player, byte[] body) {
-        Integer open = OPEN.get(player);
-        if (open == null) {
+        Open open = OPEN.get(player);
+        AbstractContainerMenu menu = menu(player);
+        boolean shown = open != null && open.shown;
+        if (!shown && menu == null) {
             return false;
         }
         Packet<?> packet;
@@ -87,23 +123,41 @@ final class ShadowMenus {
         } catch (RuntimeException e) {
             return false;
         }
-        int id = open;
-        boolean ours = switch (packet) {
-            case ServerboundContainerClickPacket p -> p.containerId() == id;
-            case ServerboundContainerClosePacket p -> p.getContainerId() == id && OPEN.remove(player, open);
-            case ServerboundContainerButtonClickPacket p -> p.containerId() == id;
-            case ServerboundPlaceRecipePacket p -> p.containerId() == id;
-            case ServerboundContainerSlotStateChangedPacket p -> p.containerId() == id;
-            case ServerboundRenameItemPacket p -> true;
-            case ServerboundSelectTradePacket p -> true;
-            case ServerboundSetBeaconPacket p -> true;
-            case ServerboundSelectBundleItemPacket p -> true;
-            default -> false;
-        };
-        if (ours) {
-            PACKETS.add(new Object[] {player, packet});
+        int id = shown ? open.id : menu.containerId;
+        int named;
+        switch (packet) {
+            case ServerboundContainerClosePacket p -> {
+                // Mojang's handler closes the open menu whichever one the client names.
+                named = p.getContainerId();
+                if (named != id && shown) {
+                    return false;
+                }
+                if (open != null) {
+                    OPEN.remove(player, open);
+                }
+                PACKETS.add(new Object[] {player, packet});
+                Nms.ticking();
+                return named == id || named == 0;
+            }
+            case ServerboundContainerClickPacket p -> named = p.containerId();
+            case ServerboundContainerButtonClickPacket p -> named = p.containerId();
+            case ServerboundPlaceRecipePacket p -> named = p.containerId();
+            case ServerboundContainerSlotStateChangedPacket p -> named = p.containerId();
+            case ServerboundRenameItemPacket p -> named = id;
+            case ServerboundSelectTradePacket p -> named = id;
+            case ServerboundSetBeaconPacket p -> named = id;
+            case ServerboundSelectBundleItemPacket p -> named = id;
+            default -> {
+                return false;
+            }
         }
-        return ours;
+        if (named != id) {
+            // The own inventory is not the open menu while the client does not know of the plugin's.
+            return !shown && named == 0;
+        }
+        PACKETS.add(new Object[] {player, packet});
+        Nms.ticking();
+        return true;
     }
 
     /** The tick's packets of plugin menus. */
@@ -154,10 +208,10 @@ final class ShadowMenus {
 
     /** The open menus send their changes; menus no longer valid close (as {@code ServerPlayer.tick}). */
     static void broadcast() {
-        for (Map.Entry<UUID, Integer> e : OPEN.entrySet()) {
+        for (Map.Entry<UUID, Open> e : OPEN.entrySet()) {
             ServerPlayer p = Mirrors.player(e.getKey());
             AbstractContainerMenu menu = p == null ? null : p.containerMenu;
-            if (menu == null || menu == p.inventoryMenu || menu.containerId != e.getValue()) {
+            if (menu == null || menu == p.inventoryMenu || menu.containerId != e.getValue().id) {
                 OPEN.remove(e.getKey(), e.getValue());
                 continue;
             }
@@ -170,11 +224,9 @@ final class ShadowMenus {
         }
     }
 
-    /** The plugin menu a player sees; null for none. */
+    /** The plugin menu a player has open ({@code containerMenu}); null for none. */
     static AbstractContainerMenu menu(UUID player) {
-        Integer open = OPEN.get(player);
-        ServerPlayer p = open == null ? null : Mirrors.byUuid(player) instanceof ServerPlayer sp ? sp : null;
-        return p != null && p.containerMenu != p.inventoryMenu && p.containerMenu.containerId == open
+        return Mirrors.byUuid(player) instanceof ServerPlayer p && p.containerMenu != p.inventoryMenu
                 ? p.containerMenu
                 : null;
     }

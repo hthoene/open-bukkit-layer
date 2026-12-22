@@ -117,13 +117,14 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
                     : "minecraft:" + e.getKey();
             Object v = e.getValue();
             switch (k) {
-                case CUSTOM_NAME -> m.displayName = text(v);
+                case CUSTOM_NAME -> m.nameText(text(v));
                 case ITEM_NAME -> m.itemName = text(v);
                 case LORE -> {
-                    m.lore = new ArrayList<>();
+                    List<Component> lines = new ArrayList<>();
                     if (v instanceof List<?> l) {
-                        l.forEach(x -> m.lore.add(text(x)));
+                        l.forEach(x -> lines.add(text(x)));
                     }
+                    m.loreText(lines);
                 }
                 case ENCHANTMENTS -> {
                     Object levels = v instanceof Map<?, ?> map && map.get("levels") instanceof Map<?, ?> l ? l : v;
@@ -200,15 +201,15 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     /** The components this meta sets, as a parsed SNBT compound. */
     Map<String, Object> toComponents() {
         Map<String, Object> out = new LinkedHashMap<>(unhandledTags);
-        if (displayName != null) {
-            out.put(CUSTOM_NAME, snbtText(displayName));
+        if (hasNameText()) {
+            out.put(CUSTOM_NAME, snbtText(nameText()));
         }
         if (itemName != null) {
             out.put(ITEM_NAME, snbtText(itemName));
         }
-        if (lore != null && !lore.isEmpty()) {
+        if (hasLoreText()) {
             List<Object> l = new ArrayList<>();
-            lore.forEach(c -> l.add(snbtText(c)));
+            loreText().forEach(c -> l.add(snbtText(c)));
             out.put(LORE, l);
         }
         if (!enchants.isEmpty()) {
@@ -265,42 +266,42 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public boolean hasDisplayName() {
-        return displayName != null;
+        return hasNameText();
     }
 
     @Override
     public Component displayName() {
-        return displayName;
+        return nameText();
     }
 
     @Override
     public void displayName(Component name) {
-        displayName = name;
+        nameText(name);
     }
 
     @Override
     public boolean hasCustomName() {
-        return displayName != null;
+        return hasNameText();
     }
 
     @Override
     public Component customName() {
-        return displayName;
+        return nameText();
     }
 
     @Override
     public void customName(Component name) {
-        displayName = name;
+        nameText(name);
     }
 
     @Override
     public String getDisplayName() {
-        return displayName == null ? "" : LEGACY.serialize(displayName);
+        return hasNameText() ? LEGACY.serialize(nameText()) : "";
     }
 
     @Override
     public void setDisplayName(String name) {
-        displayName = name == null ? null : LEGACY.deserialize(name);
+        nameText(name == null ? null : LEGACY.deserialize(name));
     }
 
     @Override
@@ -330,21 +331,22 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public boolean hasLore() {
-        return lore != null && !lore.isEmpty();
+        return hasLoreText();
     }
 
     @Override
     public List<Component> lore() {
-        return lore == null ? null : new ArrayList<>(lore);
+        return loreText();
     }
 
     @Override
     public void lore(List<? extends Component> lines) {
-        lore = lines == null ? null : new ArrayList<>(lines);
+        loreText(lines);
     }
 
     @Override
     public List<String> getLore() {
+        List<Component> lore = loreText();
         if (lore == null) {
             return null;
         }
@@ -357,11 +359,12 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     public void setLore(List<String> lines) {
         if (lines == null || lines.isEmpty()) {
             // as Paper: no lines, no lore
-            lore = null;
+            loreText(null);
             return;
         }
-        lore = new ArrayList<>();
+        List<Component> lore = new ArrayList<>();
         lines.forEach(l -> lore.add(LEGACY.deserialize(l)));
+        loreText(lore);
     }
 
     // ----- Enchantments and flags
@@ -1095,17 +1098,17 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
             out.put("blockMaterial", type.name());
         }
         Map<String, Object> rest = toComponents();
-        if (displayName != null) {
-            out.put("display-name", GsonComponentSerializer.gson().serialize(displayName));
+        if (hasNameText()) {
+            out.put("display-name", GsonComponentSerializer.gson().serialize(nameText()));
             rest.remove(CUSTOM_NAME);
         }
         if (itemName != null) {
             out.put("item-name", GsonComponentSerializer.gson().serialize(itemName));
             rest.remove(ITEM_NAME);
         }
-        if (lore != null && !lore.isEmpty()) {
+        if (hasLoreText()) {
             List<String> l = new ArrayList<>();
-            lore.forEach(c -> l.add(GsonComponentSerializer.gson().serialize(c)));
+            loreText().forEach(c -> l.add(GsonComponentSerializer.gson().serialize(c)));
             out.put("lore", l);
             rest.remove(LORE);
         }
@@ -1154,14 +1157,15 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
                 ? fromComponents(type, (Map<String, Object>) components)
                 : create(type);
         if (map.containsKey("display-name")) {
-            m.displayName = VItemMetaReading.configText(map.get("display-name"));
+            m.nameText(VItemMetaReading.configText(map.get("display-name")));
         }
         if (map.containsKey("item-name")) {
             m.itemName = VItemMetaReading.configText(map.get("item-name"));
         }
         if (map.get("lore") instanceof List<?> l) {
-            m.lore = new ArrayList<>();
-            l.forEach(x -> m.lore.add(VItemMetaReading.configText(x)));
+            List<Component> lines = new ArrayList<>();
+            l.forEach(x -> lines.add(VItemMetaReading.configText(x)));
+            m.loreText(lines);
         }
         if (map.get("enchants") instanceof Map<?, ?> e) {
             e.forEach((k, v) -> {
@@ -1386,9 +1390,8 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     }
 
     void copyFrom(VItemMeta o) {
-        displayName = o.displayName;
+        copyTexts(o);
         itemName = o.itemName;
-        lore = o.lore == null ? null : new ArrayList<>(o.lore);
         enchants.clear();
         enchants.putAll(o.enchants);
         flags.clear();

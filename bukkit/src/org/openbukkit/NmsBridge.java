@@ -1308,9 +1308,9 @@ final class NmsBridge extends NmsFakeHost {
     }
 
     @Override
-    public void menuOpened(UUID player) {
+    public void menuOpened(UUID player, boolean shown) {
         VPlayer p = Layer.server.players.get(player);
-        if (p == null) {
+        if (p == null || !shown && p.openView == null && "{}".equals(item(player, "player.cursor"))) {
             return;
         }
         // The server's own menu closes (its close event cannot reach the plugins inside this call).

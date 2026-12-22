@@ -13,9 +13,9 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 
 /**
- * What a world editor changes, for the scenario probe: {@code area <world> x1 y1 z1 x2 y2 z2}
- * answers an area's blocks, light, biomes and heightmaps in order, repeated values as {@code
- * n*value}; {@code state_ids <name;name...>} and {@code state_name <id>} are Minecraft's block
+ * What a world editor changes, for the scenario probe: {@code area <world> x1 y1 z1 x2 y2 z2
+ * [unlit]} answers an area's blocks, light (not with {@code unlit}), biomes and heightmaps in
+ * order, repeated values as {@code n*value}; {@code state_ids <name;name...>} and {@code state_name <id>} are Minecraft's block
  * state ids, which a client mod's packets carry (from the server's own classes, as the plugins
  * that read them do).
  */
@@ -38,8 +38,10 @@ final class AreaProbe {
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("blocks", runs(blocks, b -> b.getBlockData().getAsString()));
-        out.put("block_light", runs(blocks, b -> b.getLightFromBlocks()));
-        out.put("sky_light", runs(blocks, b -> b.getLightFromSky()));
+        if (a.length < 8) {
+            out.put("block_light", runs(blocks, b -> b.getLightFromBlocks()));
+            out.put("sky_light", runs(blocks, b -> b.getLightFromSky()));
+        }
         out.put("biomes", runs(blocks, b -> b.getBiome().getKey().getKey()));
         List<Block> columns = blocks.subList(0, (c[3] - c[0] + 1) * (c[5] - c[2] + 1));
         for (HeightMap map : List.of(

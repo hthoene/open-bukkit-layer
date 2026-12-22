@@ -220,7 +220,8 @@ EDITING = [
     P("a", "set_buffer", boxes=[[-3, 200, 9, -3, 200, 9, "minecraft:oak_fence"],
         [-2, 200, 9, -2, 200, 9, "minecraft:oak_fence"], [0, 203, 10, 0, 203, 10, "minecraft:torch"],
         [2, 202, 10, 2, 202, 10, "minecraft:water[level=0]"], [3, 203, 9, 3, 203, 9, "minecraft:sand"]]),
-    "wait 4", "probe before area world -4 200 8 4 204 12",
+    # unlit: after the pastes Paper's light may stop at a chunk's border here
+    "wait 4", "probe before area world -4 200 8 4 204 12 unlit",
         P("a", "tick_blocks", box=[-4, 200, 8, 4, 204, 12]),
     "wait 3",
     "probe ticked area world -4 200 8 4 204 12", P("a", "tick_blocks", positions=[[-3, 200, 9], [3, 203, 9]]),
@@ -315,6 +316,8 @@ ENTITIES = [
     # an item frame on a wall and one on the floor, a painting: another block, another direction
     "con setblock 1 201 4 stone", "con setblock 0 201 4 stone", "con setblock 0 202 4 stone",
     "con setblock 2 202 5 stone",
+    # the first frame ends up under these; without them it drops at its next check, whenever that is
+    "con setblock 1 202 3 stone", "con setblock 1 202 5 stone",
     P("a", "spawn_entity", entities=[
         {"uuid": U(10), "at": [1.5, 201.5, 3.97], "rotation": [180, 0], "nbt": {
             "id": "minecraft:item_frame", "Facing": ["byte", 2],
@@ -371,6 +374,8 @@ WORLD = [
 
 # What the config forbids.
 LIMITED = [
+    # its message in the Nether comes before or after the teleport's
+    "con advancement grant pt00000 only story/enter_the_nether",
     "fill 8 199 8 13 206 13 air",
     P("a", "set_block", blocks={"9 200 9": "minecraft:tnt", "10 200 9": "minecraft:stone"},
         hit=[9, 199, 9, 1]),

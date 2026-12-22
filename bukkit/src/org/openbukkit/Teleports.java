@@ -61,6 +61,7 @@ final class Teleports {
 
     /** Teleports {@code e} within its world; an older host knows no flags. */
     static int within(Native.Scratch s, VEntity e, MemorySegment to, int flags) {
+        if (SoulEntities.hostMinor() < 24) flags &= ~SoulEntities.TELEPORT_FLAG_VEHICLE;
         return flags != 0 && SoulEntities.hostMinor() >= 23
                 ? SoulEntities.teleport_with(Ctx.current(), s.uuid(e.uuid), to, flags)
                 : SoulEntities.teleport(Ctx.current(), s.uuid(e.uuid), to);

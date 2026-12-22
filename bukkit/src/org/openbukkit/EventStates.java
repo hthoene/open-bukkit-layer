@@ -156,7 +156,8 @@ final class EventStates {
                 SoulEvents.EVENT_MENU_SELECT,
                 SoulEvents.EVENT_BUNDLE_SELECT,
                 SoulEvents.EVENT_ANVIL_DAMAGE,
-                SoulEvents.EVENT_BEACON_EFFECT);
+                SoulEvents.EVENT_BEACON_EFFECT,
+                SoulEvents.EVENT_INVENTORY_SLOT_CHANGE);
         if (menus.stream().anyMatch(kinds::contains)) {
             kinds.addAll(List.of(
                     SoulEvents.EVENT_INVENTORY_OPEN,

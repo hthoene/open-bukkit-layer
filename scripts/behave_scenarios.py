@@ -37,6 +37,14 @@ OPEN_MENU = "playerA openInventory @inventory"
 # Within a survival player's reach of the villager.
 NEAR_NPC = ["con tp pt00000 4.5 200 -3.5", "wait 1"]
 
+# Filled slots of every part of the inventory: hotbar, storage, armour, off hand.
+FILLED = [give("STONEx5"), give("DIRTx3", 8), give("OAK_LOGx2", 9), give("SNOWBALLx4", 35), give("IRON_BOOTS", 36),
+          give("SHIELD", 40), "wait 0.5"]
+STATIONS = ("crafting_table", "furnace", "brewing_stand", "shulker_box", "enchanting_table", "anvil", "loom", "stonecutter",
+            "smithing_table", "grindstone[face=floor]", "cartography_table", "dispenser", "beacon")
+# In an open event: a slot filled, another one emptied.
+GIVEN = ("playerInventory setItem 3 BREADx2", "playerInventory setItem 8 null")
+
 # What tree-felling and vein-mining plugins ask in the events of a dig: of the digging player, of
 # another one, of the block dug and of another block.
 DIG_READS = ["dug getBreakSpeed @playerA", "dug getBreakSpeed @playerB", "floor getBreakSpeed @playerA",
@@ -198,6 +206,71 @@ SCENARIOS = [
                                                           "openSmithingTable null", "openStonecutter null",
                                                           "openMerchant @merchant")
                                            for s in (f"bh call playerA {m} true", "wait 1", "a !close")]},
+    # A menu that opens reports every filled slot of the player's inventory it shows (PlayerInventorySlotChangeEvent).
+    {"name": "menu-slots-plugin", "steps": [*FILLED, f"bh call {OPEN_MENU}", "wait 0.5", "a !close", "wait 0.5",
+                                            f"bh call {OPEN_MENU}", "wait 0.5", "bh call playerA closeInventory"]},
+    {"name": "menu-slots-chest", "steps": [*FILLED, "a !use 2 200 2 1", "wait 0.5", "a !close", "wait 0.5",
+                                           "a !use 2 200 2 1", "wait 0.5", "a !close"]},
+    {"name": "menu-slots-stations", "steps": [*FILLED] + [s for b in STATIONS for s in (
+        "con setblock 1 200 1 air", f"con setblock 1 200 1 {b}", "a !use 1 200 1 1", "wait 0.5", "a !close")]},
+    {"name": "menu-slots-api", "steps": [*FILLED] + [s for m in (
+        "openWorkbench null true", "openEnchanting null true", "openAnvil null true", "openMerchant @merchant true",
+        "openInventory @chestInventory") for s in (f"bh call playerA {m}", "wait 0.5", "a !close")]},
+    {"name": "menu-slots-minecart", "steps": [
+        *FILLED, "con summon chest_minecart 1.5 200 -1.5 {Tags:[\"binv\"]}", "bh call playerA openInventory @tag:binv",
+        "wait 0.5", "a !close"]},
+    {"name": "menu-slots-mount", "steps": [
+        *FILLED, "con summon donkey 1.5 200 -1.5 {Tags:[\"binv\"],NoAI:1b,ChestedHorse:1b}",
+        "bh call playerA openInventory @tag:binv", "wait 0.5", "a !close"]},
+    {"name": "menu-slots-cancel", "steps": [
+        *FILLED, "bh policy InventoryOpenEvent cancel", "a !use 2 200 2 1", "wait 0.5",
+        "bh policy InventoryOpenEvent cancel", f"bh call {OPEN_MENU}", "wait 0.5"]},
+    {"name": "menu-slots-ender-chest", "steps": [*FILLED, "con setblock 1 200 1 ender_chest", "a !use 1 200 1 1", "wait 0.5",
+                                                 "a !close"]},
+    {"name": "menu-slots-crafter", "steps": [*FILLED, "con setblock 1 200 1 crafter", "a !use 1 200 1 1", "wait 0.5", "a !close"]},
+    {"name": "menu-slots-lectern", "steps": [
+        *FILLED, "con setblock 1 200 1 lectern[has_book=true]{Book:{id:\"minecraft:writable_book\"}}", "a !use 1 200 1 1",
+        "wait 0.5", give("BREADx2", 4), "wait 0.5", "a !close", "wait 0.5"]},
+    {"name": "menu-slots-over-same", "steps": [
+        *FILLED, f"bh call {OPEN_MENU}", "wait 0.5", f"bh call {OPEN_MENU}", "wait 0.5",
+        "bh call playerA openInventory @view", "wait 0.5", "a !close"]},
+    {"name": "menu-slots-over-cancel", "steps": [
+        *FILLED, "a !use 2 200 2 1", "wait 0.5", "bh policy InventoryOpenEvent cancel", f"bh call {OPEN_MENU}", "wait 0.5",
+        "a !click 0", "wait 0.5", "a !close"]},
+    {"name": "menu-slots-over-interact", "steps": [
+        *FILLED, "a !use 2 200 2 1", "wait 0.5", inside("PlayerArmSwingEvent", OPEN_MENU), "a !swing", "wait 0.5",
+        "a !click 0", "a !close"]},
+    {"name": "menu-slots-over", "steps": [
+        *FILLED, "a !use 2 200 2 1", "wait 0.5", f"bh call {OPEN_MENU}", "wait 0.5",
+        "bh call playerA openWorkbench null true", "wait 0.5", "a !close"]},
+    {"name": "menu-slots-over-click", "steps": [
+        *FILLED, "a !use 2 200 2 1", "wait 0.5", inside("InventoryClickEvent", OPEN_MENU, "cancel"), "a !click 0",
+        "wait 0.5", "a !close"]},
+    # An item given in the tick a menu opens is reported by the menu only.
+    {"name": "menu-slots-given", "steps": [
+        *FILLED, inside("PlayerInteractEvent", "playerInventory setItem 3 BREADx2", "playerInventory setItem 8 null",
+                        "playerInventory setItem 37 IRON_LEGGINGS", OPEN_MENU), "a !swing", "wait 0.5", "a !close"]},
+    {"name": "menu-slots-given-in-open", "steps": [
+        *FILLED, inside("InventoryOpenEvent", "playerInventory setItem 3 BREADx2", "playerInventory setItem 8 null"),
+        "a !use 2 200 2 1", "wait 0.5", "a !close",
+        inside("InventoryOpenEvent", "playerInventory setItem 3 null", "playerInventory setItem 8 BREADx2"),
+        f"bh call {OPEN_MENU}", "wait 0.5", "a !close"]},
+    # These menus broadcast once while they are built: they report only what changed since.
+    {"name": "menu-slots-given-in-open-stations", "steps": [*FILLED] + [s for b in ("anvil", "stonecutter", "crafting_table") for s in (
+        give("DIRTx3", 8), give("null", 3), "wait 0.5", f"con setblock 1 200 1 {b}", inside("InventoryOpenEvent", *GIVEN),
+        "a !use 1 200 1 1", "wait 0.5", "a !close", "wait 0.5")]},
+    {"name": "menu-slots-given-anvil", "steps": [
+        *FILLED, inside("PlayerInteractEvent", *GIVEN, "playerA openAnvil null true"), "a !swing", "wait 0.5", "a !close",
+        "wait 0.5"]},
+    # Changes while a menu shows and with its close.
+    {"name": "menu-slots-changed", "steps": [
+        *FILLED, f"bh call {OPEN_MENU}", "wait 0.5", give("BREADx2", 4), "wait 0.5", give("IRON_LEGGINGS", 37), "wait 0.5",
+        give("BREADx3", 40), "wait 0.5", "a !close", "wait 0.5", f"bh call {OPEN_MENU}", "wait 0.5",
+        inside("InventoryCloseEvent", "playerInventory setItem 5 BREADx7"), "a !close", "wait 0.5"]},
+    {"name": "menu-slots-close-own", "steps": [*FILLED, "a !close", "wait 0.5"]},
+    {"name": "menu-slots-respawn", "steps": [
+        survival(), *FILLED, "con gamerule keep_inventory true", "bh call playerA setHealth 0", "wait 2",
+        "con gamerule keep_inventory false"]},
     {"name": "chest-open-cancel", "steps": ["bh policy InventoryOpenEvent cancel", "a !use 2 200 2 1", "wait 1"]},
     {"name": "custom-inventory", "steps": ["bh call playerA openInventory @inventory", "wait 1", "a !click 0",
                                            "a !click 0", "a !click 4", "a !click 30", "a !close"]},

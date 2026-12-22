@@ -33,12 +33,18 @@ final class InitSettings {
         }
         add("spawn flags", () -> w.getAllowMonsters() + "/" + w.getAllowAnimals(), () -> w.setSpawnFlags(false, false));
         add("difficulty", w::getDifficulty, () -> w.setDifficulty(Difficulty.HARD));
-        add("rule advance_time", () -> w.getGameRuleValue(GameRules.ADVANCE_TIME), () -> w.setGameRule(
-                GameRules.ADVANCE_TIME, false));
-        add("rule advance_weather", () -> w.getGameRuleValue(GameRules.ADVANCE_WEATHER), () -> w.setGameRule(
-                GameRules.ADVANCE_WEATHER, false));
-        add("rule random_tick_speed", () -> w.getGameRuleValue(GameRules.RANDOM_TICK_SPEED), () -> w.setGameRule(
-                GameRules.RANDOM_TICK_SPEED, 7));
+        add(
+                "rule advance_time",
+                () -> w.getGameRuleValue(GameRules.ADVANCE_TIME),
+                () -> w.setGameRule(GameRules.ADVANCE_TIME, false));
+        add(
+                "rule advance_weather",
+                () -> w.getGameRuleValue(GameRules.ADVANCE_WEATHER),
+                () -> w.setGameRule(GameRules.ADVANCE_WEATHER, false));
+        add(
+                "rule random_tick_speed",
+                () -> w.getGameRuleValue(GameRules.RANDOM_TICK_SPEED),
+                () -> w.setGameRule(GameRules.RANDOM_TICK_SPEED, 7));
         add("pvp", w::getPVP, () -> w.setPVP(false));
         add("keep spawn", w::getKeepSpawnInMemory, () -> w.setKeepSpawnInMemory(false));
         add("auto save", w::isAutoSave, () -> w.setAutoSave(false));
@@ -50,10 +56,18 @@ final class InitSettings {
         add("storm", w::hasStorm, () -> w.setStorm(true));
         add("thunder", w::isThundering, () -> w.setThundering(true));
         add("weather duration", () -> w.getWeatherDuration() / 1000, () -> w.setWeatherDuration(12_000));
-        add("border size", () -> w.getWorldBorder().getSize(), () -> w.getWorldBorder().setSize(300));
-        add("border center", () -> xz(w.getWorldBorder().getCenter()), () -> w.getWorldBorder().setCenter(8, -8));
-        add("border warning", () -> w.getWorldBorder().getWarningDistance(), () -> w.getWorldBorder()
-                .setWarningDistance(9));
+        add(
+                "border size",
+                () -> w.getWorldBorder().getSize(),
+                () -> w.getWorldBorder().setSize(300));
+        add(
+                "border center",
+                () -> xz(w.getWorldBorder().getCenter()),
+                () -> w.getWorldBorder().setCenter(8, -8));
+        add(
+                "border warning",
+                () -> w.getWorldBorder().getWarningDistance(),
+                () -> w.getWorldBorder().setWarningDistance(9));
         add("spawn", () -> xz(w.getSpawnLocation()), () -> w.setSpawnLocation(3, 70, 4));
         add("void damage", w::getVoidDamageAmount, () -> w.setVoidDamageAmount(8));
         add("players", () -> w.getPlayers().size(), () -> {});

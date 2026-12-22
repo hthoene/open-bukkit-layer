@@ -199,9 +199,8 @@ public interface VPlayerFakes extends Player {
         VPlayer player = (VPlayer) this;
         player.requireSession();
         org.bukkit.Location live = player.getLocation();
-        org.bukkit.Location from = player.moveEventAt != null && live.equals(player.movePacketTo)
-                ? player.moveEventAt
-                : live;
+        org.bukkit.Location from =
+                player.moveEventAt != null && live.equals(player.movePacketTo) ? player.moveEventAt : live;
         playerData(false);
         player.moveEventAt = from;
         player.movePacketTo = player.getLocation();

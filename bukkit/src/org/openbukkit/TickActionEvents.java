@@ -61,6 +61,11 @@ final class TickActionEvents {
     static final int KIND_SLIME_PATHFIND = SoulEvents.EVENT_SLIME_PATHFIND;
     static final int KIND_PLAYER_NATURAL_SPAWN = SoulEvents.EVENT_PLAYER_NATURAL_SPAWN;
 
+    /** Events 1.47, {@code fail_move_flag}: what a failed move with cause 1 failed for. */
+    private static final int FAIL_MOVE_CLIPPED = 4;
+
+    private static final int FAIL_MOVE_UNLOADED_CHUNK = 8;
+
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         m.put(ClientTickEndEvent.class, SoulEvents.EVENT_CLIENT_TICK_END);
         m.put(EntityMoveEvent.class, SoulEvents.EVENT_ENTITY_MOVE);
@@ -222,10 +227,17 @@ final class TickActionEvents {
         if (!Events.listens(PlayerFailMoveEvent.class) || !(a.entity() instanceof Player p)) {
             return null;
         }
-        PlayerFailMoveEvent.FailReason reason = a.cause() == 1
-                ? PlayerFailMoveEvent.FailReason.MOVED_WRONGLY
-                : PlayerFailMoveEvent.FailReason.MOVED_TOO_QUICKLY;
         int flags = a.flags();
+        PlayerFailMoveEvent.FailReason reason;
+        if (a.cause() != 1) {
+            reason = PlayerFailMoveEvent.FailReason.MOVED_TOO_QUICKLY;
+        } else if ((flags & FAIL_MOVE_CLIPPED) != 0) {
+            reason = PlayerFailMoveEvent.FailReason.CLIPPED_INTO_BLOCK;
+        } else if ((flags & FAIL_MOVE_UNLOADED_CHUNK) != 0) {
+            reason = PlayerFailMoveEvent.FailReason.MOVED_INTO_UNLOADED_CHUNK;
+        } else {
+            reason = PlayerFailMoveEvent.FailReason.MOVED_WRONGLY;
+        }
         PlayerFailMoveEvent ev =
                 new PlayerFailMoveEvent(p, reason, (flags & 1) != 0, (flags & 2) != 0, a.from(), a.to());
         return EventStates.Fire.of(
@@ -234,6 +246,6 @@ final class TickActionEvents {
                 () -> a.e().set(
                                 JAVA_INT,
                                 SoulEvents.ActionEvent.flags,
-                                (ev.isAllowed() ? 1 : 0) | (ev.getLogWarning() ? 2 : 0)));
+                                (flags & ~3) | (ev.isAllowed() ? 1 : 0) | (ev.getLogWarning() ? 2 : 0)));
     }
 }

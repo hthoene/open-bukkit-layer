@@ -339,6 +339,13 @@ final class ScenarioProbe implements CommandExecutor {
 
     private Object otherQuery(String kind, String[] a) throws ReflectiveOperationException {
         return switch (kind) {
+            case "fail_move" -> listen(new FailMoveProbe());
+            case "fail_moves" -> FailMoveProbe.take();
+            case "allow_flight" -> {
+                Player p = Bukkit.getPlayerExact(a[0]);
+                p.setAllowFlight(true);
+                yield p.getAllowFlight();
+            }
             case "grim_view" -> GrimProbe.view(a[0], Double.parseDouble(a[1]));
             // The world a player is in (its position follows a world's random spawn).
             case "world" -> {

@@ -972,12 +972,12 @@ final class SelfTestKinds {
     static void batch6(World world) {
         try {
             batch6Checks(world);
-        } catch (ReflectiveOperationException e) {
+        } catch (ReflectiveOperationException | java.io.IOException e) {
             throw new AssertionError(e);
         }
     }
 
-    static void batch6Checks(World world) throws ReflectiveOperationException {
+    static void batch6Checks(World world) throws ReflectiveOperationException, java.io.IOException {
         // BentoBox and Quests name banner patterns and effects as before 1.20.5 (the registries need a server).
         check(
                 "RHOMBUS".equals(LegacyNames.newName("org/bukkit/block/banner/PatternType", "RHOMBUS_MIDDLE"))
@@ -1025,6 +1025,22 @@ final class SelfTestKinds {
                 org.bukkit.craftbukkit.inventory.CraftMetaItem.class.getDeclaredField("displayName") != null
                         && org.bukkit.craftbukkit.inventory.CraftMetaItem.class.getDeclaredField("lore") != null,
                 "CraftMetaItem fields");
+        // They set the field with a text of its declared type, Mojang's in NMS mode (TPort, triumph-gui).
+        try (var in = SelfTest.class
+                .getClassLoader()
+                .getResourceAsStream("org/bukkit/craftbukkit/inventory/CraftMetaItem.class")) {
+            byte[] plain = in.readAllBytes();
+            for (boolean mojang : new boolean[] {true, false}) {
+                String type = mojang ? "net/minecraft/network/chat/Component" : "net/kyori/adventure/text/Component";
+                var typed = java.lang.classfile.ClassFile.of()
+                        .parse(org.openbukkit.boot.LayerLoader.metaTexts(plain, mojang));
+                check(
+                        typed.fields().stream()
+                                .anyMatch(f -> f.fieldName().equalsString("displayName")
+                                        && f.fieldType().equalsString("L" + type + ";")),
+                        "CraftMetaItem.displayName is a " + type);
+            }
+        }
         // Dream Displays reads a command node's requirement directly (public in Paper's Brigadier).
         check(
                 java.lang.reflect.Modifier.isPublic(com.mojang.brigadier.tree.CommandNode.class

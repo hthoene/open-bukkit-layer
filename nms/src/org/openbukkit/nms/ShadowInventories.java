@@ -167,6 +167,7 @@ final class ShadowInventories {
     private static void sync(Synced s) {
         busy = true;
         try {
+            ShadowMenus.notice(s.player);
             UUID uuid = s.player.getUUID();
             int n = s.withEnder ? SLOTS.length : INVENTORY;
             // A player has no body armour or saddle slot in Soulshale: what a plugin put there

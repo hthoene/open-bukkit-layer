@@ -52,7 +52,7 @@ final class MenuStates {
     private static VInventoryView view(VPlayer player, String key, int flags, String title) {
         boolean plugin = (flags & SoulEvents.MENU_FLAG_PLUGIN) != 0;
         if (key.equals("minecraft:inventory")) {
-            return (VInventoryView) player.getOpenInventory();
+            return player.ownView();
         }
         if (plugin && player.pendingView != null) {
             return player.pendingView;
@@ -195,6 +195,10 @@ final class MenuStates {
             if (!lockCheck(player, e)) {
                 e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
                 return null;
+            }
+            if (NmsMode.running()) {
+                // Paper: the menu that is open closes before the new one's event.
+                NmsMode.closePluginMenu(player.getUniqueId());
             }
             return new MenuOpen(e, player, menuView(player, e));
         }

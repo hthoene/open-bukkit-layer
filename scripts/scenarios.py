@@ -947,6 +947,10 @@ SCENARIOS = [
         "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",
         "run executor it executor", "run book it book", "run mend it mend",
         "run particles it particles", "run converters it converters", "run names it names",
+        "run metatexts it metatexts",
+        # A plugin's menu the client is not told of is the open one until the client closes something.
+        "run hidden it hidden", "wait 1", "probe hidden_open player pt00000",
+        "a !close", "wait 1", "run hidden_after it hidden_after",
         # The client takes the diamonds out of a plugin's menu and closes it: they end in its inventory.
         "run container it container", "wait 1", "probe container_open player pt00000",
         "a !click 0", "wait 2", "a !close", "wait 2",
@@ -972,6 +976,10 @@ SCENARIOS = [
          "console:tracking": {"why": "Spigot's TrackingRange answers the ranges of spigot.yml; Soulshale tracks"
                                      " every entity at its type's Vanilla range, the range the caller passes in",
                               "expect": [r"tracking: zombie 128 -> 128"]},
+         "hidden_open": {"why": "The stack the cursor held goes back into the inventory when a plugin's menu"
+                                " opens; Paper keeps it on the cursor of the closed own menu. None is lost or"
+                                " doubled (hidden_after)",
+                         "expect": [r'"open": "CHEST"', r'"0": "EMERALD x3"', r'"0": "GOLD_INGOT x5"']},
      }},
     # A one-block plugin's drop toss: its ItemSpawnEvent listener cancels a block's drop and spawns a
     # copy 0.8 higher (Entity.copy(Location)); Paper returns the copy also when the copy's own spawn
@@ -1184,11 +1192,18 @@ SCENARIOS = [
         "con mv tp pt00000 plots", "wait 5", "chat _tp",
         "a /plot auto", "wait 8", "probe auto player pt00000", "chat auto",
     ]},
-    # TPort opens its menus as Mojang menus of Bukkit inventories with JSON titles (CraftContainer).
+    # TPort opens its menus as Mojang menus of Bukkit inventories with JSON titles (CraftContainer) and
+    # names their items through CraftMetaItem's fields. TPort 26.4 has no adapter named 26.4.1: its
+    # reflective one assigns the menu, but finds no method to send the open screen packet with, so on
+    # Paper too only the server has it open. With its 26.4 adapter the client gets the screen.
     {"name": "TPort", "plugins": ["TPort"], "steps": [
         "wait 2", "a /tport", "wait 2", "probe open player pt00000",
         "a !click 0", "wait 2", "probe clicked player pt00000", "chat clicked",
         "a !close", "wait 1", "probe closed player pt00000",
+        "a /tport adapter 26.4", "wait 2", "chat adapter",
+        "a /tport", "wait 2", "probe shown player pt00000", "chat shown",
+        "a !click 25", "wait 2", "probe settings player pt00000", "chat settings",
+        "a !close", "wait 1", "probe shown_closed player pt00000",
     ]},
     # SkinsRestorer sets the stored skin in the AsyncPlayerPreLoginEvent: after a rejoin the player
     # itself and the other bot see it in their player lists. Its launcher warning after a join

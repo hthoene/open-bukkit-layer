@@ -270,6 +270,9 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "lower" -> lowerRanked();
                 case "schedulers" -> schedulers(player);
                 case "names" -> names();
+                case "metatexts" -> metaTexts();
+                case "hidden" -> hiddenContainer(player);
+                case "hidden_after" -> hiddenAfter(player);
                 case "container" -> openContainer(player);
                 case "container_after" -> containerAfter(player);
                 case "merchant" -> merchant();
@@ -864,6 +867,72 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                         + menu.getSlot(0).getItem().getCount() + " "
                         + BuiltInRegistries.ITEM.getKey(
                                 menu.getSlot(0).getItem().getItem()));
+    }
+
+    /**
+     * A menu a plugin assigns without telling the client (TPort's packet finds no method to send with): it
+     * is the open inventory all the same. The stack the cursor held is neither lost nor doubled.
+     */
+    private void hiddenContainer(Player player) throws ReflectiveOperationException {
+        container = Bukkit.createInventory(null, 9);
+        container.setItem(0, new org.bukkit.inventory.ItemStack(org.bukkit.Material.EMERALD, 3));
+        var who = (net.minecraft.server.level.ServerPlayer) handle(player);
+        who.getInventory();
+        player.setItemOnCursor(new org.bukkit.inventory.ItemStack(org.bukkit.Material.GOLD_INGOT, 5));
+        Bukkit.getScheduler()
+                .runTaskLater(
+                        this,
+                        () -> {
+                            var menu = new CraftContainer(container, who, 77);
+                            who.containerMenu = menu;
+                            try {
+                                net.minecraft.server.level.ServerPlayer.class
+                                        .getMethod(
+                                                "initMenu", net.minecraft.world.inventory.AbstractContainerMenu.class)
+                                        .invoke(who, menu);
+                            } catch (ReflectiveOperationException e) {
+                                throw new IllegalStateException(e);
+                            }
+                            getLogger()
+                                    .info("hidden: open "
+                                            + (player.getOpenInventory().getTopInventory() == container));
+                        },
+                        5);
+    }
+
+    private void hiddenAfter(Player player) {
+        var cursor = player.getItemOnCursor();
+        getLogger()
+                .info("hidden after: open "
+                        + (player.getOpenInventory().getTopInventory() == container) + ", gold "
+                        + (player.getInventory().all(org.bukkit.Material.GOLD_INGOT).values().stream()
+                                        .mapToInt(org.bukkit.inventory.ItemStack::getAmount)
+                                        .sum()
+                                + (cursor.getType() == org.bukkit.Material.GOLD_INGOT ? cursor.getAmount() : 0)));
+        player.setItemOnCursor(null);
+        player.getInventory().remove(org.bukkit.Material.GOLD_INGOT);
+    }
+
+    /** An item's name and lore set through CraftMetaItem's fields, as triumph-gui and TPort do. */
+    private void metaTexts() throws ReflectiveOperationException {
+        Class<?> type = Class.forName("org.bukkit.craftbukkit.inventory.CraftMetaItem");
+        var name = type.getDeclaredField("displayName");
+        var lore = type.getDeclaredField("lore");
+        name.setAccessible(true);
+        lore.setAccessible(true);
+        var stack = new org.bukkit.inventory.ItemStack(org.bukkit.Material.PAPER);
+        var meta = stack.getItemMeta();
+        name.set(meta, org.bukkit.craftbukkit.util.CraftChatMessage.fromJSON("{\"text\":\"Named\",\"color\":\"red\"}"));
+        lore.set(
+                meta,
+                new java.util.ArrayList<>(java.util.List.of(org.bukkit.craftbukkit.util.CraftChatMessage.fromJSON(
+                        "{\"translate\":\"block.minecraft.stone\"}"))));
+        stack.setItemMeta(meta);
+        var read = stack.getItemMeta();
+        getLogger()
+                .info("metatexts: " + name.getType().getName() + ", " + read.displayName() + ", " + read.lore() + ", "
+                        + ((net.minecraft.network.chat.Component) name.get(read)).getString() + ", "
+                        + ((java.util.List<?>) lore.get(read)).size());
     }
 
     /** What the container and the player hold after the client's clicks, and what the listeners saw. */

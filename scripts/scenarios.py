@@ -1739,6 +1739,18 @@ FLOWS = [
         "con team add red", "con team modify red prefix \"[Red]\"", "con team join red pt00001", "wait 2", "tablist server_team",
         "con clientviews board", "wait 3", "tablist own_board", "view own_board_teams",
     ]},
+    # What plugins do in their join listener (examples/clientviews): the player list goes out only after
+    # it, and a client leaves out a player shown before its entry. Commands, teleports, hiding, list
+    # names, a menu and a kick; guests that are new and guests that come back beside the others.
+    {"name": "Flow: Join listeners", "plugins": ["local:clientviews"], "bots": 2,
+     "drop": [r"^system: ", r"^tablist:", r"view: got "],
+     "expect": {**{f"players:{step}": [r'"pt00000": \[[^]]*view: player Jo00000'] for step in ("command", "give", "teleport")},
+                "skins:skins_skin": [r'"pt00000": \[[^]]*skin Jo00000 http']},
+     "steps": [step for what in ("none", "command", "give", "teleport", "nether", "hide", "hideshow", "name", "menu", "skin")
+               for step in (f"con cv join:{what}", "join Jo 2", "wait 3", f"tablist list_{what}", f"players {what}",
+                            f"skins skins_{what}", f"view view_{what}", "con execute in minecraft:overworld run tp @a[name=!pt00000,name=!pt00001] 0.5 200 2.5",
+                            "wait 2", f"players {what}_near", "leave Jo", "wait 2", f"tablist left_{what}")]
+     + ["con cv join:kick", "guests Jo 1", "wait 4", "chat kicked", "tablist list_kicked", "players kicked"]},
     # TAB's order of the player list with its default sorting (groups, then names, upper case first):
     # groups with and without a prefix, one missing from TAB's list (its players come last), players
     # joining at once, a group change online, a rejoin, world changes and a reload.

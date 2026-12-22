@@ -32,6 +32,9 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.map.MapCanvas;
 import org.bukkit.map.MapRenderer;
@@ -50,11 +53,18 @@ import org.bukkit.scoreboard.Team;
  * (pt00001) sees a boss bar, a scoreboard of the plugin and a world border of its own, changes of
  * them, and one-shot effects; the scenario test compares what the bots got on both servers.
  */
-public final class ClientViewsPlugin extends JavaPlugin {
+public final class ClientViewsPlugin extends JavaPlugin implements Listener {
+    /** A skin for the {@code textures} property (Base64 JSON). */
+    private static final String SKIN =
+            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3Rl"
+                + "eHR1cmUvMzFmNDc3ZWIxYTdiZWVlNjMxYzJjYTY0ZDA2ZjhmNjhmYTkzYTMzODZkMDQ0NTJhYjI3ZjQzYWNkZjFiNjBjYiJ9fX0=";
+
     private BossBar bar;
     private Scoreboard board;
     private WorldBorder border;
     private TranslationStore.StringBased<MessageFormat> translations;
+    /** What {@link #onJoin} does with the players that join. */
+    private String onJoin = "";
 
     private static Player player(String name) {
         Player p = Bukkit.getPlayerExact(name);
@@ -65,9 +75,57 @@ public final class ClientViewsPlugin extends JavaPlugin {
     }
 
     @Override
+    public void onEnable() {
+        getServer().getPluginManager().registerEvents(this, this);
+    }
+
+    /** What plugins do in their join listener, as {@code cv join:<what>} chose, to the scenario's guests. */
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        Player p = event.getPlayer();
+        if (p.getName().startsWith("pt")) {
+            return;
+        }
+        Location at = new Location(Bukkit.getWorlds().get(0), 0.5, 200, 2.5);
+        switch (onJoin) {
+            case "command" ->
+                Bukkit.dispatchCommand(
+                        Bukkit.getConsoleSender(),
+                        "execute in minecraft:overworld run tp " + p.getName() + " 0.5 200 2.5");
+            case "give" -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "give " + p.getName() + " stone 1");
+            case "teleport" -> p.teleport(at);
+            case "nether" -> p.teleport(new Location(Bukkit.getWorlds().get(1), 0.5, 200, 2.5));
+            case "hide" -> {
+                player("pt00000").hidePlayer(this, p);
+                p.hidePlayer(this, player("pt00001"));
+            }
+            case "hideshow" -> {
+                player("pt00000").hidePlayer(this, p);
+                player("pt00000").showPlayer(this, p);
+            }
+            case "name" -> {
+                p.playerListName(Component.text("[J] " + p.getName()));
+                p.setPlayerListOrder(5);
+            }
+            case "skin" -> {
+                com.destroystokyo.paper.profile.PlayerProfile profile = p.getPlayerProfile();
+                profile.setProperty(new com.destroystokyo.paper.profile.ProfileProperty("textures", SKIN));
+                p.setPlayerProfile(profile);
+            }
+            case "menu" -> p.openInventory(Bukkit.createInventory(null, 9, Component.text("Join menu")));
+            case "kick" -> p.kick(Component.text("Not today"));
+            default -> {}
+        }
+    }
+
+    @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length != 1) {
             return false;
+        }
+        if (args[0].startsWith("join:")) {
+            onJoin = args[0].substring(5);
+            return true;
         }
         if (args[0].equals("players")) {
             Player b = Bukkit.getPlayerExact("pt00001");

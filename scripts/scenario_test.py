@@ -29,6 +29,7 @@ Step syntax (strings):
   relogin                  the bots join a second time while they are online: the server ends their
                            older sessions
   join <prefix> <n>        n further bots named <prefix>00000 ... join at the same time
+  guests <prefix> <n>      the same without waiting for them (they need not get in)
   leave <prefix>           those bots disconnect
   edit <file> <old> => <new>  replaces a text in a server file (a plugin's config before its reload)
   more <n>                 more bots connect, n in all (they need not get in)
@@ -46,6 +47,10 @@ Step syntax (strings):
                            custom names ("view: name ...") and named items ("view: item ...")
   tablist <label>          like chat, after the bots printed the player list as their clients show
                            it ("view: tab <place> <name> shown='...' order=... team=...")
+  players <label>          like chat, after the bots printed the other players they see in the world
+                           ("view: player <name> invisible=...")
+  skins <label>            like chat, after the bots printed the skins of their player list
+                           ("view: skin <name> <url>")
   probe <label> <query>    records a probe answer (ssprobe queries: player, perm, blocks, ...)
   run <label> <command>    records what a console command prints to the log
   data <label> <target>    records what `data get <target>` prints, as data (Paper's own keys left out)
@@ -445,6 +450,11 @@ def step(side, s, masks, drop=()):
         prefix, count = rest.split()
         if not side.join_guests(prefix, int(count)):
             raise RuntimeError(side.error)
+    elif word == "guests":
+        # Like join, for bots that need not get in.
+        prefix, count = rest.split()
+        side.guests[prefix] = Bots(side.args.loadbot, side.port, os.path.join(side.work, f"guests-{prefix}.log"),
+                                   int(count), prefix)
     elif word == "leave":
         side.guests.pop(rest).quit()
     elif word == "edit":
@@ -507,7 +517,7 @@ def step(side, s, masks, drop=()):
                 if any(l["bot"] == BOTS[who] and rx.search(chat_text(l)) for l in side.bots.lines):
                     break
             time.sleep(0.3)
-    elif word in ("chat", "view", "names", "tablist"):
+    elif word in ("chat", "view", "names", "tablist", "players", "skins"):
         everyone = [side.bots, *side.guests.values()]
         if word != "chat":
             for bots in everyone:

@@ -5,3 +5,4 @@
 # (kinds: broken, hazard, flag, error, diff), a tab, the reason with its ticket. Remove a line once
 # its cause is fixed (the report lists the lines that matched nothing).
 ^InvSee\+\+ \| error: 	InvSee++ 0.31.24 refuses Minecraft 26.4.1, also on Paper (#1823)
+^Flow: Join listeners \| diff: view:view_hide	the first player or entity a viewer hides reaches it once as a spawn packet, taken back the same tick; its client leaves the unlisted player out

@@ -163,6 +163,10 @@ final class SelfTest748 {
             check(preLoginOffThread("play.example:25565") == null, "pre login: allowed");
             AsyncPlayerPreLoginEvent pre = seen.get();
             check(pre != null && pre.getHostname().equals("play.example:25565"), "pre login: handshake host");
+            var virtual = pre.getConnection().getVirtualHost();
+            check(
+                    virtual != null && virtual.getHostString().equals("play.example") && virtual.getPort() == 25565,
+                    "pre login: virtual host of the login connection");
             check(
                     pre.getConnection() != null
                             && pre.getConnection()

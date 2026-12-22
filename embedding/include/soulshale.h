@@ -2030,6 +2030,12 @@ struct SoulLoginEvent {
      * the protocol allows is ignored.
      */
     const SoulTextOut *profile_out;
+    /**
+     * Since 1.46. `hostname` with the host exactly as the client sent it, up to a NUL:
+     * clients since 26.4 append what the player typed when it leads elsewhere
+     * (`mc.example.org.?_o=example.org%3A25565:25565`, Paper's `getHostname`).
+     */
+    SoulStr handshake_host;
 };
 
 /**
@@ -7475,7 +7481,7 @@ struct SoulServerListPingEvent {
      */
     SoulStr address;
     /**
-     * The host name and port the client connected to.
+     * The host name and port the client connected to (e.g. `mc.example.org:25565`).
      */
     SoulStr hostname;
     /**
@@ -7530,6 +7536,11 @@ struct SoulServerListPingEvent {
      * The protocol version the client compares with its own; changeable.
      */
     int32_t protocol;
+    /**
+     * Since 1.46. `hostname` with the host exactly as the client sent it, up to a NUL
+     * (`LoginEvent::handshake_host`).
+     */
+    SoulStr handshake_host;
 };
 
 /**
@@ -8064,11 +8075,18 @@ struct SoulClientInfo {
      */
     SoulStr address;
     /**
-     * Since 1.8. The host and port the client connected to as its handshake named
-     * them (`host:port`, Paper's `getVirtualHost`), empty when unknown; present when
-     * `size` covers it.
+     * Since 1.8. The host and port the client connected to, from its handshake
+     * (`host:port`, e.g. `mc.example.org:25565`; the target of an `SRV` record), empty
+     * when unknown; present when `size` covers it.
      */
     SoulStr virtual_host;
+    /**
+     * Since 1.23. `virtual_host` with the host exactly as the client sent it, up to a
+     * NUL: clients since 26.4 append what the player typed when it leads elsewhere
+     * (`mc.example.org.?_o=example.org%3A25565:25565`, Paper's `getVirtualHost`);
+     * present when `size` covers it.
+     */
+    SoulStr handshake_host;
 };
 
 /**
@@ -11054,6 +11072,17 @@ struct SoulDensityInstance {
      * this field have none.
      */
     uint32_t flags;
+    /**
+     * Since 1.14. Identifies the settings its values depend on (0 set by the host: not
+     * told). With a key on every density function of a world the host keeps what it
+     * searches with them (the stronghold positions) for the next start, which otherwise
+     * searches again. The key must change with everything besides the plugin's library
+     * and version, the host's version, the density function type and the `GenWorld`
+     * that changes a value: a hash of the configuration in effect, of other files read.
+     * Any number but 0 when there is nothing of that kind. Records that end before this
+     * field have none.
+     */
+    uint64_t key;
 };
 
 /**
@@ -12809,7 +12838,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 45
+#define SOUL_EVENTS_MINOR 46
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -12983,7 +13012,7 @@ struct SoulCommands {
 /* Tier: core. */
 #define SOUL_PLAYERS_NAME "soulshale.players"
 #define SOUL_PLAYERS_MAJOR 1
-#define SOUL_PLAYERS_MINOR 22
+#define SOUL_PLAYERS_MINOR 23
 struct SoulPlayers {
     uint32_t size;
     uint16_t major;
@@ -15556,7 +15585,7 @@ struct SoulNetwork {
 /* Tier: common. */
 #define SOUL_SLOTS_NAME "soulshale.slots"
 #define SOUL_SLOTS_MAJOR 1
-#define SOUL_SLOTS_MINOR 13
+#define SOUL_SLOTS_MINOR 14
 struct SoulSlots {
     uint32_t size;
     uint16_t major;

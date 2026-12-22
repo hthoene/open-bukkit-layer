@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.45, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.46, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -51,6 +51,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_PLAYER_TRACK_ENTITY = 323;
     public static final int EVENT_PLAYER_UNTRACK_ENTITY = 324;
     public static final int EVENT_BLOCK_COMMAND = 325;
+    public static final int EVENT_PLAYER_RESPAWN_LOCATION = 326;
     public static final int EVENT_PLAYER_FOOD_LEVEL_CHANGE = 291;
     public static final int EVENT_PLAYER_BUCKET = 292;
     public static final int EVENT_PLAYER_LOCALE_CHANGE = 293;
@@ -322,6 +323,11 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int TELEPORT_CAUSE_DISMOUNT = 7;
     public static final int TELEPORT_CAUSE_NETHER_PORTAL = 8;
     public static final int TELEPORT_CAUSE_END_PORTAL = 9;
+
+    // Constants respawn_reason.
+    public static final int RESPAWN_REASON_DEATH = 0;
+    public static final int RESPAWN_REASON_END_PORTAL = 1;
+    public static final int RESPAWN_REASON_PLUGIN = 2;
 
     // Constants resource_pack_status.
     public static final int RESOURCE_PACK_STATUS_SUCCESSFULLY_LOADED = 0;
@@ -1246,6 +1252,28 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             SoulCore.Location.LAYOUT.withName("to")).withName("PlayerWorldEvent");
     }
 
+    /** Record RespawnLocationEvent: layout, size and field offsets. */
+    public static final class RespawnLocationEvent {
+        private RespawnLocationEvent() {}
+        public static final long SIZE = 88;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long reason = 32;
+        public static final long bed = 36;
+        public static final long anchor = 40;
+        public static final long missing = 44;
+        public static final long location = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("reason"),
+            JAVA_INT.withName("bed"),
+            JAVA_INT.withName("anchor"),
+            JAVA_INT.withName("missing"),
+            SoulCore.Location.LAYOUT.withName("location")).withName("RespawnLocationEvent");
+    }
+
     /** Record GameModeEvent: layout, size and field offsets. */
     public static final class GameModeEvent {
         private GameModeEvent() {}
@@ -1356,38 +1384,6 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             MemoryLayout.paddingLayout(4),
             JAVA_LONG.withName("bucket"),
             JAVA_LONG.withName("result")).withName("BucketEvent");
-    }
-
-    /** Record LocaleChangeEvent: layout, size and field offsets. */
-    public static final class LocaleChangeEvent {
-        private LocaleChangeEvent() {}
-        public static final long SIZE = 48;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long locale = 32;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Str.LAYOUT.withName("locale")).withName("LocaleChangeEvent");
-    }
-
-    /** Record PickupArrowEvent: layout, size and field offsets. */
-    public static final class PickupArrowEvent {
-        private PickupArrowEvent() {}
-        public static final long SIZE = 64;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long player = 24;
-        public static final long arrow = 40;
-        public static final long item = 56;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Uuid.LAYOUT.withName("arrow"),
-            JAVA_LONG.withName("item")).withName("PickupArrowEvent");
     }
 
 }

@@ -136,7 +136,7 @@ final class PreLogin {
      * query clients since 26.4 append), empty when the server does not tell.
      */
     static String hostname(MemorySegment e) {
-        if (NativeProps.hasEvents45()) {
+        if (NativeProps.hasEvents46()) {
             return Events.str(e, SoulEvents.LoginEvent.handshake_host);
         }
         return NativeProps.hasEvents18() ? Events.str(e, SoulEvents.LoginEvent.hostname) : "";

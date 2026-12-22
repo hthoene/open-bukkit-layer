@@ -202,7 +202,7 @@ public final class BehavePlugin extends JavaPlugin {
 
     private static final Object NO = new Object();
 
-    private Object parse(Type generic, Class<?> c, String w) {
+    Object parse(Type generic, Class<?> c, String w) {
         try {
             if (w.startsWith("@tag:")) {
                 Object t = fixture.tagged(w.substring(5), c);

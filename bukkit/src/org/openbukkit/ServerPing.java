@@ -70,7 +70,7 @@ final class ServerPing {
         VServerIcon icon = favicon.isEmpty() ? null : new VServerIcon(favicon);
         String hostname = Events.str(
                 e,
-                NativeProps.hasEvents45()
+                NativeProps.hasEvents46()
                         ? SoulEvents.ServerListPingEvent.handshake_host
                         : SoulEvents.ServerListPingEvent.hostname);
         int protocol = e.get(JAVA_INT, SoulEvents.ServerListPingEvent.protocol);

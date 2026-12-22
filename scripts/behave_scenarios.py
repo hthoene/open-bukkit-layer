@@ -12,7 +12,7 @@ Steps (besides those of scenario_test.py: con, a, b, wait, chat):
   {eid:<name>}        in a bot step: the entity id of a test entity (pig, zombie, villager, stand,
                       cart, item) or a bot on that server
 A scenario's "events" name the only events compared; "distinct" compares equal ones once.
-Policies: cancel, uncancel, set:<setter>:<pool index>, fuzz:<seed>:<calls> (random API calls inside
+Policies: cancel, uncancel, set:<setter>:<pool index or x,y,z[,world]>, fuzz:<seed>:<calls> (random API calls inside
 the next handler of that event), call:<target>:<method>[:<arg>...] (one call inside the next handler;
 several joined by "+", "cancel" among them cancels the event), result:<material> (what a crafting grid makes).
 
@@ -43,6 +43,21 @@ NEAR_NPC = ["con tp pt00000 4.5 200 -3.5", "wait 1"]
 FILLED = [give("STONEx5"), give("DIRTx3", 8), give("OAK_LOGx2", 9), give("SNOWBALLx4", 35), give("IRON_BOOTS", 36),
           give("SHIELD", 40), "wait 0.5"]
 WORN = [give("IRON_LEGGINGS", 37), give("IRON_CHESTPLATE", 38), give("DIAMOND_HELMET", 39)]
+BED = ["con setblock 3 200 3 red_bed[part=head,facing=south]", "con setblock 3 200 2 red_bed[part=foot,facing=south]",
+       "bh call playerA setRespawnLocation 3,200,3"]
+# A platform in the Nether with a charged respawn anchor, the player on it and its respawn point there.
+NETHER = "con execute in minecraft:the_nether run"
+ANCHOR = ["con advancement grant pt00000 only minecraft:story/enter_the_nether", "bh call playerA setFlying true",
+          f"{NETHER} tp pt00000 0.5 200 0.5", "wait 2", f"{NETHER} fill -3 199 -3 3 199 3 stone", f"{NETHER} fill -3 200 -3 3 203 3 air",
+          f"{NETHER} setblock 2 200 2 respawn_anchor[charges=2]", survival(), f"{NETHER} tp pt00000 0.5 200 0.5", "wait 1",
+          "bh call playerA setRespawnLocation 2,200,2,world_nether"]
+ANCHOR_AFTER = ["bh call playerA getWorld", f"{NETHER} tp pt00000 0.5 200 0.5", "wait 2"] + [
+    f"{NETHER} execute if block 2 200 2 respawn_anchor[charges={n}] run say charges {n}" for n in (1, 2)] + [
+    "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", "wait 1",
+    "con advancement revoke pt00000 only minecraft:story/enter_the_nether"]
+RESPAWN_EVENTS = ("PlayerDeathEvent", "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerChangedWorldEvent",
+                  "PlayerTeleportEvent", "ArrowBodyCountChangeEvent", "PlayerPortalEvent", "PlayerQuitEvent")
+DIE = ["bh call playerA setHealth 0", "wait 2", "bh call playerA getLocation"]
 JOIN_EVENTS = ("PlayerJoinEvent", "PlayerInventorySlotChangeEvent", "PlayerArmorChangeEvent", "EntityEquipmentChangedEvent",
                "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerDeathEvent", "PlayerChangedWorldEvent")
 TOP_READS = ("getType", "getSize", "getContents", "getStorageContents", "getItem 0", "getLocation", "getViewers")
@@ -493,6 +508,48 @@ SCENARIOS = [
                                      "bh call playerA setHealth 0", "wait 2"]},
     {"name": "death-message", "steps": [survival(), "bh policy PlayerDeathEvent set:deathMessage:0",
                                         "bh call playerA setHealth 0", "wait 2"]},
+    # Where a player respawns: what PlayerRespawnEvent knows and sees, and what a listener makes of it.
+    {"name": "respawn-moved", "events": RESPAWN_EVENTS, "steps": [
+        survival(), "bh policy PlayerRespawnEvent set:setRespawnLocation:5.5,200,5.5", *DIE]},
+    {"name": "respawn-moved-world", "events": RESPAWN_EVENTS, "steps": [
+        *ANCHOR, "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", "wait 1",
+        "bh call playerA setRespawnLocation null", "bh policy PlayerRespawnEvent set:setRespawnLocation:-1.5,200,-1.5,world_nether",
+        *DIE, *ANCHOR_AFTER]},
+    {"name": "respawn-inside", "events": RESPAWN_EVENTS, "steps": [
+        survival(), give("STONEx5"), inside(
+            "PlayerRespawnEvent", "playerA getLocation", "playerA isDead", "playerA getHealth", "playerInventory getItem 0",
+            "playerInventory setItem 3 BREADx2", "playerA teleport 5.5,200,5.5"),
+        "bh call playerA setHealth 0", "con kill @e[type=item]", "wait 2", "bh call playerA getLocation",
+        "bh call playerInventory getItem 3", "bh call playerInventory getItem 0"]},
+    {"name": "respawn-inside-keep", "events": RESPAWN_EVENTS, "steps": [
+        survival(), give("STONEx5"), "con gamerule keep_inventory true", inside(
+            "PlayerRespawnEvent", "playerInventory getItem 0", "playerInventory setItem 3 BREADx2"),
+        *DIE, "bh call playerInventory getItem 3", "bh call playerInventory getItem 0", "con gamerule keep_inventory false"]},
+    {"name": "respawn-bed", "events": RESPAWN_EVENTS, "steps": [survival(), *BED, *DIE]},
+    {"name": "respawn-bed-missing", "events": RESPAWN_EVENTS, "steps": [
+        survival(), *BED, "con fill 3 200 2 3 200 3 air", *DIE, "bh call playerA getRespawnLocation false"]},
+    {"name": "respawn-bed-missing-moved", "events": RESPAWN_EVENTS, "steps": [
+        survival(), *BED, "con fill 3 200 2 3 200 3 air", "bh policy PlayerRespawnEvent set:setRespawnLocation:5.5,200,5.5",
+        *DIE, "bh call playerA getRespawnLocation false"]},
+    {"name": "respawn-anchor", "events": RESPAWN_EVENTS, "steps": [*ANCHOR, *DIE, *ANCHOR_AFTER]},
+    {"name": "respawn-anchor-missing", "events": RESPAWN_EVENTS, "steps": [
+        *ANCHOR, f"{NETHER} setblock 2 200 2 air", *DIE, *ANCHOR_AFTER]},
+    {"name": "respawn-anchor-moved", "events": RESPAWN_EVENTS, "steps": [
+        *ANCHOR, "bh policy PlayerRespawnEvent set:setRespawnLocation:5.5,200,5.5", *DIE, *ANCHOR_AFTER]},
+    {"name": "respawn-end-portal", "events": RESPAWN_EVENTS, "steps": [
+        "con advancement grant pt00000 only minecraft:story/enter_the_end", "bh call playerA setHasSeenWinScreen true",
+        "bh call playerA setFlying true",
+        "con execute in minecraft:the_end run tp pt00000 2.5 200 2.5", "wait 4",
+        "bh policy PlayerRespawnEvent set:setRespawnLocation:5.5,200,5.5",
+        "con execute in minecraft:the_end run setblock 2 200 2 end_portal", "wait 2", "bh call playerA getLocation",
+        "con execute in minecraft:the_end run tp pt00000 0.5 200 6.5", "wait 2",
+        "con execute in minecraft:the_end run setblock 2 200 2 air", "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5",
+        "wait 1",
+        "con advancement revoke pt00000 only minecraft:story/enter_the_end"]},
+    {"name": "respawn-kick", "events": RESPAWN_EVENTS, "steps": [
+        survival(), give("STONEx5"), "con gamerule keep_inventory true",
+        inside("PlayerRespawnEvent", "playerA kickPlayer bye"), "bh call playerA setHealth 0", "wait 1", "rejoin", "wait 2",
+        "bh call playerA getHealth", "bh call playerInventory getItem 0", "con gamerule keep_inventory false"]},
     {"name": "teleport-api", "steps": ["bh call playerA teleport 5.5,200,5.5", "bh call playerA teleport @pig"]},
     {"name": "teleport-cancel", "steps": ["bh policy PlayerTeleportEvent cancel", "bh call playerA teleport 5.5,200,5.5",
                                           "con tp pt00000 4 200 4"]},

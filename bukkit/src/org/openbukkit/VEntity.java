@@ -554,7 +554,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
         if (key == 0) return null;
-        checkSession();
+        checkReadable();
         int status = readAttribute(key, out);
         if (status == SoulCore.STATUS_INVALID_ARGUMENT) return null;
         Ctx.check(status, "Attributable.getAttribute");

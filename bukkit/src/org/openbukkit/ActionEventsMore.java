@@ -274,7 +274,7 @@ final class ActionEventsMore {
         if (a.cause() == SoulEvents.REMOVE_CAUSE_UNLOAD) {
             kept = null;
         }
-        if (a.cause() == SoulEvents.REMOVE_CAUSE_PLUGIN && ApiEvents.removedNow(a.entity())) {
+        if (a.cause() == SoulEvents.REMOVE_CAUSE_PLUGIN && ApiEvents.removedByCall(a.entity())) {
             return null;
         }
         boolean again = VEntityBody.removedByPlugin(a.entity());

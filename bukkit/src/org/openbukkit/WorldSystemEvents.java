@@ -126,15 +126,21 @@ final class WorldSystemEvents {
         if (ge == null) {
             return null;
         }
-        Entity entity = WorldEvents.entity(w, uuid(e, SoulEvents.GameSignalEvent.entity), null);
+        UUID source = uuid(e, SoulEvents.GameSignalEvent.entity);
+        Entity entity = VServer.onlineOrLeaving(source);
+        if (entity == null) {
+            entity = WorldEvents.entity(w, source, null);
+        }
+        // Paper names the block it happened in.
         var event = new GenericGameEvent(
                 ge,
-                vec(w, e, SoulEvents.GameSignalEvent.at),
+                vec(w, e, SoulEvents.GameSignalEvent.at).toBlockLocation(),
                 entity,
                 e.get(JAVA_INT, SoulEvents.GameSignalEvent.radius),
                 false);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.GameSignalEvent.radius, event.getRadius()));
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.GameSignalEvent.radius, event.getRadius()))
+                .about(entity);
     }
 
     private static Events.State loot(MemorySegment e) {

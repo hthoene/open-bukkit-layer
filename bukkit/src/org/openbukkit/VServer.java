@@ -223,10 +223,15 @@ public abstract class VServer extends VServerWorlds {
     private static final ThreadLocal<java.lang.ref.WeakReference<VPlayer>> LEFT = new ThreadLocal<>();
 
     /**
-     * The player {@code id} that just quit on this thread: the server takes it off its vehicle
-     * after the quit event, and the exit events still name the player, as on Paper. Null for others.
+     * The online player {@code id}, or the one that just quit on this thread: the server takes it
+     * off its vehicle after the quit event, and the exit and teleport events still name the player,
+     * as on Paper. Null for others.
      */
-    static VPlayer justLeft(UUID id) {
+    static VPlayer onlineOrLeaving(UUID id) {
+        VPlayer online = Layer.server.players.get(id);
+        if (online != null) {
+            return online;
+        }
         java.lang.ref.WeakReference<VPlayer> left = LEFT.get();
         VPlayer player = left == null ? null : left.get();
         return player != null && player.getUniqueId().equals(id) ? player : null;

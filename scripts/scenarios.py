@@ -1009,6 +1009,37 @@ SCENARIOS = [
                                    r"near \{PIG pig placed=1, SHEEP sheep placed=1\}"],
                 "console:removed": [r"removed mob: valid false height 0\.8999999761581421 width 0\.8999999761581421 at 4,200,-3"
                                      r" health 10\.0 of 10\.0 fire 40 absorption 0\.0"]}},
+    # What a seat plugin sees when a passenger leaves its vehicle or goes itself (removed, dead,
+    # despawned, to another world, off the server): the same events in the same order with the same
+    # entities and places, also when it cancels one. A quit takes the vehicle along and the rejoin
+    # brings it back once.
+    {"name": "Leaving a vehicle", "plugins": ["local:serverapi"], "steps": [
+        step for case in ("remove", "remove exit", "death", "vehicle", "vehicle exit", "vehicle dismount", "eject",
+                          "eject exit", "broken", "stand", "rail", "rail exit", "item", "tnt")
+        for step in (f"con sa ride {case}", "wait 1", f"run {case.replace(' ', '_')} sa rides")],
+     "expect": {"console:remove": [r"remove pig PLUGIN over SMOOTH_STONE, exit pig<oak_boat"]},
+     "deviations": {
+         "console:remove_exit": {"why": "On Paper a removed passenger whose exit is cancelled stays on the vehicle as an"
+                                        " entity outside the world, with an exit event every tick; here it gets off"
+                                        " after the one event",
+                                 "expect": [r"exit chicken<pig .*, valid false true\] left \[chicken, oak_boat, player\]"]},
+     }},
+    {"name": "Players leaving a vehicle", "plugins": ["local:serverapi"], "steps": [
+        step for name, cancel, command in (
+            ("off", "", "ride pt00001 dismount"),
+            ("off_exit", "exit", "ride pt00001 dismount"),
+            ("off_teleport", "teleport", "ride pt00001 dismount"),
+            ("world", "", "execute in minecraft:the_nether run tp pt00001 0.5 200 0.5"),
+            ("quit", "", "kick pt00001"),
+            ("quit_exit", "exit", "kick pt00001"),
+            ("quit_teleport", "teleport", "kick pt00001"),
+            ("killed", "", "kill pt00001"))
+        for step in (f"con sa ride {'player' if name == 'world' else 'hat'} {cancel}".rstrip(), f"con {command}",
+                     "wait 1", f"run {name} sa rides",
+                     *(("rejoin", "wait 2", f"run {name}_back sa rides") if name.startswith("quit") else ()),
+                     "con execute in minecraft:overworld run tp pt00001 0.5 200 0.5", "wait 1")],
+     "expect": {"console:quit": [r"quit on oak_boat with 0 .*exit player<oak_boat .*teleport DISMOUNT"],
+                "console:quit_back": [r"left \[bat, oak_boat, pig<oak_boat, player<oak_boat\]"]}},
     # A random-teleport plugin's search: an async task reads the highest block of columns in
     # chunks never generated, one after another. The world goes on ticking while each chunk
     # generates (Paper loads it off the main thread): at least a quarter of the ticks the reads take.
@@ -1366,7 +1397,7 @@ SUITE = [
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "Multiverse-NetherPortals", "VillagersRemember",
-    "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Respawn event world", "Bundle contents",
+    "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Leaving a vehicle", "Players leaving a vehicle", "Respawn event world", "Bundle contents",
     "GrimAC", "GrimAC NPC push", "CoreProtect in a created world", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
     "Simple Voice Chat talking", "CustomDiscs SVC", "CustomDiscs on Soulshale Voice", "Emotecraft", "Resource pack on the game port",

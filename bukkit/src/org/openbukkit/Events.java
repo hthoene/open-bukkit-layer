@@ -31,6 +31,7 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
@@ -366,8 +367,28 @@ final class Events {
             this.header = header;
         }
 
+        /** The player of the event that quit already, whose entity leaves the world now; else null. */
+        private VPlayer left;
+
+        /** This event about {@code rider}: if it just quit, listeners still read it and see it online. */
+        final State about(Entity rider) {
+            if (rider instanceof VPlayer p && !p.isOnline()) {
+                left = p;
+            }
+            return this;
+        }
+
         /** Runs the listeners of one priority and writes the changes back. */
         abstract void stage(EventPriority p);
+
+        /** {@link #stage}, with a player that quit as {@link #about} says. */
+        final void run(EventPriority p) {
+            if (left == null) {
+                stage(p);
+            } else {
+                ScopedValue.where(QUITTING, left).run(() -> stage(p));
+            }
+        }
 
         /** After the {@code MONITOR} stage. */
         void done() {}
@@ -381,10 +402,10 @@ final class Events {
             for (EventPriority p : PRIORITIES) {
                 if (p == EventPriority.MONITOR) {
                     int cancelled = header.get(JAVA_INT, SoulCore.EventHeader.cancelled);
-                    stage(p);
+                    run(p);
                     header.set(JAVA_INT, SoulCore.EventHeader.cancelled, cancelled);
                 } else {
-                    stage(p);
+                    run(p);
                 }
             }
             done();
@@ -441,7 +462,7 @@ final class Events {
                 }
                 STATES.put(key, state);
             }
-            state.stage(priority);
+            state.run(priority);
             if (priority == EventPriority.MONITOR) {
                 STATES.remove(key);
                 state.done();
@@ -1319,9 +1340,9 @@ final class Events {
             }
         }
 
-        static Teleport of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.PlayerTeleportEvent.player));
-            return player == null ? null : new Teleport(e, player);
+        static State of(MemorySegment e) {
+            VPlayer player = VServer.onlineOrLeaving(uuid(e, SoulEvents.PlayerTeleportEvent.player));
+            return player == null ? null : new Teleport(e, player).about(player);
         }
 
         @Override

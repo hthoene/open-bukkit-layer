@@ -248,7 +248,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
                 };
             }
         }
-        entity.checkSession();
+        entity.checkReadable();
         var s = Native.scratch();
         int[] kind = new int[1];
         byte[][] value = new byte[1][];
@@ -364,7 +364,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
             }
         }
         var s = Native.scratch();
-        entity.checkSession();
+        entity.checkReadable();
         java.util.List<String> names = new java.util.ArrayList<>();
         Ctx.check(
                 Native.forEach(

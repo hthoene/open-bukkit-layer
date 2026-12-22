@@ -297,7 +297,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public boolean isOnline() {
-        return Layer.server.players.get(uuid) == this;
+        return Layer.server.players.get(uuid) == this || Events.quitting(this);
     }
 
     @Override

@@ -161,6 +161,13 @@ SCENARIOS = [
                                               "a !useitem", "wait 1"]},
     {"name": "interact-air-cancel", "steps": [give("SNOWBALLx4"), "bh policy PlayerInteractEvent cancel",
                                               "a !useitem", "wait 1"]},
+    # A menu a plugin opens for the click itself shows, also when it cancels the click.
+    {"name": "interact-open-menu", "steps": [
+        give("SHULKER_BOX"), "bh policy PlayerInteractEvent call:playerA:openInventory:@inventory", "a !useitem",
+        "wait 1", "a !click 0", "a !click 30", "a !close"]},
+    {"name": "interact-open-menu-block", "steps": [
+        "bh policy PlayerInteractEvent call:playerA:openInventory:@inventory", "a !use 1 199 1 1", "wait 1",
+        "a !click 0", "a !close"]},
     {"name": "eat", "steps": [survival(), "bh call playerA setFoodLevel 10", give("BREADx3"), "a !useitem",
                               "wait 2.5", "a !release"]},
     {"name": "eat-cancel", "steps": [survival(), "bh call playerA setFoodLevel 10", give("BREADx3"),

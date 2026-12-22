@@ -66,6 +66,7 @@ CRAFTER_API = ["bh call playerA openInventory @tile:1,200,1", "wait 0.5", "a !cl
 MENU_EVENTS = ("BlockLockCheckEvent", "PrepareItemCraftEvent", "InventoryOpenEvent", "InventoryCloseEvent")
 HOPPER_EVENTS = ("HopperInventorySearchEvent", "InventoryMoveItemEvent", "InventoryPickupItemEvent")
 BEACON_EVENTS = ("BeaconActivatedEvent", "BeaconDeactivatedEvent", "BlockBreakEvent")
+SHOTS = ("EntityShootBowEvent",)
 KILL_EVENTS = ("EntityRemoveEvent", "VehicleDestroyEvent", "EntityDeathEvent", "ItemSpawnEvent")
 KILL_DATA = {"item": '{Tags:["bkill"],Item:{id:"minecraft:stone",count:1}}', "item_frame": '{Tags:["bkill"],Fixed:1b}',
              "falling_block": '{Tags:["bkill"],BlockState:{Name:"minecraft:sand"},NoGravity:1b}',
@@ -512,6 +513,19 @@ SCENARIOS = [
     {"name": "use-snowball", "steps": [give("SNOWBALLx4"), "a !useitem", "wait 2"]},
     {"name": "use-snowball-cancel", "steps": [give("SNOWBALLx4"), "bh policy ProjectileLaunchEvent cancel",
                                               "a !useitem", "wait 1"]},
+    # The force of a shot: a bow's draw (fully drawn: how many ticks a shorter one takes is the harness's timing), 1 of
+    # every projectile of a crossbow.
+    {"name": "shoot-bow", "events": SHOTS, "steps": [
+        give("BOW"), give("ARROWx8", 9), "wait 0.3", "a !useitem", "wait 2", "a !release", "wait 0.5"]},
+    {"name": "shoot-crossbow", "events": SHOTS, "steps": [s for ammo in ("arrow", "firework_rocket") for s in (
+        "con item replace entity pt00000 weapon.mainhand with crossbow[enchantments={multishot:1},charged_projectiles=["
+        + ",".join([f'{{id:"minecraft:{ammo}",count:1}}'] * 3) + "]]", "wait 0.3", "a !useitem", "wait 0.5")]},
+    {"name": "shoot-mobs", "distinct": True, "events": SHOTS, "steps": [s for mob, weapon in (
+        ("skeleton", "bow"), ("pillager", "crossbow")) for s in (
+        survival(), "con effect give pt00000 resistance infinite 4 true",
+        f'con summon {mob} 0.5 200 6.5 {{Tags:["bshot"],DeathLootTable:"minecraft:empty",drop_chances:{{mainhand:0f,head:0f}},'
+        f'equipment:{{mainhand:{{id:"minecraft:{weapon}",count:1}},head:{{id:"minecraft:iron_helmet",count:1}}}}}}',
+        "wait 6", "con kill @e[tag=bshot]", "con effect clear pt00000")]},
     {"name": "interact-air-cancel", "steps": [give("SNOWBALLx4"), "bh policy PlayerInteractEvent cancel",
                                               "a !useitem", "wait 1"]},
     # A menu a plugin opens for the click itself shows, also when it cancels the click.
@@ -749,7 +763,7 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
               "bat-wake", "spread-grass", "lightning", "time", "tnt", "tnt-cancel", "fluid", "bucket-empty",
               "falling-block", "coral-fade", "pig-collide", "bucket-fill", "portal", "probe-plugin-message", "probe-paths", "probe-commands",
               "probe-world-in-event", "take-interact-remove-give", "take-pickup-remove", "take-place-empty-slot",
-              "take-drop-empty-slot"}
+              "take-drop-empty-slot", "shoot-bow", "shoot-crossbow", "shoot-mobs"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.
 STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
 

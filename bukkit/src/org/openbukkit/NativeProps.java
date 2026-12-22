@@ -56,6 +56,7 @@ final class NativeProps {
         static final boolean EVENTS_45 = on(SoulEvents.NAME, SoulEvents.MAJOR, 45);
         static final boolean EVENTS_46 = on(SoulEvents.NAME, SoulEvents.MAJOR, 46);
         static final boolean EVENTS_47 = on(SoulEvents.NAME, SoulEvents.MAJOR, 47);
+        static final boolean EVENTS_48 = on(SoulEvents.NAME, SoulEvents.MAJOR, 48);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -179,6 +180,11 @@ final class NativeProps {
     /** Events 1.47: a built world is announced before its first chunk. */
     static boolean hasEvents47() {
         return Has.EVENTS_47;
+    }
+
+    /** Events 1.48: a bow's shot carries its draw (0 to 1), before it the arrow's speed. */
+    static boolean hasEvents48() {
+        return Has.EVENTS_48;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

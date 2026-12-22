@@ -53,6 +53,15 @@ final class ApiEvents {
         return killed != null && entity != null && killed.equals(entity.getUniqueId());
     }
 
+    /** The death sound of {@code victim}: not played for a silent one, an armour stand or a plugin's kill. */
+    static void deathSound(org.bukkit.event.entity.EntityDeathEvent event, org.bukkit.entity.LivingEntity victim) {
+        event.setDeathSound(victim.getDeathSound());
+        event.setDeathSoundCategory(victim.getSoundCategory());
+        event.setDeathSoundVolume(1.0f);
+        event.setShouldPlayDeathSound(
+                !victim.isSilent() && !(victim instanceof org.bukkit.entity.ArmorStand) && !killing(victim));
+    }
+
     /** Fires {@code event}; false when it is cancelled. */
     static boolean call(Event event) {
         Layer.server.pluginManager.callEvent(event);

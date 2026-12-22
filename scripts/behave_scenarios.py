@@ -8,11 +8,13 @@ event while its steps run and then the state of the test area and the chat the b
 
 Steps (besides those of scenario_test.py: con, a, b, wait, chat):
   bh <command ...>    an ssbehave command (call <target> <method> <args>, policy <event> <action>)
+  @tile:<x>,<y>,<z>   as an argument: the inventory of the container block there
   {eid:<name>}        in a bot step: the entity id of a test entity (pig, zombie, villager, stand,
                       cart, item) or a bot on that server
+A scenario's "events" name the only events compared; "distinct" compares equal ones once.
 Policies: cancel, uncancel, set:<setter>:<pool index>, fuzz:<seed>:<calls> (random API calls inside
 the next handler of that event), call:<target>:<method>[:<arg>...] (one call inside the next handler;
-several joined by "+", "cancel" among them cancels the event).
+several joined by "+", "cancel" among them cancels the event), result:<material> (what a crafting grid makes).
 
 Besides the fixed scenarios, stories(seed, count) makes seeded connected ones (story-<seed>-<n>).
 """
@@ -40,6 +42,20 @@ NEAR_NPC = ["con tp pt00000 4.5 200 -3.5", "wait 1"]
 # Filled slots of every part of the inventory: hotbar, storage, armour, off hand.
 FILLED = [give("STONEx5"), give("DIRTx3", 8), give("OAK_LOGx2", 9), give("SNOWBALLx4", 35), give("IRON_BOOTS", 36),
           give("SHIELD", 40), "wait 0.5"]
+WORN = [give("IRON_LEGGINGS", 37), give("IRON_CHESTPLATE", 38), give("DIAMOND_HELMET", 39)]
+JOIN_EVENTS = ("PlayerJoinEvent", "PlayerInventorySlotChangeEvent", "PlayerArmorChangeEvent", "EntityEquipmentChangedEvent",
+               "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerDeathEvent", "PlayerChangedWorldEvent")
+TOP_READS = ("getType", "getSize", "getContents", "getStorageContents", "getItem 0", "getLocation", "getViewers")
+VIEW_SLOTS = (0, 1, 2, 3, 4, 5, 8, 9, 10, 17, 18, 26, 27, 30, 31, 32, 34, 35, 36, 37, 38, 39, 40, 44, 45, 46, 50, 53, 54, 55, 56, 62)
+CRAFTER_API = ["bh call playerA openInventory @tile:1,200,1", "wait 0.5", "a !close"]
+MENU_EVENTS = ("BlockLockCheckEvent", "PrepareItemCraftEvent", "InventoryOpenEvent", "InventoryCloseEvent")
+HOPPER_EVENTS = ("HopperInventorySearchEvent", "InventoryMoveItemEvent", "InventoryPickupItemEvent")
+BEACON_EVENTS = ("BeaconActivatedEvent", "BeaconDeactivatedEvent", "BlockBreakEvent")
+KILL_EVENTS = ("EntityRemoveEvent", "VehicleDestroyEvent", "EntityDeathEvent", "ItemSpawnEvent")
+KILL_DATA = {"item": '{Tags:["bkill"],Item:{id:"minecraft:stone",count:1}}', "item_frame": '{Tags:["bkill"],Fixed:1b}',
+             "falling_block": '{Tags:["bkill"],BlockState:{Name:"minecraft:sand"},NoGravity:1b}',
+             "chest_minecart": '{Tags:["bkill"],Items:[{Slot:0b,id:"minecraft:stone",count:2}]}',
+             "oak_chest_boat": '{Tags:["bkill"],Items:[{Slot:0b,id:"minecraft:stone",count:2}]}'}
 STATIONS = ("crafting_table", "furnace", "brewing_stand", "shulker_box", "enchanting_table", "anvil", "loom", "stonecutter",
             "smithing_table", "grindstone[face=floor]", "cartography_table", "dispenser", "beacon")
 # In an open event: a slot filled, another one emptied.
@@ -228,6 +244,115 @@ SCENARIOS = [
     {"name": "menu-slots-ender-chest", "steps": [*FILLED, "con setblock 1 200 1 ender_chest", "a !use 1 200 1 1", "wait 0.5",
                                                  "a !close"]},
     {"name": "menu-slots-crafter", "steps": [*FILLED, "con setblock 1 200 1 crafter", "a !use 1 200 1 1", "wait 0.5", "a !close"]},
+    {"name": "ender-chest-menu", "steps": [
+        "con setblock 1 200 1 ender_chest", give("STONEx5"), "a !use 1 200 1 1", "wait 0.5", "a !click 54", "wait 0.3", "a !click 3",
+        "wait 0.5", "a !close", "wait 0.5", "bh call playerA openInventory @enderChest", "wait 0.5", "a !click 3", "wait 0.3",
+        "a !click 54", "wait 0.3", "a !close"]},
+    # The crafter's menu works out its result for every filled slot as it opens, then with each change.
+    {"name": "crafter-menu", "steps": [
+        "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1", "wait 0.5",
+        "a !click 45", "a !click 0", "wait 0.5", "a !click 4", "wait 0.5", "a !close"]},
+    {"name": "crafter-menu-recipe", "steps": [
+        "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_planks\",count:2},{Slot:1b,id:\"minecraft:oak_planks\",count:2},"
+        "{Slot:3b,id:\"minecraft:oak_planks\",count:2},{Slot:4b,id:\"minecraft:oak_planks\",count:2}],disabled_slots:[I;8]}",
+        give("STONEx5"), "a !use 1 200 1 1", "wait 0.5", "bh call playerA getOpenInventory", "a !click 36", "wait 0.3", "a !click 2",
+        "wait 0.5", "a !close"]},
+    {"name": "crafter-menu-result", "steps": [
+        "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}",
+        "bh policy PrepareItemCraftEvent result:DIAMOND", "a !use 1 200 1 1", "wait 0.5", "bh call view getItem 45", "a !click 45",
+        "wait 0.5", "a !click 0", "wait 0.5", "bh call view getItem 45", "a !close", *CRAFTER_API[:2], "bh call view getItem 45", "a !close"]},
+    {"name": "crafter-menu-api", "steps": [
+        "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", *CRAFTER_API]},
+    # A container a plugin opens for a player asks the block's lock first.
+    {"name": "open-locked", "steps": ["bh policy BlockLockCheckEvent set:setResult:0"] + [s for call in (
+        "bh call playerA openInventory @chestInventory", "a !use 2 200 2 1") for s in (call, "wait 0.5", "a !close")]},
+    {"name": "open-locked-key", "steps": ["con data merge block 2 200 2 {lock:{items:\"minecraft:diamond\"}}"] + [s for call in (
+        "bh call playerA openInventory @chestInventory", "a !use 2 200 2 1", survival(), "bh call playerA openInventory @chestInventory",
+        "a !use 2 200 2 1", "bh policy BlockLockCheckEvent set:setResult:2", "bh call playerA openInventory @chestInventory",
+        "a !use 2 200 2 1") for s in (call, "wait 0.5", "a !close")]},
+    # What a view and its top inventory say about every slot, the ones past the menu's end too.
+    *[{"name": f"view-slots-{name}", "events": MENU_EVENTS, "steps": [give("STONEx5"), give("DIRTx3", 9)] + [s for o in opens for s in (
+        *o, "wait 0.5", "bh seq " + ";".join(["view countSlots", *(f"top {m}" for m in TOP_READS)]),
+        *("bh seq " + ";".join(f"view {m} {n}" for n in VIEW_SLOTS) for m in ("getSlotType", *more)), "a !close")]}
+      for name, more, opens in (
+        ("menus", ("convertSlot", "getItem", "getInventory"), (
+            ["con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1"], CRAFTER_API[:1],
+            ["a !use 2 200 2 1"], ["bh call playerA openInventory @enderChest"], ["con setblock 1 200 1 ender_chest", "a !use 1 200 1 1"],
+            ["con setblock 1 200 1 hopper", "a !use 1 200 1 1"], [f"bh call {OPEN_MENU}"])),
+        ("stations", (), [["con setblock 1 200 1 air", f"con setblock 1 200 1 {b}", "a !use 1 200 1 1"] for b in STATIONS]))],
+    {"name": "crafter-menu-writes", "steps": [
+        "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1", "wait 0.5",
+        "bh call top setItem 9 DIAMOND", "bh call top getItem 9", "bh call view getItem 45", "wait 0.3", "bh call top getItem 9",
+        "bh call view setItem 45 BREAD", "bh call view getItem 45", "wait 0.3", "bh call view getItem 45", "bh call top setItem 1 BREAD",
+        "bh call top getItem 1", "bh call top addItem STONEx3", "bh call top getContents", "bh call top getItem 10", "bh call top clear",
+        "bh call top getContents", "bh call top getItem 9", "bh call top first OAK_PLANKS", "bh call top iterator", "a !close"]},
+    {"name": "open-locked-double", "steps": [
+        "con setblock 1 200 1 chest[type=left]", "con setblock 2 200 1 chest[type=right]", "a !use 1 200 1 1", "wait 0.5", "a !close",
+        "bh call playerA openInventory @tile:2,200,1", "wait 0.5", "a !close",
+        "con data merge block 1 200 1 {lock:{items:\"minecraft:diamond\"}}",
+        "a !use 1 200 1 1", "wait 0.5", "a !close", "a !use 2 200 1 1", "wait 0.5", "a !close",
+        "con data merge block 1 200 1 {lock:{}}", "con data merge block 2 200 1 {lock:{items:\"minecraft:diamond\"}}",
+        "a !use 1 200 1 1", "wait 0.5", "a !close",
+        "bh policy BlockLockCheckEvent set:setResult:0", "a !use 1 200 1 1", "wait 0.5",
+        "bh call playerA openInventory @tile:1,200,1", "wait 0.5", "bh policy BlockLockCheckEvent set:setResult:2", "a !use 1 200 1 1",
+        "wait 0.5"]},
+    {"name": "open-locked-over-menu", "steps": ["con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}",
+        "con setblock 1 200 2 barrel", "a !use 1 200 2 1", "wait 0.5", *CRAFTER_API[:1], "wait 0.5", "bh call playerA openInventory @chestInventory",
+        "wait 0.5", *CRAFTER_API[:1], "wait 0.5", "bh policy BlockLockCheckEvent set:setResult:0", "bh call playerA openInventory @chestInventory",
+        "wait 0.5", "a !close", "bh policy InventoryOpenEvent cancel", "bh policy BlockLockCheckEvent none", *CRAFTER_API[:1], "wait 0.5",
+        "bh policy PlayerInteractEvent call:playerA:openInventory:@chestInventory", "a !use 1 200 2 1", "wait 0.5"]},
+    {"name": "open-locked-spectator", "steps": ["bh call playerA setGameMode SPECTATOR", "a !use 2 200 2 1", "wait 0.5", "a !close",
+        "bh call playerA openInventory @chestInventory", "wait 0.5", "a !close", "con data merge block 2 200 2 {lock:{items:\"minecraft:diamond\"}}",
+        "a !use 2 200 2 1", "wait 0.5", "a !close", "bh policy BlockLockCheckEvent set:setResult:0", "a !use 2 200 2 1", "wait 0.5", "a !close",
+        "con setblock 2 200 2 beacon", "a !use 2 200 2 1", "wait 0.5", "a !close"]},
+    {"name": "open-locked-own-key", "steps": ["con data merge block 2 200 2 {lock:{items:\"minecraft:diamond\"}}", give("DIAMOND"),
+        "a !use 2 200 2 1", "wait 0.5", "a !close", "bh call playerA openInventory @chestInventory", "wait 0.5", "a !close",
+        "bh policy BlockLockCheckEvent set:setKeyItem:0", "a !use 2 200 2 1", "wait 0.5", "a !close",
+        "bh call playerA openInventory @chestInventory", "wait 0.5", "a !close", "con setblock 1 200 1 beacon", "a !use 1 200 1 1", "wait 0.5", "a !close",
+        "con setblock 1 200 1 shulker_box", "a !use 1 200 1 1", "wait 0.5", "a !close", "con setblock 1 200 1 barrel", "a !use 1 200 1 1",
+        "wait 0.5", "bh call playerA openInventory @chestInventory", "wait 0.5", "bh policy BlockLockCheckEvent set:setResult:0",
+        "bh call playerA openInventory @tile:1,200,1", "wait 0.5"]},
+    {"name": "hopper-cart-raised", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
+        "con setblock 0 202 -5 chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}",
+        "con summon hopper_minecart 0.5 200.7 -4.5 {Tags:[\"bhop\"],NoGravity:1b}", "wait 2"]},
+    # A container entity a plugin removes leaves its contents behind.
+    {"name": "remove-container-api", "events": KILL_EVENTS, "steps": [s for kind in ("chest_minecart", "hopper_minecart", "oak_chest_boat") for s in (
+        f"con summon {kind} 5 201 5 " + KILL_DATA["chest_minecart"], "bh call @tag:bkill remove", "con kill @e[type=item]")]},
+    {"name": "open-furnace-api", "steps": ["bh call playerA openInventory @tile:7,200,-7", "wait 0.5", "a !close"]},
+    # Every search of a hopper and of a hopper minecart: how often depends on the harness, so only the different ones count.
+    {"name": "hopper-search", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
+        "con setblock 0 201 -5 chest", "con setblock 0 202 -5 hopper[facing=down]",
+        "con setblock 0 203 -5 chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}", "wait 2"]},
+    *[{"name": f"hopper-cart-{name}", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
+        "con setblock 0 200 -5 rail", *before, "con summon hopper_minecart 0.5 200.0625 -4.5 {Tags:[\"bhop\"]}", "wait 2"]}
+      for name, before in (
+        ("chest", ["con setblock 0 201 -5 chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}"]),
+        ("none", []),
+        ("item", ["con summon item 0.5 201 -4.5 {Item:{id:\"minecraft:stone\",count:3},Motion:[0.0,0.0,0.0]}"]),
+        ("cleared", ["con setblock 0 201 -5 chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}",
+                     "bh policy HopperInventorySearchEvent set:setInventory:4"]),
+        ("redirected", ["bh policy HopperInventorySearchEvent set:setInventory:2"]),
+        ("cart-above", ["con summon chest_minecart 0.5 201.2 -4.5 {NoGravity:1b,Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}"]))],
+    {"name": "beacon-removed", "events": BEACON_EVENTS, "steps": [
+        "con setblock 5 201 5 beacon", "wait 1", "con setblock 5 201 5 stone", "wait 0.5", "con fill 4 200 4 6 200 6 iron_block",
+        "con setblock 5 201 5 beacon", "wait 6", "con setblock 5 201 5 air", "wait 1", "con setblock 5 201 5 beacon", "wait 6",
+        "con setblock 4 200 4 air", "wait 6", "con setblock 5 201 5 air", "wait 1"]},
+    {"name": "beacon-dug", "events": BEACON_EVENTS, "steps": [
+        "con fill 1 200 -2 3 200 0 iron_block", "con setblock 2 201 -1 beacon", "wait 6", "a !dig 2 201 -1", "wait 1"]},
+    # /kill dies, for every kind of entity.
+    {"name": "kill-command", "events": KILL_EVENTS,
+     "steps": ["con kill @e[type=item]", "wait 0.5"] + [s for kind in (
+         "minecart", "chest_minecart", "hopper_minecart", "tnt_minecart", "oak_boat", "oak_chest_boat", "item_frame",
+         "armor_stand", "arrow", "falling_block", "tnt", "experience_orb", "item", "end_crystal", "interaction", "area_effect_cloud",
+         "snowball", "leash_knot", "pig") for s in (
+             # A knot stays on a fence only.
+             *(["con setblock 5 203 5 oak_fence"] if kind == "leash_knot" else []),
+             f"con summon {kind} 5 203 5 " + KILL_DATA.get(kind, "{Tags:[\"bkill\"],NoGravity:1b}"), "con kill @e[tag=bkill]",
+             "con kill @e[type=item]")]},
+    # A menu that opens hands its slots to the inventory_changed criterion too.
+    {"name": "menu-slots-criterion", "events": ("PlayerAdvancementDoneEvent", "PlayerAdvancementCriterionGrantEvent"), "steps": [
+        give("COBBLESTONEx5"), "wait 0.5", "con advancement revoke pt00000 only minecraft:story/mine_stone", "wait 0.5",
+        "a !use 2 200 2 1", "wait 0.5", "a !close", "wait 0.5"]},
     {"name": "menu-slots-lectern", "steps": [
         *FILLED, "con setblock 1 200 1 lectern[has_book=true]{Book:{id:\"minecraft:writable_book\"}}", "a !use 1 200 1 1",
         "wait 0.5", give("BREADx2", 4), "wait 0.5", "a !close", "wait 0.5"]},
@@ -271,6 +396,24 @@ SCENARIOS = [
     {"name": "menu-slots-respawn", "steps": [
         survival(), *FILLED, "con gamerule keep_inventory true", "bh call playerA setHealth 0", "wait 2",
         "con gamerule keep_inventory false"]},
+    # What a player joins with: the slots, then the worn equipment (PlayerArmorChangeEvent, EntityEquipmentChangedEvent)
+    # around PlayerJoinEvent. The other events of a join come by timing.
+    {"name": "join-worn", "events": JOIN_EVENTS, "steps": [*FILLED, *WORN, "wait 0.5", "rejoin", "wait 1"]},
+    {"name": "join-worn-changed", "events": JOIN_EVENTS, "steps": [
+        *FILLED, *WORN, "wait 0.5", inside("PlayerJoinEvent", "playerInventory setItem 39 null", "playerInventory setItem 36 GOLDEN_BOOTS",
+                                           "playerInventory setItem 3 BREADx2"), "rejoin", "wait 1"]},
+    {"name": "join-empty", "events": JOIN_EVENTS, "steps": ["rejoin", "wait 1"]},
+    # The worn equipment after a respawn and in another world.
+    {"name": "worn-respawn", "events": JOIN_EVENTS, "steps": [
+        survival(), *FILLED, *WORN, "wait 0.5", "con kill pt00000", "con kill @e[type=item]", "wait 2"]},
+    {"name": "worn-respawn-keep", "events": JOIN_EVENTS, "steps": [
+        survival(), *FILLED, *WORN, "wait 0.5", "con gamerule keep_inventory true", "con kill pt00000", "wait 2",
+        "con gamerule keep_inventory false"]},
+    {"name": "worn-other-world", "events": JOIN_EVENTS, "steps": [
+        *FILLED, *WORN, "con advancement grant pt00000 only minecraft:story/enter_the_nether", "wait 0.5",
+        "con execute in minecraft:the_nether run tp pt00000 0.5 200 0.5", "wait 2", "bh call playerA getLocation",
+        "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", "wait 1", "bh call playerA getLocation",
+        "bh call playerA getWorld", "con advancement revoke pt00000 only minecraft:story/enter_the_nether"]},
     {"name": "chest-open-cancel", "steps": ["bh policy InventoryOpenEvent cancel", "a !use 2 200 2 1", "wait 1"]},
     {"name": "custom-inventory", "steps": ["bh call playerA openInventory @inventory", "wait 1", "a !click 0",
                                            "a !click 0", "a !click 4", "a !click 30", "a !close"]},

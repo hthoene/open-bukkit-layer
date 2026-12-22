@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.42, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.43, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -220,6 +220,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_LECTERN_INSERT = 1574;
     public static final int EVENT_LECTERN_PAGE = 1575;
     public static final int EVENT_TRADE_RESULT_UPDATE = 1576;
+    public static final int EVENT_MENU_LOCK = 1577;
     public static final int EVENT_CHUNK_LOAD = 1793;
     public static final int EVENT_CHUNK_UNLOAD = 1794;
     public static final int EVENT_WORLD_SAVE = 1795;
@@ -634,6 +635,10 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int RECIPE_BOOK_FURNACE = 1;
     public static final int RECIPE_BOOK_BLAST_FURNACE = 2;
     public static final int RECIPE_BOOK_SMOKER = 3;
+
+    // Constants craft_prepare.
+    public static final int CRAFT_PREPARE_CRAFTER = 1;
+    public static final int CRAFT_PREPARE_OPENING = 2;
 
     // Constants hopper_search.
     public static final int HOPPER_SEARCH_DESTINATION = 1;
@@ -1379,22 +1384,6 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             SoulCore.Str.LAYOUT.withName("recipe"),
             JAVA_INT.withName("make_all"),
             MemoryLayout.paddingLayout(4)).withName("RecipeBookClickEvent");
-    }
-
-    /** Record AdvancementCriterionEvent: layout, size and field offsets. */
-    public static final class AdvancementCriterionEvent {
-        private AdvancementCriterionEvent() {}
-        public static final long SIZE = 64;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long advancement = 32;
-        public static final long criterion = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Str.LAYOUT.withName("advancement"),
-            SoulCore.Str.LAYOUT.withName("criterion")).withName("AdvancementCriterionEvent");
     }
 
 }

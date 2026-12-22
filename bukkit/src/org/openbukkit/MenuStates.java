@@ -9,7 +9,6 @@ import static org.openbukkit.WorldEvents.*;
 import java.lang.foreign.MemorySegment;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import net.kyori.adventure.text.Component;
 import org.bukkit.block.Block;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
@@ -83,11 +82,19 @@ final class MenuStates {
 
     /** The view of a {@code MenuEvent}. */
     private static VInventoryView menuView(VPlayer player, MemorySegment e) {
-        return view(
+        VInventoryView view = view(
                 player,
                 str(e, SoulEvents.MenuEvent.menu_type),
                 e.get(JAVA_INT, SoulEvents.MenuEvent.flags),
                 str(e, SoulEvents.MenuEvent.title));
+        if (view.top instanceof VMenuInventory m
+                && m.opener == null
+                && m.bound == null
+                && view != player.pendingView
+                && e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SoulEvents.MenuEvent.has_pos) != 0) {
+            m.openedAt(block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos)));
+        }
+        return view;
     }
 
     /**
@@ -184,8 +191,6 @@ final class MenuStates {
     static final class MenuOpen extends Menu {
         private final VPlayer player;
         private final VInventoryView view;
-        /** The block that opened the menu, null for none. */
-        private final org.bukkit.Location opener;
 
         MenuOpen(MemorySegment e, VPlayer player, VInventoryView view) {
             super(e, new InventoryOpenEvent(blockView(player, e, view)));
@@ -193,10 +198,6 @@ final class MenuStates {
             this.view = view;
             view.window = e.get(JAVA_INT, SoulEvents.MenuEvent.container);
             player.closedWindow = 0;
-            this.opener = e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SoulEvents.MenuEvent.has_pos) == 0
-                    ? null
-                    : block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos))
-                            .getLocation();
         }
 
         static MenuOpen of(MemorySegment e) {
@@ -208,7 +209,9 @@ final class MenuStates {
                 // The core's own event of a menu the layer opened and announced already.
                 return null;
             }
-            if (!lockCheck(player, e)) {
+            if (!NativeProps.hasEvents43()
+                    && e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SoulEvents.MenuEvent.has_pos) != 0
+                    && !MenuLocks.opens(player, block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos)))) {
                 e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
                 return null;
             }
@@ -219,65 +222,6 @@ final class MenuStates {
             return new MenuOpen(e, player, menuView(player, e));
         }
 
-        /** A lockable block entity's default name ({@code getDefaultName}): its container's, not the block's. */
-        private static Component containerName(org.bukkit.Material type) {
-            String key = switch (type) {
-                case CHEST, TRAPPED_CHEST -> "container.chest";
-                case BARREL -> "container.barrel";
-                case FURNACE -> "container.furnace";
-                case BLAST_FURNACE -> "container.blast_furnace";
-                case SMOKER -> "container.smoker";
-                case HOPPER -> "container.hopper";
-                case DISPENSER -> "container.dispenser";
-                case DROPPER -> "container.dropper";
-                case BREWING_STAND -> "container.brewing";
-                case BEACON -> "container.beacon";
-                case CRAFTER -> "container.crafter";
-                default -> type.name().endsWith("SHULKER_BOX") ? "container.shulkerBox" : type.translationKey();
-            };
-            return Component.translatable(key);
-        }
-
-        /**
-         * Paper's {@code BlockLockCheckEvent} before a lockable block's menu opens: denied, the menu stays shut
-         * and the player gets the locked message and sound. Only menus the server's own lock check let through
-         * reach the layer, so an allowed result changes nothing.
-         */
-        private static boolean lockCheck(VPlayer player, MemorySegment e) {
-            if (e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SoulEvents.MenuEvent.has_pos) == 0
-                    || io.papermc.paper.event.block.BlockLockCheckEvent.getHandlerList()
-                                    .getRegisteredListeners()
-                                    .length
-                            == 0) {
-                return true;
-            }
-            Block block = block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos));
-            if (!(block.getState(false) instanceof io.papermc.paper.block.LockableTileState state)) {
-                return true;
-            }
-            Component name = state.customName() != null ? state.customName() : containerName(block.getType());
-            var event = new io.papermc.paper.event.block.BlockLockCheckEvent(
-                    block,
-                    player,
-                    Component.translatable("container.isLocked", name),
-                    net.kyori.adventure.sound.Sound.sound(
-                            net.kyori.adventure.key.Key.key("block.chest.locked"),
-                            net.kyori.adventure.sound.Sound.Source.BLOCK,
-                            1,
-                            1));
-            Layer.server.pluginManager.callEvent(event);
-            if (event.getResult() != Event.Result.DENY) {
-                return true;
-            }
-            if (event.getLockedMessage() != null) {
-                player.sendActionBar(event.getLockedMessage());
-            }
-            if (event.getLockedSound() != null) {
-                player.playSound(event.getLockedSound(), block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5);
-            }
-            return false;
-        }
-
         @Override
         void done() {
             if (cancelled()) {
@@ -285,9 +229,6 @@ final class MenuStates {
             }
             if (view.top instanceof VCustomInventory c && player.pendingView == view) {
                 return;
-            }
-            if (view.top instanceof VMenuInventory m && m.bound == null && opener != null) {
-                m.opener = opener;
             }
             player.openView = view;
         }
@@ -364,7 +305,8 @@ final class MenuStates {
             view.cursor(cursor);
             ItemStack current = slot < 0 ? null : stack(e, SoulEvents.ClickEvent.item);
             InventoryType.SlotType slotType = view.getSlotType(slot);
-            InventoryAction action = action(type, current, cursor, slot);
+            InventoryAction action =
+                    view.crafterResult(slot) ? InventoryAction.NOTHING : action(type, current, cursor, slot);
             // The result slot of a smithing or cartography table: Paper's special click events.
             InventoryClickEvent event = MenuEvents.click(view, slotType, slot, type, action, button, current);
             if (event == null) {

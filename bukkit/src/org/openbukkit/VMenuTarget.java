@@ -108,25 +108,35 @@ record VMenuTarget(int kind, long world, UUID owner, Location pos, Location othe
         return out.get(JAVA_INT, 0);
     }
 
+    /**
+     * What Paper does before a block's menu asks {@code InventoryOpenEvent}: the block's lock, and a
+     * crafter's first results. False when the block stays shut.
+     */
+    boolean prepare(VInventoryView view, String name) {
+        if (kind != SoulMenuTargets.MENU_OWNER_BLOCK && kind != SoulMenuTargets.MENU_OWNER_DOUBLE) return true;
+        if (SoulMenuTargets.hostMinor() >= 2 && (int) world == view.player.worldId()) {
+            view.prepared = NEXT.incrementAndGet();
+            var s = Native.scratchKept();
+            var opens = s.alloc(4);
+            int status = SoulMenuTargets.prepare_target(
+                    Ctx.current(),
+                    s.uuid(view.player.getUniqueId()),
+                    struct(view, s, view.prepared),
+                    s.str(name),
+                    opens);
+            if (status == SoulCore.STATUS_OK) return opens.get(JAVA_INT, 0) != 0;
+            view.prepared = 0;
+        }
+        // Inside an event that has the player, or across worlds: the lock's event now, the lock
+        // itself and a crafter's results as the menu opens.
+        return MenuLocks.opens(view, pos) && (other == null || MenuLocks.opens(view, other));
+    }
+
     int open(VInventoryView view, String name, String title, MemorySegment out) {
         var s = Native.scratchKept();
-        var target = s.alloc(MenuTarget.SIZE);
-        target.fill((byte) 0);
-        target.set(JAVA_INT, MenuTarget.size, (int) MenuTarget.SIZE);
-        target.set(JAVA_INT, MenuTarget.kind, kind);
-        target.asSlice(MenuTarget.world, SoulCore.WorldHandle.SIZE).copyFrom(s.world(world));
-        if (owner != null) target.asSlice(MenuTarget.entity, SoulCore.Uuid.SIZE).copyFrom(s.uuid(owner));
-        if (pos != null)
-            target.asSlice(MenuTarget.pos, SoulCore.BlockPos.SIZE)
-                    .copyFrom(s.pos(pos.getBlockX(), pos.getBlockY(), pos.getBlockZ()));
-        if (other != null)
-            target.asSlice(MenuTarget.other, SoulCore.BlockPos.SIZE)
-                    .copyFrom(s.pos(other.getBlockX(), other.getBlockY(), other.getBlockZ()));
-        target.set(JAVA_INT, MenuTarget.first, first);
-        target.set(JAVA_INT, MenuTarget.second, second);
-        target.set(JAVA_INT, MenuTarget.reachable, view.checkReachable ? 1 : 0);
-        long session = NEXT.incrementAndGet();
-        target.set(JAVA_LONG, MenuTarget.session, session);
+        long session = view.prepared != 0 ? view.prepared : NEXT.incrementAndGet();
+        view.prepared = 0;
+        var target = struct(view, s, session);
         view.remote = (int) world != view.player.worldId();
         int status = view.remote
                 ? SoulMenuTargets.open_remote(
@@ -145,5 +155,25 @@ record VMenuTarget(int kind, long world, UUID owner, Location pos, Location othe
                         out);
         if (status == SoulCore.STATUS_OK) view.session = session;
         return status;
+    }
+
+    private MemorySegment struct(VInventoryView view, Native.Scratch s, long session) {
+        var target = s.alloc(MenuTarget.SIZE);
+        target.fill((byte) 0);
+        target.set(JAVA_INT, MenuTarget.size, (int) MenuTarget.SIZE);
+        target.set(JAVA_INT, MenuTarget.kind, kind);
+        target.asSlice(MenuTarget.world, SoulCore.WorldHandle.SIZE).copyFrom(s.world(world));
+        if (owner != null) target.asSlice(MenuTarget.entity, SoulCore.Uuid.SIZE).copyFrom(s.uuid(owner));
+        if (pos != null)
+            target.asSlice(MenuTarget.pos, SoulCore.BlockPos.SIZE)
+                    .copyFrom(s.pos(pos.getBlockX(), pos.getBlockY(), pos.getBlockZ()));
+        if (other != null)
+            target.asSlice(MenuTarget.other, SoulCore.BlockPos.SIZE)
+                    .copyFrom(s.pos(other.getBlockX(), other.getBlockY(), other.getBlockZ()));
+        target.set(JAVA_INT, MenuTarget.first, first);
+        target.set(JAVA_INT, MenuTarget.second, second);
+        target.set(JAVA_INT, MenuTarget.reachable, view.checkReachable ? 1 : 0);
+        target.set(JAVA_LONG, MenuTarget.session, session);
+        return target;
     }
 }

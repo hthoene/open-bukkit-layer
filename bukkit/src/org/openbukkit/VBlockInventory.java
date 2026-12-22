@@ -51,6 +51,41 @@ public abstract class VBlockInventory extends VInventory {
      */
     private volatile VCustomInventory removedEntity;
 
+    /** The player whose open crafter this is: with the menu's result as slot 9; null for the block's inventory. */
+    private VPlayer menuOf;
+
+    /** The inventory as the top of a player's menu: a crafter's has its result as well. */
+    VInventory shownTo(VPlayer player) {
+        if (type != InventoryType.CRAFTER || menuOf != null || !live()) return this;
+        try {
+            VBlockInventory shown = getClass()
+                    .getDeclaredConstructor(
+                            VWorld.class,
+                            int.class,
+                            int.class,
+                            int.class,
+                            InventoryType.class,
+                            int.class,
+                            String.class,
+                            VTileState.class)
+                    .newInstance(world, x, y, z, type, size, single, null);
+            shown.bound = bound;
+            shown.menuOf = player;
+            return shown;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private boolean result(int index) {
+        return menuOf != null && index == size;
+    }
+
+    @Override
+    int contentsSize() {
+        return size;
+    }
+
     synchronized VCustomInventory reserve(long handle, int identity) {
         if (reserve == null)
             reserve = Layer.server.virtualStorage.reserve(new VirtualStorage.Block(handle, x, y, z, identity), this);
@@ -381,6 +416,10 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     VItemStack slot(int index) {
+        if (result(index)) {
+            VItemStack v = open() ? menuOf.menuSlot(VInventoryView.CRAFTER_RESULT) : null;
+            return v == null || v.isEmpty() ? null : v.mirror(this, index);
+        }
         if (index < 0 || index >= size) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
@@ -395,6 +434,10 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     void put(int index, VItemStack stack) {
+        if (result(index)) {
+            if (open()) menuOf.sendMenuSlot(VInventoryView.CRAFTER_RESULT, stack);
+            return;
+        }
         if (index < 0 || index >= size) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
@@ -476,7 +519,11 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     public int getSize() {
-        return size;
+        return menuOf != null ? size + 1 : size;
+    }
+
+    private boolean open() {
+        return menuOf.openView != null && menuOf.openView.top == this;
     }
 
     @Override

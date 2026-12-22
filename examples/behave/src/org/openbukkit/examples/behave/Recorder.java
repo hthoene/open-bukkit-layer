@@ -110,7 +110,7 @@ final class Recorder implements Listener {
     private volatile boolean recording = true;
     final Set<String> registered = new TreeSet<>();
     final Set<String> seen = ConcurrentHashMap.newKeySet();
-    /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>", "call:<target>:<method>[:<arg>...]", several joined by "+", "cancel" among them cancels the event). */
+    /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>", "call:<target>:<method>[:<arg>...]", several joined by "+", "cancel" among them cancels the event, "result:<material>" for PrepareItemCraftEvent). */
     final Map<String, String> policy = new ConcurrentHashMap<>();
 
     Recorder(BehavePlugin plugin) {
@@ -219,6 +219,9 @@ final class Recorder implements Listener {
                 }
                 plugin.fuzz.callInside(e, plugin.call(call.split(":")));
             }
+        } else if (p.startsWith("result:") && e instanceof org.bukkit.event.inventory.PrepareItemCraftEvent c) {
+            org.bukkit.Material m = org.bukkit.Material.matchMaterial(p.substring(7));
+            c.getInventory().setResult(m == null ? null : new org.bukkit.inventory.ItemStack(m));
         } else if (p.startsWith("fuzz:")) {
             policy.remove(name);
             String[] parts = p.split(":");

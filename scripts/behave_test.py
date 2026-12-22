@@ -322,6 +322,20 @@ def run_steps(side, steps, results, label):
             st.step(side, s, [])
 
 
+def picked(rec, sc):
+    """What counts of a recording: a scenario's "events" name the only ones compared, "distinct" keeps
+    the first of equal ones (events that repeat every tick)."""
+    if not isinstance(rec, dict) or "events" not in rec or not (sc.get("events") or sc.get("distinct")):
+        return rec
+    events = [e for e in rec["events"] if not sc.get("events") or e.get("ev") in sc["events"]]
+    if sc.get("distinct"):
+        seen = {}
+        for e in events:
+            seen.setdefault(json.dumps({k: v for k, v in e.items() if k != "t"}, sort_keys=True), e)
+        events = list(seen.values())
+    return {**rec, "events": events, "noise": {}}
+
+
 def scenario(side, sc, results):
     name = sc["name"]
     side.eids = {}
@@ -332,7 +346,7 @@ def scenario(side, sc, results):
     run_steps(side, sc["steps"], results, name)
     time.sleep(1.2)
     rec = side.behave("end")
-    results[name + "/events"] = rec
+    results[name + "/events"] = picked(rec, sc)
     results[name + "/state"] = side.behave("state")
     results[name + "/chat"] = st.step(side, "chat x", [])[1]
 
@@ -848,10 +862,19 @@ def compare(paper, soul):
         elif label == "_probe":
             d = compare_probe(a, b)
         else:
+            if label.endswith("/chat"):
+                a, b = kills(a), kills(b)
             d = [] if st.mask(json.dumps(a, sort_keys=True)) == st.mask(json.dumps(b, sort_keys=True)) else [[a, b]]
         if d:
             diffs[label] = d
     return diffs
+
+
+def kills(chat):
+    """The chat without how many entities a /kill hit: dropped items merge by chance."""
+    count = r"commands\.kill\.success\.(multiple\(\d+\)|single\((block|item)\.minecraft\.\w+\))"
+    return {k: [re.sub(count, "commands.kill.success", line) if isinstance(line, str) else line for line in v]
+            if isinstance(v, list) else v for k, v in chat.items()} if isinstance(chat, dict) else chat
 
 
 def compare_probe(a, b):

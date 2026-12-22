@@ -28,6 +28,8 @@ public abstract class VMenuInventory extends VInventory {
         }
         staged = null;
     }
+    /** The menu of a {@code PrepareItemCraftEvent} that comes before the player sees it: it has no viewers yet. */
+    boolean building;
     /** The workstation block a plugin's menu belongs to, null for none. */
     Location bound;
     /** The plugin merchant a merchant menu trades with, null for none. */
@@ -39,7 +41,7 @@ public abstract class VMenuInventory extends VInventory {
     /** A compound inventory belongs to this opening, while its halves also have independent viewers. */
     VContainerState.VDoubleChest chest;
 
-    private final InventoryType type;
+    private InventoryType type;
     private final int size;
 
     protected VMenuInventory(VPlayer player, String menuType) {
@@ -63,7 +65,7 @@ public abstract class VMenuInventory extends VInventory {
                 }
                 case "crafter_3x3" -> {
                     it = InventoryType.CRAFTER;
-                    n = 9;
+                    n = 10;
                 }
                 case "hopper" -> {
                     it = InventoryType.HOPPER;
@@ -143,6 +145,33 @@ public abstract class VMenuInventory extends VInventory {
         }
     }
 
+    /**
+     * The server opened this menu at a block: barrels, droppers and ender chests share the menu of
+     * another kind of inventory.
+     */
+    void openedAt(org.bukkit.block.Block block) {
+        opener = block.getLocation();
+        InventoryType own = switch (block.getType()) {
+            case BARREL -> InventoryType.BARREL;
+            case DROPPER -> InventoryType.DROPPER;
+            case ENDER_CHEST -> InventoryType.ENDER_CHEST;
+            default -> type;
+        };
+        if (own.getDefaultSize() == size) type = own;
+    }
+
+    /** The menu's slot of an inventory slot: a crafter's result comes after the player's slots. */
+    private int menuIndex(int index) {
+        return type == InventoryType.CRAFTER && index == VInventoryView.CRAFTER_GRID
+                ? VInventoryView.CRAFTER_RESULT
+                : index;
+    }
+
+    @Override
+    int contentsSize() {
+        return type == InventoryType.CRAFTER ? VInventoryView.CRAFTER_GRID : size;
+    }
+
     /** The kind's inventory interface (its named slots) of a menu type, null for a plain one. */
     private static Class<?> slots(String menuType) {
         return switch (menuType.substring(menuType.indexOf(':') + 1)) {
@@ -178,7 +207,7 @@ public abstract class VMenuInventory extends VInventory {
 
     @Override
     VItemStack slot(int index) {
-        VItemStack v = detached() ? staged == null ? null : staged[index] : player.menuSlot(index);
+        VItemStack v = detached() ? staged == null ? null : staged[index] : player.menuSlot(menuIndex(index));
         return v == null || v.isEmpty() ? null : v.mirror(this, index);
     }
 
@@ -190,7 +219,7 @@ public abstract class VMenuInventory extends VInventory {
             if (player.eventTop == this && player.eventView != null && player.eventView.top == this) {
                 MenuEvents.stagedWrite(player.eventView, this, index);
             }
-        } else player.sendMenuSlot(index, stack);
+        } else player.sendMenuSlot(menuIndex(index), stack);
     }
 
     /** Whether no slot of the menu has a stack staged (a menu the server has not opened yet is empty). */
@@ -210,6 +239,7 @@ public abstract class VMenuInventory extends VInventory {
 
     @Override
     public List<HumanEntity> getViewers() {
+        if (building) return List.of();
         return chest == null ? List.of(player) : chest.getViewers();
     }
 
@@ -224,7 +254,7 @@ public abstract class VMenuInventory extends VInventory {
      */
     @Override
     public InventoryHolder getHolder() {
-        if (type == InventoryType.CRAFTING) {
+        if (type == InventoryType.CRAFTING || type == InventoryType.ENDER_CHEST) {
             return player;
         }
         return opener != null && opener.getBlock().getState() instanceof org.bukkit.block.Container c

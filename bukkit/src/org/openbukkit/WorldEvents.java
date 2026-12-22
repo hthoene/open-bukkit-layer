@@ -103,7 +103,7 @@ final class WorldEvents {
         m.put("org/bukkit/event/block/BlockIgniteEvent", SoulEvents.EVENT_BLOCK_IGNITE);
         m.put("org/bukkit/event/block/BlockBurnEvent", SoulEvents.EVENT_BLOCK_BURN);
         m.put("org/bukkit/event/inventory/InventoryOpenEvent", SoulEvents.EVENT_INVENTORY_OPEN);
-        m.put("io/papermc/paper/event/block/BlockLockCheckEvent", SoulEvents.EVENT_INVENTORY_OPEN);
+        m.put("io/papermc/paper/event/block/BlockLockCheckEvent", MenuLocks.kind());
         m.put("org/bukkit/event/inventory/InventoryClickEvent", SoulEvents.EVENT_INVENTORY_CLICK);
         m.put("org/bukkit/event/inventory/InventoryDragEvent", SoulEvents.EVENT_INVENTORY_DRAG);
         m.put("org/bukkit/event/inventory/InventoryCloseEvent", SoulEvents.EVENT_INVENTORY_CLOSE);
@@ -177,6 +177,7 @@ final class WorldEvents {
             case SoulEvents.EVENT_BLOCK_BURN -> Simple.burn(header.reinterpret(SoulEvents.BlockChangeEvent.SIZE));
             case SoulEvents.EVENT_INVENTORY_OPEN ->
                 MenuStates.MenuOpen.of(header.reinterpret(SoulEvents.MenuEvent.SIZE));
+            case SoulEvents.EVENT_MENU_LOCK -> MenuLocks.asked(header.reinterpret(SoulEvents.MenuLockEvent.SIZE));
             case SoulEvents.EVENT_INVENTORY_CLICK ->
                 MenuStates.Click.of(header.reinterpret(SoulEvents.ClickEvent.SIZE));
             case SoulEvents.EVENT_INVENTORY_DRAG -> MenuStates.Drag.of(header.reinterpret(SoulEvents.DragEvent.SIZE));
@@ -1067,9 +1068,7 @@ final class WorldEvents {
         @SuppressWarnings("IdentityBinaryExpression")
         private static void mobDeathDefaults(EntityDeathEvent event, LivingEntity victim) {
             try {
-                event.setDeathSound(victim.getDeathSound());
-                event.setDeathSoundCategory(victim.getSoundCategory());
-                event.setDeathSoundVolume(1.0f);
+                ApiEvents.deathSound(event, victim);
                 var r = java.util.concurrent.ThreadLocalRandom.current();
                 boolean baby = victim instanceof org.bukkit.entity.Ageable a && !a.isAdult();
                 event.setDeathSoundPitch((r.nextFloat() - r.nextFloat()) * 0.2f + (baby ? 1.5f : 1.0f));

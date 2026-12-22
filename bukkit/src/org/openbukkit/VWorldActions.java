@@ -185,8 +185,17 @@ public abstract class VWorldActions extends VWorldRules {
         return Snbt.write(data);
     }
 
+    /** The type Paper spawns for a class several types share; other shared classes have one type. */
+    private static final Map<Class<?>, org.bukkit.entity.EntityType> SHARED = Map.of(
+            org.bukkit.entity.AbstractHorse.class, org.bukkit.entity.EntityType.HORSE,
+            org.bukkit.entity.AbstractCubeMob.class, org.bukkit.entity.EntityType.SLIME,
+            org.bukkit.entity.Fireball.class, org.bukkit.entity.EntityType.FIREBALL,
+            org.bukkit.entity.SizedFireball.class, org.bukkit.entity.EntityType.FIREBALL,
+            org.bukkit.entity.ThrownPotion.class, org.bukkit.entity.EntityType.SPLASH_POTION,
+            org.bukkit.entity.Minecart.class, org.bukkit.entity.EntityType.MINECART);
+
     static org.bukkit.entity.EntityType typeOf(Class<?> clazz) {
-        org.bukkit.entity.EntityType fallback = null;
+        org.bukkit.entity.EntityType fallback = SHARED.get(clazz);
         for (org.bukkit.entity.EntityType t : org.bukkit.entity.EntityType.values()) {
             Class<?> c = t.getEntityClass();
             if (c == clazz) {

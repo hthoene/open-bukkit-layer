@@ -942,6 +942,23 @@ final class SelfTestEvents {
                         && !distant.teleportAsync(new org.bukkit.Location(world, 1, 2, 3))
                                 .getNow(true),
                 "an inactive player has no live properties and cannot receive levels or teleport");
+        var turned = io.papermc.paper.entity.TeleportFlag.Relative.VELOCITY_ROTATION;
+        var kept = io.papermc.paper.entity.TeleportFlag.Relative.VELOCITY_X;
+        var state = io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS;
+        check(
+                Teleports.bits() == 0
+                        && Teleports.bits(state) == 0
+                        && Teleports.bits(turned, state, kept) == (256 | 32)
+                        && Teleports.relatives(256 | 32).equals(java.util.Set.of(turned, kept)),
+                "a teleport's velocity flags are the host's");
+        check(
+                VWorld.typeOf(org.bukkit.entity.Minecart.class) == org.bukkit.entity.EntityType.MINECART
+                        && VWorld.typeOf(org.bukkit.entity.AbstractHorse.class) == org.bukkit.entity.EntityType.HORSE
+                        && VWorld.typeOf(org.bukkit.entity.ThrownPotion.class)
+                                == org.bukkit.entity.EntityType.SPLASH_POTION
+                        && VWorld.typeOf(org.bukkit.entity.minecart.StorageMinecart.class)
+                                == org.bukkit.entity.EntityType.CHEST_MINECART,
+                "a class several entity types share spawns Paper's type");
         clearedFields(world);
         // #588: an entity created outside the world keeps its data in the layer until it is added.
         var created = world.createEntity(new org.bukkit.Location(world, 1, 2, 3), org.bukkit.entity.Zombie.class);

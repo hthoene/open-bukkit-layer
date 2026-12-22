@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 1.22: its constants, records and functions. */
+/** Interface soulshale.entities 1.23: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 22;
+    public static final int VERSION_MINOR = 23;
 
     // Constants prop.
     public static final int PROP_HEALTH = 1;
@@ -348,6 +348,15 @@ public final class SoulEntities {
     public static final int ATTRIBUTE_OP_ADD_MULTIPLIED_BASE = 1;
     public static final int ATTRIBUTE_OP_ADD_MULTIPLIED_TOTAL = 2;
 
+    // Constants teleport_flag.
+    public static final int TELEPORT_FLAG_POSITION_X = 1;
+    public static final int TELEPORT_FLAG_POSITION_Y = 2;
+    public static final int TELEPORT_FLAG_POSITION_Z = 4;
+    public static final int TELEPORT_FLAG_VELOCITY_X = 32;
+    public static final int TELEPORT_FLAG_VELOCITY_Y = 64;
+    public static final int TELEPORT_FLAG_VELOCITY_Z = 128;
+    public static final int TELEPORT_FLAG_VELOCITY_ROTATION = 256;
+
     // Constants entity_limits.
     public static final int ENTITY_LIMITS_MAX_BOX_SIDE = 2048;
 
@@ -473,7 +482,7 @@ public final class SoulEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 22;
+    public static final int MINOR = 23;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1357,6 +1366,40 @@ public final class SoulEntities {
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_teleport_with {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.teleport_with", 432, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS, JAVA_INT), false);
+    }
+    /** entities.teleport_with [write(entity)] (normal). */
+    public static int teleport_with(MemorySegment ctx, MemorySegment entity, MemorySegment to, int flags) {
+        if (Native.CHECKS) WaitGuard.enter("entities.teleport_with");
+        Native.bump();
+        try {
+            return (int) H_teleport_with.H.invokeExact(ctx, entity, to, flags);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_move_now {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.move_now", 440, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS, JAVA_INT), false);
+    }
+    /** entities.move_now [host] (normal). */
+    public static int move_now(MemorySegment ctx, MemorySegment entity, MemorySegment to, int flags) {
+        if (Native.CHECKS) WaitGuard.enter("entities.move_now");
+        Native.bump();
+        try {
+            return (int) H_move_now.H.invokeExact(ctx, entity, to, flags);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

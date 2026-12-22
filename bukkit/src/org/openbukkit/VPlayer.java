@@ -1073,8 +1073,13 @@ public abstract class VPlayer extends VPlayerDisplay
         return teleport(location, cause, true);
     }
 
+    @Override
+    boolean teleport(Location location, PlayerTeleportEvent.TeleportCause cause, int flags) {
+        return teleport(location, cause, flags, true, true);
+    }
+
     boolean teleport(Location location, PlayerTeleportEvent.TeleportCause cause, boolean fireEvent) {
-        return teleport(location, cause, fireEvent, true);
+        return teleport(location, cause, 0, fireEvent, true);
     }
 
     /**
@@ -1085,7 +1090,11 @@ public abstract class VPlayer extends VPlayerDisplay
     private Object pendingTransfer;
 
     private boolean teleport(
-            Location location, PlayerTeleportEvent.TeleportCause cause, boolean fireEvent, boolean mayDefer) {
+            Location location,
+            PlayerTeleportEvent.TeleportCause cause,
+            int flags,
+            boolean fireEvent,
+            boolean mayDefer) {
         if (location == null || location.getWorld() == null) {
             throw new IllegalArgumentException("location" + (location == null ? "" : ".world") + " cannot be null");
         }
@@ -1103,15 +1112,19 @@ public abstract class VPlayer extends VPlayerDisplay
             PaperRefusals.TELEPORT.check();
         }
         VWorld from = currentWorld();
-        if (from != target && SoulPlayers.hostMinor() < 18) {
+        // as Paper: a player something rides stays in its world
+        if (from != target && (SoulPlayers.hostMinor() < 18 || !getPassengers().isEmpty())) {
             return false;
         }
+        if (from != target) flags &= Teleports.VELOCITY;
         Location to = location.clone();
         if (fireEvent && Events.listens(PlayerTeleportEvent.class)) {
-            PlayerTeleportEvent event = new PlayerTeleportEvent(this, getLocation(), to, cause);
+            PlayerTeleportEvent event =
+                    new PlayerTeleportEvent(this, getLocation(), to.clone(), cause, Teleports.relatives(flags));
             if (!ApiEvents.call(event) || event.getTo() == null) {
                 return false;
             }
+            if (!event.getTo().equals(to)) flags = 0;
             to = event.getTo().clone();
             if (to.getWorld() == null) {
                 to.setWorld(target);
@@ -1146,11 +1159,9 @@ public abstract class VPlayer extends VPlayerDisplay
         boolean previous = localTeleport;
         localTeleport = true;
         try {
-            int status = crossWorld
-                    ? SoulPlayers.move_now(Ctx.current(), s.uuid(uuid), loc)
-                    : SoulEntities.teleport(Ctx.current(), s.uuid(uuid), loc);
+            int status = crossWorld ? Teleports.moveNow(s, this, loc, flags) : Teleports.within(s, this, loc, flags);
             if (crossWorld && status == SoulCore.STATUS_WRONG_OWNER && mayDefer) {
-                return deferTransfer(to, cause);
+                return deferTransfer(to, cause, flags);
             }
             if (status != SoulCore.STATUS_OK) {
                 return false;
@@ -1177,7 +1188,7 @@ public abstract class VPlayer extends VPlayerDisplay
      * so the player moves at the next safe point (the global owner between ticks, where the
      * teleport event has already fired). Refused now where that move would be refused.
      */
-    private boolean deferTransfer(Location to, PlayerTeleportEvent.TeleportCause cause) {
+    private boolean deferTransfer(Location to, PlayerTeleportEvent.TeleportCause cause, int flags) {
         if (isDead() || Math.abs(to.getX()) >= 3.0E7 || Math.abs(to.getZ()) >= 3.0E7 || Math.abs(to.getY()) >= 2.0E7) {
             return false;
         }
@@ -1189,7 +1200,7 @@ public abstract class VPlayer extends VPlayerDisplay
                     return;
                 }
                 pendingTransfer = null;
-                if (isValid() && !teleport(target, cause, false, false)) {
+                if (isValid() && !teleport(target, cause, flags, false, false)) {
                     Layer.server
                             .getLogger()
                             .warning("The world change of " + getName() + " to "

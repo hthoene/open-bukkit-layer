@@ -496,26 +496,16 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     }
 
     /**
-     * A teleport with Paper's flags: an entity carrying passengers moves only when they stay
-     * ({@code RETAIN_PASSENGERS}); a rider leaves its vehicle unless {@code RETAIN_VEHICLE}.
+     * A teleport with Paper's flags: the relative ones keep parts of the motion. The entity
+     * states change nothing any more: what rides the entity always comes along, and the entity
+     * always leaves its vehicle.
      */
     @Override
     default boolean teleport(
             Location location,
             org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause,
             io.papermc.paper.entity.TeleportFlag... flags) {
-        Set<io.papermc.paper.entity.TeleportFlag> set = Set.of(flags);
-        if (!set.contains(io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS)
-                && !getPassengers().isEmpty()) {
-            return false;
-        }
-        if (!(this instanceof org.bukkit.entity.Player) && Ctx.offMain() && isValid()) {
-            PaperRefusals.syncEvent("EntityTeleportEvent");
-        }
-        if (!set.contains(io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_VEHICLE) && isInsideVehicle()) {
-            leaveVehicle();
-        }
-        return teleport(location, cause);
+        return ((VEntityCommon) this).teleport(location, cause, Teleports.bits(flags));
     }
 
     // ----- Teams and allies

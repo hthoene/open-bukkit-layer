@@ -400,6 +400,11 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean teleport(Location location, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause) {
+        return teleport(location, cause, 0);
+    }
+
+    /** {@link #teleport(Location)} with the host's flags {@code flags} ({@link Teleports#bits}). */
+    boolean teleport(Location location, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause, int flags) {
         if (location == null) {
             throw new IllegalArgumentException("location cannot be null");
         }
@@ -407,22 +412,21 @@ public abstract class VEntityCommon extends VEntityBase {
         if (to.getWorld() == null) {
             to.setWorld(getWorld());
         }
-        // as Paper: a vehicle with passengers stays (before any event)
-        if (!getPassengers().isEmpty()) {
-            return false;
-        }
         if (Ctx.offMain() && isValid()) PaperRefusals.syncEvent("EntityTeleportEvent");
-        // Paper's EntityTeleportEvent of a plugin's teleport.
+        // as Paper: an entity that left its world stays out, without an event
+        if (!awaitsSpawn() && queuedSpawn() == null && !isValid()) return false;
+        // Paper's EntityTeleportEvent of a plugin's teleport; a listener that moves the
+        // destination ends the motion.
+        Location asked = to.clone();
         to = ApiEvents.teleport(this, to);
         if (to == null) {
             return false;
         }
+        if (!to.equals(asked)) flags = 0;
         if (to.getWorld() == null) {
             to.setWorld(getWorld());
         }
-        var s = Native.scratch();
-        MemorySegment loc = EntityApi.location(s, to, worldId());
-        boolean moved = SoulEntities.teleport(Ctx.current(), s.uuid(uuid), loc) == SoulCore.STATUS_OK;
+        boolean moved = Teleports.move((VEntity) this, to, cause, flags);
         // A queued spawn is moved when it is added: its reads until then answer the new place.
         if (moved && queuedSpawn() != null) cacheLocation(to);
         return moved;
@@ -456,7 +460,7 @@ public abstract class VEntityCommon extends VEntityBase {
             var move = loaded.thenApply(chunk -> player.isValid()
                     && Layer.server.world(target.id) == target
                     && target.isChunkLoaded(x, z)
-                    && (options.length == 0 ? player.teleport(to, cause) : player.teleport(to, cause, options)));
+                    && player.teleport(to, cause, options));
             try {
                 ChunkLoads.enqueue(target, x, z, true, loaded);
             } catch (RuntimeException e) {
@@ -467,7 +471,7 @@ public abstract class VEntityCommon extends VEntityBase {
         var future = new java.util.concurrent.CompletableFuture<Boolean>();
         Layer.server.scheduler.onMain(() -> {
             try {
-                future.complete(teleport(location, cause));
+                future.complete(teleport(location, cause, Teleports.bits(flags)));
             } catch (RuntimeException e) {
                 future.completeExceptionally(e);
             }

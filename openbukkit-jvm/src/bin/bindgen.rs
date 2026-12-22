@@ -58,6 +58,7 @@ const HOST_WAITS: &[&str] = &[
     "worlds.unload_now",
     "server.save_players_now",
     "players.move_now",
+    "entities.move_now",
     "chunks.read_queued",
     "chunks.write_queued",
     "chunks.capture_queued",

@@ -4,6 +4,7 @@ package org.openbukkit;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.openbukkit.Events.uuid;
 
 import java.lang.foreign.MemorySegment;
@@ -17,6 +18,7 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -149,12 +151,12 @@ final class LivingEvents {
                 || !(shooter.getWorld() instanceof VWorld w)) {
             return null;
         }
-        Location at = shooter.getEyeLocation();
-        Entity projectile = VEntity.pending(
-                w,
-                uuid(e, SoulEvents.ShootBowEvent.projectile),
-                VEntity.typeOf(WorldEvents.key(e, SoulEvents.ShootBowEvent.projectile_kind)),
-                at);
+        boolean made = NativeProps.hasEvents49();
+        UUID id = uuid(e, SoulEvents.ShootBowEvent.projectile);
+        EntityType type = VEntity.typeOf(WorldEvents.key(e, SoulEvents.ShootBowEvent.projectile_kind));
+        Location at = made ? VEntity.create(w, id, type).getLocation() : shooter.getEyeLocation();
+        Entity projectile = VEntity.pending(w, id, type, at);
+        ((VEntity) projectile).unadded = made;
         EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.ShootBowEvent.hand) == SoulCore.HAND_OFF
                 ? EquipmentSlot.OFF_HAND
                 : EquipmentSlot.HAND;
@@ -172,7 +174,28 @@ final class LivingEvents {
                         NativeProps.hasEvents48()),
                 true);
         // The projectile has its motion and fire before the event: no fresh values for it.
-        return ((VEntity) projectile).announcedBy(EventStates.Fire.of(e, event), false);
+        return ((VEntity) projectile)
+                .announcedBy(EventStates.Fire.of(e, event), false, made ? () -> shot(e, event, projectile) : null);
+    }
+
+    /**
+     * What the listeners left of the shot, as Paper does it: the event's projectile goes with a
+     * cancelled shot, also one a plugin put in; another entity than the server's flies in its place.
+     */
+    private static void shot(MemorySegment e, EntityShootBowEvent event, Entity made) {
+        try {
+            Entity flies = event.getProjectile();
+            if (event.isCancelled()) {
+                if (flies != null) flies.remove();
+            } else if (flies == null || !flies.getUniqueId().equals(made.getUniqueId())) {
+                UUID id = flies == null ? WorldEvents.NIL : flies.getUniqueId();
+                long at = SoulEvents.ShootBowEvent.projectile;
+                e.set(JAVA_LONG, at + SoulCore.Uuid.hi, id.getMostSignificantBits());
+                e.set(JAVA_LONG, at + SoulCore.Uuid.lo, id.getLeastSignificantBits());
+            }
+        } finally {
+            ((VEntity) made).unadded = false;
+        }
     }
 
     /**

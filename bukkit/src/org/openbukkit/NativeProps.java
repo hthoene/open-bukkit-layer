@@ -57,6 +57,7 @@ final class NativeProps {
         static final boolean EVENTS_46 = on(SoulEvents.NAME, SoulEvents.MAJOR, 46);
         static final boolean EVENTS_47 = on(SoulEvents.NAME, SoulEvents.MAJOR, 47);
         static final boolean EVENTS_48 = on(SoulEvents.NAME, SoulEvents.MAJOR, 48);
+        static final boolean EVENTS_49 = on(SoulEvents.NAME, SoulEvents.MAJOR, 49);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -185,6 +186,14 @@ final class NativeProps {
     /** Events 1.48: a bow's shot carries its draw (0 to 1), before it the arrow's speed. */
     static boolean hasEvents48() {
         return Has.EVENTS_48;
+    }
+
+    /**
+     * Events 1.49: the projectile of a shot is made before its event and can be replaced; a hurt
+     * vehicle's event names the entity that hit it.
+     */
+    static boolean hasEvents49() {
+        return Has.EVENTS_49;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

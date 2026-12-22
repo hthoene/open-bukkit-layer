@@ -65,13 +65,16 @@ final class VehicleEvents {
         return EntityEvents.entity(e, offset) instanceof Vehicle v ? v : null;
     }
 
-    /** A damage source of a damage type key with the entity responsible. */
-    private static DamageSource source(String typeKey, Entity attacker) {
+    /** A damage source of a damage type key with the entity responsible and the one that hit. */
+    private static DamageSource source(String typeKey, Entity causing, Entity direct) {
         NamespacedKey k = NamespacedKey.fromString(typeKey);
         DamageType type = k == null ? null : Registry.DAMAGE_TYPE.get(k);
         DamageSource.Builder source = DamageSource.builder(type != null ? type : DamageType.GENERIC);
-        if (attacker != null) {
-            source.withCausingEntity(attacker).withDirectEntity(attacker);
+        if (causing != null) {
+            source.withCausingEntity(causing);
+        }
+        if (direct != null) {
+            source.withDirectEntity(direct);
         }
         return source.build();
     }
@@ -85,8 +88,11 @@ final class VehicleEvents {
         if (v == null) {
             return null;
         }
-        Entity attacker = EntityEvents.entity(e, SoulEvents.VehicleDamageEvent.attacker);
-        DamageSource source = source(WorldEvents.key(e, SoulEvents.VehicleDamageEvent.damage_type), attacker);
+        // Paper's attacker is the entity that hit: the arrow, not who shot it.
+        Entity causing = EntityEvents.entity(e, SoulEvents.VehicleDamageEvent.attacker);
+        Entity attacker =
+                NativeProps.hasEvents49() ? EntityEvents.entity(e, SoulEvents.VehicleDamageEvent.direct) : causing;
+        DamageSource source = source(WorldEvents.key(e, SoulEvents.VehicleDamageEvent.damage_type), causing, attacker);
         if (destroy) {
             return EventStates.Fire.of(e, new VehicleDestroyEvent(v, source, attacker));
         }

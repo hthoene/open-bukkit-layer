@@ -80,8 +80,8 @@
   "EcoItems": {
     "source": "url",
     "url": "https://api.spiget.org/v2/resources/117785/download",
-    "version": "2026.49",
-    "sha256": "4871f4d14136465b6233c3362dae7b02f7a400270d88e3b425716f34bc9d40d6"
+    "version": "2026.50",
+    "sha256": "8c574da17e3a5b12d91ac4c0ad8c46eacc0f72c41964db98920b49338c32fcfb"
   },
   "Emotecraft": {
     "source": "modrinth:pZ2wrerK",

@@ -71,6 +71,26 @@ KILL_DATA = {"item": '{Tags:["bkill"],Item:{id:"minecraft:stone",count:1}}', "it
              "falling_block": '{Tags:["bkill"],BlockState:{Name:"minecraft:sand"},NoGravity:1b}',
              "chest_minecart": '{Tags:["bkill"],Items:[{Slot:0b,id:"minecraft:stone",count:2}]}',
              "oak_chest_boat": '{Tags:["bkill"],Items:[{Slot:0b,id:"minecraft:stone",count:2}]}'}
+# The living data of a player, read (and written) by the handlers of the events of its own actions.
+LIVING_READS = tuple(f"playerA {m}" for m in (
+    "getHealth", "getMaxHealth", "getAttribute max_health", "getAbsorptionAmount", "getFoodLevel", "getSaturation",
+    "getExhaustion", "getRemainingAir", "getExp", "getLevel", "getTotalExperience", "getAllowFlight", "isFlying",
+    "getWalkSpeed"))
+LIVING_WRITES = tuple(f"playerA {m}" for m in (
+    "setHealth 15", "getHealth", "setFoodLevel 17", "getFoodLevel", "setLevel 7", "getLevel", "giveExp 3", "getExp",
+    "getTotalExperience", "setGameMode ADVENTURE", "getGameMode", "getAllowFlight", "setGameMode CREATIVE",
+    "getGameMode", "getAllowFlight", "addPotionEffect #0", "teleport 0.5,200,0.75", "getLocation"))
+MENU_ACTIONS = ("InventoryOpenEvent", "InventoryClickEvent", "InventoryDragEvent", "InventoryCloseEvent")
+
+
+def living(calls, slot, open_step=None):
+    """Each event of a menu (the player's own without `open_step`) makes the calls: opened, a stack of 8
+    taken from `slot`, dragged over the next two slots, closed."""
+    events = MENU_ACTIONS if open_step else MENU_ACTIONS[1:]
+    return [give("DIRTx8"), "wait 0.3", *(inside(e, *calls) for e in events), *([open_step, "wait 0.5"] if open_step else []),
+            f"a !click {slot}", "wait 0.3", f"a !drag {slot + 1} {slot + 2}", "wait 0.3", "a !close", "wait 0.5"]
+
+
 STATIONS = ("crafting_table", "furnace", "brewing_stand", "shulker_box", "enchanting_table", "anvil", "loom", "stonecutter",
             "smithing_table", "grindstone[face=floor]", "cartography_table", "dispenser", "beacon")
 # In an open event: a slot filled, another one emptied.
@@ -237,6 +257,38 @@ SCENARIOS = [
                                                           "openSmithingTable null", "openStonecutter null",
                                                           "openMerchant @merchant")
                                            for s in (f"bh call playerA {m} true", "wait 1", "a !close")]},
+    # The living data of the acting player in every event of a menu: a block's, its own, a plugin's opened in
+    # another event; the writes hold, and the stack on the cursor exists once.
+    *({"name": f"living-{kind}-{what}", "steps": [*first, *living(calls, slot, step)]}
+      for what, calls in (("reads", LIVING_READS), ("writes", LIVING_WRITES))
+      for kind, first, slot, step in (
+          ("chest", (), 54, "a !use 2 200 2 1"),
+          ("own", (), 36, None),
+          ("workbench", ("con setblock 1 200 1 crafting_table",), 37, "a !use 1 200 1 1"),
+          ("furnace", ("con setblock 1 200 1 furnace",), 30, "a !use 1 200 1 1"),
+          ("nested", (inside("PlayerArmSwingEvent", OPEN_MENU, *LIVING_READS),), 54, "a !swing"))),
+    # The same data in the other events of a player's own action.
+    {"name": "living-lock", "steps": [
+        inside("BlockLockCheckEvent", *LIVING_READS), inside("GenericGameEvent", *LIVING_READS), "a !use 2 200 2 1",
+        "wait 0.5", "a !close"]},
+    {"name": "living-sign", "steps": [
+        inside("PlayerOpenSignEvent", *LIVING_READS), inside("PlayerSignOpenEvent", *LIVING_READS), "a !use -2 200 2 3",
+        "wait 0.5"]},
+    {"name": "living-hanging", "steps": [
+        survival(), "con setblock 1 200 -2 stone", give("ITEM_FRAME"), inside("HangingPlaceEvent", *LIVING_READS), "a !use 1 200 -2 3",
+        "wait 0.5"]},
+    {"name": "living-bucket", "events": ("PlayerBucketFillEvent",), "steps": [
+        "con setblock 0 201 1 water", give("BUCKET"), inside("PlayerBucketFillEvent", *LIVING_READS), "a !useitem", "wait 0.5"]},
+    {"name": "living-potion", "steps": [
+        inside("EntityPotionEffectEvent", *LIVING_READS, "playerA getItemOnCursor"), "con effect give pt00000 minecraft:speed 5 0",
+        "wait 0.3", inside("EntityPotionEffectEvent", *LIVING_READS), inside("InventoryClickEvent", "playerA addPotionEffect #0"),
+        "a !use 2 200 2 1", "wait 0.5", "a !click 54", "wait 0.3", "a !close"]},
+    {"name": "living-orb", "events": (
+        "PlayerPickupExperienceEvent", "PlayerExpCooldownChangeEvent", "PlayerItemMendEvent", "PlayerExpChangeEvent"), "steps": [
+        survival(), "con give pt00000 minecraft:iron_pickaxe[damage=10,enchantments={mending:1}] 1", "wait 0.3",
+        *(inside(e, *LIVING_READS) for e in ("PlayerPickupExperienceEvent", "PlayerExpCooldownChangeEvent", "PlayerExpChangeEvent")),
+        inside("PlayerItemMendEvent", *LIVING_READS, "playerInventory getItem 0"),
+        "con execute at pt00000 run summon experience_orb ~ ~ ~ {Value:20}", "wait 1.5"]},
     # A menu that opens reports every filled slot of the player's inventory it shows (PlayerInventorySlotChangeEvent).
     {"name": "menu-slots-plugin", "steps": [*FILLED, f"bh call {OPEN_MENU}", "wait 0.5", "a !close", "wait 0.5",
                                             f"bh call {OPEN_MENU}", "wait 0.5", "bh call playerA closeInventory"]},

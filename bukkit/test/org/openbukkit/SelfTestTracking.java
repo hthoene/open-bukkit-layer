@@ -34,6 +34,11 @@ final class SelfTestTracking {
         // as the guard of a read the server refuses for the gone entity does
         check(other.adoptRemoved(), "another facade of it takes its state");
         check(other.getLocation().equals(last), "and answers alike: " + other.getLocation());
+        // a player that changes worlds leaves its viewers' sight too, but its object lives on
+        UUID traveller = UUID.randomUUID();
+        ((VEntity) VEntity.create(world, traveller, EntityType.PLAYER)).leftWorld(last);
+        var player = (VEntity) VPlayer.create(world, traveller, "Traveller");
+        check(!player.adoptRemoved() && player.removedData == null, "a player never answers as a removed entity");
         nearbyWhereItIs(world);
     }
 

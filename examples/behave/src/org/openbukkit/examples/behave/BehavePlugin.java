@@ -250,6 +250,10 @@ public final class BehavePlugin extends JavaPlugin {
             } else if (c == NamespacedKey.class) {
                 NamespacedKey k = NamespacedKey.fromString(w);
                 return k == null ? NO : k;
+            } else if (c == org.bukkit.attribute.Attribute.class) {
+                Object k = org.bukkit.Registry.ATTRIBUTE.get(
+                        NamespacedKey.minecraft(w.toLowerCase(java.util.Locale.ROOT)));
+                return k == null ? NO : k;
             } else if (c.isEnum()) {
                 for (Object k : c.getEnumConstants()) {
                     if (((Enum<?>) k).name().equals(w)) {

@@ -1315,7 +1315,6 @@ public final class Layer implements JvmPlugin {
             server.stopping = true;
             server.pluginManager.disablePlugins();
             SparkStats.disable();
-            server.virtualStorage.shutdown();
             server.scheduler.cancelTasks(null);
             return SoulCore.STATUS_OK;
         } finally {

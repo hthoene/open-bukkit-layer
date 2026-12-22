@@ -37,7 +37,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * begin), {@code reset}, {@code state}, {@code eid <entity>}, {@code policy <event> <action>|clear},
  * {@code call <target> <method> [args]}, {@code seq <call>; <call>...} (in one tick), {@code api [target]}, {@code fuzz <seed> <n> [segment]},
  * {@code fuzzasync <seed> <n>}, {@code chain <seed> <n>} (random calls without a reset),
- * {@code persist} (save and load back, then the state), {@code coverage}, {@code probe} (the calls {@link Probe} saw fail), {@code probe-paths} (Probe's console, scheduler and thread paths), {@code genworld <kind> <seed> <radius>} ({@link GenWorlds}). Players can run {@code /bcmd [args]}.
+ * {@code persist} (save and load back, then the state), {@code coverage}, {@code probe} (the calls {@link Probe} saw fail), {@code probe-paths} (Probe's console, scheduler and thread paths), {@code genworld <kind> <seed> <radius>} ({@link GenWorlds}), {@code shop <call>} ({@link Shops}). Players can run {@code /bcmd [args]}.
  */
 public final class BehavePlugin extends JavaPlugin {
     static BehavePlugin INSTANCE;
@@ -45,6 +45,7 @@ public final class BehavePlugin extends JavaPlugin {
     Probe probe = new Probe(this);
     Fixture fixture;
     Fuzz fuzz;
+    Shops shops;
 
     @Override
     public void onLoad() {
@@ -62,6 +63,7 @@ public final class BehavePlugin extends JavaPlugin {
                         this, Probe.CHANNEL, (channel, player, data) -> probe.pluginMessage(player));
         fixture = new Fixture(this);
         fuzz = new Fuzz(this, fixture);
+        shops = new Shops(this);
         probe.phase("onEnable");
     }
 
@@ -164,6 +166,7 @@ public final class BehavePlugin extends JavaPlugin {
                 yield "ok";
             }
             case "genworld" -> GenWorlds.run(a);
+            case "shop" -> shops.run(a);
             default -> Map.of("error", "unknown command " + cmd);
         };
     }

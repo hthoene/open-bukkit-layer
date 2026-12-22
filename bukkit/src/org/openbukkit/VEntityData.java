@@ -151,7 +151,19 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     }
 
     /** All values as NBT, keyed by their key's string. */
-    private Map<String, Object> snapshot() {
+    Map<String, Object> snapshot() {
+        if (gone() == null && !Ctx.mine() && SoulEntities.hostMinor() >= 17) {
+            // Another thread asks for the world with every call: one call gives all values as they are together.
+            entity.checkReadable();
+            byte[] nbt = NmsEntityData.read(entity.getUniqueId());
+            if (nbt != null) {
+                try {
+                    return new java.util.LinkedHashMap<>(removedValues(BinaryNbt.readRoot(nbt)));
+                } catch (java.io.IOException e) {
+                    throw new IllegalStateException("Unreadable entity data", e);
+                }
+            }
+        }
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         for (String name : names()) {
             Object v = read(name);
@@ -232,21 +244,37 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         return read(key.toString());
     }
 
-    /** The stored primitive value of a tag's name; null when there is none. */
-    private Object read(String name) {
+    /**
+     * The values of an entity that is gone: a removed one's, or a player's as its session ended (or
+     * began to, for other threads than the quit listeners'), which Paper's player object keeps.
+     * Null while the server has them.
+     */
+    private Map<String, Object> gone() {
         var removed = entity.removedData;
         if (removed != null) {
             synchronized (removed) {
-                Object value = removedValues(removed).get(name);
-                return switch (value) {
-                    case byte[] a -> a.clone();
-                    case int[] a -> a.clone();
-                    case long[] a -> a.clone();
-                    case Map<?, ?> m -> new Nested(Snbt.parse(Snbt.write(m)));
-                    case java.util.List<?> l -> new Nested(Snbt.parse(Snbt.write(l)));
-                    case null, default -> value;
-                };
+                return new java.util.LinkedHashMap<>(removedValues(removed));
             }
+        }
+        return entity instanceof VPlayerProps p ? p.finalData() : null;
+    }
+
+    private static Object kept(Object value) {
+        return switch (value) {
+            case byte[] a -> a.clone();
+            case int[] a -> a.clone();
+            case long[] a -> a.clone();
+            case Map<?, ?> m -> new Nested(Snbt.parse(Snbt.write(m)));
+            case java.util.List<?> l -> new Nested(Snbt.parse(Snbt.write(l)));
+            case null, default -> value;
+        };
+    }
+
+    /** The stored primitive value of a tag's name; null when there is none. */
+    private Object read(String name) {
+        var gone = gone();
+        if (gone != null) {
+            return kept(gone.get(name));
         }
         entity.checkReadable();
         var s = Native.scratch();
@@ -262,8 +290,11 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
                                     .reinterpret(len)
                                     .toArray(JAVA_BYTE);
                 });
-        if (status == SoulCore.STATUS_NOT_FOUND && !names().contains(name)) {
-            return null;
+        if (status == SoulCore.STATUS_NOT_FOUND) {
+            // the read may have waited for the world while the player quit
+            gone = gone();
+            if (gone != null) return kept(gone.get(name));
+            if (!names().contains(name)) return null;
         }
         Ctx.check(status, "PersistentDataContainer.get");
         if (value[0] == null) throw new IllegalStateException("Missing persistent data payload");
@@ -357,20 +388,22 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     /** The names of the stored tags. */
     private java.util.List<String> names() {
-        var removed = entity.removedData;
-        if (removed != null) {
-            synchronized (removed) {
-                return new java.util.ArrayList<>(removedValues(removed).keySet());
-            }
+        var gone = gone();
+        if (gone != null) {
+            return new java.util.ArrayList<>(gone.keySet());
         }
         var s = Native.scratch();
         entity.checkReadable();
         java.util.List<String> names = new java.util.ArrayList<>();
-        Ctx.check(
-                Native.forEach(
-                        sink -> SoulEntities.data_keys(Ctx.current(), s.uuid(entity.getUniqueId()), sink),
-                        item -> names.add(Native.string(item))),
-                "PersistentDataContainer.getKeys");
+        int status = Native.forEach(
+                sink -> SoulEntities.data_keys(Ctx.current(), s.uuid(entity.getUniqueId()), sink),
+                item -> names.add(Native.string(item)));
+        if (status == SoulCore.STATUS_NOT_FOUND) {
+            // the read waited for the world while the player quit
+            gone = gone();
+            if (gone != null) return new java.util.ArrayList<>(gone.keySet());
+        }
+        Ctx.check(status, "PersistentDataContainer.getKeys");
         return names;
     }
 

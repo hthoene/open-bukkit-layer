@@ -189,9 +189,21 @@ public interface VPlayerFakes extends Player {
 
     // ----- Saved data
 
+    /**
+     * As Paper: the saved position replaces the live one without a teleport, and the player is
+     * back at its place with the client's next packet. A move event's {@code from} stays where
+     * the last one left the player.
+     */
     @Override
     default void loadData() {
+        VPlayer player = (VPlayer) this;
+        player.requireSession();
+        org.bukkit.Location live = player.getLocation();
+        org.bukkit.Location from =
+                player.moveEventAt != null && live.equals(player.movePacketTo) ? player.moveEventAt : live;
         playerData(false);
+        player.moveEventAt = from;
+        player.movePacketTo = player.getLocation();
     }
 
     @Override

@@ -21,6 +21,7 @@ but does something wrong).
 "unsupported": {"why", "log"}: the plugin refuses this Minecraft version on every server (its own
 version check). While both servers leave it disabled and both logs match "log", nothing can be
 compared: status unsupported.
+"properties": more lines of server.properties.
 "deviations": {<label>: {"why", "expect": [<regex>, ...]}}: results where Soulshale deliberately
 differs from Paper (Paper's behaviour is a bug there): the label is not compared with Paper, its
 Soulshale result (as JSON) must match every regex instead.
@@ -99,6 +100,11 @@ items:
     material: PAPER
     name: '&7Info'
 """
+
+# What the settings that all worlds share here are in a new world.
+INIT_DEFAULTS = ["con difficulty easy", "con weather clear", "con gamerule advance_time true",
+                 "con gamerule advance_weather true", "con gamerule random_tick_speed 3", "con gamerule pvp true",
+                 "con time set 0", "wait 1"]
 
 SCENARIOS = [
     # A resource pack server on the game port (Vystorm-Core): at its start it downloads its pack over
@@ -272,6 +278,25 @@ SCENARIOS = [
         "chat:connected": [r"voice: svc connected", r"voice: plasmo connected"],
         "chat:heard": [r"voice: svc connected true, location sound frames [1-9]\d{2,}, categories \[[^\]]*music_discs",
                        r"voice: plasmo connected true, source audio frames ([1-9]\d{2,}), decrypted \1\b"]}},
+    # Axiom's No Clip: its PlayerFailMoveEvent listener lets a flying player with the Axiom client
+    # mod (!axiom answers its handshake) through blocks and lets it make far moves. Without the
+    # mod, without the permission (bot b) or not flying the wall sets the player back.
+    {"name": "Axiom", "plugins": ["Axiom Paper Plugin"], "mask": NUMBERS, "steps": [
+        "fill -4 199 5 8 199 30 smooth_stone", "fill -4 200 2 8 204 3 stone", "probe listen fail_move",
+        "a !fly", "a !noclip 0 0 5", "wait 2", "probe no_mod xz pt00000", "probe no_mod_events fail_moves",
+        "a !axiom", "until a axiom:.enabled", "chat handshake", "con tp pt00000 0.5 200 0.5 90 10", "wait 1",
+        "a !fly", "a !noclip 0 0 5", "wait 2", "probe through xz pt00000", "probe through_events fail_moves",
+        "a !noclip 0 0 -3", "wait 2", "probe inside xz pt00000", "a !noclip 0 0 3", "wait 2",
+        "a !noclip 0 0 -12 12", "wait 1", "probe far xz pt00000", "probe far_events fail_moves",
+        "con tp pt00000 0.5 200 0.5", "a !unfly", "a !noclip 0 0 5", "wait 2", "probe walking xz pt00000",
+        "probe walking_events fail_moves",
+        "con gamemode survival pt00000", "probe may_fly allow_flight pt00000", "con tp pt00000 0.5 200 0.5", "wait 1",
+        "a !fly", "a !noclip 0 0 5", "wait 2", "probe survival xz pt00000", "probe survival_events fail_moves",
+        "con tp pt00000 0.5 200 0.5", "a !unfly", "a !noclip 0 0 5", "wait 2", "probe survival_walking xz pt00000",
+        "probe survival_walking_events fail_moves",
+        "b !axiom", "b !fly", "b !noclip 0 0 5", "wait 2", "probe no_permission xz pt00001",
+        "probe no_permission_events fail_moves", "a !axiom report", "chat channels",
+    ], "expect": {"through": [r"^\[0\.5, 5\.5\]$"], "survival": [r"^\[0\.5, 5\.5\]$"]}},
     # Emotecraft relays an emote to the players that see its sender from its Netty handler
     # (Entity.getTrackedBy on the network thread); the start and the stop of an emote are relayed.
     {"name": "Emotecraft", "plugins": ["Emotecraft"], "steps": [
@@ -763,9 +788,17 @@ SCENARIOS = [
     {"name": "World creation reentrancy", "plugins": ["local:reentrancy"],
      "files": {"soulshale.toml": 'profile = "paper"\n\n[plugins.openbukkit]\nauto-update = false\n\n'
                                  '[performance.threads]\ncompute = 16\n'},
-     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], "steps": [
+     # Paper 26.4 ignores the generator of a world a plugin creates: what it generated has no reference.
+     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+", r"[Pp]repared spawn|[Ss]pawn point|persistent chunks",
+              r"World \S+: created|New world|Loaded world",
+              r"reentrancy check \S+ (blocks|highest block|steps|world from)"], "steps": [
         "con reentrancy create reentrant", "wait 20", "probe worlds worlds",
         "run check reentrancy check reentrant",
+        # What WorldInitEvent reads and sets, in a world of the server's generator and of a plugin's.
+        # Time, weather, difficulty and rules are the server's here, a world's own on Paper: as in a
+        # new world before each.
+        *INIT_DEFAULTS, "run settings reentrancy settings init_server", "wait 5",
+        *INIT_DEFAULTS, "run settings_plugin reentrancy settings init_plugin plugin", "wait 5",
     ]},
     # Block containers, merchants and block data as plugins use them (local:containers, see its
     # ContainersPlugin): what the plugin reads and what the world holds after the tick (comparator
@@ -847,6 +880,26 @@ SCENARIOS = [
     {"name": "Dialog responses", "plugins": ["SimplePets", "local:internals"], "steps": [
         "run dialog it dialog", "wait 1",
         "a !customclick scenario:dialog name=Steve sort=true amount=2.5f", "wait 1", "chat answered",
+    ]},
+    # Resource packs a plugin sends in AsyncPlayerConnectionConfigureEvent, as ItemsAdder, Nexus and
+    # Oraxen do (examples/connectpacks): what the clients got, in order, and the answers its callbacks,
+    # events and hasResourcePack saw; bot a waits for two packs, b joins before its pack is loaded,
+    # c declines a required one, gets another instead and none in the end.
+    {"name": "Resource packs while connecting", "plugins": ["local:connectpacks"], "bots": 3, "steps": [
+        "rejoin", "wait 1", "chat packs", *(f"run notes_{n} connectpacks report pt0000{n}" for n in range(3)),
+        "con connectpacks play pt00000", "wait 1", "chat play_packs", "run notes_play connectpacks report pt00000",
+        # d leaves while the plugin waits for its answer.
+        "more 4", "wait 4", "run notes_left connectpacks report pt00003",
+    ], "deviations": {"console:notes_left": {
+        "why": "on Paper the event's thread waits for the answer of a client that has left; here its packs count as "
+               "discarded, which ends the wait",
+        "expect": [r"configures", r"connection closed", r"gone.zip DISCARDED for pt00003 on the main thread",
+                   r"answered true"]}}},
+    # The server's own pack comes first and is answered before the event, so the plugin's lie on top.
+    {"name": "Resource packs while connecting (server pack)", "plugins": ["local:connectpacks"], "bots": 3,
+     "properties": {"resource-pack": "http://127.0.0.1:9/server.zip", "resource-pack-sha1": "f" * 40,
+                    "resource-pack-id": "00000000-0000-0000-0000-000000000007"}, "steps": [
+        "rejoin", "wait 1", "chat packs", *(f"run notes_{n} connectpacks report pt0000{n}" for n in range(3)),
     ]},
     # The CommandAPI's block state and loot table arguments go through CraftBlockStates.getBlockState,
     # CraftBlockEntityState.loadData and CraftLootTable.minecraftToBukkit. CommandAPI 12.1.0 knows
@@ -1421,7 +1474,7 @@ SCENARIOS = [
 # The fixed set: popular plugins with their main commands, run every night (CI) with the jars
 # pinned in scripts/plugins.lock.json (scripts/scenario-test.sh --suite).
 SUITE = [
-    "Player interaction actions",
+    "Axiom", "Player interaction actions",
     "Block break statistics", "Interaction drops", "Inventory session",
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "WorldEdit chest copy", "PlotSquared", "PlotSquared world creation (NMS mode)", "Multiverse-Core",
     "LuckPerms",
@@ -1432,7 +1485,8 @@ SUITE = [
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "Multiverse-NetherPortals", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Leaving a vehicle", "Players leaving a vehicle", "Respawn event world", "Bundle contents",
     "GrimAC", "GrimAC NPC push", "CoreProtect in a created world", "InteractiveChat", "TPort",
-    "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
+    "CommandAPI", "PlugManX", "Dialog responses", "Resource packs while connecting",
+    "Resource packs while connecting (server pack)", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
     "Simple Voice Chat talking", "CustomDiscs SVC", "CustomDiscs on Soulshale Voice", "Emotecraft", "Resource pack on the game port",
 ]
 

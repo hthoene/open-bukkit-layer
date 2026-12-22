@@ -306,6 +306,7 @@ public final class Layer implements JvmPlugin {
         optional("commands", Commands::register);
         optional("services", PluginAdmin::provide);
         optional("world generators", Generators::register);
+        optional("world initialization", WorldInit::subscribe);
         WorldEvents.implied(kinds);
         optional("events", () -> Events.subscribe(kinds));
         optional("events", NativeHooks::subscribe);

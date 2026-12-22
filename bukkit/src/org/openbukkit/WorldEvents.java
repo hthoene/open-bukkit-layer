@@ -144,6 +144,7 @@ final class WorldEvents {
             kinds.add(SoulEvents.EVENT_INVENTORY_CLOSE);
             kinds.add(SoulEvents.EVENT_INVENTORY_CLICK);
         }
+        RespawnEvents.imply(kinds);
         // Death events: a player's death (message, inventory) comes before its drops; the
         // listeners of both share one handler list.
         if (kinds.contains(SoulEvents.EVENT_PLAYER_DEATH) || kinds.contains(SoulEvents.EVENT_ENTITY_DROPS)) {

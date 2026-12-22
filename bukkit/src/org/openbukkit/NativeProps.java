@@ -53,6 +53,7 @@ final class NativeProps {
         static final boolean EVENTS_35 = on(SoulEvents.NAME, SoulEvents.MAJOR, 35);
         static final boolean EVENTS_41 = on(SoulEvents.NAME, SoulEvents.MAJOR, 41);
         static final boolean EVENTS_43 = on(SoulEvents.NAME, SoulEvents.MAJOR, 43);
+        static final boolean EVENTS_45 = on(SoulEvents.NAME, SoulEvents.MAJOR, 45);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -161,6 +162,11 @@ final class NativeProps {
     /** Events 1.43: the lock of a block's menu is asked on its own, and a crafter prepares its result. */
     static boolean hasEvents43() {
         return Has.EVENTS_43;
+    }
+
+    /** Events 1.45: where a player respawns is asked before it does. */
+    static boolean hasEvents45() {
+        return Has.EVENTS_45;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

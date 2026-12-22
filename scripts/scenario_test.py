@@ -28,6 +28,9 @@ Step syntax (strings):
   rejoin                   disconnect the bots and join again with the same names
   relogin                  the bots join a second time while they are online: the server ends their
                            older sessions
+  join <prefix> <n>        n further bots named <prefix>00000 ... join at the same time
+  leave <prefix>           those bots disconnect
+  edit <file> <old> => <new>  replaces a text in a server file (a plugin's config before its reload)
   more <n>                 more bots connect, n in all (they need not get in)
   wait <seconds>
   until <a|b> <regex> [s]  waits until the bot got a matching chat line (at most s seconds, 20)
@@ -150,14 +153,14 @@ def mask(text, extra=()):
 class Bots:
     """The load bot with --log-chat: two bots, their chat lines by bot name."""
 
-    def __init__(self, binary, port, logpath, count):
+    def __init__(self, binary, port, logpath, count, prefix="pt", rate=1):
         self.lines = []
         self.joined = 0
         self.lock = threading.Lock()
         self.err = open(logpath, "w")
-        self.proc = subprocess.Popen([binary, "--host", "127.0.0.1", "--port", str(port), "--prefix", "pt",
+        self.proc = subprocess.Popen([binary, "--host", "127.0.0.1", "--port", str(port), "--prefix", prefix,
                                       "--movement", "still", "--chat-interval", "0", "--view-distance", "3",
-                                      "--log-chat", "--join-rate", "1"],
+                                      "--log-chat", "--join-rate", str(rate)],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err, text=True)
         threading.Thread(target=self._read, daemon=True).start()
         self.send(f"target {count}")
@@ -256,6 +259,8 @@ class Side:
         self.seq = 0
         self.server = None
         self.bots = None
+        # The bots of `join` steps by their prefix.
+        self.guests = {}
         self.hung = False
         self.log_text = ""
         self.all_errors = self.errors = []
@@ -334,13 +339,21 @@ class Side:
         return True
 
     def join_bots(self, logname):
-        self.bots = Bots(self.args.loadbot, self.port, os.path.join(self.work, logname),
-                         self.scenario.get("bots", 2))
+        count = self.scenario.get("bots", 2)
+        self.bots = Bots(self.args.loadbot, self.port, os.path.join(self.work, logname), count)
+        return self.wait_joined(self.bots, count)
+
+    def join_guests(self, prefix, count):
+        self.guests[prefix] = Bots(self.args.loadbot, self.port, os.path.join(self.work, f"join-{prefix}.log"),
+                                   count, prefix, rate=20)
+        return self.wait_joined(self.guests[prefix], count)
+
+    def wait_joined(self, bots, count):
         end = time.time() + 60
-        while self.bots.joined < self.scenario.get("bots", 2) and time.time() < end:
+        while bots.joined < count and time.time() < end:
             time.sleep(0.5)
-        if self.bots.joined < self.scenario.get("bots", 2):
-            self.error = f"bots did not join ({self.bots.joined})"
+        if bots.joined < count:
+            self.error = f"bots did not join ({bots.joined})"
             return False
         return True
 
@@ -381,8 +394,9 @@ class Side:
         return {"error": "no probe answer"}
 
     def stop(self):
-        if self.bots:
-            self.bots.quit()
+        for bots in [self.bots, *self.guests.values()]:
+            if bots:
+                bots.quit()
         if self.server and hasattr(self.server, "proc"):
             if self.server.proc.poll() is None:
                 self.server.stop()
@@ -427,6 +441,22 @@ def step(side, s, masks, drop=()):
             if answer is None or answer.group(1) is None or time.time() >= end:
                 break
             time.sleep(1)
+    elif word == "join":
+        prefix, count = rest.split()
+        if not side.join_guests(prefix, int(count)):
+            raise RuntimeError(side.error)
+    elif word == "leave":
+        side.guests.pop(rest).quit()
+    elif word == "edit":
+        path, _, change = rest.partition(" ")
+        old, _, new = change.partition(" => ")
+        full = os.path.join(side.work, path)
+        with open(full) as fh:
+            text = fh.read()
+        if old not in text:
+            raise RuntimeError(f"{path} has no {old!r}")
+        with open(full, "w") as fh:
+            fh.write(text.replace(old, new, 1))
     elif word == "more":
         side.bots.send(f"target {rest}")
         time.sleep(STEP_PAUSE)
@@ -478,10 +508,12 @@ def step(side, s, masks, drop=()):
                     break
             time.sleep(0.3)
     elif word in ("chat", "view", "names", "tablist"):
+        everyone = [side.bots, *side.guests.values()]
         if word != "chat":
-            side.bots.send("say !" + word)
+            for bots in everyone:
+                bots.send("say !" + word)
             time.sleep(STEP_PAUSE)
-        lines = side.bots.take()
+        lines = [l for bots in everyone for l in bots.take()]
         got = {}
         for l in lines:
             if l["kind"] == "tablist":

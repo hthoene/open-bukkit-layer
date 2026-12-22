@@ -60,7 +60,10 @@ public final class Taps {
      * Players in play whose mirror's own channel has a plugin's handler: their connection is
      * tapped from its next packet on ({@link #late}).
      */
-    private static volatile java.util.Set<UUID> late = java.util.Set.of();
+    private static final java.util.Set<UUID> late = ConcurrentHashMap.newKeySet();
+    /** Held while the tap starts or stops; a world's thread only tries it. */
+    private static final java.util.concurrent.locks.ReentrantLock SWITCH =
+            new java.util.concurrent.locks.ReentrantLock();
 
     /** How long a connection's handshake waits at most for the shadow server's start. */
     private static final long START_WAIT_MILLIS = 60_000;
@@ -119,11 +122,21 @@ public final class Taps {
      * After the player's join listeners: Paper tells the client its chunk cache center only
      * then, Soulshale already did with the join. A tapped connection gets it once more through
      * the plugins' handlers, for plugins that learn a player's view from it (BetterView).
+     * Handlers the listeners added to a connection that is not tapped yet get its packets at
+     * once: the player list goes out next, and TAB leaves out players it did not see there.
      */
     static void afterJoin(UUID player) {
         TapChannel c = BY_PLAYER.get(player);
         if (c != null) {
             c.loop.release();
+        } else if (server != null && Mirrors.pluginChannel(player) && SWITCH.tryLock()) {
+            // Not while check() runs: that one finds the player, or the next one does.
+            try {
+                late.add(player);
+                tap(true);
+            } finally {
+                SWITCH.unlock();
+            }
         }
         net.minecraft.server.level.ServerPlayer p = Mirrors.player(player);
         if (c != null
@@ -146,10 +159,13 @@ public final class Taps {
      * player is online; drops idle connections.
      */
     static void check() {
+        SWITCH.lock();
         try {
             TapChannel.Server s = server;
             LoginConnections.expire();
-            late = Mirrors.pluginChannels();
+            java.util.Set<UUID> untapped = Mirrors.pluginChannels();
+            late.retainAll(untapped);
+            late.addAll(untapped);
             // A plugin that replaced the acceptor's child handler (Sonar) wraps every new channel.
             boolean wrapped =
                     s.pipeline().get(ACCEPTOR) instanceof Acceptor a && !(a.childHandler instanceof LocalRelay);
@@ -164,21 +180,8 @@ public final class Taps {
             boolean wanted = handlers
                     || !late.isEmpty()
                     || BY_CONNECTION.values().stream().anyMatch(c -> c.player != null);
-            if (wanted != tapping) {
-                if (wanted && !Nms.host().packetTap(true)) {
-                    return;
-                }
-                tapping = wanted;
-                if (!wanted) {
-                    Nms.host().packetTap(false);
-                    BY_CONNECTION.values().forEach(Taps::closeQuietly);
-                } else {
-                    Nms.host()
-                            .log(
-                                    NmsHost.INFO,
-                                    "A plugin taps the network (" + s.pipeline().names()
-                                            + "): the server's packets pass the Netty pipelines from now on");
-                }
+            if (!tap(wanted)) {
+                return;
             }
             long now = System.nanoTime();
             for (TapChannel c : BY_CONNECTION.values()) {
@@ -199,7 +202,31 @@ public final class Taps {
             }
         } catch (Throwable t) {
             Nms.host().log(NmsHost.ERROR, "Network tap check failed: " + t);
+        } finally {
+            SWITCH.unlock();
         }
+    }
+
+    /** Starts or stops tapping (with {@link #SWITCH} held); false when it cannot start. */
+    private static boolean tap(boolean wanted) {
+        if (wanted == tapping) {
+            return true;
+        }
+        if (wanted && !Nms.host().packetTap(true)) {
+            return false;
+        }
+        tapping = wanted;
+        if (!wanted) {
+            Nms.host().packetTap(false);
+            BY_CONNECTION.values().forEach(Taps::closeQuietly);
+        } else {
+            Nms.host()
+                    .log(
+                            NmsHost.INFO,
+                            "A plugin taps the network (" + server.pipeline().names()
+                                    + "): the server's packets pass the Netty pipelines from now on");
+        }
+        return true;
     }
 
     /**
@@ -425,9 +452,7 @@ public final class Taps {
         connections.add(c.connection);
         c.closeFuture().addListener(f -> forget(channel));
         java.util.List<String> moved = Mirrors.tapped(player, c);
-        java.util.Set<UUID> waiting = new java.util.HashSet<>(late);
-        waiting.remove(player);
-        late = waiting;
+        late.remove(player);
         if (!lateLogged) {
             lateLogged = true;
             Nms.host()

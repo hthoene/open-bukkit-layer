@@ -46,6 +46,10 @@ Step syntax (strings):
   run <label> <command>    records what a console command prints to the log
   log <label> <regex>      records the log lines so far that match (what a plugin reported at its start)
   motd <label>             records the server list entries of 8 requests (description, players)
+  axiom <a|b> <packet> <JSON>
+                           the bot sends a packet of the Axiom client mod (scripts/axiom_client.py)
+  axiom <a|b> received <label>
+                           records what the server's Axiom plugin sent the bot since the last time
   movement <spec>          switches how both bots move (the load bot's --movement: still, random,
                            straight:walk, ...), e.g. a walk for an anti-cheat plugin to watch
 In a bot step {eid:<world> <x> <y> <z> <r> <TYPE or player>} is the entity id of the entity of that
@@ -76,6 +80,7 @@ import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import axiom_client  # noqa: E402
 import plugin_lock  # noqa: E402
 import plugin_test as pt  # noqa: E402
 import scenario_services  # noqa: E402
@@ -392,6 +397,13 @@ def step(side, s, masks, drop=()):
     elif word in BOTS:
         rest = re.sub(r"\{eid:([^}]*)\}", lambda m: str(side.probe("eid " + m.group(1))), rest)
         side.bots.send(f"say @{BOTS[word]} {rest}")
+        time.sleep(STEP_PAUSE)
+    elif word == "axiom":
+        who, kind, args = rest.split(" ", 2)
+        if kind == "received":
+            jars = [f for f in os.listdir(os.path.join(side.work, "plugins")) if "axiom" in f.lower() and f.endswith(".jar")]
+            return "axiom:" + args, axiom_client.received(side, BOTS[who], os.path.join(side.work, "plugins", jars[0]))
+        axiom_client.send(side, BOTS[who], kind, json.loads(args))
         time.sleep(STEP_PAUSE)
     elif word == "movement":
         side.bots.send(f"movement {rest}")

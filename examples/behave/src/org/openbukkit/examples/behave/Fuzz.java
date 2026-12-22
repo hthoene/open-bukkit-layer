@@ -501,19 +501,25 @@ final class Fuzz {
         }
     }
 
-    /** Calls the one-argument setter {@code name} of an event with the pool value {@code key} (its index). */
+    /**
+     * Calls the one-argument setter {@code name} of an event with the pool value {@code key} (its
+     * index) or the location {@code key} ({@code x,y,z[,world]}).
+     */
     static void callSetter(Object target, String name, String key) {
         for (Method m : target.getClass().getMethods()) {
             if (m.getName().equals(name) && m.getParameterCount() == 1) {
                 touched(m);
                 try {
+                    Type type = m.getGenericParameterTypes()[0];
                     m.invoke(
                             target,
-                            BehavePlugin.INSTANCE
-                                    .fuzz
-                                    .pool(m.getGenericParameterTypes()[0])
-                                    .get(key.isEmpty() ? 0 : Integer.parseInt(key))
-                                    .get());
+                            key.contains(",")
+                                    ? BehavePlugin.INSTANCE.parse(type, m.getParameterTypes()[0], key)
+                                    : BehavePlugin.INSTANCE
+                                            .fuzz
+                                            .pool(type)
+                                            .get(key.isEmpty() ? 0 : Integer.parseInt(key))
+                                            .get());
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     BehavePlugin.INSTANCE.getLogger().fine("setter " + name + ": " + e);
                 }

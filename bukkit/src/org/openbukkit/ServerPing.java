@@ -68,7 +68,11 @@ final class ServerPing {
                 : GsonComponentSerializer.gson().deserialize(motdJson);
         String favicon = Events.str(e, SoulEvents.ServerListPingEvent.favicon);
         VServerIcon icon = favicon.isEmpty() ? null : new VServerIcon(favicon);
-        String hostname = Events.str(e, SoulEvents.ServerListPingEvent.hostname);
+        String hostname = Events.str(
+                e,
+                NativeProps.hasEvents46()
+                        ? SoulEvents.ServerListPingEvent.handshake_host
+                        : SoulEvents.ServerListPingEvent.hostname);
         int protocol = e.get(JAVA_INT, SoulEvents.ServerListPingEvent.protocol);
         var client = new ServerPackets.Client(
                 ServerPackets.address(Events.str(e, SoulEvents.ServerListPingEvent.address)),
@@ -134,15 +138,22 @@ final class ServerPing {
         }
     }
 
-    /** The host and port the client connected to ({@code host:port}); null when the server did not tell. */
+    /**
+     * The host and port the client connected to, of its handshake's {@code host:port} as Paper's
+     * {@code PaperNetworkClient.prepareVirtualHost} reads them: without the dot at the end, with the
+     * query clients since 26.4 append ({@code localhost?_o=127.0.0.1%3A25565}). Null when the server
+     * did not tell.
+     */
     static InetSocketAddress virtualHost(String hostname) {
         int colon = hostname.lastIndexOf(':');
-        if (hostname.isEmpty() || colon <= 0) {
+        if (colon < 0) {
             return null;
         }
+        String host = hostname.substring(0, colon);
         try {
             return InetSocketAddress.createUnresolved(
-                    hostname.substring(0, colon), Integer.parseInt(hostname.substring(colon + 1)));
+                    host.endsWith(".") ? host.substring(0, colon - 1) : host,
+                    Integer.parseInt(hostname.substring(colon + 1)));
         } catch (NumberFormatException e) {
             return null;
         }

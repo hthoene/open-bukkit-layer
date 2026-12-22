@@ -23,14 +23,18 @@ final class VLoginConnection implements PlayerLoginConnection {
     /** Whether the tapped connection of the login is open, null when untapped. */
     private final BooleanSupplier open;
 
-    VLoginConnection(PlayerProfile profile, InetAddress address) {
-        this(profile, new InetSocketAddress(address, 0), null);
+    private final InetSocketAddress virtualHost;
+
+    VLoginConnection(PlayerProfile profile, InetAddress address, String hostname) {
+        this(profile, new InetSocketAddress(address, 0), hostname, null);
     }
 
-    VLoginConnection(PlayerProfile profile, InetSocketAddress address, BooleanSupplier open) {
+    /** {@code hostname}: the handshake's {@code host:port} ({@link PreLogin#hostname}). */
+    VLoginConnection(PlayerProfile profile, InetSocketAddress address, String hostname, BooleanSupplier open) {
         this.connection = new VConfigConnection(profile, address);
         this.profile = profile;
         this.open = open;
+        this.virtualHost = ServerPing.virtualHost(hostname);
     }
 
     /** The message of a plugin's {@link #disconnect}, null while the player may join. */
@@ -80,7 +84,7 @@ final class VLoginConnection implements PlayerLoginConnection {
 
     @Override
     public InetSocketAddress getVirtualHost() {
-        return connection.getVirtualHost();
+        return virtualHost;
     }
 
     @Override

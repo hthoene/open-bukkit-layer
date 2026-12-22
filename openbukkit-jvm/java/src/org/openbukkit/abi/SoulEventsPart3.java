@@ -5,10 +5,58 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.44, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.46, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record BlockDamageEvent: layout, size and field offsets. */
+    public static final class BlockDamageEvent {
+        private BlockDamageEvent() {}
+        public static final long SIZE = 80;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long player = 24;
+        public static final long pos = 40;
+        public static final long state = 52;
+        public static final long face = 56;
+        public static final long item = 64;
+        public static final long insta_break = 72;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            JAVA_INT.withName("face"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("item"),
+            JAVA_INT.withName("insta_break"),
+            MemoryLayout.paddingLayout(4)).withName("BlockDamageEvent");
+    }
+
+    /** Record CanBuildEvent: layout, size and field offsets. */
+    public static final class CanBuildEvent {
+        private CanBuildEvent() {}
+        public static final long SIZE = 64;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long player = 24;
+        public static final long pos = 40;
+        public static final long state = 52;
+        public static final long hand = 56;
+        public static final long buildable = 60;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            JAVA_INT.withName("hand"),
+            JAVA_INT.withName("buildable")).withName("CanBuildEvent");
+    }
 
     /** Record DispenseEntityEvent: layout, size and field offsets. */
     public static final class DispenseEntityEvent {
@@ -1331,67 +1379,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Vec3.LAYOUT.withName("pos"),
             JAVA_INT.withName("visual"),
             JAVA_INT.withName("cause")).withName("LightningEvent");
-    }
-
-    /** Record RaidEvent: layout, size and field offsets. */
-    public static final class RaidEvent {
-        private RaidEvent() {}
-        public static final long SIZE = 96;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long raid = 20;
-        public static final long center = 24;
-        public static final long player = 40;
-        public static final long leader = 56;
-        public static final long entities = 72;
-        public static final long reason = 88;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            JAVA_INT.withName("raid"),
-            SoulCore.BlockPos.LAYOUT.withName("center"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Uuid.LAYOUT.withName("leader"),
-            SoulCore.Items.LAYOUT.withName("entities"),
-            JAVA_INT.withName("reason"),
-            MemoryLayout.paddingLayout(4)).withName("RaidEvent");
-    }
-
-    /** Record FormResponseEvent: layout, size and field offsets. */
-    public static final class FormResponseEvent {
-        private FormResponseEvent() {}
-        public static final long SIZE = 56;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long form = 32;
-        public static final long closed = 36;
-        public static final long data = 40;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("form"),
-            JAVA_INT.withName("closed"),
-            SoulCore.Str.LAYOUT.withName("data")).withName("FormResponseEvent");
-    }
-
-    /** Record ChunkEntitiesEvent: layout, size and field offsets. */
-    public static final class ChunkEntitiesEvent {
-        private ChunkEntitiesEvent() {}
-        public static final long SIZE = 48;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long x = 20;
-        public static final long z = 24;
-        public static final long entities = 32;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            JAVA_INT.withName("x"),
-            JAVA_INT.withName("z"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Items.LAYOUT.withName("entities")).withName("ChunkEntitiesEvent");
     }
 
 }

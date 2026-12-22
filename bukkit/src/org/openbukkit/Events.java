@@ -43,7 +43,6 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
@@ -78,7 +77,7 @@ final class Events {
             Map.entry("org/bukkit/event/player/PlayerCommandPreprocessEvent", SoulEvents.EVENT_PLAYER_COMMAND),
             Map.entry("io/papermc/paper/event/player/AsyncChatCommandDecorateEvent", SoulEvents.EVENT_PLAYER_COMMAND),
             Map.entry("org/bukkit/event/player/PlayerTeleportEvent", SoulEvents.EVENT_PLAYER_TELEPORT),
-            Map.entry("org/bukkit/event/player/PlayerRespawnEvent", SoulEvents.EVENT_PLAYER_RESPAWN),
+            Map.entry("org/bukkit/event/player/PlayerRespawnEvent", RespawnEvents.KIND),
             Map.entry("com/destroystokyo/paper/event/player/PlayerPostRespawnEvent", SoulEvents.EVENT_PLAYER_RESPAWN),
             Map.entry("org/bukkit/event/entity/ArrowBodyCountChangeEvent", SoulEvents.EVENT_PLAYER_RESPAWN),
             Map.entry("org/bukkit/event/player/PlayerChangedWorldEvent", SoulEvents.EVENT_PLAYER_CHANGE_WORLD),
@@ -89,11 +88,13 @@ final class Events {
      * Event classes that need a second native kind besides {@link #KINDS}: {@code
      * ArrowBodyCountChangeEvent} comes with the respawn and from the server's stuck arrows
      * (events 1.38; an older server never fires that action), {@code ServerCommandEvent} from
-     * the console and from command blocks (events 1.39).
+     * the console and from command blocks (events 1.39), {@code PlayerChangedWorldEvent} also
+     * from a respawn in another world.
      */
     static final Map<String, Integer> ALSO = Map.of(
             "org/bukkit/event/entity/ArrowBodyCountChangeEvent", SoulEvents.EVENT_GAMEPLAY_ACTION,
-            "org/bukkit/event/server/ServerCommandEvent", SoulEvents.EVENT_BLOCK_COMMAND);
+            "org/bukkit/event/server/ServerCommandEvent", SoulEvents.EVENT_BLOCK_COMMAND,
+            "org/bukkit/event/player/PlayerChangedWorldEvent", SoulEvents.EVENT_PLAYER_RESPAWN);
 
     /** Adds the native kinds of the event class {@code internalName} to {@code kinds}. */
     static void kindsOf(String internalName, Set<Integer> kinds) {
@@ -507,7 +508,10 @@ final class Events {
             case SoulEvents.EVENT_BLOCK_BREAK -> BreakBlock.of(header.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
             case SoulEvents.EVENT_PLAYER_TELEPORT ->
                 Teleport.of(header.reinterpret(SoulEvents.PlayerTeleportEvent.SIZE));
-            case SoulEvents.EVENT_PLAYER_RESPAWN -> Respawn.of(header.reinterpret(SoulEvents.PlayerWorldEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_RESPAWN_LOCATION ->
+                RespawnEvents.place(header.reinterpret(SoulEvents.RespawnLocationEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_RESPAWN ->
+                RespawnEvents.done(header.reinterpret(SoulEvents.PlayerWorldEvent.SIZE));
             case SoulEvents.EVENT_PLAYER_CHANGE_WORLD ->
                 ChangedWorld.of(header.reinterpret(SoulEvents.PlayerWorldEvent.SIZE));
             case SoulEvents.EVENT_PLAYER_PLUGIN_MESSAGE ->
@@ -1311,7 +1315,11 @@ final class Events {
                 case SoulEvents.TELEPORT_CAUSE_END_GATEWAY -> PlayerTeleportEvent.TeleportCause.END_GATEWAY;
                 case SoulEvents.TELEPORT_CAUSE_DISMOUNT -> PlayerTeleportEvent.TeleportCause.DISMOUNT;
                 case SoulEvents.TELEPORT_CAUSE_NETHER_PORTAL -> PlayerTeleportEvent.TeleportCause.NETHER_PORTAL;
-                case SoulEvents.TELEPORT_CAUSE_END_PORTAL -> PlayerTeleportEvent.TeleportCause.END_PORTAL;
+                // as Paper: a player leaves the End by a respawn, whose teleport names no cause
+                case SoulEvents.TELEPORT_CAUSE_END_PORTAL ->
+                    RespawnEvents.isEnd(from)
+                            ? PlayerTeleportEvent.TeleportCause.UNKNOWN
+                            : PlayerTeleportEvent.TeleportCause.END_PORTAL;
                 default -> PlayerTeleportEvent.TeleportCause.UNKNOWN;
             };
             // Vanilla's dismount and portal teleports keep the player's velocity (their delta flags)
@@ -1362,84 +1370,6 @@ final class Events {
             if (!event.getTo().equals(to)) {
                 to = event.getTo().clone();
                 writeLocation(header, SoulEvents.PlayerTeleportEvent.to, to);
-            }
-        }
-    }
-
-    private static final class Respawn extends State {
-        private final PlayerRespawnEvent event;
-        private final VPlayer player;
-        private final Location at;
-        /** Where the player died; null when that world is gone. */
-        private final Location diedAt;
-
-        private Respawn(MemorySegment e, VPlayer player) {
-            super(e);
-            this.player = player;
-            VWorld died = world(e, SoulEvents.PlayerWorldEvent.from);
-            VWorld world = world(e, SoulEvents.PlayerWorldEvent.to + SoulCore.Location.world);
-            if (world != null) {
-                player.world = world;
-            }
-            at = player.getLocation();
-            Location last = died == null ? null : player.getLastDeathLocation();
-            diedAt =
-                    died == null ? null : last != null && died.equals(last.getWorld()) ? last : died.getSpawnLocation();
-            event = new PlayerRespawnEvent(
-                    player, at.clone(), false, false, false, PlayerRespawnEvent.RespawnReason.DEATH);
-        }
-
-        static Respawn of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.PlayerWorldEvent.player));
-            if (player == null) {
-                return null;
-            }
-            // Vanilla's respawn takes the player out of the player list and adds the new one at its end
-            Layer.server.joinOrder.remove(player);
-            Layer.server.joinOrder.add(player);
-            player.arrived();
-            Respawn r = new Respawn(e, player);
-            player.resetCompassTarget();
-            return r;
-        }
-
-        @Override
-        void stage(EventPriority p) {
-            if (diedAt == null) {
-                Layer.server.pluginManager.call(event, p);
-                return;
-            }
-            // Paper: the event's player is the dead one, still where it died (world plugins pick
-            // the respawn world from its world).
-            player.movedOnGround = player.isOnGround();
-            player.movedFrom = diedAt;
-            player.diedAt = diedAt;
-            try {
-                Layer.server.pluginManager.call(event, p);
-            } finally {
-                player.movedFrom = null;
-                player.diedAt = null;
-            }
-        }
-
-        @Override
-        void done() {
-            if (!event.getRespawnLocation().equals(at)) {
-                player.teleport(event.getRespawnLocation(), PlayerTeleportEvent.TeleportCause.PLUGIN);
-            }
-            // Paper: the new player entity starts without arrows in its body, then the respawn is done.
-            if (listens(org.bukkit.event.entity.ArrowBodyCountChangeEvent.class)) {
-                Layer.server.pluginManager.callEvent(
-                        new org.bukkit.event.entity.ArrowBodyCountChangeEvent(player, 0, 0, true));
-            }
-            if (listens(com.destroystokyo.paper.event.player.PlayerPostRespawnEvent.class)) {
-                Layer.server.pluginManager.callEvent(new com.destroystokyo.paper.event.player.PlayerPostRespawnEvent(
-                        player,
-                        event.getRespawnLocation().clone(),
-                        false,
-                        false,
-                        false,
-                        PlayerRespawnEvent.RespawnReason.DEATH));
             }
         }
     }

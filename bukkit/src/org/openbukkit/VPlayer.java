@@ -322,6 +322,12 @@ public abstract class VPlayer extends VPlayerDisplay
         return (!leaving || Events.quitting(this)) && isOnline();
     }
 
+    /** As Paper: also while it waits on its death screen. */
+    @Override
+    public boolean isDead() {
+        return !isValid() || getHealth() <= 0;
+    }
+
     @Override
     public Player getPlayer() {
         return isOnline() ? this : null;
@@ -1134,7 +1140,8 @@ public abstract class VPlayer extends VPlayerDisplay
             s.teleport(location);
             return true;
         }
-        if (!isValid() || !(location.getWorld() instanceof VWorld target) || teleportId() == null) {
+        // as Paper: a dead player is not teleported
+        if (isDead() || !(location.getWorld() instanceof VWorld target) || teleportId() == null) {
             return false;
         }
         if (fireEvent) {
@@ -1261,12 +1268,17 @@ public abstract class VPlayer extends VPlayerDisplay
      * Where the player was before the movement packet whose {@code PlayerMoveEvent} runs now;
      * null outside one. As on Paper, the player's location in the event is still that one
      * (anti-cheats compare it with the event's {@code from}); the server may not have moved
-     * the player's entity for earlier packets of this tick yet. During a {@code PlayerRespawnEvent}:
-     * where the player died.
+     * the player's entity for earlier packets of this tick yet. On a server that reports a respawn
+     * only once it is done, during a {@code PlayerRespawnEvent}: where the player died.
      */
     Location movedFrom;
-    /** Where the player died while its {@code PlayerRespawnEvent} runs (Paper's dead player is still in that world); else null. */
+    /**
+     * On a server that reports a respawn only once it is done: where the player died while its
+     * {@code PlayerRespawnEvent} runs (Paper's dead player is still in that world); else null.
+     */
     Location diedAt;
+    /** How the place of the respawn under way was chosen ({@link RespawnEvents}); null outside one. */
+    RespawnEvents.Choice respawning;
     /** With {@link #movedFrom}: the packet's {@code onGround}, which Paper has applied already. */
     boolean movedOnGround;
     /** Where the last fired {@code PlayerMoveEvent} left the player (Paper's next {@code from}); null: none. */

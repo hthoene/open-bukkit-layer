@@ -48,7 +48,8 @@ final class SelfTestLoginAddress {
         UUID id = UUID.randomUUID();
         try {
             InetSocketAddress socket = new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0);
-            String login = String.valueOf(new VLoginConnection(VProfile.create(id, "Alex"), socket, null).getAddress());
+            String login =
+                    String.valueOf(new VLoginConnection(VProfile.create(id, "Alex"), socket, "", null).getAddress());
             Layer.server.pending(id, "Alex").loginAddress(socket);
             check(
                     socket.equals(Layer.server.joining(id).getAddress()),

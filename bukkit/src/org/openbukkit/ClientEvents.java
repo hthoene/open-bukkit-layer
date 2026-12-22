@@ -669,7 +669,7 @@ final class ClientEvents {
         }
         MemorySegment e = login.header;
         Component message = login.cancelled() ? fromJson(str(e, SoulEvents.LoginEvent.message)) : null;
-        VLoginConnection connection = new VLoginConnection(profile, address, open);
+        VLoginConnection connection = new VLoginConnection(profile, address, PreLogin.hostname(e), open);
         var event = new PlayerConnectionValidateLoginEvent(connection, message);
         Layer.server.pluginManager.callEvent(event);
         if (connection.kick() != null) {

@@ -956,8 +956,16 @@ final class SelfTestApi {
                         && host.getHostString().equals("play.example")
                         && host.getPort() == 25566
                         && ServerPing.virtualHost("") == null
-                        && ServerPing.virtualHost("nohost") == null,
+                        && ServerPing.virtualHost("nohost") == null
+                        && ServerPing.virtualHost("mc.example.:25565")
+                                .getHostString()
+                                .equals("mc.example"),
                 "ping virtual host from host:port");
+        // As Paper: the query clients since 26.4 append stays, the dot before it too.
+        var typed = ServerPing.virtualHost("mc.example.?_o=play.example%3A25565:25566");
+        check(
+                typed.getHostString().equals("mc.example.?_o=play.example%3A25565") && typed.getPort() == 25566,
+                "virtual host keeps the client's query");
         check(
                 !java.lang.reflect.Modifier.isAbstract(VPlayerDisplay.class
                                 .getMethod(

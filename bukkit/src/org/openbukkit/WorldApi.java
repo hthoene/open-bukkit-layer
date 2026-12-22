@@ -7,6 +7,8 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.MemorySegment;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
@@ -94,6 +96,32 @@ final class WorldApi {
         }
         String dir = Native.string(item.asSlice(SoulWorlds.WorldInfo.dimension_dir, SoulCore.Str.SIZE));
         return dir == null ? "" : dir;
+    }
+
+    /**
+     * The UUID of the world of {@code handle} (since worlds 1.20): the one Paper keeps in its
+     * folder; from older servers the one they derive from its key.
+     */
+    static UUID uid(long handle, String key) {
+        if (SoulWorlds.hostMinor() < 20) {
+            return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+        }
+        var s = Native.scratch();
+        UUID[] found = {null};
+        int status = Native.forEach(
+                sink -> SoulWorlds.info(Native.plugin, s.world(handle), sink),
+                item -> found[0] =
+                        uid(item, item.get(JAVA_INT, SoulWorlds.WorldInfo.size), SoulWorlds.WorldInfo.uid, key));
+        Ctx.check(status, "World.getUID");
+        return found[0];
+    }
+
+    /** The world UUID at {@code offset} of a record of {@code size} bytes; that of the key without one. */
+    static UUID uid(MemorySegment record, int size, long offset, String key) {
+        UUID uid = size < offset + SoulCore.Uuid.SIZE ? null : Native.uuid(record.asSlice(offset, SoulCore.Uuid.SIZE));
+        return uid == null || (uid.getMostSignificantBits() == 0 && uid.getLeastSignificantBits() == 0)
+                ? UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8))
+                : uid;
     }
 
     /** An {@code Aabb} record in the thread's scratch. */

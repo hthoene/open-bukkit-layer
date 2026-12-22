@@ -458,11 +458,16 @@ public final class NativeAccess {
         }
         var state = VWorldGaps.Unspawned.state(entity);
         if (state != null) return Snbt.write(state.snapshot());
+        VPlayerProps player = entity instanceof VPlayerProps p ? p : null;
+        if (player != null && player.finalNbt() instanceof String last) return last;
         if (entity instanceof VEntity v) v.checkReadable();
         var s = Native.scratch();
         int[] status = new int[1];
         String data = Native.readString(
                 buf -> status[0] = SoulEntities.nbt(Ctx.current(), s.uuid(entity.getUniqueId()), buf));
+        if (status[0] == SoulCore.STATUS_NOT_FOUND && player != null && player.finalNbt() instanceof String last) {
+            return last; // the read waited for the world while the player quit
+        }
         Ctx.check(status[0], "Entity data");
         return data;
     }

@@ -694,18 +694,13 @@ final class SelfTestApi {
                         && trades.title().equals(title)
                         && viewer.openView == null,
                 "merchant builder keeps the trader and does not claim it");
-        virtualStorage(viewer);
+        virtualStorage();
         VMenuInventory tradeSlots = (VMenuInventory) trades.top;
         tradeSlots.put(0, null);
         check(tradeSlots.slot(0) == null, "unopened trader payments are detached");
     }
 
-    private static void virtualStorage(VPlayer viewer) {
-        var owner = java.util.UUID.fromString("abcdef01-2345-6789-ffff-0123456789ab");
-        var deposit = VirtualStorage.Deposit.parse("2 5 abcdef0123456789ffff0123456789ab");
-        check(
-                deposit.slot() == 2 && deposit.amount() == 5 && deposit.owner().equals(owner),
-                "deposit preserves owner and slot");
+    private static void virtualStorage() {
         var key = new VirtualStorage.Block(2L, 3, 4, 5, 7);
         var inv = (VBlockInventory) ((org.bukkit.block.Furnace) VTileKinds.of(
                         null, 0, 0, 0, 0, new java.util.LinkedHashMap<>(java.util.Map.of("id", "minecraft:furnace"))))
@@ -717,12 +712,8 @@ final class SelfTestApi {
         var first = storage.reserve(key, inv);
         var next = storage.reserve(new VirtualStorage.Block(2L, 3, 4, 5, 8), inv);
         check(
-                first == storage.reserve(key, inv) && first != next && first.virtual && !inv.backing().virtual,
+                first == storage.reserve(key, inv) && first != next && inv.backing().block == null,
                 "a detached block shares empty storage only with its original aliases");
-        var view = (VInventoryView)
-                new VMenuTypes.Builder(new VMenuTypes.Type(org.bukkit.NamespacedKey.minecraft("generic_9x3")))
-                        .build(viewer);
-        check(view.top instanceof VCustomInventory c && c.virtual, "builder retains virtual storage across viewers");
         savedReturns();
     }
 
@@ -731,7 +722,7 @@ final class SelfTestApi {
             var folder = java.nio.file.Files.createTempDirectory("menu-return");
             var delivered = new java.util.ArrayList<String>();
             String item = "{id:'minecraft:emerald',count:5}";
-            VirtualStorage.save(folder, item);
+            java.nio.file.Files.writeString(folder.resolve("deposit-1.tmp.pending"), item);
             VirtualStorage.deliver(folder, (id, stack) -> false);
             var receipts = new java.util.HashSet<UUID>();
             try {

@@ -19,7 +19,8 @@ import org.openbukkit.jvm.Native;
  * players look at it, they live in a container of the server ({@code inventories.create_container})
  * that the menus of all viewers share, as on Paper: their clicks change it at once (no two viewers
  * take the same stack), plugin changes reach every viewer with the next tick, and what players
- * put in stays when they close the menu. Virtual storage keeps its handle until the last alias goes.
+ * put in stays when they close the menu. The storage of a block that is gone ({@link VirtualStorage})
+ * keeps its container until the plugin forgets it.
  */
 public abstract class VCustomInventory extends VInventory {
     final InventoryType type;
@@ -31,9 +32,8 @@ public abstract class VCustomInventory extends VInventory {
     private long container;
 
     private long seen;
-    boolean virtual;
+    /** The block this is the storage of once it is gone. */
     VirtualStorage.Block block;
-    private boolean retained;
 
     protected VCustomInventory(InventoryType type, int size, InventoryHolder holder, Component title) {
         this.type = type;
@@ -114,10 +114,7 @@ public abstract class VCustomInventory extends VInventory {
             container = 0;
             throw e;
         }
-        if (virtual && org.openbukkit.abi.SoulMenuStorage.available()) {
-            Layer.server.virtualStorage.retain(this, container);
-            retained = true;
-        }
+        if (block != null) Layer.server.virtualStorage.retain(this, container);
         seen = version();
         return container;
     }
@@ -125,7 +122,7 @@ public abstract class VCustomInventory extends VInventory {
     /** Only ordinary inventories release the host container with their last viewer. */
     synchronized void viewerLeft(HumanEntity viewer) {
         viewers.remove(viewer);
-        if (viewers.isEmpty() && container != 0 && !retained) {
+        if (viewers.isEmpty() && container != 0 && block == null) {
             refresh();
             SoulInventories.release_container(Native.plugin, container);
             container = 0;

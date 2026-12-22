@@ -115,6 +115,30 @@ def living(calls, slot, open_step=None):
 
 STATIONS = ("crafting_table", "furnace", "brewing_stand", "shulker_box", "enchanting_table", "anvil", "loom", "stonecutter",
             "smithing_table", "grindstone[face=floor]", "cartography_table", "dispenser", "beacon")
+# Menus a plugin opens: the item a player puts in, its slot, the slots before the player's own.
+SHOP_MENUS = {
+    "create": (("furnace", "GOLD_INGOTx3", 0, 3), ("smoker", "GOLD_INGOTx4", 0, 3), ("blast_furnace", "GOLD_INGOTx5", 0, 3),
+               ("brewing", "NETHER_WARTx6", 3, 5), ("crafter", "GOLD_INGOTx7", 4, 9), ("dispenser", "GOLD_INGOTx8", 4, 9),
+               ("hopper", "GOLD_INGOTx9", 2, 5), ("shulker_box", "GOLD_INGOTx10", 13, 27), ("chest", "GOLD_INGOTx11", 13, 27)),
+    "menu": (("furnace", "EMERALDx3", 0, 3), ("smoker", "EMERALDx4", 0, 3), ("blast_furnace", "EMERALDx5", 0, 3),
+             ("brewing_stand", "NETHER_WARTx6", 3, 5), ("crafter_3x3", "EMERALDx7", 4, 9), ("generic_3x3", "EMERALDx8", 4, 9),
+             ("hopper", "EMERALDx9", 2, 5), ("shulker_box", "EMERALDx10", 13, 27), ("generic_9x1", "EMERALDx11", 4, 9),
+             ("generic_9x3", "EMERALDx12", 13, 27), ("generic_9x6", "EMERALDx13", 13, 54)),
+    "station": (("crafting", "GOLD_INGOTx3", 1, 10), ("anvil", "GOLD_INGOTx4", 0, 3), ("enchantment", "GOLD_INGOTx5", 0, 2),
+                ("smithing", "GOLD_INGOTx6", 2, 4), ("stonecutter", "STONEx7", 0, 2), ("cartography_table", "PAPERx8", 1, 3),
+                ("loom", "WHITE_BANNERx9", 0, 4), ("grindstone", "IRON_SWORD", 0, 3), ("merchant", "EMERALDx10", 0, 3))}
+
+
+def shop(how, kind, item, slot, own, end=("a !close",)):
+    """A player puts `item` into a menu of a plugin that keeps what is in it; the menu ends with `end`."""
+    return [give(item), f"bh shop {how} {kind}", "wait 0.5", f"a !click {own + 27}", "wait 0.2", f"a !click {slot}",
+            "wait 0.2", *end, "wait 0.5", "bh call playerInventory getContents"]
+
+
+# The first player leaves and joins again; the second one before it, as two that leave at once leave in any order.
+LEAVE = ("bh call playerB kickPlayer bye", "wait 0.3", "rejoin", "wait 1")
+# The plugin has forgotten the inventories: what players put in does not come back.
+FORGOTTEN = ["bh shop sold", "bh shop forget", "wait 5", "bh shop forget", "wait 5", "bh call playerInventory getContents"]
 # In an open event: a slot filled, another one emptied.
 GIVEN = ("playerInventory setItem 3 BREADx2", "playerInventory setItem 8 null")
 
@@ -307,6 +331,11 @@ SCENARIOS = [
     {"name": "menus-close-gone", "events": MENU_EVENTS, "steps": [
         "con setblock 1 200 1 barrel", "a !use 1 200 1 1", "wait 0.5", "con setblock 1 200 1 air", "wait 0.5",
         "con setblock 1 200 1 crafting_table", "a !use 1 200 1 1", "wait 0.5", "con tp pt00000 12 200 12", "wait 0.5"]},
+    # A player who leaves with a menu open: a plugin's, a block's, a workstation, its own.
+    {"name": "menus-close-quit", "events": MENU_EVENTS + ("PlayerQuitEvent",), "steps": [
+        s for first in ((f"bh call {OPEN_MENU}",), ("a !use 2 200 2 1",), ("bh call playerA openWorkbench null true",), ())
+        for s in (give("STONEx5"), *first, "wait 0.5", *LEAVE)]
+        + [f"bh call {OPEN_MENU}", "wait 0.5", "bh call playerA kickPlayer bye", "wait 0.5", *LEAVE]},
     {"name": "menus-close-next", "events": MENU_EVENTS, "steps": [
         "con setblock 1 200 1 barrel", "a !use 1 200 1 1", "wait 0.5", "a !use 2 200 2 1", "wait 0.5",
         "bh call playerA openWorkbench null true", "wait 0.5", "a !use 1 200 1 1", "wait 0.5",
@@ -316,6 +345,19 @@ SCENARIOS = [
                                                           "openSmithingTable null", "openStonecutter null",
                                                           "openMerchant @merchant")
                                            for s in (f"bh call playerA {m} true", "wait 1", "a !close")]},
+    # What a player puts into a plugin's menu is the plugin's once it closes, workstations give it back once.
+    *({"name": f"menu-shop-{how}", "events": MENU_EVENTS, "steps": [
+        *(s for menu in menus for s in shop("menu" if how == "station" else how, *menu)), *FORGOTTEN]}
+      for how, menus in SHOP_MENUS.items()),
+    {"name": "menu-shop-ends", "events": MENU_EVENTS, "steps": [
+        *(s for how in ("create", "menu") for end in (LEAVE, ("bh call playerA setHealth 0", "wait 2"))
+          for s in (survival(), *shop(how, "furnace", "DIAMONDx3", 0, 3, end))), *FORGOTTEN]},
+    # The same in the open menu of a block that is gone.
+    {"name": "menu-shop-gone", "events": MENU_EVENTS, "steps": [
+        *(s for block, own in (("barrel", 27), ("furnace", 3)) for s in (
+            f"con setblock 1 200 1 {block}", give("DIAMONDx5"), "bh call playerA openInventory @tile:1,200,1", "wait 0.5",
+            "con setblock 1 200 1 air", "wait 0.5", f"a !click {own + 27}", "wait 0.2", "a !click 0", "wait 0.2", "a !close",
+            "wait 0.5", "bh call playerInventory getContents")), *FORGOTTEN]},
     # The living data of the acting player in every event of a menu: a block's, its own, a plugin's opened in
     # another event; the writes hold, and the stack on the cursor exists once.
     *({"name": f"living-{kind}-{what}", "steps": [*first, *living(calls, slot, step)]}

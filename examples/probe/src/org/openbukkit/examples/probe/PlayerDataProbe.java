@@ -5,14 +5,26 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * A player's persistent data (values of several types set, and read back as text) with the state
@@ -27,8 +39,20 @@ final class PlayerDataProbe {
 
     private PlayerDataProbe() {}
 
-    /** {@code player_data_set <name>} sets the values, {@code player_data <name>} reads them. */
+    /**
+     * {@code player_data_set <name>} sets the values, {@code player_data <name>} reads them. {@code
+     * player_data_watch <name>} reads them on another thread whenever the player quits or changes
+     * worlds from now on, as plugins that save players do; {@code player_data_seen <name>} answers
+     * what those threads read.
+     */
     static Object query(String kind, String[] a) {
+        if (kind.equals("player_data_watch")) {
+            Watch.of(a[0]);
+            return "watching";
+        }
+        if (kind.equals("player_data_seen")) {
+            return Watch.of(a[0]).seen();
+        }
         Player player = Bukkit.getPlayerExact(a[0]);
         return kind.equals("player_data_set") ? set(player) : read(player);
     }
@@ -82,5 +106,129 @@ final class PlayerDataProbe {
         AttributeInstance max = player.getAttribute(Attribute.MAX_HEALTH);
         out.put("max_health", max == null ? null : max.getBaseValue());
         return out;
+    }
+
+    /** Reads a player on other threads during and after its quits and world changes. */
+    private static final class Watch implements Listener {
+        private static final Map<String, Watch> ALL = new ConcurrentHashMap<>();
+        private final String name;
+        private final Map<String, Object> seen = new ConcurrentSkipListMap<>();
+        private final AtomicInteger events = new AtomicInteger();
+        private final List<Thread> readers = new CopyOnWriteArrayList<>();
+
+        private Watch(String name) {
+            this.name = name;
+        }
+
+        static Watch of(String name) {
+            return ALL.computeIfAbsent(name, n -> {
+                Watch watch = new Watch(n);
+                Bukkit.getPluginManager().registerEvents(watch, JavaPlugin.getProvidingPlugin(Watch.class));
+                return watch;
+            });
+        }
+
+        Object seen() {
+            for (Thread reader : readers) {
+                try {
+                    reader.join(5000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            return new LinkedHashMap<>(seen);
+        }
+
+        @EventHandler
+        public void onQuit(PlayerQuitEvent event) {
+            read("quit", event.getPlayer());
+        }
+
+        @EventHandler
+        public void onWorld(PlayerChangedWorldEvent event) {
+            read("world", event.getPlayer());
+        }
+
+        /** One reader starts with the event, one a moment after the player is gone. */
+        private void read(String what, Player player) {
+            if (!player.getName().equals(name)) {
+                return;
+            }
+            String event = events.incrementAndGet() + " " + what;
+            for (int delay : new int[] {0, 400}) {
+                Thread reader = new Thread(
+                        () -> {
+                            try {
+                                Thread.sleep(delay);
+                            } catch (InterruptedException e) {
+                                return;
+                            }
+                            seen.put(event + (delay == 0 ? " during" : " later"), everything(player));
+                        },
+                        "player-data-reader");
+                readers.add(reader);
+                reader.start();
+            }
+        }
+
+        /** Not the statistics and advancements, which the layer cannot read after a quit yet (#2121). */
+        private static Map<String, Object> everything(Player player) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            read(out, "data", () -> PlayerDataProbe.read(player));
+            read(out, "bytes", () -> player.getPersistentDataContainer().serializeToBytes().length);
+            read(out, "inventory", () -> stacks(player.getInventory().getContents()));
+            read(out, "ender_chest", () -> stacks(player.getEnderChest().getContents()));
+            read(out, "slot", () -> player.getInventory().getHeldItemSlot());
+            read(
+                    out,
+                    "attributes",
+                    () -> Registry.ATTRIBUTE.stream()
+                            .map(player::getAttribute)
+                            .filter(Objects::nonNull)
+                            .map(a -> a.getAttribute().getKey() + " " + a.getBaseValue() + " "
+                                    + (a.getModifiers() != null))
+                            .sorted()
+                            .toList());
+            read(
+                    out,
+                    "effects",
+                    () -> player.getActivePotionEffects().stream()
+                            .map(e -> e.getType().getKey() + " " + e.getAmplifier())
+                            .sorted()
+                            .toList());
+            // It still grows after the maximum health of the steps.
+            read(out, "health", () -> player.getHealth() > 20 && !player.isHealthScaled());
+            read(out, "still", () -> player.getVelocity().getX() == 0);
+            read(
+                    out,
+                    "hunger",
+                    () -> player.getFoodLevel() > 0 && player.getSaturation() >= 0 && player.getExhaustion() >= 0);
+            read(
+                    out,
+                    "experience",
+                    () -> player.getLevel() + " " + player.getExp() + " " + player.getTotalExperience());
+            read(out, "mode", () -> player.getGameMode() + " " + player.getAllowFlight() + " " + player.isFlying());
+            read(
+                    out,
+                    "place",
+                    () -> player.getLocation().getWorld().getName() + " "
+                            + player.getWorld().getName());
+            return out;
+        }
+
+        private static List<String> stacks(ItemStack[] all) {
+            return Arrays.stream(all)
+                    .filter(s -> s != null && !s.isEmpty())
+                    .map(s -> s.getType().getKey() + " " + s.getAmount())
+                    .toList();
+        }
+
+        private static void read(Map<String, Object> out, String what, Callable<Object> read) {
+            try {
+                out.put(what, read.call());
+            } catch (Exception e) {
+                out.put(what, "failed: " + e);
+            }
+        }
     }
 }

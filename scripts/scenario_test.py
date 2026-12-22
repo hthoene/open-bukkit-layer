@@ -634,7 +634,7 @@ def new_errors(paper, soul, masks):
 # (shorter waits are a slow tick: debug level, like Paper's "Can't keep up"), the watchdog, a crash
 # and an emergency save. Paper logs none of these lines.
 HAZARDS = [
-    ("refused", re.compile(r"was refused \(reason=")),
+    ("refused", re.compile(r"was refused \(reason=|not possible in this phase")),
     ("slow wait", re.compile(r"A thread waits longer than \d+ s")),
     ("watchdog", re.compile(r"has not responded for")),
     ("crash", re.compile(r"crash report|crash-\d{4}-|panicked at|Encountered an unexpected exception")),

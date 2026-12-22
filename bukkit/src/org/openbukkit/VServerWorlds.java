@@ -271,7 +271,7 @@ public abstract class VServerWorlds extends VServerAccess {
      * then). Plugins run while the server is inside the call that creates the world.
      *
      * @param lent whether this is the server's event of the built world ({@link WorldInit}), whose
-     *     context has it. Otherwise a host before events 1.46 has only built the plugin's
+     *     context has it. Otherwise a host before events 1.47 has only built the plugin's
      *     generator: plugins run without the callback's context, whose call is still running, and
      *     the world answers nothing but its spawn.
      */

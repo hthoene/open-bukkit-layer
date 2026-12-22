@@ -6,14 +6,14 @@ import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
 /**
- * The server's {@code WORLD_INIT} (events 1.46): a built world before its first chunk, where the
+ * The server's {@code WORLD_INIT} (events 1.47): a built world before its first chunk, where the
  * {@code WorldInitEvent} of a world a plugin creates belongs ({@link VServerWorlds#initCreated}).
  */
 final class WorldInit {
     private WorldInit() {}
 
     /** Whether the server announces built worlds. */
-    static final boolean ANNOUNCED = NativeProps.hasEvents46();
+    static final boolean ANNOUNCED = NativeProps.hasEvents47();
 
     static void subscribe() {
         if (ANNOUNCED) {

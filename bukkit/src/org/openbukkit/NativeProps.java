@@ -55,6 +55,7 @@ final class NativeProps {
         static final boolean EVENTS_43 = on(SoulEvents.NAME, SoulEvents.MAJOR, 43);
         static final boolean EVENTS_45 = on(SoulEvents.NAME, SoulEvents.MAJOR, 45);
         static final boolean EVENTS_46 = on(SoulEvents.NAME, SoulEvents.MAJOR, 46);
+        static final boolean EVENTS_47 = on(SoulEvents.NAME, SoulEvents.MAJOR, 47);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -170,9 +171,14 @@ final class NativeProps {
         return Has.EVENTS_45;
     }
 
-    /** Events 1.46: a built world is announced before its first chunk. */
+    /** Events 1.46: login and server list ping events carry the host as the client sent it. */
     static boolean hasEvents46() {
         return Has.EVENTS_46;
+    }
+
+    /** Events 1.47: a built world is announced before its first chunk. */
+    static boolean hasEvents47() {
+        return Has.EVENTS_47;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

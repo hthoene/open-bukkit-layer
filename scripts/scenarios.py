@@ -134,10 +134,9 @@ SCENARIOS = [
         "saved": [r'^\["EMERALD x5", \{"7": "EMERALD x5"\}, 7\]$'],
         "changed": [r'^\["DIAMOND x4", \{"7": "DIAMOND x4"\}, 6\]$'],
     }, "deviations": {
-        "stale": {"why": "The layer rejects access to the previous session. Paper keeps the detached inventory.",
-                  "expect": [r'^\[true, true, true, true, true, true, \[true, true, true\]\]$']},
-        "async_stale": {"why": "Async reads of the previous session also fail explicitly.",
-                        "expect": [r'^\[true, true, true\]$']},
+        "stale": {"why": "The layer rejects writes to the previous session's inventory. Paper changes the detached"
+                         " inventory, which no player has. Reads answer on both.",
+                  "expect": [r'^\[true, true, true, true, true, true, \[false, false, false\]\]$']},
     }},
     {"name": "Block break statistics", "plugins": [], "steps": [
         "probe listen break_stats", "con setblock 2 200 2 dirt", "wait 1", "b !dig 2 200 2", "wait 1",
@@ -392,12 +391,20 @@ SCENARIOS = [
         "probe paste blocks world 10 205 5 12 207 7", "chat paste",
         "a //sphere stone 2", "wait 1", "probe sphere blocks world 8 198 -2 12 202 2",
         "a //wand", "wait 1", "probe wand player pt00000", "chat sphere",
-        # A chest with its items copied and pasted (block entity data read and written).
+    ]},
+    # A chest with its items copied and pasted (block entity data read and written).
+    {"name": "WorldEdit chest copy", "plugins": ["WorldEdit"],
+     "reference_gap": "WorldEdit 7.4.6 fails on Paper 26.4.1 at //copy of a block entity (NoSuchMethodError): nothing is pasted",
+     "gap_when": ["chest", r"^\{\"minecraft:air\": 1\}$"],
+     "steps": [
         "con setblock 0 205 -3 chest[facing=south]", "con item replace block 0 205 -3 container.4 with diamond 9",
         "con tp pt00000 0.5 200 0.5", "a //pos1 0,205,-3", "a //pos2 0,205,-3", "a //copy",
         "con tp pt00000 0.5 200 3.5", "a //paste", "wait 1",
         "probe chest blocks world 0 205 0 0 205 0", "run chest_items data get block 0 205 0 Items",
-    ]},
+    ], "expect": {
+        "chest": [r"chest\[facing=south"],
+        "console:chest_items": [r"count: 9, Slot: 4b, id: ..minecraft:diamond"],
+    }},
     {"name": "FastAsyncWorldEdit", "plugins": ["FastAsyncWorldEdit"], "drop": [r"[\d.]+s elapsed"],
      "no_reference": "FastAsyncWorldEdit 2.16.3 (up to 26.3) stops Paper 26.4.1 at its start: its 1.21.11 adapter fails"
                      " in initializeRegistries, then its command help throws NoCapablePlatformException",
@@ -1429,7 +1436,7 @@ SCENARIOS = [
 SUITE = [
     "Player interaction actions",
     "Block break statistics", "Interaction drops", "Inventory session",
-    "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "PlotSquared world creation (NMS mode)", "Multiverse-Core",
+    "Baseline (no plugins)", "Player.loadData", "WorldEdit", "WorldEdit chest copy", "PlotSquared", "PlotSquared world creation (NMS mode)", "Multiverse-Core",
     "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",

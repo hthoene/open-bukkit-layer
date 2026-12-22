@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.46, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.47, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -764,7 +764,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     /** Record LoginEvent: layout, size and field offsets. */
     public static final class LoginEvent {
         private LoginEvent() {}
-        public static final long SIZE = 136;
+        public static final long SIZE = 152;
         public static final long header = 0;
         public static final long player = 16;
         public static final long name = 32;
@@ -775,6 +775,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final long hostname = 96;
         public static final long properties = 112;
         public static final long profile_out = 128;
+        public static final long handshake_host = 136;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -787,7 +788,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             ADDRESS.withName("message_out"),
             SoulCore.Str.LAYOUT.withName("hostname"),
             SoulCore.Str.LAYOUT.withName("properties"),
-            ADDRESS.withName("profile_out")).withName("LoginEvent");
+            ADDRESS.withName("profile_out"),
+            SoulCore.Str.LAYOUT.withName("handshake_host")).withName("LoginEvent");
     }
 
     /** Record PlayerConfigureEvent: layout, size and field offsets. */

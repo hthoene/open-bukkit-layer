@@ -232,6 +232,11 @@ public final class Native {
         }
     }
 
+    /** Whether the calling thread is one of the host's (it called Java code), not one Java started. */
+    public static boolean hostThread() {
+        return mine().marked;
+    }
+
     private static void leaveUpcall(long saved) {
         mine().leave(saved);
     }

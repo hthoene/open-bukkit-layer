@@ -13,11 +13,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.ThrownPotion;
 import org.bukkit.event.Event;
 import org.bukkit.event.entity.AreaEffectCloudApplyEvent;
@@ -30,6 +32,7 @@ import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
 
@@ -155,16 +158,37 @@ final class LivingEvents {
         EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.ShootBowEvent.hand) == SoulCore.HAND_OFF
                 ? EquipmentSlot.OFF_HAND
                 : EquipmentSlot.HAND;
+        ItemStack bow = WorldEvents.stack(e, SoulEvents.ShootBowEvent.bow);
         var event = new EntityShootBowEvent(
                 shooter,
-                WorldEvents.stack(e, SoulEvents.ShootBowEvent.bow),
+                bow,
                 WorldEvents.stack(e, SoulEvents.ShootBowEvent.consumable),
                 projectile,
                 hand,
-                e.get(JAVA_FLOAT, SoulEvents.ShootBowEvent.force),
+                force(
+                        bow != null && bow.getType() == Material.CROSSBOW,
+                        shooter instanceof Player,
+                        e.get(JAVA_FLOAT, SoulEvents.ShootBowEvent.force),
+                        NativeProps.hasEvents48()),
                 true);
         // The projectile has its motion and fire before the event: no fresh values for it.
         return ((VEntity) projectile).announcedBy(EventStates.Fire.of(e, event), false);
+    }
+
+    /**
+     * {@code EntityShootBowEvent.getForce} as Paper has it: a bow's draw, 1 for every shot of a
+     * crossbow (the server reports its projectile's speed). A server whose event lacks the draw
+     * ({@code draws} false) reports the arrow's speed: three times a player's draw, a fixed one for
+     * mobs, which shoot fully drawn.
+     */
+    static float force(boolean crossbow, boolean player, float reported, boolean draws) {
+        if (crossbow) {
+            return 1f;
+        }
+        if (draws) {
+            return reported;
+        }
+        return player ? reported / 3f : 1f;
     }
 
     private static Events.State changeBlock(MemorySegment e) {

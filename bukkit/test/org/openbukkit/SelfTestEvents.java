@@ -50,6 +50,20 @@ final class SelfTestEvents {
                 "the modifiers' values answer allMatch and the other stream operations from the map");
     }
 
+    /** The force of a shot as Paper has it, from a server that reports a bow's draw and from an older one. */
+    static void shotForce() {
+        check(
+                LivingEvents.force(false, true, 0.5f, true) == 0.5f
+                        && LivingEvents.force(false, false, 1f, true) == 1f
+                        && LivingEvents.force(false, true, 3f, false) == 1f
+                        && LivingEvents.force(false, true, 1.5f, false) == 0.5f
+                        && LivingEvents.force(false, false, 1.6f, false) == 1f,
+                "a bow's force is its draw, divided once on a server that reports the arrow's speed");
+        check(
+                LivingEvents.force(true, true, 3.15f, true) == 1f && LivingEvents.force(true, false, 1.6f, false) == 1f,
+                "a crossbow's force is 1");
+    }
+
     /**
      * Resting native subscriptions (events 1.40): a kind rests only while no listener hears it, a
      * registration arms it again, and one that comes between the check and the rest arms it again

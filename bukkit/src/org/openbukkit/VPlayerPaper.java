@@ -391,21 +391,19 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         }
         var s = Native.scratch();
         String[] host = new String[1];
-        long end = SoulPlayers.ClientInfo.virtual_host + SoulCore.Str.SIZE;
         int status = Native.forEach(sink -> SoulPlayers.client(Native.plugin, s.uuid(getUniqueId()), sink), info -> {
-            if (info.get(JAVA_INT, SoulPlayers.ClientInfo.size) >= end) {
+            int size = info.get(JAVA_INT, SoulPlayers.ClientInfo.size);
+            // As the client sent it, like Paper; an older server has only the plain address.
+            if (size >= SoulPlayers.ClientInfo.handshake_host + SoulCore.Str.SIZE) {
+                host[0] = Native.string(info.asSlice(SoulPlayers.ClientInfo.handshake_host, SoulCore.Str.SIZE));
+            } else if (size >= SoulPlayers.ClientInfo.virtual_host + SoulCore.Str.SIZE) {
                 host[0] = Native.string(info.asSlice(SoulPlayers.ClientInfo.virtual_host, SoulCore.Str.SIZE));
             }
         });
         String h = host[0];
         Ctx.check(status, "Player.getVirtualHost");
         ((VPlayer) this).requireSession();
-        if (h == null || h.isEmpty()) {
-            return null;
-        }
-        int colon = h.lastIndexOf(':');
-        int port = colon < 0 ? getServer().getPort() : Integer.parseInt(h.substring(colon + 1));
-        return InetSocketAddress.createUnresolved(colon < 0 ? h : h.substring(0, colon), port);
+        return h == null ? null : ServerPing.virtualHost(h);
     }
 
     @Override

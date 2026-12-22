@@ -151,7 +151,9 @@ final class MenuStates {
         Menu(MemorySegment header, Event event) {
             super(header);
             this.event = event;
-            if (event instanceof org.bukkit.event.Cancellable c) {
+            // A drag starts undecided (`Result.DEFAULT`), a click allowed, as on Paper.
+            if (event instanceof org.bukkit.event.Cancellable c
+                    && (cancelled() || !(event instanceof InventoryDragEvent))) {
                 c.setCancelled(cancelled());
             }
         }
@@ -354,7 +356,11 @@ final class MenuStates {
             return new Drag(
                     e,
                     new InventoryDragEvent(
-                            view, left.isEmpty() ? null : left, cursor, type == SoulEvents.DRAG_TYPE_ONE_EACH, slots));
+                            view,
+                            left.isEmpty() ? ItemStack.empty() : left,
+                            cursor,
+                            type == SoulEvents.DRAG_TYPE_ONE_EACH,
+                            slots));
         }
     }
 }

@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 1.20: its constants, records and functions. */
+/** Interface soulshale.worlds 1.21: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulWorlds {
     private SoulWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 20;
+    public static final int VERSION_MINOR = 21;
 
     // Constants world_prop.
     public static final int WORLD_PROP_VOID_DAMAGE = 1;
@@ -82,6 +82,7 @@ public final class SoulWorlds {
     // Constants world_flag.
     public static final int WORLD_FLAG_LOADED = 1;
     public static final int WORLD_FLAG_EXTRA = 2;
+    public static final int WORLD_FLAG_FLAT = 4;
 
     // Constants explode_flag.
     public static final int EXPLODE_FLAG_BREAK_BLOCKS = 1;
@@ -473,7 +474,7 @@ public final class SoulWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 1;
-    public static final int MINOR = 20;
+    public static final int MINOR = 21;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

@@ -27,8 +27,8 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     private final String name;
     private final UUID uid;
 
-    /** The type it was created with in this run (createWorld); NORMAL otherwise. */
-    org.bukkit.WorldType worldType = org.bukkit.WorldType.NORMAL;
+    /** Whether it was created with the type FLAT in this run (createWorld); for servers before worlds 1.21. */
+    boolean createdFlat;
     /** Whether it was created with structures in this run (createWorld); true otherwise. */
     boolean structures = true;
     /**
@@ -83,9 +83,19 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         return key;
     }
 
+    /**
+     * As Paper: FLAT for a normal world with the flat generator, whoever created it, NORMAL for every
+     * other one (also amplified and large biomes, the Nether, the End and data pack dimensions).
+     */
     @Override
     public org.bukkit.WorldType getWorldType() {
-        return worldType;
+        if (getEnvironment() != Environment.NORMAL) {
+            return org.bukkit.WorldType.NORMAL;
+        }
+        boolean flat = SoulWorlds.hostMinor() < 21
+                ? createdFlat
+                : (WorldApi.info(id).flags() & SoulWorlds.WORLD_FLAG_FLAT) != 0;
+        return flat ? org.bukkit.WorldType.FLAT : org.bukkit.WorldType.NORMAL;
     }
 
     @Override
@@ -173,11 +183,28 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
                 case "minecraft:overworld" -> Environment.NORMAL;
                 case "minecraft:the_nether" -> Environment.NETHER;
                 case "minecraft:the_end" -> Environment.THE_END;
-                default -> hostEnvironment();
+                default -> addedEnvironment(WorldApi.info(id));
             };
             environment = e;
         }
         return e;
+    }
+
+    /**
+     * Paper's environment of a world besides Vanilla's three: a data pack's dimension is CUSTOM
+     * whatever its dimension type, an extra world has that of its type.
+     */
+    static Environment addedEnvironment(WorldApi.Info info) {
+        return (info.flags() & SoulWorlds.WORLD_FLAG_EXTRA) == 0 ? Environment.CUSTOM : typeEnvironment(info);
+    }
+
+    /**
+     * The environment whose dimension type the world has, for what Paper reads from the type or the
+     * generator: that of the type for a data pack's dimension.
+     */
+    Environment typeEnvironment() {
+        Environment e = getEnvironment();
+        return e == Environment.CUSTOM ? typeEnvironment(WorldApi.info(id)) : e;
     }
 
     private Environment environment;
@@ -206,9 +233,8 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         return info.dimensionType();
     }
 
-    /** The environment of an extra world as the server reports it. */
-    private Environment hostEnvironment() {
-        WorldApi.Info info = WorldApi.info(id);
+    /** The environment of a world's dimension type as the server reports it. */
+    private static Environment typeEnvironment(WorldApi.Info info) {
         return switch (info.environment()) {
             case SoulWorlds.ENVIRONMENT_NETHER -> Environment.NETHER;
             case SoulWorlds.ENVIRONMENT_THE_END -> Environment.THE_END;
@@ -437,7 +463,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public int getLogicalHeight() {
-        return getEnvironment() == Environment.NETHER ? 128 : getMaxHeight() - getMinHeight();
+        return typeEnvironment() == Environment.NETHER ? 128 : getMaxHeight() - getMinHeight();
     }
 
     @Override
@@ -892,7 +918,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     /** Vanilla's coordinate scale of the world's dimension type (8 for the Nether). */
     @Override
     public double getCoordinateScale() {
-        return getEnvironment() == Environment.NETHER ? 8.0 : 1.0;
+        return typeEnvironment() == Environment.NETHER ? 8.0 : 1.0;
     }
 
     /** PvP is the server's game rule {@code pvp}. */
@@ -927,7 +953,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public int getSeaLevel() {
-        return switch (getEnvironment()) {
+        return switch (typeEnvironment()) {
             case NETHER -> 32;
             case THE_END -> 0;
             default -> 63;

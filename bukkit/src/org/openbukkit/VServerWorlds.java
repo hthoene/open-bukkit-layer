@@ -88,6 +88,9 @@ public abstract class VServerWorlds extends VServerAccess {
             name = WorldNames.paperName(key, name, existing);
         }
         PaperRefusals.syncEvent("WorldInitEvent");
+        if (creator.environment() == World.Environment.CUSTOM) {
+            throw new IllegalArgumentException("Illegal dimension (" + creator.environment() + ")");
+        }
         org.bukkit.generator.ChunkGenerator chunkGenerator = creator.generator();
         org.bukkit.generator.BiomeProvider biomeProvider = creator.biomeProvider();
         if (chunkGenerator == null) {
@@ -261,6 +264,12 @@ public abstract class VServerWorlds extends VServerAccess {
         return c != null && c.key.equals(dimension) ? c.name : null;
     }
 
+    /** The environment of the world {@link #createWorld} is creating on this thread, if its key is {@code dimension}; null otherwise. */
+    World.Environment creatingEnvironment(String dimension) {
+        Creating c = CREATING.get();
+        return c != null && c.key.equals(dimension) ? c.creator.environment() : null;
+    }
+
     /**
      * The server built the generator of a world (a plugin's): when it is the one {@link
      * #createWorld} is creating, its {@code WorldInitEvent} fires
@@ -312,7 +321,7 @@ public abstract class VServerWorlds extends VServerAccess {
             long handle, String key, String name, org.bukkit.WorldCreator creator, String dimensionType) {
         try {
             VWorld world = (VWorld) VWorld.NEW.invokeExact(handle, key, name);
-            world.worldType = creator.type();
+            world.createdFlat = creator.type() == org.bukkit.WorldType.FLAT;
             world.structures = creator.generateStructures();
             if (dimensionType != null) {
                 world.environment(creator.environment());

@@ -18,6 +18,7 @@ import ctypes
 import ctypes.util
 import json
 import struct
+import time
 import uuid
 import zipfile
 import zlib
@@ -640,6 +641,7 @@ def send(side, bot, kind, args):
     for i, part in enumerate(parts):
         flags = (i == 0) | (i == len(parts) - 1) << 1
         side.bots.send(f"say @{bot} !payload axiom:tunnel {flags:02x}{part.hex()}")
+        time.sleep(0.15)  # the load bot keeps only the newest line until its next tick
 
 
 def received(side, bot, jar):

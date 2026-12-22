@@ -251,10 +251,9 @@ final class MenuStates {
             if (player == null) {
                 return null;
             }
-            boolean client = (e.get(JAVA_INT, SoulEvents.MenuEvent.flags) & PaperEvents.MENU_CLIENT) != 0;
             InventoryCloseEvent.Reason reason = player.closeReason != null
                     ? player.closeReason
-                    : client ? InventoryCloseEvent.Reason.PLAYER : InventoryCloseEvent.Reason.UNKNOWN;
+                    : reason(player, e.get(JAVA_INT, SoulEvents.MenuEvent.flags));
             if (e.get(JAVA_INT, SoulEvents.MenuEvent.container) == 0) {
                 // The player closed its own inventory (events 1.11).
                 return player.openView != null || !(player.getOpenInventory() instanceof VInventoryView own)
@@ -273,6 +272,23 @@ final class MenuStates {
             }
             player.closeFired = player.closeReason != null;
             return new MenuClose(e, player, menuView(player, e), reason);
+        }
+
+        /** Why the server closed the menu, from the {@code menu_flag} bits. */
+        private static InventoryCloseEvent.Reason reason(VPlayer player, int flags) {
+            if ((flags & PaperEvents.MENU_CLIENT) != 0) return InventoryCloseEvent.Reason.PLAYER;
+            if ((flags & PaperEvents.MENU_REPLACED) != 0) return InventoryCloseEvent.Reason.OPEN_NEW;
+            if ((flags & (PaperEvents.MENU_UNUSABLE | PaperEvents.MENU_PLAYER_LEFT)) != 0
+                    && player.isDead()
+                    && (player.openView == null || !player.openView.openedDead)) {
+                return InventoryCloseEvent.Reason.DEATH;
+            }
+            if ((flags & PaperEvents.MENU_UNUSABLE) != 0) return InventoryCloseEvent.Reason.CANT_USE;
+            if ((flags & PaperEvents.MENU_WORLD_LEFT) != 0) return InventoryCloseEvent.Reason.UNLOADED;
+            if ((flags & PaperEvents.MENU_PLAYER_LEFT) != 0) {
+                return player.isDead() ? InventoryCloseEvent.Reason.CANT_USE : InventoryCloseEvent.Reason.DISCONNECT;
+            }
+            return InventoryCloseEvent.Reason.UNKNOWN;
         }
 
         @Override

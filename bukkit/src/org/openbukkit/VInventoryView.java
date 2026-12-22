@@ -34,6 +34,9 @@ public abstract class VInventoryView implements InventoryView {
     boolean directTrade;
     boolean remote;
     boolean scheduled;
+    /** Its player was dead already when a plugin opened it. */
+    boolean openedDead;
+
     VMenuTarget target;
     VCustomInventory backing;
     VCustomInventory[] fallback;

@@ -170,6 +170,11 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     }
 
     long pendingEpoch = -1;
+    /**
+     * Whether the server made the entity but adds it only after the event that runs (a drop): its
+     * values are the server's, but as on Paper it is not valid yet.
+     */
+    boolean unadded;
     /** Whether the event that announced the pending entity still runs (see {@link #announcedBy}). */
     private boolean inAnnouncingEvent;
     /** Whether the server adds the pending entity as a fresh one (see {@link #announcedBy}). */
@@ -208,10 +213,10 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     /**
      * The data of the entity's spawn while a read that found no entity may be one its server
-     * queued: in the callback that spawned it. Null otherwise.
+     * queued: in the callback that spawned it. Null otherwise, also once it was removed there.
      */
     final java.util.Map<String, Object> queuedSpawn() {
-        if (spawnData == null || !Ctx.mine()) return null;
+        if (spawnData == null || !Ctx.mine() || this instanceof VEntity v && v.removedData != null) return null;
         if (spawnCallback == Ctx.outermost) return spawnData;
         spawnData = null;
         return null;
@@ -527,7 +532,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     @Override
     public java.util.Set<org.bukkit.entity.Player> getTrackedBy() {
         checkSession();
-        if (VWorldGaps.Unspawned.isUnspawned(this) || removedRiders != null || awaitsSpawn()) {
+        if (unadded || VWorldGaps.Unspawned.isUnspawned(this) || removedRiders != null || awaitsSpawn()) {
             return java.util.Set.of();
         }
         var s = Native.scratch();
@@ -552,7 +557,8 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     @Override
     public boolean isValid() {
-        if (awaitsSpawn()
+        if (unadded
+                || awaitsSpawn()
                 || VWorldGaps.Unspawned.isUnspawned(this)
                 || this instanceof VEntity v && v.removedData != null) {
             return false;
@@ -580,6 +586,11 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (status == SoulCore.STATUS_NOT_FOUND) return queuedSpawn() != null;
         Ctx.check(status, "Entity.isValid");
         return true;
+    }
+
+    /** Whether the server has the entity: also one it adds only after the running event. */
+    final boolean present() {
+        return unadded ? !(this instanceof VEntity v && v.removedData != null) : isValid();
     }
 
     boolean awaitsSpawn() {

@@ -231,7 +231,7 @@ final class BlockFacts {
     }
 
     private static float attribute(org.bukkit.entity.Player player, Attribute attribute, double initial) {
-        var instance = player.getAttribute(attribute);
+        var instance = VEntity.attributeQuiet(player, attribute);
         return (float) (instance == null ? initial : instance.getValue());
     }
 

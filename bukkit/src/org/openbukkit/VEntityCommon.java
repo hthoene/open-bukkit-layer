@@ -414,7 +414,7 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         if (Ctx.offMain() && isValid()) PaperRefusals.syncEvent("EntityTeleportEvent");
         // as Paper: an entity that left its world stays out, without an event
-        if (!awaitsSpawn() && queuedSpawn() == null && !isValid()) return false;
+        if (!awaitsSpawn() && queuedSpawn() == null && !present()) return false;
         // Paper's EntityTeleportEvent of a plugin's teleport; a listener that moves the
         // destination ends the motion.
         Location asked = to.clone();
@@ -555,7 +555,7 @@ public abstract class VEntityCommon extends VEntityBase {
             v.removedInSpawnEvent = true;
             return;
         }
-        if (!isValid()) return;
+        if (!present()) return;
         getLocation();
         Object[] before = null;
         boolean queued = false;
@@ -567,10 +567,11 @@ public abstract class VEntityCommon extends VEntityBase {
             if (queuedSpawn() == null) throw e;
             queued = true;
         }
-        ApiEvents.removing(
-                this,
-                () -> Ctx.check(
-                        SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove"));
+        ApiEvents.removing(this, () -> {
+            // The server announces no removal of an item that never joined the world.
+            if (unadded) ApiEvents.removedByCall(this);
+            Ctx.check(SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove");
+        });
         if (queued) spawned(null, null);
         if (before != null) {
             keepData(before);
@@ -1208,7 +1209,7 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     public boolean isDead() {
-        return !isValid();
+        return !present();
     }
 
     /** Merges into the entity's data; a removed or dead entity keeps it as Paper's detached entity keeps its fields. */

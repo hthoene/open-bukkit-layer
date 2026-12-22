@@ -131,8 +131,14 @@ final class PreLogin {
         return SoulCore.STATUS_OK;
     }
 
-    /** The address and port the client connected to (its handshake), empty when the server does not tell. */
+    /**
+     * The address and port the client connected to as its handshake sent them (as on Paper with the
+     * query clients since 26.4 append), empty when the server does not tell.
+     */
     static String hostname(MemorySegment e) {
+        if (NativeProps.hasEvents45()) {
+            return Events.str(e, SoulEvents.LoginEvent.handshake_host);
+        }
         return NativeProps.hasEvents18() ? Events.str(e, SoulEvents.LoginEvent.hostname) : "";
     }
 
@@ -147,7 +153,7 @@ final class PreLogin {
     /** {@link #preLogin}; {@code after[0]} is the profile the handlers left the event with. */
     static Component preLogin(
             String name, InetAddress inet, UUID id, PlayerProfile profile, String hostname, PlayerProfile[] after) {
-        VLoginConnection connection = new VLoginConnection(profile, inet);
+        VLoginConnection connection = new VLoginConnection(profile, inet, hostname);
         AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(
                 name, inet, new java.net.InetSocketAddress(inet, 0), id, false, profile, hostname, connection);
         Layer.server.pluginManager.callEvent(pre);

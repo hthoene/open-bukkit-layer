@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 1.22: its constants, records and functions. */
+/** Interface soulshale.players 1.23: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulPlayers {
     private SoulPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 22;
+    public static final int VERSION_MINOR = 23;
 
     // Constants sound_source.
     public static final int SOUND_SOURCE_MASTER = 0;
@@ -194,7 +194,7 @@ public final class SoulPlayers {
     /** Record ClientInfo: layout, size and field offsets. */
     public static final class ClientInfo {
         private ClientInfo() {}
-        public static final long SIZE = 88;
+        public static final long SIZE = 104;
         public static final long size = 0;
         public static final long edition = 4;
         public static final long protocol = 8;
@@ -205,6 +205,7 @@ public final class SoulPlayers {
         public static final long brand = 40;
         public static final long address = 56;
         public static final long virtual_host = 72;
+        public static final long handshake_host = 88;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("edition"),
@@ -215,7 +216,8 @@ public final class SoulPlayers {
             SoulCore.Str.LAYOUT.withName("version"),
             SoulCore.Str.LAYOUT.withName("brand"),
             SoulCore.Str.LAYOUT.withName("address"),
-            SoulCore.Str.LAYOUT.withName("virtual_host")).withName("ClientInfo");
+            SoulCore.Str.LAYOUT.withName("virtual_host"),
+            SoulCore.Str.LAYOUT.withName("handshake_host")).withName("ClientInfo");
     }
 
     /** Record PlayerState: layout, size and field offsets. */
@@ -402,7 +404,7 @@ public final class SoulPlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 1;
-    public static final int MINOR = 22;
+    public static final int MINOR = 23;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

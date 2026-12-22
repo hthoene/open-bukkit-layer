@@ -74,7 +74,8 @@ BEACON_EVENTS = ("BeaconActivatedEvent", "BeaconDeactivatedEvent", "BlockBreakEv
 SHOTS = ("EntityShootBowEvent",)
 SHOT_EVENTS = SHOTS + ("ProjectileLaunchEvent", "EntityRemoveEvent", "EntityAddToWorldEvent", "EntityRemoveFromWorldEvent",
                        "PlayerItemDamageEvent")
-CONTENTS = "bh call playerInventory getContents"
+AMMO_LEFT = [f"bh call playerInventory getItem {slot}" for slot in (0, 9, 20, 40)]
+LOADED = 'con execute {} data entity pt00000 SelectedItem.components."minecraft:charged_projectiles"[0] run say {}'
 BOW_SHOT = ["wait 0.3", "a !useitem", "wait 2", "a !release", "wait 0.5"]
 VOLLEY = ("con item replace entity pt00000 weapon.mainhand with crossbow[enchantments={multishot:1},charged_projectiles=["
           + ",".join(['{id:"minecraft:arrow",count:1}'] * 3) + "]]")
@@ -612,7 +613,8 @@ SCENARIOS = [
     {"name": "shoot-cancel-give-back", "events": SHOT_EVENTS, "steps": [
         survival(), *(s for arrows in (8, 1) for s in (
             give("BOW"), give(f"ARROWx{arrows}", 9),
-            inside("EntityShootBowEvent", "cancel", "playerInventory addItem ARROWx1"), *BOW_SHOT, CONTENTS))]},
+            inside("EntityShootBowEvent", "cancel", "playerInventory setItem 20 ARROWx1"), *BOW_SHOT,
+            *AMMO_LEFT))]},
     {"name": "shoot-cancel-ammo", "events": SHOT_EVENTS, "steps": [s for mode, bow, ammo in (
         ("survival", "bow", "arrow 8"), ("survival", "bow", "spectral_arrow 8"),
         ("survival", "bow", 'tipped_arrow[potion_contents={potion:"minecraft:poison"}] 1'),
@@ -620,15 +622,16 @@ SCENARIOS = [
         ("survival", "bow[enchantments={infinity:1}]", "spectral_arrow 8"), ("creative", "bow", "arrow 8")) for s in (
             f"con gamemode {mode} pt00000", f"con item replace entity pt00000 weapon.mainhand with {bow}",
             f"con item replace entity pt00000 weapon.offhand with {ammo}", "bh policy EntityShootBowEvent cancel",
-            *BOW_SHOT, CONTENTS)]},
+            *BOW_SHOT, *AMMO_LEFT)]},
     {"name": "shoot-no-consume", "events": SHOT_EVENTS, "steps": [
         survival(), give("BOW"), give("ARROWx8", 9), inside("EntityShootBowEvent", "event setConsumeArrow false"),
-        *BOW_SHOT, CONTENTS, inside("EntityShootBowEvent", "event setConsumeArrow false", "cancel"), *BOW_SHOT,
-        CONTENTS, "con kill @e[type=arrow]"]},
+        *BOW_SHOT, *AMMO_LEFT, inside("EntityShootBowEvent", "event setConsumeArrow false", "cancel"), *BOW_SHOT,
+        *AMMO_LEFT, "con kill @e[type=arrow]"]},
     {"name": "shoot-cancel-crossbow", "events": SHOT_EVENTS, "steps": [
         s for mode in ("survival", "creative") for ammo in ("arrow", "firework_rocket") for s in (
             f"con gamemode {mode} pt00000", VOLLEY.replace("minecraft:arrow", f"minecraft:{ammo}"), "wait 0.3",
-            "bh policy EntityShootBowEvent cancel", "a !useitem", "wait 0.5", CONTENTS)]},
+            LOADED.format("if", "loaded"), "bh policy EntityShootBowEvent cancel", "a !useitem", "wait 0.5",
+            LOADED.format("if", "still loaded"), LOADED.format("unless", "empty"), *AMMO_LEFT)]},
     # Who hurts a vehicle an arrow hits: the arrow, its shooter the cause.
     {"name": "shoot-vehicles", "events": ("VehicleDamageEvent", "VehicleDestroyEvent"), "steps": [
         s for kind in ("oak_boat", "minecart") for s in (

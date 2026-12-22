@@ -3951,7 +3951,10 @@ struct SoulShootBowEvent {
      */
     SoulItemStack consumable;
     /**
-     * The projectile (not in the world yet).
+     * The projectile (not in the world yet). Since 1.49 handlers read and write it like
+     * any entity, and it is changeable: another entity's UUID (or `Uuid::NIL`) takes
+     * its place. It does not fly then, but the shot counts: the ammunition is used up
+     * and the weapon wears.
      */
     SoulUuid projectile;
     /**
@@ -3963,7 +3966,8 @@ struct SoulShootBowEvent {
      */
     uint32_t hand;
     /**
-     * The force: a bow's draw (0 to 1), a crossbow's projectile speed.
+     * The force: a bow's draw (0 to 1), a crossbow's projectile speed. Before 1.48 a
+     * bow's was the arrow's speed: three times the draw of a player, 1.6 of a mob.
      */
     float force;
 };
@@ -6491,9 +6495,15 @@ struct SoulVehicleDamageEvent {
      */
     SoulKey damage_type;
     /**
-     * The damage; changeable for `VEHICLE_DAMAGE`.
+     * The damage; changeable for `VEHICLE_DAMAGE`. Before 1.48 always 0 for
+     * `VEHICLE_DESTROY`.
      */
     double damage;
+    /**
+     * Since 1.49. The entity that hit it: the arrow of a shot, the attacker itself of a
+     * blow (`Uuid::NIL` for none).
+     */
+    SoulUuid direct;
 };
 
 /**
@@ -12896,7 +12906,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 48
+#define SOUL_EVENTS_MINOR 49
 struct SoulEvents {
     uint32_t size;
     uint16_t major;

@@ -140,12 +140,12 @@ final class InlineLoop extends AbstractEventLoop {
 
     @Override
     public ScheduledFuture<?> schedule(Runnable command, long delay, TimeUnit unit) {
-        return VirtualChannel.loop().schedule(locked(command), delay, unit);
+        return VirtualChannel.timers().schedule(locked(command), delay, unit);
     }
 
     @Override
     public <V> ScheduledFuture<V> schedule(Callable<V> callable, long delay, TimeUnit unit) {
-        return VirtualChannel.loop()
+        return VirtualChannel.timers()
                 .schedule(
                         () -> call(() -> {
                             try {
@@ -160,12 +160,12 @@ final class InlineLoop extends AbstractEventLoop {
 
     @Override
     public ScheduledFuture<?> scheduleAtFixedRate(Runnable command, long initialDelay, long period, TimeUnit unit) {
-        return VirtualChannel.loop().scheduleAtFixedRate(locked(command), initialDelay, period, unit);
+        return VirtualChannel.timers().scheduleAtFixedRate(locked(command), initialDelay, period, unit);
     }
 
     @Override
     public ScheduledFuture<?> scheduleWithFixedDelay(Runnable command, long initialDelay, long delay, TimeUnit unit) {
-        return VirtualChannel.loop().scheduleWithFixedDelay(locked(command), initialDelay, delay, unit);
+        return VirtualChannel.timers().scheduleWithFixedDelay(locked(command), initialDelay, delay, unit);
     }
 
     @Override

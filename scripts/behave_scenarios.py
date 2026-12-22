@@ -72,6 +72,18 @@ MENU_EVENTS = ("BlockLockCheckEvent", "PrepareItemCraftEvent", "InventoryOpenEve
 HOPPER_EVENTS = ("HopperInventorySearchEvent", "InventoryMoveItemEvent", "InventoryPickupItemEvent")
 BEACON_EVENTS = ("BeaconActivatedEvent", "BeaconDeactivatedEvent", "BlockBreakEvent")
 SHOTS = ("EntityShootBowEvent",)
+SHOT_EVENTS = SHOTS + ("ProjectileLaunchEvent", "EntityRemoveEvent", "EntityAddToWorldEvent", "EntityRemoveFromWorldEvent",
+                       "PlayerItemDamageEvent")
+BOW_SHOT = ["wait 0.3", "a !useitem", "wait 2", "a !release", "wait 0.5"]
+VOLLEY = ("con item replace entity pt00000 weapon.mainhand with crossbow[enchantments={multishot:1},charged_projectiles=["
+          + ",".join(['{id:"minecraft:arrow",count:1}'] * 3) + "]]")
+SHOT_LEFT = [f"con execute if entity @e[{which}] run say {what}" for which, what in (
+    ("type=arrow", "an arrow"), ("tag=bswap", "the other"),
+    ("tag=bshot,nbt={NoGravity:1b,Glowing:1b,Motion:[0.0d,0.0d,0.0d]}", "as written"))] + [
+    "bh call playerInventory getItem 0", "con kill @e[type=arrow]", "con kill @e[tag=bswap]"]
+# How many arrows mobs left is random: the feedback does not name it.
+QUIET_ARROW_KILL = ["con gamerule send_command_feedback false", "con kill @e[type=arrow]",
+                    "con gamerule send_command_feedback true"]
 KILL_EVENTS = ("EntityRemoveEvent", "VehicleDestroyEvent", "EntityDeathEvent", "ItemSpawnEvent")
 KILL_DATA = {"item": '{Tags:["bkill"],Item:{id:"minecraft:stone",count:1}}', "item_frame": '{Tags:["bkill"],Fixed:1b}',
              "falling_block": '{Tags:["bkill"],BlockState:{Name:"minecraft:sand"},NoGravity:1b}',
@@ -561,13 +573,45 @@ SCENARIOS = [
         give("BOW"), give("ARROWx8", 9), "wait 0.3", "a !useitem", "wait 2", "a !release", "wait 0.5"]},
     {"name": "shoot-crossbow", "events": SHOTS, "steps": [s for ammo in ("arrow", "firework_rocket") for s in (
         "con item replace entity pt00000 weapon.mainhand with crossbow[enchantments={multishot:1},charged_projectiles=["
-        + ",".join([f'{{id:"minecraft:{ammo}",count:1}}'] * 3) + "]]", "wait 0.3", "a !useitem", "wait 0.5")]},
+        + ",".join([f'{{id:"minecraft:{ammo}",count:1}}'] * 3) + "]]", "wait 0.3", "a !useitem", "wait 2")]},
+    # Glass stops an arrow that misses the player from hitting the armor stand; the weapon does not wear, as how many
+    # shots fall into the time is random.
     {"name": "shoot-mobs", "distinct": True, "events": SHOTS, "steps": [s for mob, weapon in (
         ("skeleton", "bow"), ("pillager", "crossbow")) for s in (
-        survival(), "con effect give pt00000 resistance infinite 4 true",
+        survival(), "con effect give pt00000 resistance infinite 4 true", "con fill -1 200 -2 2 203 -2 glass",
         f'con summon {mob} 0.5 200 6.5 {{Tags:["bshot"],DeathLootTable:"minecraft:empty",drop_chances:{{mainhand:0f,head:0f}},'
-        f'equipment:{{mainhand:{{id:"minecraft:{weapon}",count:1}},head:{{id:"minecraft:iron_helmet",count:1}}}}}}',
-        "wait 6", "con kill @e[tag=bshot]", "con effect clear pt00000")]},
+        f'equipment:{{mainhand:{{id:"minecraft:{weapon}",count:1,components:{{"minecraft:unbreakable":{{}}}}}},'
+        f'head:{{id:"minecraft:iron_helmet",count:1}}}}}}',
+        "wait 6", "con kill @e[tag=bshot]", *QUIET_ARROW_KILL, "con fill -1 200 -2 2 203 -2 air", "con effect clear pt00000")]},
+    # What a listener does to the projectile of a shot: writes that fly on (it hangs in the air), another entity in its
+    # place, its removal, the shot cancelled (also with another entity in place), its launch cancelled; then what is left
+    # of the ammunition, the weapon and the entities.
+    *({"name": name, "events": SHOT_EVENTS, "steps": [
+        survival(), "con summon armor_stand 0.5 200 -5.5 {Tags:[\"bswap\"]}", give("BOW"), give("ARROWx8", 9), policy,
+        *BOW_SHOT, *SHOT_LEFT]}
+      for name, policy in (
+          ("shoot-bow-write", inside("EntityShootBowEvent", "shot addScoreboardTag bshot", "shot setGravity false",
+                                     "shot setVelocity 0,0,0", "shot setGlowing true", "shot setFireTicks 2000",
+                                     "shot getVelocity", "shot getFireTicks", "shot isValid")),
+          ("shoot-bow-replace", inside("EntityShootBowEvent", "event setProjectile @tag=bswap", "event getProjectile")),
+          ("shoot-bow-remove", inside("EntityShootBowEvent", "shot remove", "shot isValid", "shot isDead")),
+          ("shoot-bow-cancel", "bh policy EntityShootBowEvent cancel"),
+          ("shoot-bow-replace-cancel", inside("EntityShootBowEvent", "event setProjectile @tag=bswap", "cancel")),
+          ("shoot-bow-launch-cancel", "bh policy ProjectileLaunchEvent cancel"))),
+    # The same for the first of a volley of three: whether the others fly.
+    *({"name": name, "events": SHOT_EVENTS, "steps": [
+        survival(), "con summon armor_stand 0.5 200 -5.5 {Tags:[\"bswap\"]}", VOLLEY, "wait 0.3", policy, "a !useitem",
+        "wait 0.5", *SHOT_LEFT]}
+      for name, policy in (
+          ("shoot-volley-replace", inside("EntityShootBowEvent", "event setProjectile @tag=bswap")),
+          ("shoot-volley-remove", inside("EntityShootBowEvent", "shot remove")),
+          ("shoot-volley-launch-cancel", "bh policy ProjectileLaunchEvent cancel"))),
+    # Who hurts a vehicle an arrow hits: the arrow, its shooter the cause.
+    {"name": "shoot-vehicles", "events": ("VehicleDamageEvent", "VehicleDestroyEvent"), "steps": [
+        s for kind in ("oak_boat", "minecart") for s in (
+            survival(), give("BOW"), give("ARROWx8", 9), "con tp pt00000 0.5 200 0.5 0 0",
+            f'con summon {kind} 0.5 201.3 4.5 {{Tags:["bveh"],NoGravity:1b}}', *BOW_SHOT, "wait 0.5",
+            "con kill @e[tag=bveh]")]},
     {"name": "interact-air-cancel", "steps": [give("SNOWBALLx4"), "bh policy PlayerInteractEvent cancel",
                                               "a !useitem", "wait 1"]},
     # A menu a plugin opens for the click itself shows, also when it cancels the click.
@@ -827,7 +871,10 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
               "bat-wake", "spread-grass", "lightning", "time", "tnt", "tnt-cancel", "fluid", "bucket-empty",
               "falling-block", "coral-fade", "pig-collide", "bucket-fill", "portal", "probe-plugin-message", "probe-paths", "probe-commands",
               "probe-world-in-event", "take-interact-remove-give", "take-pickup-remove", "take-place-empty-slot",
-              "take-drop-empty-slot", "shoot-bow", "shoot-crossbow", "shoot-mobs"}
+              "take-drop-empty-slot", "shoot-bow", "shoot-crossbow", "shoot-mobs",
+              "shoot-bow-write", "shoot-bow-replace", "shoot-bow-remove", "shoot-bow-cancel", "shoot-bow-replace-cancel",
+              "shoot-bow-launch-cancel", "shoot-volley-replace", "shoot-volley-remove", "shoot-volley-launch-cancel",
+              "shoot-vehicles"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.
 STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
 

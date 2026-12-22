@@ -105,13 +105,13 @@ public final class Taps {
         connections = (List<Connection>) Fields.get(listener, ServerConnectionListener.class, "connections");
         Fields.set(s, MinecraftServer.class, "connection", listener);
         server = channel;
-        VirtualChannel.loop().scheduleWithFixedDelay(Taps::check, 1, 1, TimeUnit.SECONDS);
+        VirtualChannel.timers().scheduleWithFixedDelay(Taps::check, 1, 1, TimeUnit.SECONDS);
     }
 
     /** Checks whether to tap at once (a plugin added its first channel listener). */
     public static void wake() {
         if (server != null) {
-            VirtualChannel.loop().execute(Taps::check);
+            VirtualChannel.timers().execute(Taps::check);
         }
     }
 

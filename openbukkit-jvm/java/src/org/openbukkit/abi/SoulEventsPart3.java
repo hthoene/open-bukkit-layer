@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.48, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.49, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
@@ -1031,12 +1031,13 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record VehicleDamageEvent: layout, size and field offsets. */
     public static final class VehicleDamageEvent {
         private VehicleDamageEvent() {}
-        public static final long SIZE = 64;
+        public static final long SIZE = 80;
         public static final long header = 0;
         public static final long vehicle = 16;
         public static final long attacker = 32;
         public static final long damage_type = 48;
         public static final long damage = 56;
+        public static final long direct = 64;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -1044,7 +1045,8 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Uuid.LAYOUT.withName("attacker"),
             JAVA_INT.withName("damage_type"),
             MemoryLayout.paddingLayout(4),
-            JAVA_DOUBLE.withName("damage")).withName("VehicleDamageEvent");
+            JAVA_DOUBLE.withName("damage"),
+            SoulCore.Uuid.LAYOUT.withName("direct")).withName("VehicleDamageEvent");
     }
 
     /** Record VehicleMoveEvent: layout, size and field offsets. */

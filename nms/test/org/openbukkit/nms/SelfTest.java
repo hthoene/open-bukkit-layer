@@ -161,6 +161,7 @@ public final class SelfTest {
         paperChunks(level);
         lateTap(uuid, player);
         channelListeners();
+        LoginSelfTest.loginWhileATimerWaits();
         objectHandlers();
         fakePlayers(host, level);
         fakePlayersLater(host, level);
@@ -1173,7 +1174,7 @@ public final class SelfTest {
         return r.totalMemory() - r.freeMemory();
     }
 
-    private static void check(boolean ok, String what) {
+    static void check(boolean ok, String what) {
         if (!ok) {
             throw new AssertionError(what);
         }

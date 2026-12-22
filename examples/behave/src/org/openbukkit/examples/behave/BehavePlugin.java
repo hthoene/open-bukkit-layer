@@ -168,12 +168,26 @@ public final class BehavePlugin extends JavaPlugin {
         };
     }
 
-    /** {@code call <target> <method> [args]}: one call with arguments parsed from the words. */
+    /** The event whose handler runs calls ({@link Recorder#policy}). */
+    org.bukkit.event.Event current;
+
+    /**
+     * {@code call <target> <method> [args]}: one call with arguments parsed from the words. In an
+     * event's handler {@code event} is the event and {@code shot} the projectile of a bow's.
+     */
     Object call(String[] a) {
-        boolean tagged = a[0].startsWith("@tag:");
+        // "@tag=" where ":" separates the words (a policy's calls)
+        boolean tagged = a[0].startsWith("@tag:") || a[0].startsWith("@tag=");
         Object target =
                 tagged ? fixture.tagged(a[0].substring(5), org.bukkit.entity.Entity.class) : fixture.target(a[0]);
         Class<?> api = tagged ? org.bukkit.entity.Entity.class : fixture.apiOf(a[0]);
+        if (a[0].equals("event") && current != null) {
+            target = current;
+            api = current.getClass();
+        } else if (a[0].equals("shot") && current instanceof org.bukkit.event.entity.EntityShootBowEvent shoot) {
+            target = shoot.getProjectile();
+            api = org.bukkit.entity.Entity.class;
+        }
         if (api == null) {
             return Map.of("error", "unknown target " + a[0]);
         }
@@ -204,7 +218,7 @@ public final class BehavePlugin extends JavaPlugin {
 
     Object parse(Type generic, Class<?> c, String w) {
         try {
-            if (w.startsWith("@tag:")) {
+            if (w.startsWith("@tag:") || w.startsWith("@tag=")) {
                 Object t = fixture.tagged(w.substring(5), c);
                 return t != null ? t : NO;
             }
@@ -240,6 +254,10 @@ public final class BehavePlugin extends JavaPlugin {
                 String[] p = w.split("x");
                 Material m = Material.matchMaterial(p[0]);
                 return m == null ? NO : new ItemStack(m, p.length > 1 ? Integer.parseInt(p[1]) : 1);
+            } else if (c == org.bukkit.util.Vector.class) {
+                String[] p = w.split(",");
+                return new org.bukkit.util.Vector(
+                        Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2]));
             } else if (c == Location.class) {
                 String[] p = w.split(",");
                 return new Location(

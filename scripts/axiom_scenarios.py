@@ -149,6 +149,11 @@ PASTING = [
     paste(boxes=[[8, 100, -6, 9, 100, -5, "minecraft:stone"], [8, 400, -6, 9, 400, -5, "minecraft:stone"],
         [8, -80, -6, 9, -80, -5, "minecraft:stone"]]),
     "wait 1", "chat edges", "probe low area world 8 99 -6 9 101 -5",
+    # a section full of chests and away again: each must cost its own block, not the chunk's
+    paste(boxes=[[0, 112, 0, 15, 127, 15, "minecraft:chest[facing=north,type=single,waterlogged=false]"]]),
+    "wait 4", "probe chests area world 0 112 0 7 127 7", "data full block 7 120 7",
+    paste(boxes=[[0, 112, 0, 15, 127, 15, "minecraft:air"]]),
+    "wait 4", "probe nochests area world 0 112 0 7 127 7", "probe spilled entities world 8 112 8 20",
 ]
 
 # Undo and redo are pastes of what was there; doors, beds and pistons; a player without the permission.

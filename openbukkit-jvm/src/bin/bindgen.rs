@@ -39,13 +39,16 @@ const CRITICAL: &[&str] = &["blocks.state_type"];
 /// for a world's owner), but without a new epoch, as they change nothing the layer caches.
 const READS: &[&str] = &[
     "blocks.get",
+    "blocks.heights",
     "blocks.read_key",
+    "chunks.light",
     "entities.location",
     "entities.kind",
     "entities.get",
     "entities.velocity",
     "entities.in_box_into",
     "entities.all_into",
+    "players.info",
     "players.state",
 ];
 

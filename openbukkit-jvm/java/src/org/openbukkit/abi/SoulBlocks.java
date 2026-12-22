@@ -729,14 +729,12 @@ public final class SoulBlocks {
     /** blocks.heights [read(world)] (normal). */
     public static int heights(MemorySegment ctx, MemorySegment world, int chunk_x, int chunk_z, int heightmap, MemorySegment out) {
         if (Native.CHECKS) WaitGuard.enter("blocks.heights");
-        Native.bump();
         try {
             return (int) H_heights.H.invokeExact(ctx, world, chunk_x, chunk_z, heightmap, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
             if (Native.CHECKS) WaitGuard.leave();
-            Native.bump();
         }
     }
 

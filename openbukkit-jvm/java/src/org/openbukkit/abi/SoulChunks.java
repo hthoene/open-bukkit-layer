@@ -420,14 +420,12 @@ public final class SoulChunks {
     /** chunks.light [read(world)] -> Bytes (normal). */
     public static int light(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
         if (Native.CHECKS) WaitGuard.enter("chunks.light");
-        Native.bump();
         try {
             return (int) H_light.H.invokeExact(ctx, world, x, z, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
             if (Native.CHECKS) WaitGuard.leave();
-            Native.bump();
         }
     }
 

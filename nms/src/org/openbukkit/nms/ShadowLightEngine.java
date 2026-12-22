@@ -51,8 +51,8 @@ final class ShadowLightEngine extends ThreadedLevelLightEngine {
         if (read != null
                 && read.thread == Thread.currentThread()
                 && read.chunk == chunk
-                && (!owned || read.epoch == host.epoch())
-                && System.nanoTime() - read.nanos < FRESH_NANOS) {
+                // In a callback nothing changes the light between two host calls; elsewhere only time tells.
+                && (owned ? read.epoch == host.epoch() : System.nanoTime() - read.nanos < FRESH_NANOS)) {
             return read.light;
         }
         byte[][][] light = host.light(level.dimensionName(), x, z);

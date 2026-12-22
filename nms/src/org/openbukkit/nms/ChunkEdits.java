@@ -2,6 +2,7 @@
 package org.openbukkit.nms;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -231,17 +232,21 @@ final class ChunkEdits {
 
     /** Copies of a chunk's block entities as they are now. */
     Map<BlockPos, BlockEntity> readEntities(int chunkX, int chunkZ) {
-        byte[] nbt = read(() -> host.blockEntities(level.dimensionName(), chunkX, chunkZ));
-        Map<BlockPos, BlockEntity> out = new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>();
-        if (nbt == null || nbt.length == 0) {
-            return out;
-        }
+        // Decoding makes host calls too: they are part of the read.
+        return read(() -> {
+            byte[] nbt = host.blockEntities(level.dimensionName(), chunkX, chunkZ);
+            return nbt == null || nbt.length == 0 ? new Object2ObjectOpenHashMap<BlockPos, BlockEntity>() : decode(nbt);
+        });
+    }
+
+    private Object2ObjectOpenHashMap<BlockPos, BlockEntity> decode(byte[] nbt) {
         CompoundTag root;
         try {
             root = NbtIo.read(new DataInputStream(new ByteArrayInputStream(nbt)));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+        var out = new Object2ObjectOpenHashMap<BlockPos, BlockEntity>();
         for (var tag : root.getListOrEmpty(LIST)) {
             if (!(tag instanceof CompoundTag data)) {
                 continue;

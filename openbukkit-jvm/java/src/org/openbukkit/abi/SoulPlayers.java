@@ -471,13 +471,10 @@ public final class SoulPlayers {
     }
     /** players.info [global] -> PlayerInfo (normal). */
     public static int info(int plugin, MemorySegment player, MemorySegment out) {
-        Native.bump();
         try {
             return (int) H_info.H.invokeExact(plugin, player, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
-        } finally {
-            Native.bump();
         }
     }
 

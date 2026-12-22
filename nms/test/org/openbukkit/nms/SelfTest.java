@@ -1382,6 +1382,11 @@ public final class SelfTest {
         }
 
         @Override
+        public boolean online(UUID uuid) {
+            return false;
+        }
+
+        @Override
         public int blockState(String dimension, int x, int y, int z) {
             return 1;
         }

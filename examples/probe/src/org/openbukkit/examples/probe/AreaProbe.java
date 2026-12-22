@@ -86,8 +86,8 @@ final class AreaProbe {
         Object state = Class.forName("net.minecraft.world.level.block.Block")
                 .getMethod("stateById", int.class)
                 .invoke(null, id);
-        Class<?> data = Class.forName("org.bukkit.craftbukkit.block.data.CraftBlockData");
-        Object bukkit = data.getMethod("fromData", state.getClass()).invoke(null, state);
-        return ((org.bukkit.block.data.BlockData) bukkit).getAsString();
+        return Class.forName("net.minecraft.commands.arguments.blocks.BlockStateParser")
+                .getMethod("serialize", state.getClass())
+                .invoke(null, state);
     }
 }

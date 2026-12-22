@@ -234,6 +234,13 @@ public interface NmsHost {
 
     List<UUID> onlinePlayers();
 
+    /**
+     * Whether a player plays. Unlike {@link #player}, which reads the player's entity, it never
+     * waits for a world: the network loop must not, a world's owner waits for the loop when it
+     * registers a player's channel.
+     */
+    boolean online(UUID uuid);
+
     /** A block state id at a position; {@code -1} when the chunk is not loaded. */
     int blockState(String dimension, int x, int y, int z);
 
@@ -490,6 +497,17 @@ public interface NmsHost {
     /** A plugin set the glowing tag of a mirror in Mojang's way ({@code Entity.setGlowingTag}). */
     default void setGlowingTag(Object entity, boolean glowing) {}
 
+    /** A plugin set the flying (or walking) speed of a player's mirror in Mojang's way: the player has it. */
+    default void setSpeed(UUID player, boolean flying, float speed) {}
+
+    /**
+     * {@code ServerPlayer.setGameMode(mode)} (its id) of a player's mirror, with the event as on
+     * Paper; whether the player has another mode than before.
+     */
+    default boolean setGameMode(UUID player, int mode) {
+        return false;
+    }
+
     /** The Bukkit player says the message in chat, from any thread. */
     default void say(Object player, String message) {}
 
@@ -605,6 +623,16 @@ public interface NmsHost {
      * null for a section of one state).
      */
     record ChunkBlocks(int[][] palettes, short[][] indices) {}
+
+    /** Whole sections of Soulshale's chunks for writable chunk views; null on a server without them. */
+    default ChunkHost chunks() {
+        return null;
+    }
+
+    /** The data, place and riding of Soulshale's entities for their mirrors; null on a server without it. */
+    default EntityHost entityData() {
+        return null;
+    }
 
     /** Whether a chunk is loaded ({@code ServerChunkCache.hasChunk}, Paper's {@code isChunkLoaded}); from any thread. */
     default boolean chunkLoaded(String dimension, int chunkX, int chunkZ) {

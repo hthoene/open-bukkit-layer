@@ -22,6 +22,8 @@ import uuid
 import zipfile
 import zlib
 
+import snbt
+
 NUMBER_TAGS = {"byte": (1, ">b"), "short": (2, ">h"), "int": (3, ">i"), "long": (4, ">q"),
                "float": (5, ">f"), "double": (6, ">d")}
 VOID_AIR = "minecraft:void_air"
@@ -141,7 +143,10 @@ class States:
 
     def name(self, sid):
         if sid not in self.names:
-            self.names[sid] = self.side.probe(f"state_name {sid}")
+            name = self.side.probe(f"state_name {sid}")
+            if not isinstance(name, str):
+                return f"state {sid} ({name})"
+            self.names[sid] = name
         return self.names[sid]
 
 
@@ -530,6 +535,11 @@ class Dictionary:
         return read_tag(inner, 10)
 
 
+def world_data(tag):
+    """Entity or block entity data without the keys Paper adds for itself."""
+    return {k: v for k, v in tag.items() if not snbt.PAPER_KEYS.search(k)} if isinstance(tag, dict) else tag
+
+
 def read_container(r, st):
     """A paletted container as [blocks per name, CRC of the 4096 names in order]."""
     bits = r.u8()
@@ -569,13 +579,13 @@ def decode(channel, r, st, zstd):
     if channel == "response_chunk_data":
         out = {"id": r.un("q"), "entities": {}, "sections": {}}
         while (pos := r.un("q")) != NO_SECTION:
-            out["entities"][str(unpack_pos(pos))] = zstd.nbt(r)
+            out["entities"][str(unpack_pos(pos))] = world_data(zstd.nbt(r))
         while (pos := r.un("q")) != NO_SECTION:
             out["sections"][str(unpack_pos(pos))] = read_container(r, st) if r.u8() else "air"
         out["last"] = bool(r.u8())
         return out
     if channel == "response_entity_data":
-        return {"id": r.un("q"), "last": bool(r.u8()), "entities": {r.uuid(): network_tag(r) for _ in range(r.varint())}}
+        return {"id": r.un("q"), "last": bool(r.u8()), "entities": {r.uuid(): world_data(network_tag(r)) for _ in range(r.varint())}}
     if channel == "marker_data":
         return {"changed": sorted((marker(r) for _ in range(r.varint())), key=lambda m: m["uuid"]),
                 "gone": sorted(r.uuid() for _ in range(r.varint()))}
@@ -595,7 +605,7 @@ def decode(channel, r, st, zstd):
                "tags": [r.text() for _ in range(r.varint())], "blocks": r.un("i"), "air": bool(r.u8()),
                "thumbnail": r.take(r.varint()).hex()}
         out["sections"] = {str(unpack_pos(r.un("q"))): read_container(r, st) for _ in range(r.varint())}
-        out["entities"] = {str(unpack_pos(r.un("q"))): zstd.nbt(r) for _ in range(r.varint())}
+        out["entities"] = {str(unpack_pos(r.un("q"))): world_data(zstd.nbt(r)) for _ in range(r.varint())}
         out["spawned"] = [network_tag(r) for _ in range(r.varint())]
         return out
     return r.b[r.i:].hex()

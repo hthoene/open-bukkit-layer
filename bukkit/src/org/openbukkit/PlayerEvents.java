@@ -335,8 +335,8 @@ final class PlayerEvents {
         };
     }
 
-    /** Set while {@code Player.setGameMode} runs: its change event has the cause PLUGIN. */
-    static final ThreadLocal<Boolean> GAME_MODE_BY_PLUGIN = new ThreadLocal<>();
+    /** The cause of the change event while a plugin's call changes a player's game mode; null outside one. */
+    static final ThreadLocal<PlayerGameModeChangeEvent.Cause> GAME_MODE_CAUSE = new ThreadLocal<>();
 
     private static Events.State gameMode(MemorySegment e) {
         VPlayer p = player(e, SoulEvents.GameModeEvent.player);
@@ -344,9 +344,8 @@ final class PlayerEvents {
             return null;
         }
         // Changes the server makes itself come from commands (the native event has no cause).
-        var cause = Boolean.TRUE.equals(GAME_MODE_BY_PLUGIN.get())
-                ? PlayerGameModeChangeEvent.Cause.PLUGIN
-                : PlayerGameModeChangeEvent.Cause.COMMAND;
+        var given = GAME_MODE_CAUSE.get();
+        var cause = given != null ? given : PlayerGameModeChangeEvent.Cause.COMMAND;
         return EventStates.Fire.of(
                 e,
                 new PlayerGameModeChangeEvent(p, gameMode(e.get(JAVA_INT, SoulEvents.GameModeEvent.to)), cause, null));

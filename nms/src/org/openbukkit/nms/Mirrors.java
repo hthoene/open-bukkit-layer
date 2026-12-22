@@ -36,7 +36,8 @@ import net.minecraft.world.level.GameType;
  * Soulshale's players and entities, created on first use and refreshed from Soulshale when a
  * plugin asks for one again (at most every {@value #REFRESH_NANOS} ns). Soulshale stays the only
  * source of truth: a mirror is a view, and what a plugin changes in it has no effect except
- * through the hand-over points (packets on its connection, blocks, kicks).
+ * through the hand-over points (packets on its connection, blocks, kicks, and what {@link
+ * EntityEdits} hands over: an entity's place, data and riding).
  */
 final class Mirrors {
     private Mirrors() {}
@@ -139,6 +140,7 @@ final class Mirrors {
         }
         PaperMembers.valid(player, true);
         watchAttributes(player);
+        ShadowAbilities.install(player);
         add(player);
     }
 
@@ -161,6 +163,14 @@ final class Mirrors {
         Nms.server().getPlayerList().getPlayersByUUID().remove(uuid, player);
         if (player.level() instanceof ShadowLevel level) {
             level.playerList().remove(player);
+        }
+    }
+
+    /** The next use of a player's mirror reads the player again. */
+    static void stale(UUID uuid) {
+        PlayerMirror m = PLAYERS.get(uuid);
+        if (m != null) {
+            m.refreshed[0] = System.nanoTime() - 2 * REFRESH_NANOS;
         }
     }
 
@@ -251,13 +261,28 @@ final class Mirrors {
             } else {
                 BY_ID.put(info.entityId(), e);
                 PaperMembers.valid(e, true);
+                ShadowEntityManager.watch(e);
             }
         }
         if (e.level() instanceof ShadowLevel level && !level.dimensionName().equals(info.dimension())) {
             Fields.set(e, Entity.class, "level", Nms.level(info.dimension()));
         }
-        e.snapTo(info.x(), info.y(), info.z(), info.yaw(), info.pitch());
+        EntityEdits.place(e, info);
         return e;
+    }
+
+    /** A mirror as the host names an entity. */
+    static NmsHost.Entity info(Entity e) {
+        return new NmsHost.Entity(
+                e.getUUID(),
+                EntityType.getKey(e.getType()).toString(),
+                e.getId(),
+                ((ShadowLevel) e.level()).dimensionName(),
+                e.getX(),
+                e.getY(),
+                e.getZ(),
+                e.getYRot(),
+                e.getXRot());
     }
 
     /** An adopted entity of a queued spawn was added with its network id: its mirror takes it. */
@@ -309,6 +334,7 @@ final class Mirrors {
         p.setId(info.entityId());
         PaperMembers.valid(p, true);
         watchAttributes(p);
+        ShadowAbilities.install(p);
         ShadowListener listener = listener(p);
         TapChannel tap = Taps.channel(info.uuid());
         if (tap != null) {

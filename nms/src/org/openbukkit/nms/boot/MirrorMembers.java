@@ -24,7 +24,10 @@ final class MirrorMembers {
                 ENTITY,
                 new MojangLoader.Addition(
                         List.of(then("setInvisible", "invisible"), then("setGlowingTag", "glowingTag")),
-                        List.of(),
+                        // When EntityEdits last read what the mirror rides and its custom data.
+                        List.of(
+                                new MojangLoader.Field("openbukkitRidingRead", "J"),
+                                new MojangLoader.Field("openbukkitDataRead", "J")),
                         List.of(),
                         List.of("setInvisible", "setGlowingTag")));
     }

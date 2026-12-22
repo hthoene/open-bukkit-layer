@@ -237,6 +237,23 @@ public final class Native {
     }
 
     /**
+     * Runs {@code body}, which makes host calls of its own, while the caller already prepared the
+     * arguments of its call: they stay as they are.
+     */
+    public static void nested(Runnable body) {
+        Scratch scratch = mine();
+        long saved = scratch.enter();
+        Consumer<MemorySegment> each = scratch.each;
+        try {
+            body.run();
+        } finally {
+            scratch.each = each;
+            scratch.leave(saved);
+            SINK.get().reset();
+        }
+    }
+
+    /**
      * A stub of {@link #upcall(Class, String, FunctionDescriptor)} and the call site it calls;
      * {@code own}: of a class of this library, which is never loaded anew.
      */

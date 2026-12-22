@@ -74,6 +74,7 @@ BEACON_EVENTS = ("BeaconActivatedEvent", "BeaconDeactivatedEvent", "BlockBreakEv
 SHOTS = ("EntityShootBowEvent",)
 SHOT_EVENTS = SHOTS + ("ProjectileLaunchEvent", "EntityRemoveEvent", "EntityAddToWorldEvent", "EntityRemoveFromWorldEvent",
                        "PlayerItemDamageEvent")
+CONTENTS = "bh call playerInventory getContents"
 BOW_SHOT = ["wait 0.3", "a !useitem", "wait 2", "a !release", "wait 0.5"]
 VOLLEY = ("con item replace entity pt00000 weapon.mainhand with crossbow[enchantments={multishot:1},charged_projectiles=["
           + ",".join(['{id:"minecraft:arrow",count:1}'] * 3) + "]]")
@@ -606,6 +607,28 @@ SCENARIOS = [
           ("shoot-volley-replace", inside("EntityShootBowEvent", "event setProjectile @tag=bswap")),
           ("shoot-volley-remove", inside("EntityShootBowEvent", "shot remove")),
           ("shoot-volley-launch-cancel", "bh policy ProjectileLaunchEvent cancel"))),
+    # A cancelled shot costs the ammunition: a listener that gives it back itself makes none, and what costs none
+    # (creative, Infinity) stays. setConsumeArrow changes nothing.
+    {"name": "shoot-cancel-give-back", "events": SHOT_EVENTS, "steps": [
+        survival(), *(s for arrows in (8, 1) for s in (
+            give("BOW"), give(f"ARROWx{arrows}", 9),
+            inside("EntityShootBowEvent", "cancel", "playerInventory addItem ARROWx1"), *BOW_SHOT, CONTENTS))]},
+    {"name": "shoot-cancel-ammo", "events": SHOT_EVENTS, "steps": [s for mode, bow, ammo in (
+        ("survival", "bow", "arrow 8"), ("survival", "bow", "spectral_arrow 8"),
+        ("survival", "bow", 'tipped_arrow[potion_contents={potion:"minecraft:poison"}] 1'),
+        ("survival", "bow[enchantments={infinity:1}]", "arrow 8"),
+        ("survival", "bow[enchantments={infinity:1}]", "spectral_arrow 8"), ("creative", "bow", "arrow 8")) for s in (
+            f"con gamemode {mode} pt00000", f"con item replace entity pt00000 weapon.mainhand with {bow}",
+            f"con item replace entity pt00000 weapon.offhand with {ammo}", "bh policy EntityShootBowEvent cancel",
+            *BOW_SHOT, CONTENTS)]},
+    {"name": "shoot-no-consume", "events": SHOT_EVENTS, "steps": [
+        survival(), give("BOW"), give("ARROWx8", 9), inside("EntityShootBowEvent", "event setConsumeArrow false"),
+        *BOW_SHOT, CONTENTS, inside("EntityShootBowEvent", "event setConsumeArrow false", "cancel"), *BOW_SHOT,
+        CONTENTS, "con kill @e[type=arrow]"]},
+    {"name": "shoot-cancel-crossbow", "events": SHOT_EVENTS, "steps": [
+        s for mode in ("survival", "creative") for ammo in ("arrow", "firework_rocket") for s in (
+            f"con gamemode {mode} pt00000", VOLLEY.replace("minecraft:arrow", f"minecraft:{ammo}"), "wait 0.3",
+            "bh policy EntityShootBowEvent cancel", "a !useitem", "wait 0.5", CONTENTS)]},
     # Who hurts a vehicle an arrow hits: the arrow, its shooter the cause.
     {"name": "shoot-vehicles", "events": ("VehicleDamageEvent", "VehicleDestroyEvent"), "steps": [
         s for kind in ("oak_boat", "minecart") for s in (
@@ -874,7 +897,8 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
               "take-drop-empty-slot", "shoot-bow", "shoot-crossbow", "shoot-mobs",
               "shoot-bow-write", "shoot-bow-replace", "shoot-bow-remove", "shoot-bow-cancel", "shoot-bow-replace-cancel",
               "shoot-bow-launch-cancel", "shoot-volley-replace", "shoot-volley-remove", "shoot-volley-launch-cancel",
-              "shoot-vehicles"}
+              "shoot-vehicles", "shoot-cancel-give-back", "shoot-cancel-ammo", "shoot-no-consume",
+              "shoot-cancel-crossbow"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.
 STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
 

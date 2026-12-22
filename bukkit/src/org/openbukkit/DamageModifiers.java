@@ -2,6 +2,7 @@
 package org.openbukkit;
 
 import com.google.common.base.Function;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -47,6 +48,7 @@ final class DamageModifiers {
      * An {@code EnumMap} whose key set, while it holds exactly {@link #KEYS}, is that one shared
      * set: the event's constructor compares the key sets of the values and the functions, which
      * is then the same set (it only reads them; Bukkit's events never add or remove a modifier).
+     * Its null checks of the values and the functions are plain loops ({@link CheckedValues}).
      */
     static final class ModifierMap<V> extends EnumMap<DamageModifier, V> {
         ModifierMap(EnumMap<DamageModifier, ? extends V> m) {
@@ -65,6 +67,11 @@ final class DamageModifiers {
                 }
             }
             return super.keySet();
+        }
+
+        @Override
+        public Collection<V> values() {
+            return new CheckedValues<>(super.values());
         }
     }
 

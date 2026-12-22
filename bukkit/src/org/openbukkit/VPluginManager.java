@@ -453,7 +453,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
     /** Calls the listeners of one priority ({@code null}: all) of an event. */
     void call(Event event, EventPriority only) {
         boolean async = event.isAsynchronous() && !inAsyncEvent();
-        Long outer = ASYNC_EVENT.get();
+        Long outer = async ? ASYNC_EVENT.get() : null;
         if (async) {
             ASYNC_EVENT.set(frame());
         }

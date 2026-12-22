@@ -81,6 +81,9 @@ final class Fixture {
     static final int Y = 200;
     static final String A = "pt00000";
     static final String B = "pt00001";
+    /** The blocks of the dig scenarios (the dug one, one near it, one in the nether): no targets of the random calls. */
+    private static final List<String> DIGS = List.of("dug", "dug2", "far");
+
     private static final UUID OFFLINE = new UUID(0x0102_0304_0506_0708L, 0x090a_0b0c_0d0e_0f10L);
 
     private final BehavePlugin plugin;
@@ -105,6 +108,9 @@ final class Fixture {
         add("console", ConsoleCommandSender.class, Bukkit::getConsoleSender);
         add("air", Block.class, () -> world().getBlockAt(0, Y, 0));
         add("floor", Block.class, () -> world().getBlockAt(0, Y - 1, 0));
+        add("dug", Block.class, () -> world().getBlockAt(1, Y, 1));
+        add("dug2", Block.class, () -> world().getBlockAt(1, Y, -3));
+        add("far", Block.class, () -> nether().getBlockAt(0, 120, 0));
         add("chest", Chest.class, () -> world().getBlockAt(2, Y, 2).getState() instanceof Chest c ? c : null);
         add("sign", Sign.class, () -> world().getBlockAt(-2, Y, 2).getState() instanceof Sign s ? s : null);
         add("chunk", Chunk.class, () -> world().getChunkAt(0, 0));
@@ -195,7 +201,9 @@ final class Fixture {
     }
 
     List<String> targetNames() {
-        return new ArrayList<>(targets.keySet());
+        List<String> names = new ArrayList<>(targets.keySet());
+        names.removeAll(DIGS);
+        return names;
     }
 
     Class<?> apiOf(String name) {

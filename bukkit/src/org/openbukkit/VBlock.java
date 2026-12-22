@@ -146,19 +146,21 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
         return m == Material.WATER || m == Material.LAVA;
     }
 
-    /** {@code getDestroyProgress}: the share of the block the player breaks per tick with what it holds. */
+    /**
+     * {@code getDestroyProgress}: the share of the block the player breaks per tick with what it
+     * holds. The server answers for a player of the block's world; any other player, and a block
+     * an event shows with a state of its own, from the player's values.
+     */
     @Override
     public float getBreakSpeed(org.bukkit.entity.Player player) {
-        VEntityKinds.notNull(player, "Player");
+        VEntityKinds.notNull(player, "player");
+        if (fixedState >= 0) return BlockFacts.breakSpeed(player, fixedState);
+        NativeAccess.requireChunk(world, x >> 4, z >> 4);
         var s = Native.scratch();
-        MemorySegment pos = s.alloc(SoulCore.BlockPos.SIZE);
-        pos.set(JAVA_INT, SoulCore.BlockPos.x, x);
-        pos.set(JAVA_INT, SoulCore.BlockPos.y, y);
-        pos.set(JAVA_INT, SoulCore.BlockPos.z, z);
         MemorySegment out = s.alloc(4);
-        Ctx.check(
-                SoulBlocks.destroy_progress(Ctx.current(), Api.world(world.id), pos, s.uuid(player.getUniqueId()), out),
-                "Block.getBreakSpeed");
+        int status = SoulBlocks.destroy_progress(
+                Ctx.current(), Api.world(world.id), pos(s), s.uuid(player.getUniqueId()), out);
+        if (!Ctx.found(status, "Block.getBreakSpeed")) return BlockFacts.breakSpeed(player, stateId());
         return out.get(JAVA_FLOAT, 0);
     }
 

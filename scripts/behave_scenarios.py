@@ -11,7 +11,8 @@ Steps (besides those of scenario_test.py: con, a, b, wait, chat):
   {eid:<name>}        in a bot step: the entity id of a test entity (pig, zombie, villager, stand,
                       cart, item) or a bot on that server
 Policies: cancel, uncancel, set:<setter>:<pool index>, fuzz:<seed>:<calls> (random API calls inside
-the next handler of that event), call:<target>:<method>[:<arg>...] (one call inside the next handler).
+the next handler of that event), call:<target>:<method>[:<arg>...] (one call inside the next handler;
+several joined by "+").
 
 Besides the fixed scenarios, stories(seed, count) makes seeded connected ones (story-<seed>-<n>).
 """
@@ -25,6 +26,33 @@ def give(material, slot=0):
 
 def survival(who="playerA"):
     return f"bh call {who} setGameMode SURVIVAL"
+
+
+def inside(event, *calls):
+    """The calls run inside the next handler of the event."""
+    return f"bh policy {event} call:" + "+".join(c.replace(" ", ":") for c in calls)
+
+
+# What tree-felling and vein-mining plugins ask in the events of a dig: of the digging player, of
+# another one, of the block dug and of another block.
+DIG_READS = ["dug getBreakSpeed @playerA", "dug getBreakSpeed @playerB", "floor getBreakSpeed @playerA",
+             "floor getBreakSpeed @playerB", "dug getDrops DIAMOND_PICKAXE @playerA",
+             "dug getDrops WOODEN_HOE @playerB", "dug isPreferredTool WOODEN_HOE", "dug isValidTool DIAMOND_PICKAXE"]
+
+
+def dig(block, *steps, tool="diamond_pickaxe[enchantments={efficiency:3}]"):
+    """Bot a (with the tool) and b (stone axe, slowed) in survival, too far from the block at
+    1 200 1 to pick up its drops."""
+    return [survival(), survival("playerB"), "bh call playerA teleport -2.5,200,1.5",
+            "bh call playerB teleport 5.5,200,-3.5", f"bh call world setType 1 200 1 {block}",
+            f"con item replace entity pt00000 weapon.mainhand with {tool}",
+            "con item replace entity pt00001 weapon.mainhand with stone_axe",
+            "con effect give pt00001 mining_fatigue infinite 0", "wait 0.5", *steps]
+
+
+def fell(*steps):
+    """Bot a breaks an oak log with an iron axe."""
+    return dig("OAK_LOG", *steps, "a !dig 1 200 1", "wait 0.7", "a !finish 1 200 1", "wait 0.5", tool="iron_axe")
 
 
 SCENARIOS = [
@@ -63,6 +91,44 @@ SCENARIOS = [
                                              "a !dig 1 200 1", "wait 1", "a !finish 1 200 1", "wait 2"]},
     {"name": "damage-block", "steps": [survival(), "bh call world setType 1 200 1 STONE", "a !dig 1 200 1",
                                        "a !dig 1 200 1"]},
+    # The acting player's data is out of its world in these events: calls that need it answer all the same.
+    {"name": "dig-reads-damage", "steps": dig("STONE", inside("BlockDamageEvent", *DIG_READS), "a !dig 1 200 1")},
+    {"name": "dig-reads-damage-changed", "steps": dig(
+        "STONE", "con effect give pt00000 haste infinite 1",
+        "con attribute pt00000 block_break_speed modifier add behave:dig -0.5 add_value",
+        inside("BlockDamageEvent", *DIG_READS, "playerInventory setItem 0 IRON_PICKAXE", "dug getBreakSpeed @playerA"),
+        "a !dig 1 200 1", "con attribute pt00000 block_break_speed modifier remove behave:dig")},
+    {"name": "dig-reads-interact", "steps": dig("STONE", inside("PlayerInteractEvent", *DIG_READS), "a !dig 1 200 1")},
+    {"name": "dig-reads-progress", "steps": dig(
+        "OBSIDIAN", inside("BlockBreakProgressUpdateEvent", *DIG_READS), "a !dig 1 200 1", "wait 2")},
+    {"name": "dig-reads-break", "steps": fell(
+        inside("BlockBreakEvent", *DIG_READS), inside("BlockDropItemEvent", *DIG_READS),
+        inside("PlayerItemDamageEvent", *DIG_READS))},
+    # Finished too early: the server breaks the block in the player's own tick.
+    {"name": "dig-reads-break-delayed", "steps": dig(
+        "OAK_LOG", inside("BlockBreakEvent", *DIG_READS), "a !dig 1 200 1", "a !finish 1 200 1", "wait 0.8", tool="iron_axe")},
+    {"name": "dig-reads-place", "steps": dig(
+        "STONE", give("STONEx4"), inside("BlockPlaceEvent", *DIG_READS), "a !use -1 199 1 1")},
+    {"name": "dig-reads-click", "steps": dig(
+        "STONE", "bh call playerA openInventory @inventory", "wait 1",
+        inside("InventoryClickEvent", *DIG_READS), "a !click 0", "a !close")},
+    # A block of another world than the players'.
+    {"name": "dig-reads-other-world", "steps": dig(
+        "STONE", "con execute in minecraft:the_nether run forceload add 0 0",
+        "con execute in minecraft:the_nether run setblock 0 120 0 stone",
+        inside("BlockDamageEvent", "far getBreakSpeed @playerA", "far getBreakSpeed @playerB",
+               "far getDrops DIAMOND_PICKAXE @playerA"), "a !dig 1 200 1",
+        "con execute in minecraft:the_nether run setblock 0 120 0 air",
+        "con execute in minecraft:the_nether run forceload remove 0 0")},
+    # Calls that break blocks inside the events: every block drops once.
+    {"name": "dig-breaks-other", "steps": ["con setblock 1 200 -3 oak_log"] + fell(
+        inside("BlockBreakEvent", "playerA breakBlock @dug2"))},
+    {"name": "dig-breaks-own-naturally", "steps": fell(inside("BlockBreakEvent", "dug breakNaturally IRON_AXE"))},
+    {"name": "dig-breaks-own-in-damage", "steps": fell(inside("BlockDamageEvent", "playerA breakBlock @dug"))},
+    {"name": "dig-breaks-own-in-break", "steps": fell(inside("BlockBreakEvent", "playerA breakBlock @dug"))},
+    {"name": "dig-breaks-by-other-player", "steps": fell(inside("BlockDamageEvent", "playerB breakBlock @dug"))},
+    {"name": "dig-breaks-by-other-player-in-break", "steps": fell(
+        inside("BlockBreakEvent", "playerB breakBlock @dug"))},
     {"name": "ignite", "steps": [give("FLINT_AND_STEEL"), "a !use 1 199 1 1", "wait 1"]},
     {"name": "ignite-cancel", "steps": [give("FLINT_AND_STEEL"), "bh policy BlockIgniteEvent cancel",
                                         "a !use 1 199 1 1"]},

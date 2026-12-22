@@ -198,6 +198,24 @@ public abstract class VCustomInventory extends VInventory {
     }
 
     @Override
+    synchronized void putAll(int first, VItemStack[] stacks) {
+        if (container != 0) {
+            refresh();
+            withHandles(
+                    stacks,
+                    (i, handle) -> MenuStates.checkInventory(
+                            SoulInventories.set_container_slot(Native.plugin, container, first + i, handle),
+                            "Inventory.setItem"));
+            long v = version();
+            // Only these changes since the last read: the items stay current without reading them.
+            if (v == seen + stacks.length) {
+                seen = v;
+            }
+        }
+        System.arraycopy(stacks, 0, items, first, stacks.length);
+    }
+
+    @Override
     public int getSize() {
         return items.length;
     }

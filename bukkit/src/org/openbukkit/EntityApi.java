@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
@@ -62,11 +64,16 @@ final class EntityApi {
     static int setSlot(UUID holder, String slot, String snbt) {
         long stack = Api.inventoryStack(snbt);
         try {
-            var s = Native.scratch();
-            return SoulInventories.set_slot(Ctx.current(), s.uuid(holder), s.str(slot), stack);
+            return setSlot(holder, slot, stack);
         } finally {
             Api.release(stack);
         }
+    }
+
+    /** {@link #setSlot(UUID, String, String)} with a stack handle, which stays the caller's. */
+    static int setSlot(UUID holder, String slot, long stack) {
+        var s = Native.scratch();
+        return SoulInventories.set_slot(Ctx.current(), s.uuid(holder), s.str(slot), stack);
     }
 
     /** The key of a namespaced name for a call, failing for a name the server does not know. */
@@ -76,5 +83,27 @@ final class EntityApi {
             throw new IllegalArgumentException(what + ": unknown " + name);
         }
         return key;
+    }
+
+    /** Changes an entity's whole data as one write; an entity that is gone throws. */
+    static void edit(UUID entity, java.util.function.Consumer<java.util.Map<String, Object>> change) {
+        var s = Native.scratch();
+        MemorySegment sink = Native.sink(s);
+        Ctx.check(SoulEntities.nbt_bytes(Ctx.current(), s.uuid(entity), sink), "Entity data");
+        var data = BinaryNbt.read(Native.sunkBytes());
+        change.accept(data);
+        s = Native.scratch();
+        Ctx.check(
+                SoulEntities.load_nbt_bytes(Ctx.current(), s.uuid(entity), bytes(s, BinaryNbt.write(data))),
+                "Entity data");
+    }
+
+    static MemorySegment bytes(Native.Scratch s, byte[] nbt) {
+        MemorySegment raw = s.alloc(Math.max(1, nbt.length));
+        MemorySegment.copy(nbt, 0, raw, JAVA_BYTE, 0, nbt.length);
+        MemorySegment rec = s.alloc(SoulCore.Bytes.SIZE);
+        rec.set(ADDRESS, SoulCore.Bytes.ptr, raw);
+        rec.set(JAVA_LONG, SoulCore.Bytes.len, nbt.length);
+        return rec;
     }
 }

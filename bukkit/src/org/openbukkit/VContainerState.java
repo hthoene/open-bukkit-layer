@@ -471,6 +471,14 @@ public abstract class VContainerState extends VTileState implements Container {
         }
 
         @Override
+        void putAll(int first, VItemStack[] stacks) {
+            NativeBatch.checkStacks(stacks);
+            int split = Math.clamp(left.getSize() - first, 0, stacks.length);
+            left.putAll(first, java.util.Arrays.copyOfRange(stacks, 0, split));
+            right.putAll(first + split - left.getSize(), java.util.Arrays.copyOfRange(stacks, split, stacks.length));
+        }
+
+        @Override
         public org.bukkit.inventory.ItemStack[] getContents() {
             org.bukkit.inventory.ItemStack[] a = left.getContents();
             org.bukkit.inventory.ItemStack[] b = right.getContents();

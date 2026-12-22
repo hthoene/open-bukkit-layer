@@ -498,6 +498,16 @@ public abstract class VBlockInventory extends VInventory {
     }
 
     @Override
+    void putAll(int first, VItemStack[] stacks) {
+        if (first == 0 && stacks.length == size) {
+            setContents(stacks);
+        } else {
+            NativeBatch.checkStacks(stacks);
+            super.putAll(first, stacks);
+        }
+    }
+
+    @Override
     public void setContents(ItemStack[] items) {
         VCustomInventory store = independent();
         if (store != null) {

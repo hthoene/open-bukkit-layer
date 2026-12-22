@@ -1219,7 +1219,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
                     org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>
             defaultModifiers(NamespacedKey item, org.bukkit.inventory.EquipmentSlot slot) {
         org.openbukkit.jvm.Native.scratch();
-        long stack = Api.stack("{id:" + Snbt.quote(item.toString()) + ",count:1}");
+        long stack = Api.stackOrEmpty("{id:" + Snbt.quote(item.toString()) + ",count:1}");
         String component;
         try {
             component = org.openbukkit.jvm.Native.readString(buf -> org.openbukkit.abi.SoulItems.component(

@@ -51,6 +51,14 @@ public abstract class VMountInventory extends VInventory
         Ctx.check(EntityApi.setSlot(mount.getUniqueId(), name(index), VItemStack.snbt(stack)), "Inventory.setItem");
     }
 
+    @Override
+    void putAll(int first, VItemStack[] stacks) {
+        withHandles(
+                stacks,
+                (i, handle) -> Ctx.check(
+                        EntityApi.setSlot(mount.getUniqueId(), name(first + i), handle), "Inventory.setItem"));
+    }
+
     /** The saddle and body slots, then the chest slots the server has for the mount. */
     @Override
     public int getSize() {

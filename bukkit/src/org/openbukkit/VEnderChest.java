@@ -72,6 +72,15 @@ public abstract class VEnderChest extends VInventory {
     }
 
     @Override
+    void putAll(int first, VItemStack[] stacks) {
+        player.requireSession();
+        withHandles(
+                stacks,
+                (i, handle) -> MenuStates.checkInventory(
+                        EntityApi.setSlot(player.getUniqueId(), slotName(first + i), handle), "Inventory.setItem"));
+    }
+
+    @Override
     public int getSize() {
         return SIZE;
     }

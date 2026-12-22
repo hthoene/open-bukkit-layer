@@ -217,6 +217,39 @@ public final class VEntityKinds {
                 "Entity data");
     }
 
+    /**
+     * Sets the item saved under {@code key} (null or empty: none). The old item goes whole: a merge
+     * would leave its components in the new one, and an empty item would change nothing.
+     */
+    static void setItem(Entity e, String key, ItemStack item) {
+        Map<String, Object> value = compound(Snbt.write(itemNbt(item)));
+        if (VEntity.editRemoved(e, d -> putItem(d, key, value))) {
+            return;
+        }
+        Map<String, Object> detached = detached(e);
+        if (detached != null) {
+            putItem(detached, key, value);
+            return;
+        }
+        if (e instanceof VEntity v && v.shadow != null) {
+            Map<String, Object> data = nbt(e);
+            putItem(data, key, value);
+            NmsMode.setShadowData(v.shadow, Snbt.write(data));
+            return;
+        }
+        if (SoulEntities.hostMinor() < 25) {
+            merge(e, key, value);
+            return;
+        }
+        if (e instanceof VEntity v) v.checkSession();
+        EntityApi.edit(e.getUniqueId(), data -> putItem(data, key, value));
+    }
+
+    private static void putItem(Map<String, Object> data, String key, Map<String, Object> item) {
+        if (item.isEmpty()) data.remove(key);
+        else data.put(key, item);
+    }
+
     static void removeField(Entity entity, String... path) {
         if (VEntity.editRemoved(entity, data -> removeFrom(data, path, 0))) return;
         if (entity instanceof VEntity v && v.shadow != null) {

@@ -103,19 +103,24 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
     }
 
     private int write(EquipmentSlot slot, ItemStack item) {
-        var state = entity.draft;
         String snbt = VItemStack.snbt(item);
         if (entity.removedData != null) return keep(slot, snbt);
-        if (state == null || state.handle() == 0) {
-            int status = EntityApi.setSlot(entity.getUniqueId(), names(slot)[0], snbt);
-            return status != SoulCore.STATUS_OK && entity.adoptRemoved() ? keep(slot, snbt) : status;
-        }
         long stack = Api.inventoryStack(snbt);
         try {
-            return SoulEntities.set_prepared_slot(Native.plugin, state.prepared, index(slot), stack);
+            return write(slot, item, stack);
         } finally {
             Api.release(stack);
         }
+    }
+
+    /** Writes {@code stack}, the handle of {@code item}, into a slot of an entity that is there. */
+    private int write(EquipmentSlot slot, ItemStack item, long stack) {
+        var state = entity.draft;
+        if (state == null || state.handle() == 0) {
+            int status = EntityApi.setSlot(entity.getUniqueId(), names(slot)[0], stack);
+            return status != SoulCore.STATUS_OK && entity.adoptRemoved() ? keep(slot, VItemStack.snbt(item)) : status;
+        }
+        return SoulEntities.set_prepared_slot(Native.plugin, state.prepared, index(slot), stack);
     }
 
     @Override
@@ -260,9 +265,13 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
     @Override
     public void setArmorContents(ItemStack[] items) {
         EquipmentSlot[] slots = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
-        for (int i = 0; i < slots.length; i++) {
-            setItem(slots[i], items != null && i < items.length ? items[i] : null);
+        VItemStack[] stacks = VInventory.copies(items, slots.length);
+        if (entity.removedData != null) {
+            for (int i = 0; i < slots.length; i++) setItem(slots[i], stacks[i]);
+            return;
         }
+        VInventory.withHandles(
+                stacks, (i, handle) -> Ctx.check(write(slots[i], stacks[i], handle), "EntityEquipment.setItem"));
     }
 
     @Override

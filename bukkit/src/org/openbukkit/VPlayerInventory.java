@@ -130,6 +130,15 @@ public abstract class VPlayerInventory extends VHumanInventory {
     }
 
     @Override
+    void putAll(int first, VItemStack[] stacks) {
+        player.requireSession();
+        withHandles(
+                stacks,
+                (i, handle) -> MenuStates.checkInventory(
+                        EntityApi.setSlot(player.getUniqueId(), name(first + i), handle), "PlayerInventory.setItem"));
+    }
+
+    @Override
     public Player getHolder() {
         return player;
     }

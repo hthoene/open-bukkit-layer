@@ -59,6 +59,19 @@ public abstract class VMobInventory extends VInventory {
                 "Inventory.setItem");
     }
 
+    @Override
+    void putAll(int first, VItemStack[] stacks) {
+        if (container != null) {
+            Ctx.check(NativeBatch.setSlots(container, first, stacks), "Inventory.setItem");
+            return;
+        }
+        withHandles(
+                stacks,
+                (i, handle) -> Ctx.check(
+                        EntityApi.setSlot(mob.getUniqueId(), "mob.inventory." + (first + i), handle),
+                        "Inventory.setItem"));
+    }
+
     /** A container entity (a chest or hopper minecart, a chest boat) with a menu of its own, else null. */
     Entity containerEntity() {
         return container != null ? mob : null;

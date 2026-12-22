@@ -222,6 +222,12 @@ public abstract class VMenuInventory extends VInventory {
         } else player.sendMenuSlot(menuIndex(index), stack);
     }
 
+    @Override
+    void putAll(int first, VItemStack[] stacks) {
+        NativeBatch.checkStacks(stacks);
+        super.putAll(first, stacks);
+    }
+
     /** Whether no slot of the menu has a stack staged (a menu the server has not opened yet is empty). */
     boolean stagedEmpty() {
         if (staged != null) {

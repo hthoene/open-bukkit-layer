@@ -200,7 +200,7 @@ final class VEntityProjectiles {
             if (item == null || item.isEmpty()) {
                 throw new IllegalArgumentException("The item cannot be empty");
             }
-            merge(this, "item", VEntityKinds.itemNbt(item));
+            VEntityKinds.setItem(this, "item", item);
         }
 
         @Override
@@ -220,7 +220,7 @@ final class VEntityProjectiles {
 
         @Override
         default void setWeapon(ItemStack weapon) {
-            merge(this, "weapon", VEntityKinds.itemNbt(weapon));
+            VEntityKinds.setItem(this, "weapon", weapon);
         }
 
         @Override
@@ -262,7 +262,7 @@ final class VEntityProjectiles {
             if (item == null || item.isEmpty()) {
                 throw new IllegalArgumentException("The item cannot be empty");
             }
-            merge(this, "Item", VEntityKinds.itemNbt(item));
+            VEntityKinds.setItem(this, "Item", item);
         }
     }
 
@@ -347,7 +347,7 @@ final class VEntityProjectiles {
 
         @Override
         default void setDisplayItem(ItemStack item) {
-            merge(this, "Item", VEntityKinds.itemNbt(item));
+            VEntityKinds.setItem(this, "Item", item);
         }
     }
 
@@ -452,11 +452,10 @@ final class VEntityProjectiles {
 
         @Override
         default void setItem(ItemStack item) {
-            merge(
+            VEntityKinds.setItem(
                     this,
                     "FireworksItem",
-                    VEntityKinds.itemNbt(
-                            item == null || item.isEmpty() ? ItemStack.of(Material.FIREWORK_ROCKET) : item));
+                    item == null || item.isEmpty() ? ItemStack.of(Material.FIREWORK_ROCKET) : item);
         }
     }
 

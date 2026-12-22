@@ -113,8 +113,12 @@ public abstract class VServerWorlds extends VServerAccess {
                                     : "the server has no named world generators")
                             + "; the server's generator is used");
         }
+        // As Paper: the world type is one of the Overworld, the Nether and the End have only their
+        // normal terrain. A world created before keeps the generator its folder holds.
+        org.bukkit.WorldType type =
+                creator.environment() == World.Environment.NORMAL ? creator.type() : org.bukkit.WorldType.NORMAL;
         if (generator == null) {
-            generator = switch (creator.type()) {
+            generator = switch (type) {
                 case FLAT -> "flat";
                 case AMPLIFIED -> "amplified";
                 case LARGE_BIOMES -> "large_biomes";
@@ -143,7 +147,7 @@ public abstract class VServerWorlds extends VServerAccess {
             // As Paper: a plugin generator's Vanilla parts are those of the creator's world type
             int base = chunkGenerator == null
                     ? 0
-                    : switch (creator.type()) {
+                    : switch (type) {
                         case FLAT -> SoulWorlds.WORLD_CREATE_FLAG_FLAT_BASE;
                         case AMPLIFIED -> SoulWorlds.WORLD_CREATE_FLAG_AMPLIFIED_BASE;
                         case LARGE_BIOMES -> SoulWorlds.WORLD_CREATE_FLAG_LARGE_BIOMES_BASE;

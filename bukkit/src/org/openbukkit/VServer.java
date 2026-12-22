@@ -175,6 +175,12 @@ public abstract class VServer extends VServerWorlds {
         return e != null ? e.player() : null;
     }
 
+    /** Whether the player is still logging in: it has no saved state yet, its inventory is empty. */
+    boolean loggingIn(VPlayer player) {
+        Pending e = pending.get(player.getUniqueId());
+        return e != null && e.player() == player && !player.isOnline();
+    }
+
     void dropPending(UUID id) {
         pending.remove(id);
     }

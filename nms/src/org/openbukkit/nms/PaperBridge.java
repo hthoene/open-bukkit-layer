@@ -116,10 +116,16 @@ public final class PaperBridge {
 
     /**
      * Paper's {@code ServerGamePacketListenerImpl.chat(message, signed, async)}: the player says
-     * the message as if the client sent it (chat events, then everyone gets it).
+     * the message as if the client sent it (chat events, then everyone gets it). With {@code
+     * async} on any thread, without it refused off the main thread.
      */
-    public static void chat(Object listener, Object message) {
-        ((org.bukkit.entity.Player) craftPlayer(listener)).chat((String) message);
+    public static void chat(Object listener, Object message, boolean async) {
+        Object player = craftPlayer(listener);
+        if (async) {
+            Nms.host().say(player, (String) message);
+        } else {
+            ((org.bukkit.entity.Player) player).chat((String) message);
+        }
     }
 
     /**

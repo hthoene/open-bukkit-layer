@@ -463,6 +463,11 @@ public abstract class VPlayer extends VPlayerDisplay
                         == com.destroystokyo.paper.ClientOption.ChatVisibility.FULL) {
             PaperRefusals.PLAYER_CHAT.check();
         }
+        say(message);
+    }
+
+    /** Says the message in chat, from any thread. */
+    void say(String message) {
         var s = Native.scratch();
         // as Paper: a plugin's line is a system message, which no decoration event sees
         Events.Chat.API.set(Boolean.TRUE);

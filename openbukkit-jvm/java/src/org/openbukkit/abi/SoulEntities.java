@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 1.23: its constants, records and functions. */
+/** Interface soulshale.entities 1.24: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 23;
+    public static final int VERSION_MINOR = 24;
 
     // Constants prop.
     public static final int PROP_HEALTH = 1;
@@ -356,6 +356,7 @@ public final class SoulEntities {
     public static final int TELEPORT_FLAG_VELOCITY_Y = 64;
     public static final int TELEPORT_FLAG_VELOCITY_Z = 128;
     public static final int TELEPORT_FLAG_VELOCITY_ROTATION = 256;
+    public static final int TELEPORT_FLAG_VEHICLE = 512;
 
     // Constants entity_limits.
     public static final int ENTITY_LIMITS_MAX_BOX_SIDE = 2048;
@@ -482,7 +483,7 @@ public final class SoulEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 23;
+    public static final int MINOR = 24;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

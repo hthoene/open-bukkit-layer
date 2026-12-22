@@ -1035,9 +1035,7 @@ final class NmsBridge extends NmsFakeHost {
     public void teleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {
         VPlayer p = FakeSpawn.player(player);
         if (p != null) {
-            p.teleport(
-                    new Location(world(dimension), x, y, z, yaw, pitch),
-                    org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.UNKNOWN);
+            p.teleportSeated(new Location(world(dimension), x, y, z, yaw, pitch));
         }
     }
 

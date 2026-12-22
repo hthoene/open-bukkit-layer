@@ -311,7 +311,7 @@ def run_steps(side, steps, results, label):
         word, _, rest = s.partition(" ")
         if word == "bh":
             r = side.behave(rest)
-            if rest.startswith(("call ", "genworld ")):
+            if rest.startswith(("call ", "genworld ", "shop ")):
                 results.setdefault(label + "/calls", []).append(r)
             elif rest.startswith("chain "):
                 results.setdefault(label + "/calls", []).extend(r if isinstance(r, list) else [r])

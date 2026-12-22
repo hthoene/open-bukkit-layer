@@ -273,6 +273,25 @@ SCENARIOS = [
         "chat:connected": [r"voice: svc connected", r"voice: plasmo connected"],
         "chat:heard": [r"voice: svc connected true, location sound frames [1-9]\d{2,}, categories \[[^\]]*music_discs",
                        r"voice: plasmo connected true, source audio frames ([1-9]\d{2,}), decrypted \1\b"]}},
+    # Axiom's No Clip: its PlayerFailMoveEvent listener lets a flying player with the Axiom client
+    # mod (!axiom answers its handshake) through blocks and lets it make far moves. Without the
+    # mod, without the permission (bot b) or not flying the wall sets the player back.
+    {"name": "Axiom", "plugins": ["Axiom Paper Plugin"], "mask": NUMBERS, "steps": [
+        "fill -4 199 5 8 199 30 smooth_stone", "fill -4 200 2 8 204 3 stone", "probe listen fail_move",
+        "a !fly", "a !noclip 0 0 5", "wait 2", "probe no_mod xz pt00000", "probe no_mod_events fail_moves",
+        "a !axiom", "until a axiom:.enabled", "chat handshake", "con tp pt00000 0.5 200 0.5 90 10", "wait 1",
+        "a !fly", "a !noclip 0 0 5", "wait 2", "probe through xz pt00000", "probe through_events fail_moves",
+        "a !noclip 0 0 -3", "wait 2", "probe inside xz pt00000", "a !noclip 0 0 3", "wait 2",
+        "a !noclip 0 0 -12 12", "wait 1", "probe far xz pt00000", "probe far_events fail_moves",
+        "con tp pt00000 0.5 200 0.5", "a !unfly", "a !noclip 0 0 5", "wait 2", "probe walking xz pt00000",
+        "probe walking_events fail_moves",
+        "con gamemode survival pt00000", "probe may_fly allow_flight pt00000", "con tp pt00000 0.5 200 0.5", "wait 1",
+        "a !fly", "a !noclip 0 0 5", "wait 2", "probe survival xz pt00000", "probe survival_events fail_moves",
+        "con tp pt00000 0.5 200 0.5", "a !unfly", "a !noclip 0 0 5", "wait 2", "probe survival_walking xz pt00000",
+        "probe survival_walking_events fail_moves",
+        "b !axiom", "b !fly", "b !noclip 0 0 5", "wait 2", "probe no_permission xz pt00001",
+        "probe no_permission_events fail_moves", "a !axiom report", "chat channels",
+    ], "expect": {"through": [r"^\[0\.5, 5\.5\]$"], "survival": [r"^\[0\.5, 5\.5\]$"]}},
     # Emotecraft relays an emote to the players that see its sender from its Netty handler
     # (Entity.getTrackedBy on the network thread); the start and the stop of an emote are relayed.
     {"name": "Emotecraft", "plugins": ["Emotecraft"], "steps": [
@@ -1414,7 +1433,7 @@ SCENARIOS = [
 # The fixed set: popular plugins with their main commands, run every night (CI) with the jars
 # pinned in scripts/plugins.lock.json (scripts/scenario-test.sh --suite).
 SUITE = [
-    "Player interaction actions",
+    "Axiom", "Player interaction actions",
     "Block break statistics", "Interaction drops", "Inventory session",
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "PlotSquared world creation (NMS mode)", "Multiverse-Core",
     "LuckPerms",

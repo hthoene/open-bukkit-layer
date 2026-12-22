@@ -8,7 +8,6 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -49,7 +48,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     protected VWorld(long handle, String key, String name) {
         super(handle, key);
         this.name = name;
-        this.uid = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+        this.uid = WorldApi.uid(handle, key);
     }
 
     /**

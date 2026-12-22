@@ -251,6 +251,7 @@ final class Generators {
             var info = VGenWorldInfo.create(
                     name,
                     dimension,
+                    WorldApi.uid(w, w.get(JAVA_INT, SoulSlots.GenWorld.size), SoulSlots.GenWorld.uid, dimension),
                     w.get(JAVA_LONG, SoulSlots.GenWorld.seed),
                     w.get(JAVA_INT, SoulSlots.GenWorld.min_y),
                     w.get(JAVA_INT, SoulSlots.GenWorld.height));

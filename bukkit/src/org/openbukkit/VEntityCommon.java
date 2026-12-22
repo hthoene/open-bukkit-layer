@@ -663,11 +663,15 @@ public abstract class VEntityCommon extends VEntityBase {
 
     /**
      * Whether this facade answers as a removed entity: it removed it, or another facade did
-     * ({@link #REMOVED}) and this one now shares that facade's kept state.
+     * ({@link #REMOVED}) and this one now shares that facade's kept state. Never a player: its
+     * object lives on through world changes, and the facade its viewers' untrack event holds does not.
      */
     final boolean adoptRemoved() {
         if (removedData != null) {
             return true;
+        }
+        if (this instanceof org.bukkit.entity.Player) {
+            return false;
         }
         VEntityCommon from = REMOVED.get(uuid);
         if (from == null || from == this || from.removedData == null) {

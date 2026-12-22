@@ -24,6 +24,7 @@ import java.util.UUID;
 final class VirtualChannel extends AbstractChannel {
     private static final ChannelMetadata METADATA = new ChannelMetadata(false);
     private static volatile DefaultEventLoop loop;
+    private static volatile DefaultEventLoop timers;
 
     private final ChannelConfig config = new DefaultChannelConfig(this);
     private final UUID player;
@@ -119,30 +120,56 @@ final class VirtualChannel extends AbstractChannel {
         return moved;
     }
 
-    /** Ends the shared event loop, if it runs. */
+    /** Ends the shared event loop and the timers, if they run. */
     static synchronized void shutdown() {
         if (loop != null) {
             loop.shutdownGracefully(0, 1, java.util.concurrent.TimeUnit.SECONDS);
             loop = null;
         }
+        if (timers != null) {
+            timers.shutdownGracefully(0, 1, java.util.concurrent.TimeUnit.SECONDS);
+            timers = null;
+        }
     }
 
-    /** The shared event loop. */
+    /**
+     * The shared event loop. The server thread waits for it at a login ({@link LoginConnections#open})
+     * with the layer's lock held, so nothing that may wait for a world runs on it: a world's thread
+     * may wait for that lock. Such tasks run on {@link #timers}.
+     */
     static EventLoop loop() {
         DefaultEventLoop l = loop;
         if (l == null) {
             synchronized (VirtualChannel.class) {
                 if (loop == null) {
-                    loop = new DefaultEventLoop(r -> {
-                        Thread t = new Thread(r, "Open Bukkit Layer NMS network");
-                        t.setDaemon(true);
-                        return t;
-                    });
+                    loop = start("Open Bukkit Layer NMS network");
                 }
                 l = loop;
             }
         }
         return l;
+    }
+
+    /** The thread of the timed tasks: the tap's check and what plugins schedule on a tapped channel. */
+    static EventLoop timers() {
+        DefaultEventLoop l = timers;
+        if (l == null) {
+            synchronized (VirtualChannel.class) {
+                if (timers == null) {
+                    timers = start("Open Bukkit Layer NMS timers");
+                }
+                l = timers;
+            }
+        }
+        return l;
+    }
+
+    private static DefaultEventLoop start(String name) {
+        return new DefaultEventLoop(r -> {
+            Thread t = new Thread(r, name);
+            t.setDaemon(true);
+            return t;
+        });
     }
 
     @Override

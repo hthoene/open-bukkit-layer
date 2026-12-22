@@ -219,7 +219,21 @@ public abstract class VServer extends VServerWorlds {
         }
     }
 
+    /** The player whose quit this thread handles or handled last. */
+    private static final ThreadLocal<java.lang.ref.WeakReference<VPlayer>> LEFT = new ThreadLocal<>();
+
+    /**
+     * The player {@code id} that just quit on this thread: the server takes it off its vehicle
+     * after the quit event, and the exit events still name the player, as on Paper. Null for others.
+     */
+    static VPlayer justLeft(UUID id) {
+        java.lang.ref.WeakReference<VPlayer> left = LEFT.get();
+        VPlayer player = left == null ? null : left.get();
+        return player != null && player.getUniqueId().equals(id) ? player : null;
+    }
+
     void left(VPlayer player) {
+        LEFT.set(new java.lang.ref.WeakReference<>(player));
         players.remove(player.getUniqueId(), player);
         joinOrder.remove(player);
         connectOrder.remove(player);

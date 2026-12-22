@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.slots 1.13: its constants, records and functions. */
+/** Interface soulshale.slots 1.14: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulSlots {
     private SoulSlots() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 13;
+    public static final int VERSION_MINOR = 14;
 
     // Constants gen_stage.
     public static final int GEN_STAGE_AFTER_SURFACE = 1;
@@ -225,13 +225,14 @@ public final class SoulSlots {
     /** Record DensityInstance: layout, size and field offsets. */
     public static final class DensityInstance {
         private DensityInstance() {}
-        public static final long SIZE = 32;
+        public static final long SIZE = 40;
         public static final long size = 0;
         public static final long instance = 8;
         public static final long min = 16;
         public static final long max = 20;
         public static final long axes = 24;
         public static final long flags = 28;
+        public static final long key = 32;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -239,7 +240,8 @@ public final class SoulSlots {
             JAVA_FLOAT.withName("min"),
             JAVA_FLOAT.withName("max"),
             JAVA_INT.withName("axes"),
-            JAVA_INT.withName("flags")).withName("DensityInstance");
+            JAVA_INT.withName("flags"),
+            JAVA_LONG.withName("key")).withName("DensityInstance");
     }
 
     /** Record DensityGrid: layout, size and field offsets. */
@@ -365,7 +367,7 @@ public final class SoulSlots {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.slots";
     public static final int MAJOR = 1;
-    public static final int MINOR = 13;
+    public static final int MINOR = 14;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

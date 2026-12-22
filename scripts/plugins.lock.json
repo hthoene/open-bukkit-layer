@@ -78,10 +78,12 @@
     "sha256": "eba0b94c784b4ed9bfe35df7fb83b51942b794fb75594b68597456642d225a7c"
   },
   "EcoItems": {
-    "source": "url",
-    "url": "https://api.spiget.org/v2/resources/117785/download",
+    "source": "build",
     "version": "2026.50",
-    "sha256": "8c574da17e3a5b12d91ac4c0ad8c46eacc0f72c41964db98920b49338c32fcfb"
+    "url": "https://codeload.github.com/Auxilor/EcoItems/tar.gz/refs/tags/2026.50",
+    "sha256": "331fbd3da05ec1530b7f809d449c99c4d3fe422f3b48326e0d72da6a2f877ca2",
+    "command": "./gradlew --no-daemon -Pfree -Pkotlin.jvm.target.validation.mode=ignore libreforgeJar",
+    "artifact": "bin/*.jar"
   },
   "Emotecraft": {
     "source": "modrinth:pZ2wrerK",

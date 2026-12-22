@@ -608,6 +608,11 @@ SCENARIOS = [
     {"name": "open-mob-inventory", "steps": [
         "con summon villager 1.5 200 -1.5 {Tags:[\"binv\"],NoAI:1b}",
         "bh call playerA openInventory @tag:binv", "wait 1", "a !close"]},
+    # An item larger than any packet, written and read back on every way items take.
+    {"name": "inventory-large-items", "events": [], "steps": [
+        "con setblock -4 202 -4 stone", "con summon item_frame -4 202 -3 {Facing:3b}", "wait 1",
+        *(f"bh large {way}" for way in (
+        "player", "enderchest", "custom", "chest", "blockstate", "equipment", "entities", "bytes"))]},
     {"name": "inventory-close-api", "steps": ["bh call playerA openInventory @inventory", "wait 1",
                                               "bh call playerA closeInventory"]},
     {"name": "use-snowball", "steps": [give("SNOWBALLx4"), "a !useitem", "wait 2"]},

@@ -205,16 +205,9 @@ final class NativeBatch {
     /** {@link #setSlots} with a stack without components as its item and count, without SNBT. */
     private static int setContents(Holder holder, int first, ItemStack[] stacks) {
         int n = stacks.length;
-        long[] handles = null;
+        // Handles first: making one may use the scratch memory.
+        long[] handles = handles(stacks);
         try {
-            // Handles first: making one may use the scratch memory.
-            for (int i = 0; i < n; i++) {
-                ItemStack stack = stacks[i];
-                if (stack != null && !stack.isEmpty() && VItemStack.of(stack).plainItemId() <= 0) {
-                    if (handles == null) handles = new long[n];
-                    handles[i] = handle(stack);
-                }
-            }
             long size = SoulInventories.SlotContent.SIZE;
             var s = Native.scratch();
             // The records straight into the scratch memory.
@@ -236,10 +229,41 @@ final class NativeBatch {
             }
             return SoulInventories.set_slot_contents(Ctx.current(), holder.record(s), first, s.items(data, n));
         } finally {
-            if (handles != null) {
-                for (long h : handles) {
-                    Api.release(h);
+            release(handles);
+        }
+    }
+
+    /**
+     * Fails for stacks the server refuses, before an inventory that is written slot by slot takes
+     * the first of them.
+     */
+    static void checkStacks(ItemStack[] stacks) {
+        release(handles(stacks));
+    }
+
+    /** The handles of the stacks with components (0 for the others); null without any. */
+    private static long[] handles(ItemStack[] stacks) {
+        long[] handles = null;
+        try {
+            for (int i = 0; i < stacks.length; i++) {
+                ItemStack stack = stacks[i];
+                if (stack != null && !stack.isEmpty() && VItemStack.of(stack).plainItemId() <= 0) {
+                    if (handles == null) handles = new long[stacks.length];
+                    Native.scratch();
+                    handles[i] = handle(stack);
                 }
+            }
+            return handles;
+        } catch (RuntimeException e) {
+            release(handles);
+            throw e;
+        }
+    }
+
+    private static void release(long[] handles) {
+        if (handles != null) {
+            for (long h : handles) {
+                Api.release(h);
             }
         }
     }

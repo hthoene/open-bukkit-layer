@@ -39,7 +39,7 @@ public final class ItemDefaults {
     /** The default component {@code id} of {@code item} as SNBT, null when the item has none. */
     static String component(NamespacedKey item, String id) {
         Native.scratch();
-        long stack = Api.stack("{id:" + Snbt.quote(item.toString()) + ",count:1}");
+        long stack = Api.stackOrEmpty("{id:" + Snbt.quote(item.toString()) + ",count:1}");
         if (stack == SoulCore.ITEM_STACK_EMPTY) {
             return null;
         }
@@ -77,7 +77,7 @@ public final class ItemDefaults {
 
     /** The furnace burn time of the item in ticks ({@code minecraft:cooking_fuel}), 0 for no fuel. */
     public static int fuelTicks(NamespacedKey item) {
-        long stack = Api.stack("{id:" + Snbt.quote(item.toString()) + ",count:1}");
+        long stack = Api.stackOrEmpty("{id:" + Snbt.quote(item.toString()) + ",count:1}");
         if (stack == SoulCore.ITEM_STACK_EMPTY) {
             return 0;
         }

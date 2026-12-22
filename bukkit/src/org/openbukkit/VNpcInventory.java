@@ -90,6 +90,12 @@ public abstract class VNpcInventory extends VHumanInventory {
     }
 
     @Override
+    synchronized void putAll(int first, VItemStack[] stacks) {
+        NativeBatch.checkStacks(stacks);
+        super.putAll(first, stacks);
+    }
+
+    @Override
     public HumanEntity getHolder() {
         return npc instanceof HumanEntity h ? h : null;
     }

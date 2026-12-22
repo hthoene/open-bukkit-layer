@@ -12,6 +12,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.jvm.Native;
 
 /**
  * What every inventory of the layer shares: the Bukkit operations (add, remove, find, contents)
@@ -27,6 +28,52 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     /** Puts a stack (null or empty: nothing) into a slot. */
     abstract void put(int index, VItemStack stack);
+
+    /**
+     * Puts stacks into the slots from {@code first} on. The kinds whose slots the server keeps
+     * make every stack's handle before the first write ({@link #withHandles}): a stack the
+     * server refuses then leaves the inventory as it was.
+     */
+    void putAll(int first, VItemStack[] stacks) {
+        for (int i = 0; i < stacks.length; i++) {
+            put(first + i, stacks[i]);
+        }
+    }
+
+    /** What is done with the handle of each stack. */
+    interface HandleWriter {
+        void write(int i, long handle);
+    }
+
+    /** Makes the server's handles of all stacks, then calls {@code writer} for each in order. */
+    static void withHandles(VItemStack[] stacks, HandleWriter writer) {
+        long[] handles = new long[stacks.length];
+        try {
+            for (int i = 0; i < stacks.length; i++) {
+                if (stacks[i] != null) {
+                    Native.scratch();
+                    handles[i] = Api.inventoryStack(stacks[i].toSnbt());
+                }
+            }
+            for (int i = 0; i < stacks.length; i++) {
+                writer.write(i, handles[i]);
+            }
+        } finally {
+            for (long handle : handles) {
+                Api.release(handle);
+            }
+        }
+    }
+
+    /** {@code items} as {@code count} own copies, null for empty and missing ones. */
+    static VItemStack[] copies(ItemStack[] items, int count) {
+        VItemStack[] out = new VItemStack[count];
+        for (int i = 0; items != null && i < count && i < items.length; i++) {
+            ItemStack item = items[i];
+            out[i] = item == null || item.isEmpty() ? null : VItemStack.of(item).clone();
+        }
+        return out;
+    }
 
     /**
      * A mirror's change: written when the slot still holds what the mirror held before, then read
@@ -91,9 +138,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
             throw new IllegalArgumentException(
                     "Invalid inventory size (" + items.length + "); expected " + contentsSize() + " or less");
         }
-        for (int i = 0; i < contentsSize(); i++) {
-            setItem(i, i < items.length ? items[i] : null);
-        }
+        putAll(0, copies(items, contentsSize()));
     }
 
     @Override
@@ -107,9 +152,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
             throw new IllegalArgumentException(
                     "Invalid inventory size (" + items.length + "); expected " + storageSize() + " or less");
         }
-        for (int i = 0; i < storageSize(); i++) {
-            setItem(i, i < items.length ? items[i] : null);
-        }
+        putAll(0, copies(items, storageSize()));
     }
 
     private int limit(ItemStack item) {

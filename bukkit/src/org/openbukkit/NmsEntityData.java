@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.MemorySegment;
 import java.util.List;
@@ -56,22 +53,13 @@ final class NmsEntityData extends NmsEdits implements EntityHost {
     @Override
     public void load(UUID entity, byte[] nbt) {
         var s = Native.scratch();
-        known(SoulEntities.load_nbt_bytes(Ctx.current(), s.uuid(entity), bytes(s, nbt)), "Entity.load");
+        known(SoulEntities.load_nbt_bytes(Ctx.current(), s.uuid(entity), EntityApi.bytes(s, nbt)), "Entity.load");
     }
 
     @Override
     public void merge(UUID entity, byte[] nbt) {
         var s = Native.scratch();
-        known(SoulEntities.merge_nbt_bytes(Ctx.current(), s.uuid(entity), bytes(s, nbt)), "Entity data");
-    }
-
-    private static MemorySegment bytes(Native.Scratch s, byte[] nbt) {
-        MemorySegment raw = s.alloc(Math.max(1, nbt.length));
-        MemorySegment.copy(nbt, 0, raw, JAVA_BYTE, 0, nbt.length);
-        MemorySegment rec = s.alloc(SoulCore.Bytes.SIZE);
-        rec.set(ADDRESS, SoulCore.Bytes.ptr, raw);
-        rec.set(JAVA_LONG, SoulCore.Bytes.len, nbt.length);
-        return rec;
+        known(SoulEntities.merge_nbt_bytes(Ctx.current(), s.uuid(entity), EntityApi.bytes(s, nbt)), "Entity data");
     }
 
     @Override

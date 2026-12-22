@@ -788,7 +788,7 @@ final class VEntityObjects {
 
         @Override
         default void setItemStack(ItemStack item) {
-            merge(this, "item", VEntityKinds.itemNbt(item));
+            VEntityKinds.setItem(this, "item", item);
         }
 
         @Override
@@ -901,7 +901,7 @@ final class VEntityObjects {
                 merge(this, "Item", new java.util.LinkedHashMap<String, Object>());
                 return;
             }
-            merge(this, "Item", VEntityKinds.itemNbt(item));
+            VEntityKinds.setItem(this, "Item", item);
         }
 
         @Override
@@ -979,10 +979,10 @@ final class VEntityObjects {
 
         @Override
         default void setItem(ItemStack item) {
-            merge(this, "Item", VEntityKinds.itemNbt(item));
+            VEntityKinds.setItem(this, "Item", item);
         }
 
-        /** Sets the item; the data merge plays no sound either way. */
+        /** Sets the item; the data change plays no sound either way. */
         @Override
         default void setItem(ItemStack item, boolean playSound) {
             setItem(item);
@@ -1266,7 +1266,7 @@ final class VEntityObjects {
 
         @Override
         default void setItem(ItemStack item) {
-            merge(this, "item", VEntityKinds.itemNbt(item));
+            VEntityKinds.setItem(this, "item", item);
         }
 
         @Override
@@ -1289,10 +1289,8 @@ final class VEntityObjects {
 
         @Override
         default void setItem(ItemStack item) {
-            merge(
-                    this,
-                    "Item",
-                    VEntityKinds.itemNbt(item == null || item.isEmpty() ? ItemStack.of(Material.ENDER_EYE) : item));
+            VEntityKinds.setItem(
+                    this, "Item", item == null || item.isEmpty() ? ItemStack.of(Material.ENDER_EYE) : item);
         }
     }
 

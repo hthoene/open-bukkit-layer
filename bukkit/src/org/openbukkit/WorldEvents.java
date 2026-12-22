@@ -869,15 +869,9 @@ final class WorldEvents {
         MethodHandle set = ITEMS_SETTERS.computeIfAbsent(
                 fn, a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), SoulCore.Fn.ItemsSetFn));
         List<Long> handles = new ArrayList<>(stacks.size());
+        RuntimeException refused;
         try (Arena arena = Arena.ofConfined()) {
-            for (ItemStack stack : stacks) {
-                if (stack != null && !stack.getType().isAir() && stack.getAmount() > 0) {
-                    long h = Api.stack(VItemStack.snbt(stack));
-                    if (h != SoulCore.ITEM_STACK_EMPTY) {
-                        handles.add(h);
-                    }
-                }
-            }
+            refused = Api.stacks(stacks, handles);
             MemorySegment array = arena.allocate(JAVA_LONG, Math.max(1, handles.size()));
             for (int i = 0; i < handles.size(); i++) {
                 array.setAtIndex(JAVA_LONG, i, handles.get(i));
@@ -891,6 +885,7 @@ final class WorldEvents {
         } finally {
             handles.forEach(Api::release);
         }
+        if (refused != null) throw refused;
     }
 
     /** The drops and experience a player's death event decided, for its drops event. */

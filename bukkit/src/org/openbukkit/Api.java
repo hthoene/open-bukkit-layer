@@ -7,6 +7,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.MemorySegment;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.openbukkit.abi.*;
@@ -143,11 +144,39 @@ public final class Api {
 
     // ----- Item stacks: handles the host owns; the layer's item model reads and writes SNBT.
 
-    /** A new stack handle from SNBT; 0 (the empty stack) for empty or unreadable text. */
+    /**
+     * A new stack handle from SNBT; 0 (the empty stack) for empty text. Fails for a stack the
+     * server refuses: written as the empty stack, it would be lost.
+     */
     public static long stack(String snbt) {
-        if (snbt == null || snbt.isEmpty()) {
+        if (snbt == null || snbt.isEmpty() || snbt.equals("{}")) {
             return SoulCore.ITEM_STACK_EMPTY;
         }
+        var s = Native.scratchKept();
+        MemorySegment out = s.alloc(8);
+        Ctx.check(SoulItems.from_snbt(Native.plugin, s.str(snbt), out), "Item stack");
+        return out.get(JAVA_LONG, 0);
+    }
+
+    /**
+     * Adds a handle for every stack that is not empty; the failure of one the server refuses. The
+     * others still count: a list left as it was would give items a plugin took a second time.
+     */
+    static RuntimeException stacks(List<org.bukkit.inventory.ItemStack> stacks, List<Long> handles) {
+        RuntimeException refused = null;
+        for (org.bukkit.inventory.ItemStack stack : stacks) {
+            if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) continue;
+            try {
+                handles.add(stack(VItemStack.snbt(stack)));
+            } catch (RuntimeException e) {
+                refused = e;
+            }
+        }
+        return refused;
+    }
+
+    /** {@link #stack} for a question about an item type; 0 for a type the server does not know. */
+    static long stackOrEmpty(String snbt) {
         var s = Native.scratchKept();
         MemorySegment out = s.alloc(8);
         return SoulItems.from_snbt(Native.plugin, s.str(snbt), out) == SoulCore.STATUS_OK
@@ -167,10 +196,12 @@ public final class Api {
     }
 
     static String takeInventory(long stack) {
-        String text = take(stack);
-        if (stack != SoulCore.ITEM_STACK_EMPTY && text.isEmpty())
+        try {
+            return take(stack);
+        } catch (IllegalStateException e) {
             MenuStates.checkInventory(SoulCore.STATUS_ERROR, "Inventory item");
-        return text;
+            throw e;
+        }
     }
 
     /** The SNBT of a stack handle; empty for the empty stack. */
@@ -189,10 +220,14 @@ public final class Api {
         }
     }
 
-    /** The SNBT of a stack handle, then releases it. */
+    /** The SNBT of a stack handle, then releases it; fails when it cannot be read. */
     public static String take(long stack) {
         try {
-            return snbt(stack);
+            String text = snbt(stack);
+            if (stack != SoulCore.ITEM_STACK_EMPTY && text.isEmpty()) {
+                throw new IllegalStateException("Unreadable item stack");
+            }
+            return text;
         } finally {
             release(stack);
         }

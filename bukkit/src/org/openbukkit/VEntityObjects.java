@@ -89,6 +89,7 @@ final class VEntityObjects {
                 org.bukkit.entity.minecart.SpawnerMinecart.class, VEntityMinecarts.KSpawnerMinecart.class);
         VEntityKinds.register(HopperMinecart.class, VEntityMinecarts.KHopperMinecart.class);
         VEntityKinds.register(ExplosiveMinecart.class, VEntityMinecarts.KExplosiveMinecart.class);
+        VEntityKinds.register(org.bukkit.entity.Cushion.class, KCushion.class);
         VEntityKinds.register(Painting.class, KPainting.class);
         VEntityKinds.register(EvokerFangs.class, KEvokerFangs.class);
         VEntityKinds.register(OminousItemSpawner.class, KOminousItemSpawner.class);
@@ -1208,6 +1209,19 @@ final class VEntityObjects {
     }
 
     // ----- Paintings, evoker fangs, ominous item spawners, eyes of ender, mannequins, copper golems
+
+    public interface KCushion extends org.bukkit.entity.Cushion {
+        @Override
+        default org.bukkit.DyeColor getColor() {
+            var color = VEntityKinds.named(org.bukkit.DyeColor.class, nbt(this).get("color"));
+            return color == null ? org.bukkit.DyeColor.WHITE : color;
+        }
+
+        @Override
+        default void setColor(org.bukkit.DyeColor color) {
+            merge(this, "color", color.name().toLowerCase(java.util.Locale.ROOT));
+        }
+    }
 
     public interface KPainting extends Painting {
         @Override

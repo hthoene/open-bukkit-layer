@@ -108,6 +108,8 @@ INIT_DEFAULTS = ["con difficulty easy", "con weather clear", "con gamerule advan
                  "con gamerule advance_weather true", "con gamerule random_tick_speed 3", "con gamerule pvp true",
                  "con time set 0", "wait 1"]
 
+GOLD = 'Inventory:[{id:"gold_ingot",count:3}]'
+
 SCENARIOS = [
     # A resource pack server on the game port (Vystorm-Core): at its start it downloads its pack over
     # the Minecraft port, where a Netty handler it added through Paper's channel listeners answers.
@@ -172,6 +174,17 @@ SCENARIOS = [
         r'"answers": \["IRON_SWORD/IRON_HELMET"\]', r'"same": true', r'"threw": \[\]',
         r'"validAtEnd": false', r'"written": "DIAMOND_SWORD"',
     ]}},
+    # The inventories of mobs from their spawn until they are gone (Prism reads them in the death event), and
+    # that what they carry drops once: with the event's drops, not at all when a plugin clears those.
+    {"name": "Inventories of mobs", "plugins": [], "steps": [
+        "con gamerule mob_griefing false", "probe listen mob_inventories", *[
+            f"con summon {mob} {x} 200 -2 {{NoAI:1b,Tags:[carrier],{name}{data}}}"
+            for x, mob, data in (
+                (1, "pillager", GOLD), (2, "piglin", "IsImmuneToZombification:1b," + GOLD), (3, "allay", GOLD),
+                (4, "villager", GOLD), (5, "donkey", 'ChestedHorse:1b,Items:[{Slot:0b,id:"gold_ingot",count:3}]'))
+            for name in ("", 'CustomName:"cleared",')],
+        "wait 1", "con kill @e[tag=carrier]", "wait 6", "probe carried mob_inventories_result",
+    ], "expect": {"carried": [r'"PILLAGER": \["spawn', r'"PIGLIN": \["spawn', r'"ground": \{"CHEST": 1,']}},
     {"name": "Removal data", "plugins": [], "steps": [
         "probe data removal_data pt00000",
     ], "expect": {"data": [r'^\["PLUGIN/true/true/42", "PLUGIN/false/false/null"\]$']}},
@@ -1664,13 +1677,18 @@ FLOWS = [
     # the blocks back. Prism reads the NBT of every dead mob through NBT-API (getHandle of an entity
     # made with World.createEntity).
     {"name": "Flow: Prism", "plugins": ["Prism", "NBT-API"], "mask": NUMBERS,
-     "expect": {"built": ['"minecraft:oak_planks": 2'], "rolled_back": ['"minecraft:air": 3']}, "steps": [
+     "expect": {"built": ['"minecraft:oak_planks": 2'], "rolled_back": ['"minecraft:air": 3'],
+                "chat:mobs": ["pillager", "piglin"]}, "steps": [
         "con setblock 4 200 -2 stone", "con setblock 6 200 2 chest[facing=west]", "wait 1",
         "con item replace entity pt00001 hotbar.0 with oak_planks 16", "b !slot 0",
         "b !use 2 199 2 1", "b !use 3 199 2 1", "b !dig 4 200 -2", "wait 2",
         "b !use 6 200 2 1", "wait 1", "b !close",
         "con summon zombie 6 200 -2 {NoAI:1b,Health:1f}", "con summon cow 2 200 -2 {NoAI:1b}", "wait 2",
         "b !attack {eid:world 6 200 -2 2 ZOMBIE}", "wait 2", "con kill @e[type=cow]", "wait 2",
+        # Prism reads the inventory of every dying mob that has one.
+        "con summon pillager 2 200 -2 {NoAI:1b,Inventory:[{id:arrow,count:3}]}",
+        "con summon piglin 4 200 -2 {NoAI:1b,IsImmuneToZombification:1b,Inventory:[{id:gold_ingot,count:3}]}",
+        "wait 1", "con kill @e[type=pillager]", "con kill @e[type=piglin]", "wait 2",
         "con gamemode survival pt00001", "con kill pt00001", "wait 6",
         "probe built blocks world 2 200 2 4 200 2",
         "a /pr l a:block-place r:30", "wait 4", "chat placed", "a /pr l a:block-break r:30", "wait 4", "chat broken",

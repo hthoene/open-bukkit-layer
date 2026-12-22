@@ -525,6 +525,22 @@ public final class Impl {
         return missing;
     }
 
+    /**
+     * The API methods a class generated for {@code base} and {@code extra} has only as stubs that throw "not
+     * implemented yet", by the interface that declares them (the self test's guard).
+     */
+    static java.util.List<String> stubs(Class<?> base, Class<?>... extra) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (Method m :
+                missingMethods(base, java.util.List.of(extra), new HashSet<>()).values()) {
+            boolean clone = m.getName().equals("clone") && m.getParameterCount() == 0 && concreteClone(base) != null;
+            if (!clone && !(m.isBridge() && covariant(m) != null)) {
+                out.add(m.getDeclaringClass().getSimpleName() + "." + m.getName());
+            }
+        }
+        return out;
+    }
+
     /** Methods that call the inherited {@link Mirrored} one, declared on the generated class itself. */
     private static void mirrorMethods(
             java.lang.classfile.ClassBuilder cb, Class<?> base, java.util.List<Class<?>> extra) {

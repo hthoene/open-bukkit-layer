@@ -932,7 +932,17 @@ final class VEntityMobState {
         }
     }
 
-    public interface KLootableEntity extends com.destroystokyo.paper.loottable.LootableEntityInventory {
+    public interface KLootableEntity extends com.destroystokyo.paper.loottable.LootableEntityInventory, VLootRecords {
+        @Override
+        default Object lootTag(String key) {
+            return VEntityKinds.nbt(getEntity()).get(key);
+        }
+
+        @Override
+        default void lootTag(String key, Object value) {
+            VEntityKinds.merge(getEntity(), key, value);
+        }
+
         @Override
         default Entity getEntity() {
             return (Entity) this;

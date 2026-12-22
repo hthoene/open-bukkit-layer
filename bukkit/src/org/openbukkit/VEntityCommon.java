@@ -589,6 +589,7 @@ public abstract class VEntityCommon extends VEntityBase {
     final Object[] dataNow() {
         if (removedData != null || this instanceof org.bukkit.entity.Player) return null;
         var before = nbt();
+        VMobInventory.keepSlots(this, before);
         double gravity = getDefaultGravity();
         boolean living = this instanceof org.bukkit.entity.LivingEntity;
         return new Object[] {

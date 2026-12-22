@@ -41,14 +41,23 @@ final class VTileKinds {
             Map.entry("minecraft:chest", new Kind(VContainerState.VChest.class)),
             Map.entry("minecraft:trapped_chest", new Kind(VContainerState.VChest.class)),
             Map.entry(
-                    "minecraft:barrel", new Kind(VContainerState.class, org.bukkit.block.Barrel.class, VLidded.class)),
+                    "minecraft:barrel",
+                    new Kind(VContainerState.class, org.bukkit.block.Barrel.class, VLidded.class, VLootRecords.class)),
             Map.entry(
                     "minecraft:shulker_box",
-                    new Kind(VContainerState.class, org.bukkit.block.ShulkerBox.class, VLidded.class)),
+                    new Kind(
+                            VContainerState.class,
+                            org.bukkit.block.ShulkerBox.class,
+                            VLidded.class,
+                            VLootRecords.class)),
             Map.entry("minecraft:dispenser", new Kind(VBlockSources.VDispenser.class)),
             Map.entry("minecraft:dropper", new Kind(VBlockSources.VDropper.class)),
-            Map.entry("minecraft:hopper", new Kind(VContainerState.class, org.bukkit.block.Hopper.class)),
-            Map.entry("minecraft:crafter", new Kind(VContainerState.class, org.bukkit.block.Crafter.class)),
+            Map.entry(
+                    "minecraft:hopper",
+                    new Kind(VContainerState.class, org.bukkit.block.Hopper.class, VLootRecords.class)),
+            Map.entry(
+                    "minecraft:crafter",
+                    new Kind(VContainerState.class, org.bukkit.block.Crafter.class, VLootRecords.class)),
             Map.entry("minecraft:furnace", new Kind(VContainerState.VFurnace.class, VBlockRound3.KFurnaceSpeed.class)),
             Map.entry(
                     "minecraft:blast_furnace",

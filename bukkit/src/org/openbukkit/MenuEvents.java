@@ -152,7 +152,7 @@ final class MenuEvents {
     /** Smithing tables, grindstones (Bukkit's event), stonecutters, looms and cartography tables (Paper's). */
     private static Events.State prepare(MemorySegment e) {
         VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.ResultPrepareEvent.player));
-        if (p == null || !Events.listens(PrepareInventoryResultEvent.class)) {
+        if (p == null || p.closesQuietly || !Events.listens(PrepareInventoryResultEvent.class)) {
             return null;
         }
         String type = str(e, SoulEvents.ResultPrepareEvent.menu_type);
@@ -174,6 +174,7 @@ final class MenuEvents {
     private static Events.State tradeResult(MemorySegment e) {
         VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.ResultPrepareEvent.player));
         if (p == null
+                || p.closesQuietly
                 || !Events.listens(io.papermc.paper.event.inventory.TradeResultUpdateEvent.class)
                 || !(view(p, "minecraft:merchant") instanceof org.bukkit.inventory.view.MerchantView view)) {
             return null;

@@ -92,6 +92,7 @@ final class DamageModifiers {
     private static final int BYPASSES_EFFECTS = 4;
     private static final int BYPASSES_RESISTANCE = 8;
     private static final int BYPASSES_ENCHANTMENTS = 16;
+    private static final int BYPASSES_COOLDOWN = 32;
 
     /** The tags of {@code type} that decide which modifiers apply, as bits; none for no type. */
     static int tags(DamageType type) {
@@ -102,10 +103,47 @@ final class DamageModifiers {
                 | (DamageTypeTags.BYPASSES_ARMOR.isTagged(type) ? BYPASSES_ARMOR : 0)
                 | (DamageTypeTags.BYPASSES_EFFECTS.isTagged(type) ? BYPASSES_EFFECTS : 0)
                 | (DamageTypeTags.BYPASSES_RESISTANCE.isTagged(type) ? BYPASSES_RESISTANCE : 0)
-                | (DamageTypeTags.BYPASSES_ENCHANTMENTS.isTagged(type) ? BYPASSES_ENCHANTMENTS : 0);
+                | (DamageTypeTags.BYPASSES_ENCHANTMENTS.isTagged(type) ? BYPASSES_ENCHANTMENTS : 0)
+                | (DamageTypeTags.BYPASSES_COOLDOWN.isTagged(type) ? BYPASSES_COOLDOWN : 0);
     }
 
     record Modifiers(Map<DamageModifier, Double> values, Map<DamageModifier, Function<Double, Double>> functions) {}
+
+    /**
+     * What a hit within the cool-down of the victim's last hit does not deal: that hit's damage
+     * ({@code LivingEntity.hurtServer}); 0 outside the cool-down or for a type that ignores it.
+     */
+    static double cooldownReduction(LivingEntity victim, int tags) {
+        if ((tags & BYPASSES_COOLDOWN) != 0) {
+            return 0.0;
+        }
+        try {
+            int ticks = victim.getNoDamageTicks();
+            return ticks > 0 && ticks > victim.getMaximumNoDamageTicks() / 2 ? victim.getLastDamage() : 0.0;
+        } catch (RuntimeException e) {
+            return 0.0;
+        }
+    }
+
+    /** {@code m} with {@code dealt} ({@link #cooldownReduction}) taken off the base damage first. */
+    static Modifiers withCooldown(Modifiers m, double dealt) {
+        if (dealt <= 0.0) {
+            return m;
+        }
+        EnumMap<DamageModifier, Function<Double, Double>> f = new EnumMap<>(m.functions());
+        f.put(DamageModifier.INVULNERABILITY_REDUCTION, d -> -Math.min(d, dealt));
+        EnumMap<DamageModifier, Double> v = new EnumMap<>(DamageModifier.class);
+        double left = m.values().get(DamageModifier.BASE);
+        v.put(DamageModifier.BASE, left);
+        for (var entry : f.entrySet()) {
+            if (entry.getKey() != DamageModifier.BASE) {
+                double reduction = entry.getValue().apply(left);
+                v.put(entry.getKey(), reduction);
+                left += reduction;
+            }
+        }
+        return new Modifiers(v, f);
+    }
 
     /**
      * The modifiers of {@code amount} damage of {@code type} to {@code victim}, whose enchantments

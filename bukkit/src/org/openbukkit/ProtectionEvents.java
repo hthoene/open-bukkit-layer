@@ -198,7 +198,9 @@ final class ProtectionEvents {
         }
         Entity drop = WorldEvents.entity(
                 (VWorld) p.getWorld(), Events.uuid(e, SoulEvents.PlayerItemEvent.entity), "minecraft:item");
-        return drop instanceof Item item ? EventStates.Fire.of(e, new PlayerDropItemEvent(p, item)) : null;
+        if (!(drop instanceof Item item)) return null;
+        ((VEntity) item).unadded = true;
+        return EventStates.Fire.of(e, new PlayerDropItemEvent(p, item)).then(() -> ((VEntity) item).unadded = false);
     }
 
     /**

@@ -2,6 +2,7 @@
 package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import com.destroystokyo.paper.event.player.PlayerAttackEntityCooldownResetEvent;
@@ -33,6 +34,7 @@ import org.bukkit.event.entity.EntityPoseChangeEvent;
 import org.bukkit.inventory.ItemStack;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.jvm.Native;
 
 /**
  * Native events 1.11 → Paper events: attack cooldown resets, landings and pose changes (gameplay
@@ -53,6 +55,13 @@ final class PaperEvents {
 
     /** {@code menu_flag.CLIENT} of 2.11: the player closed the menu itself. */
     static final int MENU_CLIENT = 2;
+
+    /** Why the server closed a menu itself ({@code menu_flag} of events 1.48). */
+    static final int MENU_REPLACED = 4;
+
+    static final int MENU_WORLD_LEFT = 8;
+    static final int MENU_PLAYER_LEFT = 16;
+    static final int MENU_UNUSABLE = 32;
 
     /** The items whose use throws a projectile ({@code PLAYER_LAUNCH_PROJECTILE}). */
     private static final Set<Material> THROWN = Set.of(
@@ -78,9 +87,10 @@ final class PaperEvents {
     }
 
     /**
-     * {@code BLOCK_DROP} of a block a player broke → {@code BlockDropItemEvent}. The drops are
-     * not item entities yet: the event gets stand-ins whose stacks the listeners may change or
-     * remove; what is left drops.
+     * {@code BLOCK_DROP} of a block a player broke → {@code BlockDropItemEvent} with the item
+     * entities the server made, not in the world yet: what the listeners leave in the list joins
+     * it after the event. A host before events 1.48 names stacks only: the event gets stand-ins
+     * whose stacks the listeners may change or remove.
      */
     static Events.State blockDrop(MemorySegment e) {
         VWorld w = Events.world(e, SoulEvents.BlockDropEvent.world);
@@ -91,7 +101,7 @@ final class PaperEvents {
         }
         Block block = WorldEvents.block(w, p);
         int id = e.get(JAVA_INT, SoulEvents.BlockDropEvent.state);
-        String nbt = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.BlockDropEvent.SIZE
+        String nbt = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.BlockDropEvent.entities
                 ? Events.str(e, SoulEvents.BlockDropEvent.block_entity)
                 : "";
         BlockState state = nbt.isEmpty()
@@ -100,6 +110,20 @@ final class PaperEvents {
         Location at = new Location(w, p[0] + 0.5, p[1] + 0.5, p[2] + 0.5);
         List<ItemStack> stacks = WorldEvents.stacks(e, SoulEvents.BlockDropEvent.drops);
         List<Item> items = new ArrayList<>();
+        int made = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.BlockDropEvent.SIZE
+                ? WorldEvents.count(e, SoulEvents.BlockDropEvent.entities)
+                : 0;
+        if (made > 0) {
+            MemorySegment ids = WorldEvents.items(e, SoulEvents.BlockDropEvent.entities, SoulCore.Uuid.SIZE);
+            for (int i = 0; i < made; i++) {
+                UUID uuid = Native.uuid(ids.asSlice(i * SoulCore.Uuid.SIZE, SoulCore.Uuid.SIZE));
+                if (WorldEvents.entity(w, uuid, "minecraft:item") instanceof Item item) {
+                    ((VEntity) item).unadded = true;
+                    items.add(item);
+                }
+            }
+            return new MadeDrops(e, new BlockDropItemEvent(block, state, player, items));
+        }
         for (ItemStack s : stacks) {
             items.add(droppedItem(w, at, s));
         }
@@ -124,6 +148,42 @@ final class PaperEvents {
                 changed = modified;
             }
         };
+    }
+
+    /**
+     * {@code BlockDropItemEvent} of item entities that join the world after it: the server adds
+     * those left in the list (its {@code add} bytes), this one the entities listeners put there.
+     */
+    private static final class MadeDrops extends Events.State {
+        private final BlockDropItemEvent event;
+        private final List<Item> made;
+
+        MadeDrops(MemorySegment e, BlockDropItemEvent event) {
+            super(e);
+            this.event = event;
+            made = List.copyOf(event.getItems());
+        }
+
+        @Override
+        void stage(EventPriority priority) {
+            Layer.server.pluginManager.call(event, priority);
+            MemorySegment add = WorldEvents.items(header, SoulEvents.BlockDropEvent.add, 1);
+            for (int i = 0; i < made.size(); i++) {
+                boolean kept = !event.isCancelled() && event.getItems().contains(made.get(i));
+                add.set(JAVA_BYTE, i, kept ? (byte) 1 : (byte) 0);
+            }
+        }
+
+        @Override
+        void done() {
+            for (Item item : made) ((VEntity) item).unadded = false;
+            if (event.isCancelled()) return;
+            for (Item item : event.getItems()) {
+                if (!made.contains(item) && VWorldGaps.Unspawned.isUnspawned(item)) {
+                    VWorldGaps.Unspawned.spawn(item, null, item.getWorld());
+                }
+            }
+        }
     }
 
     /** A stand-in for an item entity that does not exist yet: its stack, type, world and place. */

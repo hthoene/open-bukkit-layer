@@ -144,6 +144,8 @@ KNOWN_EVENTS = [
     (r"^slime$", lambda e: e.get("ev", "").startswith("Slime")
      or e.get("ev") in ("EntityJumpEvent", "EntityLandEvent") and e.get("f", {}).get("getEntityType") == "SLIME",
      "a slime turns, jumps and lands at random times (Vanilla's random)"),
+    (r"^bucket-fill$", lambda e: e.get("ev") in ("BlockFromToEvent", "FluidLevelChangeEvent"),
+     "the water of the scenario flows every 5 ticks: how far it came before the bot takes its source is timing"),
     (r"^bat-wake$", lambda e: e.get("ev") == "EntityLandEvent" and e.get("f", {}).get("getEntityType") == "BAT",
      "a woken bat flutters towards random spots (Vanilla's random): whether and where it touches the ground is random"),
     (r"^lightning$", lambda e: e.get("ev") == "BlockIgniteEvent",
@@ -599,6 +601,10 @@ def compare_events(a, b):
                  "soulshale": b if not isinstance(b, dict) else b.get("error")}] if a != b else []
     sync_a = [e for e in a["events"] if not e.get("async") and e.get("ev") not in UNORDERED]
     sync_b = [e for e in b["events"] if not e.get("async") and e.get("ev") not in UNORDERED]
+    # Soulshale sends the command tree of a world change with the next tick: when it comes among the
+    # events of that change is no difference, whether it comes is.
+    for events in (sync_a, sync_b):
+        events.sort(key=lambda e: e.get("ev") == "PlayerCommandSendEvent")
     unordered_a = sorted(ev_key(e) + " " + json.dumps(e.get("f"), sort_keys=True) for e in a["events"] if e.get("ev") in UNORDERED)
     unordered_b = sorted(ev_key(e) + " " + json.dumps(e.get("f"), sort_keys=True) for e in b["events"] if e.get("ev") in UNORDERED)
     if unordered_a != unordered_b and not STARTUP:

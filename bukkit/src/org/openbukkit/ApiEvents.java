@@ -169,7 +169,7 @@ final class ApiEvents {
         Entity outer = ANNOUNCING.get();
         ANNOUNCING.set(entity);
         try {
-            if (Events.listens(EntityRemoveFromWorldEvent.class)) {
+            if (!(entity instanceof VEntity v && v.unadded) && Events.listens(EntityRemoveFromWorldEvent.class)) {
                 call(new EntityRemoveFromWorldEvent(entity, entity.getWorld()));
             }
             if (Events.listens(EntityRemoveEvent.class)) {

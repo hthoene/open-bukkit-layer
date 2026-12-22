@@ -83,9 +83,9 @@ final class Fixture {
     static final String B = "pt00001";
     /**
      * The blocks of the dig scenarios (the dug one, one near it, one in the nether) and the open menu's top
-     * inventory: no targets of the random calls.
+     * inventory, the first item and the item list of the last block drop event: no targets of the random calls.
      */
-    private static final List<String> DIGS = List.of("dug", "dug2", "far", "top");
+    private static final List<String> DIGS = List.of("dug", "dug2", "far", "top", "drop", "drops");
 
     private static final UUID OFFLINE = new UUID(0x0102_0304_0506_0708L, 0x090a_0b0c_0d0e_0f10L);
 
@@ -93,6 +93,8 @@ final class Fixture {
     private final Map<String, Class<?>> apis = new LinkedHashMap<>();
     private final Map<String, Supplier<Object>> targets = new LinkedHashMap<>();
     private final Map<String, Entity> entities = new TreeMap<>();
+    private List<Item> drops = List.of();
+    private Item drop;
     private Scoreboard board;
     private BossBar bar;
     private Inventory inventory;
@@ -114,6 +116,8 @@ final class Fixture {
         add("dug", Block.class, () -> world().getBlockAt(1, Y, 1));
         add("dug2", Block.class, () -> world().getBlockAt(1, Y, -3));
         add("far", Block.class, () -> nether().getBlockAt(0, 120, 0));
+        add("drop", Item.class, () -> drop);
+        add("drops", List.class, () -> drops);
         add("chest", Chest.class, () -> world().getBlockAt(2, Y, 2).getState() instanceof Chest c ? c : null);
         add("sign", Sign.class, () -> world().getBlockAt(-2, Y, 2).getState() instanceof Sign s ? s : null);
         add("chunk", Chunk.class, () -> world().getChunkAt(0, 0));
@@ -223,6 +227,12 @@ final class Fixture {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** A block drop event starts: its items are the targets {@code drop} and {@code drops}. */
+    void dropping(List<Item> items) {
+        drops = items;
+        drop = items.isEmpty() ? null : items.get(0);
     }
 
     /** The inventory of the container block at {@code x,y,z}; null without one. */

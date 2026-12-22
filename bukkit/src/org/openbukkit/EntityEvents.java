@@ -205,7 +205,9 @@ final class EntityEvents {
         int portal = e.get(JAVA_INT, SoulEvents.PortalEvent.portal);
         EntityPortalEvent event;
         if (who instanceof Player p) {
-            if (!Events.listens(PlayerPortalEvent.class)) {
+            // as Paper: a player leaves the End by a respawn, which has PlayerRespawnEvent
+            if (!Events.listens(PlayerPortalEvent.class)
+                    || portal == SoulEvents.PORTAL_KIND_END && RespawnEvents.isEnd(from)) {
                 return null;
             }
             PlayerTeleportEvent.TeleportCause cause = switch (portal) {

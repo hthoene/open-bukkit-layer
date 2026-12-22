@@ -100,6 +100,11 @@ items:
     name: '&7Info'
 """
 
+# What the settings that all worlds share here are in a new world.
+INIT_DEFAULTS = ["con difficulty easy", "con weather clear", "con gamerule advance_time true",
+                 "con gamerule advance_weather true", "con gamerule random_tick_speed 3", "con gamerule pvp true",
+                 "con time set 0", "wait 1"]
+
 SCENARIOS = [
     # A resource pack server on the game port (Vystorm-Core): at its start it downloads its pack over
     # the Minecraft port, where a Netty handler it added through Paper's channel listeners answers.
@@ -782,9 +787,17 @@ SCENARIOS = [
     {"name": "World creation reentrancy", "plugins": ["local:reentrancy"],
      "files": {"soulshale.toml": 'profile = "paper"\n\n[plugins.openbukkit]\nauto-update = false\n\n'
                                  '[performance.threads]\ncompute = 16\n'},
-     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], "steps": [
+     # Paper 26.4 ignores the generator of a world a plugin creates: what it generated has no reference.
+     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+", r"[Pp]repared spawn|[Ss]pawn point|persistent chunks",
+              r"World \S+: created|New world|Loaded world",
+              r"reentrancy check \S+ (blocks|highest block|steps|world from)"], "steps": [
         "con reentrancy create reentrant", "wait 20", "probe worlds worlds",
         "run check reentrancy check reentrant",
+        # What WorldInitEvent reads and sets, in a world of the server's generator and of a plugin's.
+        # Time, weather, difficulty and rules are the server's here, a world's own on Paper: as in a
+        # new world before each.
+        *INIT_DEFAULTS, "run settings reentrancy settings init_server", "wait 5",
+        *INIT_DEFAULTS, "run settings_plugin reentrancy settings init_plugin plugin", "wait 5",
     ]},
     # Block containers, merchants and block data as plugins use them (local:containers, see its
     # ContainersPlugin): what the plugin reads and what the world holds after the tick (comparator

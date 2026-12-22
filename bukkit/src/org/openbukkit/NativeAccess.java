@@ -155,6 +155,34 @@ public final class NativeAccess {
         return changed.get(JAVA_INT, 0) != 0;
     }
 
+    /**
+     * {@code Level.setBlock} with Vanilla's update flags as they are (blocks 1.15), loading the
+     * chunk when needed; whether the block changed.
+     */
+    static boolean setBlock(VWorld world, int x, int y, int z, int state, int flags) {
+        // UPDATE_NEIGHBORS, or the shapes around it (no UPDATE_KNOWN_SHAPE)
+        boolean physics = (flags & 1) != 0 || (flags & 16) == 0;
+        if (physics) PaperRefusals.blockPlace(state, () -> state(world, x, y, z));
+        int load = physics ? preparePhysics(world, x, z) : 0;
+        int mode = SoulBlocks.SET_MODE_VANILLA_FLAGS | (flags & VANILLA_FLAGS) << 16 | load;
+        for (boolean loaded = false; ; loaded = true) {
+            var s = Native.scratch();
+            MemorySegment changed = s.alloc(4);
+            int status = SoulBlocks.set(Ctx.current(), world(s, world), s.pos(x, y, z), state, mode, changed);
+            if (notLoaded(status) && !loaded && loadChunk(world.id, x >> 4, z >> 4)) {
+                continue;
+            }
+            if (notLoaded(status) || status == SoulCore.STATUS_WRONG_OWNER) {
+                return false;
+            }
+            Ctx.check(status, "block write");
+            return changed.get(JAVA_INT, 0) != 0;
+        }
+    }
+
+    /** All of {@code Block}'s update flags. */
+    private static final int VANILLA_FLAGS = 0x3ff;
+
     /** The text of a block state id, e.g. {@code minecraft:oak_log[axis=y]}; null for an unknown id. */
     public static String stateName(int state) {
         String[] table = names;

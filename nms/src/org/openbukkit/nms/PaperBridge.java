@@ -206,7 +206,7 @@ public final class PaperBridge {
     }
 
     /**
-     * {@code BlockEntity.loadWithComponents(input)} has changed a block entity: it keeps Bukkit's
+     * {@code BlockEntity.loadWithComponents(input)} or {@code loadCustomOnly} has changed a block entity: it keeps Bukkit's
      * persistent data ({@code PublicBukkitValues}) of {@code input}; one of a shadow level goes
      * back to Soulshale.
      */
@@ -217,6 +217,14 @@ public final class PaperBridge {
                 ((net.minecraft.world.level.storage.ValueInput) input)
                         .read(BukkitValues.KEY, net.minecraft.nbt.CompoundTag.CODEC)
                         .orElse(null));
+        if (blockEntity.getLevel() instanceof ShadowLevel level) {
+            level.saveBlockEntity(blockEntity);
+        }
+    }
+
+    /** A block entity took the data of an item ({@code applyComponents}): one of a shadow level goes to Soulshale. */
+    public static void blockEntityApplied(Object entity) {
+        var blockEntity = (net.minecraft.world.level.block.entity.BlockEntity) entity;
         if (blockEntity.getLevel() instanceof ShadowLevel level) {
             level.saveBlockEntity(blockEntity);
         }

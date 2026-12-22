@@ -51,7 +51,7 @@ final class ShadowEntities implements LevelEntityGetter<Entity> {
             return current != null && current.getId() == id ? current : null;
         }
         String dimension = level.dimensionName();
-        return Nms.host().readWorld(dimension, () -> (Entity) Nms.host().entity(dimension, id));
+        return Nms.host().readWorld(dimension, () -> asked((Entity) Nms.host().entity(dimension, id)));
     }
 
     @Override
@@ -60,7 +60,14 @@ final class ShadowEntities implements LevelEntityGetter<Entity> {
             return here(Mirrors.byUuid(id));
         }
         String dimension = level.dimensionName();
-        return Nms.host().readWorld(dimension, () -> (Entity) Nms.host().entity(dimension, id));
+        return Nms.host().readWorld(dimension, () -> asked((Entity) Nms.host().entity(dimension, id)));
+    }
+
+    private static Entity asked(Entity e) {
+        if (e != null) {
+            EntityEdits.asked(e);
+        }
+        return e;
     }
 
     @Override

@@ -604,10 +604,21 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
      * before it is added).
      */
     EventStates.Fire announcedBy(EventStates.Fire fire, boolean fresh) {
+        return announcedBy(fire, fresh, null);
+    }
+
+    /** {@link #announcedBy(EventStates.Fire, boolean)}; {@code last} runs after the last stage, the entity still awaiting its spawn. */
+    EventStates.Fire announcedBy(EventStates.Fire fire, boolean fresh, Runnable last) {
         if (fire == null) return null;
         inAnnouncingEvent = true;
         this.fresh = fresh;
-        return fire.then(() -> inAnnouncingEvent = false);
+        return fire.then(() -> {
+            try {
+                if (last != null) last.run();
+            } finally {
+                inAnnouncingEvent = false;
+            }
+        });
     }
 
     /** Whether a read answers a fresh entity's value: the entity is not in the world yet. */

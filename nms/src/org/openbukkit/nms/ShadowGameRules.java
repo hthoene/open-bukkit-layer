@@ -49,6 +49,10 @@ final class ShadowGameRules extends GameRules {
         return rule.serialize(get(rule));
     }
 
+    String dimensionName() {
+        return dimension;
+    }
+
     /** The world in Soulshale; null while it has no Bukkit world yet. */
     private Object world() {
         try {

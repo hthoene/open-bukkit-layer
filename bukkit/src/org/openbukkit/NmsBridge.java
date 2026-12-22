@@ -25,7 +25,7 @@ import org.openbukkit.nms.NmsHost;
  * The layer's side of NMS mode: Soulshale's state and effects for the shadow server, through the
  * layer's API objects and the plugin ABI. Loaded only in NMS mode (links Mojang's, NMS module's).
  */
-final class NmsBridge extends NmsFakeHost {
+final class NmsBridge extends NmsWorldHost {
     private NmsBridge() {}
 
     private static final NmsBridge INSTANCE = new NmsBridge();
@@ -620,17 +620,13 @@ final class NmsBridge extends NmsFakeHost {
     }
 
     @Override
-    public List<UUID> onlinePlayers() {
-        return List.copyOf(Layer.server.players.keySet());
+    public boolean online(UUID uuid) {
+        return Layer.server.players.containsKey(uuid);
     }
 
-    static VWorld world(String dimension) {
-        for (org.bukkit.World w : Layer.server.getWorlds()) {
-            if (((VWorld) w).dimensionKey().equals(dimension)) {
-                return (VWorld) w;
-            }
-        }
-        throw new IllegalArgumentException("no world " + dimension);
+    @Override
+    public List<UUID> onlinePlayers() {
+        return List.copyOf(Layer.server.players.keySet());
     }
 
     @Override
@@ -645,16 +641,6 @@ final class NmsBridge extends NmsFakeHost {
         }
         var entity = ((net.minecraft.commands.CommandSourceStack) stack).getEntity();
         return entity != null ? bukkitEntity(entity) : Layer.server.getConsoleSender();
-    }
-
-    @Override
-    public java.util.concurrent.CompletableFuture<byte[]> chunkNbt(String dimension, int x, int z) {
-        VWorld w = world(dimension);
-        var result = new java.util.concurrent.CompletableFuture<byte[]>();
-        Runnable capture = () -> ChunkLoads.read(w, x, z, java.util.function.Function.identity(), result);
-        if (Ctx.mine()) capture.run();
-        else Layer.server.scheduler.onWorld(w.id, capture);
-        return result;
     }
 
     @Override
@@ -763,49 +749,6 @@ final class NmsBridge extends NmsFakeHost {
         List<Object> out = new ArrayList<>(all.size());
         for (org.bukkit.entity.Entity e : all) {
             out.add(handle((VEntity) e));
-        }
-        return out;
-    }
-
-    @Override
-    public boolean chunkLoaded(String dimension, int chunkX, int chunkZ) {
-        return readWorld(dimension, () -> world(dimension).isChunkLoaded(chunkX, chunkZ));
-    }
-
-    @Override
-    public void resendBlock(String dimension, int x, int y, int z) {
-        VWorld w = world(dimension);
-        org.bukkit.block.data.BlockData data = w.getBlockAt(x, y, z).getBlockData();
-        org.bukkit.Location at = new org.bukkit.Location(w, x, y, z);
-        for (org.bukkit.entity.Player p : w.getPlayers()) {
-            if (p.isChunkSent(org.bukkit.Chunk.getChunkKey(x >> 4, z >> 4))) {
-                p.sendBlockChange(at, data);
-            }
-        }
-    }
-
-    @Override
-    public ChunkBlocks chunkBlocks(String dimension, int chunkX, int chunkZ) {
-        VWorld w = world(dimension);
-        if (!w.isChunkLoaded(chunkX, chunkZ)) {
-            return null;
-        }
-        VChunkSnapshot.Sections s = VChunkSnapshot.sections(w, chunkX, chunkZ, false);
-        return new ChunkBlocks(s.palettes(), s.indices());
-    }
-
-    @Override
-    public int[] blockEntities(String dimension, int chunkX, int chunkZ) {
-        VWorld w = world(dimension);
-        if (!w.isChunkLoaded(chunkX, chunkZ)) {
-            return null;
-        }
-        org.bukkit.block.BlockState[] states = w.getChunkAt(chunkX, chunkZ).getTileEntities();
-        int[] out = new int[states.length * 3];
-        for (int i = 0; i < states.length; i++) {
-            out[i * 3] = states[i].getX();
-            out[i * 3 + 1] = states[i].getY();
-            out[i * 3 + 2] = states[i].getZ();
         }
         return out;
     }
@@ -955,6 +898,28 @@ final class NmsBridge extends NmsFakeHost {
         if (bukkitEntity(entity) instanceof org.bukkit.entity.Entity e) {
             e.setGlowing(glowing);
         }
+    }
+
+    @Override
+    public void setSpeed(UUID player, boolean flying, float speed) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p != null) {
+            Npcs.set(
+                    p,
+                    flying ? SoulEntities.PROP_PLAYER_FLY_SPEED : SoulEntities.PROP_PLAYER_WALK_SPEED,
+                    Math.clamp(speed, -1f, 1f));
+        }
+    }
+
+    @Override
+    public boolean setGameMode(UUID player, int mode) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p == null) {
+            return false;
+        }
+        org.bukkit.GameMode before = p.getGameMode();
+        p.setGameMode(PlayerEvents.gameMode(mode), org.bukkit.event.player.PlayerGameModeChangeEvent.Cause.UNKNOWN);
+        return p.getGameMode() != before;
     }
 
     @Override

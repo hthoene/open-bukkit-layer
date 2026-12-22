@@ -45,8 +45,13 @@ Step syntax (strings):
                            it ("view: tab <place> <name> shown='...' order=... team=...")
   probe <label> <query>    records a probe answer (ssprobe queries: player, perm, blocks, ...)
   run <label> <command>    records what a console command prints to the log
+  data <label> <target>    records what `data get <target>` prints, as data (Paper's own keys left out)
   log <label> <regex>      records the log lines so far that match (what a plugin reported at its start)
   motd <label>             records the server list entries of 8 requests (description, players)
+  axiom <a|b> <packet> <JSON>
+                           the bot sends a packet of the Axiom client mod (scripts/axiom_client.py)
+  axiom <a|b> received <label>
+                           records what the server's Axiom plugin sent the bot since the last time
   movement <spec>          switches how both bots move (the load bot's --movement: still, random,
                            straight:walk, ...), e.g. a walk for an anti-cheat plugin to watch
 In a bot step {eid:<world> <x> <y> <z> <r> <TYPE or player>} is the entity id of the entity of that
@@ -77,10 +82,12 @@ import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import axiom_client  # noqa: E402
 import plugin_lock  # noqa: E402
 import plugin_test as pt  # noqa: E402
 import scenario_services  # noqa: E402
 import scenarios as sc  # noqa: E402
+import snbt  # noqa: E402
 
 BOTS = {"a": "pt00000", "b": "pt00001"}
 STEP_PAUSE = 1.2
@@ -395,6 +402,13 @@ def step(side, s, masks, drop=()):
         rest = re.sub(r"\{eid:([^}]*)\}", lambda m: str(side.probe("eid " + m.group(1))), rest)
         side.bots.send(f"say @{BOTS[word]} {rest}")
         time.sleep(STEP_PAUSE)
+    elif word == "axiom":
+        who, kind, args = rest.split(" ", 2)
+        if kind == "received":
+            jars = [f for f in os.listdir(os.path.join(side.work, "plugins")) if "axiom" in f.lower() and f.endswith(".jar")]
+            return "axiom:" + args, axiom_client.received(side, BOTS[who], os.path.join(side.work, "plugins", jars[0]))
+        axiom_client.send(side, BOTS[who], kind, json.loads(args))
+        time.sleep(STEP_PAUSE)
     elif word == "movement":
         side.bots.send(f"movement {rest}")
         time.sleep(STEP_PAUSE)
@@ -490,6 +504,13 @@ def step(side, s, masks, drop=()):
         side.server.send(command)
         time.sleep(RUN_WAIT)
         return "console:" + label, console_lines(side.server.text()[start:], masks, drop)
+    elif word == "data":
+        label, _, target = rest.partition(" ")
+        start = len(side.server.text())
+        side.server.send("data get " + target)
+        time.sleep(RUN_WAIT)
+        lines = console_lines(side.server.text()[start:], masks, drop)
+        return "data:" + label, [entity_data(l) for l in lines]
     elif word == "log":
         label, _, rx = rest.partition(" ")
         return "log:" + label, [l for l in console_lines(side.server.text(), masks, drop) if re.search(rx, l)]
@@ -517,6 +538,20 @@ LOG_NOISE = re.compile(r"issued server command|logged in|lost connection|UUID of
                        r"|ms on the server thread; further slow ones|more slow tasks of "
                        r"|Map color cache build successfully|is overloaded \(|entity movement updates every")
 RUN_WAIT = 4.0
+
+
+def entity_data(line):
+    """A line of `data get` with its SNBT read (compounds have no order), without Paper's own keys."""
+    _, sep, text = line.partition(" has the following ")
+    if not sep:
+        return line
+    return without_paper_keys(snbt.parse_snbt(text.partition(": ")[2]))
+
+
+def without_paper_keys(data):
+    if isinstance(data, dict):
+        return {k: without_paper_keys(v) for k, v in data.items() if not snbt.PAPER_KEYS.search(k)}
+    return [without_paper_keys(v) for v in data] if isinstance(data, list) else data
 
 
 def console_lines(text, masks, drop=()):

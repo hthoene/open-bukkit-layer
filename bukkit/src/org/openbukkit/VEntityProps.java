@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Location;
 import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Axolotl;
 import org.bukkit.entity.Bee;
 import org.bukkit.entity.Entity;
@@ -97,11 +98,11 @@ final class VEntityProps {
      */
     static void damage(LivingEntity target, double amount, Entity source) {
         if (source instanceof HumanEntity) {
-            damage(target, amount, "minecraft:player_attack", source, source, null);
+            damage(target, amount, Api.key("minecraft:player_attack"), source, source, null);
         } else if (source instanceof LivingEntity) {
-            damage(target, amount, "minecraft:mob_attack", source, source, null);
+            damage(target, amount, Api.key("minecraft:mob_attack"), source, source, null);
         } else {
-            damage(target, amount, "minecraft:generic", null, null, null);
+            damage(target, amount, Api.key("minecraft:generic"), null, null, null);
         }
     }
 
@@ -113,15 +114,31 @@ final class VEntityProps {
         damage(
                 target,
                 amount,
-                source.getDamageType().getKey().toString(),
+                typeKey(source.getDamageType()),
                 source.getCausingEntity(),
                 direct != null ? direct : source.getCausingEntity(),
                 source.getDamageLocation());
     }
 
+    /** A damage type and its key. */
+    private record TypeKey(DamageType type, int key) {}
+
+    /** The last damage type a plugin hurt with: one that hits often hits with one type. */
+    private static TypeKey lastType = new TypeKey(null, 0);
+
+    private static int typeKey(DamageType type) {
+        TypeKey last = lastType;
+        if (last.type == type && last.key != 0) {
+            return last.key;
+        }
+        int key = Api.key(type.getKey().toString());
+        lastType = new TypeKey(type, key);
+        return key;
+    }
+
     /** {@code hurtServer} on the entity's world. */
     private static void damage(
-            LivingEntity target, double amount, String type, Entity causing, Entity direct, Location pos) {
+            LivingEntity target, double amount, int type, Entity causing, Entity direct, Location pos) {
         VEntityBase.checkLiveHandle(target);
         VEntityBase.checkLiveHandle(causing);
         VEntityBase.checkLiveHandle(direct);
@@ -142,8 +159,7 @@ final class VEntityProps {
         Ctx.check(status, "Damageable.damage");
     }
 
-    private static int hurt(UUID entity, float amount, String type, UUID causing, UUID direct, double[] pos) {
-        int key = Api.key(type);
+    private static int hurt(UUID entity, float amount, int key, UUID causing, UUID direct, double[] pos) {
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SoulEntities.DamageSpec.SIZE);
         spec.fill((byte) 0);

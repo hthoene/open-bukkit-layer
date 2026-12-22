@@ -446,6 +446,7 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default void lookAt(double x, double y, double z, io.papermc.paper.entity.LookAnchor anchor) {
+        java.util.Objects.requireNonNull(anchor, "anchor");
         if (this instanceof VPlayer p && ClientApi.on()) {
             ClientApi.lookAt(p.getUniqueId(), anchor.ordinal(), x, y, z, -1, 0);
             turn(p, x, y, z, anchor);

@@ -29,6 +29,7 @@ numbering, the world generator) are listed in IGNORE with the reason.
 """
 
 import argparse
+import collections
 import difflib
 import json
 import os
@@ -120,8 +121,10 @@ def _pickup_chain(events):
 
 
 KNOWN_EVENTS = [
-    (r"^_startup$", lambda e: e.get("ev") == "PlayerFailMoveEvent",
-     "Paper refuses a bot's first move after its join (MOVED_TOO_QUICKLY with from = to) when the join took long"),
+    (r"", lambda e: e.get("ev") == "PlayerFailMoveEvent" and e.get("f", {}).get("getFailReason") == "MOVED_TOO_QUICKLY"
+     and e["f"].get("getFrom") == e["f"].get("getTo"),
+     "Paper refuses a bot's first move after its join (MOVED_TOO_QUICKLY with from = to) when the move comes before the "
+     "connection's first tick, which sets the place moves are measured from: chance of the join"),
     (r"", lambda e: e.get("ev") in ("BlockFromToEvent", "FluidLevelChangeEvent")
      and (_block_y(e.get("f", {}).get("getBlock")) or 199) < 199,
      "the water of the fluid scenario that left the test platform falls on outside the reset area, in the "
@@ -297,6 +300,21 @@ class Side(st.Side):
         self.dead = f"no answer since: {command[:80]}"
         return {"error": "no answer"}
 
+    def wait(self, seconds):
+        """Waits as many ticks as a server at 20 a second makes in that time, and at least the time
+        (for the bots): on a busy machine the two servers fall behind by different amounts."""
+        end = time.time() + seconds
+        self.behave(f"wait {max(1, round(seconds * 20))}")
+        time.sleep(max(0, end - time.time()))
+
+    def rejoin(self):
+        """The bots leave one after the other and join again: when both connections end at once,
+        their order is chance."""
+        for bot in "ab":
+            st.step(self, f"{bot} !leave", [])
+            self.wait(0.5)
+        st.step(self, "rejoin", [])
+
     def eid(self, name):
         if name not in self.eids:
             self.eids[name] = self.behave(f"eid {name}")
@@ -318,11 +336,18 @@ def run_steps(side, steps, results, label):
             elif rest == "persist":
                 results.setdefault(label + "/persist", []).append(r)
             time.sleep(0.3)
+        elif word == "wait" and label != bs.LAST["name"]:
+            side.wait(float(rest))
+        elif word == "rejoin":
+            side.rejoin()
         elif word in st.BOTS:
             rest = re.sub(r"\{eid:(\w+)\}", lambda m: str(side.eid(m.group(1))), rest)
             st.step(side, f"{word} {rest}", [])
         else:
             st.step(side, s, [])
+            if word == "con" and label != bs.LAST["name"]:
+                # on a busy machine a tick is longer than a step: two commands would run in the same one
+                side.behave("wait 2")
 
 
 def picked(rec, sc):
@@ -343,11 +368,14 @@ def scenario(side, sc, results):
     name = sc["name"]
     side.eids = {}
     side.behave("reset")
-    time.sleep(0.5)
+    side.wait(0.5)
     side.bots.take()
     side.behave("begin")
     run_steps(side, sc["steps"], results, name)
-    time.sleep(1.2)
+    if sc is bs.LAST:
+        time.sleep(1.2)
+    else:
+        side.wait(1.2)
     rec = side.behave("end")
     results[name + "/events"] = picked(rec, sc)
     results[name + "/state"] = side.behave("state")
@@ -378,7 +406,7 @@ def run_side(side, args, scenarios, stories=()):
         time.sleep(2)
         side.results["_startup/events"] = side.behave("end")
         side.behave("reset")
-        time.sleep(3)
+        side.wait(3)
         if not args.only_fuzz and not args.no_scenarios:
             for sc in scenarios:
                 try:
@@ -593,6 +621,33 @@ def ev_key(e):
     return e.get("ev", "?") + ("!" if e.get("cancelled") else "")
 
 
+def open_streak(events):
+    """The indices of the event that came once in every tick up to the end of the recording (a hopper that looks for
+    a container), if there is one."""
+    if not events or "t" not in events[-1]:
+        return []
+    last = events[-1]
+    same = [i for i, e in enumerate(events) if ev_key(e) == ev_key(last) and e.get("f") == last.get("f")]
+    streak = [same[-1]]
+    for i in reversed(same[:-1]):
+        if events[streak[-1]]["t"] - events[i]["t"] != 1:
+            break
+        streak.append(i)
+    return streak
+
+
+def cut_open_streaks(a, b, most=10):
+    """An event of every tick goes on until the recording ends, a few ticks earlier or later: the ones over on one
+    side (up to `most`) leave the comparison."""
+    sa, sb = open_streak(a), open_streak(b)
+    over = len(sa) - len(sb)
+    if min(len(sa), len(sb)) < 20 or not 0 < abs(over) <= most or ev_key(a[-1]) != ev_key(b[-1]):
+        return a, b
+    cut = set((sa if over > 0 else sb)[:abs(over)])
+    keep = lambda events: [e for i, e in enumerate(events) if i not in cut]
+    return (keep(a), b) if over > 0 else (a, keep(b))
+
+
 def compare_events(a, b):
     """Differences of two event recordings: missing/extra events and differing getter values."""
     out = []
@@ -601,10 +656,14 @@ def compare_events(a, b):
                  "soulshale": b if not isinstance(b, dict) else b.get("error")}] if a != b else []
     sync_a = [e for e in a["events"] if not e.get("async") and e.get("ev") not in UNORDERED]
     sync_b = [e for e in b["events"] if not e.get("async") and e.get("ev") not in UNORDERED]
+    sync_a, sync_b = cut_open_streaks(sync_a, sync_b)
     # Soulshale sends the command tree of a world change with the next tick: when it comes among the
     # events of that change is no difference, whether it comes is.
+    # A story's next step can come before or after the 60 ticks a client has to load a world; the fixed
+    # scenarios compare the event's place.
+    late = {"PlayerCommandSendEvent"} | ({"PlayerClientLoadedWorldEvent"} if SCENARIO.startswith("story-") else set())
     for events in (sync_a, sync_b):
-        events.sort(key=lambda e: e.get("ev") == "PlayerCommandSendEvent")
+        events.sort(key=lambda e: e.get("ev") in late)
     unordered_a = sorted(ev_key(e) + " " + json.dumps(e.get("f"), sort_keys=True) for e in a["events"] if e.get("ev") in UNORDERED)
     unordered_b = sorted(ev_key(e) + " " + json.dumps(e.get("f"), sort_keys=True) for e in b["events"] if e.get("ev") in UNORDERED)
     if unordered_a != unordered_b and not STARTUP:
@@ -868,6 +927,10 @@ def divergence_keys(label, d):
                 out += [f"events {scen} {kind} {e}" for e in x.get("events", [])]
             elif kind == "inside":
                 out.append(f"events {scen} inside {x.get('call')}")
+            elif kind == "async":
+                p, q = collections.Counter(x["paper"]), collections.Counter(x["soulshale"])
+                names = (p - q) + (q - p)
+                out.append(f"events {scen} async {','.join(sorted(names))}")
             else:
                 out.append(f"events {scen} {kind}")
         return out
@@ -1018,7 +1081,8 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--seeds", type=int, default=6)
     ap.add_argument("--calls", type=int, default=400)
-    ap.add_argument("--stories", type=int, default=6, help="seeded connected scenarios (story-<seed>-<n>), 0: none")
+    ap.add_argument("--stories", type=int, help="seeded connected scenarios (story-<seed>-<n>), 0: none (default: 6, "
+                                                "with --only, --only-fuzz and --no-scenarios none)")
     ap.add_argument("--story-length", type=int, default=6, help="links of each story")
     ap.add_argument("--no-restart", dest="restart", action="store_false",
                     help="no save, stop and start again before the last scenario")
@@ -1045,7 +1109,9 @@ def main():
     if args.preload:
         # The test servers and bots only, not the downloads of the templates above.
         os.environ["LD_PRELOAD"] = args.preload
-    stories = [] if args.only or args.only_fuzz or args.no_scenarios else bs.stories(args.seed, args.stories, args.story_length)
+    if args.stories is None:
+        args.stories = 0 if args.only or args.only_fuzz or args.no_scenarios else 6
+    stories = bs.stories(args.seed, args.stories, args.story_length)
     STORY_PARTS.update({sc["name"]: sc["parts"] for sc in stories})
     paper = Side("paper", args, args.port)
     soul = Side("soulshale", args, args.port + 1)

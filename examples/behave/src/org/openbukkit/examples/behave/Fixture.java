@@ -285,6 +285,8 @@ final class Fixture {
 
     /** Puts the test area, the bots, the world settings and the test objects into their start state. */
     void reset() {
+        // an empty server never pauses in the harness (server.properties); the API battery sets a second
+        quiet(() -> Bukkit.getServer().setPauseWhenEmptyTime(0));
         plugin.recorder.setRecording(false);
         try {
             World w = world();
@@ -348,6 +350,9 @@ final class Fixture {
         }
     }
 
+    /** Vanilla's {@code Container.MAX_STACK}: what an inventory's stack limit starts with. */
+    private static final int MAX_STACK = 99;
+
     private void resetPlayer(Player p, Location to, boolean op) {
         if (p.isDead()) {
             quiet(() -> p.spigot().respawn());
@@ -387,6 +392,8 @@ final class Fixture {
         });
         quiet(() -> p.getInventory().clear());
         quiet(() -> p.setItemOnCursor(null));
+        quiet(() -> p.getInventory().setMaxStackSize(MAX_STACK));
+        quiet(() -> p.getEnderChest().setMaxStackSize(MAX_STACK));
         quiet(() -> p.getInventory().setHeldItemSlot(0));
         // Attack strength from zero: the item the world battery drops at the player's feet is
         // picked up some ticks later, which restarts the strength at a time that depends on how
@@ -413,6 +420,8 @@ final class Fixture {
         quiet(() -> p.resetPlayerWeather());
         quiet(() -> p.setSneaking(false));
         quiet(() -> p.setSprinting(false));
+        quiet(() -> p.setJumping(false));
+        quiet(() -> p.setRespawnLocation(null));
         quiet(() -> p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard()));
         quiet(() -> p.setNoDamageTicks(0));
         quiet(() -> p.setPortalCooldown(0));

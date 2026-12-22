@@ -35,7 +35,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * {@code ssbehave <id> <command> [args]}; each answer is one JSON line {@code {"id", "result"}} in
  * {@code out.jsonl} of the data folder. Commands: {@code begin}, {@code end} (the events since
  * begin), {@code reset}, {@code state}, {@code eid <entity>}, {@code policy <event> <action>|clear},
- * {@code call <target> <method> [args]}, {@code seq <call>; <call>...} (in one tick), {@code api [target]}, {@code fuzz <seed> <n> [segment]},
+ * {@code call <target> <method> [args]}, {@code seq <call>; <call>...} (in one tick), {@code wait <ticks>} (answers after them), {@code api [target]}, {@code fuzz <seed> <n> [segment]},
  * {@code fuzzasync <seed> <n>}, {@code chain <seed> <n>} (random calls without a reset),
  * {@code persist} (save and load back, then the state), {@code coverage}, {@code probe} (the calls {@link Probe} saw fail), {@code probe-paths} (Probe's console, scheduler and thread paths), {@code genworld <kind> <seed> <radius>} ({@link GenWorlds}), {@code shop <call>} ({@link Shops}). Players can run {@code /bcmd [args]}.
  */
@@ -102,6 +102,10 @@ public final class BehavePlugin extends JavaPlugin {
         String[] rest = Arrays.copyOfRange(args, 2, args.length);
         if (args[1].equals("fuzzasync")) {
             fuzz.randomAsync(Long.parseLong(rest[0]), Integer.parseInt(rest[1]), r -> answer(id, r));
+            return true;
+        }
+        if (args[1].equals("wait")) {
+            Bukkit.getScheduler().runTaskLater(this, () -> answer(id, "ok"), Long.parseLong(rest[0]));
             return true;
         }
         Object result;

@@ -19,7 +19,9 @@ several joined by "+", "cancel" among them cancels the event), result:<material>
 Besides the fixed scenarios, stories(seed, count) makes seeded connected ones (story-<seed>-<n>).
 """
 
+import hashlib
 import random
+import re
 
 
 def give(material, slot=0):
@@ -801,7 +803,7 @@ SCENARIOS = [
                                                  "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
     {"name": "teleport-command", "steps": ["con tp pt00000 4.5 200 4.5", "con tp pt00001 pt00000"]},
     {"name": "teleport-nether", "steps": ["bh call playerA teleport 0.5,120,0.5,world_nether", "wait 2",
-                                          "bh call playerA teleport 0.5,200,0.5,world", "wait 1"]},
+                                          "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
     {"name": "teleport-nether-in-event", "steps": [
         "bh policy PlayerCommandPreprocessEvent call:playerA:teleport:0.5,120,0.5,world_nether", "a /me goes",
         "wait 4", "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
@@ -809,7 +811,7 @@ SCENARIOS = [
         "bh policy PlayerArmSwingEvent call:playerA:teleport:0.5,120,0.5,world_nether", "a !swing", "wait 4",
         "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
     {"name": "teleport-nether-async", "steps": ["bh call playerA teleportAsync 0.5,120,0.5,world_nether", "wait 2",
-                                                "bh call playerA teleportAsync 0.5,200,0.5,world", "wait 1"]},
+                                                "bh call playerA teleportAsync 0.5,200,0.5,world", "wait 4"]},
     {"name": "teleport-nether-async-in-event", "steps": [
         "bh policy PlayerCommandPreprocessEvent call:playerA:teleportAsync:0.5,120,0.5,world_nether", "a /me goes",
         "wait 4", "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
@@ -916,6 +918,14 @@ SCENARIOS = [
     {"name": "world-border", "steps": ["bh call border setSize 100", "bh call border setCenter 5,0,5",
                                        "con worldborder set 200"]},
     {"name": "difficulty", "steps": ["bh call world setDifficulty PEACEFUL", "con difficulty hard"]},
+    # What the API battery leaves behind (the reset takes it back): a player told to jump, a lower stack limit.
+    {"name": "jump-api", "events": ("EntityJumpEvent", "PlayerJumpEvent"), "distinct": True, "steps": [
+        "bh call playerA setJumping true", "wait 2", "bh call playerA isJumping", "bh call playerA setJumping false"]},
+    {"name": "inventory-max-stack", "steps": [
+        "bh call playerInventory setMaxStackSize 1", "bh call playerInventory getMaxStackSize", give("DIRTx8"), "wait 0.3",
+        "a !use 2 200 2 1", "wait 0.5", "a !click 54", "wait 0.3", "a !drag 55 56", "wait 0.3", "a !click 0", "wait 0.3",
+        "a !close", "wait 0.5"]},
+    {"name": "say-in-execute", "steps": ["con execute if entity pt00000 run say hi", "con execute if entity nobody run say no"]},
     # ---------------------------------------------------------------- calls inside handlers
     {"name": "inside-place", "steps": [give("STONEx16"), "bh policy BlockPlaceEvent fuzz:42:15", "a !use 1 199 1 1"]},
     {"name": "inside-interact", "steps": [give("SNOWBALLx4"), "bh policy PlayerInteractEvent fuzz:43:15", "a !useitem",
@@ -943,9 +953,33 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
               "shoot-bow-write", "shoot-bow-replace", "shoot-bow-remove", "shoot-bow-cancel", "shoot-bow-replace-cancel",
               "shoot-bow-launch-cancel", "shoot-volley-replace", "shoot-volley-remove", "shoot-volley-launch-cancel",
               "shoot-vehicles", "shoot-cancel-give-back", "shoot-cancel-ammo", "shoot-no-consume",
-              "shoot-cancel-crossbow"}
+              "shoot-cancel-crossbow", "jump-api", "inventory-max-stack", "say-in-execute",
+              # registered differences that change what comes after them: the order of the events, the item a
+              # creative player keeps
+              "teleport-nether-in-swing", "teleport-nether-async-in-swing", "hanging"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.
 STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
+
+
+# Steps after which a client loads a world. It tells the server so or 60 ticks pass (PlayerClientLoadedWorldEvent).
+LOADS_WORLD = re.compile(r"run tp pt|teleport(Async)? \S+,world|setHealth 0$|kill pt")
+
+
+def settled(steps):
+    """The steps with a wait of at least 4 s where a client loads a world: with less the event's place among
+    the next steps' events is chance."""
+    out = []
+    for s in steps:
+        if out and s.startswith("wait ") and LOADS_WORLD.search(out[-1]):
+            s = f"wait {max(4, float(s.split()[1])):g}"
+        out.append(s)
+    return out
+
+
+def drawn(options, *place):
+    """One of the options, by chance of its name and the place it is drawn for: a new option changes few
+    draws, where random.choice changes them all, and with them what every story does."""
+    return min(options, key=lambda o: hashlib.sha256("/".join(map(str, (*place, o))).encode()).digest())
 
 
 def stories(seed, count, length=6):
@@ -955,18 +989,18 @@ def stories(seed, count, length=6):
     and saves with a load back (bh persist: the state after it is compared), ending with a save.
     The same seed gives the same stories on both servers and in every run."""
     rng = random.Random(seed)
-    pool = [s for s in SCENARIOS if s["name"] not in STORY_SKIP]
+    pool = {s["name"]: s for s in SCENARIOS if s["name"] not in STORY_SKIP}
     out = []
     for k in range(count):
         steps, parts = [], []
-        for _ in range(length):
+        for link in range(length):
             r = rng.random()
             if r < 0.55:
-                episode = rng.choice(pool)
+                episode = pool[drawn(pool, seed, k, link)]
                 parts.append(episode["name"])
-                steps += episode["steps"]
+                steps += settled(episode["steps"])
             elif r < 0.7:
-                steps.append(f"bh policy {rng.choice(STORY_EVENTS)} {rng.choice(['cancel', 'cancel', 'uncancel'])}")
+                steps.append(f"bh policy {drawn(STORY_EVENTS, seed, k, link)} {rng.choice(['cancel', 'cancel', 'uncancel'])}")
             elif r < 0.9:
                 steps.append(f"bh chain {rng.randrange(1 << 31)} {rng.randint(3, 12)}")
             else:

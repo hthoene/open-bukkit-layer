@@ -490,6 +490,9 @@ public interface NmsHost {
     /** A plugin set the glowing tag of a mirror in Mojang's way ({@code Entity.setGlowingTag}). */
     default void setGlowingTag(Object entity, boolean glowing) {}
 
+    /** The Bukkit player says the message in chat, from any thread. */
+    default void say(Object player, String message) {}
+
     /**
      * {@link #placeFake} answered for a player its world places at its next phase boundary (a call in an
      * event in the middle of the world's step): its Bukkit player answers from this data until it

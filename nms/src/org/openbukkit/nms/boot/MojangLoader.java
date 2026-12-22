@@ -456,8 +456,8 @@ public final class MojangLoader extends URLClassLoader {
     }
 
     /**
-     * Paper's {@code chat(String, PlayerChatMessage, boolean)}: {@code PaperBridge.chat(this, message)},
-     * the player says the message (Bukkit's chat events, then everyone gets it).
+     * Paper's {@code chat(String, PlayerChatMessage, boolean)}: {@code PaperBridge.chat(this, message,
+     * async)}, the player says the message (Bukkit's chat events, then everyone gets it).
      */
     private static Member chatAsPlayer() {
         return new Member(
@@ -466,10 +466,11 @@ public final class MojangLoader extends URLClassLoader {
                 ClassFile.ACC_PUBLIC,
                 code -> code.aload(0)
                         .aload(1)
+                        .iload(3)
                         .invokestatic(
                                 ClassDesc.ofInternalName(BRIDGE),
                                 "chat",
-                                MethodTypeDesc.of(ConstantDescs.CD_void, OBJECT, OBJECT))
+                                MethodTypeDesc.of(ConstantDescs.CD_void, OBJECT, OBJECT, ConstantDescs.CD_boolean))
                         .return_());
     }
 

@@ -546,6 +546,20 @@ final class SelfTestEvents {
                                 () -> VDialogs.inline(new net.kyori.adventure.dialog.DialogLike() {}),
                                 UnsupportedOperationException.class),
                 "configuration dialogs: inline show_dialog body, custom click with and without inputs");
+        // #2070: a plugin's resource packs in the configuration: resource_pack_push and _pop as Mojang encodes them.
+        var pack = net.kyori.adventure.resource.ResourcePackInfo.resourcePackInfo(
+                new java.util.UUID(1, 2), java.net.URI.create("http://a/ü"), "ab");
+        byte[] push = ConfigurePacks.pushBody(0x09, pack, true, net.kyori.adventure.text.Component.text("Hi"));
+        byte[] expected = {
+            0x09, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 15, 'h', 't', 't', 'p', ':', '/', '/', 'a', '/', '%',
+            'C', '3', '%', 'B', 'C', 2, 'a', 'b', 1, 1, 0x08, 0, 2, 'H', 'i'
+        };
+        check(
+                java.util.Arrays.equals(push, expected)
+                        && java.util.Arrays.equals(ConfigurePacks.popBody(0x08, null), new byte[] {0x08, 0})
+                        && ConfigurePacks.popBody(0x08, pack.id()).length == 18
+                        && ConfigurePacks.pushBody(0x09, pack, false, null)[36] == 0,
+                "configuration resource packs: push with and without a prompt, pop of one and of all");
     }
 
     /** Item metas of the kinds over item components (#529). */

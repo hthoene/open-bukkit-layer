@@ -57,7 +57,7 @@ final class HttpPort {
     }
 
     static int write(long connection, byte[] data) {
-        int status = SoulNetwork.http_write(Native.plugin, connection, NmsBridge.bytes(Native.scratch(), data));
+        int status = SoulNetwork.http_write(Native.plugin, connection, ServerPackets.bytes(Native.scratch(), data));
         if (status == SoulCore.STATUS_OK) {
             return NmsHost.HTTP_OK;
         }

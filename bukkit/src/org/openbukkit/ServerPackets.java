@@ -704,7 +704,17 @@ public final class ServerPackets {
         }
     }
 
-    private static void writeVarInt(ByteArrayOutputStream out, int value) {
+    /** A packet body as the {@code Bytes} the server takes. */
+    static MemorySegment bytes(Native.Scratch s, byte[] body) {
+        MemorySegment data = s.alloc(Math.max(body.length, 1));
+        MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
+        return bytes;
+    }
+
+    static void writeVarInt(ByteArrayOutputStream out, int value) {
         while ((value & ~0x7f) != 0) {
             out.write((value & 0x7f) | 0x80);
             value >>>= 7;

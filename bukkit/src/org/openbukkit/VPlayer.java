@@ -8,6 +8,10 @@ import java.lang.invoke.MethodHandle;
 import java.net.InetSocketAddress;
 import java.util.Set;
 import java.util.UUID;
+import net.kyori.adventure.identity.Identity;
+import net.kyori.adventure.permission.PermissionChecker;
+import net.kyori.adventure.pointer.Pointers;
+import net.kyori.adventure.pointer.PointersSupplier;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
@@ -631,6 +635,20 @@ public abstract class VPlayer extends VPlayerDisplay
     @Override
     public org.bukkit.Location getPotentialRespawnLocation() {
         return getRespawnLocation(false);
+    }
+
+    /** Paper's pointers of a player: how listeners of an audience (a resource pack's callback) know whose it is. */
+    private static final PointersSupplier<VPlayer> POINTERS = PointersSupplier.<VPlayer>builder()
+            .resolving(Identity.NAME, VPlayer::getName)
+            .resolving(Identity.UUID, VPlayer::getUniqueId)
+            .resolving(Identity.DISPLAY_NAME, VPlayer::displayName)
+            .resolving(Identity.LOCALE, VPlayer::locale)
+            .resolving(PermissionChecker.POINTER, player -> player::permissionValue)
+            .build();
+
+    @Override
+    public Pointers pointers() {
+        return POINTERS.view(this);
     }
 
     /** The status the client reported last for a resource pack, null before any. */

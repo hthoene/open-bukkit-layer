@@ -296,16 +296,7 @@ final class NmsBridge extends NmsFakeHost {
     public void sendPacket(UUID player, byte[] body, boolean skipListeners) {
         var s = Native.scratch();
         int flags = skipListeners ? SoulNetwork.PACKET_SEND_SKIP_LISTENERS : 0;
-        SoulNetwork.send(Native.plugin, s.uuid(player), bytes(s, body), flags);
-    }
-
-    static MemorySegment bytes(Native.Scratch s, byte[] body) {
-        MemorySegment data = s.alloc(Math.max(body.length, 1));
-        MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
-        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
-        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
-        return bytes;
+        SoulNetwork.send(Native.plugin, s.uuid(player), ServerPackets.bytes(s, body), flags);
     }
 
     @Override
@@ -316,14 +307,16 @@ final class NmsBridge extends NmsFakeHost {
     @Override
     public boolean sendConnection(long connection, byte[] body) {
         return connections()
-                && SoulNetwork.send_connection(Native.plugin, connection, bytes(Native.scratch(), body), 0)
+                && SoulNetwork.send_connection(
+                                Native.plugin, connection, ServerPackets.bytes(Native.scratch(), body), 0)
                         == SoulCore.STATUS_OK;
     }
 
     @Override
     public boolean receiveConnection(long connection, byte[] body) {
         return connections()
-                && SoulNetwork.receive_connection(Native.plugin, connection, bytes(Native.scratch(), body), 0)
+                && SoulNetwork.receive_connection(
+                                Native.plugin, connection, ServerPackets.bytes(Native.scratch(), body), 0)
                         == SoulCore.STATUS_OK;
     }
 

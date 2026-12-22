@@ -186,12 +186,16 @@ public abstract class VServer extends VServerWorlds {
     }
 
     VPlayer joined(UUID id, String name, VWorld world) {
+        var packs = ConfigurePhase.joined(id);
         Pending e = pending.remove(id);
         VPlayer p = e != null ? e.player() : null;
         if (p == null) {
             p = VPlayer.create(world, id, name);
         } else if (world != null) {
             p.world = world;
+        }
+        if (packs != null) {
+            p.resourcePackStatus = packs;
         }
         VPlayer before = players.put(id, p);
         if (before != null) {

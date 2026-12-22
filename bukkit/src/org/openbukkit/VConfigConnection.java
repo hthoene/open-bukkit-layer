@@ -32,6 +32,12 @@ final class VConfigConnection implements PlayerConfigurationConnection {
     final long configuring;
     /** The message of a plugin's {@link #disconnect}, null while the player may join. */
     Component kick;
+    /** The resource packs of a held connection. */
+    final ConfigurePacks packs = new ConfigurePacks(this);
+
+    private final Audience audience;
+    /** Whether the layer still holds the connection: its packets are the configuration's. */
+    private boolean held;
 
     VConfigConnection(PlayerProfile profile, InetAddress address) {
         this(profile, address, 0);
@@ -55,12 +61,26 @@ final class VConfigConnection implements PlayerConfigurationConnection {
         this.address = address;
         this.reconfiguring = reconfiguring;
         this.configuring = configuring;
+        held = configuring != 0;
+        audience = held ? ConfigurePhase.audience(this) : Audience.empty();
     }
 
-    /** Dialogs of a held connection; nothing reaches a connection the layer does not hold in configuration. */
+    /** Sends a held connection a configuration packet; dropped once the event is over and the client joins. */
+    synchronized void send(byte[] body) {
+        if (held) {
+            ConfigurePhase.send(configuring, body);
+        }
+    }
+
+    /** The event is over: the layer releases the connection next. */
+    synchronized void release() {
+        held = false;
+    }
+
+    /** Dialogs and resource packs of a held connection; nothing reaches a connection the layer does not hold in configuration. */
     @Override
     public Audience getAudience() {
-        return configuring != 0 ? ConfigurePhase.audience(configuring) : Audience.empty();
+        return audience;
     }
 
     @Override

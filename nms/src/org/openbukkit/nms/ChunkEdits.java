@@ -137,12 +137,30 @@ final class ChunkEdits {
 
     // ----- Reads
 
+    /**
+     * What {@code read} reads of loaded chunks. The host counts it as a call that may change
+     * something, which would make every read outdate the one before: it changes nothing, so what the
+     * views hold stays confirmed.
+     */
+    private <T> T read(java.util.function.Supplier<T> read) {
+        if (!owned()) {
+            return read.get();
+        }
+        confirm();
+        boolean known = confirmed == host.epoch();
+        T out = read.get();
+        if (known) {
+            confirmed = host.epoch();
+        }
+        return out;
+    }
+
     /** A section's blocks as they are now. */
     EditedContainer<BlockState> states(int chunkX, int sectionY, int chunkZ) {
         if (unwritten(chunkX, sectionY, chunkZ, true)) {
             flush();
         }
-        ChunkHost.Blocks read = host.blocks(level.dimensionName(), chunkX, chunkZ, sectionY);
+        ChunkHost.Blocks read = read(() -> host.blocks(level.dimensionName(), chunkX, chunkZ, sectionY));
         if (read == null) {
             throw new IllegalStateException("Chunk " + chunkX + "," + chunkZ + " is not loaded");
         }
@@ -166,7 +184,7 @@ final class ChunkEdits {
         if (unwritten(chunkX, sectionY, chunkZ, false)) {
             flush();
         }
-        String[] read = host.biomes(level.dimensionName(), chunkX, chunkZ, sectionY);
+        String[] read = read(() -> host.biomes(level.dimensionName(), chunkX, chunkZ, sectionY));
         if (read == null) {
             throw new IllegalStateException("Chunk " + chunkX + "," + chunkZ + " is not loaded");
         }
@@ -213,7 +231,7 @@ final class ChunkEdits {
 
     /** Copies of a chunk's block entities as they are now. */
     Map<BlockPos, BlockEntity> readEntities(int chunkX, int chunkZ) {
-        byte[] nbt = host.blockEntities(level.dimensionName(), chunkX, chunkZ);
+        byte[] nbt = read(() -> host.blockEntities(level.dimensionName(), chunkX, chunkZ));
         Map<BlockPos, BlockEntity> out = new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>();
         if (nbt == null || nbt.length == 0) {
             return out;

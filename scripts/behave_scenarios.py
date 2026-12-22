@@ -12,7 +12,7 @@ Steps (besides those of scenario_test.py: con, a, b, wait, chat):
                       cart, item) or a bot on that server
 Policies: cancel, uncancel, set:<setter>:<pool index>, fuzz:<seed>:<calls> (random API calls inside
 the next handler of that event), call:<target>:<method>[:<arg>...] (one call inside the next handler;
-several joined by "+").
+several joined by "+", "cancel" among them cancels the event).
 
 Besides the fixed scenarios, stories(seed, count) makes seeded connected ones (story-<seed>-<n>).
 """
@@ -32,6 +32,10 @@ def inside(event, *calls):
     """The calls run inside the next handler of the event."""
     return f"bh policy {event} call:" + "+".join(c.replace(" ", ":") for c in calls)
 
+
+OPEN_MENU = "playerA openInventory @inventory"
+# Within a survival player's reach of the villager.
+NEAR_NPC = ["con tp pt00000 4.5 200 -3.5", "wait 1"]
 
 # What tree-felling and vein-mining plugins ask in the events of a dig: of the digging player, of
 # another one, of the block dug and of another block.
@@ -234,6 +238,25 @@ SCENARIOS = [
     {"name": "interact-open-menu-block", "steps": [
         "bh policy PlayerInteractEvent call:playerA:openInventory:@inventory", "a !use 1 199 1 1", "wait 1",
         "a !click 0", "a !close"]},
+    {"name": "interact-open-menu-left", "steps": [
+        inside("PlayerInteractEvent", OPEN_MENU), "a !swing", "wait 1", "a !click 0", "a !close"]},
+    {"name": "interact-open-menu-left-block", "steps": [
+        survival(), "bh call world setType 1 200 1 STONE", inside("PlayerInteractEvent", OPEN_MENU), "a !dig 1 200 1",
+        "wait 0.3", "a !abort 1 200 1", "wait 1", "a !click 0", "a !close"]},
+    # As NPC plugins do: the menu opens for the click on or the hit against the NPC, which they cancel or not.
+    # A click on an entity is one PlayerInteractAtEntityEvent, also for listeners of PlayerInteractEntityEvent.
+    {"name": "npc-open-menu", "steps": [
+        *NEAR_NPC, inside("PlayerInteractAtEntityEvent", OPEN_MENU), "a !interact {eid:villager}", "wait 1",
+        "a !click 0", "a !close"]},
+    {"name": "npc-open-menu-cancel", "steps": [
+        *NEAR_NPC, give("SNOWBALLx4"), inside("PlayerInteractAtEntityEvent", OPEN_MENU, "cancel"),
+        "a !interact {eid:villager}", "wait 1", "a !click 0", "a !click 30", "a !close"]},
+    {"name": "npc-open-menu-attack", "steps": [
+        *NEAR_NPC, inside("EntityDamageByEntityEvent", OPEN_MENU), "a !attack {eid:villager}", "wait 1",
+        "a !click 0", "a !close"]},
+    {"name": "npc-open-menu-attack-cancel", "steps": [
+        *NEAR_NPC, inside("EntityDamageByEntityEvent", OPEN_MENU, "cancel"), "a !attack {eid:villager}", "wait 1",
+        "a !click 0", "a !close"]},
     {"name": "eat", "steps": [survival(), "bh call playerA setFoodLevel 10", give("BREADx3"), "a !useitem",
                               "wait 2.5", "a !release"]},
     {"name": "eat-cancel", "steps": [survival(), "bh call playerA setFoodLevel 10", give("BREADx3"),
@@ -311,8 +334,8 @@ SCENARIOS = [
     {"name": "probe-world-in-event", "steps": ["a /bcmd probe-world", "wait 2"]},
     # Taking writes inside events (a plugin removes, empties or gives where the event's own code
     # still holds the object): nothing may be copied or lost.
-    {"name": "take-interact-remove-give", "steps": ["bh policy PlayerInteractAtEntityEvent call:pig:remove",
-                                                    "bh policy PlayerInteractEntityEvent call:playerInventory:setItem:5:STONEx1",
+    {"name": "take-interact-remove-give", "steps": [inside("PlayerInteractAtEntityEvent", "pig remove",
+                                                           "playerInventory setItem 5 STONEx1"),
                                                     "a !interact {eid:pig}", "wait 1"]},
     {"name": "take-pickup-remove", "steps": [survival(), "bh policy EntityPickupItemEvent call:item:remove",
                                              "bh call item setPickupDelay 0", "bh call playerA teleport 5.5,200,5.5",
@@ -333,7 +356,7 @@ SCENARIOS = [
     # the wait covers both, else where the window ends decides about the second one.
     {"name": "attack-player", "steps": [survival(), survival("playerB"), "a !attack {eid:pt00001}", "wait 1.5"]},
     {"name": "interact-villager", "steps": ["a !interact {eid:villager}", "wait 1", "a !close"]},
-    {"name": "interact-cancel", "steps": ["bh policy PlayerInteractEntityEvent cancel", "a !interact {eid:villager}",
+    {"name": "interact-cancel", "steps": ["bh policy PlayerInteractAtEntityEvent cancel", "a !interact {eid:villager}",
                                           "wait 1"]},
     {"name": "interact-stand", "steps": [give("DIAMOND_SWORD"), "a !interact {eid:stand}", "wait 1"]},
     {"name": "ride-cart", "steps": ["a !interact {eid:cart}", "wait 1", "a !sneak", "wait 1", "a !unsneak"]},

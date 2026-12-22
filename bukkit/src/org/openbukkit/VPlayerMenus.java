@@ -300,10 +300,10 @@ public abstract class VPlayerMenus extends VPlayerProps {
         Runnable open = () -> {
             if (openView != requestedFrom || requestedFrom != null && expected != requestedFrom.session) return;
             view.scheduled = false;
-            if (openView == view && !closeForNew()) return;
+            if (openView == view && !closeForNew(view)) return;
             if (!bindView(view)) return;
             if (view.target != null && view.backing == null && !view.target.prepare(view, menuType(view))) return;
-            if (openView != null && !closeForNew()) return;
+            if (openView != null && !closeForNew(view)) return;
             VCustomInventory custom = view.backing;
             VInventoryView old = openView;
             long oldSession = old == null ? 0 : old.session;
@@ -350,12 +350,20 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     /**
      * As Paper: the open menu closes with its event before the next one asks {@code InventoryOpenEvent}, so
-     * also when that is cancelled. False when it stays open (its close handler opened another one).
+     * also when that is cancelled. A dead player's open menu gives way without an event, unless the next
+     * one is of the same merchant. False when it stays open (its close handler opened another one).
      */
-    private boolean closeForNew() {
+    private boolean closeForNew(VInventoryView next) {
         VInventoryView old = openView;
         if (NmsMode.running()) NmsMode.dropPluginMenu(uuid);
-        closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason.OPEN_NEW);
+        Object merchant = merchant(old);
+        closesQuietly = isDead() && (merchant == null || !merchant.equals(merchant(next)));
+        if (closesQuietly) closeAnnounced = old;
+        try {
+            closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason.OPEN_NEW);
+        } finally {
+            closesQuietly = false;
+        }
         if (openView == null) return true;
         if (openView != old || deferredClose != old) return false;
         // It closes right after the running world step: its event comes now.
@@ -366,6 +374,15 @@ public abstract class VPlayerMenus extends VPlayerProps {
                     org.bukkit.event.inventory.InventoryCloseEvent.Reason.OPEN_NEW));
         }
         return openView == old;
+    }
+
+    /** Whether the open menu closes without the events of its closing (its result and close events). */
+    boolean closesQuietly;
+
+    /** Who trades in the view: a villager or a plugin's merchant; null for other menus. */
+    private static Object merchant(VInventoryView view) {
+        if (!(view.top instanceof VMenuInventory m)) return null;
+        return m.trader != null ? m.trader : m.merchant;
     }
 
     /** The open view whose close event came already, before the running world step let it close. */
@@ -484,6 +501,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             view.window = view.containerId;
             closedWindow = 0;
             openView = view;
+            view.openedDead = isDead();
             view.watchValidator();
             if (!VMenuTarget.attach(view)) {
                 pendingView = null;

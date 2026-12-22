@@ -58,6 +58,11 @@ ANCHOR_AFTER = ["bh call playerA getWorld", f"{NETHER} tp pt00000 0.5 200 0.5", 
 RESPAWN_EVENTS = ("PlayerDeathEvent", "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerChangedWorldEvent",
                   "PlayerTeleportEvent", "ArrowBodyCountChangeEvent", "PlayerPortalEvent", "PlayerQuitEvent")
 DIE = ["bh call playerA setHealth 0", "wait 2", "bh call playerA getLocation"]
+# Player state only plugins set: name, value, Vanilla's value.
+KEPT_BY_DEATH = (("SaturatedRegenRate", "7", "10"), ("UnsaturatedRegenRate", "70", "80"), ("StarvationRate", "60", "80"),
+                 ("MaximumAir", "200", "300"), ("Silent", "true", "false"), ("Invulnerable", "true", "false"),
+                 ("CanPickupItems", "false", "true"), ("NoDamageTicks", "15", "0"), ("ArrowsInBody", "3", "0"),
+                 ("PortalCooldown", "40", "0"), ("FireTicks", "50", "-20"), ("FreezeTicks", "30", "0"))
 JOIN_EVENTS = ("PlayerJoinEvent", "PlayerInventorySlotChangeEvent", "PlayerArmorChangeEvent", "EntityEquipmentChangedEvent",
                "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerDeathEvent", "PlayerChangedWorldEvent")
 TOP_READS = ("getType", "getSize", "getContents", "getStorageContents", "getItem 0", "getLocation", "getViewers")
@@ -102,6 +107,10 @@ GIVEN = ("playerInventory setItem 3 BREADx2", "playerInventory setItem 8 null")
 DIG_READS = ["dug getBreakSpeed @playerA", "dug getBreakSpeed @playerB", "floor getBreakSpeed @playerA",
              "floor getBreakSpeed @playerB", "dug getDrops DIAMOND_PICKAXE @playerA",
              "dug getDrops WOODEN_HOE @playerB", "dug isPreferredTool WOODEN_HOE", "dug isValidTool DIAMOND_PICKAXE"]
+
+DROP_READS = [f"drop {m}" for m in ("isValid", "isDead", "getItemStack", "isGlowing", "getPickupDelay", "getCustomName",
+                                    "getNearbyEntities 2 2 2", "getTrackedBy", "getVehicle", "getPassengers",
+                                    "getFireTicks", "getThrower", "getOwner", "getType")]
 
 
 def dig(block, *steps, tool="diamond_pickaxe[enchantments={efficiency:3}]"):
@@ -169,6 +178,16 @@ SCENARIOS = [
     {"name": "dig-reads-break", "steps": fell(
         inside("BlockBreakEvent", *DIG_READS), inside("BlockDropItemEvent", *DIG_READS),
         inside("PlayerItemDamageEvent", *DIG_READS))},
+    # The items of a block drop event are entities that join the world after it, as the handlers left them.
+    {"name": "drops-changed", "steps": fell(inside(
+        "BlockDropItemEvent", *DROP_READS, "drop setGlowing true", "drop setPickupDelay 200", "drop setCustomName named",
+        "drop setItemStack OAK_LOGx3", *DROP_READS)) + ["bh call drop isValid", *(
+            f"bh call {r}" for r in DROP_READS if "PickupDelay" not in r)]},
+    {"name": "drops-removed", "steps": fell(inside("BlockDropItemEvent", "drop remove", "drop isValid", "drop isDead")) + [
+        "bh call drop isValid"]},
+    {"name": "drops-cleared", "steps": fell(inside("BlockDropItemEvent", "drops clear", "drop isValid")) + [
+        "bh call drop isValid"]},
+    {"name": "drops-cancelled", "steps": fell(inside("BlockDropItemEvent", "cancel")) + ["bh call drop isValid"]},
     # Finished too early: the server breaks the block in the player's own tick.
     {"name": "dig-reads-break-delayed", "steps": dig(
         "OAK_LOG", inside("BlockBreakEvent", *DIG_READS), "a !dig 1 200 1", "a !finish 1 200 1", "wait 0.8", tool="iron_axe")},
@@ -254,6 +273,28 @@ SCENARIOS = [
                                        "con setblock 1 200 1 grindstone[face=floor]", "a !use 1 200 1 1", "wait 1", "a !close",
                                        "con setblock 1 200 1 cartography_table", "a !use 1 200 1 1", "wait 1", "a !close",
                                        "con setblock 1 200 1 loom", "a !use 1 200 1 1", "wait 1", "a !close"]},
+    # A plugin opens menus for a player who just died: each is open, and gives way to the next one without its
+    # close event.
+    *[{"name": f"menus-dead-{name}", "events": MENU_EVENTS, "steps": [survival(), inside("ServerCommandEvent", "playerA setHealth 0", *[
+        c for m in menus for c in (f"playerA {m}", "playerA getOpenInventory")]), "con say dies", "wait 1",
+        "bh call playerA getOpenInventory"]}
+      for name, menus in (
+          ("stations", ("openWorkbench null true", "openAnvil null true", "openInventory @inventory", "openInventory @chestInventory",
+                        "closeInventory")),
+          ("trade", ("openMerchant @merchant true", "openWorkbench null true", "openMerchant @merchant true", "closeInventory",
+                     "openInventory @inventory")))],
+    # Why an open menu closes: its player dies, its block goes, its player moves away or opens another block's.
+    {"name": "menus-close-death", "events": MENU_EVENTS, "steps": [
+        survival(), "bh call playerA openInventory @inventory", "wait 0.5", "bh call playerA setHealth 0", "wait 1"]},
+    {"name": "menus-close-death-block", "events": MENU_EVENTS, "steps": [
+        survival(), "a !use 2 200 2 1", "wait 0.5", "bh call playerA setHealth 0", "wait 1"]},
+    {"name": "menus-close-gone", "events": MENU_EVENTS, "steps": [
+        "con setblock 1 200 1 barrel", "a !use 1 200 1 1", "wait 0.5", "con setblock 1 200 1 air", "wait 0.5",
+        "con setblock 1 200 1 crafting_table", "a !use 1 200 1 1", "wait 0.5", "con tp pt00000 12 200 12", "wait 0.5"]},
+    {"name": "menus-close-next", "events": MENU_EVENTS, "steps": [
+        "con setblock 1 200 1 barrel", "a !use 1 200 1 1", "wait 0.5", "a !use 2 200 2 1", "wait 0.5",
+        "bh call playerA openWorkbench null true", "wait 0.5", "a !use 1 200 1 1", "wait 0.5",
+        "bh call playerA teleport 0.5,120,0.5,world_nether", "wait 2"]},
     # Workstations and a merchant a plugin opens by API (their prepare and trade result events).
     {"name": "station-open-api", "steps": [s for m in ("openAnvil null", "openCartographyTable null", "openGrindstone null",
                                                           "openSmithingTable null", "openStonecutter null",
@@ -617,6 +658,28 @@ SCENARIOS = [
         survival(), give("STONEx5"), "con gamerule keep_inventory true",
         inside("PlayerRespawnEvent", "playerA kickPlayer bye"), "bh call playerA setHealth 0", "wait 1", "rejoin", "wait 2",
         "bh call playerA getHealth", "bh call playerInventory getItem 0", "con gamerule keep_inventory false"]},
+    # A hit within the cool-down of the last fires only when it is stronger. The cool-down is long, as the console's
+    # commands can come more than a second apart; no regeneration in between.
+    {"name": "hurt-cooldown", "events": ("EntityDamageEvent",), "steps": [
+        survival(), "bh call playerA setFoodLevel 10", "bh call playerA setMaximumNoDamageTicks 400",
+        "con damage pt00000 3 minecraft:in_wall", "con damage pt00000 3 minecraft:in_wall",
+        "con damage pt00000 5 minecraft:in_wall", "wait 0.2",
+        "bh call playerA setMaximumNoDamageTicks 20", "bh call playerA setNoDamageTicks 0"]},
+    {"name": "hurt-cooldown-mob", "events": ("EntityDamageEvent", "EntityDamageByEntityEvent"), "steps": [
+        "bh call villager setMaximumNoDamageTicks 400",
+        "con damage @e[type=villager,limit=1] 3 minecraft:in_wall", "con damage @e[type=villager,limit=1] 3 minecraft:in_wall",
+        "bh policy EntityDamageEvent set:setDamage:7", "con damage @e[type=villager,limit=1] 5 minecraft:in_wall", "wait 0.2",
+        "bh call villager setMaximumNoDamageTicks 20", "bh call villager setNoDamageTicks 0"]},
+    # What a plugin set stays in another world and after `loadData`; the last reads show what a death keeps.
+    {"name": "hurt-cooldown-api", "events": ("PlayerRespawnEvent",), "steps": [
+        survival(), "bh call playerA setMaximumNoDamageTicks 4", "bh call playerA teleport 0.5,200,0.5,world_nether",
+        "wait 0.1", "bh call playerA teleport 0.5,200,0.5,world", "wait 1", "bh call playerA getMaximumNoDamageTicks",
+        "bh call playerA saveData", "bh call playerA loadData", "bh call playerA getMaximumNoDamageTicks",
+        *DIE, "bh call playerA getMaximumNoDamageTicks", "bh call playerA setMaximumNoDamageTicks 20"]},
+    {"name": "death-keeps-api", "events": ("PlayerRespawnEvent",), "steps": [
+        survival(), *(f"bh call playerA set{name} {value}" for name, value, _ in KEPT_BY_DEATH), *DIE,
+        *(f"bh call playerA {'is' if value == 'true' else 'get'}{name}" for name, value, _ in KEPT_BY_DEATH),
+        *(f"bh call playerA set{name} {reset}" for name, _, reset in KEPT_BY_DEATH)]},
     {"name": "teleport-api", "steps": ["bh call playerA teleport 5.5,200,5.5", "bh call playerA teleport @pig"]},
     {"name": "teleport-cancel", "steps": ["bh policy PlayerTeleportEvent cancel", "bh call playerA teleport 5.5,200,5.5",
                                           "con tp pt00000 4 200 4"]},

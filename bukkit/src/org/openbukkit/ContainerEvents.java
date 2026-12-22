@@ -280,7 +280,7 @@ final class ContainerEvents {
 
         static AnvilPrepare of(MemorySegment e) {
             VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.AnvilPrepareEvent.player));
-            if (p == null || !Events.listens(PrepareAnvilEvent.class)) {
+            if (p == null || p.closesQuietly || !Events.listens(PrepareAnvilEvent.class)) {
                 return null;
             }
             return new AnvilPrepare(

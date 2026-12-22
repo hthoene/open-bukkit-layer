@@ -785,6 +785,7 @@ final class WorldEvents {
                                 e.get(JAVA_INT, SoulEvents.EntityDamageEvent.resistance),
                                 e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.absorption))
                         : DamageModifiers.of(living, type, amount, protection);
+                m = DamageModifiers.withCooldown(m, DamageModifiers.cooldownReduction(living, kind.tags));
                 event = damager != null
                         ? new EntityDamageByEntityEvent(damager, victim, cause, built, m.values(), m.functions(), false)
                         : new EntityDamageEvent(victim, cause, built, m.values(), m.functions());

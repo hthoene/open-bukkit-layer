@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.47, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.48, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -643,6 +643,10 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     // Constants menu_flag.
     public static final int MENU_FLAG_PLUGIN = 1;
     public static final int MENU_FLAG_CLIENT = 2;
+    public static final int MENU_FLAG_REPLACED = 4;
+    public static final int MENU_FLAG_WORLD_LEFT = 8;
+    public static final int MENU_FLAG_PLAYER_LEFT = 16;
+    public static final int MENU_FLAG_UNUSABLE = 32;
 
     // Constants recipe_book.
     public static final int RECIPE_BOOK_CRAFTING = 0;

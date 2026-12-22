@@ -212,6 +212,9 @@ final class Recorder implements Listener {
             Fuzz.callSetter(e, parts[1], parts.length > 2 ? parts[2] : "");
         } else if (p.startsWith("call:")) {
             policy.remove(name);
+            if (e instanceof org.bukkit.event.block.BlockDropItemEvent drop) {
+                plugin.fixture.dropping(drop.getItems());
+            }
             for (String call : p.substring(5).split("\\+")) {
                 if (call.equals("cancel") && e instanceof Cancellable c) {
                     c.setCancelled(true);

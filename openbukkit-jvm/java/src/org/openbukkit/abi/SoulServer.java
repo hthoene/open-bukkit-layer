@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.server 1.10: its constants, records and functions. */
+/** Interface soulshale.server 1.11: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulServer {
     private SoulServer() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 10;
+    public static final int VERSION_MINOR = 11;
 
     // Constants tick_flag.
     public static final int TICK_FLAG_FROZEN = 1;
@@ -78,6 +78,23 @@ public final class SoulServer {
             JAVA_DOUBLE.withName("percentile")).withName("TickWindowStats");
     }
 
+    /** Record ServerVersion: layout, size and field offsets. */
+    public static final class ServerVersion {
+        private ServerVersion() {}
+        public static final long SIZE = 56;
+        public static final long size = 0;
+        public static final long protocol = 4;
+        public static final long game = 8;
+        public static final long software = 24;
+        public static final long software_version = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("protocol"),
+            SoulCore.Str.LAYOUT.withName("game"),
+            SoulCore.Str.LAYOUT.withName("software"),
+            SoulCore.Str.LAYOUT.withName("software_version")).withName("ServerVersion");
+    }
+
     /** Record AccessEntry: layout, size and field offsets. */
     public static final class AccessEntry {
         private AccessEntry() {}
@@ -98,7 +115,7 @@ public final class SoulServer {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.server";
     public static final int MAJOR = 1;
-    public static final int MINOR = 10;
+    public static final int MINOR = 11;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -620,6 +637,36 @@ public final class SoulServer {
         Native.bump();
         try {
             return (int) H_tick_window.H.invokeExact(plugin, ticks, percentile, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_version {
+        static final MethodHandle H = Native.link(T.TABLE, "server.version", 280, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.version [global] -> Each<ServerVersion> (normal). */
+    public static int version(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_version.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_motd {
+        static final MethodHandle H = Native.link(T.TABLE, "server.motd", 288, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.motd [global] -> Str (normal). */
+    public static int motd(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_motd.H.invokeExact(plugin, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -158,6 +158,8 @@ public final class EntityEdits {
             }
         }
         host.merge(e.getUUID(), bytes(change));
+        // The direction set the rotation again, as it does when Mojang's class loads it.
+        host.move(e.getUUID(), false, e.getX(), e.getY(), e.getZ(), e.getYRot(), e.getXRot());
     }
 
     /**

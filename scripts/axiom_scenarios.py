@@ -374,7 +374,7 @@ WORLD = [
 
 # What the config forbids.
 LIMITED = [
-    # its message in the Nether comes before or after the teleport's
+    # its message comes anywhere among those of the first teleport
     "con advancement grant pt00000 only story/enter_the_nether",
     "fill 8 199 8 13 206 13 air",
     P("a", "set_block", blocks={"9 200 9": "minecraft:tnt", "10 200 9": "minecraft:stone"},
@@ -397,11 +397,12 @@ LIMITED = [
     P("a", "teleport", world="minecraft:the_nether", at=[2.5, 100, 2.5]), "wait 3", "probe l8 world pt00000",
     paste(boxes=[[1, 100, 1, 1, 100, 1, "minecraft:stone"]], world="minecraft:the_nether"), "wait 1",
     "probe l9 area world_nether 1 100 1 1 100 1",
-    "con execute in minecraft:the_nether run tp pt00000 2.5 100 2.5", "wait 4",
+    # the player arrives before or after the command's message
+    "chat limits", "con execute in minecraft:the_nether run tp pt00000 2.5 100 2.5", "wait 4", "chat _tp",
     paste(boxes=[[1, 100, 1, 1, 100, 1, "minecraft:stone"]], world="minecraft:the_nether"),
     P("a", "set_block", blocks={"2 100 1": "minecraft:stone"}, hit=[2, 99, 1, 1]), "wait 1",
     "probe l10 area world_nether 1 100 1 2 100 1",
-    "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", "wait 3", "chat limits"
+    "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", "wait 3", "chat back"
 ]
 
 FILE = "plugins/AxiomPaper/config.yml"

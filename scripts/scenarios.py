@@ -516,7 +516,9 @@ SCENARIOS = [
         "probe crawl_up player pt00000", "a !players", "b !players", "chat crawl_up",
         "a /bellyflop", "wait 1", "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe bellyflop_up player pt00000",
         "a /layback", "wait 1", "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe layback_up player pt00000",
-        "a /legsup", "wait 1", "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe legsup_up player pt00000",
+        # Sends the copy's position through the player's own connection: the player stays seated.
+        "a /legsup", "wait 1", "probe legsup player pt00000", "a !players", "b !players", "chat legsup",
+        "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe legsup_up player pt00000",
         "a /spin", "wait 1", "a !players", "b !players", "chat spin",
         "a !sneak", "wait 1", "a !unsneak", "wait 1", "probe spin_up player pt00000",
         "a !players", "b !players", "chat poses_up",
@@ -529,7 +531,8 @@ SCENARIOS = [
         "a !use 4 200 2", "wait 1", "probe carpet player pt00000", "a !sneak", "wait 1", "a !unsneak", "wait 1",
         "probe seats_up player pt00000", "chat seats",
         # A click on a player sits on their head (a seat entity rides them); their sneak ejects.
-        "a !interact {eid:world 3.5 200 0.5 2 pt00001}", "wait 1", "probe on_player player pt00000",
+        # A client clicks with both hands: the second one finds the seat of the first.
+        "a !rightclick {eid:world 3.5 200 0.5 2 pt00001}", "wait 1", "probe on_player player pt00000",
         "probe carrier player pt00001", "probe seat_entity craft world 3.5 201 0.5 3 CraftEntity",
         "a !players", "b !players", "chat player_sit",
         "b !sneak", "wait 1", "b !unsneak", "wait 1", "probe off_player player pt00000",

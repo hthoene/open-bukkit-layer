@@ -165,7 +165,15 @@ public abstract class VPlayer extends VPlayerDisplay
      * the server's teleport id) without a {@code PlayerTeleportEvent}.
      */
     public boolean teleportSilently(Location to) {
-        return teleport(to, PlayerTeleportEvent.TeleportCause.PLUGIN, false);
+        return teleport(to, PlayerTeleportEvent.TeleportCause.PLUGIN, SoulEntities.TELEPORT_FLAG_VEHICLE, false, true);
+    }
+
+    /**
+     * Paper's {@code ServerGamePacketListenerImpl.teleport}: with its event, and a seated player
+     * stays seated (a plugin's {@code ServerPlayer.startRiding} sends its position so).
+     */
+    void teleportSeated(Location to) {
+        teleport(to, PlayerTeleportEvent.TeleportCause.UNKNOWN, SoulEntities.TELEPORT_FLAG_VEHICLE, true, true);
     }
 
     @Override
@@ -1124,7 +1132,7 @@ public abstract class VPlayer extends VPlayerDisplay
             if (!ApiEvents.call(event) || event.getTo() == null) {
                 return false;
             }
-            if (!event.getTo().equals(to)) flags = 0;
+            if (!event.getTo().equals(to)) flags &= SoulEntities.TELEPORT_FLAG_VEHICLE;
             to = event.getTo().clone();
             if (to.getWorld() == null) {
                 to.setWorld(target);

@@ -42,6 +42,12 @@ final class SelfTestEvents {
                         && none.values().keySet() == none.functions().keySet()
                         && none.values().keySet().equals(none.values().keySet()),
                 "the values and functions share one key set (the event's constructor compares them)");
+        var values = m.values().values();
+        check(
+                values.stream().allMatch(java.util.Objects::nonNull)
+                        && !values.stream().allMatch(v -> v == 20.0)
+                        && values.stream().toList().equals(java.util.List.copyOf(values)),
+                "the modifiers' values answer allMatch and the other stream operations from the map");
     }
 
     /**

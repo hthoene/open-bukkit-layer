@@ -377,12 +377,22 @@ final class Mirrors {
     static java.util.Set<UUID> pluginChannels() {
         java.util.Set<UUID> out = new java.util.HashSet<>();
         for (Map.Entry<UUID, PlayerMirror> e : PLAYERS.entrySet()) {
-            if (channel(e.getValue().player) instanceof VirtualChannel v && v.isActive() && v.pluginHandlers()) {
+            if (pluginChannel(e.getValue())) {
                 out.add(e.getKey());
             }
         }
         LoginConnections.withPluginHandlers(out);
         return out.isEmpty() ? java.util.Set.of() : out;
+    }
+
+    /** Whether the player's mirror's own channel has a plugin's handler ({@link #pluginChannels}). */
+    static boolean pluginChannel(UUID uuid) {
+        PlayerMirror m = PLAYERS.get(uuid);
+        return m != null && pluginChannel(m);
+    }
+
+    private static boolean pluginChannel(PlayerMirror m) {
+        return channel(m.player) instanceof VirtualChannel v && v.isActive() && v.pluginHandlers();
     }
 
     /** The tapped channel a player's mirror has; null without a mirror or when it is not tapped. */

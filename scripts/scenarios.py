@@ -1739,6 +1739,47 @@ FLOWS = [
         "con team add red", "con team modify red prefix \"[Red]\"", "con team join red pt00001", "wait 2", "tablist server_team",
         "con clientviews board", "wait 3", "tablist own_board", "view own_board_teams",
     ]},
+    # TAB's order of the player list with its default sorting (groups, then names, upper case first):
+    # groups with and without a prefix, one missing from TAB's list (its players come last), players
+    # joining at once, a group change online, a rejoin, world changes and a reload.
+    {"name": "Flow: TAB sorting", "plugins": ["TAB", "LuckPerms"], "bots": 3,
+     "drop": [r"^system: ", r"^tablist:", r"view: got ", r"score TAB-PlayerList"],
+     "expect": {"tablist:unlisted": [r"tab 1 pt00001 .*", r"tab 7 Zed00000 shown='\[T\]Zed00000'"]}, "steps": [
+        "tablist first",
+        "con lp creategroup admin", "con lp creategroup vip", "con lp creategroup tech", "wait 1",
+        "con lp group admin setweight 100", "con lp group tech setweight 80", "con lp group vip setweight 50",
+        "con lp group admin meta setprefix 100 [Admin]", "con lp group tech meta setprefix 80 [T]", "wait 2",
+        "con lp user pt00001 parent set admin", "con lp user pt00002 parent set vip", "wait 3", "tablist groups",
+        "join Zed 2", "join Al 2", "wait 4", "tablist joined",
+        "con lp user Zed00000 parent set tech", "wait 3", "tablist unlisted",
+        "leave Zed", "wait 2", "tablist left", "join Zed 2", "wait 4", "tablist back",
+        "rejoin", "wait 5", "tablist rejoined",
+        "con lp user pt00001 parent set default", "con lp user Al00001 parent set admin", "wait 3", "tablist changed",
+        "con execute in minecraft:the_nether run tp Al00001 0.5 200 0.5", "con execute in minecraft:the_end run tp Zed00001 0.5 200 0.5",
+        "wait 4", "tablist worlds", "con execute in minecraft:overworld run tp Al00001 0.5 200 0.5", "wait 4", "tablist world_back",
+        "con gamemode spectator pt00002", "wait 2", "tablist spectator", "con gamemode creative pt00002", "wait 2",
+        "con tab reload", "wait 5", "tablist reloaded", "view reloaded_teams",
+    ]},
+    # The same with other settings of TAB's sorting, each after a reload: the missing group listed,
+    # names without case, names from Z to A, and TAB's teams switched off and on again. Without its
+    # teams the prefixes show only where TAB's list names reached the client, also one that just joined.
+    {"name": "Flow: TAB sorting settings", "plugins": ["TAB", "LuckPerms"], "bots": 3,
+     "drop": [r"^system: ", r"^tablist:", r"view: got ", r"score TAB-PlayerList"],
+     "expect": {"tablist:teams_off_joined": [r"tab 6 Zed00000 shown='\[T\]Zed00000' order=0 team=",
+                                              r"tab 7 Zed00001 shown='\[M\]Zed00001' order=0 team="]}, "steps": [
+        "con lp creategroup tech", "con lp group default meta setprefix 1 [M]", "wait 1", "con lp group tech meta setprefix 80 [T]", "join Zed 2", "join Al 2", "wait 3",
+        "con lp user Zed00000 parent set tech", "wait 3", "tablist unlisted",
+        "edit plugins/TAB/config.yml builder,vip,default => builder,vip,default,tech", "con tab reload", "wait 5", "tablist listed",
+        "edit plugins/TAB/config.yml case-sensitive-sorting: true => case-sensitive-sorting: false", "con tab reload", "wait 5",
+        "tablist ignore_case",
+        "edit plugins/TAB/config.yml PLACEHOLDER_A_TO_Z:%player% => PLACEHOLDER_Z_TO_A:%player%", "con tab reload", "wait 5",
+        "tablist reversed",
+        "edit plugins/TAB/config.yml scoreboard-teams:\n  enabled: true => scoreboard-teams:\n  enabled: false", "con tab reload", "wait 5",
+        "tablist teams_off", "leave Zed", "join Zed 2", "wait 4", "tablist teams_off_joined",
+        "rejoin", "wait 5", "tablist teams_off_rejoined", "con lp user pt00002 parent set tech", "wait 3", "tablist teams_off_changed",
+        "edit plugins/TAB/config.yml scoreboard-teams:\n  enabled: false => scoreboard-teams:\n  enabled: true", "con tab reload", "wait 5",
+        "tablist teams_on", "con lp user pt00000 parent set vip", "rejoin", "wait 5", "tablist end", "view end_teams",
+    ]},
     # TAB's tab list header and footer and its list names after a reload and a rejoin.
     # Whether a join message comes before or after the next tab list update is timing.
     {"name": "Flow: TAB", "plugins": ["TAB"], "mask": NUMBERS + [r">>.*<<", r"\|\| .*"], "drop": [r"player\.joined"],

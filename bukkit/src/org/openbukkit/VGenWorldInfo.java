@@ -2,7 +2,6 @@
 package org.openbukkit;
 
 import java.lang.invoke.MethodHandle;
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -11,26 +10,28 @@ import org.openbukkit.jvm.Native;
 
 /** The {@link WorldInfo} a Bukkit generator gets: the world it generates, without a world object. */
 public abstract class VGenWorldInfo implements WorldInfo {
-    private static final MethodHandle NEW =
-            Impl.constructor(VGenWorldInfo.class, String.class, String.class, long.class, int.class, int.class);
+    private static final MethodHandle NEW = Impl.constructor(
+            VGenWorldInfo.class, String.class, String.class, UUID.class, long.class, int.class, int.class);
 
     private final String name;
     private final String key;
+    private final UUID uid;
     private final long seed;
     private final int minY;
     private final int height;
 
-    protected VGenWorldInfo(String name, String key, long seed, int minY, int height) {
+    protected VGenWorldInfo(String name, String key, UUID uid, long seed, int minY, int height) {
         this.name = name;
         this.key = key;
+        this.uid = uid;
         this.seed = seed;
         this.minY = minY;
         this.height = height;
     }
 
-    static VGenWorldInfo create(String name, String key, long seed, int minY, int height) {
+    static VGenWorldInfo create(String name, String key, UUID uid, long seed, int minY, int height) {
         try {
-            return (VGenWorldInfo) NEW.invokeExact(name, key, seed, minY, height);
+            return (VGenWorldInfo) NEW.invokeExact(name, key, uid, seed, minY, height);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
@@ -44,7 +45,7 @@ public abstract class VGenWorldInfo implements WorldInfo {
     /** The UUID {@link VWorld} gives the same dimension. */
     @Override
     public UUID getUID() {
-        return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+        return uid;
     }
 
     @Override

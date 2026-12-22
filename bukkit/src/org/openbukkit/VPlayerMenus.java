@@ -117,8 +117,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         }
         if (inventory instanceof VCustomInventory custom) {
             VInventoryView view = VInventoryView.create((VPlayer) this, custom, custom.title);
-            openView(view);
-            return view.scheduled || openView == view ? view : null;
+            return opened(view);
         }
         if (inventory instanceof VMenuInventory menu
                 && menu.player == this
@@ -128,8 +127,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         }
         if (inventory instanceof VInventory top && liveMenu(top) != null) {
             VInventoryView view = VInventoryView.create((VPlayer) this, top, liveTitle(top));
-            openView(view);
-            return view.scheduled || openView == view ? view : null;
+            return opened(view);
         }
         if (!(inventory instanceof VInventory)) throw new ClassCastException("Inventory has no server container");
         // As Paper: an inventory whose type has no menu (a jukebox, a decorated pot) opens nothing.
@@ -284,26 +282,26 @@ public abstract class VPlayerMenus extends VPlayerProps {
         return true;
     }
 
+    /** Opens the view and answers as Paper: null where nothing changed, else what is open now. */
+    private org.bukkit.inventory.InventoryView opened(VInventoryView view) {
+        VInventoryView before = openView;
+        openView(view);
+        if (view.scheduled || openView == view) return view;
+        return openView == before ? null : getOpenInventory();
+    }
+
     private void openView(VInventoryView view) {
         VInventoryView requestedFrom = openView;
         long expected = requestedFrom == null ? 0 : requestedFrom.session;
         Runnable open = () -> {
             if (openView != requestedFrom || requestedFrom != null && expected != requestedFrom.session) return;
             view.scheduled = false;
-            if (openView == view) {
-                // Paper asks the open event again for the view that is open already; it stays open.
-                VInventory before = eventTop;
-                eventTop = view.top;
-                try {
-                    Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryOpenEvent(view));
-                } finally {
-                    eventTop = before;
-                }
-                return;
-            }
+            if (openView == view && !closeForNew()) return;
             if (!bindView(view)) return;
+            if (openView != null && !closeForNew()) return;
             VCustomInventory custom = view.backing;
             VInventoryView old = openView;
+            long oldSession = old == null ? 0 : old.session;
             var opening = new org.bukkit.event.inventory.InventoryOpenEvent(view);
             boolean viewing = custom != null && custom.viewers.contains(this);
             if (custom != null && !viewing) custom.viewers.add(this);
@@ -319,7 +317,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
                 if (custom != null && !viewing && (openView == null || openView.backing != custom))
                     custom.viewerLeft(this);
             }
-            if (opening.isCancelled() || openView != old || old != null && old.session != expected) return;
+            if (opening.isCancelled() || openView != old || old != null && old.session != oldSession) return;
             if (view instanceof VMenuViews.Merchants trades && trades.merchant != null) {
                 var current = trades.merchant.getTrader();
                 if (current != null) {
@@ -345,8 +343,44 @@ public abstract class VPlayerMenus extends VPlayerProps {
         }
     }
 
+    /**
+     * As Paper: the open menu closes with its event before the next one asks {@code InventoryOpenEvent}, so
+     * also when that is cancelled. False when it stays open (its close handler opened another one).
+     */
+    private boolean closeForNew() {
+        VInventoryView old = openView;
+        if (NmsMode.running()) NmsMode.dropPluginMenu(uuid);
+        closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason.OPEN_NEW);
+        if (openView == null) return true;
+        if (openView != old || deferredClose != old) return false;
+        // It closes right after the running world step: its event comes now.
+        if (closeAnnounced != old) {
+            closeAnnounced = old;
+            Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
+                    MenuStates.closingView((VPlayer) this, old),
+                    org.bukkit.event.inventory.InventoryCloseEvent.Reason.OPEN_NEW));
+        }
+        return openView == old;
+    }
+
+    /** The open view whose close event came already, before the running world step let it close. */
+    VInventoryView closeAnnounced;
+    /** The container id of a closed menu whose close event the layer fired in the server's place; 0 for none. */
+    int closedWindow;
     /** The view that opens once the running event is over ({@link #deferOpen}). */
     private VInventoryView deferredOpen;
+    /**
+     * The main inventory slots as the slot events of {@link #deferredOpen} told them ({@link
+     * PlayerMenuEvents#tellSlots}); null without one.
+     */
+    org.bukkit.inventory.ItemStack[] toldSlots;
+
+    /** The menu as plugins see it open: also one that shows right after the running world step. */
+    VInventoryView shownView() {
+        if (deferredOpen != null) return deferredOpen;
+        return openView != null ? openView : ownView();
+    }
+
     /** The view a running event closed; it closes once the event is over. */
     private VInventoryView deferredClose;
 
@@ -361,11 +395,16 @@ public abstract class VPlayerMenus extends VPlayerProps {
         deferredOpen = view;
         Layer.server.scheduler.betweenTicks(() -> {
             view.scheduled = false;
-            if (deferredOpen != view) return;
+            if (deferredOpen != null && deferredOpen != view) return;
+            boolean opens = deferredOpen == view && isOnline() && (openView == null || openView == old);
             deferredOpen = null;
-            if (!isOnline() || openView != null && openView != old) return;
-            show(view, custom, true);
+            try {
+                if (opens) show(view, custom, true);
+            } finally {
+                toldSlots = null;
+            }
         });
+        PlayerMenuEvents.tellSlots((VPlayer) this, view);
     }
 
     /** Shows a view whose open event passed; {@code retry}: after the event that could not show it. */
@@ -439,6 +478,8 @@ public abstract class VPlayerMenus extends VPlayerProps {
         }
         if (status == SoulCore.STATUS_OK && pendingView == view) {
             view.containerId = windowId.get(JAVA_INT, 0);
+            view.window = view.containerId;
+            closedWindow = 0;
             openView = view;
             view.watchValidator();
             if (!VMenuTarget.attach(view)) {
@@ -449,6 +490,9 @@ public abstract class VPlayerMenus extends VPlayerProps {
             if (view.top instanceof VMenuInventory m) m.installInputs();
             if (view instanceof VMenuViews.Typed typed) typed.syncMachine(true);
             if (view.top instanceof VMenuInventory m && m.merchant != null) m.merchant.trader = (VPlayer) this;
+            pendingView = null;
+            // The slots the menu shows of the player's inventory, now that it is the open one.
+            if (Events.listens(io.papermc.paper.event.player.PlayerInventorySlotChangeEvent.class)) broadcastChanges();
         } else {
             if (status == SoulCore.STATUS_WRONG_OWNER && Events.depth > 0 && !retry) {
                 deferOpen(view, custom);
@@ -488,6 +532,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             m.merchant.closed(refreshed);
         }
         openView = null;
+        closeAnnounced = null;
         if (view != null && view.backing != null) {
             view.backing.viewerLeft(this);
         }
@@ -527,16 +572,17 @@ public abstract class VPlayerMenus extends VPlayerProps {
                         closeAfterEvent(requested, reason);
                         return;
                     }
+                    // The server may close it only after the running step: its event comes now, not then.
+                    if (requested != null && !closeFired && Events.depth > 0) closedWindow = requested.window;
                 }
             } finally {
                 closeReason = null;
             }
             // Where the core's close event re-entered this plugin call it was dropped: fire it here.
             // With no menu open, Paper closes the player's own inventory view, with its event.
-            // A menu a plugin replaces with another closes without one, as on Paper.
-            if (!closeFired && reason != org.bukkit.event.inventory.InventoryCloseEvent.Reason.OPEN_NEW) {
+            if (!closeFired && (view == null || view != closeAnnounced)) {
                 Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
-                        view != null ? view : getOpenInventory(), reason));
+                        view != null ? MenuStates.closingView((VPlayer) this, view) : getOpenInventory(), reason));
             }
             if (openView == view) {
                 menuClosed(true);

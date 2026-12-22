@@ -21,6 +21,8 @@ public abstract class VInventoryView implements InventoryView {
     private ItemStack cursor;
     /** The container id of the menu the layer opened for this view (0: not opened by the layer). */
     int containerId;
+    /** The container id of the menu that shows it, also of one the server opened. */
+    int window;
 
     long session;
     boolean checkReachable;
@@ -85,7 +87,7 @@ public abstract class VInventoryView implements InventoryView {
         }
     }
 
-    private boolean own() {
+    boolean own() {
         return top.getType() == InventoryType.CRAFTING;
     }
 

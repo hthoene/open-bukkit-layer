@@ -763,6 +763,10 @@ final class Events {
                     Player player = event.getPlayer();
                     Layer.server.scheduler.runTask(null, () -> player.kick(denied));
                 }
+                // As Paper: the slots the player joins with come before its join event.
+                if (listens(io.papermc.paper.event.player.PlayerInventorySlotChangeEvent.class)) {
+                    ((VPlayer) event.getPlayer()).broadcastChanges();
+                }
             }
             Layer.server.pluginManager.call(event, p);
             Component now = event.joinMessage();

@@ -25,6 +25,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.Lectern;
 import org.bukkit.block.banner.PatternType;
 import org.bukkit.event.Event;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerRecipeBookClickEvent;
 import org.bukkit.event.player.PlayerRecipeDiscoverEvent;
 import org.bukkit.event.player.PlayerTakeLecternBookEvent;
@@ -156,32 +157,62 @@ final class PlayerMenuEvents {
 
     // ----- Slots
 
-    /** The slot change of the inventory menu: its slot index read from that menu, whatever menu is open. */
-    static final class SlotChange extends PlayerInventorySlotChangeEvent {
+    /**
+     * A slot change as the menu {@code view} numbers it. Its {@code getSlot} is that view's index of the raw
+     * slot, as on Paper also for armour and the off hand, which keep the inventory menu's raw number.
+     */
+    private static final class SlotChange extends PlayerInventorySlotChangeEvent {
         private final int index;
 
-        SlotChange(VPlayer player, int rawSlot, ItemStack before, ItemStack now) {
-            super(player, viewSlot(player, rawSlot), before, now);
-            index = player.ownView().convertSlot(rawSlot);
-        }
-
-        /**
-         * The inventory menu's slot {@code raw} as the open menu numbers it: below its top
-         * inventory come the 27 storage slots, then the hotbar. Armour and the off hand keep
-         * the inventory menu's number.
-         */
-        private static int viewSlot(VPlayer player, int raw) {
-            VInventoryView open = player.openView;
-            if (open == null || raw < 9 || raw > 44) {
-                return raw;
-            }
-            return open.getTopInventory().getSize() + raw - 9;
+        SlotChange(VPlayer player, VInventoryView view, int rawSlot, ItemStack before, ItemStack now) {
+            super(player, rawSlot, before, now);
+            index = view.convertSlot(rawSlot);
         }
 
         @Override
         public int getSlot() {
             return index;
         }
+    }
+
+    /** The main slots of a player's inventory, the ones a menu shows below its own. */
+    private static final int MAIN_SLOTS = 36;
+
+    /**
+     * The slot events of a menu a listener opened inside a world step, which shows right after the step: as on
+     * Paper they come with its open event. What the server reports of them later is left out ({@link
+     * VPlayerMenus#toldSlots}).
+     */
+    static void tellSlots(VPlayer player, VInventoryView view) {
+        if (!Events.listens(PlayerInventorySlotChangeEvent.class) || view.top.getType() == InventoryType.LECTERN) {
+            return;
+        }
+        ItemStack[] told = new ItemStack[MAIN_SLOTS];
+        for (int i = 0; i < told.length; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            told[i] = stack == null ? VItemStack.empty() : stack.clone();
+        }
+        player.toldSlots = told;
+        if (broadcastsWhenBuilt(view.top)) {
+            return;
+        }
+        for (int n = 0; n < told.length; n++) {
+            int raw = view.topSlots() + n;
+            ItemStack stack = told[view.convertSlot(raw)];
+            if (!stack.isEmpty()) {
+                Layer.server.pluginManager.callEvent(
+                        new SlotChange(player, view, raw, VItemStack.empty(), stack.clone()));
+            }
+        }
+    }
+
+    /** The menus whose slots the server never reports as they open (they broadcast before anyone listens). */
+    private static boolean broadcastsWhenBuilt(VInventory top) {
+        return !(top instanceof VCustomInventory)
+                && switch (top.getType()) {
+                    case ANVIL, STONECUTTER, SMITHING, GRINDSTONE, CARTOGRAPHY, CRAFTER -> true;
+                    default -> false;
+                };
     }
 
     private static Events.State slot(int kind, MemorySegment e) {
@@ -203,7 +234,19 @@ final class PlayerMenuEvents {
             };
             return type == null ? null : EventStates.Fire.of(e, new PlayerArmorChangeEvent(p, type, before, now));
         }
-        SlotChange event = new SlotChange(p, slot, before, now);
+        VInventoryView view = p.shownView();
+        boolean main = slot >= 9 && slot < 9 + MAIN_SLOTS;
+        if (main && p.toldSlots != null) {
+            int index = slot % MAIN_SLOTS;
+            before = p.toldSlots[index];
+            if (now.equals(before)) {
+                return null;
+            }
+            p.toldSlots[index] = now.clone();
+        }
+        // The inventory menu's slot as the open menu numbers it: its own, 27 of storage, the hotbar.
+        int raw = main && !view.own() ? view.topSlots() + slot - 9 : slot;
+        SlotChange event = new SlotChange(p, view, raw, before, now);
         event.setShouldTriggerAdvancements(on(e, SoulEvents.SlotChangeEvent.advancements));
         return EventStates.Fire.of(
                 e,

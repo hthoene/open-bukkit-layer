@@ -112,7 +112,21 @@ final class MenuStates {
                 || e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SoulEvents.MenuEvent.has_pos) == 0) {
             return view;
         }
-        Block block = block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos));
+        return blockView(player, view, m, block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos)), closing);
+    }
+
+    /** The view of a close event the layer fires while a running step holds the menu ({@link #blockView}). */
+    static VInventoryView closingView(VPlayer player, VInventoryView view) {
+        return view.top instanceof VMenuInventory m
+                        && m.bound == null
+                        && m.opener != null
+                        && VMenuViews.viewClass(m.menuType) == null
+                ? blockView(player, view, m, m.opener.getBlock(), true)
+                : view;
+    }
+
+    private static VInventoryView blockView(
+            VPlayer player, VInventoryView view, VMenuInventory m, Block block, boolean closing) {
         if (block.getState(false) instanceof VContainerState c
                 && c.getInventory() instanceof VInventory inv
                 && inv.getType() == m.getType()
@@ -177,6 +191,8 @@ final class MenuStates {
             super(e, new InventoryOpenEvent(blockView(player, e, view)));
             this.player = player;
             this.view = view;
+            view.window = e.get(JAVA_INT, SoulEvents.MenuEvent.container);
+            player.closedWindow = 0;
             this.opener = e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SoulEvents.MenuEvent.has_pos) == 0
                     ? null
                     : block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos))
@@ -302,9 +318,14 @@ final class MenuStates {
                         ? null
                         : new MenuClose(e, player, own, reason);
             }
-            if (layerOpened(player, e) == -1 || player.closeReason == InventoryCloseEvent.Reason.OPEN_NEW) {
-                // The core closing the menu the layer replaced (the layer fired its close already), or
-                // one a plugin replaces with another, which closes without an event as on Paper.
+            int window = e.get(JAVA_INT, SoulEvents.MenuEvent.container);
+            if (window == player.closedWindow) {
+                // The layer fired its close already.
+                player.closedWindow = 0;
+                return null;
+            }
+            if (layerOpened(player, e) == -1 || player.openView != null && player.openView == player.closeAnnounced) {
+                // The core closing the menu the layer replaced: the layer fired its close already.
                 return null;
             }
             player.closeFired = player.closeReason != null;

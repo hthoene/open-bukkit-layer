@@ -336,6 +336,13 @@ SCENARIOS = [
         s for first in ((f"bh call {OPEN_MENU}",), ("a !use 2 200 2 1",), ("bh call playerA openWorkbench null true",), ())
         for s in (give("STONEx5"), *first, "wait 0.5", *LEAVE)]
         + [f"bh call {OPEN_MENU}", "wait 0.5", "bh call playerA kickPlayer bye", "wait 0.5", *LEAVE]},
+    # A player who leaves or is kicked with a stack on the cursor, over a block's menu or its own: the stack exists once.
+    *({"name": f"cursor-{how}-{menu}", "events": ("InventoryCloseEvent",), "steps": [
+        survival(), "bh call playerB teleport 0.5,120,0.5,world_nether", "con setblock 1 200 1 barrel", "wait 0.5",
+        "con kill @e[type=item]", "bh call playerInventory clear", give("GOLD_INGOTx5"), "wait 0.3", *use, "wait 0.5", *leave,
+        "wait 0.5", "bh death count", "con kill @e[type=item]", "bh call playerInventory clear"]}
+      for menu, use in (("menu", ("a !use 1 200 1 1", "wait 0.5", "a !click 54")), ("own", ("a !click 36",)))
+      for how, leave in (("leave", ("rejoin",)), ("kick", ("bh call playerA kickPlayer bye", "wait 0.5", "rejoin")))),
     {"name": "menus-close-next", "events": MENU_EVENTS, "steps": [
         "con setblock 1 200 1 barrel", "a !use 1 200 1 1", "wait 0.5", "a !use 2 200 2 1", "wait 0.5",
         "bh call playerA openWorkbench null true", "wait 0.5", "a !use 1 200 1 1", "wait 0.5",
@@ -613,6 +620,18 @@ SCENARIOS = [
         "con setblock -4 202 -4 stone", "con summon item_frame -4 202 -3 {Facing:3b}", "wait 1",
         *(f"bh large {way}" for way in (
         "player", "enderchest", "custom", "chest", "blockstate", "equipment", "entities", "bytes"))]},
+    # A shulker box full of full books that a plugin changes in the event of its drop: it exists once, with every page.
+    *({"name": f"drops-large-{how}", "events": ("PlayerRespawnEvent",), "steps": [
+        survival(), "bh call playerB teleport 0.5,120,0.5,world_nether", "bh call playerA teleport 0.5,200,-0.5", "wait 0.5",
+        *(s for event, first, step in (
+            ("BlockDropItemEvent", ("bh large place", "wait 0.5"), ("a !dig 1 200 1", "wait 5", "a !finish 1 200 1")),
+            ("ItemSpawnEvent", ("bh large chest-place", "wait 0.5"), ("con setblock 1 200 1 air destroy",)),
+            ("PlayerDropItemEvent", ("bh large hold", "wait 0.5"), ("a !drop all",)),
+            ("EntityPickupItemEvent", ("bh large lay",), ()),
+            *([] if how == "cancel" else [("PlayerDeathEvent", ("bh large hold", "wait 0.5"), ("bh call playerA setHealth 0",))]),
+        ) for s in ("bh large clear", f"bh large {event}={how}", *first, *step, "wait 1", "bh large count", "wait 4",
+                    "bh call playerA teleport 1.5,200,1.5", "wait 2", "bh large count")),
+        "bh large clear"]} for how in ("twice", "cancel")),
     {"name": "inventory-close-api", "steps": ["bh call playerA openInventory @inventory", "wait 1",
                                               "bh call playerA closeInventory"]},
     {"name": "use-snowball", "steps": [give("SNOWBALLx4"), "a !useitem", "wait 2"]},
@@ -733,6 +752,15 @@ SCENARIOS = [
                                 "bh call playerA setHealth 10", "bh call playerA getHealth"]},
     {"name": "death-keep", "steps": [survival(), give("STONEx5"), "bh policy PlayerDeathEvent set:setKeepInventory:0",
                                      "bh call playerA setHealth 0", "wait 2"]},
+    # The items of a death that a plugin changes in the stacks themselves, takes and gives back, or keeps: each exists once.
+    *({"name": f"death-items-{how}", "events": ("PlayerRespawnEvent",), "steps": [
+        survival(), "bh call playerB teleport 0.5,120,0.5,world_nether", "wait 2", give("STONEx5"), give("DIRTx3", 9),
+        give("IRON_BOOTS", 36), give("STONEx2", 40), "bh call playerA setLevel 3", f"bh death {how}", "wait 0.5",
+        "bh call playerA setHealth 0", "wait 1", "bh death count", "rejoin", "wait 1", "bh death total",
+        "con summon pig 5.5 200 5.5 {Tags:[\"dpig\"],NoAI:1b}",
+        "wait 0.5", "bh call playerA teleport 5.5,200,5.5", "con kill @e[tag=dpig]", "wait 2", "bh death total", "bh death off",
+        "con kill @e[type=item]", "bh call playerInventory clear"]}
+      for how in ("amounts", "again", "keep")),
     {"name": "death-message", "steps": [survival(), "bh policy PlayerDeathEvent set:deathMessage:0",
                                         "bh call playerA setHealth 0", "wait 2"]},
     # Where a player respawns: what PlayerRespawnEvent knows and sees, and what a listener makes of it.

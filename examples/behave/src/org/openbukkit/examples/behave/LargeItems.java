@@ -40,6 +40,11 @@ final class LargeItems {
     private LargeItems() {}
 
     private static ItemStack large() {
+        return full("\u4e00");
+    }
+
+    /** A shulker box with 27 books of 100 whole pages. */
+    static ItemStack full(String letter) {
         ItemStack box = new ItemStack(Material.SHULKER_BOX);
         BlockStateMeta meta = (BlockStateMeta) box.getItemMeta();
         ShulkerBox state = (ShulkerBox) meta.getBlockState();
@@ -48,7 +53,7 @@ final class LargeItems {
             BookMeta pages = (BookMeta) book.getItemMeta();
             String[] text = new String[PAGES];
             for (int p = 0; p < PAGES; p++) {
-                text[p] = String.format("%02d %03d ", i, p) + "\u4e00".repeat(1000);
+                text[p] = String.format("%02d %03d ", i, p) + letter.repeat(1000);
             }
             pages.setPages(Arrays.asList(text));
             book.setItemMeta(pages);
@@ -71,7 +76,7 @@ final class LargeItems {
     }
 
     /** What a stack is: its type and amount, for a shulker box the whole pages in it. */
-    private static String describe(ItemStack stack) {
+    static String describe(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return "-";
         }
@@ -245,7 +250,7 @@ final class LargeItems {
                                 java.util.Base64.getDecoder().decode(read.getString("base64")))));
                 yield out;
             }
-            default -> List.of("unknown way " + way);
+            default -> LargeDrops.run(way, player, world);
         };
     }
 }

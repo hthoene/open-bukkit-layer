@@ -1865,7 +1865,10 @@ FLOWS = [
      "expect": {"synced": ['"number": 42', r'kept \\"quoted', '"nested": "1.5 inner"', '"ender": "minecraft:emerald 3"',
                            '"level": 7', "minecraft:speed 1", '"max_health": 30'],
                 "state": ["DIAMOND x5"], "seen": ["1 world during", "1 world later", "3 quit during", "3 quit later"],
-                "stored": ['"number": 42', '"ender": "minecraft:emerald 3"', '"level": 7'], "data:kept": ["diamond"]},
+                "stored": ['"number": 42', '"ender": "minecraft:emerald 3"', '"level": 10'], "data:kept": ["gold_ingot"],
+                "kicked": ['"level": 10', '"ender": "minecraft:emerald 3"'], "data:kicked": ["diamond", "gold_ingot"],
+                "data:kicked_menu": ["gold_ingot"],
+                "data:kicked_chest": ["diamond"]},
      "steps": [
         "wait 3", "probe set player_data_set pt00001", "probe other player_data_set pt00000",
         "probe watch player_data_watch pt00001",
@@ -1878,6 +1881,13 @@ FLOWS = [
         "con execute in minecraft:overworld run tp pt00001 3.5 200 0.5", "wait 2",
         "rejoin", "wait 8", "probe seen player_data_seen pt00001", "probe synced player_data pt00001", "probe state player pt00001",
         "rejoin", "wait 8", "probe again player_data pt00001", "chat sync",
+        # A kicked player, first with nothing open, then with a chest open it has just put its diamonds into: they
+        # are in the chest only.
+        "con give pt00001 gold_ingot 4", "con xp add pt00001 3 levels", "wait 1", "con kick pt00001", "wait 4",
+        "rejoin", "wait 8", "probe kicked player_data pt00001", "data kicked entity pt00001 Inventory",
+        "con setblock 2 200 2 chest", "con tp pt00001 2.5 200 0.5", "wait 2", "b !use 2 200 2 1", "wait 1", "b !click 54",
+        "wait 0.5", "b !click 0", "wait 1", "con kick pt00001", "wait 4", "rejoin", "wait 8", "probe kicked_menu player_data pt00001",
+        "data kicked_menu entity pt00001 Inventory", "data kicked_chest block 2 200 2",
         # The players leave as the server stops, and only HuskSync still has their data.
         "restart world/players", "wait 8", "probe stored player_data pt00001", "probe stored_other player_data pt00000",
         "data kept entity pt00001 Inventory",

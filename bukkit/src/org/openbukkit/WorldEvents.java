@@ -8,7 +8,6 @@ import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.openbukkit.Events.location;
-import static org.openbukkit.Events.str;
 import static org.openbukkit.Events.uuid;
 import static org.openbukkit.Events.world;
 
@@ -20,10 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.ExplosionResult;
-import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -54,7 +50,6 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
-import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -819,7 +814,7 @@ final class WorldEvents {
      * from the death's damage type, so {@code getLastDamageCause} answers in death handlers.
      */
     @SuppressWarnings("removal")
-    private static void lastDamage(Entity victim, String typeKey, Entity killer) {
+    static void lastDamage(Entity victim, String typeKey, Entity killer) {
         if (VEntity.hasLastDamage(victim.getUniqueId())) {
             return;
         }
@@ -833,7 +828,7 @@ final class WorldEvents {
     }
 
     /** A damage source of a type key with the entity responsible (causing and direct). */
-    private static DamageSource source(String typeKey, Entity killer) {
+    static DamageSource source(String typeKey, Entity killer) {
         NamespacedKey k = NamespacedKey.fromString(typeKey);
         DamageType type = k == null ? null : Registry.DAMAGE_TYPE.get(k);
         DamageSource.Builder source = DamageSource.builder(type != null ? type : DamageType.GENERIC);
@@ -888,130 +883,13 @@ final class WorldEvents {
         if (refused != null) throw refused;
     }
 
-    /** The drops and experience a player's death event decided, for its drops event. */
-    private record PendingDrops(List<ItemStack> drops, List<ItemStack> original, int exp, int originalExp) {}
-
-    private static final Map<UUID, PendingDrops> PENDING_DROPS = new HashMap<>();
-
-    /**
-     * {@code PlayerDeathEvent} at the native player death: the death message and
-     * keepInventory go back at once; the drops and the experience it decided replace the
-     * player's drops in the drops event that follows (only when the inventory is not kept).
-     */
-    private static final class PlayerDeath extends Events.State {
-        private final PlayerDeathEvent event;
-        private final Component message;
-        private final boolean keep;
-        private final List<ItemStack> original;
-        private final int exp;
-
-        private PlayerDeath(
-                MemorySegment e,
-                PlayerDeathEvent event,
-                Component message,
-                boolean keep,
-                List<ItemStack> original,
-                int exp) {
-            super(e);
-            this.event = event;
-            this.message = message;
-            this.keep = keep;
-            this.original = original;
-            this.exp = exp;
+    /** What the stacks are now: listeners also change the stacks of an event themselves. */
+    static List<ItemStack> copies(List<ItemStack> stacks) {
+        List<ItemStack> out = new ArrayList<>(stacks.size());
+        for (ItemStack stack : stacks) {
+            out.add(stack == null ? null : stack.clone());
         }
-
-        static PlayerDeath of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.PlayerDeathEvent.player));
-            if (player == null) {
-                return null;
-            }
-            PENDING_DROPS.remove(player.getUniqueId());
-            if (!Events.listens(EntityDeathEvent.class)) {
-                return null;
-            }
-            VWorld w = world(e, SoulEvents.PlayerDeathEvent.world);
-            Entity killer = entity(w, uuid(e, SoulEvents.PlayerDeathEvent.killer), null);
-            String json = str(e, SoulEvents.PlayerDeathEvent.message);
-            Component message =
-                    json.isEmpty() ? null : GsonComponentSerializer.gson().deserialize(json);
-            boolean keep = e.get(JAVA_INT, SoulEvents.PlayerDeathEvent.keep_inventory) != 0;
-            // What `dropAllDeathLoot` drops: the inventory without Curse of Vanishing, and
-            // `getBaseExperienceReward`.
-            List<ItemStack> drops = new ArrayList<>();
-            int exp = 0;
-            if (!keep && player.getGameMode() != GameMode.SPECTATOR) {
-                for (ItemStack stack : player.getInventory().getContents()) {
-                    if (stack != null && !stack.getType().isAir() && !vanishes(stack)) {
-                        drops.add(stack.clone());
-                    }
-                }
-                exp = Math.min(player.getLevel() * 7, 100);
-            }
-            String damageType = key(e, SoulEvents.PlayerDeathEvent.damage_type);
-            lastDamage(player, damageType, killer);
-            var event = new PlayerDeathEvent(
-                    player, source(damageType, killer), drops, exp, 0, 0, 0, message, message != null, keep);
-            event.setKeepInventory(keep);
-            event.setKeepLevel(keep);
-            deathDefaults(event, player);
-            return new PlayerDeath(e, event, message, keep, List.copyOf(drops), exp);
-        }
-
-        /** Paper's values of a player's death: its death sound, revive health and experience drop. */
-        private static void deathDefaults(PlayerDeathEvent event, org.bukkit.entity.Player player) {
-            event.setDeathSound(org.bukkit.Sound.ENTITY_PLAYER_DEATH);
-            event.setDeathSoundCategory(org.bukkit.SoundCategory.PLAYERS);
-            event.setDeathSoundVolume(1.0f);
-            event.setDeathSoundPitch(1.0f);
-            event.setShouldDropExperience(true);
-            try {
-                event.setShouldPlayDeathSound(
-                        !player.isSilent() && !Boolean.TRUE.equals(VPlayer.SET_HEALTH_DEATH.get()));
-                var max = VEntity.attributeQuiet(player, org.bukkit.attribute.Attribute.MAX_HEALTH);
-                event.setReviveHealth(max == null ? 20.0 : max.getValue());
-            } catch (RuntimeException ex) {
-                event.setShouldPlayDeathSound(true);
-            }
-        }
-
-        private static boolean vanishes(ItemStack stack) {
-            try {
-                return stack.containsEnchantment(org.bukkit.enchantments.Enchantment.VANISHING_CURSE);
-            } catch (RuntimeException ex) {
-                return false;
-            }
-        }
-
-        @Override
-        void stage(EventPriority p) {
-            Layer.server.pluginManager.call(event, p);
-            if (p == EventPriority.MONITOR) {
-                return;
-            }
-            Component now = event.getShowDeathMessages() ? event.deathMessage() : null;
-            if (!java.util.Objects.equals(now, message)) {
-                Events.setText(
-                        header.get(ADDRESS, SoulEvents.PlayerDeathEvent.message_out),
-                        now == null ? "" : Texts.json(now),
-                        SoulCore.TEXT_FORMAT_JSON);
-            }
-            // One native switch keeps inventory and level together.
-            header.set(JAVA_INT, SoulEvents.PlayerDeathEvent.keep_inventory, event.getKeepInventory() ? 1 : 0);
-        }
-
-        @Override
-        void done() {
-            if (!event.getKeepInventory()) {
-                int dropped = event.shouldDropExperience() ? event.getDroppedExp() : 0;
-                PENDING_DROPS.put(
-                        event.getEntity().getUniqueId(),
-                        new PendingDrops(event.getDrops(), keep ? List.of() : original, dropped, keep ? 0 : exp));
-            } else if (!keep) {
-                // A listener kept the inventory: as on Paper its drops still drop (the server's drops
-                // event of the kept inventory drops nothing by itself); the level stays with the inventory.
-                PENDING_DROPS.put(event.getEntity().getUniqueId(), new PendingDrops(event.getDrops(), List.of(), 0, 0));
-            }
-        }
+        return out;
     }
 
     /**
@@ -1020,20 +898,22 @@ final class WorldEvents {
      */
     private static final class Drops extends Events.State {
         private final EntityDeathEvent event;
-        private final List<ItemStack> original;
-        private final int exp;
+        /** What the server's event holds now. */
+        private List<ItemStack> original;
+
+        private int exp;
 
         private Drops(MemorySegment e, EntityDeathEvent event) {
             super(e);
             this.event = event;
-            this.original = List.copyOf(event.getDrops());
+            this.original = copies(event.getDrops());
             this.exp = event.getDroppedExp();
         }
 
         static Drops of(MemorySegment e) {
             UUID id = uuid(e, SoulEvents.EntityDropsEvent.entity);
             if (Layer.server.players.get(id) != null) {
-                PendingDrops pending = PENDING_DROPS.remove(id);
+                PlayerDeath.PendingDrops pending = PlayerDeath.PENDING_DROPS.remove(id);
                 if (pending != null) {
                     write(e, pending.drops(), pending.original(), pending.exp(), pending.originalExp());
                 }
@@ -1091,6 +971,8 @@ final class WorldEvents {
             Layer.server.pluginManager.call(event, p);
             if (p != EventPriority.MONITOR) {
                 write(header, event.getDrops(), original, event.getDroppedExp(), exp);
+                original = copies(event.getDrops());
+                exp = event.getDroppedExp();
             } else if (event.getEntity() instanceof org.bukkit.entity.ArmorStand stand
                     && !event.isCancelled()
                     && ApiEvents.killing(stand)) {

@@ -37,6 +37,8 @@ marker no longer holds there.
 import math
 import struct
 
+import axiom_scenarios
+
 NUMBERS = [r"\d+(\.\d+)?"]
 
 
@@ -1473,8 +1475,10 @@ SCENARIOS = [
 
 # The fixed set: popular plugins with their main commands, run every night (CI) with the jars
 # pinned in scripts/plugins.lock.json (scripts/scenario-test.sh --suite).
+SCENARIOS += axiom_scenarios.SCENARIOS
+
 SUITE = [
-    "Axiom", "Player interaction actions",
+    "Axiom", "Axiom blocks", "Axiom entities and world", "Axiom limits", "Player interaction actions",
     "Block break statistics", "Interaction drops", "Inventory session",
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "WorldEdit chest copy", "PlotSquared", "PlotSquared world creation (NMS mode)", "Multiverse-Core",
     "LuckPerms",

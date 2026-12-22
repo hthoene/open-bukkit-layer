@@ -947,6 +947,11 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setGameMode(GameMode mode) {
+        // Paper: the change event's cause is PLUGIN; a cancelled change leaves the mode, quietly.
+        setGameMode(mode, org.bukkit.event.player.PlayerGameModeChangeEvent.Cause.PLUGIN);
+    }
+
+    void setGameMode(GameMode mode, org.bukkit.event.player.PlayerGameModeChangeEvent.Cause cause) {
         if (mode == null) {
             throw new IllegalArgumentException("GameMode cannot be null");
         }
@@ -954,8 +959,7 @@ public abstract class VPlayer extends VPlayerDisplay
             s.setGameMode(mode);
             return;
         }
-        // Paper: the change event's cause is PLUGIN; a cancelled change leaves the mode, quietly.
-        PlayerEvents.GAME_MODE_BY_PLUGIN.set(Boolean.TRUE);
+        PlayerEvents.GAME_MODE_CAUSE.set(cause);
         try {
             set(
                     SoulEntities.PROP_PLAYER_GAME_MODE,
@@ -967,7 +971,7 @@ public abstract class VPlayer extends VPlayerDisplay
                     },
                     true);
         } finally {
-            PlayerEvents.GAME_MODE_BY_PLUGIN.remove();
+            PlayerEvents.GAME_MODE_CAUSE.remove();
         }
     }
 

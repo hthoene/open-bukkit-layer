@@ -33,12 +33,65 @@ public final class Ctx {
      * thread contexts.
      */
     public static MemorySegment current() {
-        return mine() ? current : THREAD.get();
+        if (!mine()) {
+            return THREAD.get();
+        }
+        if (deferred != null) {
+            runDeferred();
+        }
+        return current;
+    }
+
+    /**
+     * The context of the callback this thread runs, for a host call that does not depend on
+     * {@linkplain #defer deferred} writes; {@link MemorySegment#NULL} outside a callback.
+     */
+    static MemorySegment ahead() {
+        return mine() ? current : MemorySegment.NULL;
+    }
+
+    /** Writes that wait for the next owner-bound host call ({@link #defer}); null for none. */
+    private static java.util.List<Runnable> deferred;
+
+    /** What runs when the outermost callback ends ({@link #atEnd}); null for nothing. */
+    private static java.util.List<Runnable> atEnd;
+
+    /**
+     * Runs {@code write} once, before this callback's next owner-bound host call, a callback in
+     * it, or its end, whichever comes first (only on the thread that runs the callback): a
+     * plugin's many small writes become a few calls, and nothing reads the world without them.
+     */
+    static void defer(Runnable write) {
+        if (deferred == null) {
+            deferred = new java.util.ArrayList<>(2);
+        }
+        deferred.add(write);
+        // Values read before are no longer what the world has once the write is made.
+        Native.bump();
+    }
+
+    /** Runs {@code end} once when the outermost callback ends (only on the thread that runs it). */
+    static void atEnd(Runnable end) {
+        if (atEnd == null) {
+            atEnd = new java.util.ArrayList<>(2);
+        }
+        atEnd.add(end);
+    }
+
+    private static void runDeferred() {
+        java.util.List<Runnable> all = deferred;
+        deferred = null;
+        // The caller may have prepared its own call's arguments already.
+        Native.nested(() -> {
+            for (Runnable write : all) {
+                write.run();
+            }
+        });
     }
 
     /** The context of the callback this thread runs, {@link MemorySegment#NULL} outside one. */
     public static MemorySegment callback() {
-        return mine() ? current : MemorySegment.NULL;
+        return mine() ? current() : MemorySegment.NULL;
     }
 
     private static MemorySegment threadContext() {
@@ -56,6 +109,12 @@ public final class Ctx {
      * BlockCache#again} relies on it instead of asking whose callback runs).
      */
     public static void set(MemorySegment ctx) {
+        if (deferred != null && mine()) runDeferred();
+        if (atEnd != null && ctx.equals(MemorySegment.NULL) && mine()) {
+            java.util.List<Runnable> all = atEnd;
+            atEnd = null;
+            for (Runnable end : all) end.run();
+        }
         if (current.equals(MemorySegment.NULL) && !ctx.equals(MemorySegment.NULL)) outermost++;
         current = ctx;
         Native.owner = ctx.equals(MemorySegment.NULL) ? null : Thread.currentThread();

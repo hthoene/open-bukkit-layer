@@ -375,7 +375,10 @@ public final class PaperMembers {
         world.setThunderDuration(weather);
     }
 
-    /** Paper's {@code GameRules.set(rule, value, level)}: the rule of that world. */
+    /**
+     * Paper's {@code GameRules.set(rule, value, level)}: the rule of the rules' world (the level,
+     * which may be null, is only told of the change there).
+     */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void setGameRule(
             net.minecraft.world.level.gamerules.GameRules rules,
@@ -387,7 +390,12 @@ public final class PaperMembers {
         if (bukkit == null) {
             throw new IllegalArgumentException("unknown game rule " + rule);
         }
-        world(level).setGameRule(bukkit, value);
+        org.bukkit.World world = rules instanceof ShadowGameRules own
+                ? (org.bukkit.World) Nms.host().bukkitWorld(own.dimensionName())
+                : level == null ? null : world(level);
+        if (world != null) {
+            world.setGameRule(bukkit, value);
+        }
     }
 
     /** Paper's {@code DamageSource.knownCause(cause)}: a copy of the source that carries a Bukkit damage cause. */

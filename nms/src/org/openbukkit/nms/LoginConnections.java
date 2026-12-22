@@ -64,7 +64,7 @@ final class LoginConnections {
     static void withPluginHandlers(java.util.Set<UUID> out) {
         for (Map.Entry<UUID, Login> e : LOGINS.entrySet()) {
             VirtualChannel v = e.getValue().channel;
-            if (v.isActive() && v.pluginHandlers() && Nms.host().player(e.getKey()) != null) {
+            if (v.isActive() && v.pluginHandlers() && Nms.host().online(e.getKey())) {
                 out.add(e.getKey());
             }
         }
@@ -84,7 +84,7 @@ final class LoginConnections {
         long now = System.nanoTime();
         for (Map.Entry<UUID, Login> e : LOGINS.entrySet()) {
             if (now - e.getValue().since > KEEP_NANOS
-                    && Nms.host().player(e.getKey()) == null
+                    && !Nms.host().online(e.getKey())
                     && LOGINS.remove(e.getKey(), e.getValue())) {
                 Taps.unlist(e.getValue().connection);
                 e.getValue().channel.close();

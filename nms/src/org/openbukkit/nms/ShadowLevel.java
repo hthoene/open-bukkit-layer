@@ -36,11 +36,13 @@ final class ShadowLevel extends ServerLevel {
 
     private String dimensionName;
     private ShadowGameRules gameRules;
+    private ChunkEdits edits;
 
     static ShadowLevel create(MinecraftServer server, String dimension, String type) {
         ShadowLevel level = Fields.allocate(ShadowLevel.class);
         level.dimensionName = dimension;
         level.gameRules = new ShadowGameRules(dimension);
+        level.edits = ChunkEdits.create(level);
         var registries = Nms.registries();
         Holder<DimensionType> typeHolder = registries
                 .lookupOrThrow(Registries.DIMENSION_TYPE)
@@ -107,6 +109,12 @@ final class ShadowLevel extends ServerLevel {
                                 .getOrThrow(net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL)
                                 .value()
                                 .createWorldDimensions()));
+        Fields.set(level, ServerLevel.class, "blockTicks", new ShadowTicks<Block>(level, false));
+        Fields.set(
+                level,
+                ServerLevel.class,
+                "fluidTicks",
+                new ShadowTicks<net.minecraft.world.level.material.Fluid>(level, true));
         ShadowTracking.install(level);
         ShadowGeneration.install(level, type);
         ShadowEntities.install(level);
@@ -140,6 +148,19 @@ final class ShadowLevel extends ServerLevel {
     String dimensionName() {
         return dimensionName;
     }
+
+    /** What plugins write into the level's chunks; null on a server without whole sections. */
+    ChunkEdits edits() {
+        return edits;
+    }
+
+    /** Block entities tick in Soulshale's world. */
+    @Override
+    public void addBlockEntityTicker(net.minecraft.world.level.block.entity.TickingBlockEntity ticker) {}
+
+    /** The blocks of Soulshale's world send their own events (a placed piston moves by its placement). */
+    @Override
+    public void blockEvent(BlockPos pos, Block block, int b0, int b1) {}
 
     /**
      * Paper's {@code ServerLevel[<level name>]}, the name {@code CraftWorld.getName} gives: Mojang's
@@ -291,16 +312,26 @@ final class ShadowLevel extends ServerLevel {
         };
     }
 
+    /** Paper refuses a removed entity without the log line Mojang's code writes (plugins load items without an item). */
+    @Override
+    public boolean addFreshEntity(net.minecraft.world.entity.Entity entity) {
+        return !entity.isRemoved() && super.addFreshEntity(entity);
+    }
+
+    @Override
+    public boolean addWithUUID(net.minecraft.world.entity.Entity entity) {
+        return !entity.isRemoved() && super.addWithUUID(entity);
+    }
+
     @Override
     public boolean setBlock(BlockPos pos, BlockState state, int updateFlags, int updateLimit) {
-        return isInValidBounds(pos)
-                && Nms.host()
-                        .setBlockState(
-                                dimensionName,
-                                pos.getX(),
-                                pos.getY(),
-                                pos.getZ(),
-                                Block.BLOCK_STATE_REGISTRY.getIdOrThrow(state));
+        if (!isInValidBounds(pos)) {
+            return false;
+        }
+        int id = Block.BLOCK_STATE_REGISTRY.getIdOrThrow(state);
+        return edits != null
+                ? edits.host().setBlock(dimensionName, pos.getX(), pos.getY(), pos.getZ(), id, updateFlags)
+                : Nms.host().setBlockState(dimensionName, pos.getX(), pos.getY(), pos.getZ(), id);
     }
 
     /**
@@ -325,24 +356,34 @@ final class ShadowLevel extends ServerLevel {
             throw new IllegalStateException("Missing block entity at " + pos);
         }
         try {
-            var tag = net.minecraft.nbt.TagParser.parseCompoundFully(snbt);
-            var entity = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
-                    pos.immutable(), state, tag, registryAccess());
-            if (entity == null) {
-                throw new IllegalStateException("Cannot load block entity at " + pos);
-            }
-            entity.setLevel(this);
-            return entity;
+            return readBlockEntity(pos, net.minecraft.nbt.TagParser.parseCompoundFully(snbt));
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
             throw new IllegalStateException("Invalid block entity at " + pos, e);
         }
     }
 
+    /** A block entity made from Soulshale's data of the one at a position. */
+    net.minecraft.world.level.block.entity.BlockEntity readBlockEntity(
+            BlockPos pos, net.minecraft.nbt.CompoundTag tag) {
+        var entity = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
+                pos.immutable(), getBlockState(pos), tag, registryAccess());
+        if (entity == null) {
+            throw new IllegalStateException("Cannot load block entity at " + pos);
+        }
+        entity.setLevel(this);
+        return entity;
+    }
+
     /**
-     * Writes a block entity's data to Soulshale's block entity at its position; without persistent
-     * data it sends an empty {@code PublicBukkitValues}, which removes Soulshale's.
+     * Writes a block entity's data to Soulshale's block entity at its position, all of it ({@link
+     * ChunkEdits}). A server that only merges gets an empty {@code PublicBukkitValues} for a block
+     * entity without persistent data, which removes Soulshale's.
      */
     void saveBlockEntity(net.minecraft.world.level.block.entity.BlockEntity entity) {
+        if (edits != null) {
+            edits.changed(entity);
+            return;
+        }
         BlockPos pos = entity.getBlockPos();
         var tag = entity.saveWithoutMetadata(registryAccess());
         if (!tag.contains(PaperBridge.BukkitValues.KEY)) {

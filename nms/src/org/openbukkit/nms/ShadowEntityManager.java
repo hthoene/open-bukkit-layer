@@ -44,7 +44,6 @@ final class ShadowEntityManager extends PersistentEntitySectionManager<Entity> {
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         entity.saveWithoutId(out);
         CompoundTag tag = out.buildResult();
-        tag.remove("UUID");
         tag.remove("Pos");
         tag.remove("Passengers");
         String type = EntityType.getKey(entity.getType()).toString();
@@ -55,39 +54,31 @@ final class ShadowEntityManager extends PersistentEntitySectionManager<Entity> {
         }
         // Seated on an entity of the world first (a sit plugin's seat on a player's head).
         Entity vehicle = entity.getVehicle();
-        if (vehicle != null && Mirrors.isMirror(vehicle) && !Nms.host().mount(info.uuid(), info(vehicle))) {
+        if (vehicle != null && Mirrors.isMirror(vehicle) && !Nms.host().mount(info.uuid(), Mirrors.info(vehicle))) {
             Nms.host().removeEntity(info.uuid());
             return false;
         }
         for (Entity rider : entity.getPassengers()) {
-            if (!Nms.host().mount(rider.getUUID(), info)) {
+            // One that is not in the world yet mounts when it is added itself.
+            if (Mirrors.isMirror(rider) && !Nms.host().mount(rider.getUUID(), info)) {
                 Nms.host().removeEntity(info.uuid());
                 return false;
             }
         }
         Mirrors.adopt(entity, info);
-        entity.setLevelCallback(new Callback(entity, info.uuid()));
+        watch(entity);
         Nms.host().adopted(entity);
         return true;
-    }
-
-    /** A mirror as the host names an entity. */
-    private NmsHost.Entity info(Entity e) {
-        return new NmsHost.Entity(
-                e.getUUID(),
-                EntityType.getKey(e.getType()).toString(),
-                e.getId(),
-                level.dimensionName(),
-                e.getX(),
-                e.getY(),
-                e.getZ(),
-                e.getYRot(),
-                e.getXRot());
     }
 
     @Override
     public boolean isLoaded(UUID uuid) {
         return level.getEntity(uuid) != null;
+    }
+
+    /** Removing a mirror removes Soulshale's entity. */
+    static void watch(Entity mirror) {
+        mirror.setLevelCallback(new Callback(mirror, mirror.getUUID()));
     }
 
     /** The plugin removed the entity: Soulshale's goes too. */

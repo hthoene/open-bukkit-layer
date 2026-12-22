@@ -182,7 +182,7 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
     private static final byte[][] UNIFORM = new byte[256][];
 
     /** The sky and block light of the loaded chunk, per section; null when the server gives none. */
-    private static byte[][][] light(VWorld world, int x, int z, int count) {
+    static byte[][][] light(VWorld world, int x, int z, int count) {
         MemorySegment sink = Native.sink(Native.scratch());
         int status;
         try {

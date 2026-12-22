@@ -346,6 +346,9 @@ final class ScenarioProbe implements CommandExecutor {
                 p.setAllowFlight(true);
                 yield p.getAllowFlight();
             }
+            case "area" -> AreaProbe.area(a);
+            case "state_ids" -> AreaProbe.stateIds(a[0]);
+            case "state_name" -> AreaProbe.stateName(Integer.parseInt(a[0]));
             case "grim_view" -> GrimProbe.view(a[0], Double.parseDouble(a[1]));
             // The world a player is in (its position follows a world's random spawn).
             case "world" -> {

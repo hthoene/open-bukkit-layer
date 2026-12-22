@@ -26,6 +26,30 @@ final class ShadowChunkMap extends ChunkMap {
                                         && viewer.isChunkSent(org.bukkit.Chunk.getChunkKey(chunkX, chunkZ)));
     }
 
+    /** The players who see a chunk; {@code borderOnly}: only those at whose view's edge it is. */
+    @Override
+    public java.util.List<ServerPlayer> getPlayers(net.minecraft.world.level.ChunkPos pos, boolean borderOnly) {
+        ShadowLevel level = (ShadowLevel) Fields.get(this, ChunkMap.class, "level");
+        java.util.List<ServerPlayer> out = new java.util.ArrayList<>();
+        for (ServerPlayer player : level.playerList()) {
+            if (isChunkTracked(player, pos.x(), pos.z()) && (!borderOnly || onBorder(player, pos.x(), pos.z()))) {
+                out.add(player);
+            }
+        }
+        return out;
+    }
+
+    private boolean onBorder(ServerPlayer player, int x, int z) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if ((dx != 0 || dz != 0) && !isChunkTracked(player, x + dx, z + dz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /**
      * A chunk's data as Mojang reads it from its region file (map renderers such as Dynmap
      * read chunks this way): Soulshale's chunk in memory as it is now, else as last saved, in

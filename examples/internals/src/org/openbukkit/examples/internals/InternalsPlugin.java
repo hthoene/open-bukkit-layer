@@ -130,7 +130,13 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
     }
 
     @EventHandler
-    public void click(org.bukkit.event.inventory.InventoryClickEvent e) {
+    public void click(org.bukkit.event.inventory.InventoryClickEvent e) throws ReflectiveOperationException {
+        if (opensOnClick) {
+            opensOnClick = false;
+            e.setCancelled(true);
+            openContainer((Player) e.getWhoClicked());
+            return;
+        }
         if (container != null && e.getInventory() == container) {
             clicks.add("click " + e.getRawSlot() + " " + e.getClick() + " own inventory "
                     + (e.getView().getTopInventory() == container) + " current "
@@ -275,6 +281,8 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "hidden_after" -> hiddenAfter(player);
                 case "container" -> openContainer(player);
                 case "container_after" -> containerAfter(player);
+                case "carried" -> carried(player, args.length > 2);
+                case "carried_after" -> carriedAfter(player);
                 case "merchant" -> merchant();
                 case "workstation" -> workstations.workstation(player);
                 case "workstation_after" -> workstations.after(player);
@@ -933,6 +941,35 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 .info("metatexts: " + name.getType().getName() + ", " + read.displayName() + ", " + read.lore() + ", "
                         + ((net.minecraft.network.chat.Component) name.get(read)).getString() + ", "
                         + ((java.util.List<?>) lore.get(read)).size());
+    }
+
+    private boolean opensOnClick;
+
+    /** A plugin's menu opens over the own inventory while its cursor holds a stack, at once or in the next click's event. */
+    private void carried(Player player, boolean inEvent) throws ReflectiveOperationException {
+        player.getInventory().clear();
+        for (var item : player.getWorld().getEntitiesByClass(org.bukkit.entity.Item.class)) {
+            item.remove();
+        }
+        player.setItemOnCursor(new org.bukkit.inventory.ItemStack(org.bukkit.Material.GOLD_INGOT, 5));
+        opensOnClick = inEvent;
+        if (!inEvent) {
+            openContainer(player);
+        }
+    }
+
+    /** The gold the player has: the inventory, the cursor and what lies on the ground. */
+    private void carriedAfter(Player player) {
+        int gold = java.util.stream.Stream.concat(
+                        java.util.stream.Stream.concat(
+                                java.util.Arrays.stream(player.getInventory().getContents()),
+                                java.util.stream.Stream.of(player.getItemOnCursor())),
+                        player.getWorld().getEntitiesByClass(org.bukkit.entity.Item.class).stream()
+                                .map(org.bukkit.entity.Item::getItemStack))
+                .filter(i -> i != null && i.getType() == org.bukkit.Material.GOLD_INGOT)
+                .mapToInt(org.bukkit.inventory.ItemStack::getAmount)
+                .sum();
+        getLogger().info("carried after: gold " + gold);
     }
 
     /** What the container and the player hold after the client's clicks, and what the listeners saw. */

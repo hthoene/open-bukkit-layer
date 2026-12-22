@@ -941,6 +941,14 @@ SCENARIOS = [
     # NpcPlugin disables itself unless Paper's PaperConfigurations exists (its Spigot check) and
     # listens to PaperPlayerCustomClickEvent, the class of the custom click events the server fires.
     {"name": "NpcPlugin", "plugins": ["NpcPlugin"], "steps": ["wait 3"]},
+    # A plugin's menu opens over the own inventory: the cursor's stack stays as it was, after the close
+    # and after a rejoin.
+    {"name": "Internals cursor", "plugins": ["local:internals"], "steps": [
+        "wait 1", "run open it carried pt00000", "wait 1", "a !close", "wait 1", "run closed it carried_after",
+        "rejoin", "wait 2", "run rejoined it carried_after",
+        "run event_armed it carried pt00000 event", "wait 1", "a !click 20", "wait 1", "a !close", "wait 1",
+        "run event_closed it carried_after", "rejoin", "wait 2", "run event_rejoined it carried_after",
+    ]},
     {"name": "Internals calls", "plugins": ["local:internals"],
      "files": {"plugins/OpenBukkitInternals/login-channels": ""}, "steps": [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
@@ -1409,7 +1417,7 @@ SUITE = [
     "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
-    "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
+    "World creation reentrancy", "Client views", "Server calls", "Internals calls", "Internals cursor", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "Multiverse-NetherPortals", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Leaving a vehicle", "Players leaving a vehicle", "Respawn event world", "Bundle contents",

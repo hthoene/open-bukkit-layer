@@ -42,9 +42,14 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
         return VItemStack.Slots.raw(slot(index));
     }
 
+    /** The slots of {@link #getContents} and of what searches it: all but a crafter's result. */
+    int contentsSize() {
+        return getSize();
+    }
+
     /** Slots that {@link #addItem} and {@link #getStorageContents} use. */
     int storageSize() {
-        return getSize();
+        return contentsSize();
     }
 
     @Override
@@ -73,7 +78,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public ItemStack[] getContents() {
-        ItemStack[] out = new ItemStack[getSize()];
+        ItemStack[] out = new ItemStack[contentsSize()];
         for (int i = 0; i < out.length; i++) {
             out[i] = getItem(i);
         }
@@ -82,11 +87,11 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public void setContents(ItemStack[] items) {
-        if (items.length > getSize()) {
+        if (items.length > contentsSize()) {
             throw new IllegalArgumentException(
-                    "Invalid inventory size (" + items.length + "); expected " + getSize() + " or less");
+                    "Invalid inventory size (" + items.length + "); expected " + contentsSize() + " or less");
         }
-        for (int i = 0; i < getSize(); i++) {
+        for (int i = 0; i < contentsSize(); i++) {
             setItem(i, i < items.length ? items[i] : null);
         }
     }
@@ -160,7 +165,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
         for (int n = 0; n < items.length; n++) {
             ItemStack item = items[n];
             int amount = item.getAmount();
-            for (int i = 0; i < getSize() && amount > 0; i++) {
+            for (int i = 0; i < contentsSize() && amount > 0; i++) {
                 VItemStack s = slot(i);
                 if (s != null && !s.isEmpty() && s.isSimilar(item)) {
                     int take = Math.min(s.getAmount(), amount);
@@ -204,7 +209,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
             throw new IllegalArgumentException("Material cannot be null");
         }
         int found = 0;
-        for (int i = 0; i < getSize(); i++) {
+        for (int i = 0; i < contentsSize(); i++) {
             VItemStack s = slot(i);
             if (s != null && s.getType() == material) {
                 found += s.getAmount();
@@ -219,7 +224,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
             return false;
         }
         int found = 0;
-        for (int i = 0; i < getSize(); i++) {
+        for (int i = 0; i < contentsSize(); i++) {
             VItemStack s = slot(i);
             if (s != null && s.equals(item)) {
                 found++;
@@ -234,7 +239,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
             return false;
         }
         int found = 0;
-        for (int i = 0; i < getSize(); i++) {
+        for (int i = 0; i < contentsSize(); i++) {
             VItemStack s = slot(i);
             if (s != null && s.isSimilar(item)) {
                 found += s.getAmount();
@@ -249,7 +254,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
             throw new IllegalArgumentException("Material cannot be null");
         }
         HashMap<Integer, ItemStack> out = new HashMap<>();
-        for (int i = 0; i < getSize(); i++) {
+        for (int i = 0; i < contentsSize(); i++) {
             VItemStack s = slot(i);
             if (s != null && s.getType() == material) {
                 out.put(i, s);
@@ -261,7 +266,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
     @Override
     public HashMap<Integer, ? extends ItemStack> all(ItemStack item) {
         HashMap<Integer, ItemStack> out = new HashMap<>();
-        for (int i = 0; i < getSize(); i++) {
+        for (int i = 0; i < contentsSize(); i++) {
             VItemStack s = slot(i);
             if (s != null && s.equals(item)) {
                 out.put(i, s);
@@ -275,7 +280,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
         if (material == null) {
             throw new IllegalArgumentException("Material cannot be null");
         }
-        for (int i = 0; i < getSize(); i++) {
+        for (int i = 0; i < contentsSize(); i++) {
             VItemStack s = slot(i);
             if (s != null && s.getType() == material && !s.isEmpty()) {
                 return i;
@@ -286,7 +291,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public int first(ItemStack item) {
-        for (int i = 0; i < getSize(); i++) {
+        for (int i = 0; i < contentsSize(); i++) {
             VItemStack s = slot(i);
             if (s != null && s.equals(item)) {
                 return i;
@@ -308,7 +313,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public boolean isEmpty() {
-        for (int i = 0; i < getSize(); i++) {
+        for (int i = 0; i < contentsSize(); i++) {
             VItemStack s = slot(i);
             if (s != null && !s.isEmpty()) {
                 return false;
@@ -322,7 +327,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
         if (material == null) {
             throw new IllegalArgumentException("Material cannot be null");
         }
-        for (int i = 0; i < getSize(); i++) {
+        for (int i = 0; i < contentsSize(); i++) {
             VItemStack s = slot(i);
             if (s != null && s.getType() == material) {
                 put(i, null);
@@ -332,7 +337,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public void remove(ItemStack item) {
-        for (int i = 0; i < getSize(); i++) {
+        for (int i = 0; i < contentsSize(); i++) {
             VItemStack s = slot(i);
             if (s != null && s.equals(item)) {
                 put(i, null);

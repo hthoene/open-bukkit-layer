@@ -5,10 +5,26 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.42, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.43, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
+
+    /** Record AdvancementCriterionEvent: layout, size and field offsets. */
+    public static final class AdvancementCriterionEvent {
+        private AdvancementCriterionEvent() {}
+        public static final long SIZE = 64;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long advancement = 32;
+        public static final long criterion = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Str.LAYOUT.withName("advancement"),
+            SoulCore.Str.LAYOUT.withName("criterion")).withName("AdvancementCriterionEvent");
+    }
 
     /** Record TabCompleteEvent: layout, size and field offsets. */
     public static final class TabCompleteEvent {

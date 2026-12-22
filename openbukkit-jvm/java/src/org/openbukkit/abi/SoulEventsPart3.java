@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.42, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.43, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
@@ -291,6 +291,27 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Uuid.LAYOUT.withName("source")).withName("BlockGameEvent");
     }
 
+    /** Record MenuLockEvent: layout, size and field offsets. */
+    public static final class MenuLockEvent {
+        private MenuLockEvent() {}
+        public static final long SIZE = 64;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long world = 32;
+        public static final long pos = 40;
+        public static final long allowed = 52;
+        public static final long notify = 56;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("allowed"),
+            JAVA_INT.withName("notify"),
+            MemoryLayout.paddingLayout(4)).withName("MenuLockEvent");
+    }
+
     /** Record MenuEvent: layout, size and field offsets. */
     public static final class MenuEvent {
         private MenuEvent() {}
@@ -372,17 +393,20 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record CraftPrepareEvent: layout, size and field offsets. */
     public static final class CraftPrepareEvent {
         private CraftPrepareEvent() {}
-        public static final long SIZE = 56;
+        public static final long SIZE = 64;
         public static final long header = 0;
         public static final long player = 16;
         public static final long recipe = 32;
         public static final long result = 48;
+        public static final long flags = 56;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("player"),
             SoulCore.Str.LAYOUT.withName("recipe"),
-            JAVA_LONG.withName("result")).withName("CraftPrepareEvent");
+            JAVA_LONG.withName("result"),
+            JAVA_INT.withName("flags"),
+            MemoryLayout.paddingLayout(4)).withName("CraftPrepareEvent");
     }
 
     /** Record CraftEvent: layout, size and field offsets. */
@@ -1366,36 +1390,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             JAVA_INT.withName("text_filtering"),
             JAVA_INT.withName("server_listings"),
             JAVA_INT.withName("particle_status")).withName("ClientOptionsEvent");
-    }
-
-    /** Record ClientLoadedEvent: layout, size and field offsets. */
-    public static final class ClientLoadedEvent {
-        private ClientLoadedEvent() {}
-        public static final long SIZE = 40;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long timed_out = 32;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("timed_out"),
-            MemoryLayout.paddingLayout(4)).withName("ClientLoadedEvent");
-    }
-
-    /** Record InputEvent: layout, size and field offsets. */
-    public static final class InputEvent {
-        private InputEvent() {}
-        public static final long SIZE = 40;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long keys = 32;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("keys"),
-            MemoryLayout.paddingLayout(4)).withName("InputEvent");
     }
 
 }

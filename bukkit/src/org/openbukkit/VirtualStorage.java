@@ -49,7 +49,7 @@ final class VirtualStorage {
         var old = blocks.get(key);
         var storage = old == null ? null : old.get();
         if (storage == null) {
-            storage = VCustomInventory.create(owner.type, owner.getSize(), null, null);
+            storage = VCustomInventory.create(owner.type, owner.contentsSize(), null, null);
             storage.virtual = true;
             storage.block = key;
             blocks.remove(key);

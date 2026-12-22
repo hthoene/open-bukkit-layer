@@ -81,8 +81,11 @@ final class Fixture {
     static final int Y = 200;
     static final String A = "pt00000";
     static final String B = "pt00001";
-    /** The blocks of the dig scenarios (the dug one, one near it, one in the nether): no targets of the random calls. */
-    private static final List<String> DIGS = List.of("dug", "dug2", "far");
+    /**
+     * The blocks of the dig scenarios (the dug one, one near it, one in the nether) and the open menu's top
+     * inventory: no targets of the random calls.
+     */
+    private static final List<String> DIGS = List.of("dug", "dug2", "far", "top");
 
     private static final UUID OFFLINE = new UUID(0x0102_0304_0506_0708L, 0x090a_0b0c_0d0e_0f10L);
 
@@ -125,6 +128,10 @@ final class Fixture {
         add("inventory", Inventory.class, () -> inventory);
         add("playerInventory", PlayerInventory.class, () -> a() == null ? null : a().getInventory());
         add("view", InventoryView.class, () -> a() == null ? null : a().getOpenInventory());
+        add(
+                "top",
+                Inventory.class,
+                () -> a() == null ? null : a().getOpenInventory().getTopInventory());
         add("scoreboard", Scoreboard.class, () -> board);
         add("objective", Objective.class, () -> board == null ? null : board.getObjective("bobj"));
         add("team", Team.class, () -> board == null ? null : board.getTeam("bteam"));
@@ -216,6 +223,13 @@ final class Fixture {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** The inventory of the container block at {@code x,y,z}; null without one. */
+    Inventory container(String at) {
+        String[] p = at.split(",");
+        Block b = world().getBlockAt(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+        return b.getState(false) instanceof org.bukkit.inventory.InventoryHolder h ? h.getInventory() : null;
     }
 
     Entity entity(String name) {

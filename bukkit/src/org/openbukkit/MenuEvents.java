@@ -66,7 +66,11 @@ final class MenuEvents {
         return switch (kind) {
             case SoulEvents.EVENT_PREPARE_RESULT -> prepare(h.reinterpret(SoulEvents.ResultPrepareEvent.SIZE));
             case SoulEvents.EVENT_TRADE_RESULT_UPDATE -> tradeResult(h.reinterpret(SoulEvents.ResultPrepareEvent.SIZE));
-            case SoulEvents.EVENT_CRAFT_PREPARE -> craft(h.reinterpret(SoulEvents.CraftPrepareEvent.SIZE));
+            case SoulEvents.EVENT_CRAFT_PREPARE ->
+                craft(h.reinterpret(
+                        NativeProps.hasEvents43()
+                                ? SoulEvents.CraftPrepareEvent.SIZE
+                                : SoulEvents.CraftPrepareEvent.flags));
             case SoulEvents.EVENT_ENCHANT_PREPARE -> offers(h.reinterpret(SoulEvents.EnchantPrepareEvent.SIZE));
             case SoulEvents.EVENT_ENCHANT_ITEM -> enchant(h.reinterpret(SoulEvents.EnchantEvent.SIZE));
             case SoulEvents.EVENT_INVENTORY_CREATIVE -> creative(h.reinterpret(SoulEvents.CreativeSlotEvent.SIZE));
@@ -228,19 +232,30 @@ final class MenuEvents {
                 Impl.constructor(VMenuViews.PreparedCrafting.class, VPlayer.class, String.class);
     }
 
+    /** The player's crafter menu; while it is built, one without a title or viewers, as on Paper. */
+    private static VInventoryView crafterView(VPlayer p, boolean building) {
+        if (!building) return view(p, "minecraft:crafter_3x3");
+        VMenuInventory top = VMenuInventory.create(p, "minecraft:crafter_3x3");
+        top.building = true;
+        return VInventoryView.create(p, top, Component.empty());
+    }
+
     /** The grid's result through the event's crafting inventory ({@code getInventory().setResult}). */
     private static Events.State craft(MemorySegment e) {
         VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.CraftPrepareEvent.player));
         if (p == null || !Events.listens(PrepareItemCraftEvent.class)) {
             return null;
         }
+        int flags = NativeProps.hasEvents43() ? e.get(JAVA_INT, SoulEvents.CraftPrepareEvent.flags) : 0;
+        boolean crafter = (flags & SoulEvents.CRAFT_PREPARE_CRAFTER) != 0;
         VInventoryView open = p.openView;
-        boolean table = open != null
+        boolean table = !crafter
+                && open != null
                 && open.top.getType() == InventoryType.WORKBENCH
                 && !(open.top instanceof VCustomInventory);
         VMenuViews.PreparedCrafting grid;
         // A String variable: invokeExact takes the static type of its arguments.
-        String menu = table ? "minecraft:crafting" : "minecraft:inventory";
+        String menu = crafter ? "minecraft:crafter_3x3" : table ? "minecraft:crafting" : "minecraft:inventory";
         try {
             grid = (VMenuViews.PreparedCrafting) Prepared.NEW.invokeExact(p, menu);
         } catch (Throwable t) {
@@ -251,8 +266,9 @@ final class MenuEvents {
         grid.recipe = key == null ? null : Layer.server.getRecipe(key);
         ItemStack result = WorldEvents.stack(e, SoulEvents.CraftPrepareEvent.result);
         grid.result = result.clone();
-        VInventoryView view =
-                VInventoryView.create(p, grid, table ? open.title : Component.translatable("container.crafting"));
+        VInventoryView view = crafter
+                ? crafterView(p, (flags & SoulEvents.CRAFT_PREPARE_OPENING) != 0)
+                : VInventoryView.create(p, grid, table ? open.title : Component.translatable("container.crafting"));
         PrepareItemCraftEvent event = new PrepareItemCraftEvent(grid, view, id.equals("minecraft:repair_item"));
         return EventStates.Fire.of(
                 e, event, ContainerEvents.stackBack(e, SoulEvents.CraftPrepareEvent.result, () -> grid.result, result));

@@ -68,6 +68,14 @@ final class VMenuViews {
         };
     }
 
+    /** The menus whose first slot Bukkit types {@code SlotType.CRAFTING}. */
+    static boolean furnaceOrAnvil(org.bukkit.event.inventory.InventoryType type) {
+        return switch (type) {
+            case FURNACE, SMOKER, BLAST_FURNACE, ANVIL -> true;
+            default -> false;
+        };
+    }
+
     /** The raw slot of a menu's result (Bukkit's {@code SlotType.RESULT}); -1 for none. */
     static int resultSlot(org.bukkit.event.inventory.InventoryType type) {
         return switch (type) {
@@ -715,7 +723,7 @@ final class VMenuViews {
             if (index == 0) {
                 return result == null || result.isEmpty() ? null : VItemStack.of(result);
             }
-            return super.slot(index);
+            return super.slot(gridSlot(index));
         }
 
         @Override
@@ -723,8 +731,18 @@ final class VMenuViews {
             if (index == 0) {
                 result = stack;
             } else {
-                super.put(index, stack);
+                super.put(gridSlot(index), stack);
             }
+        }
+
+        /** A crafter's menu starts with its grid. */
+        private int gridSlot(int index) {
+            return getType() == org.bukkit.event.inventory.InventoryType.CRAFTER ? index - 1 : index;
+        }
+
+        @Override
+        int contentsSize() {
+            return getSize();
         }
 
         @Override

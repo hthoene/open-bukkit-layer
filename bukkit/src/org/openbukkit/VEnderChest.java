@@ -92,7 +92,7 @@ public abstract class VEnderChest extends VInventory {
     public List<HumanEntity> getViewers() {
         List<HumanEntity> viewers = new java.util.ArrayList<>();
         for (VPlayer p : Layer.server.players.values())
-            if (p.openView != null && p.openView.top == this) viewers.add(p);
+            if (p.eventTop == this || p.openView != null && p.openView.top == this) viewers.add(p);
         return viewers;
     }
 

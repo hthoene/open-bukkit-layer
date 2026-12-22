@@ -182,8 +182,12 @@ public abstract class VPlayerMenus extends VPlayerProps {
         }
         Component name = customTitle(top);
         if (name != null) return name;
-        if (top instanceof VBlockInventory && top.getType() == org.bukkit.event.inventory.InventoryType.CHEST) {
-            return Component.translatable("container.chest");
+        if (top instanceof VBlockInventory block) {
+            if (block.live())
+                return MenuLocks.containerName(block.getLocation().getBlock().getType());
+            if (top.getType() == org.bukkit.event.inventory.InventoryType.CHEST) {
+                return Component.translatable("container.chest");
+            }
         }
         return top.getType().defaultTitle();
     }
@@ -298,6 +302,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             view.scheduled = false;
             if (openView == view && !closeForNew()) return;
             if (!bindView(view)) return;
+            if (view.target != null && view.backing == null && !view.target.prepare(view, menuType(view))) return;
             if (openView != null && !closeForNew()) return;
             VCustomInventory custom = view.backing;
             VInventoryView old = openView;
@@ -418,9 +423,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             }
         }
         // Serialising the title may use the scratch arena itself: build every text before it.
-        String menuType = custom != null
-                ? custom.menuType()
-                : view.top instanceof VMenuInventory m ? m.menuType : liveMenu(view.top);
+        String menuType = custom != null ? custom.menuType() : menuType(view);
         if (menuType == null) {
             return;
         }
@@ -504,6 +507,11 @@ public abstract class VPlayerMenus extends VPlayerProps {
             }
         }
         pendingView = null;
+    }
+
+    /** The menu type of a view of the server's own slots. */
+    private String menuType(VInventoryView view) {
+        return view.top instanceof VMenuInventory m ? m.menuType : liveMenu(view.top);
     }
 
     private boolean differentWorld(VInventoryView view) {

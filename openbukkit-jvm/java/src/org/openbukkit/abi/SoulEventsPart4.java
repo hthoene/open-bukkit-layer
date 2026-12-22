@@ -5,10 +5,40 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.42, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.43, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record ClientLoadedEvent: layout, size and field offsets. */
+    public static final class ClientLoadedEvent {
+        private ClientLoadedEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long timed_out = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("timed_out"),
+            MemoryLayout.paddingLayout(4)).withName("ClientLoadedEvent");
+    }
+
+    /** Record InputEvent: layout, size and field offsets. */
+    public static final class InputEvent {
+        private InputEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long keys = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("keys"),
+            MemoryLayout.paddingLayout(4)).withName("InputEvent");
+    }
 
     /** Record ArmSwingEvent: layout, size and field offsets. */
     public static final class ArmSwingEvent {

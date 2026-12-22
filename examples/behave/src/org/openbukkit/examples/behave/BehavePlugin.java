@@ -170,8 +170,10 @@ public final class BehavePlugin extends JavaPlugin {
 
     /** {@code call <target> <method> [args]}: one call with arguments parsed from the words. */
     Object call(String[] a) {
-        Object target = fixture.target(a[0]);
-        Class<?> api = fixture.apiOf(a[0]);
+        boolean tagged = a[0].startsWith("@tag:");
+        Object target =
+                tagged ? fixture.tagged(a[0].substring(5), org.bukkit.entity.Entity.class) : fixture.target(a[0]);
+        Class<?> api = tagged ? org.bukkit.entity.Entity.class : fixture.apiOf(a[0]);
         if (api == null) {
             return Map.of("error", "unknown target " + a[0]);
         }
@@ -205,6 +207,10 @@ public final class BehavePlugin extends JavaPlugin {
             if (w.startsWith("@tag:")) {
                 Object t = fixture.tagged(w.substring(5), c);
                 return t != null ? t : NO;
+            }
+            if (w.startsWith("@tile:")) {
+                Object t = fixture.container(w.substring(6));
+                return t != null && c.isInstance(t) ? t : NO;
             }
             if (w.startsWith("@")) {
                 Object t = fixture.target(w.substring(1));

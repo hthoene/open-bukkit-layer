@@ -115,9 +115,8 @@ public abstract class VServerWorlds extends VServerAccess {
         }
         // As Paper: the world type is one of the Overworld, the Nether and the End have only their
         // normal terrain. A world created before keeps the generator its folder holds.
-        org.bukkit.WorldType type = creator.environment() == World.Environment.NORMAL
-                ? creator.type()
-                : org.bukkit.WorldType.NORMAL;
+        org.bukkit.WorldType type =
+                creator.environment() == World.Environment.NORMAL ? creator.type() : org.bukkit.WorldType.NORMAL;
         if (generator == null) {
             generator = switch (type) {
                 case FLAT -> "flat";

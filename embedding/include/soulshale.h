@@ -6765,7 +6765,7 @@ struct SoulPortalCreateEvent {
 };
 
 /**
- * `WORLD_LOAD` and `WORLD_UNLOAD`.
+ * `WORLD_INIT`, `WORLD_LOAD` and `WORLD_UNLOAD`.
  */
 struct SoulWorldLoadEvent {
     /**
@@ -11054,6 +11054,17 @@ struct SoulDensityInstance {
      * this field have none.
      */
     uint32_t flags;
+    /**
+     * Since 1.14. Identifies the settings its values depend on (0 set by the host: not
+     * told). With a key on every density function of a world the host keeps what it
+     * searches with them (the stronghold positions) for the next start, which otherwise
+     * searches again. The key must change with everything besides the plugin's library
+     * and version, the host's version, the density function type and the `GenWorld`
+     * that changes a value: a hash of the configuration in effect, of other files read.
+     * Any number but 0 when there is nothing of that kind. Records that end before this
+     * field have none.
+     */
+    uint64_t key;
 };
 
 /**
@@ -12809,7 +12820,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 45
+#define SOUL_EVENTS_MINOR 46
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -13235,14 +13246,16 @@ struct SoulPlayers {
     /**
      * Since 1.12. Reads the online player's saved data again over it (Paper's
      * `Player.loadData`, `Entity.load` of its data file, after the server's queued writes
-     * of it): motion, on-ground, rotation, the survival state (health, food, experience,
-     * effects, attributes, abilities, respawn point, ...), inventory, equipment, selected
-     * slot, ender chest, recipe book, tags and persistent data replace the live ones.
-     * Game modes, statistics and advancements stay (they are read at the join only), the
-     * player stays in its world; a saved position other than the live one moves the
-     * player there as the server corrects a client that is elsewhere (a teleport of cause
-     * `UNKNOWN` with its event). Clients learn the changes as the server's ticks send
-     * them. Nothing changes for a player without saved data. Reads the file on the
+     * of it): position, motion, on-ground, rotation, game modes, the survival state
+     * (health, food, experience, effects, attributes, abilities, respawn point, ...),
+     * inventory, equipment, selected slot, ender chest, recipe book, tags and persistent
+     * data replace the live ones. Statistics and advancements stay (they are read at the
+     * join only), as do open menus with the stack on the cursor, and the player stays in
+     * its world. No teleport and no event: the client is not told of the position, so its
+     * next move puts the player back where the client has it; one too far from the saved
+     * position is corrected to it by the movement check. Nor is it told of the game mode;
+     * the other changes it learns as the server's ticks send them. Nothing changes for a
+     * player without saved data. Reads the file on the
      * calling thread. `status::NOT_FOUND` for a player not in this world.
      */
     SoulStatus (*load_data)(SoulContext *ctx, SoulUuid player);
@@ -15556,7 +15569,7 @@ struct SoulNetwork {
 /* Tier: common. */
 #define SOUL_SLOTS_NAME "soulshale.slots"
 #define SOUL_SLOTS_MAJOR 1
-#define SOUL_SLOTS_MINOR 13
+#define SOUL_SLOTS_MINOR 14
 struct SoulSlots {
     uint32_t size;
     uint16_t major;
@@ -16946,6 +16959,7 @@ struct SoulTranslations {
 #define SOUL_EVENT_CHUNKS_SAVED 1813u
 #define SOUL_EVENT_STRUCTURE_GENERATE 1814u
 #define SOUL_EVENT_STRUCTURES_LOCATE 1815u
+#define SOUL_EVENT_WORLD_INIT 1818u
 #define SOUL_EVENT_RAID_TRIGGER 2049u
 #define SOUL_EVENT_RAID_SPAWN_WAVE 2050u
 #define SOUL_EVENT_RAID_FINISH 2051u

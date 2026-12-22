@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.45, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.46, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -246,6 +246,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_CHUNKS_SAVED = 1813;
     public static final int EVENT_STRUCTURE_GENERATE = 1814;
     public static final int EVENT_STRUCTURES_LOCATE = 1815;
+    public static final int EVENT_WORLD_INIT = 1818;
     public static final int EVENT_RAID_TRIGGER = 2049;
     public static final int EVENT_RAID_SPAWN_WAVE = 2050;
     public static final int EVENT_RAID_FINISH = 2051;
@@ -1382,20 +1383,6 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             MemoryLayout.paddingLayout(4),
             JAVA_LONG.withName("bucket"),
             JAVA_LONG.withName("result")).withName("BucketEvent");
-    }
-
-    /** Record LocaleChangeEvent: layout, size and field offsets. */
-    public static final class LocaleChangeEvent {
-        private LocaleChangeEvent() {}
-        public static final long SIZE = 48;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long locale = 32;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Str.LAYOUT.withName("locale")).withName("LocaleChangeEvent");
     }
 
 }

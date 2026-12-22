@@ -283,8 +283,8 @@ final class Generators {
             INSTANCES.put(handle, created);
             BY_WORLD.put(name, created);
             instance.set(ADDRESS, 0, MemorySegment.ofAddress(handle));
-            if (Layer.server != null) {
-                Layer.server.initCreated(dimension);
+            if (Layer.server != null && !WorldInit.ANNOUNCED) {
+                Layer.server.initCreated(dimension, false);
             }
             Native.log(
                     SoulCore.LOG_LEVEL_INFO,

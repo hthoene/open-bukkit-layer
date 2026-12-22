@@ -5,10 +5,53 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.45, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.46, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record RaidEvent: layout, size and field offsets. */
+    public static final class RaidEvent {
+        private RaidEvent() {}
+        public static final long SIZE = 96;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long raid = 20;
+        public static final long center = 24;
+        public static final long player = 40;
+        public static final long leader = 56;
+        public static final long entities = 72;
+        public static final long reason = 88;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            JAVA_INT.withName("raid"),
+            SoulCore.BlockPos.LAYOUT.withName("center"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Uuid.LAYOUT.withName("leader"),
+            SoulCore.Items.LAYOUT.withName("entities"),
+            JAVA_INT.withName("reason"),
+            MemoryLayout.paddingLayout(4)).withName("RaidEvent");
+    }
+
+    /** Record FormResponseEvent: layout, size and field offsets. */
+    public static final class FormResponseEvent {
+        private FormResponseEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long form = 32;
+        public static final long closed = 36;
+        public static final long data = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("form"),
+            JAVA_INT.withName("closed"),
+            SoulCore.Str.LAYOUT.withName("data")).withName("FormResponseEvent");
+    }
 
     /** Record ChunkEntitiesEvent: layout, size and field offsets. */
     public static final class ChunkEntitiesEvent {

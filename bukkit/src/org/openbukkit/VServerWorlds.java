@@ -88,6 +88,9 @@ public abstract class VServerWorlds extends VServerAccess {
             name = WorldNames.paperName(key, name, existing);
         }
         PaperRefusals.syncEvent("WorldInitEvent");
+        if (creator.environment() == World.Environment.CUSTOM) {
+            throw new IllegalArgumentException("Illegal dimension (" + creator.environment() + ")");
+        }
         org.bukkit.generator.ChunkGenerator chunkGenerator = creator.generator();
         org.bukkit.generator.BiomeProvider biomeProvider = creator.biomeProvider();
         if (chunkGenerator == null) {
@@ -127,8 +130,8 @@ public abstract class VServerWorlds extends VServerAccess {
         String dimensionType = WorldStems.dimensionType(name, chunkGenerator);
         long handle;
         VWorld initialized;
-        // Its own memory, not the thread's scratch: the WorldInitEvent of a plugin-generated
-        // world runs plugins while the server creates it (initCreated).
+        // Its own memory, not the thread's scratch: the WorldInitEvent runs plugins while the
+        // server creates the world (initCreated).
         try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
             MemorySegment spec = arena.allocate(SoulWorlds.WorldCreate.SIZE, 8);
             spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.size, (int)
@@ -213,6 +216,10 @@ public abstract class VServerWorlds extends VServerAccess {
         }
         if (world(id) != world) return null;
         Generators.created(world);
+        if (initialized != null) {
+            // As Paper: a created world spawns monsters whatever its WorldInitEvent set.
+            world.setSpawnFlags(true, world.getAllowAnimals());
+        }
         if (world(id) != world) return null;
         pluginManager.callEvent(new org.bukkit.event.world.WorldLoadEvent(world));
         return world(id) == world ? world : null;
@@ -261,14 +268,23 @@ public abstract class VServerWorlds extends VServerAccess {
         return c != null && c.key.equals(dimension) ? c.name : null;
     }
 
+    /** The environment of the world {@link #createWorld} is creating on this thread, if its key is {@code dimension}; null otherwise. */
+    World.Environment creatingEnvironment(String dimension) {
+        Creating c = CREATING.get();
+        return c != null && c.key.equals(dimension) ? c.creator.environment() : null;
+    }
+
     /**
-     * The server built the generator of a world (a plugin's): when it is the one {@link
-     * #createWorld} is creating, its {@code WorldInitEvent} fires
-     * now, before its first chunk, as on Paper (Iris installs its generator then). Plugins run
-     * while the server is inside the call that creates the world: without the callback's
-     * context, whose call is still running.
+     * The server built a world: when it is the one {@link #createWorld} is creating, its {@code
+     * WorldInitEvent} fires now, before its first chunk, as on Paper (Iris installs its generator
+     * then). Plugins run while the server is inside the call that creates the world.
+     *
+     * @param lent whether this is the server's event of the built world ({@link WorldInit}), whose
+     *     context has it. Otherwise a host before events 1.47 has only built the plugin's
+     *     generator: plugins run without the callback's context, whose call is still running, and
+     *     the world answers nothing but its spawn.
      */
-    void initCreated(String dimension) {
+    void initCreated(String dimension, boolean lent) {
         Creating c = CREATING.get();
         if (c == null || !c.key.equals(dimension)) {
             return;
@@ -288,6 +304,12 @@ public abstract class VServerWorlds extends VServerAccess {
         // thread (PlotSquared looks its world up by name while generating its chunks)
         Api.refreshWorlds();
         list(world.id, world);
+        if (lent) {
+            // What the generator set while there was no world comes before the event's settings.
+            Generators.created(world);
+            pluginManager.callEvent(new org.bukkit.event.world.WorldInitEvent(world));
+            return;
+        }
         MemorySegment ctx = Ctx.callback();
         Ctx.set(MemorySegment.NULL);
         Ctx.initializing(true);
@@ -312,7 +334,7 @@ public abstract class VServerWorlds extends VServerAccess {
             long handle, String key, String name, org.bukkit.WorldCreator creator, String dimensionType) {
         try {
             VWorld world = (VWorld) VWorld.NEW.invokeExact(handle, key, name);
-            world.worldType = creator.type();
+            world.createdFlat = creator.type() == org.bukkit.WorldType.FLAT;
             world.structures = creator.generateStructures();
             if (dimensionType != null) {
                 world.environment(creator.environment());

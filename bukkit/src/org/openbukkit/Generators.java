@@ -240,18 +240,50 @@ final class Generators {
         return VWorld.defaultName(dimension, name.equals(dimension));
     }
 
+    /**
+     * The environment of the world a generator is created for, as {@link VWorld#getEnvironment}
+     * gives it later: that of the creator that creates it, CUSTOM for a data pack's dimension (one
+     * of the default world: {@code name}, the server's name of it, is level-name), else the
+     * server's. A world the server cannot tell about yet while it starts counts as a normal one.
+     */
+    private static World.Environment environment(String dimension, String name) {
+        World.Environment creating = Layer.server == null ? null : Layer.server.creatingEnvironment(dimension);
+        if (creating != null) {
+            return creating;
+        }
+        switch (dimension) {
+            case "minecraft:overworld":
+                return World.Environment.NORMAL;
+            case "minecraft:the_nether":
+                return World.Environment.NETHER;
+            case "minecraft:the_end":
+                return World.Environment.THE_END;
+            default:
+        }
+        if (name.equals(Layer.server == null ? "world" : Layer.server.levelName())) {
+            return World.Environment.CUSTOM;
+        }
+        try {
+            return VWorld.addedEnvironment(WorldApi.infoOf(WorldApi.find(dimension)));
+        } catch (RuntimeException e) {
+            return World.Environment.NORMAL;
+        }
+    }
+
     private static int create(MemorySegment user, MemorySegment world, MemorySegment out) {
         MemorySegment instance = out.reinterpret(ADDRESS.byteSize());
         instance.set(ADDRESS, 0, MemorySegment.NULL);
         try {
             MemorySegment w = world.reinterpret(SoulSlots.GenWorld.SIZE);
             String dimension = Native.string(w.asSlice(SoulSlots.GenWorld.dimension, SoulCore.Str.SIZE));
-            String name = bukkitName(dimension, Native.string(w.asSlice(SoulSlots.GenWorld.name, SoulCore.Str.SIZE)));
+            String serverName = Native.string(w.asSlice(SoulSlots.GenWorld.name, SoulCore.Str.SIZE));
+            String name = bukkitName(dimension, serverName);
             String chosen = Native.string(w.asSlice(SoulSlots.GenWorld.generator_id, SoulCore.Str.SIZE));
             var info = VGenWorldInfo.create(
                     name,
                     dimension,
                     WorldApi.uid(w, w.get(JAVA_INT, SoulSlots.GenWorld.size), SoulSlots.GenWorld.uid, dimension),
+                    environment(dimension, serverName),
                     w.get(JAVA_LONG, SoulSlots.GenWorld.seed),
                     w.get(JAVA_INT, SoulSlots.GenWorld.min_y),
                     w.get(JAVA_INT, SoulSlots.GenWorld.height));
@@ -284,8 +316,8 @@ final class Generators {
             INSTANCES.put(handle, created);
             BY_WORLD.put(name, created);
             instance.set(ADDRESS, 0, MemorySegment.ofAddress(handle));
-            if (Layer.server != null) {
-                Layer.server.initCreated(dimension);
+            if (Layer.server != null && !WorldInit.ANNOUNCED) {
+                Layer.server.initCreated(dimension, false);
             }
             Native.log(
                     SoulCore.LOG_LEVEL_INFO,

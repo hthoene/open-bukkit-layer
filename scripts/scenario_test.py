@@ -28,6 +28,7 @@ Step syntax (strings):
   rejoin                   disconnect the bots and join again with the same names
   relogin                  the bots join a second time while they are online: the server ends their
                            older sessions
+  more <n>                 more bots connect, n in all (they need not get in)
   wait <seconds>
   until <a|b> <regex> [s]  waits until the bot got a matching chat line (at most s seconds, 20)
   await <s> <query> ~ <regex>
@@ -304,7 +305,8 @@ class Side:
             with open(full, "wb" if isinstance(content, bytes) else "w") as fh:
                 fh.write(content if isinstance(content, bytes) else self.services.fill(content))
         with open(os.path.join(self.work, "server.properties"), "w") as fh:
-            fh.write(pt.PROPERTIES.format(port=self.port) + "gamemode=survival\nwhite-list=false\nenforce-whitelist=false\n")
+            fh.write(pt.PROPERTIES.format(port=self.port) + "gamemode=survival\nwhite-list=false\nenforce-whitelist=false\n"
+                     + "".join(f"{k}={v}\n" for k, v in self.scenario.get("properties", {}).items()))
         with open(os.path.join(self.work, "eula.txt"), "w") as fh:
             fh.write("eula=true\n")
 
@@ -423,6 +425,9 @@ def step(side, s, masks, drop=()):
             if answer is None or answer.group(1) is None or time.time() >= end:
                 break
             time.sleep(1)
+    elif word == "more":
+        side.bots.send(f"target {rest}")
+        time.sleep(STEP_PAUSE)
     elif word == "rejoin":
         side.bots.quit()
         if not side.join_bots("rejoin.log"):

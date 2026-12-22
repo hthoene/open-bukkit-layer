@@ -452,11 +452,14 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (request.replace()) {
             clearResourcePacks();
         }
-        for (net.kyori.adventure.resource.ResourcePackInfo pack : request.packs()) {
+        // As Paper: only the last pack carries the prompt.
+        for (var packs = request.packs().iterator(); packs.hasNext(); ) {
+            net.kyori.adventure.resource.ResourcePackInfo pack = packs.next();
             if (request.callback() != net.kyori.adventure.resource.ResourcePackCallback.noOp()) {
                 ((VPlayer) this).packCallbacks.put(pack.id(), request.callback());
             }
-            pushPack(pack.id(), pack.uri().toASCIIString(), pack.hash(), request.prompt(), request.required());
+            Component prompt = packs.hasNext() ? null : request.prompt();
+            pushPack(pack.id(), pack.uri().toASCIIString(), pack.hash(), prompt, request.required());
         }
     }
 

@@ -23,6 +23,7 @@ import net.minecraft.network.protocol.game.ServerboundSetBeaconPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Menus that plugins run themselves: a plugin opened one of Mojang's menus (often its own
@@ -63,6 +64,7 @@ final class ShadowMenus {
                     }
                 }
             }
+            ShadowInventories.opening(player);
             Nms.host().menuOpened(uuid);
             OPEN.put(uuid, open.getContainerId());
             Nms.ticking();
@@ -111,7 +113,7 @@ final class ShadowMenus {
         for (Object[] e; (e = PACKETS.poll()) != null; ) {
             ServerPlayer p = Mirrors.player((UUID) e[0]);
             if (p != null) {
-                ShadowInventories.syncAll();
+                ShadowInventories.settleAll();
                 handle(p, (Packet<?>) e[1]);
                 ShadowInventories.syncAll();
             }
@@ -145,6 +147,7 @@ final class ShadowMenus {
             if (p.containerMenu != menu) {
                 return;
             }
+            dropOfDead(p, menu);
         }
         ShadowServer.handleNow(p.connection, (Packet<ServerGamePacketListener>) packet);
         if (packet instanceof ServerboundContainerClosePacket) {
@@ -188,6 +191,7 @@ final class ShadowMenus {
         ServerPlayer p = (ServerPlayer) Mirrors.byUuid(player);
         Nms.host().menuClose(p, menu);
         if (p.containerMenu == menu) {
+            dropOfDead(p, menu);
             p.closeContainer();
             Nms.host().transferViewers(menu, p.inventoryMenu, Nms.host().bukkitEntity(p));
         }
@@ -196,12 +200,28 @@ final class ShadowMenus {
         return true;
     }
 
+    /**
+     * A dead player's inventory dropped already and is empty after the respawn: the stack on the
+     * cursor drops too, as Paper closes the menu at the death.
+     */
+    private static void dropOfDead(ServerPlayer p, AbstractContainerMenu menu) {
+        ItemStack carried = menu.getCarried();
+        // Soulshale's health: the mirror learns of a death of this tick later.
+        if (!carried.isEmpty()
+                && Nms.host().bukkitEntity(p) instanceof org.bukkit.entity.Player player
+                && player.getHealth() <= 0) {
+            menu.setCarried(ItemStack.EMPTY);
+            p.drop(carried, false, net.minecraft.util.Prediction.SERVER_ONLY);
+        }
+    }
+
     /** The server opens a menu of its own for a player: the plugin menu ends without a packet (the new screen replaces it). */
     static void drop(UUID player) {
         AbstractContainerMenu menu = menu(player);
         OPEN.remove(player);
         if (menu != null) {
             ServerPlayer p = (ServerPlayer) Mirrors.byUuid(player);
+            dropOfDead(p, menu);
             p.doCloseContainer();
             Nms.host().transferViewers(menu, p.inventoryMenu, Nms.host().bukkitEntity(p));
             ShadowInventories.syncAll();

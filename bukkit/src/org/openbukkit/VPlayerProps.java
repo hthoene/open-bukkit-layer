@@ -63,7 +63,13 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             java.util.Map<String, String> slots,
             String brand,
             java.net.InetSocketAddress virtualHost,
-            org.bukkit.Location location) {}
+            org.bukkit.Location location,
+            java.util.Map<String, Object> data,
+            String nbt,
+            java.util.Map<String, KeptAttribute> attributes) {}
+
+    /** An attribute of a kept state. */
+    record KeptAttribute(double[] values, java.util.List<VEntity.Modifier> modifiers) {}
 
     /** The state reads answer from: the final one, or the quit's on other threads than the quit listeners'; null otherwise. */
     private Final view() {
@@ -133,7 +139,15 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         }
         // Paper keeps the client brand and the handshake host on the player object.
         return new Final(
-                info, props, java.util.Map.copyOf(slots), getClientBrandName(), getVirtualHost(), getLocation());
+                info,
+                props,
+                java.util.Map.copyOf(slots),
+                getClientBrandName(),
+                getVirtualHost(),
+                getLocation(),
+                VEntityData.of((VPlayer) this).snapshot(),
+                NativeAccess.entityData(this),
+                ((VEntity) this).attributesNow());
     }
 
     /** Whether the session ended and this handle answers from its final state. */
@@ -187,6 +201,24 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     final String finalSlot(String slot) {
         Final last = view();
         return last == null ? null : last.slots.get(slot);
+    }
+
+    /** The persistent data of an ended session as NBT by key, as Paper keeps it; null while it runs. */
+    final java.util.Map<String, Object> finalData() {
+        Final last = view();
+        return last == null ? null : last.data;
+    }
+
+    /** What Vanilla saves of the player (SNBT) in an ended session; null while it runs. */
+    final String finalNbt() {
+        Final last = view();
+        return last == null ? null : last.nbt;
+    }
+
+    /** An attribute of an ended session; null while it runs ({@link #answersKept}) or without the attribute. */
+    final KeptAttribute finalAttribute(String key) {
+        Final last = view();
+        return last == null ? null : last.attributes.get(key);
     }
 
     /** The client brand of an ended session, as Paper keeps it; null while it runs. */
@@ -381,7 +413,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     /** The base entity of a lent player can lack its survival data, including the mandatory XP level. */
     java.util.Map<String, Object> savedPlayer() {
-        return live(() -> {
+        java.util.function.Supplier<java.util.Map<String, Object>> read = () -> {
             String snbt = NativeAccess.entityData(this);
             if (snbt == null
                     || !(Snbt.parse(snbt) instanceof java.util.Map<?, ?> data)
@@ -391,7 +423,8 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             @SuppressWarnings("unchecked")
             var result = (java.util.Map<String, Object>) data;
             return result;
-        });
+        };
+        return answersKept() ? read.get() : live(read);
     }
 
     // ----- Statistics

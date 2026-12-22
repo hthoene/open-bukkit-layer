@@ -151,3 +151,7 @@
 ^events hopper-cart-redirected fields InventoryMoveItemEvent getSource$	open: while InventoryMoveItemEvent fires, Paper's source inventory shows the moved stack with a count of one (its hopper takes the rest out for the event), Soulshale's the whole stack; hopper blocks too
 ^chat kill-command$	open: a falling block's name is entity.minecraft.falling_block_type with its block in Vanilla (FallingBlockEntity.getTypeName), entity.minecraft.falling_block here
 ^events shoot-vehicles fields VehicleDamageEvent getDamage$	random: a fully drawn bow's arrow is critical and adds 0 to 4 damage (Vanilla's AbstractArrow.onHitEntity; run of 2026-12-22)
+^chat menu-shop-(create|menu|ends)$	display only (#2120): default titles of plugin menus are fixed English text, translatable on Paper
+^events menu-shop-(create|menu) (missing|extra) Inventory(Open|Close)Event$	display only (#2120): follows from the crafter size and default titles below (the same events, paired differently)
+^events menu-shop-(create|menu) fields Inventory(Open|Close)Event getInventory,getView$	display only (#2120): a plugin crafter has 9 slots, 10 on Paper; default titles of the brewing stand and the large chest
+^events menu-shop-(create|menu|station) missing PrepareItemCraftEvent$	missing event (#2120): Paper prepares the result of plugin crafter and crafting menus as items go in

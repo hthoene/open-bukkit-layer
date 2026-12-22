@@ -41,6 +41,11 @@ final class NmsEntityData extends NmsEdits implements EntityHost {
 
     @Override
     public byte[] data(UUID entity) {
+        return read(entity);
+    }
+
+    /** The entity's whole data as binary NBT, read at once; null when no loaded world has it. */
+    static byte[] read(UUID entity) {
         var s = Native.scratch();
         MemorySegment sink = Native.sink(s);
         return known(SoulEntities.nbt_bytes(Ctx.current(), s.uuid(entity), sink), "Entity.saveWithoutId")

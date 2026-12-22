@@ -421,12 +421,7 @@ public abstract class VServer extends VServerWorlds {
             org.bukkit.event.inventory.InventoryType type,
             Component title) {
         int size = type == org.bukkit.event.inventory.InventoryType.CHEST ? 27 : type.getDefaultSize();
-        VCustomInventory inventory = VCustomInventory.create(type, size, owner, title);
-        inventory.virtual = switch (type) {
-            case FURNACE, SMOKER, BLAST_FURNACE, BREWING, LECTERN, CRAFTER -> true;
-            default -> false;
-        };
-        return inventory;
+        return VCustomInventory.create(type, size, owner, title);
     }
 
     @Override

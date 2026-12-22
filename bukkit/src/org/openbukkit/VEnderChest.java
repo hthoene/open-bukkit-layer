@@ -42,12 +42,19 @@ public abstract class VEnderChest extends VInventory {
         String last = player.finalSlot(slotName(index));
         if (last != null) {
             // the contents when the session ended, as Paper's player object after the quit keeps them
-            VItemStack v = VItemStack.fromSnbt(last);
-            return v.isEmpty() ? null : v;
+            return VPlayerInventory.kept(last);
         }
-        player.requireSession();
         String[] snbt = new String[1];
-        MenuStates.checkInventory(EntityApi.slot(player.getUniqueId(), slotName(index), snbt), "EnderChest.getItem");
+        int status = player.isValid()
+                ? EntityApi.slot(player.getUniqueId(), slotName(index), snbt)
+                : SoulCore.STATUS_NOT_FOUND;
+        if (status == SoulCore.STATUS_NOT_FOUND) {
+            // the read waited for the world while the player quit
+            last = player.finalSlot(slotName(index));
+            if (last != null) return VPlayerInventory.kept(last);
+            player.requireSession();
+        }
+        MenuStates.checkInventory(status, "EnderChest.getItem");
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
         return v.isEmpty() ? null : v.mirror(this, index);
     }

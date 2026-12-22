@@ -356,9 +356,10 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public org.bukkit.util.Vector getVelocity() {
-        checkReadable();
+        boolean kept = this instanceof VPlayerProps p && p.answersKept();
+        if (!kept) checkReadable();
         if (freshUntilSpawn()) return new org.bukkit.util.Vector();
-        if (removedData == null && VEntityKinds.detached(this) == null && NativeProps.hasVelocity()) {
+        if (!kept && removedData == null && VEntityKinds.detached(this) == null && NativeProps.hasVelocity()) {
             var s = Native.scratch();
             MemorySegment out = s.alloc(SoulCore.Vec3.SIZE);
             Ctx.check(SoulEntities.velocity(Ctx.current(), s.uuid(uuid), out), "Entity.getVelocity");

@@ -50,15 +50,26 @@ public abstract class VPlayerInventory extends VHumanInventory {
         String last = player.finalSlot(slot);
         if (last != null) {
             // the contents when the session ended, as Paper's player object after the quit keeps them
-            VItemStack v = VItemStack.fromSnbt(last);
-            return v.isEmpty() ? null : v;
+            return VPlayerInventory.kept(last);
         }
         if (Layer.server.loggingIn(player)) return null;
-        player.requireSession();
         String[] snbt = new String[1];
-        MenuStates.checkInventory(EntityApi.slot(player.getUniqueId(), slot, snbt), "PlayerInventory.getItem");
+        int status = player.isValid() ? EntityApi.slot(player.getUniqueId(), slot, snbt) : SoulCore.STATUS_NOT_FOUND;
+        if (status == SoulCore.STATUS_NOT_FOUND) {
+            // the read waited for the world while the player quit
+            last = player.finalSlot(slot);
+            if (last != null) return VPlayerInventory.kept(last);
+            player.requireSession();
+        }
+        MenuStates.checkInventory(status, "PlayerInventory.getItem");
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
         return v.isEmpty() ? null : v.mirror(this, index);
+    }
+
+    /** A stack of a kept state: no change of it reaches a player. */
+    static VItemStack kept(String snbt) {
+        VItemStack v = VItemStack.fromSnbt(snbt);
+        return v.isEmpty() ? null : v;
     }
 
     /** The slots the server keeps for a player: its inventory, the selected hand and its ender chest. */

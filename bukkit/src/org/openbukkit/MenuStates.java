@@ -285,9 +285,8 @@ final class MenuStates {
             }
             if ((flags & PaperEvents.MENU_UNUSABLE) != 0) return InventoryCloseEvent.Reason.CANT_USE;
             if ((flags & PaperEvents.MENU_WORLD_LEFT) != 0) return InventoryCloseEvent.Reason.UNLOADED;
-            if ((flags & PaperEvents.MENU_PLAYER_LEFT) != 0) {
-                return player.isDead() ? InventoryCloseEvent.Reason.CANT_USE : InventoryCloseEvent.Reason.DISCONNECT;
-            }
+            // Paper closes the menu of a player that left as one it can no longer use.
+            if ((flags & PaperEvents.MENU_PLAYER_LEFT) != 0) return InventoryCloseEvent.Reason.CANT_USE;
             return InventoryCloseEvent.Reason.UNKNOWN;
         }
 

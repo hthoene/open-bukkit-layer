@@ -1811,13 +1811,24 @@ FLOWS = [
      "files": {"plugins/HuskSync/config.yml": HUSKSYNC_CONFIG},
      "expect": {"synced": ['"number": 42', r'kept \\"quoted', '"nested": "1.5 inner"', '"ender": "minecraft:emerald 3"',
                            '"level": 7', "minecraft:speed 1", '"max_health": 30'],
-                "state": ["DIAMOND x5"]}, "steps": [
-        "wait 3", "probe set player_data_set pt00001",
+                "state": ["DIAMOND x5"], "seen": ["1 world during", "1 world later", "3 quit during", "3 quit later"],
+                "stored": ['"number": 42', '"ender": "minecraft:emerald 3"', '"level": 7'], "data:kept": ["diamond"]},
+     "steps": [
+        "wait 3", "probe set player_data_set pt00001", "probe other player_data_set pt00000",
+        "probe watch player_data_watch pt00001",
         "con give pt00001 diamond 5", "con item replace entity pt00001 enderchest.0 with emerald 3",
         "con xp add pt00001 7 levels", "con effect give pt00001 minecraft:speed 600 1",
         "con attribute pt00001 minecraft:max_health base set 30", "wait 2",
-        "rejoin", "wait 8", "probe synced player_data pt00001", "probe state player pt00001",
+        # The save of the world makes HuskSync save the players online on its own thread.
+        "con save-all", "wait 3",
+        "con execute in minecraft:the_nether run tp pt00001 0.5 200 0.5", "wait 2",
+        "con execute in minecraft:overworld run tp pt00001 3.5 200 0.5", "wait 2",
+        "rejoin", "wait 8", "probe seen player_data_seen pt00001", "probe synced player_data pt00001", "probe state player pt00001",
         "rejoin", "wait 8", "probe again player_data pt00001", "chat sync",
+        # The players leave as the server stops, and only HuskSync still has their data.
+        "restart world/players", "wait 8", "probe stored player_data pt00001", "probe stored_other player_data pt00000",
+        "data kept entity pt00001 Inventory",
+        "log failed Failed to (save|apply|load)|not possible in this phase|NbtApiException",
     ]},
 ] + [s for s in SCENARIOS if s["name"] in (
     "FastAsyncWorldEdit", "SkinsRestorer", "Emotecraft", "InvSee++", "SetHome", "FancyNpcs", "GrimAC",

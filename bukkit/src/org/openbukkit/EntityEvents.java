@@ -459,7 +459,11 @@ final class EntityEvents {
         if (!mount && !vehicleEvent) {
             return null;
         }
-        Entity passenger = entity(e, SoulEvents.VehicleEvent.passenger);
+        UUID id = uuid(e, SoulEvents.VehicleEvent.passenger);
+        Entity passenger = enter || Layer.server.players.containsKey(id) ? null : VServer.justLeft(id);
+        if (passenger == null) {
+            passenger = entity(e, SoulEvents.VehicleEvent.passenger);
+        }
         Entity vehicle = entity(e, SoulEvents.VehicleEvent.vehicle);
         if (passenger == null || vehicle == null) {
             return null;

@@ -325,6 +325,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         if (last != null) {
             return last;
         }
+        if (Layer.server.loggingIn((VPlayer) this)) return newPlayer(prop);
         return live(() -> {
             Native.scratch();
             int[] status = new int[1];
@@ -335,6 +336,17 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             Ctx.check(status[0], "Player property " + prop);
             return value;
         });
+    }
+
+    /** What Mojang's new player holds before its saved data is read: Paper's player of the login events. */
+    private static double newPlayer(int prop) {
+        return switch (prop) {
+            case SoulEntities.PROP_HEALTH, SoulEntities.PROP_PLAYER_FOOD -> 20;
+            case SoulEntities.PROP_PLAYER_SATURATION -> 5;
+            case SoulEntities.PROP_PLAYER_FLY_SPEED -> 0.05F;
+            case SoulEntities.PROP_PLAYER_WALK_SPEED -> 0.1F;
+            default -> 0;
+        };
     }
 
     void set(int prop, double value) {

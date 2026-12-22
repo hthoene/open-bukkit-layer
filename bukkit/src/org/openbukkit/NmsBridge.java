@@ -937,9 +937,7 @@ final class NmsBridge extends NmsFakeHost {
         net.minecraft.world.entity.Entity e = (net.minecraft.world.entity.Entity) entity;
         UUID uuid = e.getUUID();
         VPlayer p = FakeSpawn.player(uuid);
-        if (p != null) {
-            return p;
-        }
+        if (p != null) return p;
         VWorld w = world(e.level().dimension().identifier().toString());
         org.bukkit.entity.Entity found = w.getEntity(uuid);
         // An entity a plugin created in a shadow level only (not in Soulshale's world): a view of it, as on Paper.
@@ -952,6 +950,11 @@ final class NmsBridge extends NmsFakeHost {
         if (bukkitEntity(entity) instanceof VEntityBase e) {
             e.setProp(SoulEntities.PROP_INVISIBLE, invisible ? 1 : 0, "Entity.setInvisible");
         }
+    }
+
+    @Override
+    public void say(Object player, String message) {
+        ((VPlayer) player).say(message);
     }
 
     @Override
@@ -969,9 +972,7 @@ final class NmsBridge extends NmsFakeHost {
         }
         try {
             NmsHost.Entity queued = EntityHandles.queuedSpawn(e, type, world(dimension), x, y, z);
-            if (queued != null) {
-                return queued;
-            }
+            if (queued != null) return queued;
             Location at = e.getLocation();
             int networkId = (int) Npcs.get(e, SoulEntities.PROP_NETWORK_ID);
             if (networkId <= 0) {

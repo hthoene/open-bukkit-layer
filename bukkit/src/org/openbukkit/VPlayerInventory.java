@@ -53,6 +53,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
             VItemStack v = VItemStack.fromSnbt(last);
             return v.isEmpty() ? null : v;
         }
+        if (Layer.server.loggingIn(player)) return null;
         player.requireSession();
         String[] snbt = new String[1];
         MenuStates.checkInventory(EntityApi.slot(player.getUniqueId(), slot, snbt), "PlayerInventory.getItem");
@@ -139,6 +140,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
     @Override
     public int getHeldItemSlot() {
         if (player.answersKept()) return (int) player.get(SoulEntities.PROP_PLAYER_SELECTED_SLOT);
+        if (Layer.server.loggingIn(player)) return 0;
         player.requireSession();
         Native.scratch();
         int[] status = new int[1];

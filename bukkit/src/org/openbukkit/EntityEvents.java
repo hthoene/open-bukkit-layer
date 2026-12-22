@@ -445,6 +445,12 @@ final class EntityEvents {
         MOUNTED.remove(new Mount(rider, vehicle));
     }
 
+    /** {@link #entity} of a passenger or vehicle, also a player that just quit. */
+    private static Entity rider(MemorySegment e, long offset) {
+        VPlayer player = VServer.onlineOrLeaving(uuid(e, offset));
+        return player == null ? entity(e, offset) : player;
+    }
+
     private static Events.State vehicle(int kind, MemorySegment e) {
         boolean enter = kind == SoulEvents.EVENT_VEHICLE_ENTER;
         if (enter && !MOUNTED.isEmpty()) {
@@ -459,12 +465,8 @@ final class EntityEvents {
         if (!mount && !vehicleEvent) {
             return null;
         }
-        UUID id = uuid(e, SoulEvents.VehicleEvent.passenger);
-        Entity passenger = enter || Layer.server.players.containsKey(id) ? null : VServer.justLeft(id);
-        if (passenger == null) {
-            passenger = entity(e, SoulEvents.VehicleEvent.passenger);
-        }
-        Entity vehicle = entity(e, SoulEvents.VehicleEvent.vehicle);
+        Entity passenger = rider(e, SoulEvents.VehicleEvent.passenger);
+        Entity vehicle = rider(e, SoulEvents.VehicleEvent.vehicle);
         if (passenger == null || vehicle == null) {
             return null;
         }
@@ -480,6 +482,8 @@ final class EntityEvents {
             events.add(enter ? new EntityMountEvent(passenger, vehicle) : new EntityDismountEvent(passenger, vehicle));
         }
         // Paper fires the mount event only for an entering or leaving the vehicle event let through.
-        return events.isEmpty() ? null : new EventStates.Fire(e, events, null).chain();
+        return events.isEmpty()
+                ? null
+                : new EventStates.Fire(e, events, null).chain().about(vehicle).about(passenger);
     }
 }

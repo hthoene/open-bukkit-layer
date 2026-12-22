@@ -394,7 +394,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             // another thread reads while the quit listeners run: where the quit found the player
             return copy(at, into);
         }
-        checkSession();
+        checkReadable();
         if (this instanceof VPlayer player) {
             Location at = Commands.origin(player);
             if (at == null && Ctx.mine()) at = player.movedFrom;
@@ -503,7 +503,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     @Override
     public List<Entity> getPassengers() {
-        checkSession();
+        checkReadable();
         if (VWorldGaps.Unspawned.isUnspawned(this)) return List.of();
         List<Entity> riders = removedRiders;
         if (riders != null) {
@@ -634,7 +634,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         var state = VWorldGaps.Unspawned.state(this);
         if (state != null) return state.property(prop, fallback);
         if (freshUntilSpawn()) return fallback;
-        checkSession();
+        checkReadable();
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(uuid, prop, status);
@@ -966,6 +966,13 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     final void checkSession() {
         if (this instanceof VPlayer p && Layer.server.players.get(uuid) != p) {
             throw new IllegalStateException("Player session is no longer current");
+        }
+    }
+
+    /** {@link #checkSession} of a read: the events of a player that just quit still read it. */
+    final void checkReadable() {
+        if (!(this instanceof VPlayer p && Events.quitting(p))) {
+            checkSession();
         }
     }
 

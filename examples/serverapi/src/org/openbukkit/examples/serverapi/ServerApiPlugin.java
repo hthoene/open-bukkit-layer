@@ -61,6 +61,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
     private boolean complete;
     private final DropCopies dropCopies = new DropCopies();
     private final BlockRegen blockRegen = new BlockRegen(this);
+    private final RideExits rideExits = new RideExits();
     private final PlacedMobs placedMobs = new PlacedMobs();
     private final AsyncHeights asyncHeights = new AsyncHeights(this);
 
@@ -189,6 +190,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(dropCopies, this);
         getServer().getPluginManager().registerEvents(blockRegen, this);
+        getServer().getPluginManager().registerEvents(rideExits, this);
         getServer().getPluginManager().registerEvents(placedMobs, this);
     }
 
@@ -370,7 +372,7 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length != 1) return false;
+        if (args.length == 0) return false;
         World w = Bukkit.getWorlds().get(0);
         StructureManager structures = Bukkit.getStructureManager();
         File file = new File(getDataFolder(), "house.nbt");
@@ -492,6 +494,8 @@ public final class ServerApiPlugin extends JavaPlugin implements Listener {
                 case "dropcopy", "dropcopycancel", "dropcopied", "regen", "regenerated" -> listenerCommand(args[0], w);
                 case "mobplace", "mobplaced", "mobremoved" -> placedMobs.command(args[0], w, getLogger());
                 case "heights", "locate", "searched" -> asyncHeights.command(args[0], w);
+                case "ride" -> rideExits.run(w, args[1], args.length > 2 ? args[2] : "");
+                case "rides" -> getLogger().info("rides: " + rideExits.report(w));
                 case "preparequit" -> prepareQuit();
                 case "quit" ->
                     getLogger()

@@ -430,7 +430,7 @@ public final class NativeAccess {
         }
         var state = VWorldGaps.Unspawned.state(entity);
         if (state != null) return Snbt.write(state.snapshot());
-        if (entity instanceof VEntity v) v.checkSession();
+        if (entity instanceof VEntity v) v.checkReadable();
         var s = Native.scratch();
         int[] status = new int[1];
         String data = Native.readString(

@@ -356,7 +356,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public org.bukkit.util.Vector getVelocity() {
-        checkSession();
+        checkReadable();
         if (freshUntilSpawn()) return new org.bukkit.util.Vector();
         if (removedData == null && VEntityKinds.detached(this) == null && NativeProps.hasVelocity()) {
             var s = Native.scratch();
@@ -541,7 +541,7 @@ public abstract class VEntityCommon extends VEntityBase {
             }
             return;
         }
-        if (removedData != null) return;
+        if (removedData != null || ApiEvents.announcing(this)) return;
         PaperRefusals.syncEvent("EntityRemoveEvent");
         checkSession();
         if (awaitsSpawn()) {
@@ -578,7 +578,6 @@ public abstract class VEntityCommon extends VEntityBase {
             }
         }
         NmsMode.removed(uuid);
-        ApiEvents.removed(this);
     }
 
     /** The data, default gravity, no-damage ticks, size and max health of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
@@ -734,7 +733,7 @@ public abstract class VEntityCommon extends VEntityBase {
     @Override
     public Entity getVehicle() {
         if (removedData != null || VWorldGaps.Unspawned.isUnspawned(this)) return null;
-        checkSession();
+        checkReadable();
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         int status = SoulEntities.vehicle(Ctx.current(), s.uuid(uuid), out);
@@ -890,7 +889,7 @@ public abstract class VEntityCommon extends VEntityBase {
         var s = Native.scratch();
         if (removedData != null || VEntityKinds.detached(this) != null)
             return VTileState.textOf(nbt().get("CustomName"));
-        checkSession();
+        checkReadable();
         int[] status = new int[1];
         String json = Native.readString(buf -> status[0] = SoulEntities.name(Ctx.current(), s.uuid(uuid), buf));
         // An entity a spawn event announced (a struck bolt) is not in the world before the event

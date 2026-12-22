@@ -554,14 +554,53 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
         if (key == 0) return null;
+        if (answersKept()) return kept(attribute) == null ? null : VAttribute.create(this, attribute);
         checkReadable();
         int status = readAttribute(key, out);
+        if (status == SoulCore.STATUS_NOT_FOUND && answersKept()) {
+            // the read waited for the world while the player quit
+            return kept(attribute) == null ? null : VAttribute.create(this, attribute);
+        }
         if (status == SoulCore.STATUS_INVALID_ARGUMENT) return null;
         Ctx.check(status, "Attributable.getAttribute");
         if (touch && draft == null && !inSpawnEvent) {
             touchAttribute(key);
         }
         return VAttribute.create(this, attribute);
+    }
+
+    /** Whether this is a player whose reads answer from a kept state ({@link VPlayerProps#answersKept}). */
+    private boolean answersKept() {
+        return this instanceof VPlayerProps p && p.answersKept();
+    }
+
+    private VPlayerProps.KeptAttribute kept(org.bukkit.attribute.Attribute attribute) {
+        return this instanceof VPlayerProps p
+                ? p.finalAttribute(attribute.getKey().toString())
+                : null;
+    }
+
+    /** Every attribute the entity has, for its kept state. */
+    java.util.Map<String, VPlayerProps.KeptAttribute> attributesNow() {
+        java.util.Map<String, VPlayerProps.KeptAttribute> all = new java.util.HashMap<>();
+        for (org.bukkit.attribute.Attribute attribute : org.bukkit.Registry.ATTRIBUTE) {
+            String name = attribute.getKey().toString();
+            int key = Api.key(name);
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
+            if (key != 0 && readAttribute(key, out) == SoulCore.STATUS_OK) {
+                double[] values = values(out);
+                all.put(name, new VPlayerProps.KeptAttribute(values, List.copyOf(attributeModifiers(attribute))));
+            }
+        }
+        return all;
+    }
+
+    private static double[] values(MemorySegment out) {
+        return new double[] {
+            out.get(JAVA_DOUBLE, SoulEntities.AttributeValue.base),
+            out.get(JAVA_DOUBLE, SoulEntities.AttributeValue.value)
+        };
     }
 
     private int readAttribute(int key, MemorySegment out) {
@@ -637,14 +676,17 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             if (base == null) throw new IllegalStateException("AttributeInstance.getValue: no such attribute");
             return new double[] {base, base};
         }
+        if (kept(attribute) instanceof VPlayerProps.KeptAttribute last)
+            return last.values().clone();
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getValue");
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
-        Ctx.check(readAttribute(key, out), "AttributeInstance.getValue");
-        return new double[] {
-            out.get(JAVA_DOUBLE, SoulEntities.AttributeValue.base),
-            out.get(JAVA_DOUBLE, SoulEntities.AttributeValue.value)
-        };
+        int status = readAttribute(key, out);
+        if (status == SoulCore.STATUS_NOT_FOUND && kept(attribute) instanceof VPlayerProps.KeptAttribute last) {
+            return last.values().clone(); // the read waited for the world while the player quit
+        }
+        Ctx.check(status, "AttributeInstance.getValue");
+        return values(out);
     }
 
     void setAttributeBase(org.bukkit.attribute.Attribute attribute, double value) {
@@ -682,17 +724,20 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     /** The modifiers of an attribute: its own, then for a player those of its equipment. */
     List<Modifier> attributeModifiers(org.bukkit.attribute.Attribute attribute) {
         if (undrafted() != null) return List.of(); // a new entity has none until it is added
+        if (kept(attribute) instanceof VPlayerProps.KeptAttribute last) return last.modifiers();
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getModifiers");
         var s = Native.scratch();
         List<Modifier> out = new ArrayList<>();
-        Ctx.check(
-                Native.forEach(
-                        sink -> SoulEntities.modifiers(Ctx.current(), s.uuid(uuid), key, sink),
-                        m -> out.add(new Modifier(
-                                Native.string(m.asSlice(SoulEntities.AttributeModifier.id, SoulCore.Str.SIZE)),
-                                m.get(JAVA_DOUBLE, SoulEntities.AttributeModifier.amount),
-                                m.get(JAVA_INT, SoulEntities.AttributeModifier.operation)))),
-                "AttributeInstance.getModifiers");
+        int status = Native.forEach(
+                sink -> SoulEntities.modifiers(Ctx.current(), s.uuid(uuid), key, sink),
+                m -> out.add(new Modifier(
+                        Native.string(m.asSlice(SoulEntities.AttributeModifier.id, SoulCore.Str.SIZE)),
+                        m.get(JAVA_DOUBLE, SoulEntities.AttributeModifier.amount),
+                        m.get(JAVA_INT, SoulEntities.AttributeModifier.operation))));
+        if (status == SoulCore.STATUS_NOT_FOUND && kept(attribute) instanceof VPlayerProps.KeptAttribute last) {
+            return last.modifiers(); // the read waited for the world while the player quit
+        }
+        Ctx.check(status, "AttributeInstance.getModifiers");
         return out;
     }
 

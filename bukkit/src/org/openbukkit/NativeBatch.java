@@ -40,6 +40,7 @@ final class NativeBatch {
         static final boolean HOLDERS = on(SoulInventories.NAME, SoulInventories.MAJOR, 6);
         static final boolean MAX_STACK = on(SoulInventories.NAME, SoulInventories.MAJOR, 7);
         static final boolean CONTENTS = on(SoulInventories.NAME, SoulInventories.MAJOR, 8);
+        static final boolean ROLLED = on(SoulInventories.NAME, SoulInventories.MAJOR, 10);
         static final boolean BLOCKS = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 10);
         static final boolean WORLDS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 17);
         static final boolean PLAYERS = on(SoulPlayers.NAME, SoulPlayers.MAJOR, 15);
@@ -129,6 +130,23 @@ final class NativeBatch {
      * copies; null when the server refused. A stack without components comes without SNBT.
      */
     static VItemStack[] stacks(Holder holder, int first, int count) {
+        return stacks(holder, first, count, false);
+    }
+
+    /**
+     * {@link #stacks} as {@code Container.getItem} reads them: a loot table the container still has is
+     * rolled first. It stays in an event that lends its world read-only.
+     */
+    static VItemStack[] rolledStacks(Holder holder, int first, int count) {
+        return stacks(holder, first, count, Has.ROLLED);
+    }
+
+    private static void rollLoot(Holder holder, int first, int count) {
+        var s = Native.scratch();
+        SoulInventories.roll_loot(Ctx.current(), holder.record(s), first, count, s.alloc(1));
+    }
+
+    private static VItemStack[] stacks(Holder holder, int first, int count, boolean rolled) {
         if (!Has.CONTENTS) {
             String[] snbt = slots(holder, first, count);
             if (snbt == null) {
@@ -144,7 +162,13 @@ final class NativeBatch {
         long size = SoulInventories.SlotContent.SIZE;
         MemorySegment data = s.alloc(size * Math.max(count, 1));
         data.fill((byte) 0);
-        int status = SoulInventories.slot_contents(Ctx.current(), holder.record(s), first, s.items(data, count));
+        int status = rolled
+                ? SoulInventories.rolled_slot_contents(Ctx.current(), holder.record(s), first, s.items(data, count))
+                : SoulInventories.slot_contents(Ctx.current(), holder.record(s), first, s.items(data, count));
+        if (rolled && status == SoulCore.STATUS_WRONG_PHASE) {
+            rollLoot(holder, first, count);
+            return stacks(holder, first, count, false);
+        }
         if (status != SoulCore.STATUS_OK) {
             return null;
         }

@@ -42,6 +42,9 @@ public abstract class VBlockInventory extends VInventory {
     private VItemStack[] liveRead;
 
     private long liveEpoch;
+    /** Whether {@link #liveRead} was read as {@code getItem} reads, after rolling a loot table. */
+    private boolean liveRolled;
+
     private volatile VCustomInventory reserve;
     private volatile boolean removed;
     /**
@@ -342,14 +345,15 @@ public abstract class VBlockInventory extends VInventory {
     /**
      * The live slots (one read of the block entity, or the read of the current read epoch on the
      * callback's thread), null for an empty slot; null when the server refused. Shared: copy a
-     * stack ({@link VItemStack#copyRead}) before handing it out.
+     * stack ({@link VItemStack#copyRead}) before handing it out. {@code rolled}: a loot table is
+     * rolled first.
      */
-    private VItemStack[] liveSlots(NativeBatch.Holder h) {
+    private VItemStack[] liveSlots(NativeBatch.Holder h, boolean rolled) {
         boolean mine = Ctx.mine();
-        if (mine && liveRead != null && liveEpoch == Native.epoch) {
+        if (mine && liveRead != null && liveEpoch == Native.epoch && (liveRolled || !rolled)) {
             return liveRead;
         }
-        VItemStack[] stacks = NativeBatch.stacks(h, 0, size);
+        VItemStack[] stacks = rolled ? NativeBatch.rolledStacks(h, 0, size) : NativeBatch.stacks(h, 0, size);
         if (stacks != null) {
             for (int i = 0; i < stacks.length; i++) {
                 if (stacks[i] != null && stacks[i].isEmpty()) stacks[i] = null;
@@ -358,6 +362,7 @@ public abstract class VBlockInventory extends VInventory {
         if (mine) {
             liveRead = stacks;
             liveEpoch = Native.epoch;
+            liveRolled = rolled;
         }
         return stacks;
     }
@@ -365,7 +370,7 @@ public abstract class VBlockInventory extends VInventory {
     /** All slots at once, new copies (one read of the block entity). */
     private VItemStack[] all() {
         NativeBatch.Holder h = holder();
-        VItemStack[] stacks = h == null ? null : liveSlots(h);
+        VItemStack[] stacks = h == null ? null : liveSlots(h, false);
         if (stacks != null) {
             VItemStack[] out = new VItemStack[size];
             for (int i = 0; i < size; i++) {
@@ -421,6 +426,11 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     VItemStack slot(int index) {
+        return slot(index, false);
+    }
+
+    /** Vanilla's {@code Container.getItem} rolls a loot table, what searches the contents does not. */
+    VItemStack slot(int index, boolean rolled) {
         if (result(index)) {
             return menu.slot(this, index);
         }
@@ -430,10 +440,25 @@ public abstract class VBlockInventory extends VInventory {
         VCustomInventory store = independent();
         if (store != null) return store.slot(index);
         NativeBatch.Holder h = holder();
-        VItemStack[] stacks = h == null ? null : liveSlots(h);
+        VItemStack[] stacks = h == null ? null : liveSlots(h, rolled);
         VItemStack v = stacks != null ? stacks[index] : fromData()[index];
         if (v == null || v.isEmpty()) return null;
         return (stacks != null ? v.copyRead() : v).mirror(this, index);
+    }
+
+    @Override
+    public ItemStack getItem(int index) {
+        // Vanilla's containers with one item have nothing in any other slot.
+        if (single != null && index != 0 && !result(index)) return null;
+        // Paper rolls the table with the first slot only.
+        return slot(index, index == 0);
+    }
+
+    /** {@code Container.isEmpty} rolls a loot table too. */
+    @Override
+    public boolean isEmpty() {
+        if (size > 0) slot(0, true);
+        return super.isEmpty();
     }
 
     @Override
@@ -487,7 +512,7 @@ public abstract class VBlockInventory extends VInventory {
         VCustomInventory store = independent();
         if (store != null) return store.getContents();
         NativeBatch.Holder h = holder();
-        VItemStack[] stacks = h == null ? null : liveSlots(h);
+        VItemStack[] stacks = h == null ? null : liveSlots(h, false);
         VItemStack[] items = stacks != null ? stacks : fromData();
         ItemStack[] out = new ItemStack[size];
         for (int i = 0; i < size; i++) {

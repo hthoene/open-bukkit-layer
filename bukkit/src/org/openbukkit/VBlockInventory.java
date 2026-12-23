@@ -136,8 +136,7 @@ public abstract class VBlockInventory extends VInventory {
         this.size = size;
         this.single = single;
         this.snapshot = snapshot;
-        this.liveHolder =
-                snapshot == null && !"Book".equals(single) ? NativeBatch.Holder.blockEntity(world, x, y, z) : null;
+        this.liveHolder = snapshot == null ? NativeBatch.Holder.blockEntity(world, x, y, z) : null;
     }
 
     /** The inventory of a block entity kind (its id, e.g. {@code minecraft:furnace}); null for a kind without one. */
@@ -287,8 +286,7 @@ public abstract class VBlockInventory extends VInventory {
     }
 
     /**
-     * The live slots as the server holds them (a lectern's book has no slot there), null for the
-     * snapshot's inventory.
+     * The live slots as the server holds them, null for the snapshot's inventory.
      */
     private NativeBatch.Holder holder() {
         return liveHolder;
@@ -305,7 +303,8 @@ public abstract class VBlockInventory extends VInventory {
             return false;
         }
         int status = NativeBatch.setSlots(h, first, stacks);
-        if (bound != null && status != NativeBatch.MISSING) Ctx.check(status, "Live block slots");
+        // An older server knows no slot of a lectern: its book is merged.
+        if (bound != null && status != NativeBatch.MISSING && !"Book".equals(single)) Ctx.check(status, "Live block slots");
         return status == org.openbukkit.abi.SoulCore.STATUS_OK;
     }
 
@@ -329,7 +328,7 @@ public abstract class VBlockInventory extends VInventory {
 
     private void setLiveMaxStack(int size) {
         NativeBatch.Holder h = holder();
-        if (h != null) {
+        if (h != null && !"Book".equals(single)) {
             int status = NativeBatch.setMaxStack(h, size);
             if (status == org.openbukkit.abi.SoulCore.STATUS_NOT_FOUND && bound == null && removedFromLoadedChunk())
                 return;
@@ -376,7 +375,7 @@ public abstract class VBlockInventory extends VInventory {
         return fromData();
     }
 
-    /** All slots read from the block entity's data (a snapshot, a lectern, a server without holder calls). */
+    /** All slots read from the block entity's data (a snapshot, a server without holder calls). */
     private VItemStack[] fromData() {
         VItemStack[] out = new VItemStack[size];
         Map<String, Object> d = data();

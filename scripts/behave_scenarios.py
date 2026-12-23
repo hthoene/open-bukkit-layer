@@ -73,6 +73,30 @@ SMELTER = ["con setblock 1 200 1 furnace", "wait 0.2",
 IN_BLOCK = ("dug getType", "dug getBlockData", "dug getState", "dugItems getItem 0", "dugItems getItem 1")
 
 
+# A lectern at 1 200 1 with a book of three pages, and what is where afterwards.
+LECTERN_EVENTS = ("PlayerTakeLecternBookEvent", "PlayerInsertLecternBookEvent", "PlayerLecternPageChangeEvent")
+PAGES = '"minecraft:writable_book",components:{"minecraft:writable_book_content":{pages:["a","b","c"]}}'
+LECTERN = [survival(), "con setblock 1 200 1 lectern[has_book=true]{Book:{id:" + PAGES + ",count:1},Page:1}", "wait 0.3"]
+LECTERN_AFTER = ["wait 0.5", "bh call dug getBlockData", "bh call dugItems getItem 0", "con data get block 1 200 1 Page",
+                 *(f"bh call playerInventory getItem {i}" for i in (0, 1)), "a !close",
+                 "con data remove block 1 200 1 Book", "con setblock 1 200 1 air", "con kill @e[type=item]"]
+# A chest at 1 200 1 with stones, a blast that breaks it, and the events of what goes with its contents.
+GOES_EVENTS = ("EntityExplodeEvent", "LeavesDecayEvent", "BlockPistonExtendEvent", "VehicleDestroyEvent", "HangingBreakEvent", "ItemSpawnEvent")
+FULL_CHEST = 'con setblock 1 200 1 chest{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}'
+BLAST = "con summon tnt 1.5 201 1.5 {fuse:1s,explosion_power:1.5f,NoGravity:1b}"
+IRON_USED = '"minecraft:iron_ingot_from_smelting_raw_iron":10'
+STONE_TRADE = ('{VillagerData:{profession:"minecraft:farmer",level:1},Offers:{Recipes:[{buy:{id:"minecraft:stone",count:1},'
+               'sell:{id:"minecraft:emerald",count:2},maxUses:9,uses:0,xp:0,rewardExp:0b}]}}')
+# Entities that keep a fire of their own: the kind and the data that holds it still in the air.
+BURNING = (("tnt", "fuse:200"), ("falling_block", 'BlockState:{Name:"minecraft:sand"},Time:1'), ("experience_orb", "Value:1"),
+           ("fireball", "acceleration_power:0d"), ("small_fireball", "acceleration_power:0d"), ("wither_skull", "acceleration_power:0d"),
+           ("dragon_fireball", "acceleration_power:0d"), ("wind_charge", "acceleration_power:0d"), ("snowball", ""), ("egg", ""),
+           ("ender_pearl", ""), ("splash_potion", ""), ("trident", ""), ("arrow", ""), ("firework_rocket", "LifeTime:200"),
+           ("eye_of_ender", ""), ("llama_spit", ""), ("shulker_bullet", ""), ("evoker_fangs", "Warmup:100"),
+           ("end_crystal", ""), ("area_effect_cloud", "Duration:200"))
+FIRE_LEFT = ["bh call @tag:bfire getFireTicks", "con execute as @e[tag=bfire] run data get entity @s Fire"]
+
+
 def emptied(slots):
     """What the container at 1 200 1 holds, then it is gone without its drops."""
     return [*(f"bh call dugItems getItem {i}" for i in range(slots)), "con data merge block 1 200 1 {Items:[]}",
@@ -945,6 +969,101 @@ SCENARIOS = [
     {"name": "furnace-smelt-taken", "events": FURNACE_EVENTS, "steps": [
         SMELTER[0], SMELTER[1], inside("FurnaceSmeltEvent", "dugItems setItem 0 AIR"), SMELTER[2] % (190, 1000), "wait 1.5",
         "bh call dugItems getContents", *emptied(0)]},
+    # What a listener of a lectern's events reads, cancels and changes of the lectern and the inventory.
+    *({"name": f"lectern-take-{how}", "events": LECTERN_EVENTS, "steps": [
+        *LECTERN, "a !use 1 200 1 1", "wait 0.5", policy, "a !button 3", *LECTERN_AFTER]}
+      for how, policy in (
+          ("pass", inside("PlayerTakeLecternBookEvent", "dug getBlockData", "dugItems getItem 0")),
+          ("cancel", "bh policy PlayerTakeLecternBookEvent cancel"),
+          ("removed", inside("PlayerTakeLecternBookEvent", "dugItems setItem 0 AIR", "dugItems getItem 0")),
+          ("replaced", inside("PlayerTakeLecternBookEvent", "dugItems setItem 0 WRITTEN_BOOK", "dugItems getItem 0")),
+          ("write-cancel", inside("PlayerTakeLecternBookEvent", "dugItems setItem 0 AIR", "playerInventory setItem 1 WRITABLE_BOOK",
+                                  "cancel")),
+          ("inventory", inside("PlayerTakeLecternBookEvent", "playerInventory setItem 0 STONEx5", "playerInventory getItem 0")))),
+    *({"name": f"lectern-insert-{how}", "events": LECTERN_EVENTS, "steps": [
+        survival(), "con setblock 1 200 1 lectern", give("WRITABLE_BOOKx2"), "wait 0.3", policy, "a !use 1 200 1 1", *LECTERN_AFTER]}
+      for how, policy in (
+          ("pass", inside("PlayerInsertLecternBookEvent", "dug getBlockData", "dugItems getItem 0", "event getBook")),
+          ("cancel", "bh policy PlayerInsertLecternBookEvent cancel"),
+          ("book", inside("PlayerInsertLecternBookEvent", "event setBook WRITTEN_BOOK")),
+          ("write", inside("PlayerInsertLecternBookEvent", "dugItems setItem 0 WRITTEN_BOOK", "dugItems getItem 0")),
+          ("write-cancel", inside("PlayerInsertLecternBookEvent", "dugItems setItem 0 WRITTEN_BOOK", "cancel")),
+          ("hand", inside("PlayerInsertLecternBookEvent", "playerInventory setItem 1 STONEx5", "playerInventory getItem 1")))),
+    *({"name": f"lectern-page-{how}", "events": LECTERN_EVENTS, "steps": [
+        *LECTERN, "a !use 1 200 1 1", "wait 0.5", policy, "a !button 2", *LECTERN_AFTER]}
+      for how, policy in (
+          ("pass", inside("PlayerLecternPageChangeEvent", "dug getBlockData", "event getNewPage")),
+          ("cancel", "bh policy PlayerLecternPageChangeEvent cancel"),
+          ("other", inside("PlayerLecternPageChangeEvent", "event setNewPage 0")),
+          ("removed", inside("PlayerLecternPageChangeEvent", "dugItems setItem 0 AIR", "dugItems getItem 0")))),
+    # What a listener takes out of a block or an entity that is about to go is not dropped as well.
+    *({"name": f"goes-{how}", "events": GOES_EVENTS, "steps": [
+        "con gamemode spectator @a", "con kill @e[type=item]", *steps, "bh call dug getType", "bh call dugItems getItem 0", "con setblock 1 200 1 air",
+        "con kill @e[type=item]"]}
+      for how, steps in (
+          ("explosion", [FULL_CHEST, inside("EntityExplodeEvent", "dugItems setItem 0 AIR"), BLAST, "wait 0.3"]),
+          ("explosion-block", [FULL_CHEST, inside("EntityExplodeEvent", "dugItems setItem 0 AIR", "dug setType GLASS"), BLAST, "wait 0.3"]),
+          ("explosion-pass", [FULL_CHEST, inside("EntityExplodeEvent", "dugItems getItem 0"), BLAST, "wait 0.3"]),
+          ("leaves", ["con setblock 1 200 1 oak_leaves[distance=7]", inside("LeavesDecayEvent", "dug setType STONE"),
+                      "bh call dug randomTick", "wait 0.3"]),
+          ("piston", ["con setblock 1 200 1 pumpkin", inside("BlockPistonExtendEvent", "dug setType AIR"),
+                      "con setblock 1 200 0 piston[facing=south]", "con setblock 1 200 -1 redstone_block", "wait 0.5",
+                      "con setblock 1 200 -1 air", "wait 0.5", "con setblock 1 200 0 air"]))),
+    *({"name": f"goes-{kind}-{how}", "events": GOES_EVENTS, "steps": [
+        "con kill @e[type=item]", f"con summon {kind} 5 201 5 " + KILL_DATA["chest_minecart"], policy,
+        "con damage @e[tag=bkill,limit=1] 50 minecraft:generic", "wait 0.5", "con kill @e[tag=bkill]", "con kill @e[type=item]"]}
+      for kind in ("chest_minecart", "oak_chest_boat")
+      for how, policy in (
+          ("pass", inside("VehicleDestroyEvent", "bkillItems getItem 0")),
+          ("cleared", inside("VehicleDestroyEvent", "bkillItems setItem 0 AIR")))),
+    {"name": "goes-item-frame", "events": GOES_EVENTS, "steps": [
+        "con setblock -4 202 -4 stone", 'con summon item_frame -4 202 -3 {Tags:["bkill"],Facing:3b,Item:{id:"minecraft:diamond",count:1}}',
+        "wait 0.5", inside("HangingBreakEvent", "@tag=bkill setItem AIR"), "con setblock -4 202 -4 air", "wait 6",
+        "con kill @e[tag=bkill]", "con kill @e[type=item]"]},
+    # The stacks a listener changes while a result is taken: every used recipe has its own extract event.
+    *({"name": f"furnace-extract-{how}", "events": ("FurnaceExtractEvent",), "steps": [
+        survival(), "bh call playerInventory clear", "con setblock 1 200 1 furnace{Items:[{Slot:2b,id:\"minecraft:iron_ingot\",count:3}]"
+        + f",RecipesUsed:{{{used}}}}}", "wait 0.3", "a !use 1 200 1 1", "wait 0.5",
+        inside("FurnaceExtractEvent", *calls, "playerInventory getItem 8", "dugItems getItem 2", "playerA getItemOnCursor"),
+        click, "wait 0.5", "bh call playerA getItemOnCursor", "a !close", "wait 0.3", "bh call playerInventory getContents",
+        "con kill @e[type=experience_orb]", *emptied(3)]}
+      for how, click, used, calls in (
+          ("none", "a !shift 2", "", ()),
+          ("one", "a !shift 2", IRON_USED, ("playerInventory setItem 8 STONEx5",)),
+          ("two", "a !shift 2", IRON_USED + ',"minecraft:iron_ingot_from_smelting_iron_ore":10', ("playerInventory setItem 0 STONEx5",)),
+          ("fuel", "a !click 2", IRON_USED, ("dugItems setItem 1 COALx5", "playerInventory setItem 0 STONEx5")),
+          ("cursor", "a !click 2", IRON_USED, ("playerA setItemOnCursor STONEx5",)),
+          ("half", "a !click 2 1", IRON_USED, ("dugItems setItem 2 AIR",)),
+          ("result", "a !shift 2", IRON_USED, ("dugItems setItem 2 STONEx5",)))),
+    *({"name": f"goes-trade-{how}", "events": ("PlayerTradeEvent",), "steps": [
+        *NEAR_NPC, survival(), "bh call playerInventory clear", give("STONEx3"),
+        "con data merge entity @e[type=villager,limit=1] " + STONE_TRADE, "a !interact {eid:villager}", "wait 1",
+        "a !shift 30", "wait 0.3", inside("PlayerTradeEvent", *calls), click, "wait 0.5", "bh call playerA getItemOnCursor",
+        "bh call view getItem 0", "bh call view getItem 2", "a !close", "wait 0.3", "bh call playerInventory getContents",
+        "con kill @e[type=item]", "con kill @e[type=experience_orb]", "con data merge entity @e[type=villager,limit=1] "
+        '{VillagerData:{profession:"minecraft:none",level:1},Offers:{Recipes:[]}}']}
+      for how, click, calls in (
+          ("pass", "a !click 2", ("playerInventory getItem 8",)),
+          ("set", "a !click 2", ("playerInventory setItem 8 DIRTx5",)),
+          ("cursor", "a !click 2", ("playerA setItemOnCursor DIRTx5",)),
+          ("payment", "a !click 2", ("view setItem 0 AIR",)),
+          ("shift", "a !shift 2", ("playerInventory setItem 8 DIRTx5",)))),
+    # How long entities burn that a plugin sets on fire: the ticks are stepped, so every count is exact.
+    *({"name": f"fire-{kind}", "events": ("EntityRemoveEvent",), "steps": [
+        "con tick freeze", "wait 0.3", f"con summon {kind} 5.5 215 5.5 {{Tags:[bfire],NoGravity:1b{',' if data else ''}{data}}}",
+        "bh seq @tag:bfire setFireTicks 50;@tag:bfire getFireTicks;@tag:bfire getMaxFireTicks", FIRE_LEFT[1],
+        *(s for ticks in (1, 1, 5) for s in (f"con tick step {ticks}", "wait 0.6", *FIRE_LEFT)),
+        "bh seq @tag:bfire setFireTicks 0;@tag:bfire getFireTicks", "con tick step 1", "wait 0.3", *FIRE_LEFT,
+        "bh seq @tag:bfire setFireTicks -5;@tag:bfire getFireTicks", "con tick step 1", "wait 0.3", *FIRE_LEFT,
+        "con kill @e[tag=bfire]", "con kill @e[type=experience_orb]", "con tick unfreeze", "wait 0.3"]}
+      for kind, data in BURNING),
+    # Water puts them out.
+    *({"name": f"fire-water-{kind}", "events": ("EntityRemoveEvent",), "steps": [
+        "con tick freeze", "wait 0.3", "con setblock 5 215 5 water",
+        f"con summon {kind} 5.5 215.2 5.5 {{Tags:[bfire],NoGravity:1b{',' if data else ''}{data}}}",
+        "bh call @tag:bfire setFireTicks 50", "con tick step 1", "wait 0.4", *FIRE_LEFT, "con tick step 1", "wait 0.4", *FIRE_LEFT,
+        "con setblock 5 215 5 air", "con kill @e[tag=bfire]", "con tick unfreeze", "wait 0.3"]}
+      for kind, data in BURNING if kind in ("falling_block", "experience_orb", "fireball", "snowball", "firework_rocket")),
     # What a listener reads of the world as a player picks a recipe and gets into bed.
     {"name": "stonecutter-pick", "events": ("PlayerStonecutterRecipeSelectEvent",), "steps": [
         survival(), "con setblock 1 200 1 stonecutter", give("STONEx4", 9), "wait 0.3", "a !use 1 200 1 1", "wait 0.5",
@@ -1405,8 +1524,8 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("death-cancel-", "death-level-", "death-keep-items-", "death-screen"))}
 # A crossbow is drawn as long as the harness's timing has it.
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith("load-crossbow-")}
-# Their waits end a brew or an item as the harness's timing has it, and a bed needs the night.
-STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("brew-", "furnace-"))} | {"bed-enter"}
+# Their waits end a brew or an item as the harness's timing has it, a bed needs the night, and fires need stepped ticks.
+STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("brew-", "furnace-", "lectern-", "fire-", "goes-"))} | {"bed-enter"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.
 STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
 

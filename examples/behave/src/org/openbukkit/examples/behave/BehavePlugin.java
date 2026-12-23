@@ -203,17 +203,34 @@ public final class BehavePlugin extends JavaPlugin {
 
     /**
      * {@code call <target> <method> [args]}: one call with arguments parsed from the words. In an
-     * event's handler {@code event} is the event, {@code eentity} an entity or vehicle event's own entity,
+     * event's handler {@code event} is the event, {@code eentity} an entity or vehicle event's own entity (the item a hopper picks up),
      * {@code shot} the projectile of a bow's and
      * {@code eitem} the item of an enchantment or a hopper's move; {@code enchants clear} and
      * {@code enchants <name> <level>} change the enchantments the event adds; {@code brewed <slot>
      * <item>} sets a result of a finished brew.
      * {@code @state:x,y,z} is a new copy of the block's state, {@code @live:x,y,z} the state that
      * writes through, {@code @last} the one of these before and {@code @copy} its snapshot
-     * inventory. {@code @tile:x,y,z} is a block's live inventory, {@code @taginv:tag} an entity's,
+     * inventory. As an argument {@code @picked} is a copy of the item a hopper picks up.
+     * {@code @tile:x,y,z} is a block's live inventory, {@code @taginv:tag} an entity's,
      * {@code @block:x,y,z} the block.
+     * {@code lying <scenario> [x,y,z]} lists the amounts of the items on the ground by kind ({@code *}
+     * for one with data) and what the container there holds.
      */
     Object call(String[] a) {
+        if (a[0].equals("lying")) {
+            var items = new java.util.TreeMap<String, Integer>();
+            for (var item : fixture.world().getEntitiesByClass(org.bukkit.entity.Item.class)) {
+                ItemStack stack = item.getItemStack();
+                items.merge(stack.getType() + (stack.hasItemMeta() ? "*" : ""), stack.getAmount(), Integer::sum);
+            }
+            var inside = a.length > 2 ? fixture.container(a[2]) : null;
+            if (inside != null) {
+                for (ItemStack stack : inside.getContents()) {
+                    if (stack != null) items.merge("in " + stack.getType(), stack.getAmount(), Integer::sum);
+                }
+            }
+            return Map.of("call", a[0] + " " + a[1], "r", items.toString());
+        }
         // "@tag=" where ":" separates the words (a policy's calls)
         boolean tagged = a[0].startsWith("@tag:") || a[0].startsWith("@tag=");
         Object target =
@@ -232,7 +249,9 @@ public final class BehavePlugin extends JavaPlugin {
         } else if (a[0].equals("eentity")) {
             target = current instanceof org.bukkit.event.vehicle.VehicleEvent vehicle
                     ? vehicle.getVehicle()
-                    : ((org.bukkit.event.entity.EntityEvent) current).getEntity();
+                    : current instanceof org.bukkit.event.inventory.InventoryPickupItemEvent pickup
+                            ? pickup.getItem()
+                            : ((org.bukkit.event.entity.EntityEvent) current).getEntity();
             api = org.bukkit.entity.Entity.class;
         } else if (a[0].equals("eitem")) {
             target = current instanceof org.bukkit.event.enchantment.EnchantItemEvent enchant
@@ -318,6 +337,9 @@ public final class BehavePlugin extends JavaPlugin {
             if (w.startsWith("@tile:")) {
                 Object t = fixture.container(w.substring(6));
                 return t != null && c.isInstance(t) ? t : NO;
+            }
+            if (w.equals("@picked") && current instanceof org.bukkit.event.inventory.InventoryPickupItemEvent pickup) {
+                return c == ItemStack.class ? pickup.getItem().getItemStack().clone() : NO;
             }
             if (w.startsWith("@")) {
                 Object t = fixture.target(w.substring(1));

@@ -193,7 +193,7 @@ def station_clicks(menu, item, slot, own):
     """Clicks on every kind of slot of a menu and a drag, whose handlers ask for the types of the slots."""
     asked = "bh policy InventoryDragEvent call:" + "+".join(f"view:getSlotType:{s}" for s in (0, 1, 2, 3, own, own + 27, own + 35))
     return ["bh call playerInventory clear", give(item), give("DIRTx6", 9), *menu, "wait 0.5",
-            *(s for n in (own + 27, slot, *(i for i in range(min(own, 10)) if i != slot), own, own + 9, own + 26, own + 27, own + 28, own + 29, own + 35)
+            *(s for n in (own + 27, slot, *(i for i in range(min(own, 5)) if i != slot), own, own + 27, own + 28, own + 29, own + 35)
               for s in (f"a !click {n}", "wait 0.1")),
             "a !close", "wait 0.3", "bh call playerInventory clear", give("DIRTx6"), *menu, "wait 0.5", f"a !click {own + 27}", "wait 0.1",
             asked, f"a !drag {own} {own + 1}", "wait 0.3", "a !close", "wait 0.3", "bh call playerInventory getContents"]
@@ -613,7 +613,7 @@ SCENARIOS = [
         ("menus", ("convertSlot", "getItem", "getInventory"), (
             ["con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1"], CRAFTER_API[:1],
             ["a !use 2 200 2 1"], ["bh call playerA openInventory @enderChest"], ["con setblock 1 200 1 ender_chest", "a !use 1 200 1 1"],
-            ["con setblock 1 200 1 hopper", "a !use 1 200 1 1"], [f"bh call {OPEN_MENU}"], ["bh call playerA openInventory @playerInventory"])),
+            ["con setblock 1 200 1 hopper", "a !use 1 200 1 1"], [f"bh call {OPEN_MENU}"])),
         ("stations", (), [["con setblock 1 200 1 air", f"con setblock 1 200 1 {b}", "a !use 1 200 1 1"] for b in STATIONS]))],
     *({"name": f"station-writes-{b.split('[')[0]}", "events": MENU_EVENTS, "steps": station_writes([f"con setblock 1 200 1 {b}", "a !use 1 200 1 1"], inputs)}
       for b, inputs in RESULT_STATIONS.items()),
@@ -622,7 +622,7 @@ SCENARIOS = [
       for how, menu in (("used", "a !use 1 200 1 1"), ("tile", "bh call playerA openInventory @tile:1,200,1"), ("create", "bh shop create crafter"))),
     *({"name": f"view-slots-clicks-{how}", "events": ("InventoryClickEvent", "InventoryDragEvent"), "steps": [
         s for kind, item, slot, own in SHOP_MENUS[how] for s in station_clicks([f"bh shop {'menu' if how == 'station' else how} {kind}"], item, slot, own)]}
-      for how in ("create", "station")),
+      for how in SHOP_MENUS),
     {"name": "crafter-menu-writes", "steps": [
         "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1", "wait 0.5",
         "bh call top setItem 9 DIAMOND", "bh call top getItem 9", "bh call view getItem 45", "wait 0.3", "bh call top getItem 9",

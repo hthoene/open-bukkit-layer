@@ -109,7 +109,7 @@ final class MenuEvents {
 
     /**
      * The click event of a menu slot: {@code SmithItemEvent} on a smithing table's result, Paper's
-     * {@code CartographyItemEvent} on a cartography table's, else a plain one; null on a crafting
+     * {@code CartographyItemEvent} on a cartography table's, else (also on an empty one) a plain one; null on a crafting
      * result the click takes while craft events are delivered ({@code CraftItemEvent} comes in its
      * place, as on Paper).
      */
@@ -124,21 +124,21 @@ final class MenuEvents {
         InventoryType t = view.top.getType();
         boolean server = !(view.top instanceof VCustomInventory);
         boolean key = type == ClickType.NUMBER_KEY;
+        boolean filled = current != null && !current.isEmpty();
         if (server
                 && slot == 0
                 && (t == InventoryType.CRAFTING || t == InventoryType.WORKBENCH)
                 && takes(type)
-                && current != null
-                && !current.isEmpty()
+                && filled
                 && Events.subscribed.contains(SoulEvents.EVENT_CRAFT_ITEM)) {
             return null;
         }
-        if (server && t == InventoryType.SMITHING && slot == VMenuViews.resultSlot(t)) {
+        if (server && filled && t == InventoryType.SMITHING && slot == VMenuViews.resultSlot(t)) {
             return key
                     ? new SmithItemEvent(view, slotType, slot, type, action, button)
                     : new SmithItemEvent(view, slotType, slot, type, action);
         }
-        if (server && t == InventoryType.CARTOGRAPHY && slot == VMenuViews.resultSlot(t)) {
+        if (server && filled && t == InventoryType.CARTOGRAPHY && slot == VMenuViews.resultSlot(t)) {
             return key
                     ? new CartographyItemEvent(view, slotType, slot, type, action, button)
                     : new CartographyItemEvent(view, slotType, slot, type, action);

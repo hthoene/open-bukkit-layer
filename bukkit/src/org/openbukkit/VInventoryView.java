@@ -34,6 +34,8 @@ public abstract class VInventoryView implements InventoryView {
     boolean directTrade;
     boolean remote;
     boolean scheduled;
+    /** A plugin made it of a menu type: its empty slots give air also where the inventory gives null. */
+    boolean ofMenuType;
     /** Its player was dead already when a plugin opened it. */
     boolean openedDead;
 
@@ -232,7 +234,7 @@ public abstract class VInventoryView implements InventoryView {
                 quickbar = slot > 35;
             }
             // under any other menu the hot bar starts two slots late
-            default -> quickbar = slot >= countSlots() - 14;
+            default -> quickbar = slot >= top.getSize() + getBottomInventory().getSize() - 14;
         }
         return quickbar ? InventoryType.SlotType.QUICKBAR : InventoryType.SlotType.CONTAINER;
     }
@@ -251,7 +253,7 @@ public abstract class VInventoryView implements InventoryView {
         // plugin's own inventory or an ender chest it opened hands out the inventories' stacks (null for an empty slot)
         ItemStack item = inv.getItem(convertSlot(slot));
         return item == null
-                        && !(top instanceof VCustomInventory && top.crafterResult() == null
+                        && !(top instanceof VCustomInventory custom && !custom.likeBlock() && !ofMenuType
                                 || top instanceof VEnderChest)
                 ? VItemStack.empty()
                 : item;

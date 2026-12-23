@@ -291,7 +291,13 @@ final class MenuStates {
                     && (player.openView == null || !player.openView.openedDead)) {
                 return InventoryCloseEvent.Reason.DEATH;
             }
-            if ((flags & PaperEvents.MENU_UNUSABLE) != 0) return InventoryCloseEvent.Reason.CANT_USE;
+            if ((flags & PaperEvents.MENU_UNUSABLE) != 0) {
+                // Another player's inventory: that player left the world.
+                boolean left = player.openView != null
+                        && player.openView.top instanceof VPlayerInventory top
+                        && top != player.getInventory();
+                return left ? InventoryCloseEvent.Reason.UNLOADED : InventoryCloseEvent.Reason.CANT_USE;
+            }
             if ((flags & PaperEvents.MENU_WORLD_LEFT) != 0) return InventoryCloseEvent.Reason.UNLOADED;
             // Paper closes the menu of a player that left as one it can no longer use.
             if ((flags & PaperEvents.MENU_PLAYER_LEFT) != 0) return InventoryCloseEvent.Reason.CANT_USE;
@@ -330,8 +336,9 @@ final class MenuStates {
             view.cursor(cursor);
             ItemStack current = slot < 0 ? null : stack(e, SoulEvents.ClickEvent.item);
             InventoryType.SlotType slotType = view.getSlotType(slot);
-            InventoryAction action =
-                    view.crafterResult(slot) ? InventoryAction.NOTHING : action(type, current, cursor, slot);
+            InventoryAction action = view.crafterResult(slot) || swapsNothing(player, type, current, button)
+                    ? InventoryAction.NOTHING
+                    : action(type, current, cursor, slot);
             // The result slot of a smithing or cartography table: Paper's special click events.
             InventoryClickEvent event = MenuEvents.click(view, slotType, slot, type, action, button, current);
             if (event == null) {
@@ -341,6 +348,14 @@ final class MenuStates {
                 event.setCurrentItem(current);
             }
             return new Click(e, player, view, event);
+        }
+
+        /** Whether a number or off hand key was pressed over an empty slot with nothing in the key's slot. */
+        private static boolean swapsNothing(VPlayer player, ClickType type, ItemStack current, int key) {
+            if (type != ClickType.NUMBER_KEY && type != ClickType.SWAP_OFFHAND) return false;
+            if (current != null && !current.isEmpty()) return false;
+            ItemStack held = player.getInventory().getItem(key);
+            return held == null || held.isEmpty();
         }
     }
 

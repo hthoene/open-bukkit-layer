@@ -711,10 +711,12 @@ final class SelfTestApi {
         check(furnaceView.getCookTime() == 0.5F, "detached machine data belongs to its view");
         var view = VInventoryView.create(viewer, (VInventory) owner.getInventory(), null);
         check(
-                view.countSlots() == 72
-                        && view.convertSlot(35) == 35
-                        && view.convertSlot(36) == 9
-                        && view.convertSlot(71) == 8,
+                view.countSlots() == 86
+                        && view.convertSlot(42) == 42
+                        && view.convertSlot(43) == 9
+                        && view.convertSlot(69) == 35
+                        && view.convertSlot(70) == 0
+                        && view.convertSlot(78) == 8,
                 "player menu row boundaries");
         var station = VMenuInventory.create(viewer, "minecraft:crafting");
         station.bound = new org.bukkit.Location(viewer.world, 1, 2, 3);

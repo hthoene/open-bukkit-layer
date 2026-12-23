@@ -259,6 +259,39 @@ def station_clicks(menu, item, slot, own):
             asked, f"a !click {own + 28}", f"a !drag {own} {own + 1}", "wait 0.3", "a !close", "wait 0.3", "bh call playerInventory getContents"]
 
 
+# Inventories a plugin opens for playerA whose view is of the inventories, not of the menu: its own and playerB's (the
+# view counts all slots of a player's inventory, the menu shows the first 36), its ender chest and a plugin's chest.
+LOOKED_AT = {"own": "@playerInventory", "other": "@tag:looked", "ender": "@enderChest", "custom": "@inventory"}
+LOOKED = ["bh call playerB addScoreboardTag looked", *(f"con item replace entity pt00001 {slot} with {item}" for slot, item in (
+    ("hotbar.0", "gold_ingot 7"), ("hotbar.8", "coal 6"), ("inventory.0", "emerald 5"), ("inventory.26", "brick 4"),
+    ("armor.feet", "golden_boots"), ("armor.head", "golden_helmet"), ("weapon.offhand", "bread 3")))]
+LOOKED_SLOTS = (0, 8, 9, 17, 26, 27, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 52, 53, 54, 61, 62, 63, 69, 70, 71, 72, 77, 78, 79, 83, 85, 86,
+                -1, -2, -999)
+LOOKED_VIEW = ("countSlots", "getType", "getMenuType", "getPlayer", "getTopInventory", "getBottomInventory")
+BOTH_HOLD = ("bh call playerInventory getContents", "bh call playerB getInventory", "bh call playerA getItemOnCursor")
+# A handler that reads and writes the clicked slot and one of the armour or off hand as the view numbers them.
+IN_LOOK = "bh policy InventoryClickEvent call:event:getCurrentItem+event:setCurrentItem:APPLEx2+view:getItem:40+view:setItem:40:COOKIEx3+view:getItem:40"
+# A stack stays apart from the same slot in the menu's other part: Paper doubles or loses the ones a shift-click or a
+# drag brings together there. Neither does a drag over the slots below run: it would fill the slots the view names.
+CLICKS = ("!click 0", "!click 5", "!click 36", "!click 1", "!click 45", "!click 63", "!click 2", "!click 71", "!click 35", "!click 62", "!click 17",
+          "!number 1 3", "!number 5 40", "!number 40 5", "!number 71 40")
+SHIFTS = ("!shift 5", "!shift 63", "!shift 36", "!shift 71", "!shift 35", "!shift 0")
+
+
+def looks_at(whose, *steps, end=("a !close", "wait 0.5")):
+    return [survival(), *LOOKED, *FILLED, f"bh call playerA openInventory {LOOKED_AT[whose]}", "wait 0.5", *steps, *end, *BOTH_HOLD,
+            "bh call playerB removeScoreboardTag looked"]
+
+
+def clicks_in(whose):
+    clicks = CLICKS + SHIFTS if whose == "other" else CLICKS
+    return looks_at(
+        whose, *(s for c in clicks for s in (f"a {c}", "wait 0.1")), *BOTH_HOLD, IN_LOOK, "a !click 3", "wait 0.3", *BOTH_HOLD[:2],
+        IN_LOOK, "a !click 38", "wait 0.3", *BOTH_HOLD, "bh call playerA setItemOnCursor DIRTx8", "wait 0.2", "a !drag 20 21 22", "wait 0.3",
+        *BOTH_HOLD, "bh policy InventoryDragEvent cancel", "bh call playerA setItemOnCursor DIRTx9", "wait 0.2", "a !drag 23 48 52 70",
+        "wait 0.3", *BOTH_HOLD)
+
+
 def shop(how, kind, item, slot, own, end=("a !close",)):
     """A player puts `item` into a menu of a plugin that keeps what is in it; the menu ends with `end`."""
     return [give(item), f"bh shop {how} {kind}", "wait 0.5", f"a !click {own + 27}", "wait 0.2", f"a !click {slot}",
@@ -673,6 +706,24 @@ SCENARIOS = [
         s for kind, item, slot, own in SHOP_MENUS[how] if kind not in ("smoker", "blast_furnace", "generic_9x1", "generic_9x6")
         for s in station_clicks(f"bh shop {'menu' if how == 'station' else how} {kind}", item, slot, own)]}
       for how in SHOP_MENUS),
+    *(sc for whose in LOOKED_AT for sc in (
+        {"name": f"look-view-{whose}", "events": MENU_EVENTS, "steps": looks_at(
+            whose, "bh seq " + ";".join([*(f"view {m}" for m in LOOKED_VIEW), "top getViewers", "top getSize"]),
+            *("bh seq " + ";".join(f"view {m} {n}" for n in LOOKED_SLOTS) for m in ("getSlotType", "convertSlot", "getItem", "getInventory")))},
+        {"name": f"look-writes-{whose}", "events": CLICK_EVENTS, "steps": looks_at(
+            whose, *(s for i, n in enumerate((4, 26, 36, 40, 41, 43, 45, 62, 63, 69, 70, 71, 78, 79, 85, 86, -2)) for s in (
+                f"bh seq view setItem {n} DIAMONDx{i + 1};view getItem {n}", *BOTH_HOLD[:2])),
+            "bh seq view setItem -1 EMERALD;view setItem -999 EMERALD", "wait 0.5")})),
+    *({"name": f"look-clicks-{whose}", "events": CLICK_EVENTS, "steps": clicks_in(whose)} for whose in ("own", "other")),
+    {"name": "look-leaves", "events": MENU_EVENTS, "steps": looks_at(
+        "other", "a !click 0", "wait 0.3", "b !leave", "wait 1", "a !click 8", "wait 0.3", "bh call view getType",
+        end=("a !close", "wait 0.3", "rejoin", "wait 1"))},
+    {"name": "look-world", "events": CLICK_EVENTS + MENU_EVENTS, "steps": looks_at(
+        "other", "a !click 0", "wait 0.3", "con advancement grant pt00001 only minecraft:story/enter_the_nether", "wait 0.3",
+        "con execute in minecraft:the_nether run tp pt00001 0.5 120 0.5", "wait 1", "a !click 8", "wait 0.3",
+        "a !click 40", "wait 0.3", "bh call view getType",
+        end=("a !close", "wait 0.5", "con execute in minecraft:overworld run tp pt00001 0.5 200 0.5", "wait 1",
+             "con advancement revoke pt00001 only minecraft:story/enter_the_nether"))},
     {"name": "crafter-menu-writes", "steps": [
         "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1", "wait 0.5",
         "bh call top setItem 9 DIAMOND", "bh call top getItem 9", "bh call view getItem 45", "wait 0.3", "bh call top getItem 9",

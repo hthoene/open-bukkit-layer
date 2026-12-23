@@ -153,6 +153,7 @@ QUIET_ARROW_KILL = ["con gamerule send_command_feedback false", "con kill @e[typ
                     "con gamerule send_command_feedback true"]
 GONE_ZOMBIE = ('con summon zombie 3.5 200 5.5 {Tags:["bgone"],NoAI:1b,Silent:1b,PersistenceRequired:1b,'
                'DeathLootTable:"minecraft:empty"}')
+GONE_SAND = 'con summon falling_block 3.5 202 5.5 {Tags:["bgone"],BlockState:{Name:"minecraft:sand"},Time:1}'
 KILL_EVENTS = ("EntityRemoveEvent", "VehicleDestroyEvent", "EntityDeathEvent", "ItemSpawnEvent")
 GONE_BLAZE = 'con summon blaze 4.5 200 5.5 {Tags:["bgone"],NoAI:1b,Silent:1b,PersistenceRequired:1b}'
 POTION_EVENTS = ("PotionSplashEvent", "WaterBottleSplashEvent", "LingeringPotionSplashEvent", "ExpBottleEvent", "ProjectileHitEvent",
@@ -744,12 +745,27 @@ SCENARIOS = [
             'components:{"minecraft:potion_contents":{potion:"minecraft:strong_harming"}}},Motion:[0.0d,-1.0d,0.0d]}',)),
         ("explode", "EntityExplodeEvent", ('con summon tnt 6 212 -6 {Tags:["bgone"],fuse:2}',)),
         ("prime", "ExplosionPrimeEvent", ('con summon tnt 6 212 -6 {Tags:["bgone"],fuse:2}',)),
-        ("landing", "EntityChangeBlockEvent", (
-            'con summon falling_block 3.5 202 5.5 {Tags:["bgone"],BlockState:{Name:"minecraft:sand"},Time:1}',)),
+        ("landing", "EntityChangeBlockEvent", (GONE_SAND,)),
         ("teleport", "EntityTeleportEvent", (GONE_ZOMBIE, "bh call @tag:bgone teleport 1.5,200,5.5")),
         ("vehicle-damage", "VehicleDamageEvent", ("a !attack {eid:cart}",)),
         ("vehicle-destroy", "VehicleDestroyEvent", ("a !attack {eid:cart}",)),
       ) if not (then and event == "ItemSpawnEvent")],
+    # What the listener drops after the removal is what the entity was: it stays where the game made nothing of the entity (a landing
+    # the listener cancels, an arrow that hit). Of a block that landed and a vehicle that broke it is dropped (behave-known.txt).
+    *[{"name": f"removed-copy-in-{name}", "distinct": True, "events": (event, "EntityRemoveEvent"), "steps": [
+        "con kill @e[type=item]", *before, inside(event, "@tag=bgone remove" if name == "hopper" else "eentity remove", f"world dropItem 4.5,201,-3.5 {item}x3", *calls), *steps, "wait 1",
+        "con execute if entity @e[type=item,nbt={Item:{id:\"minecraft:" + item.lower() + "\",count:3}}] run say three of it",
+        "con kill @e[type=item]", "con kill @e[tag=bgone]"]}
+      for name, event, item, calls, before, steps in (
+        ("landing-cancel", "EntityChangeBlockEvent", "SAND", ("cancel",), (), (GONE_SAND,)),
+        ("landing", "EntityChangeBlockEvent", "SAND", (), (), (GONE_SAND,)),
+        ("arrow", "ProjectileHitEvent", "ARROW", (), (GONE_ZOMBIE,), ('con summon arrow 3.5 204 5.5 {Tags:["bgone"],Motion:[0.0d,-1.0d,0.0d]}',)),
+        ("vehicle-destroy", "VehicleDestroyEvent", "MINECART", (), (), ("a !attack {eid:cart}",)),
+        ("chest-boat", "VehicleDestroyEvent", "GOLD_INGOT", (), (
+            'con summon oak_chest_boat 2.5 200 5.5 {Tags:["bgone"],Items:[{Slot:0b,id:"minecraft:gold_ingot",count:5}]}',),
+         ("con damage @e[tag=bgone,limit=1] 100 minecraft:generic",)),
+        ("hopper", "InventoryPickupItemEvent", "EMERALD", (), ("con setblock 0 200 -5 hopper",), (
+            'con summon item 0.5 201 -4.5 {Tags:["bgone"],Item:{id:"minecraft:emerald",count:2},Motion:[0.0,0.0,0.0]}', "wait 1")))],
     # Potions of every contents break: the events, the block or entity hit, what the water and a cancelled event do.
     *[{"name": f"potion-break-{name}", "events": POTION_EVENTS, "steps": [
         "con kill @e[type=item]", *before, f"con summon {kind} 3.5 203 5.5 {{Item:{{id:\"minecraft:{kind}\",count:1{contents}}},Motion:[0.0d,-1.0d,0.0d]}}",

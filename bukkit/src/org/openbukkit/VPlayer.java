@@ -457,7 +457,7 @@ public abstract class VPlayer extends VPlayerDisplay
     public boolean performCommand(String command) {
         if (command == null) throw new IllegalArgumentException("command cannot be null");
         PaperRefusals.DISPATCH_COMMAND.check(command);
-        return Layer.server.commandMap.dispatch(this, command) || VanillaDispatch.run(this, command, true);
+        return Layer.server.dispatchCommand(this, command);
     }
 
     /** As Paper: a command line runs as the player's command, other text is said in chat. */

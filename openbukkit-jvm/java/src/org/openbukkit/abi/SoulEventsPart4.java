@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.55, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.56, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
@@ -377,19 +377,21 @@ public abstract class SoulEventsPart4 {
     /** Record UnknownCommandEvent: layout, size and field offsets. */
     public static final class UnknownCommandEvent {
         private UnknownCommandEvent() {}
-        public static final long SIZE = 72;
+        public static final long SIZE = 80;
         public static final long header = 0;
         public static final long player = 16;
         public static final long command = 32;
         public static final long message = 48;
         public static final long message_out = 64;
+        public static final long answer = 72;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("player"),
             SoulCore.Str.LAYOUT.withName("command"),
             SoulCore.Str.LAYOUT.withName("message"),
-            ADDRESS.withName("message_out")).withName("UnknownCommandEvent");
+            ADDRESS.withName("message_out"),
+            JAVA_LONG.withName("answer")).withName("UnknownCommandEvent");
     }
 
     /** Record MaintenanceEvent: layout, size and field offsets. */

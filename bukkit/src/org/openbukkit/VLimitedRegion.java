@@ -428,13 +428,45 @@ public abstract class VLimitedRegion implements LimitedRegion {
             java.util.Random random,
             org.bukkit.TreeType type,
             java.util.function.Predicate<? super BlockState> predicate) {
-        if (!isInRegion(at)) throw new IllegalArgumentException("Tree outside population area");
-        var changes = Trees.plan(null, at, random, type, true, blocks, originX(), minY, originZ());
+        int cx = at.getBlockX() >> 4;
+        int cz = at.getBlockZ() >> 4;
+        // As on Paper no error: a tree finds no ground outside the area.
+        if (!isInRegion(at)) return false;
+        List<Trees.Placed> changes;
+        if (cx == chunkX && cz == chunkZ) {
+            changes = Trees.plan(null, at, random, type, true, blocks, originX(), minY, originZ());
+        } else {
+            try (Arena arena = Arena.ofConfined()) {
+                changes = Trees.plan(
+                        null, at, random, type, true, around(cx, cz, arena), (cx - 1) * 16, minY, (cz - 1) * 16);
+            }
+        }
         for (var p : changes) {
             BlockState state = blockState(p.x(), p.y(), p.z(), p.state());
-            if (predicate == null || predicate.test(state)) setBlockState(p.x(), p.y(), p.z(), state);
+            boolean place = predicate == null || predicate.test(state);
+            // Paper's region drops what a tree sets outside it.
+            if (place && isInRegion(p.x(), p.y(), p.z())) setBlockState(p.x(), p.y(), p.z(), state);
         }
         return !changes.isEmpty();
+    }
+
+    /**
+     * The 3×3 chunks around a chunk of the area, air where they leave it: the server plans a tree
+     * only from the middle chunk.
+     */
+    MemorySegment around(int cx, int cz, Arena arena) {
+        MemorySegment out = arena.allocate(blocks.byteSize(), JAVA_INT.byteAlignment());
+        int dx = (cx - chunkX) * 16;
+        int dz = (cz - chunkZ) * 16;
+        int width = W - Math.abs(dx);
+        for (int y = 0; y < height; y++) {
+            for (int z = Math.max(0, -dz); z < Math.min(W, W - dz); z++) {
+                long from = ((long) y * W + z + dz) * W + Math.max(0, dx);
+                long to = ((long) y * W + z) * W + Math.max(0, -dx);
+                MemorySegment.copy(blocks, from * 4, out, to * 4, width * 4L);
+            }
+        }
+        return out;
     }
 
     private static final MethodHandle WRITE =

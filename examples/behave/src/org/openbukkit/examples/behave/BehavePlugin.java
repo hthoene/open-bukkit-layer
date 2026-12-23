@@ -201,7 +201,8 @@ public final class BehavePlugin extends JavaPlugin {
      * {@code eitem} the item of an enchantment or a hopper's move; {@code enchants clear} and
      * {@code enchants <name> <level>} change the enchantments the event adds.
      * {@code @state:x,y,z} is a new copy of the block's state, {@code @live:x,y,z} the state that
-     * writes through, {@code @last} the one of these before.
+     * writes through, {@code @last} the one of these before and {@code @copy} its snapshot
+     * inventory. {@code @tile:x,y,z} is a block's live inventory, {@code @taginv:tag} an entity's.
      */
     Object call(String[] a) {
         // "@tag=" where ":" separates the words (a policy's calls)
@@ -248,6 +249,16 @@ public final class BehavePlugin extends JavaPlugin {
                     .filter(c -> c.isInstance(last))
                     .findFirst()
                     .orElse(org.bukkit.block.BlockState.class);
+        }
+        if (a[0].startsWith("@tile:") || a[0].startsWith("@tile=")) {
+            target = fixture.container(a[0].substring(6));
+            api = org.bukkit.inventory.Inventory.class;
+        } else if (a[0].startsWith("@taginv")) {
+            target = fixture.tagged(a[0].substring(8), org.bukkit.inventory.Inventory.class);
+            api = org.bukkit.inventory.Inventory.class;
+        } else if (a[0].equals("@copy")) {
+            target = ((org.bukkit.block.Container) last).getSnapshotInventory();
+            api = org.bukkit.inventory.Inventory.class;
         }
         if (api == null) {
             return Map.of("error", "unknown target " + a[0]);
@@ -308,6 +319,8 @@ public final class BehavePlugin extends JavaPlugin {
                 return w.replace('_', ' ');
             } else if (Component.class.isAssignableFrom(c)) {
                 return Component.text(w.replace('_', ' '));
+            } else if (c == org.bukkit.block.data.BlockData.class) {
+                return Bukkit.createBlockData(w.toLowerCase(java.util.Locale.ROOT));
             } else if (c == Material.class) {
                 Material m = Material.matchMaterial(w);
                 return m == null ? NO : m;
@@ -315,6 +328,8 @@ public final class BehavePlugin extends JavaPlugin {
                 String[] p = w.split("x");
                 Material m = Material.matchMaterial(p[0]);
                 return m == null ? NO : new ItemStack(m, p.length > 1 ? Integer.parseInt(p[1]) : 1);
+            } else if (c == ItemStack[].class) {
+                return parse(ItemStack.class, ItemStack.class, w) instanceof ItemStack i ? new ItemStack[] {i} : NO;
             } else if (c == org.bukkit.util.Vector.class) {
                 String[] p = w.split(",");
                 return new org.bukkit.util.Vector(

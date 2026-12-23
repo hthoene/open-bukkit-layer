@@ -43,6 +43,13 @@ OPEN_MENU = "playerA openInventory @inventory"
 # Within a survival player's reach of the villager.
 NEAR_NPC = ["con tp pt00000 4.5 200 -3.5", "wait 1"]
 
+# What a plugin asks of a container that still has its loot table.
+LOOT_ACCESS = ("getItem 0", "getItem 3", "getContents", "getStorageContents", "isEmpty", "firstEmpty", "first DIRT", "contains BREAD", "all BREAD",
+               "addItem DIRTx2", "removeItem BREAD", "remove BREAD", "setItem 0 DIRTx2", "clear 0", "clear", "getViewers",
+               "getMaxStackSize", "iterator")
+# Every kind of container is measured with these, a chest and a chest minecart with all of them.
+LOOT_ACCESS_SHORT = ("getItem 0", "getItem 3", "getContents", "isEmpty", "first DIRT", "setItem 0 DIRTx2", "clear")
+
 # Filled slots of every part of the inventory: hotbar, storage, armour, off hand.
 FILLED = [give("STONEx5"), give("DIRTx3", 8), give("OAK_LOGx2", 9), give("SNOWBALLx4", 35), give("IRON_BOOTS", 36),
           give("SHIELD", 40), "wait 0.5"]
@@ -1238,6 +1245,80 @@ SCENARIOS = [
         # empty, as dropped stacks merge by chance
         "con data merge entity @e[tag=bent,limit=1] {Items:[]}", "con kill @e[tag=bent]"]}
       for kind in ("oak_chest_boat", "chest_minecart")),
+    # Which reads and writes of a container's inventory roll its loot table: each on a new container. In the
+    # event of the roll the container, its loot and the player who opens it.
+    *({"name": f"loot-{kind}-access", "steps": [s for c in (LOOT_ACCESS if kind == "chest" else LOOT_ACCESS_SHORT) for s in (
+        "con setblock 5 200 5 air",
+        *(["con setblock 5 201 5 redstone_block"] if kind == "hopper" else []),
+        f"con setblock 5 200 5 {'hopper[enabled=false]' if kind == 'hopper' else kind}{{LootTable:'minecraft:chests/simple_dungeon',LootTableSeed:7L}}",
+        f"bh call @tile:5,200,5 {c}", "bh call @live:5,200,5 getLootTable", "bh call @tile:5,200,5 getContents")]}
+      for kind in ("chest", "barrel", "hopper", "dispenser", "crafter", "shulker_box", "decorated_pot")),
+    *({"name": f"loot-{kind}-access", "steps": [s for c in (LOOT_ACCESS if kind == "chest_minecart" else LOOT_ACCESS_SHORT) for s in (
+        f'con summon {kind} 5 200 5 {{Tags:["bent"],NoGravity:1b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',
+        f"bh call @taginv:bent {c}", "bh call @tag:bent getLootTable", "bh call @taginv:bent getContents",
+        "con data merge entity @e[tag=bent,limit=1] {Items:[]}", "con kill @e[tag=bent]")]}
+      for kind in ("oak_chest_boat", "chest_minecart", "hopper_minecart")),
+    {"name": "loot-copy-access", "steps": [s for c in LOOT_ACCESS_SHORT for s in (
+        "con setblock 5 200 5 air",
+        "con setblock 5 200 5 chest{LootTable:'minecraft:chests/simple_dungeon',LootTableSeed:7L}",
+        "bh call @state:5,200,5 getLootTable", f"bh call @copy {c}", "bh call @last getLootTable", "bh call @copy getContents",
+        "bh call @live:5,200,5 getLootTable", "bh call @tile:5,200,5 getContents")]},
+    {"name": "loot-copy-update", "steps": [
+        "con setblock 5 200 5 chest{LootTable:'minecraft:chests/simple_dungeon',LootTableSeed:7L}",
+        *(f"bh call {c}" for c in ("@state:5,200,5 getLootTable", "@copy getItem 3", "@copy setItem 0 DIRT", "@last update",
+            "@live:5,200,5 getLootTable", "@tile:5,200,5 getContents", "@tile:5,200,5 isEmpty", "@tile:5,200,5 getContents"))]},
+    {"name": "loot-double-access", "steps": [s for c in ("getItem 0", "getItem 27", "getItem 30", "getItem 53", "isEmpty", "getContents",
+        "firstEmpty", "first NAME_TAG", "contains BREAD", "addItem DIRTx2", "clear 0", "setItem 30 DIRT") for s in (
+        "con fill 5 200 5 6 200 5 air",
+        "con setblock 5 200 5 chest[type=left]{LootTable:'minecraft:chests/simple_dungeon',LootTableSeed:7L}",
+        "con setblock 6 200 5 chest[type=right]{LootTable:'minecraft:chests/simple_dungeon',LootTableSeed:8L}",
+        f"bh call @tile:5,200,5 {c}", "bh call @live:5,200,5 getLootTable", "bh call @live:6,200,5 getLootTable",
+        "bh call @tile:5,200,5 getContents")]},
+    *({"name": f"loot-event-{how}", "steps": [
+        "bh call playerInventory setItem 3 STONEx5",
+        "con setblock 2 200 2 chest{LootTable:'minecraft:chests/simple_dungeon',LootTableSeed:7L}",
+        inside("LootGenerateEvent", "event getLoot", "event getInventoryHolder", "playerInventory getItem 3", "playerInventory getContents",
+               "playerInventory setItem 4 DIRTx2", "playerInventory getItem 4", "playerA getItemOnCursor", "playerA getOpenInventory",
+               "@tile=2,200,2 getContents", "@tile=2,200,2 getItem 0", "@tile=2,200,2 setItem 26 DIRTx3", "@tile=2,200,2 getContents"),
+        *steps, "wait 0.3", "bh call playerInventory getContents", "a !close", "bh call @tile:2,200,2 getContents"]}
+      for how, steps in (
+          ("open", ["a !use 2 200 2 1"]),
+          ("again", ["bh call playerA openInventory @inventory", "a !use 2 200 2 1"]),
+          ("plugin", ["bh call playerA openInventory @tile:2,200,2"]),
+          ("read", ["bh call @tile:2,200,2 getItem 0"]),
+          ("hopper", ["con setblock 2 199 2 hopper", "wait 1"]),
+          ("signal", ["con setblock 3 200 2 comparator[facing=west]", "wait 0.5"]),
+          ("dig", ["a !dig 2 200 2"]),
+          ("break", ["bh call world setType 2 200 2 AIR"]))),
+    # Reads inside the handlers of other events.
+    *({"name": f"loot-in-{event}", "steps": [
+        "con setblock 5 200 5 chest{LootTable:'minecraft:chests/simple_dungeon',LootTableSeed:7L}", *before,
+        inside(event, "@tile=5,200,5 getItem 0", "@tile=5,200,5 isEmpty"), *steps, "wait 0.3", "bh call @live:5,200,5 getLootTable"]}
+      for event, before, steps in (
+          ("PlayerInteractEvent", ["con setblock 1 200 1 stone"], ["a !use 1 200 1 1"]),
+          ("BlockPlaceEvent", [give("STONEx4")], ["a !use 1 199 1 1"]),
+          ("BlockBreakEvent", ["con setblock 1 200 1 stone"], ["a !dig 1 200 1"]),
+          ("InventoryOpenEvent", [], ["bh call playerA openInventory @inventory", "a !close"]),
+          ("InventoryCloseEvent", ["bh call playerA openInventory @inventory"], ["a !close"]),
+          ("InventoryClickEvent", ["bh call playerA openInventory @inventory"], ["a !click 0", "a !close"]),
+          ("PlayerCommandPreprocessEvent", [], ["a /bcmd inside"]),
+          ("PlayerDropItemEvent", [give("STONEx4")], ["a !drop"]),
+          ("BlockRedstoneEvent", ["con setblock 1 200 1 redstone_lamp"], ["con setblock 1 201 1 redstone_block"]),
+          ("EntityDamageEvent", ["con summon pig 1 200 1 {Tags:[\"bent\"],NoAI:1b}"], ["con damage @e[tag=bent,limit=1] 1", "con kill @e[tag=bent]"]),
+          ("EntitySpawnEvent", [], ["con summon pig 1 200 1 {Tags:[\"bent\"],NoAI:1b}", "con kill @e[tag=bent]"]))),
+    *({"name": f"loot-event-{kind}", "steps": [
+        "bh call playerInventory setItem 3 STONEx5",
+        f'con summon {kind} 2 200 2 {{Tags:["bent"],NoGravity:1b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',
+        inside("LootGenerateEvent", "event getLoot", "playerInventory getItem 3", "playerInventory setItem 4 DIRTx2",
+               "@taginv=bent getItem 0", "@taginv=bent setItem 0 DIRTx3", "@taginv=bent getContents"),
+        "bh call playerA openInventory @tag:bent", "wait 0.3", "bh call playerInventory getContents", "a !close",
+        "bh call @taginv:bent getContents",
+        "con data merge entity @e[tag=bent,limit=1] {Items:[]}", "con kill @e[tag=bent]"]}
+      for kind in ("chest_minecart", "oak_chest_boat")),
+    *({"name": f"world-{call.split()[0]}-drops", "events": ("ItemSpawnEvent",), "steps": [
+        "con setblock 5 200 5 chest{Items:[{Slot:0b,id:'minecraft:stone',count:3}]}", f"bh call world {call}", "wait 0.3",
+        "bh call @tile:5,200,5 getContents", "con execute if entity @e[type=item,distance=..20] run say dropped",
+        "con kill @e[type=item]"]} for call in ("setType 5 200 5 AIR", "setBlockData 5 200 5 STONE")),
     {"name": "loot-brushable", "steps": [
         'con setblock 5 200 5 suspicious_sand{LootTable:"minecraft:archaeology/desert_pyramid",LootTableSeed:7L}',
         *(f"bh call {c}" for c in ("@live:5,200,5 getSeed", "@last setLootTable null", "@last getSeed", "@last setSeed 8", "@last getSeed"))]},

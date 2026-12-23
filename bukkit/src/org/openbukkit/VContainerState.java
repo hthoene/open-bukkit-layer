@@ -78,12 +78,11 @@ public abstract class VContainerState extends VTileState implements Container {
         if (!tile.writesThrough() || !NativeProps.hasBlocks16()) {
             return null;
         }
-        int prop =
-                switch (value) {
-                    case SEED -> SoulBlocks.BLOCK_PROP_LOOT_SEED;
-                    case LAST_FILLED -> SoulBlocks.BLOCK_PROP_LOOT_LAST_FILLED;
-                    case NEXT_REFILL -> SoulBlocks.BLOCK_PROP_LOOT_NEXT_REFILL;
-                };
+        int prop = switch (value) {
+            case SEED -> SoulBlocks.BLOCK_PROP_LOOT_SEED;
+            case LAST_FILLED -> SoulBlocks.BLOCK_PROP_LOOT_LAST_FILLED;
+            case NEXT_REFILL -> SoulBlocks.BLOCK_PROP_LOOT_NEXT_REFILL;
+        };
         return NativeProps.blockLong(tile, prop, value.what);
     }
 
@@ -409,9 +408,29 @@ public abstract class VContainerState extends VTileState implements Container {
             }
         }
 
+        /**
+         * {@code CompoundContainer} has contents only through {@code getItem}, so what reads them (from
+         * the first slot on) rolls the loot tables of both halves.
+         */
         @Override
         VItemStack slot(int index) {
-            return index < left.getSize() ? left.slot(index) : right.slot(index - left.getSize());
+            if (index == 0) right.slot(0, true);
+            return half(index);
+        }
+
+        private VItemStack half(int index) {
+            int right = index - left.getSize();
+            return right < 0 ? left.slot(index, index == 0) : this.right.slot(right, right == 0);
+        }
+
+        @Override
+        public org.bukkit.inventory.ItemStack getItem(int index) {
+            return half(index);
+        }
+
+        @Override
+        public boolean isEmpty() {
+            return left.isEmpty() && right.isEmpty();
         }
 
         @Override
@@ -433,6 +452,8 @@ public abstract class VContainerState extends VTileState implements Container {
 
         @Override
         public org.bukkit.inventory.ItemStack[] getContents() {
+            left.slot(0, true);
+            right.slot(0, true);
             org.bukkit.inventory.ItemStack[] a = left.getContents();
             org.bukkit.inventory.ItemStack[] b = right.getContents();
             org.bukkit.inventory.ItemStack[] out = java.util.Arrays.copyOf(a, a.length + b.length);

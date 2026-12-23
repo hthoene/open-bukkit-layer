@@ -121,14 +121,24 @@ final class EntityEvents {
         };
     }
 
+    /** Whether a plugin ever stopped a player from picking up items ({@code setCanPickupItems(false)}). */
+    static volatile boolean pickupsBlocked;
+
+    /** A player may not pick up items any more: the pickup event is needed without a listener too. */
+    static void blockPickups() {
+        pickupsBlocked = true;
+        Events.need(SoulEvents.EVENT_ENTITY_PICKUP_ITEM);
+    }
+
     private static Events.State pickup(MemorySegment e) {
         boolean attempt = Events.listens(org.bukkit.event.player.PlayerAttemptPickupItemEvent.class);
         @SuppressWarnings("deprecation")
         boolean legacy = Events.listens(org.bukkit.event.player.PlayerPickupItemEvent.class);
-        if (!Events.listens(EntityPickupItemEvent.class) && !attempt && !legacy
+        if (!Events.listens(EntityPickupItemEvent.class) && !attempt && !legacy && !pickupsBlocked
                 || !(entity(e, SoulEvents.PickupEvent.entity) instanceof LivingEntity who)) {
             return null;
         }
+        boolean blocked = pickupsBlocked && who instanceof Player p && !p.getCanPickupItems();
         // the picker's world: a player's tick names no world of its own
         VWorld w = WorldEvents.contextWorld();
         if (w == null && who.getWorld() instanceof VWorld own) {
@@ -147,17 +157,27 @@ final class EntityEvents {
             if (attempt) {
                 events.add(new org.bukkit.event.player.PlayerAttemptPickupItemEvent(p, item, remaining));
             }
-            if (legacy) {
+            // A listener of one may forbid or allow the next, which nobody else has to hear.
+            if (attempt || legacy || blocked) {
                 events.add(legacyPickup(p, item, remaining));
             }
         }
-        if (Events.listens(EntityPickupItemEvent.class)) {
+        if (Events.listens(EntityPickupItemEvent.class) || !events.isEmpty()) {
             events.add(new EntityPickupItemEvent(who, item, remaining));
         }
-        // Paper calls each of them in turn, the next only while the one before went through.
-        return events.isEmpty()
-                ? null
-                : new EventStates.Fire(e, events, null).chain().inTurn();
+        if (events.isEmpty()) {
+            return null;
+        }
+        // Paper calls each of them in turn, the next only while the one before went through. All but
+        // the attempt start cancelled for a player that may not pick up items when they are called.
+        return new EventStates.Fire(e, events, null).chain().inTurn().beginning(event -> {
+            if (pickupsBlocked
+                    && who instanceof Player p
+                    && !p.getCanPickupItems()
+                    && !(event instanceof org.bukkit.event.player.PlayerAttemptPickupItemEvent)) {
+                ((org.bukkit.event.Cancellable) event).setCancelled(true);
+            }
+        });
     }
 
     @SuppressWarnings("deprecation")

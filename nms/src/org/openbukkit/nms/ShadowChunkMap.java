@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.openbukkit.nms;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.IntStream;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import org.bukkit.Chunk;
+import org.bukkit.entity.Player;
 
 /**
  * The chunk map of a shadow level: an empty shell without Mojang's chunk system, there only for
@@ -14,40 +21,49 @@ final class ShadowChunkMap extends ChunkMap {
         throw new AssertionError("allocated, never constructed");
     }
 
+    /** The keys of the chunks a player's client has of this world: none while the player is in another one. */
+    private static Set<Long> sentChunks(ShadowLevel level, ServerPlayer player) {
+        if (player.level() != level) {
+            return Set.of();
+        }
+        NmsHost host = Nms.host();
+        String dimension = level.dimensionName();
+        return host.readWorld(
+                dimension,
+                () -> host.bukkitEntity(player) instanceof Player viewer
+                                && viewer.getWorld() == host.bukkitWorld(dimension)
+                        ? viewer.getSentChunkKeys()
+                        : Set.of());
+    }
+
     @Override
     public boolean isChunkTracked(ServerPlayer player, int chunkX, int chunkZ) {
         ShadowLevel level = (ShadowLevel) Fields.get(this, ChunkMap.class, "level");
-        return player.level() == level
-                && Nms.host()
-                        .readWorld(
-                                level.dimensionName(),
-                                () -> Nms.host().bukkitEntity(player) instanceof org.bukkit.entity.Player viewer
-                                        && viewer.getWorld() == Nms.host().bukkitWorld(level.dimensionName())
-                                        && viewer.isChunkSent(org.bukkit.Chunk.getChunkKey(chunkX, chunkZ)));
+        return sentChunks(level, player).contains(Chunk.getChunkKey(chunkX, chunkZ));
     }
 
-    /** The players who see a chunk; {@code borderOnly}: only those at whose view's edge it is. */
+    /**
+     * The players whose client has a chunk; {@code borderOnly} leaves out those whose client has
+     * the whole square of chunks around it too. Each player's chunks are read once.
+     */
     @Override
-    public java.util.List<ServerPlayer> getPlayers(net.minecraft.world.level.ChunkPos pos, boolean borderOnly) {
+    public List<ServerPlayer> getPlayers(ChunkPos pos, boolean borderOnly) {
         ShadowLevel level = (ShadowLevel) Fields.get(this, ChunkMap.class, "level");
-        java.util.List<ServerPlayer> out = new java.util.ArrayList<>();
-        for (ServerPlayer player : level.playerList()) {
-            if (isChunkTracked(player, pos.x(), pos.z()) && (!borderOnly || onBorder(player, pos.x(), pos.z()))) {
-                out.add(player);
-            }
-        }
-        return out;
+        Long wanted = Chunk.getChunkKey(pos.x(), pos.z());
+        List<Long> square = borderOnly ? square(pos) : List.of();
+        List<ServerPlayer> viewers = new ArrayList<>(level.playerList());
+        viewers.removeIf(player -> {
+            Set<Long> sent = sentChunks(level, player);
+            return !sent.contains(wanted) || borderOnly && sent.containsAll(square);
+        });
+        return viewers;
     }
 
-    private boolean onBorder(ServerPlayer player, int x, int z) {
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                if ((dx != 0 || dz != 0) && !isChunkTracked(player, x + dx, z + dz)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+    /** The keys of the three by three chunks with {@code middle} in their middle. */
+    private static List<Long> square(ChunkPos middle) {
+        return IntStream.range(0, 9)
+                .mapToObj(i -> Chunk.getChunkKey(middle.x() + i % 3 - 1, middle.z() + i / 3 - 1))
+                .toList();
     }
 
     /**
@@ -57,7 +73,7 @@ final class ShadowChunkMap extends ChunkMap {
      */
     @Override
     public java.util.concurrent.CompletableFuture<java.util.Optional<net.minecraft.nbt.CompoundTag>> read(
-            net.minecraft.world.level.ChunkPos pos) {
+            ChunkPos pos) {
         ShadowLevel level = (ShadowLevel) Fields.get(this, ChunkMap.class, "level");
         return Nms.host().chunkNbt(level.dimensionName(), pos.x(), pos.z()).thenApply(bytes -> {
             if (bytes == null) {

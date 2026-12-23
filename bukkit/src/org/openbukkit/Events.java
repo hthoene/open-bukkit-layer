@@ -984,13 +984,8 @@ final class Events {
             if (player.isOnline()) {
                 try {
                     ScopedValue.where(QUITTING, player).run(() -> {
-                        // Paper: the quit closes the player's own inventory view after the quit event (an
-                        // open menu closes in the core and fires its own close).
-                        if (player.openView == null && listens(org.bukkit.event.inventory.InventoryCloseEvent.class)) {
-                            Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
-                                    player.getOpenInventory(),
-                                    org.bukkit.event.inventory.InventoryCloseEvent.Reason.UNLOADED));
-                        }
+                        // Paper: after the quit event.
+                        ((VPlayerInventory) player.getInventory()).closeViews();
                         player.endSession();
                     });
                 } finally {
@@ -1430,15 +1425,10 @@ final class Events {
                 return;
             }
             VPlayer player = (VPlayer) event.getPlayer();
-            // Paper: leaving the world closes the player's own inventory view (an open menu
-            // closes in the core and fires its own close).
-            if (to.getWorld() != null
-                    && !to.getWorld().equals(event.getFrom().getWorld())
-                    && player.openView == null
-                    && listens(org.bukkit.event.inventory.InventoryCloseEvent.class)) {
-                Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
-                        player.getOpenInventory(), org.bukkit.event.inventory.InventoryCloseEvent.Reason.UNLOADED));
+            if (to.getWorld() == null || to.getWorld().equals(event.getFrom().getWorld())) {
+                return;
             }
+            ((VPlayerInventory) player.getInventory()).closeViews();
         }
 
         static State of(MemorySegment e) {

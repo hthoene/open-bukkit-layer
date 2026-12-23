@@ -207,7 +207,7 @@ final class PlayerMenuEvents {
         }
         for (int n = 0; n < told.length; n++) {
             int raw = view.topSlots() + n;
-            ItemStack stack = told[view.convertSlot(raw)];
+            ItemStack stack = told[(n + 9) % MAIN_SLOTS];
             if (!stack.isEmpty()) {
                 Layer.server.pluginManager.callEvent(
                         new SlotChange(player, view, raw, VItemStack.empty(), stack.clone()));

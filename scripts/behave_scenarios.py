@@ -308,6 +308,29 @@ def enchant(*handler):
             "a !close", "wait 0.5", "bh call playerInventory getContents", "bh call playerA getLevel"]
 
 
+# The same in a menu a plugin opens, its slots filled by the player or (`filled`) by the plugin.
+PLUGIN_TABLES = {
+    "api": "bh call playerA openEnchanting null true", "far": "bh call playerA openEnchanting 5,200,5 true",
+    "table": "bh call playerA openEnchanting 1,200,1 false", "type": "bh shop show enchantment"}
+TABLE_EVENTS = ("PrepareItemEnchantEvent", "EnchantItemEvent", "PlayerLevelChangeEvent")
+
+
+def enchant_menu(how, *handler, filled=False, reads=True):
+    return [
+        "con setblock 1 200 1 enchanting_table", survival(), "bh call playerInventory clear", "bh call playerA setLevel 30",
+        "bh call playerA setEnchantmentSeed 42", *(() if filled else (give("DIAMOND_SWORD"), give("LAPIS_LAZULIx10", 1))), *handler,
+        "wait 0.3", PLUGIN_TABLES[how], "wait 0.5",
+        *(("bh call top setItem 0 DIAMOND_SWORD", "bh call top setItem 1 LAPIS_LAZULIx10") if filled else ("a !shift 29", "wait 0.3", "a !shift 30")),
+        "wait 0.5", "a !button 0", "wait 0.5", *(("bh call top getContents",) if reads else ()), "a !close", "wait 0.5",
+        # Known differences show in the player's state, not in calls every scenario shares.
+        *(("bh call playerInventory getContents", "bh call playerA getLevel") if reads else ()), "con setblock 1 200 1 air"]
+
+
+# The first entry of a stonecutter's or loom's list picked in a menu a plugin opens, and its result taken.
+PICKS = {"stonecutter": ("openStonecutter", "PlayerStonecutterRecipeSelectEvent", 0, 1, ("STONEx4",)),
+         "loom": ("openLoom", "PlayerLoomPatternSelectEvent", 1, 3, ("WHITE_BANNERx3", "RED_DYEx2"))}
+
+
 def held(pos, *stacks):
     """Says which of the stacks (`slot item count`) a container holds."""
     return [f"con execute if items block {pos} container.{slot} {item}[count={count}] run say {slot} {item} {count}"
@@ -938,6 +961,29 @@ SCENARIOS = [
         ("none", ("enchants clear",)), ("cost-high", ("event setExpLevelCost 40",)), ("cost-low", ("event setExpLevelCost 1",)),
         ("item", ("event setItem IRON_SWORD",)), ("item-cancel", ("event setItem IRON_SWORD", "cancel")),
         ("item-type", ("eitem setType GOLDEN_SWORD",)), ("item-type-cancel", ("eitem setType GOLDEN_SWORD", "cancel")))),
+    *({"name": f"enchant-menu-{name}", "events": TABLE_EVENTS, "steps": enchant_menu(how, *handler, **more)}
+      for name, how, handler, more in (
+        *((how, how, (), {}) for how in PLUGIN_TABLES), ("filled", "type", (), {"filled": True}),
+        ("cancel", "type", ("bh policy EnchantItemEvent cancel",), {}), ("no-offers", "type", ("bh policy PrepareItemEnchantEvent cancel",), {}),
+        ("takes", "type", (inside("EnchantItemEvent", "top setItem 0 AIR"),), {"reads": False}),
+        ("closes", "type", (inside("EnchantItemEvent", "playerA closeInventory"),), {"reads": False}),
+        ("replaces", "type", (inside("EnchantItemEvent", "enchants clear", "enchants knockback 2"),), {}))),
+    *({"name": f"pick-menu-{menu}{end}", "events": (event,), "steps": [
+        survival(), "bh call playerInventory clear", *(give(item, 9 + i) for i, item in enumerate(items)), *policy,
+        f"bh call playerA {opens} null true", "wait 0.5", *(f"a !shift {result + 1 + i}" for i in range(len(items))), "wait 0.3",
+        f"a !button {button}", "wait 0.5", "bh call top getContents", f"a !click {result}", "wait 0.3", "bh call playerA getItemOnCursor",
+        "a !close", "wait 0.5", "bh call playerInventory getContents"]}
+      for menu, (opens, event, button, result, items) in PICKS.items()
+      for end, policy in (("", ()), ("-cancel", (f"bh policy {event} cancel",)))),
+    *({"name": f"trade-menu-{name}", "events": ("TradeSelectEvent", "PlayerPurchaseEvent", "PlayerTradeEvent"), "steps": [
+        survival(), "bh call playerInventory clear", give("STONEx3"), *policy, "bh shop trade", "wait 0.5", "a !click 30", "a !click 0",
+        "wait 0.3", *take, "wait 0.5", "bh call playerA getItemOnCursor", "bh call view getItem 0", "bh call view getItem 2", "a !close",
+        "wait 0.5", *(() if name == "closes" else ("bh call playerInventory getContents",))]}
+      for name, policy, take in (
+        ("click", (), ("a !click 2",)), ("shift", (), ("a !shift 2",)),
+        ("click-cancel", ("bh policy PlayerPurchaseEvent cancel",), ("a !click 2",)),
+        ("shift-cancel", ("bh policy PlayerPurchaseEvent cancel",), ("a !shift 2",)),
+        ("closes", (inside("PlayerPurchaseEvent", "playerA closeInventory"),), ("a !click 2",)))),
     # A plugin gives a hopper or a dropper another stack to move.
     *({"name": f"move-hopper-{name}", "events": ("InventoryMoveItemEvent",), "steps": [
         "con setblock 0 200 -5 stone", inside("InventoryMoveItemEvent", *calls), "con setblock 0 201 -5 hopper[facing=down]",

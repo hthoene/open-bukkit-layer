@@ -157,5 +157,4 @@
 ^events move-hopper-\S+ fields InventoryMoveItemEvent getSource$	display only: while a hopper pulls, Paper's source slot shows the moved count (1) instead of its whole stack; what moves is the same (run of 2026-12-23)
 ^events menu-shop-drag-(create|menu) fields PrepareItemCraftEvent getInventory$	display only (#2120): Paper puts a drag into a plugin's crafter slot by slot (in the order of a hash map) and prepares the result after each; here all slots have their items before the first event. The items and the result at the end are the same (run of 2026-12-23)
 ^events command-cart-name fields AsyncChatCommandDecorateEvent originalMessage$	display only: the minecart's random UUID and the empty text Paper wraps a name of setCustomName(String) in
-^events removed-in-potion-splash fields PotionSplashEvent getHitBlock,getHitBlockFace$	open #2170: the event does not name the block the potion hit (run of 2026-12-23)
-^chat removed-in-landing$	open #2170: the /summon feedback names a falling block without its block (run of 2026-12-23)
+^events potion-break-effect fields EntityPotionEffectEvent getOldEffect$	random: the remaining duration of the potion's speed when the zombie is killed (Paper 3461, Soulshale 3463 ticks) depends on the ticks between two commands of the console (run of 2026-12-23)

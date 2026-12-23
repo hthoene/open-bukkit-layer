@@ -442,6 +442,15 @@ final class BlockSystemEvents {
     }
 
     /**
+     * The flag that lends the world writable to a batch and ends it after a listener's change
+     * (events 1.60), 0 on servers before: there such changes wait for the end of the batch.
+     */
+    static final int BATCH_STOPS =
+            Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 60).equals(MemorySegment.NULL)
+                    ? 0
+                    : SoulEvents.SUBSCRIBE_FLAG_BATCH_STOPS;
+
+    /**
      * The entries of a {@code PhysicsBatchEvent} (events 1.29): each fires its
      * {@link BlockPhysicsEvent} through all stages, in order, as its single event would, and
      * gets its outcome written back. After an entry whose listeners changed the world the batch
@@ -458,8 +467,7 @@ final class BlockSystemEvents {
         long entries = Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.ptr);
         int sourceState = Events.ALL.get(JAVA_INT, header + SoulEvents.PhysicsBatchEvent.source_state);
         long end = entries + count * SoulEvents.PhysicsEntry.SIZE;
-        long changed =
-                Events.BATCH_STOPS ? Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.changed) : 0;
+        long changed = BATCH_STOPS != 0 ? Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.changed) : 0;
         for (long at = entries; at < end; at += SoulEvents.PhysicsEntry.SIZE) {
             Native.epoch++;
             var event = new BlockPhysicsEvent(

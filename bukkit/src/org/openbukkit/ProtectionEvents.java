@@ -159,7 +159,17 @@ final class ProtectionEvents {
                     yield null;
                 }
                 Entity hit = EntityEvents.entity(a.e(), SoulEvents.ActionEvent.holder);
-                yield EventStates.Fire.of(a.e(), new LingeringPotionSplashEvent(potion, hit, null, null, cloud));
+                boolean block = (a.flags() & 1) != 0;
+                var event = new LingeringPotionSplashEvent(
+                        potion, hit, block ? a.block() : null, block ? face(a.cause()) : null, cloud);
+                // Flag 2 keeps the cloud of a potion without effects.
+                yield EventStates.Fire.of(
+                        a.e(),
+                        event,
+                        () -> a.e().set(
+                                        java.lang.foreign.ValueLayout.JAVA_INT,
+                                        SoulEvents.ActionEvent.flags,
+                                        (block ? 1 : 0) | (event.allowsEmptyCreation() ? 2 : 0)));
             }
             default -> PaperEvents.action(action, a);
         };

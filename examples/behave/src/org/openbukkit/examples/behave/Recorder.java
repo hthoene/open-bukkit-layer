@@ -206,7 +206,8 @@ final class Recorder implements Listener {
         if (p.startsWith("at:")) {
             String[] parts = p.split(":", 3);
             if (!(e instanceof BlockEvent b)
-                    || !parts[1].equals(b.getBlock().getX() + "," + b.getBlock().getY() + "," + b.getBlock().getZ())) {
+                    || !parts[1].equals(b.getBlock().getX() + "," + b.getBlock().getY() + ","
+                            + b.getBlock().getZ())) {
                 return;
             }
             p = parts[2];

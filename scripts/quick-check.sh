@@ -49,7 +49,7 @@ api_key() {
     local stored tmp
     stored="$(cat "$1.from")"
     if [[ ! -f "$stored.api-$API_TOOL" ]]; then
-        tmp="$stored.api.$BASHPID"
+        tmp="$stored.api.$HOSTNAME.$BASHPID"
         "$JAVA" -XX:TieredStopAtLevel=1 scripts/ApiKey.java "$stored" >"$tmp"
         mv "$tmp" "$stored.api-$API_TOOL"
     fi
@@ -80,9 +80,9 @@ compile() {
         touch "$out"
         echo "unchanged, compiled before: $out"
     else
-        compile_java "$out.tmp.$BASHPID" "$cp" "$@"
+        compile_java "$out.tmp.$HOSTNAME.$BASHPID" "$cp" "$@"
         # Another checkout may have stored the same classes meanwhile.
-        mv -T "$out.tmp.$BASHPID" "$out" 2>/dev/null || rm -rf "$out.tmp.$BASHPID"
+        mv -T "$out.tmp.$HOSTNAME.$BASHPID" "$out" 2>/dev/null || rm -rf "$out.tmp.$HOSTNAME.$BASHPID"
     fi
     rm -rf "$link" "$link.from"
     mkdir -p "$(dirname "$link")"
@@ -117,8 +117,8 @@ paper_refusals_scan() {
         echo "unchanged, scanned before: $REFUSALS"
         return 0
     fi
-    "$JAVA" scripts/PaperRefusalScan.java scan "$PAPER_SERVER_JAR" "$CLASSPATH_MC" "$REFUSALS.tmp.$BASHPID"
-    mv -T "$REFUSALS.tmp.$BASHPID" "$REFUSALS"
+    "$JAVA" scripts/PaperRefusalScan.java scan "$PAPER_SERVER_JAR" "$CLASSPATH_MC" "$REFUSALS.tmp.$HOSTNAME.$BASHPID"
+    mv -T "$REFUSALS.tmp.$HOSTNAME.$BASHPID" "$REFUSALS"
 }
 
 # Size limits: only the files whose content has not passed this SizeCheck.java.

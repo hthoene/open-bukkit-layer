@@ -845,8 +845,10 @@ SCENARIOS = [
     # cancelled drop ends it, but for the first one.
     *({"name": f"crafted-{kind}-throw-{way}", "events": CRAFTS, "steps": [
         "con kill @e[type=item]", survival(), "bh call playerInventory clear", *open_grid,
-        "bh call view setItem 1 OAK_LOGx" + ("2" if way == "close" else "5"), "wait 0.3", policy, "a !press throw 0 1", *CRAFTED, "bh policy PlayerDropItemEvent none", "a !close", "wait 0.5",
-        "bh call playerInventory getContents", "con kill @e[type=item]"]}
+        "bh call view setItem 1 OAK_LOGx" + ("2" if way == "close" else "5"), "wait 0.3", policy, "a !press throw 0 1",
+        # What a closed menu gives back differs (scripts/behave-known.txt); the scenario's end state has it.
+        *([] if way == "close" else CRAFTED), "bh policy PlayerDropItemEvent none", "a !close", "wait 0.5",
+        *([] if way == "close" else ["bh call playerInventory getContents"]), "con kill @e[type=item]"]}
       for kind, open_grid in (("table", ["con setblock 1 200 1 crafting_table", "a !use 1 200 1 1", "wait 0.5"]), ("own", []))
       for way, policy in (
           ("cancel", "bh policy PlayerDropItemEvent cancel"),

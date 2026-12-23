@@ -705,6 +705,14 @@ def status(result, tested):
 
 # ---------------------------------------------------------------- main
 
+def run_gate():
+    """On a machine shared with other heavy work: starts this script again through the command
+    HEAVY_RUN_GATE names (`<gate> run <command>`), which runs it once there is room for its servers."""
+    gate = os.environ.pop("HEAVY_RUN_GATE", "")
+    if gate:
+        os.execvp(gate, [gate, "run", sys.executable, *sys.argv])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True, help="the command that starts the host in the current directory")
@@ -725,6 +733,7 @@ def main():
     ap.add_argument("--max-commands", type=int, default=12)
     ap.add_argument("--start-timeout", type=int, default=180)
     args = ap.parse_args()
+    run_gate()
     global CACHE_DIR
     CACHE_DIR = args.cache
     os.makedirs(args.out, exist_ok=True)

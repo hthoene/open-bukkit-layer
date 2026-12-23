@@ -182,6 +182,32 @@ final class VEntityTraits {
         set(e, prop, value ? 1 : 0, what);
     }
 
+    /** {@code Sittable.isSitting}: the server's answer, or {@code saved} where it has none (see {@link #inWorld}). */
+    static boolean sitting(Entity e, java.util.function.BooleanSupplier saved) {
+        return inWorld(e) ? flag(e, SoulEntities.PROP_SITTING, "Sittable.isSitting") : saved.getAsBoolean();
+    }
+
+    /**
+     * {@code Sittable.setSitting}: the game's setter with its {@code EntityToggleSitEvent} and sound; {@code save}
+     * writes the entity's data where there is no such setter.
+     */
+    static void setSitting(Entity e, boolean on, Runnable save) {
+        if (inWorld(e)) {
+            set(e, SoulEntities.PROP_SITTING, on, "Sittable.setSitting");
+        } else {
+            save.run();
+        }
+    }
+
+    /** Whether the server sits the mob: not before entities 1.27, before its spawn or after its removal. */
+    private static boolean inWorld(Entity e) {
+        return NativeProps.hasEntities27()
+                && VEntityKinds.detached(e) == null
+                && e instanceof VEntity v
+                && v.removedData == null
+                && v.shadow == null;
+    }
+
     /** A UUID property, null for none (the nil UUID). */
     static UUID uuid(Entity e, int prop, String what) {
         need(what);
@@ -292,6 +318,27 @@ final class VEntityTraits {
         @Override
         default void setEating(boolean eating) {
             set(this, PANDA_EATING, eating, "Panda.setEating");
+        }
+
+        @Override
+        default boolean isSitting() {
+            // No save has it: a panda in no world only knows what was set there.
+            return sitting(this, () -> {
+                var state = VWorldGaps.Unspawned.state(this);
+                Double kept = state != null
+                        ? Double.valueOf(state.property(SoulEntities.PROP_SITTING, 0))
+                        : VEntityBase.removedKept(this, SoulEntities.PROP_SITTING);
+                return kept != null && kept != 0;
+            });
+        }
+
+        @Override
+        default void setSitting(boolean sitting) {
+            if (!NativeProps.hasEntities27()) {
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: Panda.setSitting needs a newer server (entities 1.27)");
+            }
+            set(this, SoulEntities.PROP_SITTING, sitting, "Sittable.setSitting");
         }
 
         @Override

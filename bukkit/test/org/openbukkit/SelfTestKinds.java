@@ -64,8 +64,6 @@ final class SelfTestKinds {
      * (a pillager's {@code InventoryHolder.getInventory}): none of a generated class's methods is a stub.
      */
     private static void noStubs() {
-        // The server has no way yet to read or set whether a panda sits.
-        java.util.Set<String> open = java.util.Set.of("PANDA Sittable.isSitting", "PANDA Sittable.setSitting");
         java.util.Set<String> stubs = new java.util.TreeSet<>();
         for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {
             Class<?> api = type.getEntityClass();
@@ -76,7 +74,7 @@ final class SelfTestKinds {
                 stubs.add(type + " " + stub);
             }
         }
-        check(stubs.equals(open), "no entity type has another unimplemented method than " + open + ": " + stubs);
+        check(stubs.isEmpty(), "no entity type has an unimplemented method: " + stubs);
     }
 
     /**

@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.53, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.57, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -322,7 +322,7 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     /** Record EntityDamageEvent: layout, size and field offsets. */
     public static final class EntityDamageEvent {
         private EntityDamageEvent() {}
-        public static final long SIZE = 112;
+        public static final long SIZE = 120;
         public static final long header = 0;
         public static final long world = 12;
         public static final long entity = 24;
@@ -337,6 +337,7 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
         public static final long resistance = 100;
         public static final long absorption = 104;
         public static final long helmet = 108;
+        public static final long last_hurt = 112;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -353,7 +354,9 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             JAVA_FLOAT.withName("toughness"),
             JAVA_INT.withName("resistance"),
             JAVA_FLOAT.withName("absorption"),
-            JAVA_INT.withName("helmet")).withName("EntityDamageEvent");
+            JAVA_INT.withName("helmet"),
+            JAVA_FLOAT.withName("last_hurt"),
+            MemoryLayout.paddingLayout(4)).withName("EntityDamageEvent");
     }
 
     /** Record EntityDeathEvent: layout, size and field offsets. */
@@ -1372,28 +1375,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             SoulCore.BlockPos.LAYOUT.withName("pos"),
             SoulCore.Items.LAYOUT.withName("raiders"),
             SoulCore.Items.LAYOUT.withName("reveal")).withName("BellResonateEvent");
-    }
-
-    /** Record TntPrimeEvent: layout, size and field offsets. */
-    public static final class TntPrimeEvent {
-        private TntPrimeEvent() {}
-        public static final long SIZE = 72;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long pos = 20;
-        public static final long cause = 32;
-        public static final long entity = 40;
-        public static final long has_source = 56;
-        public static final long source = 60;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("cause"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("entity"),
-            JAVA_INT.withName("has_source"),
-            SoulCore.BlockPos.LAYOUT.withName("source")).withName("TntPrimeEvent");
     }
 
 }

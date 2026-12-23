@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.structures 1.0: its constants, records and functions. */
+/** Interface soulshale.structures 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulStructures {
     private SoulStructures() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     // Constants rotation.
     public static final int ROTATION_NONE = 0;
@@ -88,7 +88,7 @@ public final class SoulStructures {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.structures";
     public static final int MAJOR = 1;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -237,6 +237,55 @@ public final class SoulStructures {
         Native.bump();
         try {
             return (int) H_forget.H.invokeExact(plugin, key, flags);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_place_begin {
+        static final MethodHandle H = Native.link(T.TABLE, "structures.place_begin", 80, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_LONG, ADDRESS, ADDRESS), false);
+    }
+    /** structures.place_begin [read(world)] -> u64 (normal). */
+    public static int place_begin(MemorySegment ctx, MemorySegment world, long template, MemorySegment spec, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("structures.place_begin");
+        Native.bump();
+        try {
+            return (int) H_place_begin.H.invokeExact(ctx, world, template, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_place_part {
+        static final MethodHandle H = Native.link(T.TABLE, "structures.place_part", 88, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_LONG, JAVA_INT, ADDRESS), false);
+    }
+    /** structures.place_part [write(world)] -> Bool (normal). */
+    public static int place_part(MemorySegment ctx, MemorySegment world, long placement, int max_blocks, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("structures.place_part");
+        Native.bump();
+        try {
+            return (int) H_place_part.H.invokeExact(ctx, world, placement, max_blocks, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_place_release {
+        static final MethodHandle H = Native.link(T.TABLE, "structures.place_release", 96, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG), false);
+    }
+    /** structures.place_release [global] (normal). */
+    public static int place_release(int plugin, long placement) {
+        Native.bump();
+        try {
+            return (int) H_place_release.H.invokeExact(plugin, placement);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

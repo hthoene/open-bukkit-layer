@@ -65,6 +65,7 @@ final class NativeProps {
         static final boolean EVENTS_57 = on(SoulEvents.NAME, SoulEvents.MAJOR, 57);
         static final boolean EVENTS_59 = on(SoulEvents.NAME, SoulEvents.MAJOR, 59);
         static final boolean EVENTS_63 = on(SoulEvents.NAME, SoulEvents.MAJOR, 63);
+        static final boolean EVENTS_65 = on(SoulEvents.NAME, SoulEvents.MAJOR, 65);
         static final boolean ENTITIES_27 = on(SoulEntities.NAME, SoulEntities.MAJOR, 27);
         static final boolean ENTITIES_28 = on(SoulEntities.NAME, SoulEntities.MAJOR, 28);
         static final boolean BLOCKS_16 = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 16);
@@ -257,6 +258,11 @@ final class NativeProps {
     /** Events 1.63: every craft of a crafting grid has its event while the click runs. */
     static boolean hasEvents63() {
         return Has.EVENTS_63;
+    }
+
+    /** Events 1.65: the experience of furnaces and grindstones without a {@code FURNACE_EXTRACT} has its event. */
+    static boolean hasEvents65() {
+        return Has.EVENTS_65;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

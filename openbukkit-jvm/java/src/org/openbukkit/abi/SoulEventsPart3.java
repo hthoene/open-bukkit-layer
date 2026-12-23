@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.57, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.58, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
@@ -661,13 +661,14 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record SmeltEvent: layout, size and field offsets. */
     public static final class SmeltEvent {
         private SmeltEvent() {}
-        public static final long SIZE = 56;
+        public static final long SIZE = 72;
         public static final long header = 0;
         public static final long world = 12;
         public static final long pos = 20;
         public static final long state = 32;
         public static final long input = 40;
         public static final long result = 48;
+        public static final long recipe = 56;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -675,7 +676,8 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             JAVA_INT.withName("state"),
             MemoryLayout.paddingLayout(4),
             JAVA_LONG.withName("input"),
-            JAVA_LONG.withName("result")).withName("SmeltEvent");
+            JAVA_LONG.withName("result"),
+            SoulCore.Str.LAYOUT.withName("recipe")).withName("SmeltEvent");
     }
 
     /** Record FuelBurnEvent: layout, size and field offsets. */

@@ -201,11 +201,12 @@ final class VEntityTraits {
 
     /** Whether the server sits the mob: not before entities 1.27, before its spawn or after its removal. */
     private static boolean inWorld(Entity e) {
-        return NativeProps.hasEntities27()
-                && VEntityKinds.detached(e) == null
-                && e instanceof VEntity v
-                && v.removedData == null
-                && v.shadow == null;
+        return NativeProps.hasEntities27() && placed(e);
+    }
+
+    /** Whether the entity is in its world: not before its spawn or after its removal. */
+    static boolean placed(Entity e) {
+        return VEntityKinds.detached(e) == null && e instanceof VEntity v && v.removedData == null && v.shadow == null;
     }
 
     /** A UUID property, null for none (the nil UUID). */

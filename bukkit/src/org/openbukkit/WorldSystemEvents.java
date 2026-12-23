@@ -140,6 +140,7 @@ final class WorldSystemEvents {
                 false);
         return EventStates.Fire.of(
                         e, event, () -> e.set(JAVA_INT, SoulEvents.GameSignalEvent.radius, event.getRadius()))
+                .follows(JAVA_INT, SoulEvents.GameSignalEvent.radius, v -> event.setRadius((int) v))
                 .about(entity);
     }
 
@@ -252,9 +253,11 @@ final class WorldSystemEvents {
                     newSize,
                     duration);
             return EventStates.Fire.of(e, event, () -> {
-                e.set(JAVA_DOUBLE, SoulEvents.BorderEvent.new_size, event.getNewSize());
-                e.set(JAVA_LONG, SoulEvents.BorderEvent.duration, event.getDurationTicks());
-            });
+                        e.set(JAVA_DOUBLE, SoulEvents.BorderEvent.new_size, event.getNewSize());
+                        e.set(JAVA_LONG, SoulEvents.BorderEvent.duration, event.getDurationTicks());
+                    })
+                    .follows(JAVA_LONG, SoulEvents.BorderEvent.duration, v -> event.setDurationTicks((long) v))
+                    .follows(JAVA_DOUBLE, SoulEvents.BorderEvent.new_size, v -> event.setNewSize(v));
         }
         if (kind == SoulEvents.EVENT_BORDER_SIZE_FINISH) {
             return EventStates.Fire.of(e, new WorldBorderBoundsChangeFinishEvent(w, wb, oldSize, newSize, 0));

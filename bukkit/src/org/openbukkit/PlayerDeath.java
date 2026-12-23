@@ -56,6 +56,19 @@ final class PlayerDeath extends Events.State {
         this.keep = keep;
         this.original = original;
         this.exp = exp;
+        follow(e, JAVA_INT, SoulEvents.PlayerDeathEvent.keep_inventory, v -> kept(v != 0));
+    }
+
+    /** Another plugin of the server decided whether the player keeps its inventory (and level). */
+    private void kept(boolean now) {
+        event.setKeepInventory(now);
+        event.getItemsToKeep().clear();
+        event.setKeepLevel(now);
+        if (now) {
+            event.getDrops().clear();
+        } else if (event.getDrops().isEmpty()) {
+            event.getDrops().addAll(WorldEvents.copies(original));
+        }
     }
 
     static PlayerDeath of(MemorySegment e) {
@@ -78,12 +91,8 @@ final class PlayerDeath extends Events.State {
         List<ItemStack> drops = new ArrayList<>();
         int exp = 0;
         if (!keep && player.getGameMode() != GameMode.SPECTATOR) {
-            for (ItemStack stack : player.getInventory().getContents()) {
-                if (stack != null && !stack.getType().isAir() && !vanishes(stack)) {
-                    drops.add(stack.clone());
-                }
-            }
-            exp = Math.min(player.getLevel() * 7, 100);
+            drops = DyingEvents.inventory(player);
+            exp = DyingEvents.reward(player);
         }
         String damageType = WorldEvents.key(e, SoulEvents.PlayerDeathEvent.damage_type);
         WorldEvents.lastDamage(player, damageType, killer);
@@ -108,14 +117,6 @@ final class PlayerDeath extends Events.State {
             event.setReviveHealth(max == null ? 20.0 : max.getValue());
         } catch (RuntimeException ex) {
             event.setShouldPlayDeathSound(true);
-        }
-    }
-
-    private static boolean vanishes(ItemStack stack) {
-        try {
-            return stack.containsEnchantment(org.bukkit.enchantments.Enchantment.VANISHING_CURSE);
-        } catch (RuntimeException ex) {
-            return false;
         }
     }
 

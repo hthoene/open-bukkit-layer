@@ -383,6 +383,15 @@ final class WorldEvents {
             return states;
         }
 
+        /** Another plugin that takes the cancelling back allows what {@code setBuild(false)} forbade. */
+        @Override
+        void adopt(boolean cancelled) {
+            super.adopt(cancelled);
+            if (!cancelled) {
+                ((BlockPlaceEvent) event).setBuild(true);
+            }
+        }
+
         @Override
         void after() {
             if (!((BlockPlaceEvent) event).canBuild()) {
@@ -563,7 +572,7 @@ final class WorldEvents {
     static final class Explode extends Cancellable {
         private final List<Block> list;
         private final List<Block> original;
-        /** The blocks this event took out ({@link Events.State#keep}). */
+        /** The blocks this event took out ({@link Followed#keep}). */
         private final boolean[] taken;
 
         Explode(MemorySegment e, Event event, List<Block> list) {
@@ -581,13 +590,15 @@ final class WorldEvents {
             return Math.min(original.size(), count(header, SoulEvents.ExplodeEvent.destroy));
         }
 
-        /** Blocks another plugin of the server keeps are not in the event's list. */
+        /** Blocks another plugin of the server keeps are not in the event's list, those it gives back are again. */
         @Override
         void stage(EventPriority p) {
             MemorySegment destroy = destroy();
             Set<Block> kept = null;
             for (int i = 0, n = flags(); i < n; i++) {
-                if (destroy.get(JAVA_BYTE, i) == 0 && !taken[i]) {
+                if (Followed.restored(destroy, i, taken)) {
+                    list.add(original.get(i));
+                } else if (destroy.get(JAVA_BYTE, i) == 0 && !taken[i]) {
                     if (kept == null) kept = new HashSet<>();
                     kept.add(original.get(i));
                 }
@@ -670,7 +681,7 @@ final class WorldEvents {
             Set<Block> left = whole ? null : new HashSet<>(list);
             MemorySegment destroy = destroy();
             for (int i = 0, n = flags(); i < n; i++) {
-                keep(destroy, i, whole || left.contains(original.get(i)), taken);
+                Followed.keep(destroy, i, whole || left.contains(original.get(i)), taken);
             }
         }
 
@@ -1239,12 +1250,14 @@ final class WorldEvents {
     private static final class Target extends Cancellable {
         private final int world;
         private final UUID mob;
+        private final Entity target;
         private final UUID original;
 
         Target(MemorySegment e, EntityTargetEvent event, int world, UUID mob) {
             super(e, event);
             this.world = world;
             this.mob = mob;
+            this.target = event.getTarget();
             this.original = targetId(event);
         }
 
@@ -1269,6 +1282,15 @@ final class WorldEvents {
         private static UUID targetId(EntityTargetEvent event) {
             Entity t = event.getTarget();
             return t == null ? NIL : t.getUniqueId();
+        }
+
+        /** Another plugin that takes the cancelling of a new target back lets the mob take the server's. */
+        @Override
+        void adopt(boolean cancelled) {
+            super.adopt(cancelled);
+            if (!cancelled) {
+                ((EntityTargetEvent) event).setTarget(target);
+            }
         }
 
         private boolean retargeted() {

@@ -133,7 +133,8 @@ final class GameplayEvents {
                 exhaustionReason(e.get(JAVA_INT, SoulEvents.ExhaustionEvent.reason)),
                 e.get(JAVA_FLOAT, SoulEvents.ExhaustionEvent.amount));
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_FLOAT, SoulEvents.ExhaustionEvent.amount, event.getExhaustion()));
+                        e, event, () -> e.set(JAVA_FLOAT, SoulEvents.ExhaustionEvent.amount, event.getExhaustion()))
+                .follows(JAVA_FLOAT, SoulEvents.ExhaustionEvent.amount, v -> event.setExhaustion((float) v));
     }
 
     private static EntityExhaustionEvent.ExhaustionReason exhaustionReason(int r) {
@@ -166,14 +167,16 @@ final class GameplayEvents {
             PlayerItemDamageEvent event =
                     new PlayerItemDamageEvent(p, item, damage, e.get(JAVA_INT, SoulEvents.ItemDamageEvent.original));
             return EventStates.Fire.of(
-                    e, event, () -> e.set(JAVA_INT, SoulEvents.ItemDamageEvent.damage, event.getDamage()));
+                            e, event, () -> e.set(JAVA_INT, SoulEvents.ItemDamageEvent.damage, event.getDamage()))
+                    .follows(JAVA_INT, SoulEvents.ItemDamageEvent.damage, v -> event.setDamage((int) v));
         }
         if (who == null || !Events.listens(EntityDamageItemEvent.class)) {
             return null;
         }
         EntityDamageItemEvent event = new EntityDamageItemEvent(who, item, damage);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.ItemDamageEvent.damage, event.getDamage()));
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.ItemDamageEvent.damage, event.getDamage()))
+                .follows(JAVA_INT, SoulEvents.ItemDamageEvent.damage, v -> event.setDamage((int) v));
     }
 
     private static Events.State itemBreak(MemorySegment e) {
@@ -212,7 +215,8 @@ final class GameplayEvents {
                 e.get(JAVA_INT, SoulEvents.ItemMendEvent.repair),
                 e.get(JAVA_INT, SoulEvents.ItemMendEvent.experience));
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.ItemMendEvent.repair, event.getRepairAmount()));
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.ItemMendEvent.repair, event.getRepairAmount()))
+                .follows(JAVA_INT, SoulEvents.ItemMendEvent.repair, v -> event.setRepairAmount((int) v));
     }
 
     private static Events.State level(MemorySegment e) {
@@ -293,7 +297,8 @@ final class GameplayEvents {
         }
         PreCreatureSpawnEvent ev = event;
         return EventStates.Fire.of(
-                e, ev, () -> e.set(JAVA_INT, SoulEvents.PreSpawnEvent.abort, ev.shouldAbortSpawn() ? 1 : 0));
+                        e, ev, () -> e.set(JAVA_INT, SoulEvents.PreSpawnEvent.abort, ev.shouldAbortSpawn() ? 1 : 0))
+                .followsFlag(SoulEvents.PreSpawnEvent.abort, ev::setShouldAbortSpawn);
     }
 
     private static Events.State fish(MemorySegment e) {
@@ -323,6 +328,7 @@ final class GameplayEvents {
         PlayerFishEvent event = new PlayerFishEvent(p, caught, hook, hand, state);
         event.setExpToDrop(e.get(JAVA_INT, SoulEvents.FishEvent.experience));
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.FishEvent.experience, event.getExpToDrop()));
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.FishEvent.experience, event.getExpToDrop()))
+                .follows(JAVA_INT, SoulEvents.FishEvent.experience, v -> event.setExpToDrop((int) v));
     }
 }

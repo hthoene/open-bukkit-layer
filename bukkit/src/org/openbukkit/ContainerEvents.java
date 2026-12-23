@@ -112,17 +112,24 @@ final class ContainerEvents {
             return null;
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.FuelBurnEvent.pos));
-        FurnaceBurnEvent event = new FurnaceBurnEvent(
-                block,
-                WorldEvents.stack(e, SoulEvents.FuelBurnEvent.fuel),
-                e.get(JAVA_INT, SoulEvents.FuelBurnEvent.burn_ticks));
+        return burning(
+                e,
+                new FurnaceBurnEvent(
+                        block,
+                        WorldEvents.stack(e, SoulEvents.FuelBurnEvent.fuel),
+                        e.get(JAVA_INT, SoulEvents.FuelBurnEvent.burn_ticks)));
+    }
+
+    static Events.State burning(MemorySegment e, FurnaceBurnEvent event) {
         return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, SoulEvents.FuelBurnEvent.burn_ticks, event.getBurnTime());
-            if (!event.isBurning()) {
-                event.setCancelled(true);
-                e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
-            }
-        });
+                    e.set(JAVA_INT, SoulEvents.FuelBurnEvent.burn_ticks, event.getBurnTime());
+                    if (!event.isBurning()) {
+                        event.setCancelled(true);
+                        e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
+                    }
+                })
+                .follows(JAVA_INT, SoulEvents.FuelBurnEvent.burn_ticks, v -> event.setBurnTime((int) v))
+                .onTakenBack(() -> event.setBurning(true));
     }
 
     private static Events.State extract(MemorySegment e) {
@@ -135,7 +142,10 @@ final class ContainerEvents {
         FurnaceExtractEvent event = new FurnaceExtractEvent(
                 p, block, item, item.getAmount(), e.get(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience));
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience, event.getExpToDrop()));
+                        e,
+                        event,
+                        () -> e.set(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience, event.getExpToDrop()))
+                .follows(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience, v -> event.setExpToDrop((int) v));
     }
 
     private static Events.State brew(MemorySegment e) {

@@ -784,6 +784,24 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             MemoryLayout.paddingLayout(4)).withName("FurnaceExtractEvent");
     }
 
+    /** Record BlockExpEvent: layout, size and field offsets. */
+    public static final class BlockExpEvent {
+        private BlockExpEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long player = 32;
+        public static final long experience = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("experience"),
+            MemoryLayout.paddingLayout(4)).withName("BlockExpEvent");
+    }
+
     /** Record ItemMoveEvent: layout, size and field offsets. */
     public static final class ItemMoveEvent {
         private ItemMoveEvent() {}
@@ -1371,25 +1389,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world")).withName("WorldEvent");
-    }
-
-    /** Record WeatherChangeEvent: layout, size and field offsets. */
-    public static final class WeatherChangeEvent {
-        private WeatherChangeEvent() {}
-        public static final long SIZE = 36;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long to = 20;
-        public static final long from = 24;
-        public static final long cause = 28;
-        public static final long thunder = 32;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            JAVA_INT.withName("to"),
-            JAVA_INT.withName("from"),
-            JAVA_INT.withName("cause"),
-            JAVA_INT.withName("thunder")).withName("WeatherChangeEvent");
     }
 
 }

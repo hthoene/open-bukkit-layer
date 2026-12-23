@@ -10,6 +10,25 @@ import static java.lang.foreign.ValueLayout.*;
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
 
+    /** Record WeatherChangeEvent: layout, size and field offsets. */
+    public static final class WeatherChangeEvent {
+        private WeatherChangeEvent() {}
+        public static final long SIZE = 36;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long to = 20;
+        public static final long from = 24;
+        public static final long cause = 28;
+        public static final long thunder = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            JAVA_INT.withName("to"),
+            JAVA_INT.withName("from"),
+            JAVA_INT.withName("cause"),
+            JAVA_INT.withName("thunder")).withName("WeatherChangeEvent");
+    }
+
     /** Record TimeSkipEvent: layout, size and field offsets. */
     public static final class TimeSkipEvent {
         private TimeSkipEvent() {}

@@ -228,6 +228,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_TRADE_RESULT_UPDATE = 1576;
     public static final int EVENT_MENU_LOCK = 1577;
     public static final int EVENT_ITEM_CRAFTED = 1578;
+    public static final int EVENT_BLOCK_EXP = 1579;
     public static final int EVENT_CHUNK_LOAD = 1793;
     public static final int EVENT_CHUNK_UNLOAD = 1794;
     public static final int EVENT_WORLD_SAVE = 1795;

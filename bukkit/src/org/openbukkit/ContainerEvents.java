@@ -22,6 +22,7 @@ import org.bukkit.block.Container;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.block.BlockExpEvent;
 import org.bukkit.event.inventory.BrewEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.CraftItemEvent;
@@ -54,6 +55,9 @@ final class ContainerEvents {
         m.put(FurnaceSmeltEvent.class, SoulEvents.EVENT_FURNACE_SMELT);
         m.put(FurnaceBurnEvent.class, SoulEvents.EVENT_FURNACE_BURN);
         m.put(FurnaceExtractEvent.class, SoulEvents.EVENT_FURNACE_EXTRACT);
+        m.put(
+                BlockExpEvent.class,
+                NativeProps.hasEvents65() ? SoulEvents.EVENT_BLOCK_EXP : SoulEvents.EVENT_FURNACE_EXTRACT);
         m.put(BrewEvent.class, SoulEvents.EVENT_BREW);
         m.put(InventoryMoveItemEvent.class, SoulEvents.EVENT_INVENTORY_MOVE_ITEM);
         m.put(CraftItemEvent.class, SoulEvents.EVENT_CRAFT_ITEM);
@@ -69,6 +73,7 @@ final class ContainerEvents {
             case SoulEvents.EVENT_FURNACE_SMELT -> smelt(h.reinterpret(SoulEvents.SmeltEvent.SIZE));
             case SoulEvents.EVENT_FURNACE_BURN -> burn(h.reinterpret(SoulEvents.FuelBurnEvent.SIZE));
             case SoulEvents.EVENT_FURNACE_EXTRACT -> extract(h.reinterpret(SoulEvents.FurnaceExtractEvent.SIZE));
+            case SoulEvents.EVENT_BLOCK_EXP -> experience(h.reinterpret(SoulEvents.BlockExpEvent.SIZE));
             case SoulEvents.EVENT_BREW -> brew(h.reinterpret(SoulEvents.BrewEvent.SIZE));
             case SoulEvents.EVENT_INVENTORY_MOVE_ITEM -> move(h.reinterpret(SoulEvents.ItemMoveEvent.SIZE));
             case SoulEvents.EVENT_CRAFT_ITEM -> craft(h.reinterpret(SoulEvents.CraftEvent.SIZE));
@@ -149,6 +154,19 @@ final class ContainerEvents {
                         event,
                         () -> e.set(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience, event.getExpToDrop()))
                 .follows(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience, v -> event.setExpToDrop((int) v));
+    }
+
+    /** {@code BlockExpEvent} of a furnace or grindstone. */
+    private static Events.State experience(MemorySegment e) {
+        VWorld w = world(e, SoulEvents.BlockExpEvent.world);
+        if (w == null || !Events.listens(BlockExpEvent.class)) {
+            return null;
+        }
+        Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.BlockExpEvent.pos));
+        BlockExpEvent event = new BlockExpEvent(block, e.get(JAVA_INT, SoulEvents.BlockExpEvent.experience));
+        return EventStates.Fire.of(
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.BlockExpEvent.experience, event.getExpToDrop()))
+                .follows(JAVA_INT, SoulEvents.BlockExpEvent.experience, v -> event.setExpToDrop((int) v));
     }
 
     private static Events.State brew(MemorySegment e) {

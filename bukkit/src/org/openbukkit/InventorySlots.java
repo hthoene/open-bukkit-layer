@@ -265,7 +265,8 @@ final class InventorySlots {
         default org.bukkit.inventory.Recipe getRecipe() {
             org.bukkit.inventory.Recipe recipe = menuRecipe(this);
             ItemStack result = getResult();
-            if (recipe != null || result == null || result.isEmpty() || !(this instanceof VMenuInventory m)) return recipe;
+            if (recipe != null || result == null || result.isEmpty() || !(this instanceof VMenuInventory m))
+                return recipe;
             // The player's own grid, and a table while a click on it runs.
             ItemStack[] grid = getMatrix();
             if (grid.length == 4) {

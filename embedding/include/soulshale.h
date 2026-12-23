@@ -174,6 +174,7 @@ typedef struct SoulAnvilPrepareEvent SoulAnvilPrepareEvent;
 typedef struct SoulSmeltEvent SoulSmeltEvent;
 typedef struct SoulFuelBurnEvent SoulFuelBurnEvent;
 typedef struct SoulFurnaceExtractEvent SoulFurnaceExtractEvent;
+typedef struct SoulBlockExpEvent SoulBlockExpEvent;
 typedef struct SoulItemMoveEvent SoulItemMoveEvent;
 typedef struct SoulEnchantEvent SoulEnchantEvent;
 typedef struct SoulBrewEvent SoulBrewEvent;
@@ -6150,6 +6151,32 @@ struct SoulFurnaceExtractEvent {
      * The stack taken.
      */
     SoulItemStack item;
+    /**
+     * The experience; changeable.
+     */
+    int32_t experience;
+};
+
+/**
+ * `BLOCK_EXP`. Since 1.65.
+ */
+struct SoulBlockExpEvent {
+    /**
+     * Header (not cancellable).
+     */
+    SoulEventHeader header;
+    /**
+     * The world.
+     */
+    SoulWorldHandle world;
+    /**
+     * The block.
+     */
+    SoulBlockPos pos;
+    /**
+     * The player who takes the result (`Uuid::NIL` when the block goes).
+     */
+    SoulUuid player;
     /**
      * The experience; changeable.
      */
@@ -17649,6 +17676,7 @@ struct SoulTranslations {
 #define SOUL_EVENT_TRADE_RESULT_UPDATE 1576u
 #define SOUL_EVENT_MENU_LOCK 1577u
 #define SOUL_EVENT_ITEM_CRAFTED 1578u
+#define SOUL_EVENT_BLOCK_EXP 1579u
 #define SOUL_EVENT_CHUNK_LOAD 1793u
 #define SOUL_EVENT_CHUNK_UNLOAD 1794u
 #define SOUL_EVENT_WORLD_SAVE 1795u

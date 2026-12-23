@@ -193,6 +193,7 @@ CRAFTS = ("ItemCraftedEvent", "CraftItemEvent", "SmithItemEvent", "InventoryClic
 # A survival player with nothing but room for a part of one craft, and what it has after a craft.
 FULL = [survival(), "bh call playerInventory clear", *(give("DIRTx64", i) for i in range(1, 36)), give("OAK_PLANKSx62")]
 CRAFTED = ["wait 0.3", "bh call top getContents", "bh call playerInventory getContents", "bh call playerA getItemOnCursor"]
+BLOCK_EXP = ("BlockExpEvent", "FurnaceExtractEvent", "PlayerExpChangeEvent", "InventoryClickEvent", "PlayerRecipeDiscoverEvent")
 HOPPER_EVENTS = ("HopperInventorySearchEvent", "InventoryMoveItemEvent", "InventoryPickupItemEvent")
 BEACON_EVENTS = ("BeaconActivatedEvent", "BeaconDeactivatedEvent", "BlockBreakEvent")
 SHOTS = ("EntityShootBowEvent",)
@@ -998,6 +999,38 @@ SCENARIOS = [
           ("key", ("playerInventory setItem 3 DIAMONDx2",), ["a !number 0 3"]),
           ("shift", ("playerInventory setItem 8 DIAMONDx2",), ["a !shift 0"]),
           ("grid", ("view setItem 1 OAK_LOGx1",), ["a !shift 0"]))),
+    # Ctrl+Q over a result: every stack falls before the next is made, and what listeners do in between holds. A
+    # cancelled drop ends it, but for the first one.
+    *({"name": f"crafted-{kind}-throw-{way}", "events": CRAFTS, "steps": [
+        "con kill @e[type=item]", survival(), "bh call playerInventory clear", *open_grid,
+        "bh call view setItem 1 OAK_LOGx" + ("2" if way == "close" else "5"), "wait 0.3", policy, "a !press throw 0 1",
+        # What a closed menu gives back differs (scripts/behave-known.txt); the scenario's end state has it.
+        *([] if way == "close" else CRAFTED), "bh policy PlayerDropItemEvent none", "a !close", "wait 0.5",
+        *([] if way == "close" else ["bh call playerInventory getContents"]), "con kill @e[type=item]"]}
+      for kind, open_grid in (("table", ["con setblock 1 200 1 crafting_table", "a !use 1 200 1 1", "wait 0.5"]), ("own", []))
+      for way, policy in (
+          ("cancel", "bh policy PlayerDropItemEvent cancel"),
+          ("other", inside("PlayerDropItemEvent", "view setItem 1 BIRCH_LOGx2")),
+          ("empty", inside("PlayerDropItemEvent", "view setItem 1 AIR")),
+          ("close", inside("PlayerDropItemEvent", "playerA closeInventory")))
+      # The statistics of the scenarios after it would differ too.
+      if (kind, way) != ("own", "close")),
+    # A craft unlocks its recipe before the rest of the click; a cancelled unlock is asked again at the next craft.
+    *({"name": f"crafted-{kind}-unlock-{how}", "events": CRAFTS, "steps": [
+        "con recipe take pt00000 *", survival(), "bh call playerInventory clear", *open_grid, "bh call view setItem 1 OAK_LOGx3", "wait 0.3",
+        policy, click, *CRAFTED, "bh policy PlayerRecipeDiscoverEvent none", "bh call playerA hasDiscoveredRecipe minecraft:oak_planks",
+        "a !close", "wait 0.5", "bh call playerInventory getContents", "con kill @e[type=item]"]}
+      for kind, open_grid in (("table", ["con setblock 1 200 1 crafting_table", "a !use 1 200 1 1", "wait 0.5"]), ("own", []))
+      for how, policy, click in (
+          ("cancel", "bh policy PlayerRecipeDiscoverEvent cancel", "a !shift 0"),
+          ("click-cancel", "bh policy PlayerRecipeDiscoverEvent cancel", "a !click 0"),
+          ("grid", inside("PlayerRecipeDiscoverEvent", "view setItem 1 AIR"), "a !shift 0"))),
+    # An open crafter asks for its result as its slots change, whoever changed them: its listeners read the player.
+    {"name": "crafter-prepare-reads", "events": CRAFTS, "steps": [
+        "con setblock 1 200 1 crafter", survival(), "a !use 1 200 1 1", "wait 0.5",
+        inside("PrepareItemCraftEvent", "playerA getFoodLevel", "playerA getHealth", "playerA setFoodLevel 17", "playerB getFoodLevel"),
+        "con item replace block 1 200 1 container.0 with oak_log 3", "wait 0.5", "bh call playerA getFoodLevel", "bh call top getContents",
+        "a !close", "bh call playerA setFoodLevel 20", *emptied(1)]},
     # The same in the open menu of a block that is gone.
     {"name": "menu-shop-gone", "events": MENU_EVENTS, "steps": [
         *(s for block, own in (("barrel", 27), ("furnace", 3)) for s in (
@@ -1413,7 +1446,9 @@ SCENARIOS = [
              # A knot stays on a fence only.
              *(["con setblock 5 203 5 oak_fence"] if kind == "leash_knot" else []),
              f"con summon {kind} 5 203 5 " + KILL_DATA.get(kind, "{Tags:[\"bkill\"],NoGravity:1b}"), "con kill @e[tag=bkill]",
-             "con kill @e[type=item]")]},
+             "con kill @e[type=item]",
+             # The fence pushes what the pig drops towards the player.
+             *(["con setblock 5 203 5 air"] if kind == "leash_knot" else []))]},
     # A menu that opens hands its slots to the inventory_changed criterion too.
     {"name": "menu-slots-criterion", "events": ("PlayerAdvancementDoneEvent", "PlayerAdvancementCriterionGrantEvent"), "steps": [
         give("COBBLESTONEx5"), "wait 0.5", "con advancement revoke pt00000 only minecraft:story/mine_stone", "wait 0.5",
@@ -1732,6 +1767,37 @@ SCENARIOS = [
           ("cursor", "a !click 2", IRON_USED, ("playerA setItemOnCursor STONEx5",)),
           ("half", "a !click 2 1", IRON_USED, ("dugItems setItem 2 AIR",)),
           ("result", "a !shift 2", IRON_USED, ("dugItems setItem 2 STONEx5",)))),
+    # The experience of a furnace comes with a FurnaceExtractEvent when the click counts what it took, else (a number
+    # key, a broken furnace, a grindstone) with a BlockExpEvent.
+    *({"name": f"block-exp-{how}", "events": BLOCK_EXP, "steps": [
+        survival(), "con experience set pt00000 0 points", "con experience set pt00000 0 levels", "bh call playerInventory clear",
+        "con kill @e[type=experience_orb]",
+        "con setblock 1 200 1 furnace{Items:[{Slot:2b,id:\"minecraft:iron_ingot\",count:3}]," + f"RecipesUsed:{{{IRON_USED}}}}}", "wait 0.3",
+        "a !use 1 200 1 1", "wait 0.5", policy, *click, "wait 1", "bh call playerInventory getContents", "bh call playerA getTotalExperience",
+        "a !close", "bh policy BlockExpEvent none", "bh call playerInventory clear", "con kill @e[type=experience_orb]", "con kill @e[type=item]",
+        *emptied(3)]}
+      for how, policy, click in (
+          ("shift", "wait 0", ["a !shift 2"]),
+          ("key", "wait 0", ["a !number 2 3"]),
+          ("key-more", inside("BlockExpEvent", "event getExpToDrop", "event setExpToDrop 30"), ["a !number 2 3"]),
+          ("key-none", inside("BlockExpEvent", "event setExpToDrop 0"), ["a !number 2 3"]),
+          ("key-writes", inside("BlockExpEvent", "dugItems setItem 1 COALx5", "playerInventory setItem 0 STONEx5"), ["a !number 2 3"]),
+          ("throw", "wait 0", ["a !press throw 2 1"]),
+          ("broken", inside("BlockExpEvent", "event getExpToDrop", "dug getType", "event setExpToDrop 30"), ["con setblock 1 200 1 air destroy", "con kill @e[type=item]"]))),
+    {"name": "block-exp-grindstone", "events": BLOCK_EXP, "steps": [
+        survival(), "bh call playerInventory clear", "con kill @e[type=experience_orb]", "con setblock 1 200 1 grindstone[face=floor]",
+        "a !use 1 200 1 1", "wait 0.5", 'con item replace entity pt00000 hotbar.0 with diamond_sword[enchantments={"minecraft:sharpness":5}]',
+        "wait 0.3", "a !shift 30", "wait 0.3", inside("BlockExpEvent", "dug getType", "event setExpToDrop 7"), "a !shift 2", *CRAFTED, "a !close",
+        "con setblock 1 200 1 air", "con kill @e[type=experience_orb]", "bh call playerInventory clear"]},
+    # What a listener drops is in the world at once: its spawn event comes inside, and an explosion spares it.
+    *({"name": f"drops-now-{how}", "distinct": True, "events": (event, "ItemSpawnEvent", "EntityDamageEvent"), "steps": [
+        "con kill @e[type=item]", "con gamemode spectator pt00000", "con gamemode spectator pt00001", *before, inside(event, "world dropItem 2.5,201,1.5 EMERALDx3"), *steps,
+        "wait 0.5", 'con execute if entity @e[type=item,nbt={Item:{id:"minecraft:emerald",count:3}}] run say it lies there',
+        *after, "con setblock 1 200 1 air", "con kill @e[type=item]"]}
+      for how, event, before, steps, after in (
+          ("explosion", "EntityExplodeEvent", (), ("con summon tnt 1.5 201 1.5 {fuse:2,explosion_power:1.5f,NoGravity:1b}", "wait 0.5"), ()),
+          ("dispense", "BlockPreDispenseEvent", ("con setblock 1 200 1 dropper[facing=up]{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}",),
+           ("con setblock 0 200 1 redstone_block", "wait 0.5"), ("con setblock 0 200 1 air",)))),
     *({"name": f"goes-trade-{how}", "events": ("PlayerTradeEvent",), "steps": [
         *NEAR_NPC, survival(), "bh call playerInventory clear", give("STONEx3"),
         "con data merge entity @e[type=villager,limit=1] " + STONE_TRADE, "a !interact {eid:villager}", "wait 1",
@@ -2463,7 +2529,7 @@ STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("death-canc
 # A crossbow is drawn as long as the harness's timing has it.
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("load-crossbow-", "physics-"))}
 # Their waits end a brew or an item as the harness's timing has it, a bed needs the night, and fires need stepped ticks.
-STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("brew-", "furnace-", "lectern-", "fire-", "goes-"))} | {"bed-enter"}
+STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("brew-", "block-exp-", "furnace-", "lectern-", "fire-", "goes-"))} | {"bed-enter"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.
 STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
 

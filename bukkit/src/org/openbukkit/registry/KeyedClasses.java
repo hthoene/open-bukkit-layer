@@ -39,7 +39,7 @@ final class KeyedClasses {
         }
         MethodHandle ctor = NEW.computeIfAbsent(base, b -> Impl.constructor(b, NamespacedKey.class, String.class));
         try {
-            return ctor.invoke(key, KeyedStandIn.translationKey(kind.equals("mob_effect") ? "effect" : kind, key));
+            return ctor.invoke(key, KeyedStandIn.translationKey(translationKind(kind), key));
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
@@ -556,6 +556,15 @@ final class KeyedClasses {
         }
     }
 
+    /** What Vanilla's translation keys of a registry's entries start with where it is not the registry's name. */
+    private static String translationKind(String registry) {
+        return switch (registry) {
+            case "mob_effect" -> "effect";
+            case "game_rule" -> "gamerule";
+            default -> registry;
+        };
+    }
+
     public abstract static class Rule<T> extends GameRule<T> implements KeyedElement<GameRule<T>> {
         private final NamespacedKey key;
         private final String tk;
@@ -565,9 +574,10 @@ final class KeyedClasses {
             this.tk = tk;
         }
 
+        /** The full key ({@code minecraft:pvp}) as on Paper; {@code World.getGameRules} has the short names. */
         @Override
         public String getName() {
-            return key.getKey();
+            return key.toString();
         }
 
         /** The rule's Vanilla default, a Boolean or an Integer. */
@@ -602,6 +612,11 @@ final class KeyedClasses {
         @Override
         public String translationKey() {
             return tk;
+        }
+
+        @Override
+        public String toString() {
+            return org.openbukkit.LegacyGameRule.text("CraftGameRule", key);
         }
     }
 

@@ -1353,6 +1353,14 @@ SCENARIOS = [
                                          "con weather rain"]},
     {"name": "time", "steps": ["con time add 100", "bh call world setFullTime 5000", "con time set night"]},
     {"name": "gamerule", "steps": ["con gamerule keep_inventory true", "bh call world setGameRuleValue keepInventory false"]},
+    # The names of a rule: the full key from the rule, the short one from the world; one of the old set too.
+    {"name": "gamerule-names", "steps": [
+        *(f"bh call {rule} {method}" for rule in ("gameRule", "oldGameRule")
+          for method in ("getName", "getKey", "translationKey", "toString", "getType", "getDefaultValue")),
+        "bh call world getGameRules", "bh call world getGameRuleValue minecraft:pvp",
+        "bh call world getGameRuleValue pvp", "bh call world isGameRule minecraft:pvp",
+        "bh call world isGameRule pvp", "bh call world setGameRuleValue minecraft:pvp false",
+        "bh call world getGameRuleValue pvp", "bh call world setGameRuleValue pvp true"]},
     {"name": "world-border", "steps": ["bh call border setSize 100", "bh call border setCenter 5,0,5",
                                        "con worldborder set 200"]},
     {"name": "difficulty", "steps": ["bh call world setDifficulty PEACEFUL", "con difficulty hard"]},

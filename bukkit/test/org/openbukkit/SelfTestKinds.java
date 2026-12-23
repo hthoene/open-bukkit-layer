@@ -342,6 +342,17 @@ final class SelfTestKinds {
     /** Every mixin setter of every entity type, given a value, makes its getter answer that value. */
     private static void entityRoundTrips(VWorld world) throws Exception {
         check(VEntityKinds.conflicts().isEmpty(), "entity mixins do not collide: " + VEntityKinds.conflicts());
+        UUID curing = UUID.randomUUID();
+        VEntityKinds.DETACHED.put(curing, new java.util.LinkedHashMap<>(java.util.Map.of("ConversionTime", 5)));
+        try {
+            check(
+                    ((org.bukkit.entity.ZombieVillager)
+                                    VEntity.create(world, curing, org.bukkit.entity.EntityType.ZOMBIE_VILLAGER))
+                            .isConverting(),
+                    "of two mixins the one that extends the other answers");
+        } finally {
+            VEntityKinds.DETACHED.remove(curing);
+        }
         // setYield: a large fireball keeps whole powers; setLastDamage: the server keeps it (checked below and in
         // game).
         // The entities 1.3/1.4 properties (gliding, tame, anger, ...): only the server keeps them.
@@ -528,14 +539,8 @@ final class SelfTestKinds {
         bullet.setCurrentMovementDirection(org.bukkit.block.BlockFace.WEST);
         check(((Number) data.get("Dir")).intValue() == 4, "shulker bullet direction as Vanilla's id");
         data.put("Owner", VEntityKinds.uuidNbt(friend));
-        try {
-            bullet.setShooter(null);
-            check(false, "clearing a saved value throws");
-        } catch (UnsupportedOperationException ex) {
-            check(
-                    ex.getMessage().startsWith("Open Bukkit Layer:"),
-                    "clearing a saved value throws: " + ex.getMessage());
-        }
+        bullet.setShooter(null);
+        check(!data.containsKey("Owner") && bullet.getShooter() == null, "a null shooter clears the saved owner");
         VEntityKinds.DETACHED.remove(id);
     }
 

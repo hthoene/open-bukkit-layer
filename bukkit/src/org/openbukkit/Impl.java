@@ -728,7 +728,10 @@ public final class Impl {
         defaults(mixins, inBaseMixins::add);
         Map<String, Class<?>> inExtra = new java.util.HashMap<>();
         for (Class<?> i : extra) {
-            defaults(new ArrayDeque<>(java.util.List.of(i)), k -> inExtra.putIfAbsent(k, i));
+            // Of two mixins the one that extends the other answers, as Java chooses between them.
+            defaults(
+                    new ArrayDeque<>(java.util.List.of(i)),
+                    k -> inExtra.merge(k, i, (a, b) -> a.isAssignableFrom(b) ? b : a));
         }
         Set<String> done = new HashSet<>(skip);
         for (Class<?> i : seen) {

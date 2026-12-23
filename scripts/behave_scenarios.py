@@ -178,6 +178,54 @@ PLAYER_A = uuid.UUID(bytes=hashlib.md5(b"OfflinePlayer:pt00000").digest(), versi
 FOREIGN = AT_FEET[0].replace("Item:", "Owner:[I;1,2,3,4],Item:")
 DISOWN = ("con execute as @e[tag=bpick] run data remove entity @s Owner",)
 
+# A delay below 0, as earlier versions of Paper saved it for an item that found no room.
+NEGATIVE = AT_FEET[0].replace("Item:", "PickupDelay:-1s,Item:")
+FOREIGN_NEGATIVE = FOREIGN.replace("Item:", "PickupDelay:-1s,Item:")
+# Setters that take null (or false) for "none": the entity with a value, its getters, the call and the saved key.
+SOMEBODY = "[I;1,2,3,4]"
+CLEARED = (
+    ("item-owner", f"item {{0}} {{{{Item:{{{{id:stone}}}},PickupDelay:2000s,Owner:{SOMEBODY},Thrower:{SOMEBODY}}}}}", ("getOwner", "getThrower"), "setOwner", PLAYER_A, "Owner"),
+    ("item-thrower", f"item {{0}} {{{{Item:{{{{id:stone}}}},PickupDelay:2000s,Owner:{SOMEBODY},Thrower:{SOMEBODY}}}}}", ("getOwner", "getThrower"), "setThrower", PLAYER_A, "Thrower"),
+    ("breed-cause", f"cow {{0}} {{{{NoAI:1b,InLove:600,LoveCause:{SOMEBODY}}}}}", ("getBreedCause", "isLoveMode"), "setBreedCause", PLAYER_A, "LoveCause"),
+    ("pet", f"wolf {{0}} {{{{NoAI:1b,Owner:{SOMEBODY},Sitting:1b}}}}", ("getOwnerUniqueId", "isTamed", "isSitting"), "setOwner", "@playerA", "Owner"),
+    ("horse-wild", "donkey {0} {{NoAI:1b}}", ("getOwnerUniqueId", "isTamed"), "setOwner", "@playerA", "Owner"),
+    ("horse", f"horse {{0}} {{{{NoAI:1b,Tame:1b,Owner:{SOMEBODY}}}}}", ("getOwnerUniqueId", "isTamed"), "setOwner", "@playerA", "Owner"),
+    ("conversion", f"zombie_villager {{0}} {{{{NoAI:1b,ConversionTime:9000,ConversionPlayer:{SOMEBODY}}}}}", ("getConversionPlayer", "isConverting"), "setConversionPlayer", "@playerA", "ConversionPlayer"),
+    ("brightness", "item_display {0} {{brightness:{{block:5,sky:6}},item:{{id:stone}}}}", ("getBrightness",), "setBrightness", None, "brightness"),
+    ("tnt", "tnt {0} {{fuse:2000s,NoGravity:1b}}", ("getSource",), "setSource", "@playerA", "owner"),
+    ("beam", "end_crystal {0} {{beam_target:[I;0,210,0]}}", ("getBeamTarget",), "setBeamTarget", "4,210,4", "beam_target"),
+    ("fangs", "evoker_fangs {0} {{Warmup:2000}}", ("getOwner",), "setOwner", "@playerA", "Owner"),
+    ("cart-block", 'minecart {0} {{DisplayState:"stone",NoGravity:1b}}', ("getDisplayBlockData",), "setDisplayBlockData", "oak_log", "DisplayState"),
+    ("cart-chest", 'chest_minecart {0} {{DisplayState:"stone",NoGravity:1b}}', ("getDisplayBlockData",), "setDisplayBlockData", "oak_log", "DisplayState"),
+    ("bullet-direction", "shulker_bullet {0} {{Dir:1,Steps:9,NoGravity:1b}}", ("getCurrentMovementDirection",), "setCurrentMovementDirection", "UP", "Dir"),
+    ("bullet-target", "shulker_bullet {0} {{Dir:1,Steps:9,NoGravity:1b}}", ("getTarget",), "setTarget", "@playerA", "Target"),
+    ("bullet-shooter", "shulker_bullet {0} {{Dir:1,Steps:9,NoGravity:1b}}", ("getShooter",), "setShooter", "@playerA", "Owner"),
+    ("arrow", f"arrow {{0}} {{{{NoGravity:1b,Owner:{SOMEBODY}}}}}", ("getShooter", "getOwnerUniqueId"), "setShooter", "@playerA", "Owner"),
+    ("snowball", f"snowball {{0}} {{{{NoGravity:1b,Owner:{SOMEBODY}}}}}", ("getShooter", "getOwnerUniqueId"), "setShooter", "@playerA", "Owner"),
+    ("cloud", f"area_effect_cloud {{0}} {{{{Duration:2000,Radius:1f,Owner:{SOMEBODY}}}}}", ("getOwnerUniqueId", "getSource"), "setOwnerUniqueId", PLAYER_A, "Owner"),
+    ("cloud-source", f"area_effect_cloud {{0}} {{{{Duration:2000,Radius:1f,Owner:{SOMEBODY}}}}}", ("getOwnerUniqueId", "getSource"), "setSource", "@playerA", "Owner"),
+    ("enderman", 'enderman {0} {{NoAI:1b,carriedBlockState:"stone"}}', ("getCarriedBlock",), "setCarriedBlock", "dirt", "carriedBlockState"),
+    ("vex", "vex {0} {{NoAI:1b,life_ticks:2000}}", ("hasLimitedLifetime",), "setLimitedLifetime", "true", "life_ticks"),
+    ("vex-bound", "vex {0} {{NoAI:1b,bound_pos:[I;0,210,0]}}", ("getBound",), "setBound", "4,210,4", "bound_pos"),
+    ("trader", "wandering_trader {0} {{NoAI:1b,wander_target:[I;0,210,0]}}", ("getWanderingTowards",), "setWanderingTowards", "4,210,4", "wander_target"),
+    ("bee-hive", "bee {0} {{NoAI:1b,hive_pos:[I;0,210,0]}}", ("getHive",), "setHive", "4,210,4", "hive_pos"),
+    ("bee-flower", "bee {0} {{NoAI:1b,flower_pos:[I;0,210,0]}}", ("getFlower",), "setFlower", "4,210,4", "flower_pos"),
+    ("patrol", "pillager {0} {{NoAI:1b,patrol_target:[I;0,210,0]}}", ("getPatrolTarget",), "setPatrolTarget", None, "patrol_target"),
+)
+
+
+def cleared(summon, getters, setter, value, key, now=False):
+    """Clears a value the entity came with, sets another and clears it again."""
+    reads = (*(f"bh call @tag:bnull {g}" for g in getters), f"con data get entity @e[tag=bnull,limit=1] {key}")
+    none = "false" if value == "true" else "null"
+    if now:  # A bee soon forgets a hive that is not there, and a bullet flies to its target.
+        calls = (*getters, f"{setter} {none}", *getters, f"{setter} {value}", *getters, f"{setter} {none}", *getters)
+        return ["con kill @e[tag=bnull]", "con summon " + summon.format("8.5 204 8.5").replace("{", '{Tags:["bnull"],', 1), "wait 0.2",
+                "bh seq " + ";".join(f"@tag:bnull {c}" for c in calls), "con kill @e[tag=bnull]"]
+    return ["bh call playerA setGameMode CREATIVE", "con kill @e[tag=bnull]", "con summon " + summon.format("8.5 204 8.5").replace("{", '{Tags:["bnull"],', 1), "wait 0.2", *reads,
+            f"bh call @tag:bnull {setter} {none}", *reads, *([f"bh call @tag:bnull {setter} {value}", *reads,
+            f"bh call @tag:bnull {setter} {none}", *reads] if value else []), "con kill @e[tag=bnull]"]
+
 
 def holding(mob, hand, head=None, more=""):
     """A mob (MOB) that drops what it wears when it takes something else."""
@@ -2229,7 +2277,46 @@ SCENARIOS = [
         ("foreign-remove", (inside("EntityPickupItemEvent", "@tag=bpick remove"),), FOREIGN, ()),
         *((f"foreign-give-{which}", (inside(event, f"@tag=bpick setOwner {PLAYER_A}"),), FOREIGN, ()) for which, event in PICKUP_STAGES),
         *((f"delay-{which}", (inside(event, "@tag=bpick setPickupDelay 2000"),), AT_FEET[0], ()) for which, event in PICKUP_STAGES),
+        *((f"foreign-clear-{which}", (inside(event, "@tag=bpick setOwner null"),), FOREIGN, ()) for which, event in PICKUP_STAGES),
+        ("negative", (), NEGATIVE, ()), ("negative-creative", ("bh call playerA setGameMode CREATIVE",), NEGATIVE, ()),
+        ("negative-full", FULL, NEGATIVE, FREED), ("negative-part", PART, NEGATIVE, ("con clear pt00000 dirt 64",)),
+        *((f"negative-cancel-{which}", (f"bh policy {event} cancel",), NEGATIVE, ()) for which, event in PICKUP_STAGES),
+        ("negative-foreign", (), FOREIGN_NEGATIVE, DISOWN), ("negative-foreign-full", FULL, FOREIGN_NEGATIVE, FREED),
+        ("negative-foreign-cancel", ("bh policy EntityPickupItemEvent cancel",), FOREIGN_NEGATIVE, DISOWN),
+        *((f"negative-set-{which}", (inside(event, "@tag=bpick setPickupDelay -1"),), AT_FEET[0], ()) for which, event in PICKUP_STAGES),
+        *((f"part-stack-{which}", (*PART, inside(event, "@tag=bpick getItemStack")), AT_FEET[0], ()) for which, event in PICKUP_STAGES),
         ("part", PART, AT_FEET[0], ("con clear pt00000 dirt 64",)))],
+    # Delays below 0 and beyond a short, set by plugins and by /data, and after the item's chunk was saved and loaded again.
+    {"name": "pickup-delay-values", "steps": ["bh call playerA setGameMode CREATIVE", "con kill @e[tag=bdelay]",
+        'con summon item 8.5 204 8.5 {Tags:["bdelay"],Item:{id:stone},NoGravity:1b}',
+        *(s for how in ("bh call @tag:bdelay setPickupDelay -1", "bh call @tag:bdelay setPickupDelay -5", "bh call @tag:bdelay setPickupDelay 32767",
+                        "bh call @tag:bdelay setPickupDelay 40000", "bh call @tag:bdelay setCanPlayerPickup true", "bh call @tag:bdelay setCanPlayerPickup false",
+                        "con data merge entity @e[tag=bdelay,limit=1] {PickupDelay:-1s}", "con data modify entity @e[tag=bdelay,limit=1] PickupDelay set value -7s",
+                        "con data remove entity @e[tag=bdelay,limit=1] PickupDelay", "con data merge entity @e[tag=bdelay,limit=1] {Age:-32768s,Health:3s}",
+                        "con data remove entity @e[tag=bdelay,limit=1] Age", "con data remove entity @e[tag=bdelay,limit=1] Health")
+          for s in (how, "wait 0.2", "bh call @tag:bdelay getPickupDelay", "bh call @tag:bdelay canPlayerPickup", "bh call @tag:bdelay isUnlimitedLifetime", "bh call @tag:bdelay getHealth", "con data get entity @e[tag=bdelay,limit=1] PickupDelay")),
+        "con data remove entity @e[tag=bdelay,limit=1] Item", "wait 0.3", "con execute if entity @e[tag=bdelay] run say still there",
+        "con kill @e[tag=bdelay]"]},
+    {"name": "pickup-negative-reload", "distinct": True, "events": PICKUP_EVENTS, "steps": [
+        survival(), "con forceload add 3200 3200", "wait 1",
+        f'con summon item 3200.5 200 3200.5 {{Tags:["bpick"],Item:{{id:"minecraft:stone",count:3}},NoGravity:1b,PickupDelay:-1s,Owner:[I;{",".join(str(int.from_bytes(PLAYER_A.bytes[i:i + 4], "big", signed=True)) for i in (0, 4, 8, 12))}],Thrower:[I;1,2,3,4]}}',
+        "wait 0.5", "con forceload remove 3200 3200", "wait 3", "con execute unless entity @e[tag=bpick] run say unloaded",
+        "con forceload add 3200 3200", "wait 1.5", "bh call @tag:bpick getPickupDelay", "bh call @tag:bpick getOwner", "bh call @tag:bpick getThrower",
+        "con data get entity @e[tag=bpick,limit=1] PickupDelay", "con execute as @e[tag=bpick] run tp @s 0.5 200 0.5", "wait 1", *STONES_LEFT,
+        "con forceload remove 3200 3200", "con kill @e[tag=bpick]"]},
+    # What plugins see of a missile that hits the ground, and of a block state each kind of entity shows.
+    *[{"name": f"missile-lands-{kind}", "distinct": True, "events": ("ProjectileHitEvent", "EntityRemoveEvent"), "steps": [
+        "bh call playerA setGameMode CREATIVE", "con gamerule mob_griefing false",
+        f"con summon {kind} 8.5 203 8.5 {{Motion:[0.0,-0.5,0.0],acceleration_power:0.1d}}", "wait 2", f"con kill @e[type={kind}]", "con fill 7 200 7 9 200 9 air replace fire",
+        "con kill @e[type=area_effect_cloud]", "con gamerule mob_griefing true"]}
+      for kind in ("fireball", "small_fireball", "dragon_fireball", "wither_skull", "wind_charge", "llama_spit", "shulker_bullet", "egg", "splash_potion")],
+    {"name": "entity-block-data", "steps": ["bh call playerA setGameMode CREATIVE", *(s for kind, more, getter, setter in (
+            ("block_display", 'block_state:"stone"', "getBlock", "setBlock"), ("falling_block", 'BlockState:"stone",NoGravity:1b,Time:1', "getBlockData", "setBlockData"),
+            ("tnt", 'block_state:"stone",NoGravity:1b,fuse:2000s', "getBlockData", "setBlockData")) for s in (
+        f'con summon {kind} 8.5 204 8.5 {{Tags:["bblock"],{more}}}', "wait 0.2", f"bh call @tag:bblock {getter}",
+        *(c for b in ("oak_log[axis=x]", "oak_stairs[facing=east,half=top]", "dirt", "oak_log")
+          for c in (f"bh call @tag:bblock {setter} {b}", f"bh call @tag:bblock {getter}")), "con kill @e[tag=bblock]"))]},
+    *[{"name": f"clear-{name}", "events": ("EntityRemoveEvent",), "steps": cleared(summon, getters, setter, value, key, name in ("bee-hive", "bullet-target"))} for name, summon, getters, setter, value, key in CLEARED],
     # Items mobs do not want: what they hold is better, or they do not eat it. A listener may allow them all the same;
     # mob_griefing off ends the pickups before the mob takes back what it dropped.
     *[{"name": f"mob-unwanted-{group}{how}", "distinct": True, "events": ("EntityPickupItemEvent",), "steps": [

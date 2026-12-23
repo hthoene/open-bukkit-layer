@@ -180,9 +180,9 @@ final class VEntityMobs {
         merge(e, key, VEntityKinds.key(VEntityKinds.notNull(value, "Variant")));
     }
 
-    static void setPos(Entity e, String key, Location at, String what) {
+    static void setPos(Entity e, String key, Location at) {
         if (at == null) {
-            VEntityKinds.noRemove(e, key, what);
+            VEntityKinds.clear(e, key);
             return;
         }
         VEntityKinds.sameWorld(e, at);
@@ -282,7 +282,7 @@ final class VEntityMobs {
         @Override
         default void setBreedCause(UUID cause) {
             if (cause == null) {
-                VEntityKinds.noRemove(this, "LoveCause", "a breed cause");
+                VEntityKinds.clear(this, "LoveCause");
                 return;
             }
             merge(this, "LoveCause", VEntityKinds.uuidNbt(cause));
@@ -310,11 +310,21 @@ final class VEntityMobs {
     public interface KTameable extends Tameable {
         @Override
         default void setOwner(AnimalTamer owner) {
+            // A horse is tame by a flag of its own, the others by their owner.
+            boolean horse = this instanceof AbstractHorse;
             if (owner == null) {
-                VEntityKinds.noRemove(this, "Owner", "a tamed animal's owner");
+                VEntityKinds.clear(this, "Owner");
+                if (horse) {
+                    merge(this, "Tame", b(false));
+                }
                 return;
             }
-            merge(this, "Owner", VEntityKinds.uuidNbt(owner.getUniqueId()));
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("Owner", VEntityKinds.uuidNbt(owner.getUniqueId()));
+            if (horse) {
+                m.put("Tame", b(true));
+            }
+            merge(this, m);
         }
     }
 
@@ -937,7 +947,7 @@ final class VEntityMobs {
 
         @Override
         default void setWanderingTowards(Location at) {
-            setPos(this, "wander_target", at, "a trader's wander target");
+            setPos(this, "wander_target", at);
         }
     }
 
@@ -1046,8 +1056,11 @@ final class VEntityMobs {
 
         @Override
         default void setConversionPlayer(OfflinePlayer player) {
+            if (!isConverting()) {
+                return;
+            }
             if (player == null) {
-                VEntityKinds.noRemove(this, "ConversionPlayer", "the conversion player");
+                VEntityKinds.clear(this, "ConversionPlayer");
                 return;
             }
             merge(this, "ConversionPlayer", VEntityKinds.uuidNbt(player.getUniqueId()));

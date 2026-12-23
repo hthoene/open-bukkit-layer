@@ -42,7 +42,7 @@ final class VEntityMinecarts {
         @Override
         default void setDisplayBlockData(BlockData data) {
             if (data == null) {
-                VEntityKinds.noRemove(this, "DisplayState", "a minecart's display block");
+                VEntityKinds.clear(this, "DisplayState");
                 return;
             }
             merge(this, "DisplayState", VEntityKinds.blockDataNbt(data));

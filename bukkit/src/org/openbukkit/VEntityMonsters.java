@@ -53,7 +53,7 @@ final class VEntityMonsters {
         @Override
         default void setCarriedBlock(BlockData block) {
             if (block == null || block.getMaterial().isAir()) {
-                VEntityKinds.noRemove(this, "carriedBlockState", "an enderman's carried block");
+                VEntityKinds.clear(this, "carriedBlockState");
                 return;
             }
             merge(this, "carriedBlockState", VEntityKinds.blockDataNbt(block));
@@ -80,7 +80,7 @@ final class VEntityMonsters {
 
         @Override
         default void setAnchorLocation(Location at) {
-            setPos(this, "anchor_pos", VEntityKinds.notNull(at, "Anchor"), "a phantom's anchor");
+            setPos(this, "anchor_pos", VEntityKinds.notNull(at, "Anchor"));
         }
     }
 
@@ -232,7 +232,7 @@ final class VEntityMonsters {
 
         @Override
         default void setPatrolTarget(Block block) {
-            setPos(this, "patrol_target", block == null ? null : block.getLocation(), "a raider's patrol target");
+            setPos(this, "patrol_target", block == null ? null : block.getLocation());
         }
     }
 
@@ -328,7 +328,7 @@ final class VEntityMonsters {
 
         @Override
         default void setBound(Location at) {
-            setPos(this, "bound_pos", at, "a vex's bound");
+            setPos(this, "bound_pos", at);
         }
 
         @Override
@@ -358,7 +358,7 @@ final class VEntityMonsters {
                     merge(this, "life_ticks", 0);
                 }
             } else {
-                VEntityKinds.noRemove(this, "life_ticks", "a vex's limited lifetime");
+                VEntityKinds.clear(this, "life_ticks");
             }
         }
     }

@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.chunks 1.5: its constants, records and functions. */
+/** Interface soulshale.chunks 1.6: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulChunks {
     private SoulChunks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 5;
+    public static final int VERSION_MINOR = 6;
 
     // Constants chunk_state.
     public static final int CHUNK_STATE_UNLOADED = 0;
@@ -112,7 +112,7 @@ public final class SoulChunks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.chunks";
     public static final int MAJOR = 1;
-    public static final int MINOR = 5;
+    public static final int MINOR = 6;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -474,6 +474,23 @@ public final class SoulChunks {
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_packet_data {
+        static final MethodHandle H = Native.link(T.TABLE, "chunks.packet_data", 176, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** chunks.packet_data [read(world)] -> Bytes (normal). */
+    public static int packet_data(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("chunks.packet_data");
+        Native.bump();
+        try {
+            return (int) H_packet_data.H.invokeExact(ctx, world, x, z, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

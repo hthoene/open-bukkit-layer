@@ -356,6 +356,9 @@ public final class Layer implements JvmPlugin {
         if (!bare) {
             out.add(SoulEvents.EVENT_PLAYER_LOGIN);
             out.add(SoulEvents.EVENT_PLAYER_COMMAND);
+            // A plugin's command runs instead of the server's of the same name for the console and
+            // RCON too, and an RCON sender gets its address here (ClientEvents.serverCommand).
+            out.add(SoulEvents.EVENT_SERVER_COMMAND);
             out.add(SoulEvents.EVENT_PLAYER_PLUGIN_MESSAGE);
             // Dialog callbacks (DialogAction.customClick) need the clicks without a listener.
             out.add(SoulEvents.EVENT_PLAYER_CUSTOM_CLICK);

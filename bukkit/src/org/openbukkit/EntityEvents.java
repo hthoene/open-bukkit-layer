@@ -192,7 +192,8 @@ final class EntityEvents {
         EntityBreedEvent event = new EntityBreedEvent(
                 child, mother, father, breeder, null, e.get(JAVA_INT, SoulEvents.BreedEvent.experience));
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.BreedEvent.experience, event.getExperience()));
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.BreedEvent.experience, event.getExperience()))
+                .follows(JAVA_INT, SoulEvents.BreedEvent.experience, v -> event.setExperience((int) v));
     }
 
     private static Events.State portal(MemorySegment e) {

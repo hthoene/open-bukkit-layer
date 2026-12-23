@@ -589,6 +589,19 @@ public final class Nms {
         }
     }
 
+    /**
+     * Runs a large chunk edit of its own in memory, so that a plugin's first one does not load and
+     * interpret Mojang's chunk code within a tick. Any thread, once {@link #start} ran.
+     */
+    public static void rehearseChunkEdits() {
+        for (ShadowLevel level : LEVELS.values()) {
+            if (level.edits() != null) {
+                ChunkRehearsal.run(level);
+                return;
+            }
+        }
+    }
+
     static int maxPlayers() {
         return host.maxPlayers();
     }

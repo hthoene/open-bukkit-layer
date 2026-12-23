@@ -511,8 +511,17 @@ final class ClientEvents {
                 return;
             }
             if (bukkitCommand(line) != null) {
-                cancel(true);
                 String run = line.startsWith("/") ? line.substring(1) : line;
+                String blocked = VanillaDispatch.blockedLabel(run.split(" ", 2)[0]);
+                if (blocked != null) {
+                    line = VanillaDispatch.relabel(run, blocked);
+                    setText(
+                            header.get(ADDRESS, SoulEvents.ServerCommandEvent.command_out),
+                            line,
+                            SoulCore.TEXT_FORMAT_PLAIN);
+                    return;
+                }
+                cancel(true);
                 Commands.dispatchOnMain(sender, run);
                 return;
             }
@@ -559,8 +568,13 @@ final class ClientEvents {
             return null;
         }
         UUID id = uuid(e, SoulEvents.UnknownCommandEvent.player);
-        CommandSender sender =
-                id.equals(WorldEvents.NIL) ? Layer.server.getConsoleSender() : Layer.server.players.get(id);
+        // Before events 1.56 the record ends before the answer.
+        long answer = e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.UnknownCommandEvent.SIZE
+                ? 0
+                : e.get(JAVA_LONG, SoulEvents.UnknownCommandEvent.answer);
+        CommandSender sender = answer != 0
+                ? VRemoteConsole.of(null, answer)
+                : id.equals(WorldEvents.NIL) ? Layer.server.getConsoleSender() : Layer.server.players.get(id);
         if (sender == null) {
             return null;
         }

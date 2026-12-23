@@ -157,7 +157,10 @@ final class NmsBridge extends NmsWorldHost {
         if (stack == null || stack.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        return org.openbukkit.nms.Values.item(stack == null ? "" : VItemStack.snbt(stack));
+        VItemStack v = VItemStack.view(stack);
+        return v instanceof CraftItemStack c && c.handle != null
+                ? c.handle.copy()
+                : org.openbukkit.nms.Values.item(v.toSnbt());
     }
 
     static org.bukkit.inventory.ItemStack toBukkit(Object stack, boolean mirror) {
@@ -223,27 +226,16 @@ final class NmsBridge extends NmsWorldHost {
         v.handleSeen = Items.snapshot(c.handle);
     }
 
-    /** Mojang's items by {@code Material} ordinal, looked up once each (the registry is frozen). */
-    private static final net.minecraft.world.item.Item[] ITEMS =
-            new net.minecraft.world.item.Item[org.bukkit.Material.values().length];
-
     /** Mojang's stack for a server stack's state (a plain one without SNBT). */
     private static ItemStack mojang(VItemStack v) {
         if (v.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        if (v.plain()) {
-            org.bukkit.Material type = v.getType();
-            net.minecraft.world.item.Item item = ITEMS[type.ordinal()];
-            if (item == null) {
-                org.bukkit.NamespacedKey key = type.getKey();
-                item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
-                        Nms.id(key.getNamespace(), key.getKey()));
-                ITEMS[type.ordinal()] = item;
-            }
-            return new ItemStack(item, v.getAmount());
+        java.util.Map<String, Object> nbt = v.rawNbt();
+        if (!nbt.containsKey("components")) {
+            return Items.plain(v.getType(), v.getAmount());
         }
-        return org.openbukkit.nms.Values.item(v.rawSnbt());
+        return org.openbukkit.nms.Values.item(nbt);
     }
 
     static void joined(UUID player) {

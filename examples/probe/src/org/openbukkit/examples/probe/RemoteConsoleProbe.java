@@ -13,6 +13,9 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.command.ProxiedCommandSender;
 import org.bukkit.command.RemoteConsoleCommandSender;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.command.UnknownCommandEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -20,11 +23,13 @@ import org.bukkit.plugin.java.JavaPlugin;
  * (every way to send a message), {@code who} (the sender, and whether it is the connection's last
  * one), {@code pass <line>} (dispatched on), {@code late <word>} (more after the command, from the
  * main thread and from another one), {@code slow <word>} (a command that holds the main thread),
- * {@code throw}.
+ * {@code throw}, {@code around <line>} (dispatched on between two messages), {@code listen} and
+ * {@code unknown} (who ran the last unknown command since).
  */
-final class RemoteConsoleProbe implements CommandExecutor {
+final class RemoteConsoleProbe implements CommandExecutor, Listener {
     private final JavaPlugin plugin;
     private CommandSender last;
+    private String unknown;
 
     RemoteConsoleProbe(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -70,11 +75,26 @@ final class RemoteConsoleProbe implements CommandExecutor {
                 }
                 sender.sendMessage("end " + args[1]);
             }
+            case "around" -> {
+                sender.sendMessage("before " + args[1]);
+                boolean known =
+                        Bukkit.dispatchCommand(sender, String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
+                sender.sendMessage("after " + args[1] + " " + known);
+            }
+            case "listen" -> Bukkit.getPluginManager().registerEvents(this, plugin);
+            case "unknown" -> sender.sendMessage(unknown);
             case "throw" -> throw new IllegalStateException("ssrcon");
             default -> {
                 return false;
             }
         }
         return true;
+    }
+
+    @EventHandler
+    public void onUnknown(UnknownCommandEvent event) {
+        CommandSender sender = event.getSender();
+        unknown = event.getCommandLine() + " by " + sender.getName() + " remote="
+                + (sender instanceof RemoteConsoleCommandSender) + " same=" + (sender == last);
     }
 }

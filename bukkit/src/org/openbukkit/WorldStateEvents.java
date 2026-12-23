@@ -11,6 +11,7 @@ import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.event.Event;
@@ -162,6 +163,7 @@ final class WorldStateEvents {
             }
         }
         List<Structure> before = List.copyOf(structures);
+        StructuresLocateEvent.Result[] written = {null};
         var event = new StructuresLocateEvent(
                 w,
                 new org.bukkit.Location(w, origin[0], origin[1], origin[2]),
@@ -169,31 +171,40 @@ final class WorldStateEvents {
                 e.get(JAVA_INT, SoulEvents.StructuresLocateEvent.radius),
                 e.get(JAVA_INT, SoulEvents.StructuresLocateEvent.find_unexplored) != 0);
         return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, SoulEvents.StructuresLocateEvent.radius, event.getRadius());
-            e.set(JAVA_INT, SoulEvents.StructuresLocateEvent.find_unexplored, event.shouldFindUnexplored() ? 1 : 0);
-            if (!event.getStructures().equals(before)) {
-                StringBuilder ids = new StringBuilder();
-                for (Structure st : event.getStructures()) {
-                    ids.append(ids.isEmpty() ? "" : " ").append(st.getKey());
-                }
-                Events.setText(
-                        e.get(ADDRESS, SoulEvents.StructuresLocateEvent.structures_out),
-                        ids.toString(),
-                        SoulCore.TEXT_FORMAT_PLAIN);
-            }
-            StructuresLocateEvent.Result result = event.getResult();
-            e.set(JAVA_INT, SoulEvents.StructuresLocateEvent.found, result == null ? 0 : 1);
-            if (result != null) {
-                long at = SoulEvents.StructuresLocateEvent.result;
-                e.set(JAVA_INT, at + SoulCore.BlockPos.x, result.pos().blockX());
-                e.set(JAVA_INT, at + SoulCore.BlockPos.y, result.pos().blockY());
-                e.set(JAVA_INT, at + SoulCore.BlockPos.z, result.pos().blockZ());
-                e.set(
-                        JAVA_INT,
-                        SoulEvents.StructuresLocateEvent.result_structure,
-                        Api.key(result.structure().getKey().toString()));
-            }
-        });
+                    e.set(JAVA_INT, SoulEvents.StructuresLocateEvent.radius, event.getRadius());
+                    e.set(
+                            JAVA_INT,
+                            SoulEvents.StructuresLocateEvent.find_unexplored,
+                            event.shouldFindUnexplored() ? 1 : 0);
+                    if (!event.getStructures().equals(before)) {
+                        StringBuilder ids = new StringBuilder();
+                        for (Structure st : event.getStructures()) {
+                            ids.append(ids.isEmpty() ? "" : " ").append(st.getKey());
+                        }
+                        Events.setText(
+                                e.get(ADDRESS, SoulEvents.StructuresLocateEvent.structures_out),
+                                ids.toString(),
+                                SoulCore.TEXT_FORMAT_PLAIN);
+                    }
+                    StructuresLocateEvent.Result result = event.getResult();
+                    if (Objects.equals(result, written[0])) {
+                        return;
+                    }
+                    written[0] = result;
+                    e.set(JAVA_INT, SoulEvents.StructuresLocateEvent.found, result == null ? 0 : 1);
+                    if (result != null) {
+                        long at = SoulEvents.StructuresLocateEvent.result;
+                        e.set(JAVA_INT, at + SoulCore.BlockPos.x, result.pos().blockX());
+                        e.set(JAVA_INT, at + SoulCore.BlockPos.y, result.pos().blockY());
+                        e.set(JAVA_INT, at + SoulCore.BlockPos.z, result.pos().blockZ());
+                        e.set(
+                                JAVA_INT,
+                                SoulEvents.StructuresLocateEvent.result_structure,
+                                Api.key(result.structure().getKey().toString()));
+                    }
+                })
+                .followsFlag(SoulEvents.StructuresLocateEvent.find_unexplored, event::setFindUnexplored)
+                .follows(JAVA_INT, SoulEvents.StructuresLocateEvent.radius, v -> event.setRadius((int) v));
     }
 
     private static Structure structure(String key) {

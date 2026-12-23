@@ -5,10 +5,32 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.55, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.57, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record TntPrimeEvent: layout, size and field offsets. */
+    public static final class TntPrimeEvent {
+        private TntPrimeEvent() {}
+        public static final long SIZE = 72;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long cause = 32;
+        public static final long entity = 40;
+        public static final long has_source = 56;
+        public static final long source = 60;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("cause"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("has_source"),
+            SoulCore.BlockPos.LAYOUT.withName("source")).withName("TntPrimeEvent");
+    }
 
     /** Record SpongeAbsorbEvent: layout, size and field offsets. */
     public static final class SpongeAbsorbEvent {
@@ -1358,42 +1380,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Str.LAYOUT.withName("folder"),
             JAVA_INT.withName("save"),
             MemoryLayout.paddingLayout(4)).withName("WorldLoadEvent");
-    }
-
-    /** Record OverloadEvent: layout, size and field offsets. */
-    public static final class OverloadEvent {
-        private OverloadEvent() {}
-        public static final long SIZE = 56;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long level = 20;
-        public static final long previous = 24;
-        public static final long mspt = 32;
-        public static final long sheds = 40;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            JAVA_INT.withName("level"),
-            JAVA_INT.withName("previous"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_DOUBLE.withName("mspt"),
-            SoulCore.Str.LAYOUT.withName("sheds")).withName("OverloadEvent");
-    }
-
-    /** Record SpawnChangeEvent: layout, size and field offsets. */
-    public static final class SpawnChangeEvent {
-        private SpawnChangeEvent() {}
-        public static final long SIZE = 104;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long from = 24;
-        public static final long to = 64;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Location.LAYOUT.withName("from"),
-            SoulCore.Location.LAYOUT.withName("to")).withName("SpawnChangeEvent");
     }
 
 }

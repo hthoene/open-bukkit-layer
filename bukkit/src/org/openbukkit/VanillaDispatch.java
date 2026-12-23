@@ -41,6 +41,69 @@ final class VanillaDispatch {
         }
     }
 
+    /** The names of the server's commands when a plugin last asked for one that was not among them. */
+    private static volatile java.util.Set<String> names = java.util.Set.of();
+
+    /** Those of them the server lets nobody run ({@code commands.blocked}), with their namespaces. */
+    private static volatile java.util.Set<String> blocked = java.util.Set.of();
+
+    /** The permission level of a blocked command; only the control socket's {@code admin} source has it. */
+    private static final int BLOCKED_LEVEL = 5;
+
+    /** Whether the server has a command of this name; true from a server that does not list them. */
+    static boolean knows(String label) {
+        String name = (label.startsWith("/") ? label.substring(1) : label).replaceFirst("^minecraft:", "");
+        if (names.contains(name)) {
+            return true;
+        }
+        var now = new java.util.HashSet<String>();
+        var refused = new java.util.HashSet<String>();
+        try {
+            Native.forEach(sink -> SoulCommands.server_commands(Native.plugin, sink), rec -> {
+                String full = Native.string(rec.asSlice(SoulCommands.ServerCommand.name, SoulCore.Str.SIZE));
+                now.add(full.replaceFirst("^minecraft:", ""));
+                if (rec.get(JAVA_INT, SoulCommands.ServerCommand.level) >= BLOCKED_LEVEL) {
+                    refused.add(full);
+                }
+            });
+        } catch (UnsupportedOperationException e) {
+            return true;
+        }
+        blocked = refused;
+        names = now;
+        return now.contains(name);
+    }
+
+    /**
+     * The label under which the server blocks the Bukkit command {@code label} names ({@code commands.blocked}: an
+     * entry covers every label of its command), or null. A line of such a command goes to the server with that label
+     * ({@link #relabel}), which refuses it or lets the control socket's {@code admin} source run it.
+     */
+    static String blockedLabel(String label) {
+        String typed = label.toLowerCase(java.util.Locale.ROOT);
+        var command = Layer.server.commandMap.getCommand(typed);
+        if (command == null) {
+            return null;
+        }
+        knows(typed);
+        var refused = blocked;
+        if (refused.contains(typed)) {
+            return typed;
+        }
+        for (String name : refused) {
+            if (Layer.server.commandMap.getCommand(name) == command) {
+                return name;
+            }
+        }
+        return null;
+    }
+
+    /** {@code line} (without its slash) with {@code label} instead of its first word. */
+    static String relabel(String line, String label) {
+        int end = line.indexOf(' ');
+        return end < 0 ? label : label + line.substring(end);
+    }
+
     static boolean run(CommandSender sender, String line, boolean requireSuccess) {
         String command = line.startsWith("/") ? line.substring(1) : line;
         int world = 0;

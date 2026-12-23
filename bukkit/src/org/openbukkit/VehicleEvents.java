@@ -99,7 +99,8 @@ final class VehicleEvents {
         double amount = e.get(JAVA_DOUBLE, SoulEvents.VehicleDamageEvent.damage);
         VehicleDamageEvent event = new VehicleDamageEvent(v, source, attacker, amount);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_DOUBLE, SoulEvents.VehicleDamageEvent.damage, event.getDamage()));
+                        e, event, () -> e.set(JAVA_DOUBLE, SoulEvents.VehicleDamageEvent.damage, event.getDamage()))
+                .follows(JAVA_DOUBLE, SoulEvents.VehicleDamageEvent.damage, event::setDamage);
     }
 
     private static Events.State move(MemorySegment e) {
@@ -160,15 +161,19 @@ final class VehicleEvents {
         event.setPickupCancelled((flags & SoulEvents.VEHICLE_COLLISION_NO_PICKUP) != 0);
         event.setCollisionCancelled((flags & SoulEvents.VEHICLE_COLLISION_NO_COLLISION) != 0);
         return EventStates.Fire.of(e, event, () -> {
-            int now = e.get(JAVA_INT, SoulEvents.VehicleCollisionEvent.flags)
-                    & ~(SoulEvents.VEHICLE_COLLISION_NO_PICKUP | SoulEvents.VEHICLE_COLLISION_NO_COLLISION);
-            if (event.isPickupCancelled()) {
-                now |= SoulEvents.VEHICLE_COLLISION_NO_PICKUP;
-            }
-            if (event.isCollisionCancelled()) {
-                now |= SoulEvents.VEHICLE_COLLISION_NO_COLLISION;
-            }
-            e.set(JAVA_INT, SoulEvents.VehicleCollisionEvent.flags, now);
-        });
+                    int now = e.get(JAVA_INT, SoulEvents.VehicleCollisionEvent.flags)
+                            & ~(SoulEvents.VEHICLE_COLLISION_NO_PICKUP | SoulEvents.VEHICLE_COLLISION_NO_COLLISION);
+                    if (event.isPickupCancelled()) {
+                        now |= SoulEvents.VEHICLE_COLLISION_NO_PICKUP;
+                    }
+                    if (event.isCollisionCancelled()) {
+                        now |= SoulEvents.VEHICLE_COLLISION_NO_COLLISION;
+                    }
+                    e.set(JAVA_INT, SoulEvents.VehicleCollisionEvent.flags, now);
+                })
+                .follows(JAVA_INT, SoulEvents.VehicleCollisionEvent.flags, now -> {
+                    event.setPickupCancelled(((int) now & SoulEvents.VEHICLE_COLLISION_NO_PICKUP) != 0);
+                    event.setCollisionCancelled(((int) now & SoulEvents.VEHICLE_COLLISION_NO_COLLISION) != 0);
+                });
     }
 }

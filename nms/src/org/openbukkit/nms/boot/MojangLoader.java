@@ -993,9 +993,9 @@ public final class MojangLoader extends URLClassLoader {
                             "biomeContainerRWCodec", "()Lcom/mojang/serialization/Codec;", "biomeContainerRWCodec")),
                     List.of()),
             add(
-                    "net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData",
+                    ChunkPacketHook.PACKET_DATA,
                     List.of(delegate(
-                            "net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData",
+                            ChunkPacketHook.PACKET_DATA,
                             "<init>",
                             "(Lnet/minecraft/world/level/chunk/LevelChunk;" + PACKET_INFO + ")V",
                             "(Lnet/minecraft/world/level/chunk/LevelChunk;)V")),
@@ -1259,6 +1259,8 @@ public final class MojangLoader extends URLClassLoader {
             bytes = concurrentCache(bytes);
         } else if (path.equals(CHUNK_ACCESS)) {
             bytes = chunkCoordinates(bytes, this::unchanged);
+        } else if (path.equals(ChunkPacketHook.PACKET_DATA)) {
+            bytes = ChunkPacketHook.transform(bytes, this::unchanged);
         } else if (path.equals(INVENTORY)) {
             bytes = usedInventory(bytes, this::unchanged);
         } else if (path.equals(ForcedRiding.ENTITY)) {

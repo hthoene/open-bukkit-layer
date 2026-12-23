@@ -3,12 +3,27 @@ package org.openbukkit.nms;
 
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.nbt.ByteArrayTag;
+import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.FloatTag;
+import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.LongArrayTag;
+import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.ShortTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -25,13 +40,61 @@ public final class Values {
             return ItemStack.EMPTY;
         }
         try {
-            CompoundTag tag = TagParser.parseCompoundFully(snbt);
-            return ItemStack.CODEC
-                    .parse(Nms.registries().createSerializationContext(NbtOps.INSTANCE), tag)
-                    .getOrThrow();
+            return item(TagParser.parseCompoundFully(snbt));
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
             throw new IllegalArgumentException("item SNBT: " + e.getMessage(), e);
         }
+    }
+
+    /** {@link #item(String)} from the layer's parsed form of the SNBT, without the text. */
+    public static ItemStack item(Map<String, Object> nbt) {
+        return item((CompoundTag) tagOf(nbt));
+    }
+
+    private static ItemStack item(CompoundTag tag) {
+        return ItemStack.CODEC.parse(ops(), tag).getOrThrow();
+    }
+
+    /** The codecs' view of the registries, made once for each set of registries. */
+    private record Ops(RegistryAccess.Frozen registries, RegistryOps<Tag> ops) {}
+
+    private static volatile Ops ops;
+
+    private static RegistryOps<Tag> ops() {
+        RegistryAccess.Frozen registries = Nms.registries();
+        Ops o = ops;
+        if (o == null || o.registries != registries) {
+            ops = o = new Ops(registries, registries.createSerializationContext(NbtOps.INSTANCE));
+        }
+        return o.ops;
+    }
+
+    /** The tag Mojang's parser reads from a value the layer writes as SNBT ({@code Snbt.write}). */
+    private static Tag tagOf(Object v) {
+        return switch (v) {
+            case Map<?, ?> m -> {
+                CompoundTag tag = new CompoundTag();
+                m.forEach((k, x) -> tag.put(k.toString(), tagOf(x)));
+                yield tag;
+            }
+            case List<?> l -> {
+                ListTag tag = new ListTag();
+                l.forEach(x -> tag.add(tagOf(x)));
+                yield tag;
+            }
+            case byte[] a -> new ByteArrayTag(a.clone());
+            case int[] a -> new IntArrayTag(a.clone());
+            case long[] a -> new LongArrayTag(a.clone());
+            case Byte n -> ByteTag.valueOf(n);
+            case Short n -> ShortTag.valueOf(n);
+            case Integer n -> IntTag.valueOf(n);
+            case Long n -> LongTag.valueOf(n);
+            case Float n -> FloatTag.valueOf(n);
+            case Double n -> DoubleTag.valueOf(n);
+            case Boolean b -> ByteTag.valueOf(b);
+            case null -> new CompoundTag();
+            default -> StringTag.valueOf(v.toString());
+        };
     }
 
     /** The SNBT of an item stack; "" for an empty one. */
@@ -39,9 +102,7 @@ public final class Values {
         if (stack == null || stack.isEmpty()) {
             return "";
         }
-        Tag tag = ItemStack.CODEC
-                .encodeStart(Nms.registries().createSerializationContext(NbtOps.INSTANCE), stack)
-                .getOrThrow();
+        Tag tag = ItemStack.CODEC.encodeStart(ops(), stack).getOrThrow();
         return tag.toString();
     }
 

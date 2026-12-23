@@ -1114,7 +1114,16 @@ public abstract class VServer extends VServerWorlds {
     public boolean dispatchCommand(CommandSender sender, String line) {
         if (sender == null || line == null) throw new IllegalArgumentException("Sender and command are required");
         PaperRefusals.DISPATCH_COMMAND.check(line);
-        return commandMap.dispatch(sender, line) || VanillaDispatch.run(sender, line, false);
+        String label = line.strip().split(" ", 2)[0];
+        if (commandMap.getCommand(label.toLowerCase(java.util.Locale.ROOT)) == null && !VanillaDispatch.knows(label)) {
+            return false;
+        }
+        String blocked = VanillaDispatch.blockedLabel(label);
+        if (blocked != null) {
+            String own = "/" + VanillaDispatch.relabel(line.strip(), blocked);
+            return CommandOrder.run(() -> VanillaDispatch.run(sender, own, false));
+        }
+        return CommandOrder.run(() -> commandMap.dispatch(sender, line) || VanillaDispatch.run(sender, line, false));
     }
 
     /**

@@ -284,7 +284,8 @@ public final class SelfTest {
                 "a layer without plugins tracks joins and quits only");
         check(
                 Layer.baseKinds(false).containsAll(bare)
-                        && Layer.baseKinds(false).contains(org.openbukkit.abi.SoulEvents.EVENT_PLAYER_COMMAND),
+                        && Layer.baseKinds(false).contains(org.openbukkit.abi.SoulEvents.EVENT_PLAYER_COMMAND)
+                        && Layer.baseKinds(false).contains(org.openbukkit.abi.SoulEvents.EVENT_SERVER_COMMAND),
                 "a layer with plugins gets every player event");
     }
 
@@ -466,6 +467,7 @@ public final class SelfTest {
         SelfTestInTurn.run();
         SelfTestForeign.run();
         SelfTestForeign.nbt();
+        SelfTestCommandOrder.run();
         SelfTest844.run();
         SelfTestWorldNames.run();
         SelfTest1030.run();

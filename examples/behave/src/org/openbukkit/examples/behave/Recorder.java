@@ -110,7 +110,7 @@ final class Recorder implements Listener {
     private volatile boolean recording = true;
     final Set<String> registered = new TreeSet<>();
     final Set<String> seen = ConcurrentHashMap.newKeySet();
-    /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>", "call:<target>:<method>[:<arg>...]", several joined by "+", "cancel" among them cancels the event, "result:<material>" for PrepareItemCraftEvent). */
+    /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>", "call:<target>:<method>[:<arg>...]", several joined by "+", "cancel" among them cancels the event, "result:<material>" for PrepareItemCraftEvent); "at:<x>,<y>,<z>:" before it waits for the event of that block. */
     final Map<String, String> policy = new ConcurrentHashMap<>();
 
     Recorder(BehavePlugin plugin) {
@@ -202,6 +202,15 @@ final class Recorder implements Listener {
         String p = policy.get(name);
         if (p == null || e instanceof ServerCommandEvent c && c.getCommand().startsWith("ssbehave ")) {
             return;
+        }
+        if (p.startsWith("at:")) {
+            String[] parts = p.split(":", 3);
+            if (!(e instanceof BlockEvent b)
+                    || !parts[1].equals(b.getBlock().getX() + "," + b.getBlock().getY() + ","
+                            + b.getBlock().getZ())) {
+                return;
+            }
+            p = parts[2];
         }
         if (p.equals("cancel") && e instanceof Cancellable c) {
             c.setCancelled(true);

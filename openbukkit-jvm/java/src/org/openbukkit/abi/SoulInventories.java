@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.inventories 1.9: its constants, records and functions. */
+/** Interface soulshale.inventories 1.10: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulInventories {
     private SoulInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 9;
+    public static final int VERSION_MINOR = 10;
 
     // Constants holder.
     public static final int HOLDER_ENTITY = 1;
@@ -155,7 +155,7 @@ public final class SoulInventories {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.inventories";
     public static final int MAJOR = 1;
-    public static final int MINOR = 9;
+    public static final int MINOR = 10;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -783,6 +783,40 @@ public final class SoulInventories {
         Native.bump();
         try {
             return (int) H_player_stamps.H.invokeExact(ctx, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_rolled_slot_contents {
+        static final MethodHandle H = Native.link(T.TABLE, "inventories.rolled_slot_contents", 304, FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, SoulCore.Items.LAYOUT), false);
+    }
+    /** inventories.rolled_slot_contents [read(holder)] (normal). */
+    public static int rolled_slot_contents(MemorySegment ctx, MemorySegment holder, int first, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("inventories.rolled_slot_contents");
+        Native.bump();
+        try {
+            return (int) H_rolled_slot_contents.H.invokeExact(ctx, holder, first, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_roll_loot {
+        static final MethodHandle H = Native.link(T.TABLE, "inventories.roll_loot", 312, FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** inventories.roll_loot [write(holder)] -> Bool (normal). */
+    public static int roll_loot(MemorySegment ctx, MemorySegment holder, int first, int count, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("inventories.roll_loot");
+        Native.bump();
+        try {
+            return (int) H_roll_loot.H.invokeExact(ctx, holder, first, count, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

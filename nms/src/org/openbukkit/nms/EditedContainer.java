@@ -84,6 +84,18 @@ final class EditedContainer<T> extends PalettedContainer<T> {
         }
     }
 
+    /** As {@link #changed(int)} for a bit per entry, told to the edits at once. */
+    private void changed(long[] entries) {
+        if (changed == null) {
+            changed = entries;
+            edits.changed(this);
+            return;
+        }
+        for (int i = 0; i < entries.length; i++) {
+            changed[i] |= entries[i];
+        }
+    }
+
     @Override
     public T getAndSet(int x, int y, int z, T value) {
         T old = super.getAndSet(x, y, z, value);
@@ -112,14 +124,27 @@ final class EditedContainer<T> extends PalettedContainer<T> {
         getAndSetUnchecked(x, y, z, value);
     }
 
+    /** The entries of the box that hold another value are the changed ones: noted before the palette's own fill. */
     @Override
     public void fillUnchecked(int fromX, int fromY, int fromZ, int toX, int toY, int toZ, T value) {
-        for (int y = fromY; y <= toY; y++) {
-            for (int z = fromZ; z <= toZ; z++) {
-                for (int x = fromX; x <= toX; x++) {
-                    getAndSetUnchecked(x, y, z, value);
+        long[] differing = new long[SIZE / 64];
+        boolean any = false;
+        int lastRow = index(0, toY, toZ);
+        for (int row = index(0, fromY, fromZ); row <= lastRow; row += 16) {
+            int z = row >> 4 & 15;
+            if (z < fromZ || z > toZ) {
+                continue;
+            }
+            for (int entry = row + fromX; entry <= row + toX; entry++) {
+                if (get(entry) != value) {
+                    differing[entry >> 6] |= 1L << entry;
+                    any = true;
                 }
             }
+        }
+        if (any) {
+            super.fillUnchecked(fromX, fromY, fromZ, toX, toY, toZ, value);
+            changed(differing);
         }
     }
 

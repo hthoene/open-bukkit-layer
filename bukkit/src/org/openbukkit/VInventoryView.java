@@ -34,6 +34,8 @@ public abstract class VInventoryView implements InventoryView {
     boolean directTrade;
     boolean remote;
     boolean scheduled;
+    /** A plugin made it of a menu type: its empty slots give air also where the inventory gives null. */
+    boolean ofMenuType;
     /** Its player was dead already when a plugin opened it. */
     boolean openedDead;
 
@@ -201,43 +203,40 @@ public abstract class VInventoryView implements InventoryView {
         return r < 27 ? r + 9 : r - 27;
     }
 
+    /** As Paper types the raw slots, by the view's type and the top's size. */
     @Override
     public InventoryType.SlotType getSlotType(int slot) {
         if (slot < 0) {
             return InventoryType.SlotType.OUTSIDE;
         }
-        if (slot >= countSlots()) {
-            // as Paper: past the last slot is the hot bar's end
-            return InventoryType.SlotType.QUICKBAR;
-        }
-        int n = topSlots();
-        if (slot < n) {
-            if (getType() == InventoryType.CREATIVE) {
-                // Paper types a creative player's own view CREATIVE: its slots are no crafting grid
-                return InventoryType.SlotType.CONTAINER;
+        InventoryType type = getType();
+        if (slot < top.getSize()) {
+            if (slot == VMenuViews.resultSlot(type)) {
+                return InventoryType.SlotType.RESULT;
             }
-            if (top.getType() == InventoryType.CRAFTING || top.getType() == InventoryType.WORKBENCH) {
-                return slot == 0 ? InventoryType.SlotType.RESULT : InventoryType.SlotType.CRAFTING;
+            if (slot == VMenuViews.fuelSlot(type)) {
+                return InventoryType.SlotType.FUEL;
             }
-            if (slot == 0 && VMenuViews.furnaceOrAnvil(top.getType())) {
-                return InventoryType.SlotType.CRAFTING;
+            return VMenuViews.craftingSlots(type) ? InventoryType.SlotType.CRAFTING : InventoryType.SlotType.CONTAINER;
+        }
+        boolean quickbar;
+        switch (type) {
+            case CRAFTING -> {
+                if (slot < 9) {
+                    return InventoryType.SlotType.ARMOR;
+                }
+                quickbar = slot > 35;
             }
-            return slot == VMenuViews.resultSlot(top.getType())
-                    ? InventoryType.SlotType.RESULT
-                    : InventoryType.SlotType.CONTAINER;
+            case CRAFTER -> {
+                if (slot == CRAFTER_RESULT) {
+                    return InventoryType.SlotType.RESULT;
+                }
+                quickbar = slot > 35;
+            }
+            // under any other menu the hot bar starts two slots late
+            default -> quickbar = slot >= top.getSize() + getBottomInventory().getSize() - 14;
         }
-        if (crafterResult(slot)) {
-            return InventoryType.SlotType.RESULT;
-        }
-        if (!own() && !crafter()) {
-            // as Paper: under any other menu the hot bar starts two slots late
-            return slot >= countSlots() - 14 ? InventoryType.SlotType.QUICKBAR : InventoryType.SlotType.CONTAINER;
-        }
-        int index = convertSlot(slot);
-        if (index < 9) {
-            return InventoryType.SlotType.QUICKBAR;
-        }
-        return index >= 36 && index < 40 ? InventoryType.SlotType.ARMOR : InventoryType.SlotType.CONTAINER;
+        return quickbar ? InventoryType.SlotType.QUICKBAR : InventoryType.SlotType.CONTAINER;
     }
 
     @Override
@@ -254,7 +253,7 @@ public abstract class VInventoryView implements InventoryView {
         // plugin's own inventory or an ender chest it opened hands out the inventories' stacks (null for an empty slot)
         ItemStack item = inv.getItem(convertSlot(slot));
         return item == null
-                        && !(top instanceof VCustomInventory && top.crafterResult() == null
+                        && !(top instanceof VCustomInventory custom && !custom.likeBlock() && !ofMenuType
                                 || top instanceof VEnderChest)
                 ? VItemStack.empty()
                 : item;

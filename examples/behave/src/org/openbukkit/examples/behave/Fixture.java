@@ -85,7 +85,8 @@ final class Fixture {
      * The blocks of the dig scenarios (the dug one, one near it, one in the nether) and the open menu's top
      * inventory, the first item and the item list of the last block drop event: no targets of the random calls.
      */
-    private static final List<String> DIGS = List.of("dug", "dugItems", "bkillItems", "dug2", "far", "top", "drop", "drops");
+    private static final List<String> DIGS =
+            List.of("dug", "dugItems", "bkillItems", "dug2", "far", "top", "drop", "drops", "gameRule", "oldGameRule");
 
     private static final UUID OFFLINE = new UUID(0x0102_0304_0506_0708L, 0x090a_0b0c_0d0e_0f10L);
 
@@ -148,6 +149,8 @@ final class Fixture {
         add("blockData", Stairs.class, () -> stairs);
         add("maxHealth", AttributeInstance.class, () -> a() == null ? null : a().getAttribute(Attribute.MAX_HEALTH));
         add("merchant", Merchant.class, () -> merchant);
+        add("gameRule", GameRule.class, () -> GameRules.PVP);
+        add("oldGameRule", GameRule.class, Fixture::oldRule);
         // Containers, data containers, scores, advancements and the item meta kinds.
         add(
                 "chestInventory",
@@ -217,6 +220,12 @@ final class Fixture {
         List<String> names = new ArrayList<>(targets.keySet());
         names.removeAll(DIGS);
         return names;
+    }
+
+    /** A rule of Bukkit's old set with a converted value. */
+    @SuppressWarnings({"deprecation", "removal"})
+    private static GameRule<?> oldRule() {
+        return GameRule.DISABLE_RAIDS;
     }
 
     Class<?> apiOf(String name) {

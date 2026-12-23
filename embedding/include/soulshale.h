@@ -4208,6 +4208,27 @@ struct SoulPotionSplashEvent {
      * entity out).
      */
     SoulItemsMut_f64 intensities;
+    /**
+     * Since 1.59. The entity the potion hit (`Uuid::NIL` for a block or none).
+     */
+    SoulUuid hit;
+    /**
+     * Since 1.59. The block the potion hit.
+     */
+    SoulBlockPos pos;
+    /**
+     * Since 1.59. Its state (`block_state::NONE` when the potion hit no block).
+     */
+    SoulBlockState state;
+    /**
+     * Since 1.59. The face hit, one of `face`.
+     */
+    uint32_t face;
+    /**
+     * Since 1.59. `POTION_WATER_SPLASH`: bits of `potion_water` in the order of
+     * `entities`; changeable. Empty for the other kinds.
+     */
+    SoulItemsMut_u32 water;
 };
 
 /**
@@ -5111,7 +5132,8 @@ struct SoulPhysicsEvent {
  * `BLOCK_PHYSICS_BATCH`. Since 1.29. The `BLOCK_PHYSICS` events of one block change's
  * neighbours, in the order the single events would fire, for a handler with
  * `subscribe_flag::BATCH`. Each entry is one
- * event; the world does not change between them.
+ * event; the world does not change between them, unless the handler changes it
+ * (`subscribe_flag::BATCH_STOPS`).
  */
 struct SoulPhysicsBatchEvent {
     /**
@@ -5130,6 +5152,21 @@ struct SoulPhysicsBatchEvent {
      * The events (at least 2); valid only during the call.
      */
     SoulItemsMut_PhysicsEntry entries;
+    /**
+     * Since 1.60. Not 0 once a call of the handler changed the world; valid only
+     * during the call.
+     */
+    const uint32_t *changed;
+    /**
+     * Since 1.60. Out: how many entries were delivered (from the first on), with
+     * `subscribe_flag::BATCH_STOPS`; 0 for
+     * all.
+     */
+    uint32_t fired;
+    /**
+     * 0.
+     */
+    uint32_t reserved;
 };
 
 /**
@@ -13194,7 +13231,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 58
+#define SOUL_EVENTS_MINOR 60
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -15420,7 +15457,7 @@ struct SoulItems {
 /* Tier: common. */
 #define SOUL_INVENTORIES_NAME "soulshale.inventories"
 #define SOUL_INVENTORIES_MAJOR 1
-#define SOUL_INVENTORIES_MINOR 9
+#define SOUL_INVENTORIES_MINOR 10
 struct SoulInventories {
     uint32_t size;
     uint16_t major;
@@ -15634,6 +15671,20 @@ struct SoulInventories {
      * longer `out`.
      */
     SoulStatus (*player_stamps)(SoulContext *ctx, SoulUuid player, SoulItemsMut_u64 out);
+    /**
+     * Since 1.10. `slot_contents` for a plugin that wants the loot
+     * too: `status::WRONG_PHASE` while a container of the slots still has a loot table
+     * that Vanilla's `Container.getItem` rolls first (a crafter's does not).
+     * `roll_loot` rolls it. Costs nothing more than `slot_contents`.
+     */
+    SoulStatus (*rolled_slot_contents)(SoulContext *ctx, const SoulHolder *holder, uint32_t first, SoulItemsMut_SlotContent out);
+    /**
+     * Since 1.10. Rolls the loot tables of the container of the slots `first` to
+     * `first + count - 1` as Vanilla's `Container.getItem` does, with `LOOT_GENERATE` and
+     * without a player; whether there was one. `status::WRONG_OWNER` in an event that
+     * lends its world read-only: the table stays.
+     */
+    SoulStatus (*roll_loot)(SoulContext *ctx, const SoulHolder *holder, uint32_t first, uint32_t count, SoulBool *out);
 };
 
 /**
@@ -17317,6 +17368,7 @@ struct SoulTranslations {
 #define SOUL_EVENT_PROJECTILE_HIT 770u
 #define SOUL_EVENT_POTION_SPLASH 771u
 #define SOUL_EVENT_AREA_EFFECT_CLOUD_APPLY 772u
+#define SOUL_EVENT_POTION_WATER_SPLASH 773u
 #define SOUL_EVENT_VEHICLE_ENTER 1025u
 #define SOUL_EVENT_VEHICLE_EXIT 1026u
 #define SOUL_EVENT_VEHICLE_CREATE 1027u
@@ -17478,6 +17530,7 @@ struct SoulTranslations {
 #define SOUL_SUBSCRIBE_FLAG_BATCH_ONCE 16u
 #define SOUL_SUBSCRIBE_FLAG_SOLE 32u
 #define SOUL_SUBSCRIBE_FLAG_NOT_SOLE 64u
+#define SOUL_SUBSCRIBE_FLAG_BATCH_STOPS 128u
 
 /**
  * What a player does with an item frame (`ItemFrameChangeEvent::action`). Since 1.30.
@@ -17573,6 +17626,13 @@ struct SoulTranslations {
 #define SOUL_LEVEL_FATE_WITH_INVENTORY 0u
 #define SOUL_LEVEL_FATE_KEEP 1u
 #define SOUL_LEVEL_FATE_RESET 2u
+
+/**
+ * Since 1.59. What the water of a breaking potion does to an entity besides hurting it
+ * (bits of `PotionSplashEvent::water`).
+ */
+#define SOUL_POTION_WATER_EXTINGUISH 1u
+#define SOUL_POTION_WATER_REHYDRATE 2u
 
 /**
  * Why an entity spawns (`EntitySpawnEvent::reason`): Vanilla's `EntitySpawnReason`

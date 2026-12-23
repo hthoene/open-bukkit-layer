@@ -351,11 +351,11 @@ def run_steps(side, steps, results, label):
 
 
 def picked(rec, sc):
-    """What counts of a recording: a scenario's "events" name the only ones compared, "distinct" keeps
-    the first of equal ones (events that repeat every tick)."""
-    if not isinstance(rec, dict) or "events" not in rec or not (sc.get("events") or sc.get("distinct")):
+    """What counts of a recording: a scenario's "events" name the only ones compared (none with an empty list),
+    "distinct" keeps the first of equal ones (events that repeat every tick)."""
+    if not isinstance(rec, dict) or "events" not in rec or not ("events" in sc or sc.get("distinct")):
         return rec
-    events = [e for e in rec["events"] if not sc.get("events") or e.get("ev") in sc["events"]]
+    events = [e for e in rec["events"] if "events" not in sc or e.get("ev") in sc["events"]]
     if sc.get("distinct"):
         seen = {}
         for e in events:
@@ -721,12 +721,23 @@ def no_port(v):
     return re.sub(r":\d+$", "", v) if isinstance(v, str) else v
 
 
+def same_effect(a, b, most=40):
+    """The same effect with up to `most` ticks more or less left of its time: an effect that ended runs while the
+    harness goes from step to step."""
+    if not isinstance(a, str) or not isinstance(b, str) or not a.startswith("effect:"):
+        return False
+    (ka, _, ta), (kb, _, tb) = a.rpartition(","), b.rpartition(",")
+    return ka == kb and int(ta) > 0 and int(tb) > 0 and abs(int(ta) - int(tb)) <= most
+
+
 def field_diff(fa, fb, event=""):
     out = {}
     for k in sorted(set(fa) | set(fb)):
         if ignored_field(event.rstrip("!") + "." + k):
             continue
         if k == "getHostname" and no_port(fa.get(k)) == no_port(fb.get(k)):
+            continue
+        if k == "getOldEffect" and same_effect(fa.get(k), fb.get(k)):
             continue
         if any(re.search(rx, event + "." + k) for rx in KNOWN_FIELDS) and _no_rotation(fa.get(k)) == _no_rotation(fb.get(k)):
             continue
@@ -736,10 +747,10 @@ def field_diff(fa, fb, event=""):
             continue
         if KNOCKBACK_FIELDS.search(event + "." + k) and str(fa.get("getEntity", "")).startswith("entity:ZOMBIE"):
             continue
-        # The pickup statistic also counts the earlier scenarios' pickups, which were random:
+        # The statistics of pickups and drops also count the earlier scenarios', some of them random:
         # compared by the step.
-        if k in ("getNewValue", "getPreviousValue") and fa.get("getStatistic") == "PICKUP" \
-                and fb.get("getStatistic") == "PICKUP" and _stat_step(fa) == _stat_step(fb):
+        if k in ("getNewValue", "getPreviousValue") and fa.get("getStatistic") in ("PICKUP", "DROP", "DROP_COUNT") \
+                and fb.get("getStatistic") == fa["getStatistic"] and _stat_step(fa) == _stat_step(fb):
             continue
         if fa.get(k, "<absent>") != fb.get(k, "<absent>"):
             out[k] = [fa.get(k, "<absent>"), fb.get(k, "<absent>")]

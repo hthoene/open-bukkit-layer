@@ -95,6 +95,7 @@ final class Events {
      */
     static final Map<String, Integer> ALSO = Map.of(
             "org/bukkit/event/entity/ArrowBodyCountChangeEvent", SoulEvents.EVENT_GAMEPLAY_ACTION,
+            "org/bukkit/event/entity/PotionSplashEvent", SoulEvents.EVENT_POTION_WATER_SPLASH,
             "org/bukkit/event/server/ServerCommandEvent", SoulEvents.EVENT_BLOCK_COMMAND,
             "org/bukkit/event/player/PlayerChangedWorldEvent", SoulEvents.EVENT_PLAYER_RESPAWN);
 
@@ -309,6 +310,7 @@ final class Events {
                         ? SoulEvents.SUBSCRIBE_FLAG_NESTED
                                 | SoulEvents.SUBSCRIBE_FLAG_BATCH
                                 | (BATCH_ONCE ? SoulEvents.SUBSCRIBE_FLAG_BATCH_ONCE : 0)
+                                | BlockSystemEvents.BATCH_STOPS
                         : SoulEvents.SUBSCRIBE_FLAG_NESTED;
                 boolean pair = paired(kind);
                 // With a pair the SOLE first stage comes first: where it runs it runs every stage,

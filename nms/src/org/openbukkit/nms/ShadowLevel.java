@@ -154,6 +154,11 @@ final class ShadowLevel extends ServerLevel {
         return edits;
     }
 
+    /** Makes this copy of a level a rehearsal's own: its chunk is the one {@code host} holds. */
+    void rehearse(ChunkHost host) {
+        edits = new ChunkEdits(this, host);
+    }
+
     /** Block entities tick in Soulshale's world. */
     @Override
     public void addBlockEntityTicker(net.minecraft.world.level.block.entity.TickingBlockEntity ticker) {}
@@ -356,17 +361,17 @@ final class ShadowLevel extends ServerLevel {
             throw new IllegalStateException("Missing block entity at " + pos);
         }
         try {
-            return readBlockEntity(pos, net.minecraft.nbt.TagParser.parseCompoundFully(snbt));
+            return readBlockEntity(pos, state, net.minecraft.nbt.TagParser.parseCompoundFully(snbt));
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
             throw new IllegalStateException("Invalid block entity at " + pos, e);
         }
     }
 
-    /** A block entity made from Soulshale's data of the one at a position. */
+    /** A block entity made from Soulshale's data of the one of the block {@code state} at a position. */
     net.minecraft.world.level.block.entity.BlockEntity readBlockEntity(
-            BlockPos pos, net.minecraft.nbt.CompoundTag tag) {
+            BlockPos pos, BlockState state, net.minecraft.nbt.CompoundTag tag) {
         var entity = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
-                pos.immutable(), getBlockState(pos), tag, registryAccess());
+                pos.immutable(), state, tag, registryAccess());
         if (entity == null) {
             throw new IllegalStateException("Cannot load block entity at " + pos);
         }

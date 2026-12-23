@@ -99,6 +99,9 @@ final class BlockCache {
     /** Misses read straight from the server before the next fill. */
     private int direct;
 
+    /** Whether a section was cached since the cache was dropped last. */
+    private boolean filled;
+
     private int fills;
     private int hits;
 
@@ -121,7 +124,7 @@ final class BlockCache {
      * host call while none was made since ({@link Native#epoch}). Only the thread that runs the
      * callback writes and reads it.
      */
-    private static Thread shownThread;
+    private static long shownThread;
 
     private static long shownEpoch = -1;
     private static int shownWorld;
@@ -132,7 +135,7 @@ final class BlockCache {
 
     /** The current callback is about the block at a position, which has {@code state} now. */
     static void shown(VWorld w, int x, int y, int z, int state) {
-        shownThread = Thread.currentThread();
+        shownThread = Thread.currentThread().threadId();
         shownWorld = w.id;
         shownX = x;
         shownY = y;
@@ -148,7 +151,7 @@ final class BlockCache {
                         && shownY == y
                         && shownZ == z
                         && shownWorld == w.id
-                        && shownThread == Thread.currentThread()
+                        && shownThread == Thread.currentThread().threadId()
                 ? shownState
                 : -1;
     }
@@ -245,7 +248,15 @@ final class BlockCache {
     }
 
     int read(int w, int x, int y, int z, int minY, int maxY) {
-        if (y < minY || y >= maxY || !current(w)) {
+        if (y < minY || y >= maxY) {
+            return -1;
+        }
+        if (direct > 0 && !filled) {
+            // Nothing to confirm: the server answers this read anyway.
+            direct--;
+            return -1;
+        }
+        if (!current(w)) {
             return -1;
         }
         int sx = x >> 4;
@@ -325,6 +336,7 @@ final class BlockCache {
             return -1;
         }
         keys[slot] = k;
+        filled = true;
         recent[slot >> 1] = (slot & 1) != 0;
         if (++fills == JUDGED) {
             if (hits < ENOUGH_HITS) {
@@ -341,6 +353,7 @@ final class BlockCache {
         if (valid) {
             Arrays.fill(keys, EMPTY);
             Arrays.fill(heightKeys, EMPTY);
+            filled = false;
             lastSy = NO_SECTION;
             valid = false;
             direct = WARM_UP;

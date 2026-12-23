@@ -33,7 +33,7 @@ final class Exit {
             if (!exits(thread.getValue())) {
                 continue;
             }
-            if (thread.getKey() == server || thread.getKey() == Native.owner) {
+            if (thread.getKey() == server || Native.owns(thread.getKey())) {
                 // The stop needs this thread, which is held in System.exit for good.
                 Native.log(
                         SoulCore.LOG_LEVEL_ERROR,

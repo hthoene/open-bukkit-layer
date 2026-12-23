@@ -15,8 +15,11 @@ import org.openbukkit.jvm.Native;
 public final class Ctx {
     private Ctx() {}
 
-    /** The running callback's context, or {@link MemorySegment#NULL} outside a callback. */
-    private static MemorySegment current = MemorySegment.NULL;
+    /**
+     * The address of the running callback's context, or 0 outside a callback: every callback writes
+     * it, and an object in a static field costs the collector's write barrier each time.
+     */
+    private static long current;
 
     /**
      * Counts the outermost callbacks: advanced when one starts (callbacks it causes keep it). A
@@ -39,7 +42,7 @@ public final class Ctx {
         if (deferred != null) {
             runDeferred();
         }
-        return current;
+        return MemorySegment.ofAddress(current);
     }
 
     /**
@@ -47,7 +50,7 @@ public final class Ctx {
      * {@linkplain #defer deferred} writes; {@link MemorySegment#NULL} outside a callback.
      */
     static MemorySegment ahead() {
-        return mine() ? current : MemorySegment.NULL;
+        return MemorySegment.ofAddress(mine() ? current : 0);
     }
 
     /** Writes that wait for the next owner-bound host call ({@link #defer}); null for none. */
@@ -91,7 +94,18 @@ public final class Ctx {
 
     /** The context of the callback this thread runs, {@link MemorySegment#NULL} outside one. */
     public static MemorySegment callback() {
-        return mine() ? current() : MemorySegment.NULL;
+        return MemorySegment.ofAddress(callbackAddress());
+    }
+
+    /** The address of {@link #callback}, 0 outside one. */
+    static long callbackAddress() {
+        if (!mine()) {
+            return 0;
+        }
+        if (deferred != null) {
+            runDeferred();
+        }
+        return current;
     }
 
     private static MemorySegment threadContext() {
@@ -109,15 +123,20 @@ public final class Ctx {
      * BlockCache#again} relies on it instead of asking whose callback runs).
      */
     public static void set(MemorySegment ctx) {
+        set(ctx.address());
+    }
+
+    /** {@link #set(MemorySegment)} of the context at an address, 0 for none. */
+    static void set(long ctx) {
         if (deferred != null && mine()) runDeferred();
-        if (atEnd != null && ctx.equals(MemorySegment.NULL) && mine()) {
+        if (atEnd != null && ctx == 0 && mine()) {
             java.util.List<Runnable> all = atEnd;
             atEnd = null;
             for (Runnable end : all) end.run();
         }
-        if (current.equals(MemorySegment.NULL) && !ctx.equals(MemorySegment.NULL)) outermost++;
+        if (current == 0 && ctx != 0) outermost++;
         current = ctx;
-        Native.owner = ctx.equals(MemorySegment.NULL) ? null : Thread.currentThread();
+        Native.own(ctx != 0);
         Native.epoch++;
     }
 
@@ -154,7 +173,7 @@ public final class Ctx {
 
     /** Whether this thread runs the current callback, so {@link #current} is its context. */
     public static boolean mine() {
-        return Native.owner == Thread.currentThread();
+        return Native.owns();
     }
 
     /**

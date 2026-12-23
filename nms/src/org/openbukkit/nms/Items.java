@@ -4,10 +4,13 @@ package org.openbukkit.nms;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.PatchedDataComponentMap;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 
 /**
  * Live item stacks: the layer's item stacks keep a Mojang {@code ItemStack} ({@code
@@ -18,6 +21,20 @@ import net.minecraft.world.item.ItemStackTemplate;
  */
 public final class Items {
     private Items() {}
+
+    /** Mojang's items by {@code Material} ordinal, looked up once each (the registry is frozen). */
+    private static final Item[] BY_MATERIAL = new Item[Material.values().length];
+
+    /** A stack of {@code type} without components of its own. */
+    public static ItemStack plain(Material type, int count) {
+        Item item = BY_MATERIAL[type.ordinal()];
+        if (item == null) {
+            NamespacedKey key = type.getKey();
+            item = BuiltInRegistries.ITEM.getValue(Nms.id(key.getNamespace(), key.getKey()));
+            BY_MATERIAL[type.ordinal()] = item;
+        }
+        return new ItemStack(item, count);
+    }
 
     /** What a stack was when the layer last read or wrote it. */
     private record Seen(Holder<Item> item, int count, DataComponentPatch patch) {}

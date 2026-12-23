@@ -867,7 +867,7 @@ public final class NmsMode {
 
     /** The server's copy of a Bukkit item stack ({@code CraftItemStack.asCraftCopy}). */
     public static org.bukkit.inventory.ItemStack copy(org.bukkit.inventory.ItemStack stack) {
-        return stack == null ? VItemStack.empty() : VItemStack.of(stack);
+        return VItemStack.view(stack).clone();
     }
 
     /** Gives the server the profile a plugin set on the player's mirror, when it changed. */

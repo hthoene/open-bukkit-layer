@@ -203,6 +203,8 @@ final class EventStates {
         /** How many of the events {@link #begin} is done with. */
         private int begun;
 
+        private java.util.function.Predicate<Event> stops;
+
         private boolean apart;
         /** Whether the last cancellable event alone decides (it starts with the state of those before it). */
         private boolean lastDecides;
@@ -288,6 +290,12 @@ final class EventStates {
             }
         }
 
+        /** Ends a chain after an event for which {@code stops} holds: the action is cancelled and none after it is fired. */
+        Fire stopping(java.util.function.Predicate<Event> stops) {
+            this.stops = stops;
+            return this;
+        }
+
         /** Runs {@code done} after the {@code MONITOR} stage. */
         Fire then(Runnable done) {
             this.done = done;
@@ -369,7 +377,7 @@ final class EventStates {
             if (!(e instanceof Cancellable c)) {
                 return cancelled;
             }
-            return (cancelled && !lastDecides) || c.isCancelled();
+            return (cancelled && !lastDecides) || c.isCancelled() || stops != null && stops.test(e);
         }
 
         @Override

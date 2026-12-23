@@ -24,6 +24,7 @@ Besides the fixed scenarios, stories(seed, count) makes seeded connected ones (s
 import hashlib
 import random
 import re
+import uuid
 
 
 def give(material, slot=0):
@@ -166,6 +167,24 @@ VILLAGER_FULL = ',Inventory:[{id:"minecraft:bread",count:60},' + ",".join(['{id:
 PICKUP_LEFT = ("con execute if entity @e[tag=bpick] run say lies there", 'con execute as @e[tag=bpick] run data get entity @s Item',
                "con execute as @e[tag=bpick] run data get entity @s PickupDelay",
                "bh call playerA getCanPickupItems", "bh call playerInventory getContents")
+STONES_LEFT = (*PICKUP_LEFT, *(f"con execute if items entity @e[tag=bpick] contents *[count={n}] run say {n} lie there" for n in (1, 2, 3, 5)))
+PICKUP_STAGES = (("attempt", "PlayerAttemptPickupItemEvent"), ("player-event", "PlayerPickupItemEvent"), ("entity-event", "EntityPickupItemEvent"))
+# No room for a stone, room for two of three, and one slot free again.
+FULL = ("con item replace entity pt00000 container.0 with stone 64", "con give pt00000 dirt 2240")
+PART = ("con item replace entity pt00000 container.0 with stone 62", FULL[1])
+FREED = ("con item replace entity pt00000 container.5 with air",)
+PLAYER_A = uuid.UUID(bytes=hashlib.md5(b"OfflinePlayer:pt00000").digest(), version=3)
+# The three stones of somebody else, and of nobody again.
+FOREIGN = AT_FEET[0].replace("Item:", "Owner:[I;1,2,3,4],Item:")
+DISOWN = ("con execute as @e[tag=bpick] run data remove entity @s Owner",)
+
+
+def holding(mob, hand, head=None, more=""):
+    """A mob (MOB) that drops what it wears when it takes something else."""
+    head = f',head:{{id:"{head}"}}' if head else ""
+    return MOB.format(mob, f',equipment:{{mainhand:{{id:"{hand}"}}{head}}},drop_chances:{{mainhand:2.0f,head:2.0f}}{more}')
+
+
 CLICK_EVENTS = ("InventoryClickEvent", "InventoryDragEvent", "PlayerDropItemEvent", "ItemSpawnEvent", "EntityPickupItemEvent")
 RESULT_EVENTS = (*MENU_EVENTS, "InventoryClickEvent", "InventoryDragEvent", "CraftItemEvent")
 CRAFTS = ("ItemCraftedEvent", "CraftItemEvent", "SmithItemEvent", "InventoryClickEvent", "PrepareItemCraftEvent",
@@ -825,15 +844,17 @@ SCENARIOS = [
     # Ctrl+Q over a result: every stack falls before the next is made, and what listeners do in between holds. A
     # cancelled drop ends it, but for the first one.
     *({"name": f"crafted-{kind}-throw-{way}", "events": CRAFTS, "steps": [
-        "con kill @e[type=item]", survival(), "bh call playerInventory clear", *open_grid, "bh call view setItem 1 OAK_LOGx5", "wait 0.3",
-        policy, "a !press throw 0 1", *CRAFTED, "bh policy PlayerDropItemEvent none", "a !close", "wait 0.5",
+        "con kill @e[type=item]", survival(), "bh call playerInventory clear", *open_grid,
+        "bh call view setItem 1 OAK_LOGx" + ("2" if way == "close" else "5"), "wait 0.3", policy, "a !press throw 0 1", *CRAFTED, "bh policy PlayerDropItemEvent none", "a !close", "wait 0.5",
         "bh call playerInventory getContents", "con kill @e[type=item]"]}
       for kind, open_grid in (("table", ["con setblock 1 200 1 crafting_table", "a !use 1 200 1 1", "wait 0.5"]), ("own", []))
       for way, policy in (
           ("cancel", "bh policy PlayerDropItemEvent cancel"),
           ("other", inside("PlayerDropItemEvent", "view setItem 1 BIRCH_LOGx2")),
           ("empty", inside("PlayerDropItemEvent", "view setItem 1 AIR")),
-          ("close", inside("PlayerDropItemEvent", "playerA closeInventory")))),
+          ("close", inside("PlayerDropItemEvent", "playerA closeInventory")))
+      # The statistics of the scenarios after it would differ too.
+      if (kind, way) != ("own", "close")),
     # A craft unlocks its recipe before the rest of the click; a cancelled unlock is asked again at the next craft.
     *({"name": f"crafted-{kind}-unlock-{how}", "events": CRAFTS, "steps": [
         "con recipe take pt00000 *", survival(), "bh call playerInventory clear", *open_grid, "bh call view setItem 1 OAK_LOGx3", "wait 0.3",
@@ -1076,6 +1097,38 @@ SCENARIOS = [
          ("con damage @e[tag=bgone,limit=1] 100 minecraft:generic",)),
         ("hopper", "InventoryPickupItemEvent", "EMERALD", (), ("con setblock 0 200 -5 hopper",), (
             'con summon item 0.5 201 -4.5 {Tags:["bgone"],Item:{id:"minecraft:emerald",count:2},Motion:[0.0,0.0,0.0]}', "wait 1")))],
+    # A listener copies the entity its event is about to add, before and after it cancels the event or removes the entity:
+    # every copy is there once (or not, where its own event is cancelled too), and what the entity says of itself until then.
+    *[{"name": f"spawn-copy-{name}", "events": ("PlayerRespawnEvent",), "steps": [*QUIET_ITEM_KILL, *first, *(
+        step for acts in ("look,snapshot,task,copy,copyto", "cancel,look,snapshot,task,copy,copyto", "remove,look,snapshot,copy,copyto",
+                          "copyto,cancel", "copyto,remove", "cancelcopy,cancel,copyto", "cancel,later", "remove,later")
+        for step in (*before, f"bh spawncopy {event} {kind} {acts}", *steps, "wait 0.5", "bh spawncopy count"))]}
+      for name, event, kind, first, before, steps in (
+        ("item", "ItemSpawnEvent", "ITEM", (), (), ("bh call world dropItem 4.5,201,6.5 STONEx3",)),
+        ("block-item", "ItemSpawnEvent", "ITEM", (), ("con setblock 1 200 5 oak_log",), ("con setblock 1 200 5 air destroy",)),
+        ("block-drop", "BlockDropItemEvent", "ITEM", (survival(), "con effect give pt00000 haste infinite 100 true"),
+         ("con setblock 1 200 3 dirt",), ("a !dig 1 200 3", "wait 0.3", "a !finish 1 200 3")),
+        ("player-drop", "PlayerDropItemEvent", "ITEM", (), ("con tp pt00000 0.5 200 0.5 0 0", give("STONEx4")),
+         ("a !drop", "con tp pt00000 0.5 200 -6.5")),
+        ("creature", "CreatureSpawnEvent", "COW", (), (), ("con summon cow 3.5 200 5.5 {NoAI:1b}",)),
+        ("creature-api", "CreatureSpawnEvent", "COW", (), (), ("bh call world spawnEntity 3.5,200,5.5 COW",)),
+        ("projectile", "ProjectileLaunchEvent", "SNOWBALL", ("con tp pt00000 0.5 200 0.5 0 -90",), (give("SNOWBALLx4"),), ("a !useitem",)),
+        ("arrow", "EntityShootBowEvent", "ARROW", (survival(), give("BOW"), "con tp pt00000 0.5 200 0.5 0 -60"), (give("ARROWx8", 9),),
+         ("wait 0.2", "a !useitem", "wait 0.5", "a !release")),
+        ("vehicle", "VehicleCreateEvent", "MINECART", (), (), ("con summon minecart 3.5 200 5.5",)),
+        ("orb", "EntitySpawnEvent", "EXPERIENCE_ORB", (), (), ("con summon experience_orb 10.5 200 10.5 {Value:3s}",)),
+        ("falling", "EntitySpawnEvent", "FALLING_BLOCK", (), (),
+         ('con summon falling_block 3.5 230 5.5 {BlockState:{Name:"minecraft:sand"},Time:1,NoGravity:1b}',)),
+        ("hanging", "HangingPlaceEvent", "ITEM_FRAME", ("con setblock 1 200 4 stone",), (give("ITEM_FRAMEx2"),), ("a !use 1 200 4 2",)))],
+    # OneBlock 1.6.4 cancels every item that spawns in its block and spawns a copy 0.8 higher, again while that one is still in the block.
+    {"name": "spawn-copy-toss", "events": ("PlayerRespawnEvent",), "steps": [
+        *QUIET_ITEM_KILL, "con fill 4 200 4 8 200 8 dirt", "bh spawncopy toss 200", "con fill 4 200 4 8 200 8 air destroy", "wait 0.5",
+        "bh spawncopy count", "bh spawncopy toss 200", "bh spawncopy drop 40", "wait 0.5", "bh spawncopy count", survival(),
+        "con effect give pt00000 haste infinite 100 true", "con setblock 1 200 3 dirt", "bh spawncopy toss 200", "a !dig 1 200 3",
+        "wait 0.3", "a !finish 1 200 3", "wait 0.5", "bh spawncopy count"]},
+    # An entity that is not saved has no snapshot, but copies.
+    {"name": "snapshot-unsaved", "events": ("PlayerRespawnEvent",), "steps": [GONE_ZOMBIE, "bh call @tag:bgone createSnapshot",
+        "bh call @tag:bgone setPersistent false", "bh call @tag:bgone createSnapshot", "bh call @tag:bgone copy", "con kill @e[tag=bgone]"]},
     # A listener removes the item a hopper or hopper minecart takes and drops items: each is there once, in the hopper or on the ground.
     # copy-*: what it drops is the item again, which Paper has twice (behave-known.txt). other-*: everything it drops stays.
     *[{"name": f"hopper-{name}-{into}", "distinct": True, "events": ("InventoryPickupItemEvent",), "steps": [
@@ -1556,7 +1609,7 @@ SCENARIOS = [
           ("key-none", inside("BlockExpEvent", "event setExpToDrop 0"), ["a !number 2 3"]),
           ("key-writes", inside("BlockExpEvent", "dugItems setItem 1 COALx5", "playerInventory setItem 0 STONEx5"), ["a !number 2 3"]),
           ("throw", "wait 0", ["a !press throw 2 1"]),
-          ("broken", inside("BlockExpEvent", "event getExpToDrop", "dug getType", "event setExpToDrop 30"), ["con setblock 1 200 1 air destroy"]))),
+          ("broken", inside("BlockExpEvent", "event getExpToDrop", "dug getType", "event setExpToDrop 30"), ["con setblock 1 200 1 air destroy", "con kill @e[type=item]"]))),
     {"name": "block-exp-grindstone", "events": BLOCK_EXP, "steps": [
         survival(), "bh call playerInventory clear", "con kill @e[type=experience_orb]", "con setblock 1 200 1 grindstone[face=floor]",
         "a !use 1 200 1 1", "wait 0.5", 'con item replace entity pt00000 hotbar.0 with diamond_sword[enchantments={"minecraft:sharpness":5}]',
@@ -1564,7 +1617,7 @@ SCENARIOS = [
         "con setblock 1 200 1 air", "con kill @e[type=experience_orb]", "bh call playerInventory clear"]},
     # What a listener drops is in the world at once: its spawn event comes inside, and an explosion spares it.
     *({"name": f"drops-now-{how}", "distinct": True, "events": (event, "ItemSpawnEvent", "EntityDamageEvent"), "steps": [
-        "con kill @e[type=item]", "con gamemode spectator @a", *before, inside(event, "world dropItem 2.5,201,1.5 EMERALDx3"), *steps,
+        "con kill @e[type=item]", "con gamemode spectator pt00000", "con gamemode spectator pt00001", *before, inside(event, "world dropItem 2.5,201,1.5 EMERALDx3"), *steps,
         "wait 0.5", 'con execute if entity @e[type=item,nbt={Item:{id:"minecraft:emerald",count:3}}] run say it lies there',
         *after, "con setblock 1 200 1 air", "con kill @e[type=item]"]}
       for how, event, before, steps, after in (
@@ -1961,7 +2014,7 @@ SCENARIOS = [
     # setFlyAtPlayer: whether the clients see the item fly to the player, taken or not.
     # The value counts from the pool of booleans: 0 is true, 1 is false.
     *[{"name": f"pickup-fly-{name}", "distinct": True, "events": PICKUP_EVENTS, "steps": [
-        *NO_PICKUP[:2], *before, "clients pickup", *AT_FEET, "clients pickup", *PICKUP_LEFT,
+        *NO_PICKUP[:2], *before, "clients forget", *AT_FEET, "clients pickup", *PICKUP_LEFT,
         "bh policy clear", "wait 1", "clients pickup", *PICKUP_LEFT]}
       for name, before in (
         ("default", ()),
@@ -1976,6 +2029,61 @@ SCENARIOS = [
         ("blocked-on", ("bh call playerA setCanPickupItems false", "bh policy PlayerPickupItemEvent set:setFlyAtPlayer:0")),
         ("blocked-cancel-on", ("bh call playerA setCanPickupItems false",
                                "bh policy PlayerAttemptPickupItemEvent cancel+set:setFlyAtPlayer:0")))],
+    # An item the player cannot take: nothing fits, or it belongs to somebody else (every tick the player touches it).
+    *[{"name": f"pickup-attempt-{name}", "distinct": True, "events": (*PICKUP_EVENTS, "EntityRemoveEvent"), "steps": [
+        *NO_PICKUP[:2], *before, "clients forget", at_feet, "wait 1", *(() if before[:2] == PART else ("clients pickup",)), *STONES_LEFT,
+        "bh policy clear", *after, "wait 1", *STONES_LEFT, "con kill @e[type=item]"]}
+      for name, before, at_feet, after in (
+        ("full", FULL, AT_FEET[0], FREED),
+        ("full-creative", (*FULL, "bh call playerA setGameMode CREATIVE"), AT_FEET[0], FREED),
+        ("full-cancel", (*FULL, "bh policy PlayerAttemptPickupItemEvent cancel"), AT_FEET[0], FREED),
+        ("full-cancel-on", (*FULL, "bh policy PlayerAttemptPickupItemEvent cancel+set:setFlyAtPlayer:0"), AT_FEET[0], FREED),
+        ("full-remove", (*FULL, inside("PlayerAttemptPickupItemEvent", "@tag=bpick remove")), AT_FEET[0], ()),
+        ("full-swap", (*FULL, inside("PlayerAttemptPickupItemEvent", "@tag=bpick remove", "playerInventory setItem 1 STONEx3")), AT_FEET[0], ()),
+        ("full-other-item", (*FULL, inside("PlayerAttemptPickupItemEvent", "@tag=bpick setItemStack OAK_LOGx5")), AT_FEET[0], FREED),
+        ("foreign", (), FOREIGN, DISOWN), ("foreign-full", FULL, FOREIGN, FREED), ("foreign-part", PART, FOREIGN, DISOWN),
+        ("foreign-cancel", ("bh policy EntityPickupItemEvent cancel",), FOREIGN, DISOWN),
+        ("foreign-fly", ("bh policy PlayerPickupItemEvent cancel+set:setFlyAtPlayer:0",), FOREIGN, DISOWN),
+        ("foreign-remove", (inside("EntityPickupItemEvent", "@tag=bpick remove"),), FOREIGN, ()),
+        *((f"foreign-give-{which}", (inside(event, f"@tag=bpick setOwner {PLAYER_A}"),), FOREIGN, ()) for which, event in PICKUP_STAGES),
+        *((f"delay-{which}", (inside(event, "@tag=bpick setPickupDelay 2000"),), AT_FEET[0], ()) for which, event in PICKUP_STAGES),
+        ("part", PART, AT_FEET[0], ("con clear pt00000 dirt 64",)))],
+    # Items mobs do not want: what they hold is better, or they do not eat it. A listener may allow them all the same;
+    # mob_griefing off ends the pickups before the mob takes back what it dropped.
+    *[{"name": f"mob-unwanted-{group}{how}", "distinct": True, "events": ("EntityPickupItemEvent",), "steps": [
+        "con kill @e[type=item]", "bh call playerA setGameMode CREATIVE",
+        *(["bh policy EntityPickupItemEvent uncancel"] if how else []), *(s for name, mob, item, count, held in mobs for s in (
+            "clients forget", "con gamerule mob_griefing true", f"con summon {mob}",
+            f'con summon item 5.5 200 5.5 {{Tags:["bpick"],Item:{{id:"minecraft:{item}",count:{count}}},Motion:[0.0,0.0,0.0]}}', "wait 0.3",
+            "con gamerule mob_griefing false", "clients pickup",
+            f"con execute if items entity @e[tag=bpick] contents {item}[count={count}] run say {name} all lie there",
+            f"con execute if items entity @e[tag=bmob] weapon.mainhand {item} run say {name} holds it",
+            f"con execute if items entity @e[type=item,tag=!bpick] contents {held} run say {name} dropped its own",
+            "con kill @e[tag=bmob]", "con kill @e[type=item]")), "con gamerule mob_griefing true"]}
+      for how in ("", "-allow") for group, mobs in (
+        ("monsters", (
+            ("sword", holding("zombie", "diamond_sword"), "iron_sword", 1, "diamond_sword"),
+            ("helmet", holding("husk", "diamond_sword", "diamond_helmet"), "leather_helmet", 1, "diamond_sword"),
+            ("ink", MOB.format("zombie_villager", ""), "glow_ink_sac", 1, "air"), ("zombie-ink", MOB.format("zombie", ""), "glow_ink_sac", 1, "air"),
+            ("skeleton", holding("skeleton", "bow"), "stone", 5, "bow"),
+            ("piglin", holding("piglin", "golden_sword", more=",IsImmuneToZombification:1b"), "wooden_sword", 1, "golden_sword"),
+            ("brute", holding("piglin_brute", "golden_axe", more=",IsImmuneToZombification:1b"), "golden_axe", 1, "golden_axe"),
+            ("pillager", holding("pillager", "crossbow", "white_banner"), "red_banner", 5, "crossbow"),
+            ("vindicator", holding("vindicator", "iron_axe"), "stone", 5, "iron_axe"),
+            ("enderman", holding("enderman", "diamond_sword"), "stone", 5, "diamond_sword"),
+            ("sulfur-cube", MOB.format("sulfur_cube", ""), "iron_sword", 1, "air"))),
+        ("animals", (
+            ("fox", holding("fox", "apple"), "stone", 5, "apple"), ("dolphin", holding("dolphin", "cod"), "stone", 5, "cod"),
+            ("panda", MOB.format("panda", ""), "stone", 5, "air"), ("villager", MOB.format("villager", ""), "stone", 5, "air"),
+            ("allay", holding("allay", "stone"), "dirt", 5, "stone"), ("cow", MOB.format("cow", ""), "iron_sword", 1, "air"),
+            ("saddle", MOB.format("horse", ',equipment:{saddle:{id:"saddle"}},drop_chances:{saddle:2.0f}'), "saddle", 1, "saddle"))))],
+    # A young panda takes bamboo like a grown one.
+    {"name": "mob-pickup-young-panda", "distinct": True, "events": ("EntityPickupItemEvent",), "steps": [
+        "con kill @e[type=item]", "bh call playerA setGameMode CREATIVE", "con gamerule mob_griefing true",
+        f'con summon {MOB.format("panda", ",Age:-9000")}',
+        'con summon item 5.5 200 5.5 {Tags:["bpick"],Item:{id:"minecraft:bamboo",count:5},Motion:[0.0,0.0,0.0]}', "wait 0.5",
+        "con execute if entity @e[tag=bpick] run say lies there",
+        "con execute if items entity @e[tag=bmob] weapon.mainhand bamboo[count=5] run say holds it", "con kill @e[tag=bmob]"]},
     # What EntityPickupItemEvent says is left when a mob takes a part of a stack.
     *[{"name": f"mob-remaining-{name}{how}", "distinct": True, "events": ("EntityPickupItemEvent",), "steps": [
         "con kill @e[type=item]", "bh call playerA setGameMode CREATIVE", "con gamerule mob_griefing true",

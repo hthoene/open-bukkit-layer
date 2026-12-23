@@ -341,8 +341,10 @@ def run_steps(side, steps, results, label):
         elif word == "rejoin":
             side.rejoin()
         elif word == "clients":
-            # The effects of this kind the bots' clients got since the last such step.
+            # The effects of this kind the bots' clients got since the last such step ("forget": only drops them).
             got = st.step(side, "view x", [])[1]
+            if rest == "forget":
+                continue
             results.setdefault(label + "/calls", []).append({"call": "clients", "args": [rest], "r": {
                 bot: [line for line in lines if line.startswith("view: got " + rest)] for bot, lines in sorted(got.items())}})
         elif word in st.BOTS:

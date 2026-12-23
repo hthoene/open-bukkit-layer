@@ -208,19 +208,34 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default org.bukkit.entity.EntitySnapshot createSnapshot() {
-        if (this instanceof VEntity v
-                && (v.removedData != null
-                        || v.kept(VEntity.KEPT_CONVERTED, 0) != 0
-                        || !VWorldGaps.Unspawned.isUnspawned(this)
-                                && VEntityKinds.detached(this) == null
-                                && !isValid())) {
-            // as Paper: a removed entity (killed, discarded, converted) is not saved
-            return null;
-        }
+        // as Paper: a removed entity (killed, discarded, converted) and an unsaved one are not saved
+        if (this instanceof VEntity v && v.removed()) return null;
+        Map<String, Object> data = VEntityKinds.detached(this);
+        boolean saved = data == null
+                ? isPersistent()
+                : !(data.get("Bukkit.persist") instanceof Number persist && persist.intValue() == 0);
+        if (!saved) return null;
         return snapshotNow();
     }
 
-    /** The entity's data as a snapshot; copies take it even of a converted entity, as on Paper. */
+    /** The snapshot a copy is made of: as on Paper also of a removed entity, while the layer has its data. */
+    private org.bukkit.entity.EntitySnapshot copied() {
+        if (this instanceof org.bukkit.entity.HumanEntity) {
+            throw new UnsupportedOperationException("Cannot copy human entities"); // as Paper
+        }
+        boolean lost = this instanceof VEntity v
+                && v.removedData == null
+                && v.kept(VEntity.KEPT_CONVERTED, 0) == 0
+                && VEntityKinds.detached(this) == null
+                && v.removed();
+        org.bukkit.entity.EntitySnapshot snapshot = lost ? null : snapshotNow();
+        if (snapshot == null) {
+            throw new IllegalArgumentException("Error creating new entity.");
+        }
+        return snapshot;
+    }
+
+    /** The entity's data as a snapshot. */
     private org.bukkit.entity.EntitySnapshot snapshotNow() {
         Map<String, Object> data = summonData();
         if (data == null) {
@@ -262,8 +277,16 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
                 throw new IllegalArgumentException("Location has no world");
             }
             Entity e = createEntity(to.getWorld());
+            // Paper's setPos: the place of the location, the turn of the entity
+            Location at = to.clone();
+            at.setYaw(e.getYaw());
+            at.setPitch(e.getPitch());
+            Map<String, Object> data = VEntityKinds.detached(e);
+            if (data.containsKey("block_pos")) {
+                data.put("block_pos", new int[] {to.getBlockX(), to.getBlockY(), to.getBlockZ()});
+            }
             // Paper's World.addEntity: the copy also when a listener cancelled its spawn
-            if (VWorldGaps.Unspawned.add(e, to, to.getWorld()) == null) {
+            if (VWorldGaps.Unspawned.add(e, at, to.getWorld()) == null) {
                 throw new IllegalArgumentException("Could not spawn " + type + " at " + to);
             }
             return e;
@@ -273,29 +296,13 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     /** A copy of the entity with all its data, in no world yet ({@code World.addEntity} spawns it). */
     @Override
     default Entity copy() {
-        if (this instanceof org.bukkit.entity.HumanEntity) {
-            throw new UnsupportedOperationException("Cannot copy human entities"); // as Paper
-        }
-        org.bukkit.entity.EntitySnapshot snapshot =
-                this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0 ? snapshotNow() : createSnapshot();
-        if (snapshot == null) {
-            throw new IllegalArgumentException("Error creating new entity.");
-        }
-        return VWorldGaps.Unspawned.create(
-                (VWorld) getWorld(), getType(), getLocation(), VEntityKinds.compound(snapshot.getAsString()));
+        String data = copied().getAsString();
+        return VWorldGaps.Unspawned.create((VWorld) getWorld(), getType(), getLocation(), VEntityKinds.compound(data));
     }
 
     @Override
     default Entity copy(Location to) {
-        if (this instanceof org.bukkit.entity.HumanEntity) {
-            throw new UnsupportedOperationException("Cannot copy human entities"); // as Paper
-        }
-        org.bukkit.entity.EntitySnapshot snapshot =
-                this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0 ? snapshotNow() : createSnapshot();
-        if (snapshot == null) {
-            throw new IllegalArgumentException("Error creating new entity.");
-        }
-        return snapshot.createEntity(to);
+        return copied().createEntity(to);
     }
 
     @Override

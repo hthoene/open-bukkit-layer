@@ -593,8 +593,23 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return unadded ? !(this instanceof VEntity v && v.removedData != null) : isValid();
     }
 
+    /**
+     * Paper's {@code isRemoved}: the entity left its world or was removed. One that is only not in
+     * a world yet (its own spawn event runs, a plugin made it) is not valid, but not removed.
+     */
+    final boolean removed() {
+        if (this instanceof VEntity v) {
+            if (v.removedData != null || v.removedInSpawnEvent || v.kept(VEntity.KEPT_CONVERTED, 0) != 0) return true;
+            var state = VWorldGaps.Unspawned.state(v);
+            if (state != null) return state.removed;
+            if (VEntityKinds.detached(v) != null) return false;
+        }
+        return !unadded && !awaitsSpawn() && !isValid();
+    }
+
     boolean awaitsSpawn() {
-        return pendingEpoch >= 0 && (pendingEpoch == Native.epoch || inAnnouncingEvent);
+        return pendingEpoch >= 0
+                && (pendingEpoch == Native.epoch || inAnnouncingEvent || this instanceof VEntity v && v.inSpawnEvent);
     }
 
     /**
@@ -618,6 +633,21 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             } finally {
                 inAnnouncingEvent = false;
             }
+        });
+    }
+
+    /**
+     * {@code fire}, an event about this entity before the server adds it. What Paper does with one
+     * its listeners refuse ({@code refused}): {@code discards} removes it, else it is only never
+     * added; either way it still answers and is copied afterwards.
+     */
+    EventStates.Fire unaddedIn(EventStates.Fire fire, java.util.function.BooleanSupplier refused, boolean discards) {
+        unadded = true;
+        return fire.then(() -> {
+            unadded = false;
+            if (!refused.getAsBoolean()) return;
+            if (discards) ((VEntityCommon) this).keepRemoved();
+            else ((VEntityCommon) this).neverAdded();
         });
     }
 

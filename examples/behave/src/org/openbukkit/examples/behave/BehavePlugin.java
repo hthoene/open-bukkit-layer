@@ -179,6 +179,7 @@ public final class BehavePlugin extends JavaPlugin {
             case "model" -> model();
             case "large" -> LargeItems.run(a[0], fixture.a(), fixture.world());
             case "copies" -> ItemCopies.run(a[0], fixture.a(), fixture.world());
+            case "spawncopy" -> SpawnCopies.run(a, fixture.a(), fixture.world());
             case "death" -> DeathItems.run(a, fixture.a(), fixture.world(), fixture);
             default -> Map.of("error", "unknown command " + cmd);
         };
@@ -357,6 +358,8 @@ public final class BehavePlugin extends JavaPlugin {
                 return Float.parseFloat(w);
             } else if (c == boolean.class || c == Boolean.class) {
                 return w.equals("true") || w.equals("false") ? Boolean.parseBoolean(w) : NO;
+            } else if (c == java.util.UUID.class) {
+                return java.util.UUID.fromString(w);
             } else if (c == String.class) {
                 return w.replace('_', ' ');
             } else if (Component.class.isAssignableFrom(c)) {

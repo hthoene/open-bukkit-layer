@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.PortalType;
@@ -107,6 +109,8 @@ final class EntityEvents {
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
             case SoulEvents.EVENT_ENTITY_PICKUP_ITEM -> pickup(h.reinterpret(SoulEvents.PickupEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_PICKUP_ATTEMPT ->
+                pickupAttempt(h.reinterpret(SoulEvents.PickupAttemptEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_TAME -> tame(h.reinterpret(SoulEvents.TameEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_BREED -> breed(h.reinterpret(SoulEvents.BreedEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_PORTAL -> portal(h.reinterpret(SoulEvents.PortalEvent.SIZE));
@@ -131,12 +135,65 @@ final class EntityEvents {
         Events.need(SoulEvents.EVENT_ENTITY_PICKUP_ITEM);
     }
 
+    /** How often a plugin set the pickup delay of an item: the pickup events only read it after a change. */
+    static final AtomicInteger PICKUP_DELAYS = new AtomicInteger();
+
     private static Events.State pickup(MemorySegment e) {
+        if (!pickupHeard()) {
+            return null;
+        }
+        int count = e.get(JAVA_INT, SoulEvents.PickupEvent.count);
+        int amount = WorldEvents.stack(e, SoulEvents.PickupEvent.item).getAmount();
+        boolean animated = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.PickupEvent.SIZE;
+        return pickup(
+                e,
+                entity(e, SoulEvents.PickupEvent.entity),
+                uuid(e, SoulEvents.PickupEvent.item_entity),
+                true,
+                Math.max(0, amount - count),
+                animated ? SoulEvents.PickupEvent.animation : -1);
+    }
+
+    /**
+     * An item the player touches and cannot take, every tick: Paper calls the attempt alone when
+     * nothing of it fits, all three events when it belongs to somebody else.
+     */
+    private static Events.State pickupAttempt(MemorySegment e) {
+        int fits = e.get(JAVA_INT, SoulEvents.PickupAttemptEvent.fits);
+        if (fits == 0 ? !Events.listens(org.bukkit.event.player.PlayerAttemptPickupItemEvent.class) : !pickupHeard()) {
+            return null;
+        }
+        return pickup(
+                e,
+                entity(e, SoulEvents.PickupAttemptEvent.player),
+                uuid(e, SoulEvents.PickupAttemptEvent.item_entity),
+                fits > 0,
+                Math.max(0, e.get(JAVA_INT, SoulEvents.PickupAttemptEvent.amount) - fits),
+                SoulEvents.PickupAttemptEvent.animation);
+    }
+
+    /** Whether anybody hears of a pickup, or a player may not pick up items. */
+    @SuppressWarnings("deprecation")
+    private static boolean pickupHeard() {
+        return pickupsBlocked
+                || EventStates.listens(
+                        EntityPickupItemEvent.class,
+                        org.bukkit.event.player.PlayerAttemptPickupItemEvent.class,
+                        org.bukkit.event.player.PlayerPickupItemEvent.class);
+    }
+
+    /**
+     * The pickup events of {@code picker} in Paper's order.
+     *
+     * @param fits whether some of the item fits: else only the attempt is called
+     * @param animation where the record holds the animation, negative if it has none
+     */
+    private static Events.State pickup(
+            MemorySegment e, Entity picker, UUID itemId, boolean fits, int remaining, long animation) {
         boolean attempt = Events.listens(org.bukkit.event.player.PlayerAttemptPickupItemEvent.class);
         @SuppressWarnings("deprecation")
         boolean legacy = Events.listens(org.bukkit.event.player.PlayerPickupItemEvent.class);
-        if (!Events.listens(EntityPickupItemEvent.class) && !attempt && !legacy && !pickupsBlocked
-                || !(entity(e, SoulEvents.PickupEvent.entity) instanceof LivingEntity who)) {
+        if (!(picker instanceof LivingEntity who)) {
             return null;
         }
         boolean blocked = pickupsBlocked && who instanceof Player p && !p.getCanPickupItems();
@@ -145,13 +202,10 @@ final class EntityEvents {
         if (w == null && who.getWorld() instanceof VWorld own) {
             w = own;
         }
-        Entity picked = WorldEvents.entity(w, uuid(e, SoulEvents.PickupEvent.item_entity), "minecraft:item");
+        Entity picked = WorldEvents.entity(w, itemId, "minecraft:item");
         if (!(picked instanceof Item item)) {
             return null;
         }
-        int count = e.get(JAVA_INT, SoulEvents.PickupEvent.count);
-        int remaining =
-                Math.max(0, WorldEvents.stack(e, SoulEvents.PickupEvent.item).getAmount() - count);
         // Paper: a player's attempt first, then the old player event and the entity event.
         List<Event> events = new ArrayList<>();
         if (who instanceof Player p) {
@@ -159,11 +213,11 @@ final class EntityEvents {
                 events.add(new org.bukkit.event.player.PlayerAttemptPickupItemEvent(p, item, remaining));
             }
             // A listener of one may forbid or allow the next, which nobody else has to hear.
-            if (attempt || legacy || blocked) {
+            if (fits && (attempt || legacy || blocked)) {
                 events.add(legacyPickup(p, item, remaining));
             }
         }
-        if (Events.listens(EntityPickupItemEvent.class) || !events.isEmpty()) {
+        if (fits && (Events.listens(EntityPickupItemEvent.class) || !events.isEmpty())) {
             events.add(new EntityPickupItemEvent(who, item, remaining));
         }
         if (events.isEmpty()) {
@@ -171,6 +225,9 @@ final class EntityEvents {
         }
         // Paper calls each of them in turn, the next only while the one before went through. All but
         // the attempt start cancelled for a player that may not pick up items when they are called.
+        // A delay the attempt sets ends the pickup, one the others set does nothing.
+        int delays = PICKUP_DELAYS.get();
+        BooleanSupplier delayed = () -> PICKUP_DELAYS.get() != delays && item.isValid() && item.getPickupDelay() > 0;
         return new EventStates.Fire(e, events, null)
                 .chain()
                 .inTurn()
@@ -182,7 +239,14 @@ final class EntityEvents {
                         ((org.bukkit.event.Cancellable) event).setCancelled(true);
                     }
                 })
-                .then(() -> animate(e, events));
+                .stopping(event ->
+                        event instanceof org.bukkit.event.player.PlayerAttemptPickupItemEvent && delayed.getAsBoolean())
+                .then(() -> {
+                    animate(e, events, animation);
+                    if (fits && e.get(JAVA_INT, SoulCore.EventHeader.cancelled) == 0 && delayed.getAsBoolean()) {
+                        item.setPickupDelay(0);
+                    }
+                });
     }
 
     /**
@@ -191,8 +255,8 @@ final class EntityEvents {
      * cancelled shows nothing. The record is written only where that differs from the server's way.
      */
     @SuppressWarnings("deprecation")
-    private static void animate(MemorySegment e, List<Event> events) {
-        if (e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.PickupEvent.SIZE) {
+    private static void animate(MemorySegment e, List<Event> events, long animation) {
+        if (animation < 0) {
             return;
         }
         boolean fly = true;
@@ -210,10 +274,7 @@ final class EntityEvents {
             }
         }
         if (stopped ? fly : !fly) {
-            e.set(
-                    JAVA_INT,
-                    SoulEvents.PickupEvent.animation,
-                    fly ? SoulEvents.PICKUP_ANIMATION_ALWAYS : SoulEvents.PICKUP_ANIMATION_NEVER);
+            e.set(JAVA_INT, animation, fly ? SoulEvents.PICKUP_ANIMATION_ALWAYS : SoulEvents.PICKUP_ANIMATION_NEVER);
         }
     }
 
@@ -420,7 +481,8 @@ final class EntityEvents {
                         instanceof Item item)) {
             return null;
         }
-        return EventStates.Fire.of(e, new EntityDropItemEvent(dropper, item));
+        var event = new EntityDropItemEvent(dropper, item);
+        return ((VEntity) item).unaddedIn(EventStates.Fire.of(e, event), event::isCancelled, false);
     }
 
     private static Events.State launch(MemorySegment e) {
@@ -442,7 +504,9 @@ final class EntityEvents {
         if (Events.listens(ProjectileLaunchEvent.class)) {
             events.add(new ProjectileLaunchEvent(projectile));
         }
-        return events.isEmpty() ? null : new EventStates.Fire(e, events, null);
+        if (events.isEmpty()) return null;
+        var fire = new EventStates.Fire(e, events, null);
+        return ((VEntity) projectile).unaddedIn(fire, fire::cancelled, true);
     }
 
     @SuppressWarnings("deprecation")

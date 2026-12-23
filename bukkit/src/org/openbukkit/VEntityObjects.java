@@ -911,6 +911,7 @@ final class VEntityObjects {
 
         @Override
         default void setPickupDelay(int delay) {
+            EntityEvents.PICKUP_DELAYS.incrementAndGet();
             merge(this, "PickupDelay", (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, delay)));
         }
 

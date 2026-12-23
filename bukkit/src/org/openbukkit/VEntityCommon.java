@@ -861,8 +861,8 @@ public abstract class VEntityCommon extends VEntityBase {
         if (this instanceof org.bukkit.entity.minecart.CommandMinecart
                 && NativeProps.hasEntities28()
                 && VEntityTraits.placed(this)) {
-            String json = NativeProps.actText(
-                    this, SoulEntities.ENTITY_ACTION_COMMAND_BLOCK_NAME, "CommandMinecart.getName");
+            String json =
+                    NativeProps.actText(this, SoulEntities.ENTITY_ACTION_COMMAND_BLOCK_NAME, "CommandMinecart.getName");
             return json.isEmpty()
                     ? "@"
                     : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()

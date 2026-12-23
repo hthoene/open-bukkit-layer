@@ -206,10 +206,7 @@ final class VEntityTraits {
 
     /** Whether the entity is in its world: not before its spawn or after its removal. */
     static boolean placed(Entity e) {
-        return VEntityKinds.detached(e) == null
-                && e instanceof VEntity v
-                && v.removedData == null
-                && v.shadow == null;
+        return VEntityKinds.detached(e) == null && e instanceof VEntity v && v.removedData == null && v.shadow == null;
     }
 
     /** A UUID property, null for none (the nil UUID). */

@@ -78,12 +78,11 @@ public abstract class VContainerState extends VTileState implements Container {
         if (!tile.writesThrough() || !NativeProps.hasBlocks16()) {
             return null;
         }
-        int prop =
-                switch (value) {
-                    case SEED -> SoulBlocks.BLOCK_PROP_LOOT_SEED;
-                    case LAST_FILLED -> SoulBlocks.BLOCK_PROP_LOOT_LAST_FILLED;
-                    case NEXT_REFILL -> SoulBlocks.BLOCK_PROP_LOOT_NEXT_REFILL;
-                };
+        int prop = switch (value) {
+            case SEED -> SoulBlocks.BLOCK_PROP_LOOT_SEED;
+            case LAST_FILLED -> SoulBlocks.BLOCK_PROP_LOOT_LAST_FILLED;
+            case NEXT_REFILL -> SoulBlocks.BLOCK_PROP_LOOT_NEXT_REFILL;
+        };
         return NativeProps.blockLong(tile, prop, value.what);
     }
 

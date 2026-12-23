@@ -159,13 +159,17 @@ public final class Api {
     }
 
     /**
-     * Adds a handle for every stack that is not empty; the failure of one the server refuses. The
+     * Adds a handle for every stack that is not empty ({@code slots}: an empty one keeps its place);
+     * the failure of one the server refuses. The
      * others still count: a list left as it was would give items a plugin took a second time.
      */
-    static RuntimeException stacks(List<org.bukkit.inventory.ItemStack> stacks, List<Long> handles) {
+    static RuntimeException stacks(List<org.bukkit.inventory.ItemStack> stacks, List<Long> handles, boolean slots) {
         RuntimeException refused = null;
         for (org.bukkit.inventory.ItemStack stack : stacks) {
-            if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) continue;
+            if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
+                if (slots) handles.add(SoulCore.ITEM_STACK_EMPTY);
+                continue;
+            }
             try {
                 handles.add(stack(VItemStack.snbt(stack)));
             } catch (RuntimeException e) {

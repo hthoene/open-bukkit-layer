@@ -215,11 +215,6 @@ final class VEntityMinecarts {
         }
 
         @Override
-        default boolean isIgnited() {
-            return getFuseTicks() > -1;
-        }
-
-        @Override
         default float getYield() {
             return floatOf(this, "explosion_power", VEntityMobsMore.TNT_POWER);
         }
@@ -231,7 +226,7 @@ final class VEntityMinecarts {
 
         @Override
         default float getExplosionSpeedFactor() {
-            return floatOf(this, "explosion_speed_factor", 0.75f);
+            return floatOf(this, "explosion_speed_factor", 1f);
         }
 
         @Override

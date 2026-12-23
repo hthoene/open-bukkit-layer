@@ -183,7 +183,10 @@ interface VWorldGaps extends World {
             private final Map<Integer, Double> afterSpawn = new java.util.concurrent.ConcurrentHashMap<>();
 
             private static boolean afterSpawn(int property) {
-                return property == SoulEntities.PROP_VISIBLE_BY_DEFAULT || property == SoulEntities.PROP_INVISIBLE;
+                // (a panda's sitting is in no save)
+                return property == SoulEntities.PROP_VISIBLE_BY_DEFAULT
+                        || property == SoulEntities.PROP_INVISIBLE
+                        || property == SoulEntities.PROP_SITTING;
             }
 
             private static String key(int property) {

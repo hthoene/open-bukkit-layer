@@ -77,7 +77,7 @@ final class Events {
             Map.entry("io/papermc/paper/event/player/AsyncChatDecorateEvent", SoulEvents.EVENT_PLAYER_CHAT),
             Map.entry("org/bukkit/event/player/PlayerChatEvent", SoulEvents.EVENT_PLAYER_CHAT),
             Map.entry("org/bukkit/event/player/PlayerCommandPreprocessEvent", SoulEvents.EVENT_PLAYER_COMMAND),
-            Map.entry("io/papermc/paper/event/player/AsyncChatCommandDecorateEvent", SoulEvents.EVENT_PLAYER_COMMAND),
+            Map.entry("io/papermc/paper/event/player/AsyncChatCommandDecorateEvent", ClientEvents.decorateKind()),
             Map.entry("org/bukkit/event/player/PlayerTeleportEvent", SoulEvents.EVENT_PLAYER_TELEPORT),
             Map.entry("org/bukkit/event/player/PlayerRespawnEvent", RespawnEvents.KIND),
             Map.entry("com/destroystokyo/paper/event/player/PlayerPostRespawnEvent", SoulEvents.EVENT_PLAYER_RESPAWN),
@@ -1292,10 +1292,11 @@ final class Events {
 
     /**
      * Paper's {@code AsyncChatCommandDecorateEvent} of a command line (without its slash) of a player or, with
-     * {@code player} null, the console: the changed command line, or null when it stays.
+     * {@code player} null, the console: the changed command line, or null when it stays. For servers before events
+     * 1.55, newer ones ask for the message itself ({@link ClientEvents#commandMessage}).
      */
     static String decorateCommand(Player player, String commandLine) {
-        if (!listens(io.papermc.paper.event.player.AsyncChatCommandDecorateEvent.class)) {
+        if (NativeProps.hasEvents55() || !listens(io.papermc.paper.event.player.AsyncChatCommandDecorateEvent.class)) {
             return null;
         }
         String[] parts = commandLine.split(" ", 2);

@@ -877,11 +877,15 @@ public abstract class VEntityCommon extends VEntityBase {
         return b.toString();
     }
 
-    /** Vanilla's name of an entity without a custom one: its type's, a dropped item's that of its stack. */
+    /** Vanilla's name of an entity without a custom one: its type's, a dropped item's that of its stack, a command minecart's "@". */
     private net.kyori.adventure.text.Component typeName() {
         if (this instanceof org.bukkit.entity.Item item) {
             return net.kyori.adventure.text.Component.translatable(
                     item.getItemStack().translationKey());
+        }
+        // a command minecart answers with the name of its command block, "@" without one
+        if (this instanceof org.bukkit.entity.minecart.CommandMinecart) {
+            return net.kyori.adventure.text.Component.text("@");
         }
         EntityType type = getType();
         return type == EntityType.UNKNOWN

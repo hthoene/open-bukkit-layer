@@ -321,12 +321,12 @@ final class VEntityMobs {
     public interface KSittable extends Sittable {
         @Override
         default boolean isSitting() {
-            return bool(this, "Sitting");
+            return VEntityTraits.sitting(this, () -> bool(this, "Sitting"));
         }
 
         @Override
         default void setSitting(boolean sitting) {
-            merge(this, "Sitting", b(sitting));
+            VEntityTraits.setSitting(this, sitting, () -> merge(this, "Sitting", b(sitting)));
         }
     }
 
@@ -334,18 +334,20 @@ final class VEntityMobs {
     public interface KCamelSitting extends org.bukkit.entity.Camel {
         @Override
         default boolean isSitting() {
-            return VEntityKinds.longOf(this, "LastPoseTick", 0) < 0;
+            return VEntityTraits.sitting(this, () -> VEntityKinds.longOf(this, "LastPoseTick", 0) < 0);
         }
 
         @Override
         default void setSitting(boolean sitting) {
-            if (sitting == isSitting()) {
-                return;
-            }
-            long now = VEntityKinds.detached(this) != null
-                    ? 1
-                    : Math.max(1, getWorld().getGameTime());
-            merge(this, "LastPoseTick", sitting ? -now : now);
+            VEntityTraits.setSitting(this, sitting, () -> {
+                if (sitting == isSitting()) {
+                    return;
+                }
+                long now = VEntityKinds.detached(this) != null
+                        ? 1
+                        : Math.max(1, getWorld().getGameTime());
+                merge(this, "LastPoseTick", sitting ? -now : now);
+            });
         }
     }
 

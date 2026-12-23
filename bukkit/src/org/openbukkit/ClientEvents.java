@@ -475,6 +475,13 @@ final class ClientEvents {
         }
 
         @Override
+        void adopt(boolean cancelled) {
+            if (event != null) {
+                event.setCancelled(cancelled);
+            }
+        }
+
+        @Override
         void stage(EventPriority p) {
             if (event != null) {
                 Layer.server.pluginManager.call(event, p);
@@ -495,7 +502,8 @@ final class ClientEvents {
                             SoulCore.TEXT_FORMAT_PLAIN);
                 }
             }
-            if (p != EventPriority.HIGHEST) {
+            // Also without a Bukkit listener another plugin of the server stops the line.
+            if (p != EventPriority.HIGHEST || cancelled()) {
                 return;
             }
             if (bukkitCommand(line) != null) {

@@ -36,7 +36,6 @@ final class MenuLocks {
         if (player == null || !Events.listens(BlockLockCheckEvent.class)) {
             return null;
         }
-        boolean allowed = e.get(JAVA_INT, SoulEvents.MenuLockEvent.allowed) != 0;
         VInventoryView opening = player.openingMenu ? player.pendingView : null;
         if (opening != null) {
             // The layer asked its listeners before the menu's open event.
@@ -49,7 +48,8 @@ final class MenuLocks {
             return null;
         }
         return EventStates.Fire.of(e, event).then(() -> {
-            boolean opens = opens(event, allowed);
+            // the answer as another plugin of the server left it
+            boolean opens = opens(event, e.get(JAVA_INT, SoulEvents.MenuLockEvent.allowed) != 0);
             e.set(JAVA_INT, SoulEvents.MenuLockEvent.allowed, opens ? 1 : 0);
             e.set(JAVA_INT, SoulEvents.MenuLockEvent.notify, 0);
             if (!opens) tell(event);

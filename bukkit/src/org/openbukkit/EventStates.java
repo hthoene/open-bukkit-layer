@@ -302,6 +302,15 @@ final class EventStates {
             done();
         }
 
+        @Override
+        void adopt(boolean cancelled) {
+            for (Event e : events) {
+                if (e instanceof Cancellable c) {
+                    c.setCancelled(cancelled);
+                }
+            }
+        }
+
         /** Whether the events up to {@code e} cancel the action. */
         private boolean next(boolean cancelled, Event e) {
             if (!(e instanceof Cancellable c)) {

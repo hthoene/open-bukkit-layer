@@ -66,7 +66,8 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             org.bukkit.Location location,
             java.util.Map<String, Object> data,
             String nbt,
-            java.util.Map<String, KeptAttribute> attributes) {}
+            java.util.Map<String, KeptAttribute> attributes,
+            PlayerRecords records) {}
 
     /** An attribute of a kept state. */
     record KeptAttribute(double[] values, java.util.List<VEntity.Modifier> modifiers) {}
@@ -147,7 +148,8 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
                 getLocation(),
                 VEntityData.of((VPlayer) this).snapshot(),
                 NativeAccess.entityData(this),
-                ((VEntity) this).attributesNow());
+                ((VEntity) this).attributesNow(),
+                PlayerRecords.take(uuid));
     }
 
     /** Whether the session ended and this handle answers from its final state. */
@@ -219,6 +221,12 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     final KeptAttribute finalAttribute(String key) {
         Final last = view();
         return last == null ? null : last.attributes.get(key);
+    }
+
+    /** The statistics and advancements of an ended session; null while it runs or when they were not taken. */
+    final PlayerRecords finalRecords() {
+        Final last = view();
+        return last == null ? null : last.records;
     }
 
     /** The client brand of an ended session, as Paper keeps it; null while it runs. */
@@ -430,19 +438,39 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     // ----- Statistics
 
     private int statistic(String criteria) {
+        PlayerRecords.asked();
+        PlayerRecords last = finalRecords();
+        if (last != null) {
+            return last.statistic(criteria);
+        }
         return live(() -> {
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
-            Ctx.check(
-                    SoulPlayers.statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), out),
-                    "Player statistic " + criteria);
+            int status = SoulPlayers.statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), out);
+            if (status == SoulCore.STATUS_NOT_FOUND && finalRecords() instanceof PlayerRecords left) {
+                return left.statistic(criteria); // the read waited for the world while the player quit
+            }
+            Ctx.check(status, "Player statistic " + criteria);
             return out.get(JAVA_INT, 0);
         });
+    }
+
+    /** A read and write of the statistics: of the final state once the session ended, as {@link #keepFinal}. */
+    private void changeStatistics(Runnable action) {
+        if (ended() && finalRecords() != null) {
+            action.run();
+        } else {
+            change(action);
+        }
     }
 
     private void statistic(String criteria, int value) {
         if (value < 0) {
             throw new IllegalArgumentException("Value must be greater than or equal to 0");
+        }
+        if (ended() && finalRecords() instanceof PlayerRecords last) {
+            last.statistic(criteria, value);
+            return;
         }
         change(() -> {
             var s = Native.scratch();
@@ -456,14 +484,15 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         if (amount <= 0) {
             throw new IllegalArgumentException("Amount must be greater than 0");
         }
-        change(() -> statistic(criteria, (int) Math.min(Integer.MAX_VALUE, (long) statistic(criteria) + amount)));
+        changeStatistics(() ->
+                statistic(criteria, (int) Math.min(Integer.MAX_VALUE, (long) statistic(criteria) + amount)));
     }
 
     private void subtract(String criteria, int amount) {
         if (amount <= 0) {
             throw new IllegalArgumentException("Amount must be greater than 0");
         }
-        change(() -> statistic(criteria, statistic(criteria) - amount));
+        changeStatistics(() -> statistic(criteria, statistic(criteria) - amount));
     }
 
     @Override

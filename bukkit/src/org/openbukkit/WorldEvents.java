@@ -116,10 +116,6 @@ final class WorldEvents {
         if (kinds.contains(SoulEvents.EVENT_PRE_CREATURE_SPAWN)) {
             kinds.add(SoulEvents.EVENT_ENTITY_SPAWN);
         }
-        // AsyncChatCommandDecorateEvent decorates the console's chat commands too, before events 1.55.
-        if (!NativeProps.hasEvents55() && kinds.contains(SoulEvents.EVENT_PLAYER_COMMAND)) {
-            kinds.add(SoulEvents.EVENT_SERVER_COMMAND);
-        }
         // PlayerPickupArrowEvent shares the handler list of PlayerPickupItemEvent (the item kind).
         if (kinds.contains(SoulEvents.EVENT_ENTITY_PICKUP_ITEM)) {
             kinds.add(SoulEvents.EVENT_PLAYER_PICKUP_ARROW);

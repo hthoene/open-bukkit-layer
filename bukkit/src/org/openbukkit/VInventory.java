@@ -83,9 +83,22 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
         return VItemStack.Slots.raw(slot(index));
     }
 
+    /** The result slot of a crafter's menu this inventory is the top of, else null. */
+    CrafterResult crafterResult() {
+        return null;
+    }
+
     /** The slots of {@link #getContents} and of what searches it: all but a crafter's result. */
     int contentsSize() {
         return getSize();
+    }
+
+    /**
+     * Whether an empty slot counts as free ({@link #firstEmpty}, {@link #addItem}): not in Paper's
+     * crafting inventories, whose contents have air there.
+     */
+    boolean hasFreeSlots() {
+        return true;
     }
 
     /** Slots that {@link #addItem} and {@link #getStorageContents} use. */
@@ -177,7 +190,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
                     amount -= add;
                 }
             }
-            for (int i = 0; i < size && amount > 0; i++) {
+            for (int i = 0; i < size && hasFreeSlots() && amount > 0; i++) {
                 VItemStack s = slot(i);
                 if ((s == null || s.isEmpty()) && max > 0) {
                     int add = Math.min(max, amount);
@@ -339,6 +352,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public int firstEmpty() {
+        if (!hasFreeSlots()) return -1;
         for (int i = 0; i < storageSize(); i++) {
             VItemStack s = slot(i);
             if (s == null || s.isEmpty()) {

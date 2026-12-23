@@ -97,6 +97,7 @@ public abstract class VInventoryView implements InventoryView {
 
     static VInventoryView create(VPlayer player, VInventory top, Component title) {
         if (top instanceof VBlockInventory block) top = block.shownTo(player);
+        else if (top instanceof VCustomInventory custom) top = custom.shownTo(player);
         try {
             @SuppressWarnings("unchecked")
             Class<VInventoryView> typed = top instanceof VMenuInventory m
@@ -252,7 +253,9 @@ public abstract class VInventoryView implements InventoryView {
         // the menu slot's stack as Paper mirrors it: an empty one is air, not null; the view of a
         // plugin's own inventory or an ender chest it opened hands out the inventories' stacks (null for an empty slot)
         ItemStack item = inv.getItem(convertSlot(slot));
-        return item == null && !(top instanceof VCustomInventory || top instanceof VEnderChest)
+        return item == null
+                        && !(top instanceof VCustomInventory && top.crafterResult() == null
+                                || top instanceof VEnderChest)
                 ? VItemStack.empty()
                 : item;
     }

@@ -96,6 +96,7 @@ TOP_READS = ("getType", "getSize", "getContents", "getStorageContents", "getItem
 VIEW_SLOTS = (0, 1, 2, 3, 4, 5, 8, 9, 10, 17, 18, 26, 27, 30, 31, 32, 34, 35, 36, 37, 38, 39, 40, 44, 45, 46, 50, 53, 54, 55, 56, 62)
 CRAFTER_API = ["bh call playerA openInventory @tile:1,200,1", "wait 0.5", "a !close"]
 MENU_EVENTS = ("BlockLockCheckEvent", "PrepareItemCraftEvent", "InventoryOpenEvent", "InventoryCloseEvent")
+RESULT_EVENTS = (*MENU_EVENTS, "InventoryClickEvent", "InventoryDragEvent", "CraftItemEvent")
 HOPPER_EVENTS = ("HopperInventorySearchEvent", "InventoryMoveItemEvent", "InventoryPickupItemEvent")
 BEACON_EVENTS = ("BeaconActivatedEvent", "BeaconDeactivatedEvent", "BlockBreakEvent")
 SHOTS = ("EntityShootBowEvent",)
@@ -452,6 +453,26 @@ SCENARIOS = [
     {"name": "menu-shop-ends", "events": MENU_EVENTS, "steps": [
         *(s for how in ("create", "menu") for end in (LEAVE, ("bh call playerA setHealth 0", "wait 2"))
           for s in (survival(), *shop(how, "furnace", "DIAMONDx3", 0, 3, end))), *FORGOTTEN]},
+    # The result a plugin's crafter shows: no click takes it, writes and the end of the menu keep every stack once.
+    *({"name": f"menu-shop-result-{how}", "events": RESULT_EVENTS, "steps": [
+        *(s for end in (("a !close",), ("bh call playerA closeInventory",), ("a !click 9", "wait 0.3", *LEAVE)) for s in (
+            survival(), "bh call playerInventory clear", give("OAK_LOGx5"), give("DIRTx3", 9), f"bh shop {how} {kind}", "wait 0.5",
+            "a !click 36", "wait 0.3", "a !click 0 1", "wait 0.3", "bh call top getSize", "bh call top getContents", "bh call view getItem 45",
+            "a !click 45", "wait 0.3", "a !click 36", "wait 0.3", "a !click 45", "wait 0.3", "a !shift 45", "wait 0.3",
+            "bh call playerInventory getContents", "bh call top setItem 9 DIAMOND", "wait 0.3", "bh call view getItem 45", "a !shift 0", "wait 0.3",
+            "bh call top addItem #0", "wait 0.3", "a !click 9", "wait 0.3", "a !click 1 1", "wait 0.3", "bh call view getItem 45",
+            "bh call top getContents", *end, "wait 0.5", "bh call playerInventory getContents")), *FORGOTTEN]}
+      for how, kind in (("create", "crafter"), ("menu", "crafter_3x3"))),
+    *({"name": f"menu-shop-drag-{how}", "events": RESULT_EVENTS, "steps": [
+        "bh call playerInventory clear", give("DIRTx5"), f"bh shop {how} {kind}", "wait 0.5", "a !click 36", "wait 0.3", "a !drag 1 2",
+        "wait 0.3", "bh call top getContents", "a !close", "wait 0.5", "bh call playerInventory getContents", "bh shop sold"]}
+      for how, kind in (("create", "crafter"), ("menu", "crafter_3x3"))),
+    # A plugin's crafting table: its result is taken once per ingredient, unless the craft event is cancelled.
+    {"name": "menu-shop-craft", "events": RESULT_EVENTS, "steps": [
+        "bh call playerInventory clear", give("OAK_LOGx5"), "bh shop menu crafting", "wait 0.5", "bh call top getContents",
+        "bh call top firstEmpty", "bh call top addItem #0", "a !click 37", "wait 0.3", "a !click 1", "wait 0.3", "bh call top getContents",
+        "bh call top firstEmpty", "a !click 0", "wait 0.3", "a !click 38", "wait 0.3", "bh policy CraftItemEvent cancel", "a !click 0", "wait 0.3",
+        "bh policy CraftItemEvent none", "a !shift 0", "wait 0.5", "a !close", "wait 0.5", "bh call playerInventory getContents"]},
     # The same in the open menu of a block that is gone.
     {"name": "menu-shop-gone", "events": MENU_EVENTS, "steps": [
         *(s for block, own in (("barrel", 27), ("furnace", 3)) for s in (

@@ -41,6 +41,28 @@ final class VanillaDispatch {
         }
     }
 
+    /** The names of the server's commands when a plugin last asked for one that was not among them. */
+    private static volatile java.util.Set<String> names = java.util.Set.of();
+
+    /** Whether the server has a command of this name; true from a server that does not list them. */
+    static boolean knows(String label) {
+        String name = (label.startsWith("/") ? label.substring(1) : label).replaceFirst("^minecraft:", "");
+        if (names.contains(name)) {
+            return true;
+        }
+        var now = new java.util.HashSet<String>();
+        try {
+            Native.forEach(
+                    sink -> SoulCommands.server_commands(Native.plugin, sink),
+                    rec -> now.add(Native.string(rec.asSlice(SoulCommands.ServerCommand.name, SoulCore.Str.SIZE))
+                            .replaceFirst("^minecraft:", "")));
+        } catch (UnsupportedOperationException e) {
+            return true;
+        }
+        names = now;
+        return now.contains(name);
+    }
+
     static boolean run(CommandSender sender, String line, boolean requireSuccess) {
         String command = line.startsWith("/") ? line.substring(1) : line;
         int world = 0;

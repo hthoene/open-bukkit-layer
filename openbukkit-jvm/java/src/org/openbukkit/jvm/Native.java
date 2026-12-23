@@ -712,14 +712,21 @@ public final class Native {
 
     /**
      * Reads a string result: {@code call} gets a {@code StrBuf} and returns a status; a buffer
-     * that was too small is grown once to the size the host asked for. Null on failure.
+     * that was too small grows to the size the host asks for. Null on failure.
      */
     public static String readString(Function<MemorySegment, Integer> call) {
+        return readString(256, call);
+    }
+
+    /** {@link #readString(Function)} with a first buffer of {@code cap} bytes. */
+    public static String readString(long cap, Function<MemorySegment, Integer> call) {
         Scratch s = scratchKept();
-        MemorySegment buf = s.strBuf(256);
+        MemorySegment buf = s.strBuf(cap);
         int status = call.apply(buf);
-        if (status == SoulCore.STATUS_BUFFER_TOO_SMALL) {
-            buf = s.strBuf(buf.get(JAVA_LONG, SoulCore.StrBuf.len));
+        // The value can grow between two calls of another thread than its world's.
+        while (status == SoulCore.STATUS_BUFFER_TOO_SMALL
+                && buf.get(JAVA_LONG, SoulCore.StrBuf.len) > buf.get(JAVA_LONG, SoulCore.StrBuf.cap)) {
+            buf = s.strBuf(buf.get(JAVA_LONG, SoulCore.StrBuf.len) + 64);
             status = call.apply(buf);
         }
         return status == SoulCore.STATUS_OK ? string(buf, true) : null;

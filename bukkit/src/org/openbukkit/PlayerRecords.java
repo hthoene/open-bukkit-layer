@@ -4,12 +4,10 @@ package org.openbukkit;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.jvm.Native;
 
@@ -75,13 +73,8 @@ final class PlayerRecords {
             return null;
         }
         var s = Native.scratch();
-        MemorySegment buf = s.strBuf(BUFFER);
-        int status = SoulPlayers.records(Ctx.current(), s.uuid(player), buf);
-        if (status == SoulCore.STATUS_BUFFER_TOO_SMALL) {
-            buf = s.strBuf(buf.get(java.lang.foreign.ValueLayout.JAVA_LONG, SoulCore.StrBuf.len));
-            status = SoulPlayers.records(Ctx.current(), s.uuid(player), buf);
-        }
-        return status == SoulCore.STATUS_OK ? new PlayerRecords(Native.string(buf, true)) : null;
+        String text = Native.readString(BUFFER, buf -> SoulPlayers.records(Ctx.current(), s.uuid(player), buf));
+        return text == null ? null : new PlayerRecords(text);
     }
 
     private void read() {

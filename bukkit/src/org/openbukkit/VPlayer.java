@@ -540,6 +540,11 @@ public abstract class VPlayer extends VPlayerDisplay
 
     // ----- Permissions
 
+    /** What decides its permissions: Bukkit's own or the one a permission plugin put there. */
+    PermissibleBase permissible() {
+        return perm;
+    }
+
     @Override
     public boolean isPermissionSet(String name) {
         return perm.isPermissionSet(name);

@@ -79,6 +79,7 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
     private boolean cancel;
     private String seen = "none";
     private Workstations workstations;
+    private Goods goods;
     private final LoginChannels logins = new LoginChannels();
 
     @Override
@@ -90,6 +91,8 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
         }
         workstations = new Workstations(getLogger());
         getServer().getPluginManager().registerEvents(workstations, this);
+        goods = new Goods(getLogger());
+        getServer().getPluginManager().registerEvents(goods, this);
         if (getServer().getPluginManager().getPlugin("CommandAPI") != null) {
             try {
                 commandApi();
@@ -286,6 +289,14 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "merchant" -> merchant();
                 case "workstation" -> workstations.workstation(player);
                 case "workstation_after" -> workstations.after(player);
+                case "goods" ->
+                    goods.open(
+                            player,
+                            (net.minecraft.server.level.ServerPlayer) handle(player),
+                            args.length > 2 ? args[2] : "");
+                case "goods_after" -> goods.after(player);
+                case "own_inventory" ->
+                    goods.ownInventory(player, (net.minecraft.server.level.ServerPlayer) handle(player));
                 case "stations" ->
                     workstations.stations(player, (net.minecraft.server.level.ServerPlayer) handle(player));
                 case "placing" -> placing(world, level, player);

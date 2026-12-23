@@ -331,6 +331,11 @@ public final class PaperBridge {
         ShadowInventories.touch((net.minecraft.world.entity.player.Player) player, false);
     }
 
+    /** A method of a player's {@code Inventory} is about to read or change its slots. */
+    public static void usedInventory(Object player) {
+        ShadowInventories.used((net.minecraft.world.entity.player.Player) player);
+    }
+
     /** {@code Player.getEnderChestInventory()} is about to return a player's ender chest. */
     public static void enderChest(Object player) {
         ShadowInventories.touch((net.minecraft.world.entity.player.Player) player, true);

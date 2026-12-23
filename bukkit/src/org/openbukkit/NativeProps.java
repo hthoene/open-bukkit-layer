@@ -60,6 +60,7 @@ final class NativeProps {
         static final boolean EVENTS_49 = on(SoulEvents.NAME, SoulEvents.MAJOR, 49);
         static final boolean EVENTS_50 = on(SoulEvents.NAME, SoulEvents.MAJOR, 50);
         static final boolean EVENTS_52 = on(SoulEvents.NAME, SoulEvents.MAJOR, 52);
+        static final boolean EVENTS_53 = on(SoulEvents.NAME, SoulEvents.MAJOR, 53);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -206,6 +207,14 @@ final class NativeProps {
     /** Events 1.52: a compost event says by how many levels the item raises the composter. */
     static boolean hasEvents52() {
         return Has.EVENTS_52;
+    }
+
+    /**
+     * Events 1.53: a drag's resulting stacks and the rest on the cursor, which can be changed as
+     * a moved item, an enchantment's item, cost and enchantments can.
+     */
+    static boolean hasEvents53() {
+        return Has.EVENTS_53;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

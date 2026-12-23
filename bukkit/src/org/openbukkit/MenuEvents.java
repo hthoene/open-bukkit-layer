@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.openbukkit.Events.str;
 import static org.openbukkit.Events.uuid;
@@ -354,8 +355,8 @@ final class MenuEvents {
     }
 
     /**
-     * The item and the level cost can be changed; the enchantments are the server's (the record
-     * takes none back). The button and the hint are those of the shown offer of this cost.
+     * The item, the level cost and the enchantments can be changed. The hint is that of the shown
+     * offer of the button (hosts before events 1.53 name no button: the offer of this cost).
      */
     private static Events.State enchant(MemorySegment e) {
         VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.EnchantEvent.player));
@@ -366,12 +367,13 @@ final class MenuEvents {
         Map<Enchantment, Integer> enchants = enchantments(str(e, SoulEvents.EnchantEvent.enchantments));
         VInventoryView view = view(p, "minecraft:enchantment");
         EnchantmentOffer[] shown = view instanceof VMenuViews.Enchanting en ? en.shown : new EnchantmentOffer[3];
-        int button = 0;
+        boolean changeable = NativeProps.hasEvents53();
+        int button = changeable ? e.get(JAVA_INT, SoulEvents.EnchantEvent.button) : 0;
         Enchantment hint =
                 enchants.isEmpty() ? null : enchants.keySet().iterator().next();
         int hintLevel = hint == null ? 0 : enchants.get(hint);
         for (int i = 0; i < shown.length; i++) {
-            if (shown[i] != null && shown[i].getCost() == cost) {
+            if (shown[i] != null && (changeable ? i == button : shown[i].getCost() == cost)) {
                 button = i;
                 hint = shown[i].getEnchantment();
                 hintLevel = shown[i].getEnchantmentLevel();
@@ -381,11 +383,35 @@ final class MenuEvents {
         Block table = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.EnchantEvent.pos));
         ItemStack item = WorldEvents.stack(e, SoulEvents.EnchantEvent.item);
         EnchantItemEvent event = new EnchantItemEvent(p, view, table, item, cost, enchants, hint, hintLevel, button);
-        Runnable back = ContainerEvents.stackBack(e, SoulEvents.EnchantEvent.item, event::getItem, item);
+        // As on Paper: changes to the item in the table stay in any case, another item replaces it
+        // only when the enchantment goes through.
+        Runnable back = ContainerEvents.stackBack(
+                e,
+                SoulEvents.EnchantEvent.item,
+                () -> !changeable || goesThrough(p, event) ? event.getItem() : item,
+                item);
+        Map<Enchantment, Integer> written = new LinkedHashMap<>(enchants);
         return EventStates.Fire.of(e, event, () -> {
             back.run();
             e.set(JAVA_INT, SoulEvents.EnchantEvent.cost, event.getExpLevelCost());
+            Map<Enchantment, Integer> now = event.getEnchantsToAdd();
+            if (changeable && !now.equals(written)) {
+                written.clear();
+                written.putAll(now);
+                Map<String, Object> levels = new LinkedHashMap<>();
+                now.forEach((k, v) -> levels.put(k.getKey().toString(), v));
+                Events.setText(
+                        e.get(ADDRESS, SoulEvents.EnchantEvent.enchantments_out),
+                        Snbt.write(levels),
+                        SoulCore.TEXT_FORMAT_PLAIN);
+            }
         });
+    }
+
+    private static boolean goesThrough(VPlayer p, EnchantItemEvent event) {
+        return !event.isCancelled()
+                && !event.getEnchantsToAdd().isEmpty()
+                && (event.getExpLevelCost() <= p.getLevel() || p.getGameMode() == org.bukkit.GameMode.CREATIVE);
     }
 
     // ----- Creative slots and anvils

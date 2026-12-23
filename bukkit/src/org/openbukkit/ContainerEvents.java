@@ -214,7 +214,10 @@ final class ContainerEvents {
             return null;
         }
         InventoryMoveItemEvent move = new InventoryMoveItemEvent(from, item, to, sourceMoves);
-        return EventStates.Fire.of(e, move);
+        if (!NativeProps.hasEvents53()) {
+            return EventStates.Fire.of(e, move);
+        }
+        return EventStates.Fire.of(e, move, stackBack(e, SoulEvents.ItemMoveEvent.item, move::getItem, item));
     }
 
     /** The first slot of an inventory holding a stack like this one; -1 for none. */

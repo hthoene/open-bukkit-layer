@@ -2,6 +2,7 @@
 package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.openbukkit.Events.str;
 import static org.openbukkit.Events.uuid;
 import static org.openbukkit.WorldEvents.*;
@@ -226,7 +227,7 @@ final class MenuStates {
             }
             if (NmsMode.running()) {
                 // Paper: the menu that is open closes before the new one's event.
-                NmsMode.closePluginMenu(player.getUniqueId());
+                NmsMode.closePluginMenu(player.getUniqueId(), InventoryCloseEvent.Reason.OPEN_NEW);
             }
             return new MenuOpen(e, player, menuView(player, e));
         }
@@ -344,8 +345,32 @@ final class MenuStates {
     }
 
     static final class Drag extends Menu {
-        Drag(MemorySegment e, InventoryDragEvent event) {
+        private final VPlayer player;
+        private final Runnable back;
+        /** The player's cursor while the event runs: Paper puts the rest there first and the event's afterwards. */
+        private ItemStack live;
+
+        Drag(MemorySegment e, VPlayer player, InventoryDragEvent event) {
             super(e, event);
+            this.player = player;
+            ItemStack rest = event.getCursor();
+            live = rest == null ? ItemStack.empty() : rest.clone();
+            back = NativeProps.hasEvents53()
+                    ? ContainerEvents.stackBack(e, SoulEvents.DragEvent.rest, event::getCursor, rest)
+                    : () -> {};
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            ItemStack outer = player.dragCursor;
+            player.dragCursor = live;
+            try {
+                super.stage(p);
+            } finally {
+                live = player.dragCursor;
+                player.dragCursor = outer;
+            }
+            back.run();
         }
 
         static Drag of(MemorySegment e) {
@@ -360,6 +385,15 @@ final class MenuStates {
             int n = count(e, SoulEvents.DragEvent.slots);
             MemorySegment list = items(e, SoulEvents.DragEvent.slots, JAVA_INT.byteSize());
             int type = e.get(JAVA_INT, SoulEvents.DragEvent.drag);
+            if (NativeProps.hasEvents53()) {
+                MemorySegment results = items(e, SoulEvents.DragEvent.results, JAVA_LONG.byteSize());
+                for (int i = 0; i < n; i++) {
+                    slots.put(
+                            list.getAtIndex(JAVA_INT, i),
+                            VItemStack.fromSnbt(Api.snbt(results.getAtIndex(JAVA_LONG, i))));
+                }
+                return of(e, player, view, stack(e, SoulEvents.DragEvent.rest), cursor, type, slots);
+            }
             int each = n == 0
                     ? 0
                     : type == SoulEvents.DRAG_TYPE_ONE_EACH
@@ -375,8 +409,20 @@ final class MenuStates {
             ItemStack left = cursor.clone();
             left.setAmount(
                     Math.max(0, cursor.getAmount() - (type == SoulEvents.DRAG_TYPE_CLONE ? 0 : each * slots.size())));
+            return of(e, player, view, left, cursor, type, slots);
+        }
+
+        private static Drag of(
+                MemorySegment e,
+                VPlayer player,
+                VInventoryView view,
+                ItemStack left,
+                ItemStack cursor,
+                int type,
+                Map<Integer, ItemStack> slots) {
             return new Drag(
                     e,
+                    player,
                     new InventoryDragEvent(
                             view,
                             left.isEmpty() ? ItemStack.empty() : left,

@@ -329,7 +329,7 @@ def run_steps(side, steps, results, label):
         word, _, rest = s.partition(" ")
         if word == "bh":
             r = side.behave(rest)
-            if rest.startswith(("call ", "genworld ", "shop ")):
+            if rest.startswith(("call ", "genworld ", "shop ", "model")):
                 results.setdefault(label + "/calls", []).append(r)
             elif rest.startswith("chain "):
                 results.setdefault(label + "/calls", []).extend(r if isinstance(r, list) else [r])
@@ -829,6 +829,8 @@ def compare(paper, soul):
             global SCENARIO
             SCENARIO = label[:-len("/events")]
             a, b, known = split_known(SCENARIO, a, b)
+            if paper_left_first(paper, SCENARIO):
+                a = json.loads(json.dumps(a).replace('"getReason": "DISCONNECT"', '"getReason": "CANT_USE"'))
             if SCENARIO == bs.LAST["name"] and isinstance(a, dict) and a.get("error") == "no answer" and isinstance(b, dict) \
                     and "events" in b:
                 # Paper's side of the last scenario: the kicked bot's server leaves the command unanswered
@@ -856,10 +858,28 @@ def compare(paper, soul):
         else:
             if label.endswith("/chat"):
                 a, b = kills(a), kills(b)
+                if paper_left_first(paper, label[:-len("/chat")]):
+                    a, b = without_place(a), without_place(b)
             d = [] if st.mask(json.dumps(a, sort_keys=True)) == st.mask(json.dumps(b, sort_keys=True)) else [[a, b]]
         if d:
             diffs[label] = d
     return diffs
+
+
+def paper_left_first(paper, scenario):
+    """Whether Paper took a leaving or kicked player out before the player's next tick. That tick closes the block's
+    menu of a closed connection (CANT_USE, the cursor's stack goes to the inventory); taken out first, the menu closes
+    with DISCONNECT and the stack drops. Which comes first is chance on Paper."""
+    events = paper.results.get(scenario + "/events")
+    return scenario in ("cursor-leave-menu", "cursor-kick-menu") and isinstance(events, dict) and any(
+        e.get("ev") == "InventoryCloseEvent" and e.get("f", {}).get("getReason") == "DISCONNECT"
+        for e in events.get("events", []))
+
+
+def without_place(chat):
+    """The chat without where a stack is (its slot, or a /kill that hit it on the ground); the total stays."""
+    return {k: [line for line in v if not re.match(r"system: (slot \d+ |.*commands\.kill\.success)", str(line))]
+            if isinstance(v, list) else v for k, v in chat.items()} if isinstance(chat, dict) else chat
 
 
 def kills(chat):

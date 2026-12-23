@@ -1073,7 +1073,25 @@ SCENARIOS = [
         "run event_armed it carried pt00000 event", "wait 1", "a !click 20", "wait 1", "a !close", "wait 1",
         "run event_closed it carried_after", "rejoin", "wait 2", "run event_rejoined it carried_after",
     ]},
+    # A Mojang menu a plugin runs: drags fire their event (over one slot a click), a listener's cursor,
+    # cancel and close count, the menu closes before the quit event, and no stone is lost or doubled.
+    {"name": "Internals menus", "plugins": ["local:internals"], "steps": [
+        "wait 1", "run own it own_inventory pt00000", "wait 1",
+        "con it goods pt00000", "wait 1", "a !click 0", "wait 1", "a !drag 1 2 3", "wait 1", "a !drag 4", "wait 1",
+        "a !close", "wait 1", "run dragged it goods_after pt00000",
+        *(s for how in ("cursor", "cancel", "close") for s in (
+            f"con it goods pt00000 {how}", "wait 1", "a !click 0", "wait 1", "a !drag 1 2 3", "wait 1", "a !close", "wait 1",
+            f"run {how} it goods_after pt00000")),
+        "con it goods pt00000", "wait 1", "a !click 0", "wait 1", "rejoin", "wait 2", "run left it goods_after pt00000",
+    ],
+     "deviations": {
+         "console:close": {"why": "A listener closes the menu in its drag event: Paper gives back the rest on the"
+                                  " cursor and still puts the dragged stacks into the closed menu; the layer gives"
+                                  " back the whole stack and drags nothing. All ten stones are there on both",
+                           "expect": [r"menu 0, with the player's 10 stones", r"close PLUGIN"]},
+     }},
     {"name": "Internals calls", "plugins": ["local:internals"],
+     "mask": [r"(?<=commonPool-worker-)\d+"],
      "files": {"plugins/OpenBukkitInternals/login-channels": ""}, "steps": [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
         "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",

@@ -323,6 +323,15 @@ public interface NmsHost {
         return null;
     }
 
+    /**
+     * A stamp of each of a player's first {@code count} stacks: the inventory (0 to 40), the
+     * cursor, the crafting grid (4), the ender chest (27). Equal stamps are equal stacks, 0 is a
+     * stack to read again; null when the server tells none.
+     */
+    default long[] itemStamps(java.util.UUID player, int count) {
+        return null;
+    }
+
     /** Puts an item (SNBT, {@code {}} for none) into a slot of a player; false when it cannot now. */
     default boolean setItem(java.util.UUID player, String slot, String snbt) {
         return false;
@@ -356,8 +365,18 @@ public interface NmsHost {
         return true;
     }
 
-    /** A player's plugin menu closes (Bukkit's close event). */
-    default void menuClose(Object player, Object menu) {}
+    /**
+     * A player drags the cursor's stack over several slots of a plugin's menu: Bukkit's drag event
+     * with the slots' stacks after it ({@code results}) and what is left ({@code rest}, both Mojang's
+     * stacks). The stack to leave on the cursor ({@code rest} itself when no listener changed it);
+     * null when a listener cancelled the drag.
+     */
+    default <T> T menuDrag(Object player, Object menu, boolean single, java.util.Map<Integer, T> results, T rest) {
+        return rest;
+    }
+
+    /** A player's plugin menu closes (Bukkit's close event) for a {@code InventoryCloseEvent.Reason}. */
+    default void menuClose(Object player, Object menu, String reason) {}
 
     /** The Bukkit view ({@code InventoryView}) of a menu that has no own. */
     default Object bukkitView(Object menu) {

@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.server 1.11: its constants, records and functions. */
+/** Interface soulshale.server 1.12: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulServer {
     private SoulServer() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 11;
+    public static final int VERSION_MINOR = 12;
 
     // Constants tick_flag.
     public static final int TICK_FLAG_FROZEN = 1;
@@ -95,6 +95,24 @@ public final class SoulServer {
             SoulCore.Str.LAYOUT.withName("software_version")).withName("ServerVersion");
     }
 
+    /** Record ServerResources: layout, size and field offsets. */
+    public static final class ServerResources {
+        private ServerResources() {}
+        public static final long SIZE = 40;
+        public static final long size = 0;
+        public static final long memory_used = 8;
+        public static final long memory_limit = 16;
+        public static final long cpu_used = 24;
+        public static final long cpu_cores = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("memory_used"),
+            JAVA_LONG.withName("memory_limit"),
+            JAVA_DOUBLE.withName("cpu_used"),
+            JAVA_DOUBLE.withName("cpu_cores")).withName("ServerResources");
+    }
+
     /** Record AccessEntry: layout, size and field offsets. */
     public static final class AccessEntry {
         private AccessEntry() {}
@@ -115,7 +133,7 @@ public final class SoulServer {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.server";
     public static final int MAJOR = 1;
-    public static final int MINOR = 11;
+    public static final int MINOR = 12;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -667,6 +685,21 @@ public final class SoulServer {
         Native.bump();
         try {
             return (int) H_motd.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_resources {
+        static final MethodHandle H = Native.link(T.TABLE, "server.resources", 296, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.resources [global] -> ServerResources (normal). */
+    public static int resources(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_resources.H.invokeExact(plugin, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

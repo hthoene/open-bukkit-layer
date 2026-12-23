@@ -676,13 +676,15 @@ public final class NmsMode {
     }
 
     /** How long after the start the bootstrap's garbage is collected. */
-    private static final long STARTUP_GC_DELAY_MS = 5_000;
+    private static final long STARTUP_GC_DELAY_MS = 1_000;
 
     /**
      * The bootstrap leaves much garbage (data pack parsing): collected once after the start so
-     * the heap shrinks back instead of staying at its peak. On a daemon thread a few seconds
-     * after the plugins are enabled: a full collection stops every thread that runs Java code,
-     * also the server thread while it still enables the layer (#580, #594).
+     * the heap shrinks back instead of staying at its peak. On a daemon thread a moment after
+     * the plugins are enabled: a full collection stops every thread that runs Java code, also
+     * the server thread while it still enables the layer (#580, #594) and, for half a second and
+     * longer on a busy machine, the game of players already online: then {@link IdleGc} collects
+     * once they left.
      */
     static void collectBootstrapGarbage() {
         if (!running) {
@@ -695,7 +697,9 @@ public final class NmsMode {
                     } catch (InterruptedException e) {
                         return;
                     }
-                    System.gc();
+                    if (Layer.server.players.isEmpty()) {
+                        System.gc();
+                    }
                 },
                 "Open Bukkit Layer startup GC");
         thread.setDaemon(true);

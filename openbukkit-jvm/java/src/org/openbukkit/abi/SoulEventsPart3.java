@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.64, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.65, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
@@ -762,6 +762,24 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             MemoryLayout.paddingLayout(4)).withName("FurnaceExtractEvent");
     }
 
+    /** Record BlockExpEvent: layout, size and field offsets. */
+    public static final class BlockExpEvent {
+        private BlockExpEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long player = 32;
+        public static final long experience = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("experience"),
+            MemoryLayout.paddingLayout(4)).withName("BlockExpEvent");
+    }
+
     /** Record ItemMoveEvent: layout, size and field offsets. */
     public static final class ItemMoveEvent {
         private ItemMoveEvent() {}
@@ -1368,23 +1386,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             JAVA_INT.withName("from"),
             JAVA_INT.withName("cause"),
             JAVA_INT.withName("thunder")).withName("WeatherChangeEvent");
-    }
-
-    /** Record TimeSkipEvent: layout, size and field offsets. */
-    public static final class TimeSkipEvent {
-        private TimeSkipEvent() {}
-        public static final long SIZE = 40;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long ticks = 24;
-        public static final long reason = 32;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("ticks"),
-            JAVA_INT.withName("reason"),
-            MemoryLayout.paddingLayout(4)).withName("TimeSkipEvent");
     }
 
 }

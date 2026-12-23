@@ -89,13 +89,15 @@ final class Events {
     /**
      * Event classes that need a second native kind besides {@link #KINDS}: {@code
      * ArrowBodyCountChangeEvent} comes with the respawn and from the server's stuck arrows
-     * (events 1.38; an older server never fires that action), {@code ServerCommandEvent} from
+     * (events 1.38; an older server never fires that action), {@code BlockExpEvent} is also what its
+     * listeners get of a {@code FurnaceExtractEvent}, {@code ServerCommandEvent} comes from
      * the console and from command blocks (events 1.39), {@code PlayerChangedWorldEvent} also
      * from a respawn in another world.
      */
     static final Map<String, Integer> ALSO = Map.of(
             "org/bukkit/event/entity/ArrowBodyCountChangeEvent", SoulEvents.EVENT_GAMEPLAY_ACTION,
             "org/bukkit/event/entity/PotionSplashEvent", SoulEvents.EVENT_POTION_WATER_SPLASH,
+            "org/bukkit/event/block/BlockExpEvent", SoulEvents.EVENT_FURNACE_EXTRACT,
             "org/bukkit/event/server/ServerCommandEvent", SoulEvents.EVENT_BLOCK_COMMAND,
             "org/bukkit/event/player/PlayerChangedWorldEvent", SoulEvents.EVENT_PLAYER_RESPAWN);
 

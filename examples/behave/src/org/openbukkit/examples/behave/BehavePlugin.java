@@ -179,6 +179,19 @@ public final class BehavePlugin extends JavaPlugin {
         };
     }
 
+    private static final List<Class<?>> LOOTABLE_BLOCKS = List.of(
+            org.bukkit.block.Chest.class,
+            org.bukkit.block.Barrel.class,
+            org.bukkit.block.Hopper.class,
+            org.bukkit.block.Dispenser.class,
+            org.bukkit.block.Dropper.class,
+            org.bukkit.block.Crafter.class,
+            org.bukkit.block.ShulkerBox.class,
+            org.bukkit.block.BrushableBlock.class);
+
+    /** The block state {@code @last} calls: the one the last {@code @state:} or {@code @live:} got. */
+    private org.bukkit.block.BlockState last;
+
     /** The event whose handler runs calls ({@link Recorder#policy}). */
     org.bukkit.event.Event current;
 
@@ -188,6 +201,8 @@ public final class BehavePlugin extends JavaPlugin {
      * {@code eitem} the item of an enchantment or a hopper's move; {@code enchants clear} and
      * {@code enchants <name> <level>} change the enchantments the event adds; {@code brewed <slot>
      * <item>} sets a result of a finished brew.
+     * {@code @state:x,y,z} is a new copy of the block's state, {@code @live:x,y,z} the state that
+     * writes through, {@code @last} the one of these before.
      */
     Object call(String[] a) {
         // "@tag=" where ":" separates the words (a policy's calls)
@@ -224,6 +239,19 @@ public final class BehavePlugin extends JavaPlugin {
                         Integer.parseInt(a[2]));
             }
             return Map.of("enchants", adds.size());
+        }
+        if (a[0].startsWith("@state:") || a[0].startsWith("@live:") || a[0].equals("@last")) {
+            if (!a[0].equals("@last")) {
+                String[] p = a[0].substring(a[0].indexOf(':') + 1).split(",");
+                last = fixture.world()
+                        .getBlockAt(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]))
+                        .getState(a[0].startsWith("@state:"));
+            }
+            target = last;
+            api = LOOTABLE_BLOCKS.stream()
+                    .filter(c -> c.isInstance(last))
+                    .findFirst()
+                    .orElse(org.bukkit.block.BlockState.class);
         }
         if (api == null) {
             return Map.of("error", "unknown target " + a[0]);

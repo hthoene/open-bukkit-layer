@@ -857,6 +857,18 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public String getName() {
+        // a command minecart answers with the name of its command block, "@" without one
+        if (this instanceof org.bukkit.entity.minecart.CommandMinecart
+                && NativeProps.hasEntities28()
+                && VEntityTraits.placed(this)) {
+            String json =
+                    NativeProps.actText(this, SoulEntities.ENTITY_ACTION_COMMAND_BLOCK_NAME, "CommandMinecart.getName");
+            return json.isEmpty()
+                    ? "@"
+                    : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+                            .serialize(net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                                    .deserialize(json));
+        }
         String custom = getCustomName();
         if (custom != null) {
             return custom;

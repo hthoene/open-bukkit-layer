@@ -53,8 +53,6 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
-import org.bukkit.event.inventory.ClickType;
-import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -1445,50 +1443,5 @@ final class WorldEvents {
                 Events.writeLocation(header, SoulEvents.PlayerMoveEvent.to, to);
             }
         }
-    }
-
-    static ClickType clickType(int click, int button, int slot) {
-        return switch (click) {
-            case SoulEvents.CLICK_QUICK_MOVE -> button == 1 ? ClickType.SHIFT_RIGHT : ClickType.SHIFT_LEFT;
-            case SoulEvents.CLICK_SWAP -> button == 40 ? ClickType.SWAP_OFFHAND : ClickType.NUMBER_KEY;
-            case SoulEvents.CLICK_CLONE -> ClickType.MIDDLE;
-            case SoulEvents.CLICK_THROW ->
-                slot == -999
-                        ? (button == 1 ? ClickType.RIGHT : ClickType.LEFT)
-                        : button == 1 ? ClickType.CONTROL_DROP : ClickType.DROP;
-            case SoulEvents.CLICK_PICKUP_ALL -> ClickType.DOUBLE_CLICK;
-            default ->
-                slot == -999
-                        ? (button == 1 ? ClickType.WINDOW_BORDER_RIGHT : ClickType.WINDOW_BORDER_LEFT)
-                        : button == 1 ? ClickType.RIGHT : ClickType.LEFT;
-        };
-    }
-
-    static InventoryAction action(ClickType type, ItemStack current, ItemStack cursor, int slot) {
-        boolean hasCurrent = current != null && !current.isEmpty();
-        boolean hasCursor = cursor != null && !cursor.isEmpty();
-        return switch (type) {
-            case SHIFT_LEFT, SHIFT_RIGHT ->
-                hasCurrent ? InventoryAction.MOVE_TO_OTHER_INVENTORY : InventoryAction.NOTHING;
-            case NUMBER_KEY, SWAP_OFFHAND -> InventoryAction.HOTBAR_SWAP;
-            case MIDDLE -> hasCurrent ? InventoryAction.CLONE_STACK : InventoryAction.NOTHING;
-            case DROP -> hasCurrent ? InventoryAction.DROP_ONE_SLOT : InventoryAction.NOTHING;
-            case CONTROL_DROP -> hasCurrent ? InventoryAction.DROP_ALL_SLOT : InventoryAction.NOTHING;
-            case DOUBLE_CLICK -> InventoryAction.COLLECT_TO_CURSOR;
-            case WINDOW_BORDER_LEFT -> hasCursor ? InventoryAction.DROP_ALL_CURSOR : InventoryAction.NOTHING;
-            case WINDOW_BORDER_RIGHT -> hasCursor ? InventoryAction.DROP_ONE_CURSOR : InventoryAction.NOTHING;
-            case RIGHT ->
-                !hasCursor
-                        ? (hasCurrent ? InventoryAction.PICKUP_HALF : InventoryAction.NOTHING)
-                        : !hasCurrent || current.isSimilar(cursor)
-                                ? InventoryAction.PLACE_ONE
-                                : InventoryAction.SWAP_WITH_CURSOR;
-            default ->
-                !hasCursor
-                        ? (hasCurrent ? InventoryAction.PICKUP_ALL : InventoryAction.NOTHING)
-                        : !hasCurrent || current.isSimilar(cursor)
-                                ? InventoryAction.PLACE_ALL
-                                : InventoryAction.SWAP_WITH_CURSOR;
-        };
     }
 }

@@ -331,14 +331,15 @@ final class MenuStates {
                     player, str(e, SoulEvents.ClickEvent.menu_type), e.get(JAVA_INT, SoulEvents.ClickEvent.flags), "");
             int slot = e.get(JAVA_INT, SoulEvents.ClickEvent.slot);
             int button = e.get(JAVA_INT, SoulEvents.ClickEvent.button);
-            ClickType type = clickType(e.get(JAVA_INT, SoulEvents.ClickEvent.click), button, slot);
+            int click = e.get(JAVA_INT, SoulEvents.ClickEvent.click);
+            ClickType type = MenuClicks.type(click, button, slot);
             ItemStack cursor = stack(e, SoulEvents.ClickEvent.cursor);
             view.cursor(cursor);
             ItemStack current = slot < 0 ? null : stack(e, SoulEvents.ClickEvent.item);
             InventoryType.SlotType slotType = view.getSlotType(slot);
             InventoryAction action = view.crafterResult(slot) || swapsNothing(player, type, current, button)
                     ? InventoryAction.NOTHING
-                    : action(type, current, cursor, slot);
+                    : MenuClicks.action(click, button, slot, current, cursor);
             // The result slot of a smithing or cartography table: Paper's special click events.
             InventoryClickEvent event = MenuEvents.click(view, slotType, slot, type, action, button, current);
             if (event == null) {

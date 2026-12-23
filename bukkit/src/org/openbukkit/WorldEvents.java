@@ -1111,11 +1111,8 @@ final class WorldEvents {
 
         /** The entity about to join its world. */
         private Entity entity() {
-            return switch (event) {
-                case EntitySpawnEvent spawn -> spawn.getEntity();
-                case org.bukkit.event.vehicle.VehicleCreateEvent created -> created.getVehicle();
-                default -> null;
-            };
+            if (event instanceof EntitySpawnEvent spawn) return spawn.getEntity();
+            return event instanceof org.bukkit.event.vehicle.VehicleCreateEvent v ? v.getVehicle() : null;
         }
 
         @Override

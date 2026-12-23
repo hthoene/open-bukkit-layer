@@ -58,7 +58,7 @@ IGNORE_STARTUP = r"\.(getSpawnLocation|getLocation|getFrom|getTo|getRespawnLocat
 UNORDERED_CALLS = r"\.(getTileEntities)\("
 UNORDERED = {"PlayerAdvancementCriterionGrantEvent", "PlayerAdvancementDoneEvent", "PlayerRecipeDiscoverEvent"}
 IGNORE_CALLS = {
-    r"\.(getTicksLived|getEntityId|getUniqueId|getPing|getLastLogin|getLastSeen|getFirstPlayed|getLastPlayed)\(": "timing or numbering",
+    r"\.(getTicksLived|getEntityId|getUniqueId|getPing|getLastLogin|getLastSeen|getFirstPlayed|getLastPlayed|getLastFilled)\(": "timing or numbering",
     r"\.(getSoundPitch)\(": "random per call (Vanilla's voice pitch)",
     r"^(?!player)\w+\.(getScoreboardEntryName|teamDisplayName)\(": "the entity's random UUID",
     r"\.(getInhabitedTime|getWardenTimeSinceLastWarning)\(": "ticks since the server start",
@@ -331,7 +331,7 @@ def run_steps(side, steps, results, label):
             r = side.behave(rest)
             if rest.startswith(("call ", "genworld ", "shop ", "model")):
                 results.setdefault(label + "/calls", []).append(r)
-            elif rest.startswith("chain "):
+            elif rest.startswith(("chain ", "seq ")):
                 results.setdefault(label + "/calls", []).extend(r if isinstance(r, list) else [r])
             elif rest == "persist":
                 results.setdefault(label + "/persist", []).append(r)

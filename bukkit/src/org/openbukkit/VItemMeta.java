@@ -195,7 +195,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     }
 
     static Object snbtText(Component c) {
-        return Snbt.parse(GsonComponentSerializer.gson().serialize(c));
+        return TextNbt.of(c);
     }
 
     /** The components this meta sets, as a parsed SNBT compound. */

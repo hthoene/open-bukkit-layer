@@ -179,6 +179,19 @@ public final class BehavePlugin extends JavaPlugin {
         };
     }
 
+    private static final List<Class<?>> LOOTABLE_BLOCKS = List.of(
+            org.bukkit.block.Chest.class,
+            org.bukkit.block.Barrel.class,
+            org.bukkit.block.Hopper.class,
+            org.bukkit.block.Dispenser.class,
+            org.bukkit.block.Dropper.class,
+            org.bukkit.block.Crafter.class,
+            org.bukkit.block.ShulkerBox.class,
+            org.bukkit.block.BrushableBlock.class);
+
+    /** The block state {@code @last} calls: the one the last {@code @state:} or {@code @live:} got. */
+    private org.bukkit.block.BlockState last;
+
     /** The event whose handler runs calls ({@link Recorder#policy}). */
     org.bukkit.event.Event current;
 
@@ -187,7 +200,10 @@ public final class BehavePlugin extends JavaPlugin {
      * event's handler {@code event} is the event, {@code eentity} an entity or vehicle event's own entity,
      * {@code shot} the projectile of a bow's and
      * {@code eitem} the item of an enchantment or a hopper's move; {@code enchants clear} and
-     * {@code enchants <name> <level>} change the enchantments the event adds.
+     * {@code enchants <name> <level>} change the enchantments the event adds; {@code brewed <slot>
+     * <item>} sets a result of a finished brew.
+     * {@code @state:x,y,z} is a new copy of the block's state, {@code @live:x,y,z} the state that
+     * writes through, {@code @last} the one of these before.
      */
     Object call(String[] a) {
         // "@tag=" where ":" separates the words (a policy's calls)
@@ -215,6 +231,9 @@ public final class BehavePlugin extends JavaPlugin {
                     ? enchant.getItem()
                     : ((org.bukkit.event.inventory.InventoryMoveItemEvent) current).getItem();
             api = ItemStack.class;
+        } else if (a[0].equals("brewed") && current instanceof org.bukkit.event.inventory.BrewEvent brew) {
+            brew.getResults().set(Integer.parseInt(a[1]), (ItemStack) parse(ItemStack.class, ItemStack.class, a[2]));
+            return Map.of("brewed", brew.getResults().size());
         } else if (a[0].equals("enchants")
                 && current instanceof org.bukkit.event.enchantment.EnchantItemEvent enchant) {
             var adds = enchant.getEnchantsToAdd();
@@ -226,6 +245,19 @@ public final class BehavePlugin extends JavaPlugin {
                         Integer.parseInt(a[2]));
             }
             return Map.of("enchants", adds.size());
+        }
+        if (a[0].startsWith("@state:") || a[0].startsWith("@live:") || a[0].equals("@last")) {
+            if (!a[0].equals("@last")) {
+                String[] p = a[0].substring(a[0].indexOf(':') + 1).split(",");
+                last = fixture.world()
+                        .getBlockAt(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]))
+                        .getState(a[0].startsWith("@state:"));
+            }
+            target = last;
+            api = LOOTABLE_BLOCKS.stream()
+                    .filter(c -> c.isInstance(last))
+                    .findFirst()
+                    .orElse(org.bukkit.block.BlockState.class);
         }
         if (api == null) {
             return Map.of("error", "unknown target " + a[0]);

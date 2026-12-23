@@ -308,7 +308,7 @@ public class VItemStack extends ItemStack {
         return nbtOf(type, amount, meta);
     }
 
-    private static Map<String, Object> nbtOf(Material type, int amount, VItemMeta meta) {
+    static Map<String, Object> nbtOf(Material type, int amount, VItemMeta meta) {
         Map<String, Object> m = new LinkedHashMap<>();
         if (type.isAir() || amount <= 0) {
             return m;

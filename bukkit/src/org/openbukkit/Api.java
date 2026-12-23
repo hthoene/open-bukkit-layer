@@ -159,13 +159,17 @@ public final class Api {
     }
 
     /**
-     * Adds a handle for every stack that is not empty; the failure of one the server refuses. The
+     * Adds a handle for every stack that is not empty ({@code slots}: an empty one keeps its place);
+     * the failure of one the server refuses. The
      * others still count: a list left as it was would give items a plugin took a second time.
      */
-    static RuntimeException stacks(List<org.bukkit.inventory.ItemStack> stacks, List<Long> handles) {
+    static RuntimeException stacks(List<org.bukkit.inventory.ItemStack> stacks, List<Long> handles, boolean slots) {
         RuntimeException refused = null;
         for (org.bukkit.inventory.ItemStack stack : stacks) {
-            if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) continue;
+            if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
+                if (slots) handles.add(SoulCore.ITEM_STACK_EMPTY);
+                continue;
+            }
             try {
                 handles.add(stack(VItemStack.snbt(stack)));
             } catch (RuntimeException e) {
@@ -189,6 +193,23 @@ public final class Api {
         var s = Native.scratchKept();
         MemorySegment out = s.alloc(8);
         MenuStates.checkInventory(SoulItems.from_snbt(Native.plugin, s.str(snbt), out), "Inventory item");
+        long stack = out.get(JAVA_LONG, 0);
+        if (stack == SoulCore.ITEM_STACK_EMPTY)
+            MenuStates.checkInventory(SoulCore.STATUS_INVALID_ARGUMENT, "Inventory item");
+        return stack;
+    }
+
+    /** {@link #stack(String)} of a stack that is not empty. */
+    static long stack(StackNbt nbt) {
+        MemorySegment out = Native.scratchKept().alloc(8);
+        Ctx.check(nbt.send(out), "Item stack");
+        return out.get(JAVA_LONG, 0);
+    }
+
+    /** {@link #inventoryStack(String)} of a stack that is not empty. */
+    static long inventoryStack(StackNbt nbt) {
+        MemorySegment out = Native.scratchKept().alloc(8);
+        MenuStates.checkInventory(nbt.send(out), "Inventory item");
         long stack = out.get(JAVA_LONG, 0);
         if (stack == SoulCore.ITEM_STACK_EMPTY)
             MenuStates.checkInventory(SoulCore.STATUS_INVALID_ARGUMENT, "Inventory item");

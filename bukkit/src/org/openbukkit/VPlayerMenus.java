@@ -595,7 +595,12 @@ public abstract class VPlayerMenus extends VPlayerProps {
                             ? SoulMenuTargets.close_remote(Ctx.current(), scratch.uuid(uuid), session, closed)
                             : SoulMenuTargets.close_target(Ctx.current(), scratch.uuid(uuid), session, closed);
                     if (status == SoulCore.STATUS_WRONG_OWNER && Events.depth > 0) closeAfterEvent(requested, reason);
-                    if (status != SoulCore.STATUS_OK || closed.get(JAVA_INT, 0) == 0) return;
+                    if (status != SoulCore.STATUS_OK) return;
+                    if (closed.get(JAVA_INT, 0) == 0) {
+                        // The server closed it itself after its event was told.
+                        if (openView == closeAnnounced) menuClosed(true);
+                        return;
+                    }
                 } else {
                     int status = SoulInventories.close_menu(
                             Ctx.current(), Native.scratch().uuid(uuid));
@@ -619,7 +624,14 @@ public abstract class VPlayerMenus extends VPlayerProps {
                 menuClosed(true);
             }
         };
-        if (Events.inMenuEvent || requested != null && requested.remote && WorldEvents.contextWorld() != null) {
+        boolean elsewhere = requested != null && requested.remote && WorldEvents.contextWorld() != null;
+        if (elsewhere && !Events.inMenuEvent && closeAnnounced != requested) {
+            // The server closes a menu of another world's slots after the running step: its event comes now, as on
+            // Paper, while a player that leaves still has the inventory shown.
+            closeAnnounced = requested;
+            Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(requested, reason));
+        }
+        if (Events.inMenuEvent || elsewhere) {
             Layer.server.scheduler.onMain(close);
             holdPackets();
         } else {

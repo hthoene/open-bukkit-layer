@@ -257,26 +257,26 @@ final class ContainerEvents {
      * What a click on a crafting result does, as Paper names it: nothing is ever placed there, so a stack on the
      * cursor takes the result when both fit together, and a number key needs its hotbar slot empty.
      */
-    private static InventoryAction craftAction(VPlayer p, ClickType click, int button, ItemStack result) {
+    private static InventoryAction craftAction(VPlayer p, int input, int button, ItemStack result) {
         ItemStack cursor = p.getItemOnCursor();
-        return switch (click) {
+        return switch (MenuClicks.type(input, button, 0)) {
             case NUMBER_KEY, SWAP_OFFHAND -> {
                 ItemStack there = p.getInventory().getItem(button);
                 yield there == null || there.isEmpty() ? InventoryAction.HOTBAR_SWAP : InventoryAction.NOTHING;
             }
             case LEFT, RIGHT ->
                 cursor.isEmpty()
-                        ? WorldEvents.action(click, result, cursor, 0)
+                        ? MenuClicks.action(input, button, 0, result, cursor)
                         : cursor.isSimilar(result)
                                         && result.getAmount() + cursor.getAmount() <= cursor.getMaxStackSize()
                                 ? InventoryAction.PICKUP_ALL
                                 : InventoryAction.NOTHING;
-            default -> WorldEvents.action(click, result, cursor, 0);
+            default -> MenuClicks.action(input, button, 0, result, cursor);
         };
     }
 
     /**
-     * {@code CraftItemEvent} (a plain click event when the recipe is unknown), then on a server before events 1.60
+     * {@code CraftItemEvent} (a plain click event when the recipe is unknown), then on a server before events 1.63
      * Paper's {@code ItemCraftedEvent} once when the craft was not cancelled.
      */
     private static Events.State craft(MemorySegment e) {
@@ -292,8 +292,9 @@ final class ContainerEvents {
             NamespacedKey name = NamespacedKey.fromString(str(e, SoulEvents.CraftEvent.recipe));
             Recipe recipe = name == null ? null : Layer.server.getRecipe(name);
             int button = e.get(JAVA_INT, SoulEvents.CraftEvent.button);
-            ClickType click = WorldEvents.clickType(e.get(JAVA_INT, SoulEvents.CraftEvent.click), button, 0);
-            InventoryAction action = craftAction(p, click, button, result);
+            int input = e.get(JAVA_INT, SoulEvents.CraftEvent.click);
+            ClickType click = MenuClicks.type(input, button, 0);
+            InventoryAction action = craftAction(p, input, button, result);
             int key = click == ClickType.NUMBER_KEY ? button : -1;
             event = recipe != null
                     ? new CraftItemEvent(recipe, view, InventoryType.SlotType.RESULT, 0, click, action, key)

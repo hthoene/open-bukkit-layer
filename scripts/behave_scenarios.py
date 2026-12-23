@@ -320,18 +320,67 @@ CLICKS = ("!click 0", "!click 5", "!click 36", "!click 1", "!click 45", "!click 
 SHIFTS = ("!shift 5", "!shift 63", "!shift 36", "!shift 71", "!shift 35", "!shift 0")
 
 
-def looks_at(whose, *steps, end=("a !close", "wait 0.5")):
-    return [survival(), *LOOKED, *FILLED, f"bh call playerA openInventory {LOOKED_AT[whose]}", "wait 0.5", *steps, *end, *BOTH_HOLD,
+def looks_at(whose, *steps, end=("a !close", "wait 0.5"), before=()):
+    return [survival(), *LOOKED, *FILLED, *before, f"bh call playerA openInventory {LOOKED_AT[whose]}", "wait 0.5", *steps, *end, *BOTH_HOLD,
             "bh call playerB removeScoreboardTag looked"]
 
 
-def clicks_in(whose):
+def clicks_in(whose, before=()):
     clicks = CLICKS + SHIFTS if whose == "other" else CLICKS
     return looks_at(
         whose, *(s for c in clicks for s in (f"a {c}", "wait 0.1")), *BOTH_HOLD, IN_LOOK, "a !click 3", "wait 0.3", *BOTH_HOLD[:2],
         IN_LOOK, "a !click 38", "wait 0.3", *BOTH_HOLD, "bh call playerA setItemOnCursor DIRTx8", "wait 0.2", "a !drag 20 21 22", "wait 0.3",
         *BOTH_HOLD, "bh policy InventoryDragEvent cancel", "bh call playerA setItemOnCursor DIRTx9", "wait 0.2", "a !drag 23 48 52 70",
-        "wait 0.3", *BOTH_HOLD)
+        "wait 0.3", *BOTH_HOLD, before=before)
+
+
+# playerB in another world before playerA opens its inventory.
+FAR = ["con advancement grant pt00001 only minecraft:story/enter_the_nether", f"{NETHER} forceload add 0 0", "wait 1",
+       f"{NETHER} fill -1 199 -1 4 199 1 glass", "bh call playerB teleport 0.5,200,0.5,world_nether", "wait 1"]
+HOME_AGAIN = ["bh call playerB teleport 3.5,200,0.5,world", "wait 1", f"{NETHER} forceload remove 0 0",
+              "con advancement revoke pt00001 only minecraft:story/enter_the_nether"]
+# playerA holds one of the stacks of playerB on the cursor, then this happens. Nobody picks up what falls: when a player
+# that joins again does is timing.
+LOOK_ENDS = {
+    "leaves": ("b !leave", "wait 1"),
+    "comes": ("bh call playerB teleport 3.5,200,0.5,world", "wait 1"),
+    "follows": ("con forceload add 0 0", "bh call playerA teleport 2.5,200,0.5,world_nether", "wait 1"),
+    "viewer-dies": ("bh call playerA setHealth 0", "wait 2"),
+    "viewer-leaves": ("a !leave", "wait 1"),
+}
+
+
+def look_ends(how, steps):
+    return [*(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB")),
+            *looks_at("other", "a !click 0", "wait 0.3", *steps, "a !click 8", "wait 0.3", "bh call view getType",
+                      "bh call playerInventory getViewers", before=FAR,
+                      end=("a !close", "wait 0.3", *(["rejoin", "wait 1"] if "leaves" in how else []))),
+            "bh death count", *QUIET_ITEM_KILL, *HOME_AGAIN, *(["con forceload remove 0 0"] if how == "follows" else []),
+            *(f"bh call {p} setCanPickupItems true" for p in ("playerA", "playerB"))]
+
+
+def look_dies(before=(), after=()):
+    """playerB dies and respawns while playerA looks into its inventory; only events and the state after it."""
+    return [survival(), *LOOKED, *FILLED, *before, "bh call playerA openInventory @tag:looked", "wait 0.5", "a !click 0", "wait 0.3",
+            "bh call playerB setHealth 0", "wait 2", "a !click 8", "wait 0.3", "a !close", "wait 0.5",
+            "bh call playerB removeScoreboardTag looked", *QUIET_ITEM_KILL, *after]
+
+
+# Every click a client can send beside the slots: outside the window and on its border, with and without a stack on the
+# cursor. A number key there, a creative copy or a double click are not in Vanilla's screens, but a client may send them.
+PRESSES = ("pickup {} 0", "pickup {} 1", "pickup {} 2", "quick_move {} 0", "quick_move {} 1", "quick_move {} 2", "swap {} 0", "swap {} 40",
+           "swap {} 20", "clone {} 0", "clone {} 2", "clone {} 1", "throw {} 0", "throw {} 1", "throw {} 2", "pickup_all {} 0")
+
+
+def beside(menu, mode):
+    asked = "event:getClickedInventory+event:getSlotType+event:isLeftClick+event:isRightClick+event:isShiftClick+event:getCurrentItem"
+    return [f"bh call playerA setGameMode {mode}", *FILLED, *menu, "wait 0.5",
+            *(s for slot in (-999, -1) for press in PRESSES for held in ("DIRTx5", "null") for s in (
+                f"bh call playerA setItemOnCursor {held}", f"a !press {press.format(slot)}", "wait 0.15", "bh call playerA getItemOnCursor")),
+            *(s for calls in ("cancel", asked, "event:setCursor:APPLEx3") for s in (
+                "bh call playerA setItemOnCursor DIRTx5", f"bh policy InventoryClickEvent call:{calls}", "a !press pickup -999 1", "wait 0.3",
+                "bh call playerA getItemOnCursor")),
+            "bh call playerA setItemOnCursor null", "a !close", "wait 0.3", "bh call playerInventory getContents", *QUIET_ITEM_KILL]
 
 
 def shop(how, kind, item, slot, own, end=("a !close",)):
@@ -386,6 +435,14 @@ GOT_ON_ARRIVAL = [f"playerA {m}" for m in (
     "getRemainingAir", "getAllowFlight", "isFlying", "getFlySpeed", "getWalkSpeed", "getArrowsInBody", "isGlowing",
     "getGameMode", "getWorld")]
 
+# What a listener removes and drops itself, a hopper and a hopper minecart below it with what they hold, and what lies on the ground after it.
+GONE, PICKED_GONE, DROP = "@tag=bgone remove", "eentity remove", "world dropItem 4.5,201,-3.5"
+HOPPERS = {"block": ("con setblock 0 200 -5 hopper{Items:[%s]}", "@tile:0,200,-5"),
+           "cart": ('con summon hopper_minecart 0.5 200 -4.5 {Tags:["bhop"],NoGravity:1b,Items:[%s]}', "@taginv:bhop")}
+ALMOST_FULL = ",".join(['{Slot:0b,id:"minecraft:emerald",count:61}', *('{Slot:%db,id:"minecraft:dirt",count:64}' % i for i in range(1, 5))])
+NAMED = ',components:{"minecraft:custom_name":{text:"Kept",color:"red"},"minecraft:enchantments":{"minecraft:unbreaking":2}}'
+FRAME = ("con setblock -4 202 -4 stone", 'con summon item_frame -4 202 -3 {Tags:["bgone"],Facing:3b,Item:{id:"minecraft:diamond",count:1}}', "wait 0.5")
+UNHUNG = ("con setblock -4 202 -4 air", "wait 6")
 
 def physics(name, before, *steps, wait="wait 0.5", also=()):
     """Every BlockPhysicsEvent of the steps, in order, with the blocks it names."""
@@ -887,6 +944,17 @@ SCENARIOS = [
         "a !click 40", "wait 0.3", "bh call view getType",
         end=("a !close", "wait 0.5", "con execute in minecraft:overworld run tp pt00001 0.5 200 0.5", "wait 1",
              "con advancement revoke pt00001 only minecraft:story/enter_the_nether"))},
+    {"name": "look-dies", "events": ("InventoryClickEvent", *MENU_EVENTS), "steps": look_dies()},
+    {"name": "look-far-dies", "events": ("InventoryClickEvent", *MENU_EVENTS), "steps": look_dies(FAR, HOME_AGAIN)},
+    {"name": "look-far-view", "events": MENU_EVENTS, "steps": [*looks_at(
+        "other", "bh seq " + ";".join([*(f"view {m}" for m in LOOKED_VIEW), "top getViewers", "top getSize", "top getLocation"]),
+        *("bh seq " + ";".join(f"view {m} {n}" for n in LOOKED_SLOTS) for m in ("getItem", "getInventory")), before=FAR), *HOME_AGAIN]},
+    {"name": "look-far-clicks", "events": CLICK_EVENTS, "steps": [*clicks_in("other", FAR), *HOME_AGAIN]},
+    *({"name": f"look-far-{how}", "events": ("InventoryClickEvent", *MENU_EVENTS), "steps": look_ends(how, steps)}
+      for how, steps in LOOK_ENDS.items()),
+    *({"name": f"clicks-beside-{name}", "events": ("InventoryClickEvent", "PlayerDropItemEvent"), "steps": beside(menu, mode)}
+      for name, menu, mode in (("own", [], "SURVIVAL"), ("chest", ["a !use 2 200 2 1"], "SURVIVAL"),
+                               ("plugin", [f"bh call {OPEN_MENU}"], "CREATIVE"))),
     {"name": "crafter-menu-writes", "steps": [
         "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1", "wait 0.5",
         "bh call top setItem 9 DIAMOND", "bh call top getItem 9", "bh call view getItem 45", "wait 0.3", "bh call top getItem 9",
@@ -979,6 +1047,80 @@ SCENARIOS = [
          ("con damage @e[tag=bgone,limit=1] 100 minecraft:generic",)),
         ("hopper", "InventoryPickupItemEvent", "EMERALD", (), ("con setblock 0 200 -5 hopper",), (
             'con summon item 0.5 201 -4.5 {Tags:["bgone"],Item:{id:"minecraft:emerald",count:2},Motion:[0.0,0.0,0.0]}', "wait 1")))],
+    # A listener removes the item a hopper or hopper minecart takes and drops items: each is there once, in the hopper or on the ground.
+    # copy-*: what it drops is the item again, which Paper has twice (behave-known.txt). other-*: everything it drops stays.
+    *[{"name": f"hopper-{name}-{into}", "distinct": True, "events": ("InventoryPickupItemEvent",), "steps": [
+        "con gamemode spectator @a", "con kill @e[type=item]", HOPPERS[into][0] % slots, inside("InventoryPickupItemEvent", *calls),
+        'con summon item 0.5 201 -4.5 {Tags:["bgone"],Item:{id:"minecraft:emerald",count:6%s},Motion:[0.0,0.0,0.0]}' % data, "wait 1",
+        f"bh call {HOPPERS[into][1]} getContents", f"bh call lying hopper-{name}" + (" 7,200,-7" if name == "copy-chest" else ""), "bh call @tile:7,200,-7 setItem 0 null",
+        "con kill @e[tag=bhop]", "con kill @e[type=item]"]}
+      for into in HOPPERS for name, slots, data, calls in (
+        ("copy-same", "", "", (PICKED_GONE, f"{DROP} EMERALDx6")),
+        ("copy-more", "", "", (PICKED_GONE, f"{DROP} EMERALDx10")),
+        ("copy-parts", "", "", (PICKED_GONE, f"{DROP} EMERALDx2", f"{DROP} DIAMONDx2", f"{DROP} EMERALDx4")),
+        ("copy-listeners", "", "", (PICKED_GONE, f"{DROP} EMERALDx6", PICKED_GONE, f"{DROP} EMERALDx6")),
+        ("copy-data", "", NAMED, (PICKED_GONE, f"{DROP} @picked")),
+        ("copy-partial", ALMOST_FULL, "", (PICKED_GONE, f"{DROP} EMERALDx6")),
+        ("copy-chest", "", "", (PICKED_GONE, "@tile=7,200,-7 setItem 0 EMERALDx6", "@tile=7,200,-7 getItem 0")),
+        ("other-partial", ALMOST_FULL, "", (PICKED_GONE, f"{DROP} DIAMONDx6")),
+        ("other-kind", "", "", (PICKED_GONE, f"{DROP} DIAMONDx6", f"{DROP} GOLD_INGOTx2")),
+        ("other-data", "", NAMED, (PICKED_GONE, f"{DROP} EMERALDx6")),
+        ("other-cancel", "", "", (PICKED_GONE, f"{DROP} EMERALDx6", "cancel")),
+        ("other-cancel-partial", ALMOST_FULL, "", (PICKED_GONE, f"{DROP} EMERALDx6", "cancel")))],
+    # A listener takes what its event is about out of the world and drops it itself.
+    *[{"name": f"taken-drop-{name}", "distinct": True, "events": (event,), "steps": [
+        survival(), "bh call playerInventory clear", "con kill @e[type=item]",
+        *([] if name in ("extract", "lectern", "pickup", "pickup-cancel", "trade", "burn") else ["con gamemode spectator @a"]), *before, inside(event, *calls, at="1,200,1" if name == "physics" else None), *steps, "wait 1", f"bh call lying taken-drop-{name}" + (" 1,200,1" if slots else ""),
+        "bh call dug getType", *([] if name == "trade" else ["bh call playerInventory getContents"]), *after,
+        *(["con data merge block 1 200 1 {Items:[]}"] if slots else []), "con setblock 1 200 1 air", "con kill @e[type=item]", "con kill @e[tag=bgone]"]}
+      for name, event, slots, calls, before, steps, after in (
+        ("search", "HopperInventorySearchEvent", 1, ("dugItems setItem 0 AIR", f"{DROP} STONEx3"),
+         ('con setblock 1 200 1 hopper{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}',), ("con setblock 1 199 1 barrel", "wait 1"),
+         ("bh call @tile:1,199,1 getContents", "con setblock 1 199 1 stone")),
+        ("crafter", "CrafterCraftEvent", 1, ("dugItems setItem 0 AIR", f"{DROP} OAK_LOGx2"),
+         ('con setblock 1 200 1 crafter{Items:[{Slot:0b,id:"minecraft:oak_log",count:2}]}',), ("con setblock 1 201 1 redstone_block", "wait 1"),
+         ("con setblock 1 201 1 air",)),
+        ("dispense", "BlockDispenseEvent", 1, ("dugItems setItem 0 AIR", f"{DROP} STONEx3"),
+         ('con setblock 1 200 1 dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}',), ("con setblock 0 200 1 redstone_block", "wait 1"),
+         ("con setblock 0 200 1 air",)),
+        ("campfire", "BlockCookEvent", 0, ("dug setType AIR", f"{DROP} BEEF"), (), (
+            'con setblock 1 200 1 campfire{Items:[{Slot:0b,id:"minecraft:beef",count:1}],CookingTotalTimes:[I;20,0,0,0]}', "wait 1.5"), ()),
+        ("furnace", "FurnaceSmeltEvent", 1, ("dugItems setItem 0 AIR", f"{DROP} RAW_IRONx3"), (SMELTER[0], SMELTER[1]),
+         (SMELTER[2] % (190, 1000), "wait 1.5"), ()),
+        ("extract", "FurnaceExtractEvent", 1, ("dugItems setItem 2 AIR", f"{DROP} IRON_INGOTx3"),
+         ('con setblock 1 200 1 furnace{Items:[{Slot:2b,id:"minecraft:iron_ingot",count:3}],RecipesUsed:{' + IRON_USED + "}}", "wait 0.3",
+          "a !use 1 200 1 1", "wait 0.5"), ("a !shift 2", "wait 0.5", "a !close"), ()),
+        ("lectern", "PlayerTakeLecternBookEvent", 0, ("dugItems setItem 0 AIR", f"{DROP} WRITABLE_BOOK"),
+         ('con setblock 1 200 1 lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}', "wait 0.3", "a !use 1 200 1 1", "wait 0.5"),
+         ("a !button 3", "wait 0.3", "a !close"), ()),
+        ("explosion", "EntityExplodeEvent", 0, ("dugItems setItem 0 AIR", f"{DROP} STONEx3"), (FULL_CHEST,), (BLAST, "wait 1"), ()),
+        ("explosion-block", "EntityExplodeEvent", 0, ("dug setType AIR", f"{DROP} SAND"), ("con setblock 1 200 1 sand",),
+         (BLAST, "wait 1"), ()),
+        ("leaves", "LeavesDecayEvent", 0, ("dug setType AIR", f"{DROP} OAK_LEAVES"), ("con setblock 1 200 1 oak_leaves[distance=7]",),
+         ("bh call dug randomTick",), ()),
+        ("piston", "BlockPistonExtendEvent", 0, ("dug setType AIR", f"{DROP} STONE"), ("con setblock 1 200 1 stone",),
+         ("con setblock 1 200 0 piston[facing=south]", "con setblock 1 200 -1 redstone_block", "wait 0.5"),
+         ("con execute if block 1 200 2 stone run say it moved", "con setblock 1 200 -1 air", "wait 0.5", "con setblock 1 200 0 air", "con fill 1 200 2 1 200 2 air replace stone")),
+        ("piston-breaks", "BlockPistonExtendEvent", 0, ("dug setType AIR", f"{DROP} PUMPKIN"), ("con setblock 1 200 1 pumpkin",),
+         ("con setblock 1 200 0 piston[facing=south]", "con setblock 1 200 -1 redstone_block", "wait 0.5"),
+         ("con setblock 1 200 -1 air", "wait 0.5", "con setblock 1 200 0 air")),
+        ("physics", "BlockPhysicsEvent", 0, ("dug setType AIR", f"{DROP} TORCH"), ("con setblock 1 200 1 torch",),
+         ("bh call @state:1,199,1 setType AIR", "bh call @last update true", "wait 0.5"), ("con setblock 1 199 1 stone",)),
+        ("burn", "BlockBurnEvent", 0, ("dug setType AIR", f"{DROP} OAK_LEAVES"), ("con setblock 1 200 1 oak_leaves[persistent=true]",),
+         ("con setblock 1 201 1 fire", "con tick sprint 1200", "wait 5"), ("con setblock 1 201 1 air",)),
+        ("cart-slot", "VehicleDestroyEvent", 0, ("@taginv=bgone setItem 0 AIR", f"{DROP} STONEx3"),
+         ('con summon chest_minecart 5 201 5 {Tags:["bgone"],Items:[{Slot:0b,id:"minecraft:stone",count:3}]}',),
+         ("con damage @e[tag=bgone,limit=1] 50 minecraft:generic",), ()),
+        ("frame-slot", "HangingBreakEvent", 0, ("@tag=bgone setItem AIR", f"{DROP} DIAMOND"), FRAME, UNHUNG, ()),
+        ("frame", "HangingBreakEvent", 0, (GONE, f"{DROP} ITEM_FRAME", f"{DROP} DIAMOND"), FRAME, UNHUNG, ()),
+        ("pickup", "EntityPickupItemEvent", 0, (GONE, f"{DROP} EMERALDx6"), (),
+         ('con execute at pt00000 run summon item ~ ~ ~ {Tags:["bgone"],Item:{id:"minecraft:emerald",count:6},Motion:[0.0,0.0,0.0]}', "wait 1"), ()),
+        ("pickup-cancel", "EntityPickupItemEvent", 0, (GONE, f"{DROP} EMERALDx6", "cancel"), (),
+         ('con execute at pt00000 run summon item ~ ~ ~ {Tags:["bgone"],Item:{id:"minecraft:emerald",count:6},Motion:[0.0,0.0,0.0]}', "wait 1"), ()),
+        ("trade", "PlayerTradeEvent", 0, ("view setItem 0 AIR", f"{DROP} STONEx3"),
+         (*NEAR_NPC, give("STONEx3"), "con data merge entity @e[type=villager,limit=1] " + STONE_TRADE, "a !interact {eid:villager}", "wait 1", "a !click 30",
+          "a !click 0", "wait 0.3"), ("a !click 2", "wait 0.5", "a !close"),
+         ('con data merge entity @e[type=villager,limit=1] {VillagerData:{profession:"minecraft:none",level:1},Offers:{Recipes:[]}}',)))],
     # Potions of every contents break: the events, the block or entity hit, what the water and a cancelled event do.
     *[{"name": f"potion-break-{name}", "events": POTION_EVENTS, "steps": [
         "con kill @e[type=item]", *before, f"con summon {kind} 3.5 203 5.5 {{Item:{{id:\"minecraft:{kind}\",count:1{contents}}},Motion:[0.0d,-1.0d,0.0d]}}",
@@ -1372,8 +1514,10 @@ SCENARIOS = [
     *({"name": f"goes-trade-{how}", "events": ("PlayerTradeEvent",), "steps": [
         *NEAR_NPC, survival(), "bh call playerInventory clear", give("STONEx3"),
         "con data merge entity @e[type=villager,limit=1] " + STONE_TRADE, "a !interact {eid:villager}", "wait 1",
-        "a !shift 30", "wait 0.3", inside("PlayerTradeEvent", *calls), click, "wait 0.5", "bh call playerA getItemOnCursor",
-        "bh call view getItem 0", "bh call view getItem 2", "a !close", "wait 0.3", "bh call playerInventory getContents",
+        "a !click 30", "a !click 0", "wait 0.3", inside("PlayerTradeEvent", *calls), click, "wait 0.5",
+        # Without the payment Paper hands out the result (behave-known.txt): the player's state shows it, not calls every scenario shares.
+        *([] if how == "payment" else ["bh call playerA getItemOnCursor"]), "bh call view getItem 0", "bh call view getItem 2", "a !close", "wait 0.3",
+        *([] if how == "payment" else ["bh call playerInventory getContents"]),
         "con kill @e[type=item]", "con kill @e[type=experience_orb]", "con data merge entity @e[type=villager,limit=1] "
         '{VillagerData:{profession:"minecraft:none",level:1},Offers:{Recipes:[]}}']}
       for how, click, calls in (

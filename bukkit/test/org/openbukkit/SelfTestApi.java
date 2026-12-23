@@ -533,33 +533,33 @@ final class SelfTestApi {
                         && VCustomInventory.menuType("SHULKER_BOX", 27).equals("minecraft:shulker_box"),
                 "window type of plugin inventories");
         check(
-                WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_PICKUP, 0, 3)
+                MenuClicks.type(org.openbukkit.abi.SoulEvents.CLICK_PICKUP, 0, 3)
                                 == org.bukkit.event.inventory.ClickType.LEFT
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_PICKUP, 1, 3)
+                        && MenuClicks.type(org.openbukkit.abi.SoulEvents.CLICK_PICKUP, 1, 3)
                                 == org.bukkit.event.inventory.ClickType.RIGHT
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_PICKUP, 0, -999)
-                                == org.bukkit.event.inventory.ClickType.WINDOW_BORDER_LEFT
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_QUICK_MOVE, 0, 3)
+                        && MenuClicks.type(org.openbukkit.abi.SoulEvents.CLICK_PICKUP, 0, -999)
+                                == org.bukkit.event.inventory.ClickType.LEFT
+                        && MenuClicks.type(org.openbukkit.abi.SoulEvents.CLICK_QUICK_MOVE, 0, 3)
                                 == org.bukkit.event.inventory.ClickType.SHIFT_LEFT
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_SWAP, 4, 3)
+                        && MenuClicks.type(org.openbukkit.abi.SoulEvents.CLICK_SWAP, 4, 3)
                                 == org.bukkit.event.inventory.ClickType.NUMBER_KEY
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_SWAP, 40, 3)
+                        && MenuClicks.type(org.openbukkit.abi.SoulEvents.CLICK_SWAP, 40, 3)
                                 == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_THROW, 1, 3)
+                        && MenuClicks.type(org.openbukkit.abi.SoulEvents.CLICK_THROW, 1, 3)
                                 == org.bukkit.event.inventory.ClickType.CONTROL_DROP
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_PICKUP_ALL, 0, 3)
+                        && MenuClicks.type(org.openbukkit.abi.SoulEvents.CLICK_PICKUP_ALL, 0, 3)
                                 == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK
-                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_CLONE, 2, 3)
+                        && MenuClicks.type(org.openbukkit.abi.SoulEvents.CLICK_CLONE, 2, 3)
                                 == org.bukkit.event.inventory.ClickType.MIDDLE,
                 "click types of menu clicks");
         check(
-                WorldEvents.action(org.bukkit.event.inventory.ClickType.LEFT, null, null, 3)
+                MenuClicks.action(org.openbukkit.abi.SoulEvents.CLICK_PICKUP, 0, 3, null, null)
                                 == org.bukkit.event.inventory.InventoryAction.NOTHING
-                        && WorldEvents.action(org.bukkit.event.inventory.ClickType.NUMBER_KEY, null, null, 3)
+                        && MenuClicks.action(org.openbukkit.abi.SoulEvents.CLICK_SWAP, 4, 3, null, null)
                                 == org.bukkit.event.inventory.InventoryAction.HOTBAR_SWAP
-                        && WorldEvents.action(org.bukkit.event.inventory.ClickType.SHIFT_LEFT, null, null, 3)
+                        && MenuClicks.action(org.openbukkit.abi.SoulEvents.CLICK_QUICK_MOVE, 0, 3, null, null)
                                 == org.bukkit.event.inventory.InventoryAction.NOTHING
-                        && WorldEvents.action(org.bukkit.event.inventory.ClickType.DOUBLE_CLICK, null, null, 3)
+                        && MenuClicks.action(org.openbukkit.abi.SoulEvents.CLICK_PICKUP_ALL, 0, 3, null, null)
                                 == org.bukkit.event.inventory.InventoryAction.COLLECT_TO_CURSOR,
                 "click actions of empty slots");
     }

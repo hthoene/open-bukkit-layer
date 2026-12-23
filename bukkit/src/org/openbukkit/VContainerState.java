@@ -462,6 +462,18 @@ public abstract class VContainerState extends VTileState implements Container {
         }
 
         @Override
+        public int getMaxStackSize() {
+            return left.getMaxStackSize();
+        }
+
+        /** As on Paper: both halves. */
+        @Override
+        public void setMaxStackSize(int size) {
+            left.setMaxStackSize(size);
+            right.setMaxStackSize(size);
+        }
+
+        @Override
         public Inventory getLeftSide() {
             return left;
         }

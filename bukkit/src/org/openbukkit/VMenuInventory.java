@@ -5,6 +5,7 @@ import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
@@ -240,7 +241,38 @@ public abstract class VMenuInventory extends VInventory {
             if (player.eventTop == this && player.eventView != null && player.eventView.top == this) {
                 MenuEvents.stagedWrite(player.eventView, this, index);
             }
-        } else player.sendMenuSlot(menuIndex(index), stack);
+        } else {
+            Inventory container = stack == null || stack.getAmount() == 1 ? null : container();
+            if (container != null) {
+                int most = Math.min(container.getMaxStackSize(), stack.getMaxStackSize());
+                if (stack.getAmount() > most) stack.setAmount(most);
+            }
+            player.sendMenuSlot(menuIndex(index), stack);
+        }
+    }
+
+    /** The inventory of the container block the server opened this menu for, null for any other menu. */
+    private Inventory container() {
+        return bound == null
+                        && opener != null
+                        && opener.getBlock().getState(false) instanceof org.bukkit.block.Container c
+                        && c.getInventory().getSize() == size
+                ? c.getInventory()
+                : null;
+    }
+
+    /** As on Paper, a container has one limit, which the slots of every menu over it follow. */
+    @Override
+    public int getMaxStackSize() {
+        Inventory container = container();
+        return container == null ? super.getMaxStackSize() : container.getMaxStackSize();
+    }
+
+    @Override
+    public void setMaxStackSize(int size) {
+        super.setMaxStackSize(size);
+        Inventory container = container();
+        if (container != null) container.setMaxStackSize(size);
     }
 
     @Override

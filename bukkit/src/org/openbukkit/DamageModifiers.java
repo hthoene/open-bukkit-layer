@@ -111,7 +111,8 @@ final class DamageModifiers {
 
     /**
      * What a hit within the cool-down of the victim's last hit does not deal: that hit's damage
-     * ({@code LivingEntity.hurtServer}); 0 outside the cool-down or for a type that ignores it.
+     * ({@code LivingEntity.hurtServer}); 0 outside the cool-down or for a type that ignores it. Asks
+     * the server, for one before events 1.57.
      */
     static double cooldownReduction(LivingEntity victim, int tags) {
         if ((tags & BYPASSES_COOLDOWN) != 0) {

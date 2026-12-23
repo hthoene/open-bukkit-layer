@@ -31,7 +31,10 @@ import org.bukkit.persistence.PersistentDataContainer;
 public class VItemStack extends ItemStack {
     private Material type;
     private int amount;
-    /** Its components, null for none. */
+    /**
+     * Its components, null for none. Copies of a stack share the object: it is never changed while
+     * a stack holds it, a change replaces it.
+     */
     private VItemMeta meta;
     /** NMS mode: what {@code handle} was when the layer last read or wrote it. */
     Object handleSeen;
@@ -162,9 +165,28 @@ public class VItemStack extends ItemStack {
         meta = v.meta;
     }
 
-    /** Whether this stack has components (NMS mode: a plain stack is made without SNBT). */
-    boolean plain() {
-        return meta == null || meta.isEmpty();
+    /** {@code ItemStack.craftDelegate}: the server stack inside an API stack. */
+    private static final java.lang.invoke.VarHandle DELEGATE;
+
+    static {
+        try {
+            DELEGATE = java.lang.invoke.MethodHandles.privateLookupIn(
+                            ItemStack.class, java.lang.invoke.MethodHandles.lookup())
+                    .findVarHandle(ItemStack.class, "craftDelegate", ItemStack.class);
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    /**
+     * The server form of a stack to read or to copy, never to change or to keep: a server stack
+     * itself, the one inside an API stack, the empty stack for null.
+     */
+    static VItemStack view(ItemStack stack) {
+        if (stack instanceof VItemStack v) {
+            return v;
+        }
+        return stack != null && (ItemStack) DELEGATE.get(stack) instanceof VItemStack v ? v : of(stack);
     }
 
     /** The server form of any stack (an API stack is copied). */
@@ -175,6 +197,10 @@ public class VItemStack extends ItemStack {
         if (stack instanceof VItemStack v) {
             return v;
         }
+        if ((ItemStack) DELEGATE.get(stack) instanceof VItemStack v) {
+            return v.clone();
+        }
+        // a plugin's own subclass without a server stack inside
         VItemStack v = create(stack.getType(), stack.getAmount());
         if (stack.hasItemMeta()) {
             v.setItemMeta(stack.getItemMeta());
@@ -258,7 +284,13 @@ public class VItemStack extends ItemStack {
 
     /** The SNBT of a stack, {@code {}} for an empty one. */
     public static String snbt(ItemStack stack) {
-        return stack == null ? "{}" : of(stack).toSnbt();
+        return stack == null ? "{}" : view(stack).toSnbt();
+    }
+
+    /** Its components, null for none: to compare by identity, never to change. */
+    VItemMeta sharedMeta() {
+        pull();
+        return meta;
     }
 
     /** This stack as SNBT. */
@@ -267,11 +299,20 @@ public class VItemStack extends ItemStack {
         return snbtOf(type, amount, meta);
     }
 
-    private static String snbtOf(Material type, int amount, VItemMeta meta) {
-        if (type.isAir() || amount <= 0) {
-            return "{}";
-        }
+    static String snbtOf(Material type, int amount, VItemMeta meta) {
+        return Snbt.write(nbtOf(type, amount, meta));
+    }
+
+    /** The {@link #rawSnbt} form as parsed SNBT; without {@code components} for a stack that has none. */
+    Map<String, Object> rawNbt() {
+        return nbtOf(type, amount, meta);
+    }
+
+    private static Map<String, Object> nbtOf(Material type, int amount, VItemMeta meta) {
         Map<String, Object> m = new LinkedHashMap<>();
+        if (type.isAir() || amount <= 0) {
+            return m;
+        }
         m.put("id", type.getKey().toString());
         m.put("count", amount);
         if (meta != null) {
@@ -280,7 +321,7 @@ public class VItemStack extends ItemStack {
                 m.put("components", c);
             }
         }
-        return Snbt.write(m);
+        return m;
     }
 
     /** Air for a stack whose amount dropped to zero or below, as Paper's (an empty stack is air). */
@@ -415,6 +456,8 @@ public class VItemStack extends ItemStack {
         }
         VItemMeta m = (VItemMeta) getItemMeta();
         consumer.accept(m.data);
+        // the consumer may keep its container
+        m.data = m.data.copy();
         beforeChange();
         meta = m;
         push();
@@ -461,7 +504,9 @@ public class VItemStack extends ItemStack {
         }
         int level = meta.getEnchantLevel(enchant);
         beforeChange();
-        meta.removeEnchant(enchant);
+        VItemMeta m = meta.clone();
+        m.removeEnchant(enchant);
+        meta = m;
         push();
         return level;
     }
@@ -471,7 +516,9 @@ public class VItemStack extends ItemStack {
         pull();
         if (meta != null) {
             beforeChange();
-            meta.removeEnchantments();
+            VItemMeta m = meta.clone();
+            m.removeEnchantments();
+            meta = m;
             push();
         }
     }
@@ -586,7 +633,7 @@ public class VItemStack extends ItemStack {
     public void copyDataFrom(
             ItemStack source, java.util.function.Predicate<io.papermc.paper.datacomponent.DataComponentType> filter) {
         Map<String, Object> c = components();
-        of(source).components().forEach((id, v) -> {
+        view(source).components().forEach((id, v) -> {
             var t = VComponents.type(id.startsWith("!") ? id.substring(1) : id);
             if (t != null && filter.test(t)) {
                 c.put(id, v);
@@ -600,7 +647,7 @@ public class VItemStack extends ItemStack {
             ItemStack item,
             java.util.Set<io.papermc.paper.datacomponent.DataComponentType> exclude,
             boolean ignoreCount) {
-        VItemStack o = of(item);
+        VItemStack o = view(item);
         if (o.getType() != getType() || (!ignoreCount && o.getAmount() != getAmount())) {
             return false;
         }
@@ -626,7 +673,7 @@ public class VItemStack extends ItemStack {
         if (stack == this) {
             return true;
         }
-        VItemStack o = of(stack);
+        VItemStack o = view(stack);
         pull();
         o.pull();
         if (o.type != type) {
@@ -634,7 +681,7 @@ public class VItemStack extends ItemStack {
         }
         boolean a = hasItemMeta();
         boolean b = o.hasItemMeta();
-        return a == b && (!a || meta.equals(o.meta));
+        return a == b && (!a || meta == o.meta || meta.equals(o.meta));
     }
 
     @Override
@@ -654,11 +701,12 @@ public class VItemStack extends ItemStack {
     public VItemStack clone() {
         pull();
         VItemStack v = create(type, amount);
-        v.meta = meta == null ? null : meta.clone();
+        v.meta = meta;
         if (hasHandle()) {
             NmsMode.attachCopy(v, this);
+            return v;
         }
-        return v;
+        return v.attach();
     }
 
     @Override

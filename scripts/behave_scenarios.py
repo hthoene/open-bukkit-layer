@@ -725,6 +725,9 @@ SCENARIOS = [
         ) for s in ("bh large clear", f"bh large {event}={how}", *first, *step, "wait 1", "bh large count", "wait 4",
                     "bh call playerA teleport 1.5,200,1.5", "wait 2", "bh large count")),
         "bh large clear"]} for how in ("twice", "cancel")),
+    # Stacks with data in a slot are copies: what a plugin changes of its own or a read one stays apart.
+    {"name": "inventory-item-copies", "events": [], "steps": [
+        f"bh copies {way}" for way in ("player", "custom", "values", "open", "chest")]},
     {"name": "inventory-close-api", "steps": ["bh call playerA openInventory @inventory", "wait 1",
                                               "bh call playerA closeInventory"]},
     {"name": "use-snowball", "steps": [give("SNOWBALLx4"), "a !useitem", "wait 2"]},

@@ -522,7 +522,7 @@ public abstract class VBlockInventory extends VInventory {
         for (int i = 0; i < items.length; i++) {
             out[i] = items[i] == null || items[i].isEmpty()
                     ? null
-                    : VItemStack.of(items[i]).clone();
+                    : VItemStack.view(items[i]).clone();
         }
         writeAll(out);
     }

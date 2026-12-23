@@ -57,13 +57,11 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     void sendMenuSlot(int slot, VItemStack stack) {
         requireSession();
-        long handle = Api.inventoryStack(VItemStack.snbt(stack));
-        try {
+        try (StackHandles handles = new StackHandles(1, Api::inventoryStack)) {
+            long handle = handles.of(stack);
             var s = Native.scratch();
             MenuStates.checkInventory(
                     SoulInventories.set_menu_slot(Ctx.current(), s.uuid(uuid), slot, handle), "InventoryView.setItem");
-        } finally {
-            Api.release(handle);
         }
     }
 

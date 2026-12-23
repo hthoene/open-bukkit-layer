@@ -858,7 +858,11 @@ final class WorldEvents {
                                 e.get(JAVA_INT, SoulEvents.EntityDamageEvent.resistance),
                                 e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.absorption))
                         : DamageModifiers.of(living, type, amount, protection);
-                m = DamageModifiers.withCooldown(m, DamageModifiers.cooldownReduction(living, kind.tags));
+                m = DamageModifiers.withCooldown(
+                        m,
+                        NativeProps.hasEvents57()
+                                ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.last_hurt)
+                                : DamageModifiers.cooldownReduction(living, kind.tags));
                 boolean critical = direct instanceof AbstractArrow arrow && arrow.isCritical();
                 event = damager != null
                         ? new EntityDamageByEntityEvent(

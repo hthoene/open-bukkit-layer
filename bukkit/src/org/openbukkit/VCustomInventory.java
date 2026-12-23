@@ -154,13 +154,10 @@ public abstract class VCustomInventory extends VInventory {
     }
 
     private void write(int index, VItemStack stack) {
-        String snbt = stack == null || stack.isEmpty() ? "" : stack.toSnbt();
-        long handle = Api.inventoryStack(snbt);
-        try {
+        try (StackHandles handles = new StackHandles(1, Api::inventoryStack)) {
             MenuStates.checkInventory(
-                    SoulInventories.set_container_slot(Native.plugin, container, index, handle), "Inventory.setItem");
-        } finally {
-            Api.release(handle);
+                    SoulInventories.set_container_slot(Native.plugin, container, index, handles.of(stack)),
+                    "Inventory.setItem");
         }
     }
 

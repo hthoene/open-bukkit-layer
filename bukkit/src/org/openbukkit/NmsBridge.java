@@ -157,7 +157,10 @@ final class NmsBridge extends NmsWorldHost {
         if (stack == null || stack.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        return org.openbukkit.nms.Values.item(stack == null ? "" : VItemStack.snbt(stack));
+        VItemStack v = VItemStack.view(stack);
+        return v instanceof CraftItemStack c && c.handle != null
+                ? c.handle.copy()
+                : org.openbukkit.nms.Values.item(v.toSnbt());
     }
 
     static org.bukkit.inventory.ItemStack toBukkit(Object stack, boolean mirror) {
@@ -232,7 +235,8 @@ final class NmsBridge extends NmsWorldHost {
         if (v.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        if (v.plain()) {
+        java.util.Map<String, Object> nbt = v.rawNbt();
+        if (!nbt.containsKey("components")) {
             org.bukkit.Material type = v.getType();
             net.minecraft.world.item.Item item = ITEMS[type.ordinal()];
             if (item == null) {
@@ -243,7 +247,7 @@ final class NmsBridge extends NmsWorldHost {
             }
             return new ItemStack(item, v.getAmount());
         }
-        return org.openbukkit.nms.Values.item(v.rawSnbt());
+        return org.openbukkit.nms.Values.item(nbt);
     }
 
     static void joined(UUID player) {

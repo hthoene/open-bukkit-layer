@@ -1380,7 +1380,7 @@ SCENARIOS = [
     *({"name": f"loot-{kind}-access", "events": ("LootGenerateEvent",), "steps": [s for c in (LOOT_ACCESS if kind == "chest_minecart" else LOOT_ACCESS_SHORT) for s in (
         f'con summon {kind} 5 200 5 {{Tags:["bent"],NoGravity:1b,Enabled:0b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',
         f"bh call @taginv:bent {c}", "bh call @tag:bent getLootTable", "bh call @taginv:bent getContents",
-        "con data merge entity @e[tag=bent,limit=1] {Items:[]}", "con kill @e[tag=bent]", *QUIET_ITEM_KILL)]}
+        "con kill @e[tag=bent]", *QUIET_ITEM_KILL)]}
       for kind in ("oak_chest_boat", "chest_minecart", "hopper_minecart")),
     {"name": "loot-copy-access", "steps": [s for c in LOOT_ACCESS_SHORT for s in (
         "con setblock 5 200 5 air",
@@ -1431,7 +1431,7 @@ SCENARIOS = [
           ("InventoryCloseEvent", ["bh call playerA openInventory @inventory"], ["a !close"]),
           ("InventoryClickEvent", ["bh call playerA openInventory @inventory"], ["a !click 0", "a !close"]),
           ("PlayerCommandPreprocessEvent", [], ["a /bcmd inside"]),
-          ("PlayerDropItemEvent", [give("STONEx4")], ["a !drop"]),
+          ("PlayerDropItemEvent", [give("STONEx4")], ["a !drop", *QUIET_ITEM_KILL]),
           ("BlockRedstoneEvent", ["con setblock 1 200 1 redstone_lamp"], ["con setblock 1 201 1 redstone_block"]),
           ("EntityDamageEvent", ["con summon pig 1 200 1 {Tags:[\"bent\"],NoAI:1b}"], ["con damage @e[tag=bent,limit=1] 1", "con kill @e[tag=bent]"]),
           ("EntitySpawnEvent", [], ["con summon pig 1 200 1 {Tags:[\"bent\"],NoAI:1b}", "con kill @e[tag=bent]"]))),

@@ -210,7 +210,12 @@ final class PaperEvents {
 
         @Override
         void done() {
-            for (Item item : made) ((VEntity) item).unadded = false;
+            MemorySegment add = WorldEvents.items(header, SoulEvents.BlockDropEvent.add, 1);
+            for (int i = 0; i < made.size(); i++) {
+                VEntity item = (VEntity) made.get(i);
+                item.unadded = false;
+                if (add.get(java.lang.foreign.ValueLayout.JAVA_BYTE, i) == 0) item.neverAdded();
+            }
             if (event.isCancelled()) return;
             for (Item item : event.getItems()) {
                 if (!made.contains(item) && VWorldGaps.Unspawned.isUnspawned(item)) {

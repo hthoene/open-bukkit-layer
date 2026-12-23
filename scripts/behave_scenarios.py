@@ -1047,6 +1047,38 @@ SCENARIOS = [
          ("con damage @e[tag=bgone,limit=1] 100 minecraft:generic",)),
         ("hopper", "InventoryPickupItemEvent", "EMERALD", (), ("con setblock 0 200 -5 hopper",), (
             'con summon item 0.5 201 -4.5 {Tags:["bgone"],Item:{id:"minecraft:emerald",count:2},Motion:[0.0,0.0,0.0]}', "wait 1")))],
+    # A listener copies the entity its event is about to add, before and after it cancels the event or removes the entity:
+    # every copy is there once (or not, where its own event is cancelled too), and what the entity says of itself until then.
+    *[{"name": f"spawn-copy-{name}", "events": ("PlayerRespawnEvent",), "steps": [*QUIET_ITEM_KILL, *first, *(
+        step for acts in ("look,snapshot,task,copy,copyto", "cancel,look,snapshot,task,copy,copyto", "remove,look,snapshot,copy,copyto",
+                          "copyto,cancel", "copyto,remove", "cancelcopy,cancel,copyto", "cancel,later", "remove,later")
+        for step in (*before, f"bh spawncopy {event} {kind} {acts}", *steps, "wait 0.5", "bh spawncopy count"))]}
+      for name, event, kind, first, before, steps in (
+        ("item", "ItemSpawnEvent", "ITEM", (), (), ("bh call world dropItem 4.5,201,6.5 STONEx3",)),
+        ("block-item", "ItemSpawnEvent", "ITEM", (), ("con setblock 1 200 5 oak_log",), ("con setblock 1 200 5 air destroy",)),
+        ("block-drop", "BlockDropItemEvent", "ITEM", (survival(), "con effect give pt00000 haste infinite 100 true"),
+         ("con setblock 1 200 3 dirt",), ("a !dig 1 200 3", "wait 0.3", "a !finish 1 200 3")),
+        ("player-drop", "PlayerDropItemEvent", "ITEM", (), ("con tp pt00000 0.5 200 0.5 0 0", give("STONEx4")),
+         ("a !drop", "con tp pt00000 0.5 200 -6.5")),
+        ("creature", "CreatureSpawnEvent", "COW", (), (), ("con summon cow 3.5 200 5.5 {NoAI:1b}",)),
+        ("creature-api", "CreatureSpawnEvent", "COW", (), (), ("bh call world spawnEntity 3.5,200,5.5 COW",)),
+        ("projectile", "ProjectileLaunchEvent", "SNOWBALL", ("con tp pt00000 0.5 200 0.5 0 -90",), (give("SNOWBALLx4"),), ("a !useitem",)),
+        ("arrow", "EntityShootBowEvent", "ARROW", (survival(), give("BOW"), "con tp pt00000 0.5 200 0.5 0 -60"), (give("ARROWx8", 9),),
+         ("wait 0.2", "a !useitem", "wait 0.5", "a !release")),
+        ("vehicle", "VehicleCreateEvent", "MINECART", (), (), ("con summon minecart 3.5 200 5.5",)),
+        ("orb", "EntitySpawnEvent", "EXPERIENCE_ORB", (), (), ("con summon experience_orb 10.5 200 10.5 {Value:3s}",)),
+        ("falling", "EntitySpawnEvent", "FALLING_BLOCK", (), (),
+         ('con summon falling_block 3.5 230 5.5 {BlockState:{Name:"minecraft:sand"},Time:1,NoGravity:1b}',)),
+        ("hanging", "HangingPlaceEvent", "ITEM_FRAME", ("con setblock 1 200 4 stone",), (give("ITEM_FRAMEx2"),), ("a !use 1 200 4 2",)))],
+    # OneBlock 1.6.4 cancels every item that spawns in its block and spawns a copy 0.8 higher, again while that one is still in the block.
+    {"name": "spawn-copy-toss", "events": ("PlayerRespawnEvent",), "steps": [
+        *QUIET_ITEM_KILL, "con fill 4 200 4 8 200 8 dirt", "bh spawncopy toss 200", "con fill 4 200 4 8 200 8 air destroy", "wait 0.5",
+        "bh spawncopy count", "bh spawncopy toss 200", "bh spawncopy drop 40", "wait 0.5", "bh spawncopy count", survival(),
+        "con effect give pt00000 haste infinite 100 true", "con setblock 1 200 3 dirt", "bh spawncopy toss 200", "a !dig 1 200 3",
+        "wait 0.3", "a !finish 1 200 3", "wait 0.5", "bh spawncopy count"]},
+    # An entity that is not saved has no snapshot, but copies.
+    {"name": "snapshot-unsaved", "events": ("PlayerRespawnEvent",), "steps": [GONE_ZOMBIE, "bh call @tag:bgone createSnapshot",
+        "bh call @tag:bgone setPersistent false", "bh call @tag:bgone createSnapshot", "bh call @tag:bgone copy", "con kill @e[tag=bgone]"]},
     # A listener removes the item a hopper or hopper minecart takes and drops items: each is there once, in the hopper or on the ground.
     # copy-*: what it drops is the item again, which Paper has twice (behave-known.txt). other-*: everything it drops stays.
     *[{"name": f"hopper-{name}-{into}", "distinct": True, "events": ("InventoryPickupItemEvent",), "steps": [

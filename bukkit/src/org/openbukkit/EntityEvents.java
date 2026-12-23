@@ -420,7 +420,8 @@ final class EntityEvents {
                         instanceof Item item)) {
             return null;
         }
-        return EventStates.Fire.of(e, new EntityDropItemEvent(dropper, item));
+        var event = new EntityDropItemEvent(dropper, item);
+        return ((VEntity) item).unaddedIn(EventStates.Fire.of(e, event), event::isCancelled, false);
     }
 
     private static Events.State launch(MemorySegment e) {
@@ -442,7 +443,9 @@ final class EntityEvents {
         if (Events.listens(ProjectileLaunchEvent.class)) {
             events.add(new ProjectileLaunchEvent(projectile));
         }
-        return events.isEmpty() ? null : new EventStates.Fire(e, events, null);
+        if (events.isEmpty()) return null;
+        var fire = new EventStates.Fire(e, events, null);
+        return ((VEntity) projectile).unaddedIn(fire, fire::cancelled, true);
     }
 
     @SuppressWarnings("deprecation")

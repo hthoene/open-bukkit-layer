@@ -1158,13 +1158,13 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public boolean setLife(int ticks) {
-        if (ticks < 0 || !isValid() || isDetonated()) return false;
+        if (ticks < 0 || isDead() || isDetonated()) return false;
         setTicksFlown(ticks);
         return getTicksFlown() == ticks;
     }
 
     public boolean setMaxLife(int ticks) {
-        if (ticks < 0 || !isValid() || isDetonated()) return false;
+        if (ticks < 0 || isDead() || isDetonated()) return false;
         setTicksToDetonate(ticks);
         return getTicksToDetonate() == ticks;
     }

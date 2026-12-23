@@ -562,6 +562,17 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
             writes(out, server, "open menu", menu, "data", data);
             out.add(String.format(
                     "%s vbench build 54 items with data and setContents (open menu): %.1f ns", server, timed(refill)));
+            int[] next = {54};
+            out.add(String.format(
+                    "%s vbench build 54 items with new data and setContents (open menu): %.1f ns",
+                    server, timed(n -> {
+                        for (long i = 0; i < n; i++) {
+                            org.bukkit.inventory.ItemStack[] fresh = new org.bukkit.inventory.ItemStack[54];
+                            Arrays.setAll(fresh, k -> dataItem(next[0]++));
+                            menu.setContents(fresh);
+                        }
+                        return n;
+                    })));
             player.closeInventory();
         }
         Block chest = world.getBlockAt(2, 300, 2);

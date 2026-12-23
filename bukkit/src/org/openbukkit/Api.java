@@ -195,6 +195,23 @@ public final class Api {
         return stack;
     }
 
+    /** {@link #stack(String)} of a stack that is not empty. */
+    static long stack(StackNbt nbt) {
+        MemorySegment out = Native.scratchKept().alloc(8);
+        Ctx.check(nbt.send(out), "Item stack");
+        return out.get(JAVA_LONG, 0);
+    }
+
+    /** {@link #inventoryStack(String)} of a stack that is not empty. */
+    static long inventoryStack(StackNbt nbt) {
+        MemorySegment out = Native.scratchKept().alloc(8);
+        MenuStates.checkInventory(nbt.send(out), "Inventory item");
+        long stack = out.get(JAVA_LONG, 0);
+        if (stack == SoulCore.ITEM_STACK_EMPTY)
+            MenuStates.checkInventory(SoulCore.STATUS_INVALID_ARGUMENT, "Inventory item");
+        return stack;
+    }
+
     static String takeInventory(long stack) {
         try {
             return take(stack);

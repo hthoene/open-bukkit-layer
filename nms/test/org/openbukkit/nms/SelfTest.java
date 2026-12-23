@@ -322,6 +322,7 @@ public final class SelfTest {
 
     /** Items and texts from their SNBT and JSON forms, and Paper's members of Mojang's classes. */
     private static void valuesAndPaperMembers() throws Throwable {
+        ItemSelfTest.itemsAsMojangReadsThem();
         ItemStack sword = Values.item(
                 "{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":5}}}");
         check(sword.getCount() == 1 && sword.isEnchanted(), "item from SNBT");

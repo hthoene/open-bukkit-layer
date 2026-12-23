@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.66, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.68, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -629,6 +629,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int IGNITE_CAUSE_FIREBALL = 5;
     public static final int IGNITE_CAUSE_EXPLOSION = 6;
     public static final int IGNITE_CAUSE_ARROW = 7;
+    public static final int IGNITE_CAUSE_ENDER_CRYSTAL = 8;
 
     // Constants tnt_cause.
     public static final int TNT_CAUSE_FIRE = 0;

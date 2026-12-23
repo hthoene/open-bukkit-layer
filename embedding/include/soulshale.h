@@ -3465,7 +3465,8 @@ struct SoulEntityDamageEvent {
      */
     SoulUuid attacker;
     /**
-     * The entity that hit directly (the projectile; `Uuid::NIL` for none).
+     * The entity that hit directly (the projectile, since 1.68 also the lightning bolt of
+     * any victim and the ender pearl; `Uuid::NIL` for none).
      */
     SoulUuid direct;
     /**
@@ -3732,7 +3733,9 @@ struct SoulExplodeEvent {
      */
     SoulVec3 center;
     /**
-     * The radius; changeable.
+     * The radius; changeable. Since 1.67 0 for the blocks an ender dragon flies
+     * through: they drop nothing but what is in them. With a radius set here each drops
+     * with a chance of 1 / radius; more blocks do not go.
      */
     float radius;
     /**
@@ -4916,11 +4919,12 @@ struct SoulPistonEvent {
      */
     uint32_t facing;
     /**
-     * The blocks it moves.
+     * The blocks it moves: those it pushes, or those a retracting sticky piston pulls
+     * (since 1.67; empty when it leaves the block in front of it).
      */
     SoulItems_BlockPos moved;
     /**
-     * The blocks it breaks.
+     * The blocks it breaks, on their way.
      */
     SoulItems_BlockPos broken;
 };
@@ -6272,7 +6276,7 @@ struct SoulEnchantEvent {
      */
     SoulUuid player;
     /**
-     * The enchanting table.
+     * The enchanting table; in a menu a plugin opened without one, the player's block.
      */
     SoulBlockPos pos;
     /**
@@ -6382,7 +6386,7 @@ struct SoulEnchantPrepareEvent {
      */
     SoulUuid player;
     /**
-     * The enchanting table.
+     * The enchanting table; in a menu a plugin opened without one, the player's block.
      */
     SoulBlockPos pos;
     /**
@@ -6602,7 +6606,7 @@ struct SoulPlayerTradeEvent {
      */
     SoulUuid player;
     /**
-     * The merchant.
+     * The merchant (`Uuid::NIL` for a plugin's merchant).
      */
     SoulUuid merchant;
     /**
@@ -6615,7 +6619,8 @@ struct SoulPlayerTradeEvent {
      */
     SoulStr trade;
     /**
-     * Whether the trade gives experience; changeable.
+     * Whether the trade gives experience (at first not with a plugin's merchant);
+     * changeable.
      */
     SoulBool reward_exp;
     /**
@@ -6749,7 +6754,7 @@ struct SoulBeaconEffectEvent {
      */
     SoulUuid player;
     /**
-     * The beacon.
+     * The beacon; in a menu a plugin opened without one, the player's block.
      */
     SoulBlockPos pos;
     /**
@@ -13733,7 +13738,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 66
+#define SOUL_EVENTS_MINOR 68
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -14778,7 +14783,7 @@ struct SoulServer {
 /* Tier: common. */
 #define SOUL_ENTITIES_NAME "soulshale.entities"
 #define SOUL_ENTITIES_MAJOR 1
-#define SOUL_ENTITIES_MINOR 28
+#define SOUL_ENTITIES_MINOR 29
 struct SoulEntities {
     uint32_t size;
     uint16_t major;
@@ -15474,6 +15479,10 @@ struct SoulWorlds {
      * touching the live world. `min` is the lowest block corner. `states` contains the
      * numeric block states in generator order (X fastest, then Z, then Y). Returns
      * each position once with its final state, or no blocks if placement failed.
+     * The feature's `origin` must lie in the middle chunk of the area; outside it, or for
+     * an invalid area, the call answers `status::INVALID_ARGUMENT`. Beyond the area the
+     * feature finds air and sets nothing. `status::NOT_FOUND` for another feature than
+     * those of `place_feature`.
      */
     SoulStatus (*plan_feature)(SoulPluginId plugin, const SoulFeatureSpec *spec, SoulBlockPos min, SoulItems_u32 states, const SoulListSink_FeatureBlock *out);
     /**
@@ -18690,6 +18699,7 @@ struct SoulInterop {
 #define SOUL_IGNITE_CAUSE_FIREBALL 5u
 #define SOUL_IGNITE_CAUSE_EXPLOSION 6u
 #define SOUL_IGNITE_CAUSE_ARROW 7u
+#define SOUL_IGNITE_CAUSE_ENDER_CRYSTAL 8u
 
 /**
  * What primed TNT (`TntPrimeEvent::cause`).
@@ -19377,6 +19387,10 @@ struct SoulInterop {
 #define SOUL_PROP_LOOT_SEED 291u
 #define SOUL_PROP_LOOT_LAST_FILLED 292u
 #define SOUL_PROP_LOOT_NEXT_REFILL 293u
+#define SOUL_PROP_VEX_LIMITED_LIFE 294u
+#define SOUL_PROP_VEX_LIFE_TICKS 295u
+#define SOUL_PROP_VILLAGER_CURE_TICKS 296u
+#define SOUL_PROP_BULLET_TARGET 297u
 
 /**
  * Since 1.13. Why an experience orb was added (`prop::XP_ORB_REASON`; Paper's

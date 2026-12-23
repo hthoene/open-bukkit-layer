@@ -348,7 +348,7 @@ def run_steps(side, steps, results, label):
             results.setdefault(label + "/calls", []).append({"call": "clients", "args": [rest], "r": {
                 bot: [line for line in lines if line.startswith("view: got " + rest)] for bot, lines in sorted(got.items())}})
         elif word in st.BOTS:
-            rest = re.sub(r"\{eid:(\w+)\}", lambda m: str(side.eid(m.group(1))), rest)
+            rest = re.sub(r"\{eid:([@:\w]+)\}", lambda m: str(side.eid(m.group(1))), rest)
             st.step(side, f"{word} {rest}", [])
         else:
             st.step(side, s, [])

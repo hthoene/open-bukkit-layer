@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 1.28: its constants, records and functions. */
+/** Interface soulshale.entities 1.29: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 28;
+    public static final int VERSION_MINOR = 29;
 
     // Constants prop.
     public static final int PROP_HEALTH = 1;
@@ -258,6 +258,10 @@ public final class SoulEntities {
     public static final int PROP_LOOT_SEED = 291;
     public static final int PROP_LOOT_LAST_FILLED = 292;
     public static final int PROP_LOOT_NEXT_REFILL = 293;
+    public static final int PROP_VEX_LIMITED_LIFE = 294;
+    public static final int PROP_VEX_LIFE_TICKS = 295;
+    public static final int PROP_VILLAGER_CURE_TICKS = 296;
+    public static final int PROP_BULLET_TARGET = 297;
 
     // Constants xp_orb_reason.
     public static final int XP_ORB_REASON_UNKNOWN = 0;
@@ -488,7 +492,7 @@ public final class SoulEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 28;
+    public static final int MINOR = 29;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

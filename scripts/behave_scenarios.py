@@ -314,18 +314,67 @@ CLICKS = ("!click 0", "!click 5", "!click 36", "!click 1", "!click 45", "!click 
 SHIFTS = ("!shift 5", "!shift 63", "!shift 36", "!shift 71", "!shift 35", "!shift 0")
 
 
-def looks_at(whose, *steps, end=("a !close", "wait 0.5")):
-    return [survival(), *LOOKED, *FILLED, f"bh call playerA openInventory {LOOKED_AT[whose]}", "wait 0.5", *steps, *end, *BOTH_HOLD,
+def looks_at(whose, *steps, end=("a !close", "wait 0.5"), before=()):
+    return [survival(), *LOOKED, *FILLED, *before, f"bh call playerA openInventory {LOOKED_AT[whose]}", "wait 0.5", *steps, *end, *BOTH_HOLD,
             "bh call playerB removeScoreboardTag looked"]
 
 
-def clicks_in(whose):
+def clicks_in(whose, before=()):
     clicks = CLICKS + SHIFTS if whose == "other" else CLICKS
     return looks_at(
         whose, *(s for c in clicks for s in (f"a {c}", "wait 0.1")), *BOTH_HOLD, IN_LOOK, "a !click 3", "wait 0.3", *BOTH_HOLD[:2],
         IN_LOOK, "a !click 38", "wait 0.3", *BOTH_HOLD, "bh call playerA setItemOnCursor DIRTx8", "wait 0.2", "a !drag 20 21 22", "wait 0.3",
         *BOTH_HOLD, "bh policy InventoryDragEvent cancel", "bh call playerA setItemOnCursor DIRTx9", "wait 0.2", "a !drag 23 48 52 70",
-        "wait 0.3", *BOTH_HOLD)
+        "wait 0.3", *BOTH_HOLD, before=before)
+
+
+# playerB in another world before playerA opens its inventory.
+FAR = ["con advancement grant pt00001 only minecraft:story/enter_the_nether", f"{NETHER} forceload add 0 0", "wait 1",
+       f"{NETHER} fill -1 199 -1 4 199 1 glass", "bh call playerB teleport 0.5,200,0.5,world_nether", "wait 1"]
+HOME_AGAIN = ["bh call playerB teleport 3.5,200,0.5,world", "wait 1", f"{NETHER} forceload remove 0 0",
+              "con advancement revoke pt00001 only minecraft:story/enter_the_nether"]
+# playerA holds one of the stacks of playerB on the cursor, then this happens. Nobody picks up what falls: when a player
+# that joins again does is timing.
+LOOK_ENDS = {
+    "leaves": ("b !leave", "wait 1"),
+    "comes": ("bh call playerB teleport 3.5,200,0.5,world", "wait 1"),
+    "follows": ("con forceload add 0 0", "bh call playerA teleport 2.5,200,0.5,world_nether", "wait 1"),
+    "viewer-dies": ("bh call playerA setHealth 0", "wait 2"),
+    "viewer-leaves": ("a !leave", "wait 1"),
+}
+
+
+def look_ends(how, steps):
+    return [*(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB")),
+            *looks_at("other", "a !click 0", "wait 0.3", *steps, "a !click 8", "wait 0.3", "bh call view getType",
+                      "bh call playerInventory getViewers", before=FAR,
+                      end=("a !close", "wait 0.3", *(["rejoin", "wait 1"] if "leaves" in how else []))),
+            "bh death count", *QUIET_ITEM_KILL, *HOME_AGAIN, *(["con forceload remove 0 0"] if how == "follows" else []),
+            *(f"bh call {p} setCanPickupItems true" for p in ("playerA", "playerB"))]
+
+
+def look_dies(before=(), after=()):
+    """playerB dies and respawns while playerA looks into its inventory; only events and the state after it."""
+    return [survival(), *LOOKED, *FILLED, *before, "bh call playerA openInventory @tag:looked", "wait 0.5", "a !click 0", "wait 0.3",
+            "bh call playerB setHealth 0", "wait 2", "a !click 8", "wait 0.3", "a !close", "wait 0.5",
+            "bh call playerB removeScoreboardTag looked", *QUIET_ITEM_KILL, *after]
+
+
+# Every click a client can send beside the slots: outside the window and on its border, with and without a stack on the
+# cursor. A number key there, a creative copy or a double click are not in Vanilla's screens, but a client may send them.
+PRESSES = ("pickup {} 0", "pickup {} 1", "pickup {} 2", "quick_move {} 0", "quick_move {} 1", "quick_move {} 2", "swap {} 0", "swap {} 40",
+           "swap {} 20", "clone {} 0", "clone {} 2", "clone {} 1", "throw {} 0", "throw {} 1", "throw {} 2", "pickup_all {} 0")
+
+
+def beside(menu, mode):
+    asked = "event:getClickedInventory+event:getSlotType+event:isLeftClick+event:isRightClick+event:isShiftClick+event:getCurrentItem"
+    return [f"bh call playerA setGameMode {mode}", *FILLED, *menu, "wait 0.5",
+            *(s for slot in (-999, -1) for press in PRESSES for held in ("DIRTx5", "null") for s in (
+                f"bh call playerA setItemOnCursor {held}", f"a !press {press.format(slot)}", "wait 0.15", "bh call playerA getItemOnCursor")),
+            *(s for calls in ("cancel", asked, "event:setCursor:APPLEx3") for s in (
+                "bh call playerA setItemOnCursor DIRTx5", f"bh policy InventoryClickEvent call:{calls}", "a !press pickup -999 1", "wait 0.3",
+                "bh call playerA getItemOnCursor")),
+            "bh call playerA setItemOnCursor null", "a !close", "wait 0.3", "bh call playerInventory getContents", *QUIET_ITEM_KILL]
 
 
 def shop(how, kind, item, slot, own, end=("a !close",)):
@@ -844,6 +893,17 @@ SCENARIOS = [
         "a !click 40", "wait 0.3", "bh call view getType",
         end=("a !close", "wait 0.5", "con execute in minecraft:overworld run tp pt00001 0.5 200 0.5", "wait 1",
              "con advancement revoke pt00001 only minecraft:story/enter_the_nether"))},
+    {"name": "look-dies", "events": ("InventoryClickEvent", *MENU_EVENTS), "steps": look_dies()},
+    {"name": "look-far-dies", "events": ("InventoryClickEvent", *MENU_EVENTS), "steps": look_dies(FAR, HOME_AGAIN)},
+    {"name": "look-far-view", "events": MENU_EVENTS, "steps": [*looks_at(
+        "other", "bh seq " + ";".join([*(f"view {m}" for m in LOOKED_VIEW), "top getViewers", "top getSize", "top getLocation"]),
+        *("bh seq " + ";".join(f"view {m} {n}" for n in LOOKED_SLOTS) for m in ("getItem", "getInventory")), before=FAR), *HOME_AGAIN]},
+    {"name": "look-far-clicks", "events": CLICK_EVENTS, "steps": [*clicks_in("other", FAR), *HOME_AGAIN]},
+    *({"name": f"look-far-{how}", "events": ("InventoryClickEvent", *MENU_EVENTS), "steps": look_ends(how, steps)}
+      for how, steps in LOOK_ENDS.items()),
+    *({"name": f"clicks-beside-{name}", "events": ("InventoryClickEvent", "PlayerDropItemEvent"), "steps": beside(menu, mode)}
+      for name, menu, mode in (("own", [], "SURVIVAL"), ("chest", ["a !use 2 200 2 1"], "SURVIVAL"),
+                               ("plugin", [f"bh call {OPEN_MENU}"], "CREATIVE"))),
     {"name": "crafter-menu-writes", "steps": [
         "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1", "wait 0.5",
         "bh call top setItem 9 DIAMOND", "bh call top getItem 9", "bh call view getItem 45", "wait 0.3", "bh call top getItem 9",

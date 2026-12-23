@@ -259,8 +259,8 @@ final class ContainerEvents {
             Recipe recipe = key == null ? null : Layer.server.getRecipe(key);
             int button = e.get(JAVA_INT, SoulEvents.CraftEvent.button);
             int input = e.get(JAVA_INT, SoulEvents.CraftEvent.click);
-            ClickType click = WorldEvents.clickType(input, button, 0);
-            InventoryAction action = WorldEvents.action(input, button, 0, result, p.getItemOnCursor());
+            ClickType click = MenuClicks.type(input, button, 0);
+            InventoryAction action = MenuClicks.action(input, button, 0, result, p.getItemOnCursor());
             event = recipe != null
                     ? new CraftItemEvent(recipe, view, InventoryType.SlotType.RESULT, 0, click, action)
                     : new InventoryClickEvent(view, InventoryType.SlotType.RESULT, 0, click, action);

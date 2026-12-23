@@ -8,22 +8,29 @@ import io.netty.buffer.Unpooled;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import org.bukkit.Chunk;
+import org.bukkit.entity.Player;
 
 /**
  * Kept chunk views without a server: the chunk packet from the server's data is the one Mojang's
@@ -47,6 +54,7 @@ final class SelfTestChunkViews {
             packets(level, host);
             entities(level, host);
             heightmaps(level);
+            boxes(level, host);
             rehearsal(level, host);
         } finally {
             host.running = false;
@@ -144,6 +152,72 @@ final class SelfTestChunkViews {
             }
         }
         check(same, "heightmaps of a view follow edits as Mojang's");
+    }
+
+    /** A filled box holds the value and hands over exactly the entries that held another one. */
+    private static void boxes(ShadowLevel level, Host host) {
+        int[][] boxes = {
+            {4, 5, 4, 6, 7, 9}, {0, 0, 0, 15, 15, 15}, {15, 3, 0, 15, 9, 2}, {5, 6, 5, 5, 6, 5}, {3, 4, 9, 7, 6, 8}
+        };
+        boolean same = true;
+        for (int[] b : boxes) {
+            for (BlockState state : List.of(AIR, STONE)) {
+                EditedContainer<BlockState> section = level.edits().states(CX, 4, CZ);
+                BlockState[] expected = new BlockState[EditedContainer.SIZE];
+                long[] changes = new long[EditedContainer.SIZE / 64];
+                for (int i = 0; i < expected.length; i++) {
+                    int x = i & 15;
+                    int y = i >> 8;
+                    int z = i >> 4 & 15;
+                    expected[i] = section.get(x, y, z);
+                    boolean inside = b[0] <= x && x <= b[3] && b[1] <= y && y <= b[4] && b[2] <= z && z <= b[5];
+                    if (inside && expected[i] != state) {
+                        expected[i] = state;
+                        changes[i / 64] |= 1L << i % 64;
+                    }
+                }
+                section.fillUnchecked(b[0], b[1], b[2], b[3], b[4], b[5], state);
+                for (int i = 0; i < expected.length; i++) {
+                    same &= section.get(i & 15, i >> 8, i >> 4 & 15) == expected[i];
+                }
+                long[] taken = section.takeChanged();
+                same &= Arrays.equals(taken == null ? new long[changes.length] : taken, changes);
+                host.next();
+            }
+        }
+        check(same, "a filled box of a section and its changes");
+    }
+
+    /** The players who have a chunk, and of them those at the border of what they have. */
+    static void viewers(SelfTest.FakeHost host, ServerPlayer player) {
+        var map = player.level().getChunkSource().chunkMap;
+        Set<Long> sent = new HashSet<>();
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                sent.add(Chunk.getChunkKey(x, z));
+            }
+        }
+        host.viewer = (Player) Proxy.newProxyInstance(
+                Player.class.getClassLoader(),
+                new Class<?>[] {Player.class},
+                (proxy, method, args) -> method.getName().equals("getSentChunkKeys") ? sent : null);
+        try {
+            boolean right = true;
+            for (int x = -4; x <= 4; x++) {
+                for (int z = -4; z <= 4; z++) {
+                    var pos = new ChunkPos(x, z);
+                    int ring = Math.max(Math.abs(x), Math.abs(z));
+                    right &= map.isChunkTracked(player, x, z) == ring <= 2
+                            && map.getPlayers(pos, false).contains(player) == ring <= 2
+                            && map.getPlayers(pos, true).contains(player) == (ring == 2);
+                }
+            }
+            sent.remove(Chunk.getChunkKey(1, -1));
+            right &= map.getPlayers(new ChunkPos(0, 0), true).contains(player);
+            check(right, "the players who have a chunk, all and those at the border of their chunks");
+        } finally {
+            host.viewer = null;
+        }
     }
 
     private static void rehearsal(ShadowLevel level, Host host) {

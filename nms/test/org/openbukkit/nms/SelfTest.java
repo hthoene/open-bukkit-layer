@@ -117,6 +117,7 @@ public final class SelfTest {
         check(ids.get(0).equals(ids.get(3)), "bundle delimiters " + ids);
 
         SelfTestChunkViews.run((ShadowLevel) level, host.chunks);
+        SelfTestChunkViews.viewers(host, player);
         valuesAndPaperMembers();
         // Method handles: reflection would resolve every method's types, also getBukkitEntity()'s CraftBukkit ones.
         var lookup = java.lang.invoke.MethodHandles.publicLookup();
@@ -1476,9 +1477,12 @@ public final class SelfTest {
             return java.util.List.of();
         }
 
+        /** The Bukkit player of every mirror while a test sets it. */
+        volatile org.bukkit.entity.Player viewer;
+
         @Override
         public Object bukkitEntity(Object entity) {
-            return null;
+            return viewer;
         }
 
         @Override

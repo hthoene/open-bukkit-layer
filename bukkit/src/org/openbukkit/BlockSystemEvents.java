@@ -435,11 +435,12 @@ final class BlockSystemEvents {
         if (w == null || !Events.listens(BlockPhysicsEvent.class)) {
             return null;
         }
-        Block block = block(w, pos(e, SoulEvents.PhysicsEvent.pos));
-        Block source = block(w, pos(e, SoulEvents.PhysicsEvent.source));
+        long at = e.address();
+        Block block = entryBlock(w, at + SoulEvents.PhysicsEvent.pos);
         // As on Paper the "changed type" is the block the event is about.
-        var data = VBlockData.of(e.get(JAVA_INT, SoulEvents.PhysicsEvent.state));
-        return EventStates.Fire.of(e, new BlockPhysicsEvent(block, data, source));
+        var data = VBlockData.of(Events.ALL.get(JAVA_INT, at + SoulEvents.PhysicsEvent.state));
+        return EventStates.Fire.of(
+                e, new BlockPhysicsEvent(block, data, entryBlock(w, at + SoulEvents.PhysicsEvent.source)));
     }
 
     /**

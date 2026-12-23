@@ -9,6 +9,7 @@ import java.util.Map;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockState;
 import org.bukkit.block.Sign;
 import org.bukkit.block.sign.Side;
 import org.bukkit.damage.DamageSource;
@@ -207,12 +208,18 @@ final class ProtectionEvents {
      * Bukkit's {@code EntityDamageByBlockEvent} of damage a block deals (cactus, berry bush,
      * magma, lava, fire, campfire, dripstone): the block of that kind the victim touches; null
      * for other damage or when none is found. The void is Paper's block damage without a block.
+     * {@code m} are the modifiers of a living victim, null for another.
      */
     @SuppressWarnings("removal")
     static EntityDamageEvent byBlock(
-            Entity victim, String typeKey, EntityDamageEvent.DamageCause cause, DamageSource source, double amount) {
+            Entity victim,
+            String typeKey,
+            EntityDamageEvent.DamageCause cause,
+            DamageSource source,
+            double amount,
+            DamageModifiers.Modifiers m) {
         if (typeKey.equals("minecraft:out_of_world")) {
-            return new EntityDamageByBlockEvent(null, null, victim, cause, source, amount);
+            return blockDamage(null, victim, cause, source, amount, m);
         }
         java.util.Set<Material> blocks = switch (typeKey) {
             case "minecraft:cactus" -> java.util.Set.of(Material.CACTUS);
@@ -228,9 +235,21 @@ final class ProtectionEvents {
             return null;
         }
         Block block = touched(victim, blocks);
-        return block == null
-                ? null
-                : new EntityDamageByBlockEvent(block, block.getState(), victim, cause, source, amount);
+        return block == null ? null : blockDamage(block, victim, cause, source, amount, m);
+    }
+
+    @SuppressWarnings("removal")
+    private static EntityDamageEvent blockDamage(
+            Block block,
+            Entity victim,
+            EntityDamageEvent.DamageCause cause,
+            DamageSource source,
+            double amount,
+            DamageModifiers.Modifiers m) {
+        BlockState state = block == null ? null : block.getState();
+        return m == null
+                ? new EntityDamageByBlockEvent(block, state, victim, cause, source, amount)
+                : new EntityDamageByBlockEvent(block, state, victim, cause, source, m.values(), m.functions());
     }
 
     /** A block of one of `kinds` the entity's box touches (with the block under its feet). */

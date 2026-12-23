@@ -1118,6 +1118,11 @@ public abstract class VServer extends VServerWorlds {
         if (commandMap.getCommand(label.toLowerCase(java.util.Locale.ROOT)) == null && !VanillaDispatch.knows(label)) {
             return false;
         }
+        String blocked = VanillaDispatch.blockedLabel(label);
+        if (blocked != null) {
+            String own = "/" + VanillaDispatch.relabel(line.strip(), blocked);
+            return CommandOrder.run(() -> VanillaDispatch.run(sender, own, false));
+        }
         return CommandOrder.run(() -> commandMap.dispatch(sender, line) || VanillaDispatch.run(sender, line, false));
     }
 

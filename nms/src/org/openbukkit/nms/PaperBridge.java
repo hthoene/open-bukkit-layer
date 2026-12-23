@@ -222,6 +222,15 @@ public final class PaperBridge {
         }
     }
 
+    /**
+     * The parts of {@code ClientboundLevelChunkPacketData(chunk)} when the server has them ready:
+     * heightmaps, section data and block entities; null when Mojang's constructor reads the chunk.
+     */
+    public static Object[] chunkPacketData(Object chunk) {
+        ChunkPacketData data = chunk instanceof ShadowChunk shadow ? shadow.packetData() : null;
+        return data == null ? null : new Object[] {data.heightmaps(), data.sections(), data.blockEntities()};
+    }
+
     /** A block entity took the data of an item ({@code applyComponents}): one of a shadow level goes to Soulshale. */
     public static void blockEntityApplied(Object entity) {
         var blockEntity = (net.minecraft.world.level.block.entity.BlockEntity) entity;

@@ -262,7 +262,14 @@ final class Commands {
                 // server runs plugin commands (the console's too) without world access.
                 String label = label(number);
                 ok = Layer.server.commandMap.getCommand(label) != null;
-                dispatchOnMain(who, ownPart(line, label));
+                String own = ownPart(line, label);
+                String blocked = VanillaDispatch.blockedLabel(label);
+                if (blocked == null || blocked.equals(label)) {
+                    dispatchOnMain(who, own);
+                } else {
+                    // Another label of a blocked command: the server decides who may run it.
+                    onMain(who, () -> VanillaDispatch.run(who, "/" + VanillaDispatch.relabel(own, blocked), false));
+                }
             }
             result.reinterpret(4).set(JAVA_INT, 0, ok ? 1 : 0);
         } catch (Throwable t) {
@@ -276,11 +283,15 @@ final class Commands {
 
     /** Runs a command line of the console or a remote console on the main thread; a remote client's answer waits for it. */
     static void dispatchOnMain(CommandSender who, String line) {
+        onMain(who, () -> dispatch(who, line));
+    }
+
+    private static void onMain(CommandSender who, Runnable run) {
         Runnable done = VRemoteConsole.hold(who);
         try {
             Layer.server.scheduler.onMain(() -> {
                 try {
-                    dispatch(who, line);
+                    run.run();
                 } finally {
                     done.run();
                 }

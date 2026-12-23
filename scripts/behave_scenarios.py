@@ -781,6 +781,9 @@ SCENARIOS = [
         ) for s in ("bh large clear", f"bh large {event}={how}", *first, *step, "wait 1", "bh large count", "wait 4",
                     "bh call playerA teleport 1.5,200,1.5", "wait 2", "bh large count")),
         "bh large clear"]} for how in ("twice", "cancel")),
+    # Stacks with data in a slot are copies: what a plugin changes of its own or a read one stays apart.
+    {"name": "inventory-item-copies", "events": [], "steps": [
+        f"bh copies {way}" for way in ("player", "custom", "values", "open", "chest")]},
     {"name": "inventory-close-api", "steps": ["bh call playerA openInventory @inventory", "wait 1",
                                               "bh call playerA closeInventory"]},
     {"name": "use-snowball", "steps": [give("SNOWBALLx4"), "a !useitem", "wait 2"]},
@@ -1055,6 +1058,11 @@ SCENARIOS = [
         survival(), "bh call playerA setFoodLevel 10", "bh call playerA setMaximumNoDamageTicks 400",
         "con damage pt00000 3 minecraft:in_wall", "con damage pt00000 3 minecraft:in_wall",
         "con damage pt00000 5 minecraft:in_wall", "wait 0.2",
+        "bh call playerA setMaximumNoDamageTicks 20", "bh call playerA setNoDamageTicks 0"]},
+    # Damage by a block (the void has none) names the same modifiers as any other.
+    {"name": "hurt-cooldown-void", "events": ("EntityDamageEvent", "EntityDamageByBlockEvent"), "steps": [
+        survival(), "bh call playerA setFoodLevel 10", "bh call playerA setMaximumNoDamageTicks 400",
+        "con damage pt00000 3 minecraft:out_of_world", "con damage pt00000 5 minecraft:out_of_world", "wait 0.2",
         "bh call playerA setMaximumNoDamageTicks 20", "bh call playerA setNoDamageTicks 0"]},
     {"name": "hurt-cooldown-mob", "events": ("EntityDamageEvent", "EntityDamageByEntityEvent"), "steps": [
         "bh call villager setMaximumNoDamageTicks 400",

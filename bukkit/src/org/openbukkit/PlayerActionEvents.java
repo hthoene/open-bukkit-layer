@@ -144,13 +144,18 @@ final class PlayerActionEvents {
                 (byte) Math.min(hatches, Byte.MAX_VALUE),
                 type == null ? EntityType.CHICKEN : type);
         return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, SoulEvents.EggThrowEvent.hatching, event.isHatching() ? 1 : 0);
-            e.set(JAVA_INT, SoulEvents.EggThrowEvent.hatches, Math.max(0, event.getNumHatches()));
-            e.set(
-                    JAVA_INT,
-                    SoulEvents.EggThrowEvent.hatch_type,
-                    Api.key(event.getHatchingType().getKey().toString()));
-        });
+                    e.set(JAVA_INT, SoulEvents.EggThrowEvent.hatching, event.isHatching() ? 1 : 0);
+                    e.set(JAVA_INT, SoulEvents.EggThrowEvent.hatches, Math.max(0, event.getNumHatches()));
+                    e.set(
+                            JAVA_INT,
+                            SoulEvents.EggThrowEvent.hatch_type,
+                            Api.key(event.getHatchingType().getKey().toString()));
+                })
+                .follows(
+                        JAVA_INT,
+                        SoulEvents.EggThrowEvent.hatches,
+                        v -> event.setNumHatches((byte) Math.min((int) v, Byte.MAX_VALUE)))
+                .followsFlag(SoulEvents.EggThrowEvent.hatching, event::setHatching);
     }
 
     /**
@@ -206,9 +211,11 @@ final class PlayerActionEvents {
             event = new PlayerPickEntityEvent(p, picked, stack, data, target, source);
         }
         return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, SoulEvents.PickItemEvent.target_slot, event.getTargetSlot());
-            e.set(JAVA_INT, SoulEvents.PickItemEvent.source_slot, event.getSourceSlot());
-        });
+                    e.set(JAVA_INT, SoulEvents.PickItemEvent.target_slot, event.getTargetSlot());
+                    e.set(JAVA_INT, SoulEvents.PickItemEvent.source_slot, event.getSourceSlot());
+                })
+                .follows(JAVA_INT, SoulEvents.PickItemEvent.source_slot, v -> event.setSourceSlot((int) v))
+                .follows(JAVA_INT, SoulEvents.PickItemEvent.target_slot, v -> event.setTargetSlot((int) v));
     }
 
     private static Events.State recipe(MemorySegment e) {
@@ -221,7 +228,10 @@ final class PlayerActionEvents {
                 new PlayerRecipeBookClickEvent(p, key, e.get(JAVA_INT, SoulEvents.RecipeBookClickEvent.make_all) != 0);
         // the recipe a plugin sets instead is not taken (the record has no room for it)
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.RecipeBookClickEvent.make_all, event.isMakeAll() ? 1 : 0));
+                        e,
+                        event,
+                        () -> e.set(JAVA_INT, SoulEvents.RecipeBookClickEvent.make_all, event.isMakeAll() ? 1 : 0))
+                .followsFlag(SoulEvents.RecipeBookClickEvent.make_all, event::setMakeAll);
     }
 
     private static Events.State criterion(MemorySegment e) {

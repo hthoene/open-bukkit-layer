@@ -93,24 +93,29 @@ final class CookEvents {
         Recipe recipe =
                 kind == SoulEvents.EVENT_BREWING_START ? null : recipe(str(e, SoulEvents.CookStartEvent.recipe));
         java.util.function.IntSupplier now;
+        java.util.function.IntConsumer set;
         Event event;
         if (kind == SoulEvents.EVENT_BREWING_START) {
             BrewingStartEvent brew = new BrewingStartEvent(block, input, ticks);
             now = brew::getBrewingTime;
+            set = brew::setBrewingTime;
             event = brew;
         } else if (kind == SoulEvents.EVENT_CAMPFIRE_START && recipe instanceof CampfireRecipe r) {
             CampfireStartEvent camp = new CampfireStartEvent(block, input, r);
             camp.setTotalCookTime(ticks);
             now = camp::getTotalCookTime;
+            set = camp::setTotalCookTime;
             event = camp;
         } else if (kind == SoulEvents.EVENT_FURNACE_START_SMELT && recipe instanceof CookingRecipe<?> r) {
             FurnaceStartSmeltEvent smelt = new FurnaceStartSmeltEvent(block, input, r, ticks);
             now = smelt::getTotalCookTime;
+            set = smelt::setTotalCookTime;
             event = smelt;
         } else {
             return null;
         }
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.CookStartEvent.ticks, now.getAsInt()));
+        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.CookStartEvent.ticks, now.getAsInt()))
+                .follows(JAVA_INT, SoulEvents.CookStartEvent.ticks, v -> set.accept((int) v));
     }
 
     private static Events.State cook(MemorySegment e) {
@@ -138,9 +143,11 @@ final class CookEvents {
                 e.get(JAVA_INT, SoulEvents.BrewFuelEvent.power));
         event.setConsuming(e.get(JAVA_INT, SoulEvents.BrewFuelEvent.consume) != 0);
         return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, SoulEvents.BrewFuelEvent.power, event.getFuelPower());
-            e.set(JAVA_INT, SoulEvents.BrewFuelEvent.consume, event.isConsuming() ? 1 : 0);
-        });
+                    e.set(JAVA_INT, SoulEvents.BrewFuelEvent.power, event.getFuelPower());
+                    e.set(JAVA_INT, SoulEvents.BrewFuelEvent.consume, event.isConsuming() ? 1 : 0);
+                })
+                .followsFlag(SoulEvents.BrewFuelEvent.consume, event::setConsuming)
+                .follows(JAVA_INT, SoulEvents.BrewFuelEvent.power, v -> event.setFuelPower((int) v));
     }
 
     private static Events.State pickup(MemorySegment e) {

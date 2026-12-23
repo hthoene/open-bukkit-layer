@@ -229,9 +229,9 @@ final class VEntityPaper {
     public interface KIncendiary extends Explosive {
         @Override
         default boolean isIncendiary() {
-            // Servers before entities 1.26 know no choice of a TNT minecart.
+            // Servers before entities 1.27 know no choice of a TNT minecart.
             boolean cart = this instanceof org.bukkit.entity.minecart.ExplosiveMinecart;
-            double v = cart && !NativeProps.hasEntities26() ? -1 : VEntityPaper.get(this, INCENDIARY, -1);
+            double v = cart && !NativeProps.hasEntities27() ? -1 : VEntityPaper.get(this, INCENDIARY, -1);
             if (v >= 0) {
                 return v != 0;
             }

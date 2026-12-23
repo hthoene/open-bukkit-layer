@@ -744,14 +744,20 @@ public final class Nms {
         return ShadowMenus.menu(player);
     }
 
-    /** Closes the menu a plugin runs that a player sees (with its close event); false when there is none. */
-    public static boolean closePluginMenu(UUID player) {
-        return ShadowMenus.close(player);
+    /**
+     * Closes the menu a plugin runs that a player sees, with its close event for a {@code
+     * InventoryCloseEvent.Reason}; false when there is none.
+     */
+    public static boolean closePluginMenu(UUID player, String reason) {
+        return ShadowMenus.close(player, reason);
     }
 
-    /** The server opens a menu of its own for a player: a plugin's menu ends (no packet). */
-    public static void dropPluginMenu(UUID player) {
-        ShadowMenus.drop(player);
+    /**
+     * The server opens a menu of its own for a player, or the player leaves: a plugin's menu ends
+     * (no packet), {@code quiet} without its close event.
+     */
+    public static void dropPluginMenu(UUID player, String reason, boolean quiet) {
+        ShadowMenus.drop(player, reason, quiet);
     }
 
     /** The mirror of a non-player entity ({@code CraftEntity.getHandle()}); null when Mojang cannot create its type. */

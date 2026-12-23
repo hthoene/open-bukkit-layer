@@ -932,6 +932,11 @@ final class Events {
         private Quit(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
+            if (NmsMode.running()) {
+                // Paper: the menu closes before the quit event.
+                NmsMode.dropPluginMenu(
+                        player.getUniqueId(), org.bukkit.event.inventory.InventoryCloseEvent.Reason.CANT_USE, false);
+            }
             message = fromJson(str(e, SoulEvents.PlayerJoinEvent.message));
             event = player.kicked
                     ? new PlayerQuitEvent(player, player.kickLeaveMessage, PlayerQuitEvent.QuitReason.KICKED)
@@ -1279,10 +1284,10 @@ final class Events {
     /**
      * Paper's {@code AsyncChatCommandDecorateEvent} of a command line (without its slash) of a player or, with
      * {@code player} null, the console: the changed command line, or null when it stays. For servers before events
-     * 1.53, newer ones ask for the message itself ({@link ClientEvents#commandMessage}).
+     * 1.55, newer ones ask for the message itself ({@link ClientEvents#commandMessage}).
      */
     static String decorateCommand(Player player, String commandLine) {
-        if (NativeProps.hasEvents53() || !listens(io.papermc.paper.event.player.AsyncChatCommandDecorateEvent.class)) {
+        if (NativeProps.hasEvents55() || !listens(io.papermc.paper.event.player.AsyncChatCommandDecorateEvent.class)) {
             return null;
         }
         String[] parts = commandLine.split(" ", 2);

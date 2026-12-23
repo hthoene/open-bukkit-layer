@@ -215,6 +215,8 @@ final class Recorder implements Listener {
             plugin.current = e;
             if (e instanceof org.bukkit.event.block.BlockDropItemEvent drop) {
                 plugin.fixture.dropping(drop.getItems());
+            } else if (e instanceof org.bukkit.event.player.PlayerDropItemEvent drop) {
+                plugin.fixture.dropping(List.of(drop.getItemDrop()));
             }
             for (String call : p.substring(5).split("\\+")) {
                 if (call.equals("cancel") && e instanceof Cancellable c) {

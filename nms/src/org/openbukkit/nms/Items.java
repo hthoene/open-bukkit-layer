@@ -38,6 +38,16 @@ public final class Items {
                 || !stack.getComponentsPatch().equals(seen.patch);
     }
 
+    /** What was added to a stack since a snapshot of it: another item whole, more of the same item's surplus. */
+    static ItemStack added(ItemStack stack, Object snapshot) {
+        if (stack.isEmpty() || !(snapshot instanceof Seen seen)) {
+            return stack.copy();
+        }
+        boolean same =
+                stack.typeHolder() == seen.item && stack.getComponentsPatch().equals(seen.patch);
+        return stack.copyWithCount(same ? Math.max(0, stack.getCount() - seen.count) : stack.getCount());
+    }
+
     /**
      * Makes {@code target} equal to {@code source} in place (item, count, components); false when
      * it cannot ({@code ItemStack.EMPTY} is shared and never changes), then a new stack is needed.

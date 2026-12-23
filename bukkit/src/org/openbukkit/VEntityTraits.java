@@ -199,9 +199,9 @@ final class VEntityTraits {
         }
     }
 
-    /** Whether the server sits the mob: not before entities 1.26, before its spawn or after its removal. */
+    /** Whether the server sits the mob: not before entities 1.27, before its spawn or after its removal. */
     private static boolean inWorld(Entity e) {
-        return NativeProps.hasEntities26()
+        return NativeProps.hasEntities27()
                 && VEntityKinds.detached(e) == null
                 && e instanceof VEntity v
                 && v.removedData == null
@@ -334,9 +334,9 @@ final class VEntityTraits {
 
         @Override
         default void setSitting(boolean sitting) {
-            if (!NativeProps.hasEntities26()) {
+            if (!NativeProps.hasEntities27()) {
                 throw new UnsupportedOperationException(
-                        "Open Bukkit Layer: Panda.setSitting needs a newer server (entities 1.26)");
+                        "Open Bukkit Layer: Panda.setSitting needs a newer server (entities 1.27)");
             }
             set(this, SoulEntities.PROP_SITTING, sitting, "Sittable.setSitting");
         }

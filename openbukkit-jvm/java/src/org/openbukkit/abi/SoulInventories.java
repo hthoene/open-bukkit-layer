@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.inventories 1.8: its constants, records and functions. */
+/** Interface soulshale.inventories 1.9: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulInventories {
     private SoulInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 8;
+    public static final int VERSION_MINOR = 9;
 
     // Constants holder.
     public static final int HOLDER_ENTITY = 1;
@@ -155,7 +155,7 @@ public final class SoulInventories {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.inventories";
     public static final int MAJOR = 1;
-    public static final int MINOR = 8;
+    public static final int MINOR = 9;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -766,6 +766,23 @@ public final class SoulInventories {
         Native.bump();
         try {
             return (int) H_set_slot_contents.H.invokeExact(ctx, holder, first, contents);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_player_stamps {
+        static final MethodHandle H = Native.link(T.TABLE, "inventories.player_stamps", 296, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Items.LAYOUT), false);
+    }
+    /** inventories.player_stamps [read(player)] (normal). */
+    public static int player_stamps(MemorySegment ctx, MemorySegment player, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("inventories.player_stamps");
+        Native.bump();
+        try {
+            return (int) H_player_stamps.H.invokeExact(ctx, player, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

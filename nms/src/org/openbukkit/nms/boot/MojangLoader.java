@@ -33,9 +33,10 @@ import java.util.function.Consumer;
  * is public ({@link Opened}): Spigot and Paper open many of them, and plugins compiled against those
  * servers use them directly. Mojang's existing code is never changed (except
  * that {@code DataFixers} builds its fixer on demand, {@link #dataFixers}, that a structure
- * palette's block cache is concurrent, {@link #concurrentCache}, and that {@code ChunkAccess}'
- * constructors also set Paper's {@code locX}/{@code locZ}, {@link #chunkCoordinates}) and nothing
- * is written to disk.
+ * palette's block cache is concurrent, {@link #concurrentCache}, that {@code ChunkAccess}'
+ * constructors also set Paper's {@code locX}/{@code locZ}, {@link #chunkCoordinates}, and that a
+ * player's {@code Inventory} is brought up to date before it is used, {@link #usedInventory}) and
+ * nothing is written to disk.
  */
 public final class MojangLoader extends URLClassLoader {
     static {
@@ -682,6 +683,57 @@ public final class MojangLoader extends URLClassLoader {
                         }));
     }
 
+    private static final String INVENTORY = "net/minecraft/world/entity/player/Inventory";
+    /** The methods of {@code Inventory} that read or change its slots. */
+    private static final java.util.Set<String> SLOT_METHODS = java.util.Set.of(
+            "getItem",
+            "setItem",
+            "add",
+            "placeItemBackInInventory",
+            "removeItem",
+            "removeItemNoUpdate",
+            "getFreeSlot",
+            "getSlotWithRemainingSpace",
+            "getNonEquipmentItems",
+            "clearOrCountMatchingItems",
+            "contains",
+            "isEmpty",
+            "clearContent");
+
+    /**
+     * {@code Inventory} whose slot methods first call {@code PaperBridge.usedInventory(player)}: a
+     * plugin may keep the inventory it got from {@code getInventory()}.
+     */
+    private static byte[] usedInventory(
+            byte[] original, java.util.function.Function<ClassDesc, InputStream> resources) {
+        ClassFile cf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
+                java.lang.classfile.ClassHierarchyResolver.ofResourceParsing(resources)
+                        .orElse(java.lang.classfile.ClassHierarchyResolver.defaultResolver())));
+        ClassDesc player = ClassDesc.ofInternalName(PLAYER);
+        return cf.transformClass(
+                cf.parse(original),
+                java.lang.classfile.ClassTransform.transformingMethodBodies(
+                        m -> SLOT_METHODS.contains(m.methodName().stringValue())
+                                && !m.flags().has(java.lang.reflect.AccessFlag.STATIC),
+                        new java.lang.classfile.CodeTransform() {
+                            @Override
+                            public void atStart(java.lang.classfile.CodeBuilder code) {
+                                code.aload(0)
+                                        .getfield(ClassDesc.ofInternalName(INVENTORY), "player", player)
+                                        .invokestatic(
+                                                ClassDesc.ofInternalName(BRIDGE),
+                                                "usedInventory",
+                                                MethodTypeDesc.of(ConstantDescs.CD_void, OBJECT));
+                            }
+
+                            @Override
+                            public void accept(
+                                    java.lang.classfile.CodeBuilder code, java.lang.classfile.CodeElement e) {
+                                code.with(e);
+                            }
+                        }));
+    }
+
     /** Paper's additions by internal class name. */
     private static final Map<String, Addition> ADDITIONS = merged(
             PaperMemberTable.entries(),
@@ -1207,6 +1259,8 @@ public final class MojangLoader extends URLClassLoader {
             bytes = concurrentCache(bytes);
         } else if (path.equals(CHUNK_ACCESS)) {
             bytes = chunkCoordinates(bytes, this::unchanged);
+        } else if (path.equals(INVENTORY)) {
+            bytes = usedInventory(bytes, this::unchanged);
         } else if (path.equals(ForcedRiding.ENTITY)) {
             bytes = EntityHooks.transform(path, ForcedRiding.transform(bytes, this::unchanged), this::unchanged);
         } else if (EntityHooks.changes(path)) {

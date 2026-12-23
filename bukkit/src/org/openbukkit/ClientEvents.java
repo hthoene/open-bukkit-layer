@@ -578,9 +578,9 @@ final class ClientEvents {
         });
     }
 
-    /** The native kind of {@code AsyncChatCommandDecorateEvent}: before events 1.53 it comes with the command line. */
+    /** The native kind of {@code AsyncChatCommandDecorateEvent}: before events 1.55 it comes with the command line. */
     static int decorateKind() {
-        return NativeProps.hasEvents53() ? SoulEvents.EVENT_COMMAND_MESSAGE : SoulEvents.EVENT_PLAYER_COMMAND;
+        return NativeProps.hasEvents55() ? SoulEvents.EVENT_COMMAND_MESSAGE : SoulEvents.EVENT_PLAYER_COMMAND;
     }
 
     /**

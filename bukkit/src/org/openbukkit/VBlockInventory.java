@@ -307,7 +307,8 @@ public abstract class VBlockInventory extends VInventory {
         }
         int status = NativeBatch.setSlots(h, first, stacks);
         // An older server knows no slot of a lectern: its book is merged.
-        if (bound != null && status != NativeBatch.MISSING && !"Book".equals(single)) Ctx.check(status, "Live block slots");
+        if (bound != null && status != NativeBatch.MISSING && !"Book".equals(single))
+            Ctx.check(status, "Live block slots");
         return status == org.openbukkit.abi.SoulCore.STATUS_OK;
     }
 

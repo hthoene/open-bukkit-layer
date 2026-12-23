@@ -38,13 +38,35 @@ public abstract class VMobInventory extends VInventory {
 
     @Override
     VItemStack slot(int index) {
-        String[] snbt = container == null ? new String[1] : NativeBatch.slots(container, index, 1);
-        if (snbt == null || container == null && !read(index, snbt)) {
+        if (container != null) return held(NativeBatch.stacks(container, index, 1), index);
+        String[] snbt = new String[1];
+        if (!read(index, snbt)) {
             return null;
         }
         if ("{}".equals(snbt[0])) return null;
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
         return v.isEmpty() ? null : v.mirror(this, index);
+    }
+
+    private VItemStack held(VItemStack[] read, int index) {
+        return read == null || read[0] == null || read[0].isEmpty() ? null : read[0].mirror(this, index);
+    }
+
+    /** A container entity rolls its loot table here ({@code ContainerEntity.getChestVehicleItem}), nowhere else. */
+    @Override
+    public org.bukkit.inventory.ItemStack getItem(int index) {
+        return container == null ? super.getItem(index) : held(NativeBatch.rolledStacks(container, index, 1), index);
+    }
+
+    @Override
+    public org.bukkit.inventory.ItemStack[] getContents() {
+        if (container == null) return super.getContents();
+        org.bukkit.inventory.ItemStack[] out = new org.bukkit.inventory.ItemStack[contentsSize()];
+        VItemStack[] read = NativeBatch.stacks(container, 0, out.length);
+        for (int i = 0; read != null && i < out.length; i++) {
+            if (read[i] != null && !read[i].isEmpty()) out[i] = read[i].mirror(this, i);
+        }
+        return out;
     }
 
     @Override

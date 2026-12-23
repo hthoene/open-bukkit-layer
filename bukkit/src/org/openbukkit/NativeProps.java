@@ -65,6 +65,8 @@ final class NativeProps {
         static final boolean EVENTS_57 = on(SoulEvents.NAME, SoulEvents.MAJOR, 57);
         static final boolean EVENTS_59 = on(SoulEvents.NAME, SoulEvents.MAJOR, 59);
         static final boolean ENTITIES_27 = on(SoulEntities.NAME, SoulEntities.MAJOR, 27);
+        static final boolean ENTITIES_28 = on(SoulEntities.NAME, SoulEntities.MAJOR, 28);
+        static final boolean BLOCKS_16 = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 16);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -231,6 +233,16 @@ final class NativeProps {
         return Has.ENTITIES_27;
     }
 
+    /** Entities 1.28: the seed and records of a vehicle's loot, the name of a cart's command block. */
+    static boolean hasEntities28() {
+        return Has.ENTITIES_28;
+    }
+
+    /** Blocks 1.16: the seed and records of a container's loot. */
+    static boolean hasBlocks16() {
+        return Has.BLOCKS_16;
+    }
+
     /** Events 1.57: the damage event reports the last hit's damage while within its cool-down. */
     static boolean hasEvents57() {
         return Has.EVENTS_57;
@@ -370,6 +382,12 @@ final class NativeProps {
         return Api.number(VEntityGameActs.value(e, prop, what));
     }
 
+    /** An integer property, with all its 64 bits. */
+    static long propLong(Entity e, int prop, String what) {
+        entities(what);
+        return VEntityGameActs.value(e, prop, what).get(JAVA_LONG, SoulCore.Value.i);
+    }
+
     static void setProp(Entity e, int prop, long value, String what) {
         entities(what);
         VEntityGameActs.set(e, prop, integer(value), what);
@@ -405,6 +423,15 @@ final class NativeProps {
                 tile,
                 what,
                 () -> Api.number(blockValue(tile.getWorld(), tile.getX(), tile.getY(), tile.getZ(), prop, what)));
+    }
+
+    /** An integer property, with all its 64 bits. */
+    static long blockLong(org.bukkit.block.BlockState tile, int prop, String what) {
+        return withBlock(
+                tile,
+                what,
+                () -> blockValue(tile.getWorld(), tile.getX(), tile.getY(), tile.getZ(), prop, what)
+                        .get(JAVA_LONG, SoulCore.Value.i));
     }
 
     static UUID blockUuid(org.bukkit.block.BlockState tile, int prop, String what) {

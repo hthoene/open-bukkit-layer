@@ -8,6 +8,8 @@ event while its steps run and then the state of the test area and the chat the b
 
 Steps (besides those of scenario_test.py: con, a, b, wait, chat):
   bh <command ...>    an ssbehave command (call <target> <method> <args>, policy <event> <action>)
+  @state:<x>,<y>,<z>  a new copy of the block state there, @live:<x>,<y>,<z> the one that writes through,
+                      @last the one of these before
   @tile:<x>,<y>,<z>   as an argument: the inventory of the container block there
   {eid:<name>}        in a bot step: the entity id of a test entity (pig, zombie, villager, stand,
                       cart, item) or a bot on that server
@@ -226,6 +228,18 @@ def fell(*steps):
     """Bot a breaks an oak log with an iron axe."""
     return dig("OAK_LOG", *steps, "a !dig 1 200 1", "wait 0.7", "a !finish 1 200 1", "wait 0.5", tool="iron_axe")
 
+
+SET_ON_ARRIVAL = ("setHealth 15", "setFoodLevel 17", "setSaturation 3", "setExhaustion 1", "setLevel 4", "setExp 0.5",
+                  "setTotalExperience 77", "setFireTicks -5", "setRemainingAir 250", "setFreezeTicks 0",
+                  "setAllowFlight true", "setFlying false", "setFlySpeed 0.2", "setWalkSpeed 0.3", "setNoDamageTicks 0",
+                  "setArrowsInBody 2", "setPortalCooldown 500", "setAbsorptionAmount 0", "setGlowing true",
+                  "setVelocity 0,0.4,0", "addPotionEffect #0")
+MOVED_VALUE_EVENTS = ("PlayerTeleportEvent", "PlayerChangedWorldEvent", "PlayerLevelChangeEvent", "PlayerVelocityEvent",
+                      "PlayerInventorySlotChangeEvent", "EntityPotionEffectEvent", "FoodLevelChangeEvent")
+GOT_ON_ARRIVAL = [f"playerA {m}" for m in (
+    "getHealth", "getFoodLevel", "getSaturation", "getExhaustion", "getLevel", "getExp", "getTotalExperience",
+    "getRemainingAir", "getAllowFlight", "isFlying", "getFlySpeed", "getWalkSpeed", "getArrowsInBody", "isGlowing",
+    "getGameMode", "getWorld")]
 
 SCENARIOS = [
     # ---------------------------------------------------------------- chat and commands
@@ -1143,6 +1157,14 @@ SCENARIOS = [
     {"name": "teleport-nether-async-in-swing", "steps": [
         "bh policy PlayerArmSwingEvent call:playerA:teleportAsync:0.5,120,0.5,world_nether", "a !swing", "wait 4",
         "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
+    # What a plugin sets of a player in the tick it moves it to another world arrives there, also while the
+    # listeners of the world it left read it and write back what they read (the probe).
+    *({"name": f"values-after-world-change-{mode}", "events": MOVED_VALUE_EVENTS, "steps": [
+        "bh seq " + ";".join(["playerA teleport 0.5,200,0.5,world_nether", f"playerA setGameMode {mode.upper()}",
+                              "playerA setAllowFlight true", "playerA setFlying true", "playerA setFoodLevel 10"]),
+        "wait 4", "bh seq " + ";".join(["playerA teleport 0.5,200,0.5,world", *(f"playerA {c}" for c in SET_ON_ARRIVAL),
+                                        "playerInventory setItem 5 STONEx5", "playerInventory setHeldItemSlot 5", *GOT_ON_ARRIVAL]),
+        "wait 4", "bh seq " + ";".join(GOT_ON_ARRIVAL)]} for mode in ("creative", "survival")),
     {"name": "read-other-world-in-event", "steps": [
         "bh call playerB teleport 0.5,120,0.5,world_nether", survival(), "bh call playerA setFoodLevel 10",
         give("BREADx3"), "wait 1", "bh policy PlayerItemConsumeEvent call:playerB:getLocation", "a !useitem",
@@ -1279,6 +1301,46 @@ SCENARIOS = [
           ("zombie", "NoAI:1b", ("isVillager", "getVillagerProfession", "setVillagerProfession #0", "getVillagerProfession")),
           ("zombie_villager", 'NoAI:1b,VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"}', (
               "isVillager", "getVillagerProfession", "setVillagerProfession #0", "getVillagerProfession", "getVillagerType")))),
+    # When a loot table was rolled and what stays of its seed: blocks (a copy of the state and the live one, a second
+    # table after the first), carts and boats, before and after the container is filled.
+    # The redstone block keeps a hopper from ticking, which rolls its table at once.
+    *({"name": f"loot-{kind}-block", "steps": [
+        *(["con setblock 5 201 5 redstone_block"] if kind == "hopper" else []),
+        f"con setblock 5 200 5 {'hopper[enabled=false]' if kind == 'hopper' else kind}{{LootTable:'minecraft:chests/simple_dungeon',LootTableSeed:7L}}",
+        *(f"bh call {c}" for c in (
+            "@live:5,200,5 getSeed", "@last hasBeenFilled", "@last setNextRefill 5", "@last getSeed", "@last setLootTable null",
+            "@last getSeed", "@last getLootTable", "@last setSeed 8", "@last getSeed", "@state:5,200,5 getSeed", "@last setSeed 11", "@last getSeed",
+            "@last update", "@live:5,200,5 getSeed", "@state:5,200,5 getSeed")),
+        'con data merge block 5 200 5 {LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:9L}',
+        *(f"bh call {c}" for c in (
+            "@state:5,200,5 getSeed", "@last hasBeenFilled", "playerA openInventory @tile:5,200,5", "@last getSeed", "@last hasBeenFilled",
+            "@live:5,200,5 getSeed", "@last hasBeenFilled", "@last getLootTable", "@last hasPendingRefill", "@last getNextRefill",
+            "@last setNextRefill 5", "@last getSeed", "@last setNextRefill -1", "@state:5,200,5 getSeed", "@last hasBeenFilled", "@last setSeed 12",
+            "@last update", "@live:5,200,5 getSeed", "@last hasBeenFilled", "@last setLootTable #0", "@state:5,200,5 setLootTable null",
+            "@last setSeed 13", "@last getSeed", "@last update", "@live:5,200,5 getLootTable", "@last getSeed")),
+        "con data get block 5 200 5 LootTableSeed", "a !close"]}
+      for kind in ("chest", "barrel", "hopper", "dispenser", "crafter", "shulker_box")),
+    *({"name": f"loot-{kind}-filled", "steps": [
+        f'con summon {kind} 5 200 5 {{Tags:["bent"],NoGravity:1b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',
+        *(f"bh call @tag:bent {c}" for c in (
+            "getSeed", "hasBeenFilled")),
+        "bh call playerA openInventory @tag:bent", "wait 0.3", "a !close",
+        *(f"bh call @tag:bent {c}" for c in (
+            "hasBeenFilled", "getSeed", "getLootTable", "setNextRefill 5", "getSeed", "hasBeenFilled", "setSeed 8", "getSeed",
+            "hasPendingRefill")),
+        "con data merge entity @e[tag=bent,limit=1] {NoGravity:1b,Glowing:1b}",
+        *(f"bh call @tag:bent {c}" for c in ("getSeed", "hasBeenFilled")),
+        # empty, as dropped stacks merge by chance
+        "con data merge entity @e[tag=bent,limit=1] {Items:[]}", "con kill @e[tag=bent]"]}
+      for kind in ("oak_chest_boat", "chest_minecart")),
+    {"name": "loot-brushable", "steps": [
+        'con setblock 5 200 5 suspicious_sand{LootTable:"minecraft:archaeology/desert_pyramid",LootTableSeed:7L}',
+        *(f"bh call {c}" for c in ("@live:5,200,5 getSeed", "@last setLootTable null", "@last getSeed", "@last setSeed 8", "@last getSeed"))]},
+    {"name": "command-cart-name", "steps": [
+        'con summon command_block_minecart 5 200 5 {Tags:["bent"],CustomName:"old",Command:"say x"}',
+        *(f"bh call @tag:bent {c}" for c in ("getName", "getCustomName", "setName cart", "getName", "getCustomName", "setCustomName shown",
+            "getName", "setSuccessCount 2", "getCustomName", "setName null", "getName", "getCustomName", "setName cart")),
+        "con data get entity @e[tag=bent,limit=1] CustomName", "con say @e[tag=bent]", "con kill @e[tag=bent]"]},
     {"name": "inventory-max-stack", "steps": [
         "bh call playerInventory setMaxStackSize 1", "bh call playerInventory getMaxStackSize", give("DIRTx8"), "wait 0.3",
         "a !use 2 200 2 1", "wait 0.5", "a !click 54", "wait 0.3", "a !drag 55 56", "wait 0.3", "a !click 0", "wait 0.3",

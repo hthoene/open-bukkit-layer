@@ -1114,14 +1114,23 @@ final class WorldEvents {
 
         Spawn(MemorySegment e, Event event) {
             super(e, event);
-            if (event instanceof CreatureSpawnEvent spawn && spawn.getEntity() instanceof VEntity v) {
+            if (entity() instanceof VEntity v) {
                 v.inSpawnEvent = true;
             }
         }
 
+        /** The entity about to join its world. */
+        private Entity entity() {
+            return switch (event) {
+                case EntitySpawnEvent spawn -> spawn.getEntity();
+                case org.bukkit.event.vehicle.VehicleCreateEvent created -> created.getVehicle();
+                default -> null;
+            };
+        }
+
         @Override
         void done() {
-            if (event instanceof CreatureSpawnEvent spawn && spawn.getEntity() instanceof VEntity v) {
+            if (entity() instanceof VEntity v) {
                 v.inSpawnEvent = false;
             }
             CANCELLED.set(cancelled());
@@ -1129,9 +1138,7 @@ final class WorldEvents {
 
         @Override
         void after() {
-            if (event instanceof CreatureSpawnEvent spawn
-                    && spawn.getEntity() instanceof VEntity v
-                    && v.removedInSpawnEvent) {
+            if (entity() instanceof VEntity v && v.removedInSpawnEvent) {
                 cancel(true);
             }
             CANCELLED.set(cancelled());

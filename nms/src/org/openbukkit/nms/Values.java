@@ -5,7 +5,9 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.nbt.ByteArrayTag;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
@@ -24,6 +26,7 @@ import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -48,29 +51,45 @@ public final class Values {
 
     /** {@link #item(String)} from the layer's parsed form of the SNBT, without the text. */
     public static ItemStack item(Map<String, Object> nbt) {
-        return item((CompoundTag) tagOf(nbt));
+        ItemStack stack = direct(nbt);
+        return stack != null ? stack : item((CompoundTag) tagOf(nbt));
+    }
+
+    /** {@link #item(Map)} component by component; null where Mojang's codec has to judge the whole. */
+    private static ItemStack direct(Map<String, Object> nbt) {
+        if (!(nbt.get("id") instanceof String id)
+                || !(nbt.get("count") instanceof Integer count)
+                || count < 1
+                || count > 99
+                || !(nbt.get("components") instanceof Map<?, ?> components)) {
+            return null;
+        }
+        Holder<Item> item = Items.holder(id);
+        DataComponentPatch patch = item == null ? null : ops().patches.patch(components);
+        return patch == null ? null : new ItemStack(item, count, patch);
     }
 
     private static ItemStack item(CompoundTag tag) {
-        return ItemStack.CODEC.parse(ops(), tag).getOrThrow();
+        return ItemStack.CODEC.parse(ops().ops, tag).getOrThrow();
     }
 
     /** The codecs' view of the registries, made once for each set of registries. */
-    private record Ops(RegistryAccess.Frozen registries, RegistryOps<Tag> ops) {}
+    private record Ops(RegistryAccess.Frozen registries, RegistryOps<Tag> ops, ItemPatches patches) {}
 
     private static volatile Ops ops;
 
-    private static RegistryOps<Tag> ops() {
+    private static Ops ops() {
         RegistryAccess.Frozen registries = Nms.registries();
         Ops o = ops;
         if (o == null || o.registries != registries) {
-            ops = o = new Ops(registries, registries.createSerializationContext(NbtOps.INSTANCE));
+            RegistryOps<Tag> tags = registries.createSerializationContext(NbtOps.INSTANCE);
+            ops = o = new Ops(registries, tags, new ItemPatches(registries, tags));
         }
-        return o.ops;
+        return o;
     }
 
     /** The tag Mojang's parser reads from a value the layer writes as SNBT ({@code Snbt.write}). */
-    private static Tag tagOf(Object v) {
+    static Tag tagOf(Object v) {
         return switch (v) {
             case Map<?, ?> m -> {
                 CompoundTag tag = new CompoundTag();
@@ -102,7 +121,7 @@ public final class Values {
         if (stack == null || stack.isEmpty()) {
             return "";
         }
-        Tag tag = ItemStack.CODEC.encodeStart(ops(), stack).getOrThrow();
+        Tag tag = ItemStack.CODEC.encodeStart(ops().ops, stack).getOrThrow();
         return tag.toString();
     }
 

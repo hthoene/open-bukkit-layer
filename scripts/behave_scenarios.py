@@ -59,6 +59,26 @@ ANCHOR_AFTER = ["bh call playerA getWorld", f"{NETHER} tp pt00000 0.5 200 0.5", 
     f"{NETHER} execute if block 2 200 2 respawn_anchor[charges={n}] run say charges {n}" for n in (1, 2)] + [
     "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", "wait 1",
     "con advancement revoke pt00000 only minecraft:story/enter_the_nether"]
+# A brewing stand or furnace at 1 200 1 (the targets dug and dugItems): a brew and an item about to finish, one that
+# starts, and what the block holds afterwards.
+BREW_EVENTS = ("BrewEvent", "BrewingStartEvent", "BrewingStandFuelEvent")
+WATER = '{id:"minecraft:potion",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:water"}},Slot:%db}'
+BREWER = ["con setblock 1 200 1 brewing_stand", "wait 0.2",
+          "con data merge block 1 200 1 {Fuel:%d,BrewTime:%d,Items:[" + WATER % 0 + "," + WATER % 2
+          + ',{id:"minecraft:nether_wart",count:3,Slot:3b},{id:"minecraft:blaze_powder",count:2,Slot:4b}]}']
+FURNACE_EVENTS = ("FurnaceBurnEvent", "FurnaceStartSmeltEvent", "FurnaceSmeltEvent")
+SMELTER = ["con setblock 1 200 1 furnace", "wait 0.2",
+           "con data merge block 1 200 1 {cooking_time_spent:%d,cooking_total_time:200,lit_time_remaining:%d,lit_total_time:"
+           '1600,Items:[{id:"minecraft:raw_iron",count:3,Slot:0b},{id:"minecraft:coal",count:2,Slot:1b}]}']
+IN_BLOCK = ("dug getType", "dug getBlockData", "dug getState", "dugItems getItem 0", "dugItems getItem 1")
+
+
+def emptied(slots):
+    """What the container at 1 200 1 holds, then it is gone without its drops."""
+    return [*(f"bh call dugItems getItem {i}" for i in range(slots)), "con data merge block 1 200 1 {Items:[]}",
+            "con setblock 1 200 1 air"]
+
+
 RESPAWN_EVENTS = ("PlayerDeathEvent", "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerChangedWorldEvent",
                   "PlayerTeleportEvent", "ArrowBodyCountChangeEvent", "PlayerPortalEvent", "PlayerQuitEvent")
 DIE = ["bh call playerA setHealth 0", "wait 2", "bh call playerA getLocation"]
@@ -98,6 +118,7 @@ TOP_READS = ("getType", "getSize", "getContents", "getStorageContents", "getItem
 VIEW_SLOTS = (0, 1, 2, 3, 4, 5, 8, 9, 10, 17, 18, 26, 27, 30, 31, 32, 34, 35, 36, 37, 38, 39, 40, 44, 45, 46, 50, 53, 54, 55, 56, 62)
 CRAFTER_API = ["bh call playerA openInventory @tile:1,200,1", "wait 0.5", "a !close"]
 MENU_EVENTS = ("BlockLockCheckEvent", "PrepareItemCraftEvent", "InventoryOpenEvent", "InventoryCloseEvent")
+CLICK_EVENTS = ("InventoryClickEvent", "InventoryDragEvent", "PlayerDropItemEvent", "ItemSpawnEvent", "EntityPickupItemEvent")
 RESULT_EVENTS = (*MENU_EVENTS, "InventoryClickEvent", "InventoryDragEvent", "CraftItemEvent")
 HOPPER_EVENTS = ("HopperInventorySearchEvent", "InventoryMoveItemEvent", "InventoryPickupItemEvent")
 BEACON_EVENTS = ("BeaconActivatedEvent", "BeaconDeactivatedEvent", "BlockBreakEvent")
@@ -179,6 +200,11 @@ def dragged(slots, *handler):
 
 STATIONS = ("crafting_table", "furnace", "brewing_stand", "shulker_box", "enchanting_table", "anvil", "loom", "stonecutter",
             "smithing_table", "grindstone[face=floor]", "cartography_table", "dispenser", "beacon")
+# Workstations whose result is no part of their contents: the inputs, a stack for the result slot.
+RESULT_STATIONS = {
+    "anvil": ("DIAMOND_SWORDx1", "DIAMONDx2"), "stonecutter": ("STONEx7",), "loom": ("WHITE_BANNERx3", "RED_DYEx2", "null"),
+    "smithing_table": ("NETHERITE_UPGRADE_SMITHING_TEMPLATEx2", "DIAMOND_SWORDx1", "NETHERITE_INGOTx2"),
+    "grindstone[face=floor]": ("IRON_SWORDx1", "IRON_SWORDx1"), "cartography_table": ("PAPERx8", "PAPERx4")}
 # Menus a plugin opens: the item a player puts in, its slot, the slots before the player's own.
 SHOP_MENUS = {
     "create": (("furnace", "GOLD_INGOTx3", 0, 3), ("smoker", "GOLD_INGOTx4", 0, 3), ("blast_furnace", "GOLD_INGOTx5", 0, 3),
@@ -191,6 +217,33 @@ SHOP_MENUS = {
     "station": (("crafting", "GOLD_INGOTx3", 1, 10), ("anvil", "GOLD_INGOTx4", 0, 3), ("enchantment", "GOLD_INGOTx5", 0, 2),
                 ("smithing", "GOLD_INGOTx6", 2, 4), ("stonecutter", "STONEx7", 0, 2), ("cartography_table", "PAPERx8", 1, 3),
                 ("loom", "WHITE_BANNERx9", 0, 4), ("grindstone", "IRON_SWORD", 0, 3), ("merchant", "EMERALDx10", 0, 3))}
+
+
+def station_writes(menu, inputs, result=None):
+    """Every way to write a workstation's top inventory, each with what all its slots hold right after and later."""
+    n = len(inputs)
+    reads = ("top getContents", f"top getItem {n}", "top firstEmpty", f"view getItem {result or n}")
+
+    def seq(*calls):
+        return "bh seq " + ";".join((*calls, *reads))
+    full = ",".join(inputs)
+    return [
+        "bh call playerInventory clear", give("DIRTx3", 9), *menu, "wait 0.5", *(s for call in (
+            f"top setContents {full}", f"top setContents {full},BREADx5", "top setStorageContents null", f"top setStorageContents {full},BREADx5",
+            f"top setContents {full},BREADx5,BREADx6", f"top setStorageContents {full},BREADx5,BREADx6", f"top setItem {n} APPLEx2",
+            "top contains APPLE", "top contains APPLE 1", "top first APPLE", "top all APPLE", "top removeItem APPLEx1", "top removeItemAnySlot APPLEx1",
+            "top remove APPLE", "top clear 0", "top addItem COBBLESTONEx70", "top addItem APPLEx3", "top addItem DIRTx64,BREADx64,GLASSx64",
+            f"top iterator {n}", "top iterator -1", "top isEmpty", "top clear", "top isEmpty", f"top setItem {n} APPLEx2", "top isEmpty",
+            f"top setContents {full},BREADx5") for s in (seq(call), "wait 0.1", seq())),
+        "a !close", "wait 0.5", "bh call playerInventory getContents"]
+
+
+def station_clicks(menu, item, slot, own):
+    """Clicks on every kind of slot of a menu, then a drag whose handler asks for the types of the slots."""
+    asked = "bh policy InventoryDragEvent call:" + "+".join(f"view:getSlotType:{s}" for s in (0, 1, 2, 3, own, own + 27, own + 35))
+    return ["bh call playerInventory clear", give(item), give("DIRTx6", 1), menu, "wait 0.5",
+            *(f"a !click {n}" for n in (own + 27, slot, *(i for i in range(min(own, 5)) if i != slot), own, own + 29)), "wait 0.2",
+            asked, f"a !click {own + 28}", f"a !drag {own} {own + 1}", "wait 0.3", "a !close", "wait 0.3", "bh call playerInventory getContents"]
 
 
 def shop(how, kind, item, slot, own, end=("a !close",)):
@@ -238,7 +291,8 @@ SET_ON_ARRIVAL = ("setHealth 15", "setFoodLevel 17", "setSaturation 3", "setExha
                   "setArrowsInBody 2", "setPortalCooldown 500", "setAbsorptionAmount 0", "setGlowing true",
                   "setVelocity 0,0.4,0", "addPotionEffect #0")
 MOVED_VALUE_EVENTS = ("PlayerTeleportEvent", "PlayerChangedWorldEvent", "PlayerLevelChangeEvent", "PlayerVelocityEvent",
-                      "PlayerInventorySlotChangeEvent", "EntityPotionEffectEvent", "FoodLevelChangeEvent")
+                      "PlayerInventorySlotChangeEvent", "EntityPotionEffectEvent", "FoodLevelChangeEvent",
+                      "EntityEquipmentChangedEvent")
 GOT_ON_ARRIVAL = [f"playerA {m}" for m in (
     "getHealth", "getFoodLevel", "getSaturation", "getExhaustion", "getLevel", "getExp", "getTotalExperience",
     "getRemainingAir", "getAllowFlight", "isFlying", "getFlySpeed", "getWalkSpeed", "getArrowsInBody", "isGlowing",
@@ -597,6 +651,15 @@ SCENARIOS = [
             ["a !use 2 200 2 1"], ["bh call playerA openInventory @enderChest"], ["con setblock 1 200 1 ender_chest", "a !use 1 200 1 1"],
             ["con setblock 1 200 1 hopper", "a !use 1 200 1 1"], [f"bh call {OPEN_MENU}"])),
         ("stations", (), [["con setblock 1 200 1 air", f"con setblock 1 200 1 {b}", "a !use 1 200 1 1"] for b in STATIONS]))],
+    *({"name": f"station-writes-{b.split('[')[0]}", "events": MENU_EVENTS, "steps": station_writes([f"con setblock 1 200 1 {b}", "a !use 1 200 1 1"], inputs)}
+      for b, inputs in RESULT_STATIONS.items()),
+    *({"name": f"crafter-writes-{how}", "events": MENU_EVENTS, "steps": station_writes(
+        ["con setblock 1 200 1 crafter", menu], ("OAK_LOGx4", *["null"] * 7, "OAK_PLANKSx2"), 45)}
+      for how, menu in (("used", "a !use 1 200 1 1"), ("tile", "bh call playerA openInventory @tile:1,200,1"), ("create", "bh shop create crafter"))),
+    *({"name": f"view-slots-clicks-{how}", "events": CLICK_EVENTS, "steps": [
+        s for kind, item, slot, own in SHOP_MENUS[how] if kind not in ("smoker", "blast_furnace", "generic_9x1", "generic_9x6")
+        for s in station_clicks(f"bh shop {'menu' if how == 'station' else how} {kind}", item, slot, own)]}
+      for how in SHOP_MENUS),
     {"name": "crafter-menu-writes", "steps": [
         "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1", "wait 0.5",
         "bh call top setItem 9 DIAMOND", "bh call top getItem 9", "bh call view getItem 45", "wait 0.3", "bh call top getItem 9",
@@ -704,6 +767,17 @@ SCENARIOS = [
     {"name": "hopper-search", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
         "con setblock 0 201 -5 chest", "con setblock 0 202 -5 hopper[facing=down]",
         "con setblock 0 203 -5 chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}", "wait 2"]},
+    # What a listener puts into the container a hopper is about to fill, and into a crafter that crafts.
+    {"name": "hopper-search-write", "distinct": True, "events": HOPPER_EVENTS, "steps": [
+        "con kill @e[type=item]", "con setblock 1 200 1 chest", "wait 0.5",
+        inside("HopperInventorySearchEvent", "dugItems setItem 0 DIAMONDx2", "dugItems getItem 0"),
+        "con setblock 1 201 1 hopper[facing=down]{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}", "wait 1",
+        "con setblock 1 201 1 air", *emptied(2)]},
+    *({"name": f"crafter-craft-{name}", "events": ("CrafterCraftEvent",), "steps": [
+        "con kill @e[type=item]", "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:5}]}", "wait 0.5",
+        policy, "con setblock 1 200 2 redstone_block", "wait 1", "con setblock 1 200 2 air", *emptied(1), "con kill @e[type=item]"]}
+      for name, policy in (("write", inside("CrafterCraftEvent", "dugItems setItem 0 OAK_LOGx3", "dugItems getItem 0")),
+                           ("cancel", "bh policy CrafterCraftEvent cancel"))),
     *[{"name": f"hopper-cart-{name}", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
         "con setblock 0 200 -5 rail", *before, "con summon hopper_minecart 0.5 200.0625 -4.5 {Tags:[\"bhop\"]}", "wait 2"]}
       for name, before in (
@@ -812,6 +886,16 @@ SCENARIOS = [
         "con execute in minecraft:the_nether run summon chest_minecart 1.5 140 -1.5 "
         "{Tags:[\"binvn\"],NoGravity:1b,Items:[{Slot:0b,id:\"minecraft:diamond\",count:2}]}",
         "bh call playerA openInventory @tag:binvn", "wait 1", "a !click 0", "a !click 1", "a !close",
+        "con execute in minecraft:the_nether run kill @e[tag=binvn]",
+        "con execute in minecraft:the_nether run forceload remove 1 -2"]},
+    # What a click there changes of the player, who is in another world than the slots.
+    {"name": "open-entity-inventory-other-world-write", "steps": [
+        survival(), "con execute in minecraft:the_nether run forceload add 1 -2",
+        "con execute in minecraft:the_nether run summon chest_minecart 1.5 140 -1.5 "
+        "{Tags:[\"binvn\"],NoGravity:1b,Items:[{Slot:0b,id:\"minecraft:diamond\",count:2}]}",
+        "bh call playerA openInventory @tag:binvn", "wait 1", inside("InventoryClickEvent", "playerA setFoodLevel 7",
+                                                                     "playerA getFoodLevel", "playerA setLevel 4"),
+        "a !click 0", "wait 0.5", "bh call playerA getFoodLevel", "bh call playerA getLevel", "a !click 0", "a !close",
         "con execute in minecraft:the_nether run kill @e[tag=binvn]",
         "con execute in minecraft:the_nether run forceload remove 1 -2"]},
     {"name": "open-mount-inventory", "steps": [
@@ -938,6 +1022,53 @@ SCENARIOS = [
           ("none", inside("EntityCompostItemEvent", "event setLevelsToRaise 0")),
           ("cancel", "bh policy EntityCompostItemEvent cancel"),
           ("block-cancel", "bh policy EntityChangeBlockEvent cancel"))),
+    # A brew that finishes: what its listener reads, cancels and makes of the results.
+    *({"name": f"brew-{how}", "events": BREW_EVENTS, "steps": [
+        BREWER[0], BREWER[1], policy, BREWER[2] % (5, 10), "wait 1.5", *emptied(5)]}
+      for how, policy in (
+          ("done", inside("BrewEvent", *IN_BLOCK, "dugItems getItem 3", "event getFuelLevel")),
+          ("cancel", "bh policy BrewEvent cancel"),
+          ("results", inside("BrewEvent", "brewed 0 GOLD_INGOTx3", "brewed 2 AIR")),
+          ("write-cancel", inside("BrewEvent", "dugItems setItem 0 DIAMOND", "dugItems setItem 3 GUNPOWDERx4",
+                                  "dugItems getItem 3", "cancel")))),
+    {"name": "brew-start", "events": BREW_EVENTS, "steps": [
+        BREWER[0], BREWER[1], inside("BrewingStandFuelEvent", *IN_BLOCK), inside("BrewingStartEvent", *IN_BLOCK),
+        BREWER[2] % (0, 0), "wait 1", *emptied(5)]},
+    # A furnace that lights, starts an item and finishes one.
+    {"name": "furnace-lights", "events": FURNACE_EVENTS, "steps": [
+        SMELTER[0], SMELTER[1], inside("FurnaceBurnEvent", *IN_BLOCK), inside("FurnaceStartSmeltEvent", *IN_BLOCK),
+        SMELTER[2] % (0, 0), "wait 1", *emptied(3)]},
+    {"name": "furnace-burn-cancel", "distinct": True, "events": FURNACE_EVENTS, "steps": [
+        SMELTER[0], SMELTER[1], "bh policy FurnaceBurnEvent cancel", SMELTER[2] % (0, 0), "wait 1", "bh call dug getBlockData",
+        *emptied(3)]},
+    *({"name": f"furnace-{how}", "events": FURNACE_EVENTS, "steps": [
+        SMELTER[0], SMELTER[1], policy, SMELTER[2] % (190, 1000), "wait 1.5", *emptied(3)]}
+      for how, policy in (
+          ("smelt", inside("FurnaceSmeltEvent", *IN_BLOCK, "event getSource", "event getRecipe")),
+          ("smelt-cancel", "bh policy FurnaceSmeltEvent cancel"),
+          ("smelt-result", inside("FurnaceSmeltEvent", "event setResult GOLD_INGOTx2")),
+          ("smelt-write", inside("FurnaceSmeltEvent", "dugItems setItem 1 CHARCOALx5")))),
+    # What a listener takes out of a finished brew or smelt stays out; getContents is read here only, so that the
+    # registered difference covers no other scenario.
+    {"name": "brew-taken", "events": BREW_EVENTS, "steps": [
+        BREWER[0], BREWER[1], inside("BrewEvent", "dugItems setItem 0 AIR"), BREWER[2] % (5, 10), "wait 1.5",
+        "bh call dugItems getContents", *emptied(0)]},
+    {"name": "furnace-smelt-taken", "events": FURNACE_EVENTS, "steps": [
+        SMELTER[0], SMELTER[1], inside("FurnaceSmeltEvent", "dugItems setItem 0 AIR"), SMELTER[2] % (190, 1000), "wait 1.5",
+        "bh call dugItems getContents", *emptied(0)]},
+    # What a listener reads of the world as a player picks a recipe and gets into bed.
+    {"name": "stonecutter-pick", "events": ("PlayerStonecutterRecipeSelectEvent",), "steps": [
+        survival(), "con setblock 1 200 1 stonecutter", give("STONEx4", 9), "wait 0.3", "a !use 1 200 1 1", "wait 0.5",
+        "a !shift 2", "wait 0.3", inside("PlayerStonecutterRecipeSelectEvent", "dug getType", "playerA getFoodLevel",
+                                         "top getItem 0", "event getStonecutterInventory"),
+        "a !button 0", "wait 0.5", "bh call top getItem 1", "a !close", "wait 0.3", "con setblock 1 200 1 air"]},
+    {"name": "bed-enter", "events": ("PlayerBedEnterEvent", "PlayerBedLeaveEvent", "PlayerSpawnChangeEvent"), "steps": [
+        "con advancement grant pt00000 only minecraft:adventure/sleep_in_bed",
+        "con setblock 1 200 2 red_bed[part=head,facing=south]", "con setblock 1 200 1 red_bed[part=foot,facing=south]", "wait 0.5",
+        *(inside(e, "dug getType", "playerA getFoodLevel") for e in (
+            "PlayerBedEnterEvent", "PlayerBedLeaveEvent", "PlayerSpawnChangeEvent")),
+        "a !use 1 200 1 1", "wait 1", "bh call playerA wakeup true", "wait 0.5",
+        "con setblock 1 200 2 air", "con setblock 1 200 1 air"]},
     # Who hurts a vehicle an arrow hits: the arrow, its shooter the cause.
     {"name": "shoot-vehicles", "events": ("VehicleDamageEvent", "VehicleDestroyEvent"), "steps": [
         s for kind in ("oak_boat", "minecart") for s in (
@@ -1385,6 +1516,8 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("death-cancel-", "death-level-", "death-keep-items-", "death-screen"))}
 # A crossbow is drawn as long as the harness's timing has it.
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith("load-crossbow-")}
+# Their waits end a brew or an item as the harness's timing has it, and a bed needs the night.
+STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("brew-", "furnace-"))} | {"bed-enter"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.
 STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
 

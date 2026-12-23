@@ -420,6 +420,7 @@ public final class SelfTest {
         SelfTestApi.blockFacts();
         SelfTestApi.standInTranslationKeys();
         SelfTestApi.menus();
+        SelfTestApi.itemTexts();
         SelfTestApi.mapCanvases();
         SelfTestApi.menuViews();
         SelfTestApi.structures();

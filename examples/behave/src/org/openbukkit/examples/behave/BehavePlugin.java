@@ -200,7 +200,8 @@ public final class BehavePlugin extends JavaPlugin {
      * event's handler {@code event} is the event, {@code eentity} an entity or vehicle event's own entity,
      * {@code shot} the projectile of a bow's and
      * {@code eitem} the item of an enchantment or a hopper's move; {@code enchants clear} and
-     * {@code enchants <name> <level>} change the enchantments the event adds.
+     * {@code enchants <name> <level>} change the enchantments the event adds; {@code brewed <slot>
+     * <item>} sets a result of a finished brew.
      * {@code @state:x,y,z} is a new copy of the block's state, {@code @live:x,y,z} the state that
      * writes through, {@code @last} the one of these before.
      */
@@ -230,6 +231,9 @@ public final class BehavePlugin extends JavaPlugin {
                     ? enchant.getItem()
                     : ((org.bukkit.event.inventory.InventoryMoveItemEvent) current).getItem();
             api = ItemStack.class;
+        } else if (a[0].equals("brewed") && current instanceof org.bukkit.event.inventory.BrewEvent brew) {
+            brew.getResults().set(Integer.parseInt(a[1]), (ItemStack) parse(ItemStack.class, ItemStack.class, a[2]));
+            return Map.of("brewed", brew.getResults().size());
         } else if (a[0].equals("enchants")
                 && current instanceof org.bukkit.event.enchantment.EnchantItemEvent enchant) {
             var adds = enchant.getEnchantsToAdd();
@@ -317,6 +321,13 @@ public final class BehavePlugin extends JavaPlugin {
             } else if (c == Material.class) {
                 Material m = Material.matchMaterial(w);
                 return m == null ? NO : m;
+            } else if (c == ItemStack[].class) {
+                String[] p = w.split(",");
+                ItemStack[] items = new ItemStack[p.length];
+                for (int i = 0; i < p.length; i++) {
+                    if (!p[i].equals("null")) items[i] = (ItemStack) parse(ItemStack.class, ItemStack.class, p[i]);
+                }
+                return items;
             } else if (c == ItemStack.class) {
                 String[] p = w.split("x");
                 Material m = Material.matchMaterial(p[0]);

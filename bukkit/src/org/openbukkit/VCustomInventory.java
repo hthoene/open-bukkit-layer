@@ -50,7 +50,7 @@ public abstract class VCustomInventory extends VInventory {
      * Whether Paper makes this inventory as the block's container (its {@code CraftInventoryCreator}):
      * its menu is the block's own one. With a holder it is a plain inventory.
      */
-    private boolean likeBlock() {
+    final boolean likeBlock() {
         return holder == null
                 && switch (type) {
                     case DISPENSER, DROPPER, FURNACE, BLAST_FURNACE, SMOKER, BREWING, HOPPER, CRAFTER -> true;

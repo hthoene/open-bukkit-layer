@@ -2,12 +2,15 @@
 package org.openbukkit;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.UTFDataFormatException;
 import java.io.UncheckedIOException;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -204,29 +207,126 @@ final class BinaryNbt {
         }
     }
 
+    /** The bytes written, with {@link java.io.DataOutput}'s forms of the values. */
+    private static final class Out {
+        private byte[] buf = new byte[512];
+        private int n;
+        /** Whether a string had half a surrogate pair, which UTF-8 cannot express. */
+        private boolean halfPair;
+
+        private int room(int bytes) {
+            int at = n;
+            if (bytes > buf.length - at) {
+                buf = Arrays.copyOf(
+                        buf, Math.max(Math.addExact(at, bytes), (int) Math.min(2L * buf.length, MAX_ARRAY)));
+            }
+            n = at + bytes;
+            return at;
+        }
+
+        private static final int MAX_ARRAY = Integer.MAX_VALUE - 8;
+
+        private static final VarHandle SHORT =
+                MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.BIG_ENDIAN);
+        private static final VarHandle INT = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
+        private static final VarHandle LONG = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.BIG_ENDIAN);
+
+        void writeByte(int v) {
+            int at = room(1);
+            buf[at] = (byte) v;
+        }
+
+        void writeShort(int v) {
+            int at = room(2);
+            SHORT.set(buf, at, (short) v);
+        }
+
+        void writeInt(int v) {
+            int at = room(4);
+            INT.set(buf, at, v);
+        }
+
+        void writeLong(long v) {
+            int at = room(8);
+            LONG.set(buf, at, v);
+        }
+
+        void write(byte[] a) {
+            int at = room(a.length);
+            System.arraycopy(a, 0, buf, at, a.length);
+        }
+
+        void writeUTF(String s) {
+            int length = s.length();
+            long bytes = length;
+            for (int i = 0; i < length; i++) {
+                char c = s.charAt(i);
+                if (c >= 0x80 || c == 0) {
+                    bytes += c >= 0x800 ? 2 : 1;
+                    if (Character.isSurrogate(c)) {
+                        halfPair |= Character.isHighSurrogate(c)
+                                ? i + 1 == length || !Character.isLowSurrogate(s.charAt(i + 1))
+                                : i == 0 || !Character.isHighSurrogate(s.charAt(i - 1));
+                    }
+                }
+            }
+            if (bytes > 65_535) {
+                throw new UncheckedIOException(new UTFDataFormatException("The NBT string is too long: " + bytes));
+            }
+            writeShort((int) bytes);
+            int at = room((int) bytes);
+            byte[] b = buf;
+            for (int i = 0; i < length; i++) {
+                char c = s.charAt(i);
+                if (c < 0x80 && c != 0) {
+                    b[at++] = (byte) c;
+                } else if (c < 0x800) {
+                    b[at++] = (byte) (0xc0 | (c >> 6));
+                    b[at++] = (byte) (0x80 | (c & 0x3f));
+                } else {
+                    b[at++] = (byte) (0xe0 | (c >> 12));
+                    b[at++] = (byte) (0x80 | ((c >> 6) & 0x3f));
+                    b[at++] = (byte) (0x80 | (c & 0x3f));
+                }
+            }
+        }
+
+        byte[] toByteArray() {
+            return Arrays.copyOf(buf, n);
+        }
+    }
+
     /** Any value as a network tag: its type, then its value, no name. */
     static byte[] writeNetwork(Object tag) {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream out = new DataOutputStream(bytes)) {
-            out.writeByte(type(tag));
-            writeValue(out, tag);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        return bytes.toByteArray();
+        Out out = new Out();
+        out.writeByte(type(tag));
+        writeValue(out, tag);
+        return out.toByteArray();
     }
 
     /** The root compound as binary NBT (an unnamed root). */
     static byte[] write(Map<String, Object> root) {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream out = new DataOutputStream(bytes)) {
+        Out out = new Out();
+        out.writeByte(10);
+        out.writeUTF("");
+        writeCompound(out, root);
+        return out.toByteArray();
+    }
+
+    /**
+     * {@link #write} for a value the server also takes as SNBT text; null when it has no binary
+     * form that means the same (a long or broken string, a value that is no NBT).
+     */
+    static byte[] writeOrNull(Map<String, Object> root) {
+        Out out = new Out();
+        try {
             out.writeByte(10);
             out.writeUTF("");
             writeCompound(out, root);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        } catch (UncheckedIOException | IllegalArgumentException | NullPointerException e) {
+            return null;
         }
-        return bytes.toByteArray();
+        return out.halfPair ? null : out.toByteArray();
     }
 
     private static byte type(Object v) {
@@ -266,7 +366,7 @@ final class BinaryNbt {
     }
 
     @SuppressWarnings("unchecked")
-    private static void writeCompound(DataOutputStream out, Map<String, Object> m) throws IOException {
+    private static void writeCompound(Out out, Map<String, Object> m) {
         for (Map.Entry<String, Object> e : m.entrySet()) {
             if (e.getValue() == null) {
                 continue;
@@ -279,15 +379,15 @@ final class BinaryNbt {
     }
 
     @SuppressWarnings("unchecked")
-    private static void writeValue(DataOutputStream out, Object v) throws IOException {
+    private static void writeValue(Out out, Object v) {
         switch (v) {
             case Byte b -> out.writeByte(b);
             case Boolean b -> out.writeByte(b ? 1 : 0);
             case Short sh -> out.writeShort(sh);
             case Integer i -> out.writeInt(i);
             case Long l -> out.writeLong(l);
-            case Float f -> out.writeFloat(f);
-            case Double d -> out.writeDouble(d);
+            case Float f -> out.writeInt(Float.floatToIntBits(f));
+            case Double d -> out.writeLong(Double.doubleToLongBits(d));
             case byte[] a -> {
                 out.writeInt(a.length);
                 out.write(a);

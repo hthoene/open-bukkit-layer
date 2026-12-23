@@ -68,11 +68,34 @@ final class VMenuViews {
         };
     }
 
-    /** The menus whose first slot Bukkit types {@code SlotType.CRAFTING}. */
-    static boolean furnaceOrAnvil(org.bukkit.event.inventory.InventoryType type) {
+    /** The menus whose slots Bukkit types {@code SlotType.CRAFTING}, but for the result and the fuel. */
+    static boolean craftingSlots(org.bukkit.event.inventory.InventoryType type) {
         return switch (type) {
-            case FURNACE, SMOKER, BLAST_FURNACE, ANVIL -> true;
+            case CRAFTING,
+                    WORKBENCH,
+                    FURNACE,
+                    SMOKER,
+                    BLAST_FURNACE,
+                    BREWING,
+                    ENCHANTING,
+                    BEACON,
+                    ANVIL,
+                    CARTOGRAPHY,
+                    GRINDSTONE,
+                    MERCHANT,
+                    STONECUTTER,
+                    LOOM,
+                    SMITHING -> true;
             default -> false;
+        };
+    }
+
+    /** The raw slot Bukkit types {@code SlotType.FUEL}; -1 for none. */
+    static int fuelSlot(org.bukkit.event.inventory.InventoryType type) {
+        return switch (type) {
+            case FURNACE, SMOKER, BLAST_FURNACE -> 1;
+            case BREWING -> 3;
+            default -> -1;
         };
     }
 

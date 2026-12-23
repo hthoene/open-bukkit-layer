@@ -319,6 +319,30 @@ final class SelfTestEvents {
         check(s.alloc(16).scope() != large.scope(), "idle large scratch is retired");
         s.reset();
         listsOnThePool();
+        growingString();
+    }
+
+    /** A string that got longer again after the host named the size it needs (its world ticks on) is read whole. */
+    private static void growingString() {
+        int[] calls = {0};
+        String read = Native.readString(buf -> {
+            byte[] value =
+                    "x".repeat(300 + 100 * Math.min(calls[0]++, 3)).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            long cap = buf.get(java.lang.foreign.ValueLayout.JAVA_LONG, org.openbukkit.abi.SoulCore.StrBuf.cap);
+            buf.set(java.lang.foreign.ValueLayout.JAVA_LONG, org.openbukkit.abi.SoulCore.StrBuf.len, value.length);
+            if (value.length > cap) {
+                return org.openbukkit.abi.SoulCore.STATUS_BUFFER_TOO_SMALL;
+            }
+            java.lang.foreign.MemorySegment.copy(
+                    java.lang.foreign.MemorySegment.ofArray(value),
+                    0,
+                    buf.get(java.lang.foreign.ValueLayout.ADDRESS, org.openbukkit.abi.SoulCore.StrBuf.ptr)
+                            .reinterpret(cap),
+                    0,
+                    value.length);
+            return org.openbukkit.abi.SoulCore.STATUS_OK;
+        });
+        check(read != null && read.length() == 600, "a string that grows between two calls is read whole");
     }
 
     /**

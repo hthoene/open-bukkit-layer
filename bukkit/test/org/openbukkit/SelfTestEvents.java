@@ -138,6 +138,13 @@ final class SelfTestEvents {
         check(
                 redirected && heard && RestingEvents.heard(org.openbukkit.abi.SoulEvents.EVENT_ENTITY_DAMAGE) == before,
                 "HandlerList.register of a plugin class goes through the layer, and its listener hears the kind");
+        var physics = org.bukkit.event.block.BlockPhysicsEvent.getHandlerList();
+        int kind = org.openbukkit.abi.SoulEvents.EVENT_BLOCK_PHYSICS;
+        boolean silent = !RestingEvents.heard(kind);
+        physics.register(listener);
+        boolean listened = RestingEvents.heard(kind);
+        physics.unregister(listener);
+        check(silent && listened, "physics events rest while no plugin listens to them");
     }
 
     /**

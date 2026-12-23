@@ -5,6 +5,8 @@ import java.lang.foreign.MemorySegment;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.block.BlockPhysicsEvent;
+import org.bukkit.event.block.BlockRedstoneEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
@@ -43,6 +45,8 @@ final class RestingEvents {
         HEARD_BY[SoulEvents.EVENT_BLOCK_FLUID_FLOW] = new Class<?>[] {BlockFromToEvent.class};
         HEARD_BY[SoulEvents.EVENT_BLOCK_IGNITE] = new Class<?>[] {BlockIgniteEvent.class};
         HEARD_BY[SoulEvents.EVENT_BLOCK_BURN] = new Class<?>[] {BlockBurnEvent.class};
+        HEARD_BY[SoulEvents.EVENT_BLOCK_PHYSICS] = new Class<?>[] {BlockPhysicsEvent.class};
+        HEARD_BY[SoulEvents.EVENT_BLOCK_REDSTONE] = new Class<?>[] {BlockRedstoneEvent.class};
         // removals of entities the layer watches come while it rests ({@link Facades})
         HEARD_BY[SoulEvents.EVENT_ENTITY_WORLD_CHANGE] = new Class<?>[] {
             com.destroystokyo.paper.event.entity.EntityAddToWorldEvent.class,

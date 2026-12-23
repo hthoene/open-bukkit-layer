@@ -3475,7 +3475,8 @@ struct SoulEntityDamageEvent {
      */
     SoulUuid attacker;
     /**
-     * The entity that hit directly (the projectile; `Uuid::NIL` for none).
+     * The entity that hit directly (the projectile, since 1.68 also the lightning bolt of
+     * any victim and the ender pearl; `Uuid::NIL` for none).
      */
     SoulUuid direct;
     /**
@@ -3742,7 +3743,9 @@ struct SoulExplodeEvent {
      */
     SoulVec3 center;
     /**
-     * The radius; changeable.
+     * The radius; changeable. Since 1.67 0 for the blocks an ender dragon flies
+     * through: they drop nothing but what is in them. With a radius set here each drops
+     * with a chance of 1 / radius; more blocks do not go.
      */
     float radius;
     /**
@@ -4926,11 +4929,12 @@ struct SoulPistonEvent {
      */
     uint32_t facing;
     /**
-     * The blocks it moves.
+     * The blocks it moves: those it pushes, or those a retracting sticky piston pulls
+     * (since 1.67; empty when it leaves the block in front of it).
      */
     SoulItems_BlockPos moved;
     /**
-     * The blocks it breaks.
+     * The blocks it breaks, on their way.
      */
     SoulItems_BlockPos broken;
 };
@@ -4990,9 +4994,15 @@ struct SoulDispenseEvent {
      */
     SoulBlockState state;
     /**
-     * The stack it dispenses; changeable.
+     * The stack it dispenses; changeable. Another item goes out in its own way.
      */
     SoulItemStack item;
+    /**
+     * Since 1.67. The movement of an item that drops, the direction of a projectile, the
+     * place where TNT, a boat or a minecart appears, else the block it acts on;
+     * changeable.
+     */
+    SoulVec3 velocity;
 };
 
 /**
@@ -5247,7 +5257,8 @@ struct SoulPhysicsBatchEvent {
      */
     SoulWorldHandle world;
     /**
-     * The state of the block that changed (the `source_state` of every entry).
+     * The state of the block that changed (the `source_state` of every entry, but of the
+     * event about that block itself).
      */
     SoulBlockState source_state;
     /**
@@ -5269,6 +5280,12 @@ struct SoulPhysicsBatchEvent {
      * 0.
      */
     uint32_t reserved;
+    /**
+     * Since 1.69. Null unless the last entry is the event about the changed block itself
+     * (`subscribe_flag::BATCH_OWN`): the
+     * handler writes 1 there before it delivers that entry; valid only during the call.
+     */
+    uint32_t *own;
 };
 
 /**
@@ -5284,7 +5301,8 @@ struct SoulPhysicsEntry {
      */
     SoulBlockState state;
     /**
-     * The block that changed next to it; before 1.62 always `pos`.
+     * The block that changed next to it; before 1.62 always `pos`. Since 1.69 `pos` for the
+     * event about the changed block itself.
      */
     SoulBlockPos source;
     /**
@@ -5386,7 +5404,8 @@ struct SoulDispenseEntityEvent {
      */
     SoulBlockState state;
     /**
-     * The armor or the shears.
+     * The armor or the shears. Since 1.67 the armor is changeable: the entity wears the
+     * other item instead and the dispenser keeps its own.
      */
     SoulItemStack item;
     /**
@@ -13744,7 +13763,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 67
+#define SOUL_EVENTS_MINOR 69
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -13847,11 +13866,12 @@ struct SoulCommands {
     /**
      * Adds a command tree, also after `load`: the server adds the trees registered during
      * a tick at its next tick and sends every player its command tree again. A top-level
-     * name of a server command replaces it (the server's stays as `minecraft:<name>`)
-     * unless the server has `minecraft:<name>` as a name of its own; one of an earlier
-     * plugin stays with that plugin. Neither is an error: `Commands::taken_commands`
-     * lists the names the plugin did not get. `Commands::remove` removes a tree; adding
-     * one of the name again afterwards replaces it.
+     * name of a server command replaces it (the server's stays as `minecraft:<name>`),
+     * except for those that run the server, such as `stop` and `op`, while it has them as
+     * `minecraft:<name>` too; one of an earlier plugin stays with that plugin. Neither is an
+     * error: `Commands::taken_commands` lists the names the plugin did not get.
+     * `Commands::remove` removes a tree; adding one of the name again afterwards replaces
+     * it.
      */
     SoulStatus (*add)(SoulPluginId plugin, const SoulCommandSpec *spec);
     /**
@@ -14789,7 +14809,7 @@ struct SoulServer {
 /* Tier: common. */
 #define SOUL_ENTITIES_NAME "soulshale.entities"
 #define SOUL_ENTITIES_MAJOR 1
-#define SOUL_ENTITIES_MINOR 28
+#define SOUL_ENTITIES_MINOR 29
 struct SoulEntities {
     uint32_t size;
     uint16_t major;
@@ -15485,6 +15505,10 @@ struct SoulWorlds {
      * touching the live world. `min` is the lowest block corner. `states` contains the
      * numeric block states in generator order (X fastest, then Z, then Y). Returns
      * each position once with its final state, or no blocks if placement failed.
+     * The feature's `origin` must lie in the middle chunk of the area; outside it, or for
+     * an invalid area, the call answers `status::INVALID_ARGUMENT`. Beyond the area the
+     * feature finds air and sets nothing. `status::NOT_FOUND` for another feature than
+     * those of `place_feature`.
      */
     SoulStatus (*plan_feature)(SoulPluginId plugin, const SoulFeatureSpec *spec, SoulBlockPos min, SoulItems_u32 states, const SoulListSink_FeatureBlock *out);
     /**
@@ -18294,6 +18318,7 @@ struct SoulInterop {
 #define SOUL_SUBSCRIBE_FLAG_BATCH_STOPS 128u
 #define SOUL_SUBSCRIBE_FLAG_GENUINE 256u
 #define SOUL_SUBSCRIBE_FLAG_RESTED 512u
+#define SOUL_SUBSCRIBE_FLAG_BATCH_OWN 1024u
 
 /**
  * What a player does with an item frame (`ItemFrameChangeEvent::action`). Since 1.30.
@@ -18709,6 +18734,7 @@ struct SoulInterop {
 #define SOUL_IGNITE_CAUSE_FIREBALL 5u
 #define SOUL_IGNITE_CAUSE_EXPLOSION 6u
 #define SOUL_IGNITE_CAUSE_ARROW 7u
+#define SOUL_IGNITE_CAUSE_ENDER_CRYSTAL 8u
 
 /**
  * What primed TNT (`TntPrimeEvent::cause`).
@@ -19396,6 +19422,10 @@ struct SoulInterop {
 #define SOUL_PROP_LOOT_SEED 291u
 #define SOUL_PROP_LOOT_LAST_FILLED 292u
 #define SOUL_PROP_LOOT_NEXT_REFILL 293u
+#define SOUL_PROP_VEX_LIMITED_LIFE 294u
+#define SOUL_PROP_VEX_LIFE_TICKS 295u
+#define SOUL_PROP_VILLAGER_CURE_TICKS 296u
+#define SOUL_PROP_BULLET_TARGET 297u
 
 /**
  * Since 1.13. Why an experience orb was added (`prop::XP_ORB_REASON`; Paper's

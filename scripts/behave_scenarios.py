@@ -722,8 +722,13 @@ SCENARIOS = [
         ("block", "con setblock 0 200 -5 hopper", "@tile:0,200,-5"),
         ("cart", "con summon hopper_minecart 0.5 200 -4.5 {Tags:[\"bhop\"],NoGravity:1b}", "@tag:bhop"))],
     # A listener removes the entity its event is about: the listeners of the removal read where it was, and nothing of it stays.
-    *[{"name": f"removed-in-{name}", "distinct": True, "events": (event, "EntityRemoveEvent", "EntityRemoveFromWorldEvent"), "steps": [
-        "con kill @e[type=item]", f"bh policy {event} call:eentity:remove", *steps, "wait 1", "con kill @e[tag=bgone]"]}
+    # What the same listener does after the removal (it drops diamonds) stays.
+    *[{"name": f"removed-{then}in-{name}", "distinct": True, "events": (event, "EntityRemoveEvent", "EntityRemoveFromWorldEvent"), "steps": [
+        "con kill @e[type=item]", inside(event, "eentity remove", *calls), *steps, "wait 1", "con kill @e[tag=bgone]", *check]}
+      for then, calls, check in (
+        ("", (), ()),
+        ("drop-", ("world dropItem 4.5,201,-3.5 DIAMONDx3",), (
+            'con execute if entity @e[type=item,nbt={Item:{id:"minecraft:diamond",count:3}}] run say three diamonds', "con kill @e[type=item]")))
       for name, event, steps in (
         ("damage", "EntityDamageEvent", (GONE_ZOMBIE, "con damage @e[tag=bgone,limit=1] 2 minecraft:generic")),
         ("death", "EntityDeathEvent", (GONE_ZOMBIE, "con damage @e[tag=bgone,limit=1] 900 minecraft:generic")),
@@ -744,7 +749,7 @@ SCENARIOS = [
         ("teleport", "EntityTeleportEvent", (GONE_ZOMBIE, "bh call @tag:bgone teleport 1.5,200,5.5")),
         ("vehicle-damage", "VehicleDamageEvent", ("a !attack {eid:cart}",)),
         ("vehicle-destroy", "VehicleDestroyEvent", ("a !attack {eid:cart}",)),
-      )],
+      ) if not (then and event == "ItemSpawnEvent")],
     # Potions of every contents break: the events, the block or entity hit, what the water and a cancelled event do.
     *[{"name": f"potion-break-{name}", "events": POTION_EVENTS, "steps": [
         "con kill @e[type=item]", *before, f"con summon {kind} 3.5 203 5.5 {{Item:{{id:\"minecraft:{kind}\",count:1{contents}}},Motion:[0.0d,-1.0d,0.0d]}}",

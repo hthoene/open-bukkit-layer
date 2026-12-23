@@ -58,7 +58,7 @@ IGNORE_STARTUP = r"\.(getSpawnLocation|getLocation|getFrom|getTo|getRespawnLocat
 UNORDERED_CALLS = r"\.(getTileEntities)\("
 UNORDERED = {"PlayerAdvancementCriterionGrantEvent", "PlayerAdvancementDoneEvent", "PlayerRecipeDiscoverEvent"}
 IGNORE_CALLS = {
-    r"\.(getTicksLived|getEntityId|getUniqueId|getPing|getLastLogin|getLastSeen|getFirstPlayed|getLastPlayed)\(": "timing or numbering",
+    r"\.(getTicksLived|getEntityId|getUniqueId|getPing|getLastLogin|getLastSeen|getFirstPlayed|getLastPlayed|getLastFilled)\(": "timing or numbering",
     r"\.(getSoundPitch)\(": "random per call (Vanilla's voice pitch)",
     r"^(?!player)\w+\.(getScoreboardEntryName|teamDisplayName)\(": "the entity's random UUID",
     r"\.(getInhabitedTime|getWardenTimeSinceLastWarning)\(": "ticks since the server start",

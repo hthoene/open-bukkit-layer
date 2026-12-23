@@ -530,7 +530,12 @@ final class Mirrors {
             p.snapTo(info.x(), info.y(), info.z(), info.yaw(), info.pitch());
             p.setYHeadRot(info.yaw());
         }
-        Fields.set(p.gameMode, ServerPlayerGameMode.class, "gameModeForPlayer", GameType.byId(info.gameMode()));
+        GameType mode = GameType.byId(info.gameMode());
+        if (mode != p.gameMode.getGameModeForPlayer()) {
+            Fields.set(p.gameMode, ServerPlayerGameMode.class, "gameModeForPlayer", mode);
+            // As Mojang's updatePlayerAbilities: menus ask it before they copy a stack to the cursor.
+            p.getAbilities().instabuild = mode == GameType.CREATIVE;
+        }
         Fields.setInt(p.connection, ServerCommonPacketListenerImpl.class, "latency", info.ping());
         // The client's view distance (ServerPlayer.requestedViewDistance(), as Mojang's updateOptions sets it)
         Fields.setInt(p, ServerPlayer.class, "requestedViewDistance", info.viewDistance());

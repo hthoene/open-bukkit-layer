@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.inventories 1.10: its constants, records and functions. */
+/** Interface soulshale.inventories 1.11: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulInventories {
     private SoulInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 10;
+    public static final int VERSION_MINOR = 11;
 
     // Constants holder.
     public static final int HOLDER_ENTITY = 1;
@@ -155,7 +155,7 @@ public final class SoulInventories {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.inventories";
     public static final int MAJOR = 1;
-    public static final int MINOR = 10;
+    public static final int MINOR = 11;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -821,6 +821,21 @@ public final class SoulInventories {
             throw Native.rethrow(t);
         } finally {
             if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_container_max_stack {
+        static final MethodHandle H = Native.link(T.TABLE, "inventories.set_container_max_stack", 320, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT), false);
+    }
+    /** inventories.set_container_max_stack [global] (normal). */
+    public static int set_container_max_stack(int plugin, long container, int max) {
+        Native.bump();
+        try {
+            return (int) H_set_container_max_stack.H.invokeExact(plugin, container, max);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
             Native.bump();
         }
     }

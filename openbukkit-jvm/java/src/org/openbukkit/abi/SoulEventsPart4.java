@@ -10,6 +10,31 @@ import static java.lang.foreign.ValueLayout.*;
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
 
+    /** Record ChunksSavedEvent: layout, size and field offsets. */
+    public static final class ChunksSavedEvent {
+        private ChunksSavedEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long chunks = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Items.LAYOUT.withName("chunks")).withName("ChunksSavedEvent");
+    }
+
+    /** Record WorldEvent: layout, size and field offsets. */
+    public static final class WorldEvent {
+        private WorldEvent() {}
+        public static final long SIZE = 20;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world")).withName("WorldEvent");
+    }
+
     /** Record WeatherChangeEvent: layout, size and field offsets. */
     public static final class WeatherChangeEvent {
         private WeatherChangeEvent() {}
@@ -640,6 +665,40 @@ public abstract class SoulEventsPart4 {
             MemoryLayout.paddingLayout(4),
             SoulCore.Str.LAYOUT.withName("plugin"),
             SoulCore.Str.LAYOUT.withName("version")).withName("PluginStateEvent");
+    }
+
+    /** Record PluginApiEvent: layout, size and field offsets. */
+    public static final class PluginApiEvent {
+        private PluginApiEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long name = 16;
+        public static final long plugin = 32;
+        public static final long major = 48;
+        public static final long minor = 52;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("plugin"),
+            JAVA_INT.withName("major"),
+            JAVA_INT.withName("minor")).withName("PluginApiEvent");
+    }
+
+    /** Record HandlersEvent: layout, size and field offsets. */
+    public static final class HandlersEvent {
+        private HandlersEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long kind = 12;
+        public static final long handled = 16;
+        public static final long name = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            JAVA_INT.withName("kind"),
+            JAVA_INT.withName("handled"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("name")).withName("HandlersEvent");
     }
 
     /** Record ReloadEvent: layout, size and field offsets. */

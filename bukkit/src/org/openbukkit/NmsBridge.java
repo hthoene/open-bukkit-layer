@@ -1279,17 +1279,16 @@ final class NmsBridge extends NmsWorldHost {
     }
 
     @Override
-    public boolean menuClick(Object player, Object menu, int slot, int button, int input) {
+    public boolean menuClick(Object player, Object menu, int slot, int button, int input, boolean endsDrag) {
         org.bukkit.inventory.InventoryView view = view(menu);
         if (view == null) {
             return true;
         }
         var m = (net.minecraft.world.inventory.AbstractContainerMenu) menu;
         org.bukkit.event.inventory.ClickType type = MenuClicks.type(input, button, slot);
-        org.bukkit.inventory.ItemStack cursor = toBukkit(m.getCarried(), false);
-        org.bukkit.inventory.ItemStack current =
-                slot >= 0 && slot < m.slots.size() ? toBukkit(m.getSlot(slot).getItem(), false) : null;
-        var action = MenuClicks.action(input, button, slot, current, cursor);
+        var action = endsDrag
+                ? org.bukkit.event.inventory.InventoryAction.NOTHING
+                : NmsClicks.action((net.minecraft.world.entity.player.Player) player, m, view, slot, button, input);
         var slotType = view.getSlotType(slot);
         var event = type == org.bukkit.event.inventory.ClickType.NUMBER_KEY
                 ? new org.bukkit.event.inventory.InventoryClickEvent(view, slotType, slot, type, action, button)

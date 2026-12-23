@@ -10,6 +10,24 @@ import static java.lang.foreign.ValueLayout.*;
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
 
+    /** Record AdvancementEvent: layout, size and field offsets. */
+    public static final class AdvancementEvent {
+        private AdvancementEvent() {}
+        public static final long SIZE = 72;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long advancement = 32;
+        public static final long message = 48;
+        public static final long message_out = 64;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Str.LAYOUT.withName("advancement"),
+            SoulCore.Str.LAYOUT.withName("message"),
+            ADDRESS.withName("message_out")).withName("AdvancementEvent");
+    }
+
     /** Record PluginMessageEvent: layout, size and field offsets. */
     public static final class PluginMessageEvent {
         private PluginMessageEvent() {}
@@ -1370,25 +1388,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             JAVA_INT.withName("state"),
             MemoryLayout.paddingLayout(4),
             JAVA_LONG.withName("item")).withName("DispenseEvent");
-    }
-
-    /** Record RedstoneEvent: layout, size and field offsets. */
-    public static final class RedstoneEvent {
-        private RedstoneEvent() {}
-        public static final long SIZE = 44;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long pos = 20;
-        public static final long state = 32;
-        public static final long old_power = 36;
-        public static final long new_power = 40;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("state"),
-            JAVA_INT.withName("old_power"),
-            JAVA_INT.withName("new_power")).withName("RedstoneEvent");
     }
 
 }

@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.commands 1.10: its constants, records and functions. */
+/** Interface soulshale.commands 1.11: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulCommands {
     private SoulCommands() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 10;
+    public static final int VERSION_MINOR = 11;
 
     // Constants node.
     public static final int NODE_LITERAL = 0;
@@ -232,19 +232,37 @@ public final class SoulCommands {
     /** Record ServerCommand: layout, size and field offsets. */
     public static final class ServerCommand {
         private ServerCommand() {}
-        public static final long SIZE = 48;
+        public static final long SIZE = 64;
         public static final long size = 0;
         public static final long name = 8;
         public static final long permission = 24;
         public static final long level = 40;
         public static final long alias = 44;
+        public static final long owner = 48;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Str.LAYOUT.withName("name"),
             SoulCore.Str.LAYOUT.withName("permission"),
             JAVA_INT.withName("level"),
-            JAVA_INT.withName("alias")).withName("ServerCommand");
+            JAVA_INT.withName("alias"),
+            SoulCore.Str.LAYOUT.withName("owner")).withName("ServerCommand");
+    }
+
+    /** Record TakenCommand: layout, size and field offsets. */
+    public static final class TakenCommand {
+        private TakenCommand() {}
+        public static final long SIZE = 56;
+        public static final long size = 0;
+        public static final long name = 8;
+        public static final long owner = 24;
+        public static final long given = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("owner"),
+            SoulCore.Str.LAYOUT.withName("given")).withName("TakenCommand");
     }
 
     /** Record SuggestRequest: layout, size and field offsets. */
@@ -283,7 +301,7 @@ public final class SoulCommands {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.commands";
     public static final int MAJOR = 1;
-    public static final int MINOR = 10;
+    public static final int MINOR = 11;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -550,6 +568,21 @@ public final class SoulCommands {
         Native.bump();
         try {
             return (int) H_permission_state.H.invokeExact(plugin, player, node, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_taken_commands {
+        static final MethodHandle H = Native.link(T.TABLE, "commands.taken_commands", 144, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** commands.taken_commands [host] -> Each<TakenCommand> (normal). */
+    public static int taken_commands(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_taken_commands.H.invokeExact(plugin, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

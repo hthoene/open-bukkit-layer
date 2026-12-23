@@ -195,6 +195,12 @@ final class EventStates {
         private boolean chain;
         /** Whether the layer alone fires the events one after the other, each through all its priorities, as Paper calls them. */
         private boolean inTurn;
+
+        /** Runs on each event right before its first listener. */
+        private java.util.function.Consumer<Event> begin;
+        /** How many of the events {@link #begin} is done with. */
+        private int begun;
+
         /** Whether the last cancellable event alone decides (it starts with the state of those before it). */
         private boolean lastDecides;
 
@@ -243,6 +249,19 @@ final class EventStates {
             return this;
         }
 
+        /** Runs {@code begin} on each event of a chain right before its first listener, after all those before it. */
+        Fire beginning(java.util.function.Consumer<Event> begin) {
+            this.begin = begin;
+            return this;
+        }
+
+        private void begin(int index) {
+            if (begin != null && index >= begun) {
+                begun = index + 1;
+                begin.accept(events.get(index));
+            }
+        }
+
         /** Runs {@code done} after the {@code MONITOR} stage. */
         Fire then(Runnable done) {
             this.done = done;
@@ -265,10 +284,12 @@ final class EventStates {
         void allStages() {
             if (inTurn && after == null && events.size() > 1) {
                 boolean cancelled = false;
-                for (Event e : events) {
+                for (int i = 0; i < events.size(); i++) {
                     if (chain && cancelled) {
                         break;
                     }
+                    begin(i);
+                    Event e = events.get(i);
                     if (e instanceof Cancellable c) {
                         c.setCancelled(c.isCancelled() || cancelled);
                     }
@@ -309,6 +330,9 @@ final class EventStates {
                     c.setCancelled(cancelled);
                 }
             }
+            if (!cancelled) {
+                begun = events.size();
+            }
         }
 
         /** Whether the events up to {@code e} cancel the action. */
@@ -322,10 +346,12 @@ final class EventStates {
         @Override
         void stage(EventPriority p) {
             boolean cancelled = false;
-            for (Event e : events) {
+            for (int i = 0; i < events.size(); i++) {
                 if (chain && cancelled) {
                     break;
                 }
+                begin(i);
+                Event e = events.get(i);
                 if (e instanceof Cancellable c) {
                     c.setCancelled(c.isCancelled() || cancelled);
                 }

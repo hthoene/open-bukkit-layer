@@ -958,6 +958,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     public void setCanPickupItems(boolean pickup) {
         if (!(this instanceof org.bukkit.entity.Mob)) {
             keep(KEPT_PICKUP, pickup ? 1 : 0);
+            if (!pickup && this instanceof VPlayer) {
+                EntityEvents.blockPickups();
+            }
             return;
         }
         mergeNbt("{CanPickUpLoot:" + pickup + "}");

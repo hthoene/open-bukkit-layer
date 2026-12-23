@@ -656,6 +656,17 @@ SCENARIOS = [
     {"name": "hopper-search", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
         "con setblock 0 201 -5 chest", "con setblock 0 202 -5 hopper[facing=down]",
         "con setblock 0 203 -5 chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}", "wait 2"]},
+    # What a listener puts into the container a hopper is about to fill, and into a crafter that crafts.
+    {"name": "hopper-search-write", "distinct": True, "events": HOPPER_EVENTS, "steps": [
+        "con kill @e[type=item]", "con setblock 1 200 1 chest", "wait 0.5",
+        inside("HopperInventorySearchEvent", "dugItems setItem 0 DIAMONDx2", "dugItems getItem 0"),
+        "con setblock 1 201 1 hopper[facing=down]{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}", "wait 1",
+        "con setblock 1 201 1 air", *emptied(2)]},
+    *({"name": f"crafter-craft-{name}", "events": ("CrafterCraftEvent",), "steps": [
+        "con kill @e[type=item]", "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:5}]}", "wait 0.5",
+        policy, "con setblock 1 200 2 redstone_block", "wait 1", "con setblock 1 200 2 air", *emptied(1), "con kill @e[type=item]"]}
+      for name, policy in (("write", inside("CrafterCraftEvent", "dugItems setItem 0 OAK_LOGx3", "dugItems getItem 0")),
+                           ("cancel", "bh policy CrafterCraftEvent cancel"))),
     *[{"name": f"hopper-cart-{name}", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
         "con setblock 0 200 -5 rail", *before, "con summon hopper_minecart 0.5 200.0625 -4.5 {Tags:[\"bhop\"]}", "wait 2"]}
       for name, before in (
@@ -764,6 +775,16 @@ SCENARIOS = [
         "con execute in minecraft:the_nether run summon chest_minecart 1.5 140 -1.5 "
         "{Tags:[\"binvn\"],NoGravity:1b,Items:[{Slot:0b,id:\"minecraft:diamond\",count:2}]}",
         "bh call playerA openInventory @tag:binvn", "wait 1", "a !click 0", "a !click 1", "a !close",
+        "con execute in minecraft:the_nether run kill @e[tag=binvn]",
+        "con execute in minecraft:the_nether run forceload remove 1 -2"]},
+    # What a click there changes of the player, who is in another world than the slots.
+    {"name": "open-entity-inventory-other-world-write", "steps": [
+        survival(), "con execute in minecraft:the_nether run forceload add 1 -2",
+        "con execute in minecraft:the_nether run summon chest_minecart 1.5 140 -1.5 "
+        "{Tags:[\"binvn\"],NoGravity:1b,Items:[{Slot:0b,id:\"minecraft:diamond\",count:2}]}",
+        "bh call playerA openInventory @tag:binvn", "wait 1", inside("InventoryClickEvent", "playerA setFoodLevel 7",
+                                                                     "playerA getFoodLevel", "playerA setLevel 4"),
+        "a !click 0", "wait 0.5", "bh call playerA getFoodLevel", "bh call playerA getLevel", "a !click 0", "a !close",
         "con execute in minecraft:the_nether run kill @e[tag=binvn]",
         "con execute in minecraft:the_nether run forceload remove 1 -2"]},
     {"name": "open-mount-inventory", "steps": [
@@ -916,6 +937,14 @@ SCENARIOS = [
           ("smelt-cancel", "bh policy FurnaceSmeltEvent cancel"),
           ("smelt-result", inside("FurnaceSmeltEvent", "event setResult GOLD_INGOTx2")),
           ("smelt-write", inside("FurnaceSmeltEvent", "dugItems setItem 1 CHARCOALx5")))),
+    # What a listener takes out of a finished brew or smelt stays out; getContents is read here only, so that the
+    # registered difference covers no other scenario.
+    {"name": "brew-taken", "events": BREW_EVENTS, "steps": [
+        BREWER[0], BREWER[1], inside("BrewEvent", "dugItems setItem 0 AIR"), BREWER[2] % (5, 10), "wait 1.5",
+        "bh call dugItems getContents", *emptied(0)]},
+    {"name": "furnace-smelt-taken", "events": FURNACE_EVENTS, "steps": [
+        SMELTER[0], SMELTER[1], inside("FurnaceSmeltEvent", "dugItems setItem 0 AIR"), SMELTER[2] % (190, 1000), "wait 1.5",
+        "bh call dugItems getContents", *emptied(0)]},
     # What a listener reads of the world as a player picks a recipe and gets into bed.
     {"name": "stonecutter-pick", "events": ("PlayerStonecutterRecipeSelectEvent",), "steps": [
         survival(), "con setblock 1 200 1 stonecutter", give("STONEx4", 9), "wait 0.3", "a !use 1 200 1 1", "wait 0.5",

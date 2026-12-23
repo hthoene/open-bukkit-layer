@@ -563,7 +563,10 @@ final class WorldEvents {
             if (w == null || !RestingEvents.heard(SoulEvents.EVENT_BLOCK_BURN)) {
                 return null;
             }
-            return new Simple(e, new BlockBurnEvent(block(w, pos(e, SoulEvents.BlockChangeEvent.pos)), null));
+            Block fire = e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.BlockChangeEvent.SIZE
+                    ? null
+                    : block(w, pos(e, SoulEvents.BlockChangeEvent.source));
+            return new Simple(e, new BlockBurnEvent(block(w, pos(e, SoulEvents.BlockChangeEvent.pos)), fire));
         }
     }
 

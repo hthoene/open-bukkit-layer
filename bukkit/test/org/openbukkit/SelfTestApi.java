@@ -538,7 +538,7 @@ final class SelfTestApi {
                         && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_PICKUP, 1, 3)
                                 == org.bukkit.event.inventory.ClickType.RIGHT
                         && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_PICKUP, 0, -999)
-                                == org.bukkit.event.inventory.ClickType.WINDOW_BORDER_LEFT
+                                == org.bukkit.event.inventory.ClickType.LEFT
                         && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_QUICK_MOVE, 0, 3)
                                 == org.bukkit.event.inventory.ClickType.SHIFT_LEFT
                         && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.CLICK_SWAP, 4, 3)

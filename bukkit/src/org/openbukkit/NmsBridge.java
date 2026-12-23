@@ -1289,7 +1289,7 @@ final class NmsBridge extends NmsWorldHost {
         org.bukkit.inventory.ItemStack cursor = toBukkit(m.getCarried(), false);
         org.bukkit.inventory.ItemStack current =
                 slot >= 0 && slot < m.slots.size() ? toBukkit(m.getSlot(slot).getItem(), false) : null;
-        var action = WorldEvents.action(type, current, cursor, slot);
+        var action = WorldEvents.action(input, button, slot, current, cursor);
         var slotType = view.getSlotType(slot);
         var event = type == org.bukkit.event.inventory.ClickType.NUMBER_KEY
                 ? new org.bukkit.event.inventory.InventoryClickEvent(view, slotType, slot, type, action, button)

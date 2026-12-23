@@ -516,8 +516,10 @@ public final class Native {
         /** A {@code BlockPos} record. */
         public MemorySegment pos(int x, int y, int z) {
             MemorySegment rec = alloc(SoulCore.BlockPos.SIZE);
-            rec.set(JAVA_INT, SoulCore.BlockPos.x, x);
-            rec.set(JAVA_INT, SoulCore.BlockPos.y, y);
+            // x and y in one write: a call that takes the position by value reads them as one,
+            // which waits for two smaller writes to reach the memory (every platform is
+            // little-endian).
+            rec.set(JAVA_LONG, SoulCore.BlockPos.x, (long) y << 32 | x & 0xFFFFFFFFL);
             rec.set(JAVA_INT, SoulCore.BlockPos.z, z);
             return rec;
         }

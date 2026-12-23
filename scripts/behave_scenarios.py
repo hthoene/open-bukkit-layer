@@ -1433,8 +1433,8 @@ SCENARIOS = [
           ("PlayerCommandPreprocessEvent", [], ["a /bcmd inside"]),
           ("PlayerDropItemEvent", [give("STONEx4")], ["a !drop", *QUIET_ITEM_KILL]),
           ("BlockRedstoneEvent", ["con setblock 1 200 1 redstone_lamp"], ["con setblock 1 201 1 redstone_block"]),
-          ("EntityDamageEvent", ["con summon pig 1 200 1 {Tags:[\"bent\"],NoAI:1b}"], ["con damage @e[tag=bent,limit=1] 1", "con kill @e[tag=bent]"]),
-          ("EntitySpawnEvent", [], ["con summon pig 1 200 1 {Tags:[\"bent\"],NoAI:1b}", "con kill @e[tag=bent]"]))),
+          ("EntityDamageEvent", ["con summon bat 1 200 1 {Tags:[\"bent\"],NoAI:1b}"], ["con damage @e[tag=bent,limit=1] 1", "con kill @e[tag=bent]"]),
+          ("EntitySpawnEvent", [], ["con summon bat 1 200 1 {Tags:[\"bent\"],NoAI:1b}", "con kill @e[tag=bent]"]))),
     *({"name": f"loot-event-{kind}", "steps": [
         "bh call playerInventory setItem 3 STONEx5",
         f'con summon {kind} 2 200 2 {{Tags:["bent"],NoGravity:1b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',

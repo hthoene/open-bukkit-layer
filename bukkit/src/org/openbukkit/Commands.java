@@ -529,8 +529,9 @@ final class Commands {
                 answer = permissionFor(p, Native.string(node).toLowerCase(Locale.ROOT), at);
             }
         } catch (Throwable t) {
-            answer = SoulCommands.PERMISSION_DENY;
+            // The host denies; `permission_state` reports the failure.
             Native.log(SoulCore.LOG_LEVEL_WARN, "Permission check failed: " + Native.trace(t));
+            return SoulCore.STATUS_ERROR;
         }
         out.reinterpret(4).set(JAVA_INT, 0, answer);
         return SoulCore.STATUS_OK;
@@ -547,9 +548,10 @@ final class Commands {
                         ? SoulCommands.PERMISSION_ALLOW
                         : SoulCommands.PERMISSION_DENY;
             }
-            if (p.isPermissionSet(name) || Layer.server.pluginManager.getPermission(name) != null) {
+            boolean set = PermissionOrigin.isSet(p.permissible(), name);
+            if (set || Layer.server.pluginManager.getPermission(name) != null || p.isPermissionSet(name)) {
                 // A registered permission's default counts too.
-                return p.hasPermission(name) ? SoulCommands.PERMISSION_ALLOW : SoulCommands.PERMISSION_DENY;
+                return PermissionOrigin.answer(p.hasPermission(name), set, SoulCommands.hostMinor());
             }
             return SoulCommands.PERMISSION_UNDEFINED;
         });

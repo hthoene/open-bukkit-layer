@@ -461,6 +461,7 @@ public final class SelfTest {
         SelfTest750.run();
         SelfTest750.commandSuggestions((VWorld) world, (VPlayer) player);
         SelfTest752.run();
+        SelfTestPermissions.run((VPlayer) player);
         SelfTest790.run((VWorld) world);
         SelfTest824.run();
         SelfTestLoginAddress.run();

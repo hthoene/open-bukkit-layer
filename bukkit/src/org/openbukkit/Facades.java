@@ -96,9 +96,28 @@ final class Facades {
         if (SoulEntities.watch_removal(Native.plugin, s.uuid(v.uuid), 1) == org.openbukkit.abi.SoulCore.STATUS_OK
                 && !BY_UUID.replace(v.uuid, ref, new Ref(v, true))) {
             // another facade took its place meanwhile: it is not watched
-            SoulEntities.watch_removal(Native.plugin, s.uuid(v.uuid), 0);
+            unwatch(v.uuid);
         }
         return e;
+    }
+
+    /**
+     * A plugin hid the entity from a player (or showed it one): its removal is watched, as the
+     * hide ends with it ({@link VPlayerViews#removed}).
+     */
+    static void watchHidden(org.bukkit.entity.Entity e) {
+        if (WATCH && !(e instanceof org.bukkit.entity.Player) && subscribe()) {
+            var s = Native.scratch();
+            SoulEntities.watch_removal(Native.plugin, s.uuid(e.getUniqueId()), 1);
+        }
+    }
+
+    /** Ends the server's watch of an entity's removal, unless a hide still needs it. */
+    private static void unwatch(UUID uuid) {
+        if (!VPlayerViews.inverted(uuid)) {
+            var s = Native.scratch();
+            SoulEntities.watch_removal(Native.plugin, s.uuid(uuid), 0);
+        }
     }
 
     /**
@@ -115,8 +134,7 @@ final class Facades {
         for (Object o = GONE.poll(); o != null; o = GONE.poll()) {
             Ref ref = (Ref) o;
             if (BY_UUID.remove(ref.uuid, ref) && ref.watched) {
-                var s = Native.scratch();
-                SoulEntities.watch_removal(Native.plugin, s.uuid(ref.uuid), 0);
+                unwatch(ref.uuid);
             }
         }
     }

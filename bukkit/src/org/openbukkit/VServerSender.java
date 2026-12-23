@@ -5,8 +5,8 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 
 /**
- * What the console and the RCON sender share: messages go to the log, an operator's permissions
- * changed by attachments. Each is its own kind of sender, as on Paper: the RCON sender is no
+ * What the console and the RCON sender share: messages go to the log (the RCON sender's to its
+ * client, {@link VRemoteConsole}), an operator's permissions changed by attachments. Each is its own kind of sender, as on Paper: the RCON sender is no
  * {@code ConsoleCommandSender}.
  */
 public abstract class VServerSender implements CommandSender {
@@ -140,25 +140,29 @@ public abstract class VServerSender implements CommandSender {
         return perm().getEffectivePermissions();
     }
 
+    void sendBungee(net.md_5.bungee.api.chat.BaseComponent... components) {
+        sendMessage(Texts.bungee(components));
+    }
+
     private final CommandSender.Spigot spigot = new CommandSender.Spigot() {
         @Override
         public void sendMessage(net.md_5.bungee.api.chat.BaseComponent component) {
-            VServerSender.this.sendMessage(Texts.bungee(component));
+            sendBungee(component);
         }
 
         @Override
         public void sendMessage(net.md_5.bungee.api.chat.BaseComponent... components) {
-            VServerSender.this.sendMessage(Texts.bungee(components));
+            sendBungee(components);
         }
 
         @Override
         public void sendMessage(java.util.UUID sender, net.md_5.bungee.api.chat.BaseComponent component) {
-            VServerSender.this.sendMessage(Texts.bungee(component));
+            sendBungee(component);
         }
 
         @Override
         public void sendMessage(java.util.UUID sender, net.md_5.bungee.api.chat.BaseComponent... components) {
-            VServerSender.this.sendMessage(Texts.bungee(components));
+            sendBungee(components);
         }
     };
 

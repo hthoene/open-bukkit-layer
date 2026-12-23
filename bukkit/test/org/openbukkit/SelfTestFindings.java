@@ -35,7 +35,8 @@ final class SelfTestFindings {
     }
 
     private static void senders() {
-        var rcon = VRemoteConsole.of(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 25575));
+        var rcon =
+                VRemoteConsole.of(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 25575), 0);
         check(
                 !(rcon instanceof org.bukkit.command.ConsoleCommandSender)
                         && rcon instanceof org.bukkit.command.RemoteConsoleCommandSender

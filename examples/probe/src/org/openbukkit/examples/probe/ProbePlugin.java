@@ -31,6 +31,10 @@ public final class ProbePlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         getServer().getScheduler().runTaskLater(this, this::write, 1);
+        var remote = getCommand("ssrcon");
+        if (remote != null) {
+            remote.setExecutor(new RemoteConsoleProbe(this));
+        }
         var command = getCommand("ssprobe");
         if (command != null) {
             command.setExecutor(new ScenarioProbe(this));

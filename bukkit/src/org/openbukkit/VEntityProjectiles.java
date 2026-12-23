@@ -55,10 +55,11 @@ final class VEntityProjectiles {
         VEntityKinds.register(AreaEffectCloud.class, KAreaEffectCloud.class);
     }
 
-    /** Sets an owner (an entity's UUID) of a projectile or cloud; null only while it has none. */
+    /** Sets an owner (an entity's UUID) of a projectile or cloud; null for none. */
     static void owner(Entity e, String key, Object source, String what) {
         if (source == null) {
-            VEntityKinds.noRemove(e, key, what);
+            VBlockSources.setShooter(e.getUniqueId(), null);
+            VEntityKinds.clear(e, key);
             return;
         }
         if (source instanceof org.bukkit.projectiles.BlockProjectileSource block) {
@@ -413,7 +414,7 @@ final class VEntityProjectiles {
         @Override
         default void setCurrentMovementDirection(BlockFace face) {
             if (face == null) {
-                VEntityKinds.noRemove(this, "Dir", "a shulker bullet's direction");
+                VEntityKinds.clear(this, "Dir");
                 return;
             }
             merge(this, "Dir", directionId(face));
@@ -535,7 +536,7 @@ final class VEntityProjectiles {
         @Override
         default void setOwnerUniqueId(UUID owner) {
             if (owner == null) {
-                VEntityKinds.noRemove(this, "Owner", "a cloud's owner");
+                VEntityKinds.clear(this, "Owner");
                 return;
             }
             merge(this, "Owner", VEntityKinds.uuidNbt(owner));

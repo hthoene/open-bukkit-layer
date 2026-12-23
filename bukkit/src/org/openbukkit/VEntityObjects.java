@@ -675,7 +675,7 @@ final class VEntityObjects {
         @Override
         default void setBrightness(Display.Brightness brightness) {
             if (brightness == null) {
-                VEntityKinds.noRemove(this, "brightness", "a display's brightness");
+                VEntityKinds.clear(this, "brightness");
                 return;
             }
             Map<String, Object> m = new LinkedHashMap<>();
@@ -937,7 +937,7 @@ final class VEntityObjects {
         @Override
         default void setOwner(UUID owner) {
             if (owner == null) {
-                VEntityKinds.noRemove(this, "Owner", "an item's owner");
+                VEntityKinds.clear(this, "Owner");
                 return;
             }
             merge(this, "Owner", VEntityKinds.uuidNbt(owner));
@@ -951,7 +951,7 @@ final class VEntityObjects {
         @Override
         default void setThrower(UUID thrower) {
             if (thrower == null) {
-                VEntityKinds.noRemove(this, "Thrower", "an item's thrower");
+                VEntityKinds.clear(this, "Thrower");
                 return;
             }
             merge(this, "Thrower", VEntityKinds.uuidNbt(thrower));
@@ -1136,7 +1136,7 @@ final class VEntityObjects {
         @Override
         default void setSource(Entity source) {
             if (source == null) {
-                VEntityKinds.noRemove(this, "owner", "the source of primed TNT");
+                VEntityKinds.clear(this, "owner");
                 return;
             }
             if (!(source instanceof LivingEntity)) {
@@ -1201,7 +1201,7 @@ final class VEntityObjects {
         @Override
         default void setBeamTarget(Location at) {
             if (at == null) {
-                VEntityKinds.noRemove(this, "beam_target", "an end crystal's beam target");
+                VEntityKinds.clear(this, "beam_target");
                 return;
             }
             VEntityKinds.sameWorld(this, at);
@@ -1242,7 +1242,7 @@ final class VEntityObjects {
         @Override
         default void setOwner(LivingEntity owner) {
             if (owner == null) {
-                VEntityKinds.noRemove(this, "Owner", "the owner of evoker fangs");
+                VEntityKinds.clear(this, "Owner");
                 return;
             }
             merge(this, "Owner", VEntityKinds.uuidNbt(owner.getUniqueId()));

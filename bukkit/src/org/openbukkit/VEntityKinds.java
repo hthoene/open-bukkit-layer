@@ -220,24 +220,32 @@ public final class VEntityKinds {
         }
     }
 
+    /** Changes the data of an entity the server does not have (removed, detached or in a shadow); false for one it has. */
+    private static boolean changedHere(Entity e, java.util.function.Consumer<Map<String, Object>> change) {
+        if (VEntity.editRemoved(e, change)) {
+            return true;
+        }
+        if (e instanceof VEntity v && v.shadow != null) {
+            Map<String, Object> data = nbt(e);
+            change.accept(data);
+            NmsMode.setShadowData(v.shadow, Snbt.write(data));
+            return true;
+        }
+        Map<String, Object> detached = detached(e);
+        if (detached == null) {
+            return false;
+        }
+        change.accept(detached);
+        return true;
+    }
+
     /**
      * Sets the item saved under {@code key} (null or empty: none). The old item goes whole: a merge
      * would leave its components in the new one, and an empty item would change nothing.
      */
     static void setItem(Entity e, String key, ItemStack item) {
         Map<String, Object> value = compound(Snbt.write(itemNbt(item)));
-        if (VEntity.editRemoved(e, d -> putItem(d, key, value))) {
-            return;
-        }
-        Map<String, Object> detached = detached(e);
-        if (detached != null) {
-            putItem(detached, key, value);
-            return;
-        }
-        if (e instanceof VEntity v && v.shadow != null) {
-            Map<String, Object> data = nbt(e);
-            putItem(data, key, value);
-            NmsMode.setShadowData(v.shadow, Snbt.write(data));
+        if (changedHere(e, d -> putItem(d, key, value))) {
             return;
         }
         if (SoulEntities.hostMinor() < 25) {
@@ -254,18 +262,7 @@ public final class VEntityKinds {
     }
 
     static void removeField(Entity entity, String... path) {
-        if (VEntity.editRemoved(entity, data -> removeFrom(data, path, 0))) return;
-        if (entity instanceof VEntity v && v.shadow != null) {
-            Map<String, Object> data = nbt(entity);
-            removeFrom(data, path, 0);
-            NmsMode.setShadowData(v.shadow, Snbt.write(data));
-            return;
-        }
-        Map<String, Object> detached = detached(entity);
-        if (detached != null) {
-            removeFrom(detached, path, 0);
-            return;
-        }
+        if (changedHere(entity, data -> removeFrom(data, path, 0))) return;
         if (!fieldOperations()) {
             throw new UnsupportedOperationException("Removing entity fields requires entities 1.18");
         }
@@ -326,10 +323,17 @@ public final class VEntityKinds {
         merge(e, m);
     }
 
-    /** A value that a merge cannot remove: the key is only absent while the API's "none" is set. */
-    static void noRemove(Entity e, String key, String what) {
-        if (nbt(e).containsKey(key)) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: " + what + " cannot be cleared yet");
+    /**
+     * Removes a value from an entity's data. A merge cannot take a key away, so it writes an empty
+     * text instead, which the server reads as no value of the kinds this is for (an UUID, a number,
+     * a position, a block state or a compound) and does not save.
+     */
+    static void clear(Entity e, String key) {
+        if (!changedHere(e, d -> d.remove(key))) {
+            merge(e, key, "");
+            if (e instanceof VEntity v && v.queuedSpawn() instanceof Map<String, Object> data) {
+                data.remove(key);
+            }
         }
     }
 
@@ -423,13 +427,21 @@ public final class VEntityKinds {
         return VTileState.textNbt(c);
     }
 
-    /** A block state as Vanilla saves it ({@code {Name, Properties}}), null for none. */
+    /**
+     * A saved block state: the block's id for its default state, else {@code id} and
+     * {@code properties} ({@code Name} and {@code Properties} in older data); null for none.
+     */
     static BlockData blockData(Object v) {
-        if (!(v instanceof Map<?, ?> m) || !(m.get("Name") instanceof String name)) {
+        if (v instanceof String id) {
+            return id.isEmpty() ? null : Bukkit.createBlockData(id);
+        }
+        if (!(v instanceof Map<?, ?> m)
+                || !((m.containsKey("id") ? m.get("id") : m.get("Name")) instanceof String name)) {
             return null;
         }
         StringBuilder b = new StringBuilder(name);
-        if (m.get("Properties") instanceof Map<?, ?> p && !p.isEmpty()) {
+        if ((m.containsKey("properties") ? m.get("properties") : m.get("Properties")) instanceof Map<?, ?> p
+                && !p.isEmpty()) {
             b.append('[');
             boolean first = true;
             for (var en : p.entrySet()) {
@@ -441,19 +453,21 @@ public final class VEntityKinds {
         return Bukkit.createBlockData(b.toString());
     }
 
-    static Map<String, Object> blockDataNbt(BlockData data) {
+    /** A block state as Vanilla saves it: the id alone without properties, else with all of them. */
+    static Object blockDataNbt(BlockData data) {
         String s = data.getAsString();
         int open = s.indexOf('[');
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("Name", open < 0 ? s : s.substring(0, open));
-        if (open >= 0 && s.endsWith("]") && open + 1 < s.length() - 1) {
-            Map<String, Object> props = new LinkedHashMap<>();
-            for (String kv : s.substring(open + 1, s.length() - 1).split(",")) {
-                int eq = kv.indexOf('=');
-                props.put(kv.substring(0, eq), kv.substring(eq + 1));
-            }
-            out.put("Properties", props);
+        if (open < 0) {
+            return s;
         }
+        Map<String, Object> props = new LinkedHashMap<>();
+        for (String kv : s.substring(open + 1, s.length() - 1).split(",")) {
+            int eq = kv.indexOf('=');
+            props.put(kv.substring(0, eq), kv.substring(eq + 1));
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", s.substring(0, open));
+        out.put("properties", props);
         return out;
     }
 

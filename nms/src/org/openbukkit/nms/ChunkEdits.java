@@ -2,10 +2,7 @@
 package org.openbukkit.nms;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -230,37 +227,59 @@ final class ChunkEdits {
         return false;
     }
 
-    /** Copies of a chunk's block entities as they are now. */
-    Map<BlockPos, BlockEntity> readEntities(int chunkX, int chunkZ) {
-        // Decoding makes host calls too: they are part of the read.
+    /**
+     * A chunk's block entities as they were read: their data, and the blocks of the sections that
+     * hold many of them.
+     */
+    record Entities(StoredEntities stored, BlockState[] states, Map<Integer, ChunkHost.Blocks> sections) {}
+
+    /** From this many block entities per section on, their blocks are read a section at a time. */
+    private static final int MANY = 64;
+
+    /** A chunk's block entities as they are now. */
+    Entities readEntities(int chunkX, int chunkZ) {
+        // The blocks are part of the read: an edit after it does not change them.
         return read(() -> {
-            byte[] nbt = host.blockEntities(level.dimensionName(), chunkX, chunkZ);
-            return nbt == null || nbt.length == 0 ? new Object2ObjectOpenHashMap<BlockPos, BlockEntity>() : decode(nbt);
+            StoredEntities stored = new StoredEntities(host.blockEntities(level.dimensionName(), chunkX, chunkZ));
+            int[] ys = stored.sections();
+            if (stored.size() < MANY * ys.length) {
+                BlockState[] states = new BlockState[stored.size()];
+                for (int i = 0; i < states.length; i++) {
+                    states[i] = level.getBlockState(stored.pos(i));
+                }
+                return new Entities(stored, states, null);
+            }
+            Map<Integer, ChunkHost.Blocks> sections = new HashMap<>();
+            for (int y : ys) {
+                sections.put(y, host.blocks(level.dimensionName(), chunkX, chunkZ, y));
+            }
+            return new Entities(stored, null, sections);
         });
     }
 
-    private Object2ObjectOpenHashMap<BlockPos, BlockEntity> decode(byte[] nbt) {
-        CompoundTag root;
-        try {
-            root = NbtIo.read(new DataInputStream(new ByteArrayInputStream(nbt)));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+    /** A copy of one of them. */
+    BlockEntity entity(Entities read, int index) {
+        BlockPos pos = read.stored().pos(index);
+        BlockState state;
+        if (read.states() != null) {
+            state = read.states()[index];
+        } else {
+            ChunkHost.Blocks blocks = read.sections().get(pos.getY() >> 4);
+            int at = ((pos.getY() & 15) << 4 | pos.getZ() & 15) << 4 | pos.getX() & 15;
+            int slot = blocks.indices() == null ? 0 : blocks.indices()[at] & 0xffff;
+            state = Block.BLOCK_STATE_REGISTRY.byIdOrThrow(blocks.palette()[slot]);
         }
-        var out = new Object2ObjectOpenHashMap<BlockPos, BlockEntity>();
-        for (var tag : root.getListOrEmpty(LIST)) {
-            if (!(tag instanceof CompoundTag data)) {
-                continue;
-            }
-            BlockPos pos = new BlockPos(data.getIntOr("x", 0), data.getIntOr("y", 0), data.getIntOr("z", 0));
-            BlockEntity entity = level.readBlockEntity(pos, data);
-            if (entity != null) {
-                out.put(pos, entity);
-            }
-        }
-        return out;
+        return level.readBlockEntity(pos, state, read.stored().tag(index));
     }
 
-    private static final String LIST = "block_entities";
+    /**
+     * The chunk part of a loaded chunk's packet as Soulshale writes it, with the pending edits; null
+     * from a server that does not give it.
+     */
+    byte[] packetData(int chunkX, int chunkZ) {
+        flush();
+        return read(() -> host.packetData(level.dimensionName(), chunkX, chunkZ));
+    }
 
     // ----- Writes
 
@@ -389,7 +408,7 @@ final class ChunkEdits {
             return null;
         }
         CompoundTag root = new CompoundTag();
-        root.put(LIST, entities);
+        root.put(StoredEntities.LIST, entities);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
             NbtIo.write(root, new DataOutputStream(out));

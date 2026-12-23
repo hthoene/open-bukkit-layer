@@ -124,6 +124,20 @@ final class NmsChunks extends NmsEdits implements ChunkHost {
     }
 
     @Override
+    public byte[] packetData(String dimension, int chunkX, int chunkZ) {
+        if (SoulChunks.hostMinor() < 6) {
+            return null;
+        }
+        MemorySegment ctx = Ctx.current();
+        int status =
+                SoulChunks.packet_data(ctx, handle(dimension), chunkX, chunkZ, Native.sink(Native.scratch()));
+        // Another host may not know the packets of this Minecraft version.
+        return status != SoulCore.STATUS_UNSUPPORTED && loaded(status, "chunks.packet_data")
+                ? Native.sunkBytes()
+                : null;
+    }
+
+    @Override
     public int[] heights(String dimension, int chunkX, int chunkZ, String heightmap) {
         int map = switch (heightmap) {
             case "WORLD_SURFACE" -> SoulBlocks.HEIGHTMAP_WORLD_SURFACE;

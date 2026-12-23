@@ -208,9 +208,32 @@ final class ShadowChunk extends LevelChunk {
             for (int i = 0; i < heights.length; i++) {
                 data.set(i, heights[i] - getMinY());
             }
-            maps.computeIfAbsent(type, t -> new Heightmap(this, t)).setRawData(this, type, data.getRaw());
+            maps.computeIfAbsent(type, t -> new ShadowHeightmap(this, t)).setRawData(this, type, data.getRaw());
         }
         heightsRead = edits != null ? edits.blocks() : 0;
+    }
+
+    /** Whether the running callback keeps this view, so that its sections are read once. */
+    boolean kept() {
+        return edits != null && edits.owned();
+    }
+
+    /** The highest Y from {@code y} down of a column whose block matches; below the world without one. */
+    int highest(java.util.function.Predicate<BlockState> matches, int x, int y, int z) {
+        int at = y;
+        while (at >= getMinY()) {
+            LevelChunkSection section = getSection(getSectionIndex(at));
+            int bottom = at & ~15;
+            if (section.maybeHas(matches)) {
+                for (; at >= bottom; at--) {
+                    if (matches.test(section.getBlockState(x, at & 15, z))) {
+                        return at;
+                    }
+                }
+            }
+            at = bottom - 1;
+        }
+        return getMinY() - 1;
     }
 
     @Override
@@ -319,18 +342,38 @@ final class ShadowChunk extends LevelChunk {
     /** What the block entity holds when the edits are written goes to Soulshale. */
     @Override
     public void setBlockEntity(BlockEntity entity) {
-        super.setBlockEntity(entity);
-        if (edits != null && entities.get(entity.getBlockPos()) == entity) {
+        if (edits == null) {
+            super.setBlockEntity(entity);
+            return;
+        }
+        entities.quietly(() -> super.setBlockEntity(entity));
+        if (entities.get(entity.getBlockPos()) == entity) {
             edits.changed(entity);
         }
     }
 
     @Override
     public void removeBlockEntity(BlockPos pos) {
-        super.removeBlockEntity(pos);
-        if (edits != null) {
-            edits.removed(pos);
+        if (edits == null) {
+            super.removeBlockEntity(pos);
+            return;
         }
+        entities.quietly(() -> super.removeBlockEntity(pos));
+        edits.removed(pos);
+    }
+
+    /**
+     * What Mojang's {@code ClientboundLevelChunkPacketData(chunk)} reads of the chunk (heightmaps,
+     * section data, block entities), as Soulshale writes it for its own packets; null where the
+     * chunk itself has to be read: off the callback's thread, from a server without it, or while a
+     * plugin holds block entities of this view, which may hold more than Soulshale knows.
+     */
+    ChunkPacketData packetData() {
+        if (edits == null || !entities.untouched()) {
+            return null;
+        }
+        byte[] data = edits.packetData(getPos().x(), getPos().z());
+        return data == null ? null : ChunkPacketData.read(data, getLevel().registryAccess());
     }
 
     /** Whether this view holds the block entity itself, not another copy of it. */

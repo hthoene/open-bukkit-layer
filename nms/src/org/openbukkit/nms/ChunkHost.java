@@ -33,6 +33,13 @@ public interface ChunkHost extends EditHost {
      */
     byte[] blockEntities(String dimension, int chunkX, int chunkZ);
 
+    /**
+     * The chunk part of a loaded chunk's {@code level_chunk_with_light} packet ({@code
+     * ClientboundLevelChunkPacketData}) as the server writes it; null when it is not loaded or from
+     * a server without it. Only on the thread that runs the callback.
+     */
+    byte[] packetData(String dimension, int chunkX, int chunkZ);
+
     /** The first Y above the highest matching block of each column ({@code x + z * 16}) for a heightmap; null when not loaded. */
     int[] heights(String dimension, int chunkX, int chunkZ, String heightmap);
 

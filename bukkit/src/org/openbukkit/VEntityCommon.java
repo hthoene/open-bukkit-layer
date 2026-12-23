@@ -542,7 +542,14 @@ public abstract class VEntityCommon extends VEntityBase {
             ApiEvents.removedOutsideWorld(this);
             return;
         }
-        if (removedData != null || ApiEvents.announcing(this)) return;
+        if (ApiEvents.announcing(this)) return;
+        if (removedData != null) {
+            // Another listener of the same event: the server checks what each one drops after its removal.
+            if (Ctx.mine() && removedIn == Ctx.outermost) {
+                SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid));
+            }
+            return;
+        }
         PaperRefusals.syncEvent("EntityRemoveEvent");
         checkSession();
         if (awaitsSpawn() && !unadded) {
@@ -577,6 +584,7 @@ public abstract class VEntityCommon extends VEntityBase {
                 () -> {
                     if (data != null) keepAtRemoval(data);
                 });
+        if (Ctx.mine()) removedIn = Ctx.outermost;
         if (data == null) spawned(null, null);
         NmsMode.removed(uuid);
     }
@@ -712,6 +720,9 @@ public abstract class VEntityCommon extends VEntityBase {
      * entity is in its world.
      */
     volatile java.util.Map<String, Object> removedData;
+
+    /** The callback ({@link Ctx#outermost}) in which a plugin removed this entity; 0 for none. */
+    private long removedIn;
 
     /** Paper's {@code valid} turned false: the entity left its world (removed, converted), its events are left out. */
     final boolean detached() {

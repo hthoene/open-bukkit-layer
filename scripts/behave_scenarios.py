@@ -238,6 +238,18 @@ def fell(*steps):
     return dig("OAK_LOG", *steps, "a !dig 1 200 1", "wait 0.7", "a !finish 1 200 1", "wait 0.5", tool="iron_axe")
 
 
+SET_ON_ARRIVAL = ("setHealth 15", "setFoodLevel 17", "setSaturation 3", "setExhaustion 1", "setLevel 4", "setExp 0.5",
+                  "setTotalExperience 77", "setFireTicks -5", "setRemainingAir 250", "setFreezeTicks 0",
+                  "setAllowFlight true", "setFlying false", "setFlySpeed 0.2", "setWalkSpeed 0.3", "setNoDamageTicks 0",
+                  "setArrowsInBody 2", "setPortalCooldown 500", "setAbsorptionAmount 0", "setGlowing true",
+                  "setVelocity 0,0.4,0", "addPotionEffect #0")
+MOVED_VALUE_EVENTS = ("PlayerTeleportEvent", "PlayerChangedWorldEvent", "PlayerLevelChangeEvent", "PlayerVelocityEvent",
+                      "PlayerInventorySlotChangeEvent", "EntityPotionEffectEvent", "FoodLevelChangeEvent")
+GOT_ON_ARRIVAL = [f"playerA {m}" for m in (
+    "getHealth", "getFoodLevel", "getSaturation", "getExhaustion", "getLevel", "getExp", "getTotalExperience",
+    "getRemainingAir", "getAllowFlight", "isFlying", "getFlySpeed", "getWalkSpeed", "getArrowsInBody", "isGlowing",
+    "getGameMode", "getWorld")]
+
 SCENARIOS = [
     # ---------------------------------------------------------------- chat and commands
     {"name": "chat", "steps": ["a hello world", "b second message"]},
@@ -1167,6 +1179,14 @@ SCENARIOS = [
     {"name": "teleport-nether-async-in-swing", "steps": [
         "bh policy PlayerArmSwingEvent call:playerA:teleportAsync:0.5,120,0.5,world_nether", "a !swing", "wait 4",
         "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
+    # What a plugin sets of a player in the tick it moves it to another world arrives there, also while the
+    # listeners of the world it left read it and write back what they read (the probe).
+    *({"name": f"values-after-world-change-{mode}", "events": MOVED_VALUE_EVENTS, "steps": [
+        "bh seq " + ";".join(["playerA teleport 0.5,200,0.5,world_nether", f"playerA setGameMode {mode.upper()}",
+                              "playerA setAllowFlight true", "playerA setFlying true", "playerA setFoodLevel 10"]),
+        "wait 4", "bh seq " + ";".join(["playerA teleport 0.5,200,0.5,world", *(f"playerA {c}" for c in SET_ON_ARRIVAL),
+                                        "playerInventory setItem 5 STONEx5", "playerInventory setHeldItemSlot 5", *GOT_ON_ARRIVAL]),
+        "wait 4", "bh seq " + ";".join(GOT_ON_ARRIVAL)]} for mode in ("creative", "survival")),
     {"name": "read-other-world-in-event", "steps": [
         "bh call playerB teleport 0.5,120,0.5,world_nether", survival(), "bh call playerA setFoodLevel 10",
         give("BREADx3"), "wait 1", "bh policy PlayerItemConsumeEvent call:playerB:getLocation", "a !useitem",

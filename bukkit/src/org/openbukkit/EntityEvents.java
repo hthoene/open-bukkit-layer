@@ -41,6 +41,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.event.vehicle.VehicleExitEvent;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
 
 /**
@@ -177,7 +178,39 @@ final class EntityEvents {
                     && !(event instanceof org.bukkit.event.player.PlayerAttemptPickupItemEvent)) {
                 ((org.bukkit.event.Cancellable) event).setCancelled(true);
             }
-        });
+        }).then(() -> animate(e, events));
+    }
+
+    /**
+     * {@code setFlyAtPlayer}: Paper asks the last player event it called whether the clients see the
+     * item fly to the player, also when that event is cancelled; {@link EntityPickupItemEvent}
+     * cancelled shows nothing. The record is written only where that differs from the server's way.
+     */
+    @SuppressWarnings("deprecation")
+    private static void animate(MemorySegment e, List<Event> events) {
+        if (e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.PickupEvent.SIZE) {
+            return;
+        }
+        boolean fly = true;
+        boolean stopped = false;
+        for (Event event : events) {
+            if (event instanceof org.bukkit.event.player.PlayerAttemptPickupItemEvent attempt) {
+                fly = attempt.getFlyAtPlayer();
+                stopped = attempt.isCancelled();
+            } else if (event instanceof org.bukkit.event.player.PlayerPickupItemEvent pickup) {
+                fly = pickup.getFlyAtPlayer();
+                stopped = pickup.isCancelled();
+            }
+            if (stopped) {
+                break;
+            }
+        }
+        if (stopped ? fly : !fly) {
+            e.set(
+                    JAVA_INT,
+                    SoulEvents.PickupEvent.animation,
+                    fly ? SoulEvents.PICKUP_ANIMATION_ALWAYS : SoulEvents.PICKUP_ANIMATION_NEVER);
+        }
     }
 
     @SuppressWarnings("deprecation")

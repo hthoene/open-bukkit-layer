@@ -136,6 +136,9 @@ PICKUP_EVENTS = ("PlayerAttemptPickupItemEvent", "PlayerPickupItemEvent", "Entit
                  "PlayerPickupExperienceEvent", "PlayerExpChangeEvent")
 NO_PICKUP = [survival(), "con kill @e[type=item]", "bh call playerA setCanPickupItems false"]
 AT_FEET = ('con execute at pt00000 run summon item ~ ~ ~ {Tags:["bpick"],Item:{id:"minecraft:stone",count:3},Motion:[0.0,0.0,0.0]}', "wait 1")
+# A mob that picks up loot, and a villager with room for four more bread.
+MOB = '{} 5.5 200 5.5 {{Tags:["bmob"],NoAI:1b,Silent:1b,CanPickUpLoot:1b{}}}'
+VILLAGER_FULL = ',Inventory:[{id:"minecraft:bread",count:60},' + ",".join(['{id:"minecraft:stone",count:64}'] * 7) + "]"
 PICKUP_LEFT = ("con execute if entity @e[tag=bpick] run say lies there", 'con execute as @e[tag=bpick] run data get entity @s Item',
                "con execute as @e[tag=bpick] run data get entity @s PickupDelay",
                "bh call playerA getCanPickupItems", "bh call playerInventory getContents")
@@ -1489,6 +1492,44 @@ SCENARIOS = [
             ("bh call playerA setGameMode ADVENTURE",), ("bh call playerA saveData", "bh call playerA loadData"),
             ("bh call playerA teleport 0.5,200,0.5,world_nether", "wait 1", "bh call playerA teleport 0.5,200,0.5,world", "wait 1"),
             DIE, ("rejoin", "wait 1", survival())) for s in (*step, *AT_FEET, *PICKUP_LEFT, "con kill @e[type=item]"))]},
+    # setFlyAtPlayer: whether the clients see the item fly to the player, taken or not.
+    # The value counts from the pool of booleans: 0 is true, 1 is false.
+    *[{"name": f"pickup-fly-{name}", "distinct": True, "events": PICKUP_EVENTS, "steps": [
+        *NO_PICKUP[:2], *before, "clients pickup", *AT_FEET, "clients pickup", *PICKUP_LEFT,
+        "bh policy clear", "wait 1", "clients pickup", *PICKUP_LEFT]}
+      for name, before in (
+        ("default", ()),
+        *((f"{which}-{how}", (f"bh policy {event} {policy}",))
+          for which, event in (("attempt", "PlayerAttemptPickupItemEvent"), ("player-event", "PlayerPickupItemEvent"))
+          for how, policy in (("off", "set:setFlyAtPlayer:1"), ("cancel", "cancel"),
+                              ("cancel-on", "cancel+set:setFlyAtPlayer:0"))),
+        ("entity-event-cancel", ("bh policy EntityPickupItemEvent cancel",)),
+        # The player event starts anew: only its own value counts once it was called.
+        ("attempt-off-entity-event-cancel", ("bh policy PlayerAttemptPickupItemEvent set:setFlyAtPlayer:1",
+                                             "bh policy EntityPickupItemEvent cancel")),
+        ("blocked-on", ("bh call playerA setCanPickupItems false", "bh policy PlayerPickupItemEvent set:setFlyAtPlayer:0")),
+        ("blocked-cancel-on", ("bh call playerA setCanPickupItems false",
+                               "bh policy PlayerAttemptPickupItemEvent cancel+set:setFlyAtPlayer:0")))],
+    # What EntityPickupItemEvent says is left when a mob takes a part of a stack.
+    *[{"name": f"mob-remaining-{name}{how}", "distinct": True, "events": ("EntityPickupItemEvent",), "steps": [
+        "con kill @e[type=item]", "bh call playerA setGameMode CREATIVE", "con gamerule mob_griefing true",
+        *(["bh policy EntityPickupItemEvent cancel"] if how else []),
+        f'con summon {mob}',
+        f'con summon item 5.5 200 5.5 {{Tags:["bpick"],Item:{{id:"minecraft:{item}",count:{count}}},Motion:[0.0,0.0,0.0]}}', "wait 1",
+        "clients pickup", "con execute as @e[tag=bpick] run data get entity @s Item",
+        "con data get entity @e[tag=bmob,limit=1] Inventory", "con data get entity @e[tag=bmob,limit=1] equipment",
+        "con kill @e[tag=bmob]", "con kill @e[type=item]"]}
+      for how in ("", "-cancel") for name, mob, item, count in (
+        ("villager", MOB.format("villager", VILLAGER_FULL), "bread", 10), ("villager-all", MOB.format("villager", ""), "bread", 10),
+        ("piglin", MOB.format("piglin", ",IsImmuneToZombification:1b"), "gold_ingot", 5),
+        ("piglin-nuggets", MOB.format("piglin", ",IsImmuneToZombification:1b"), "gold_nugget", 5),
+        ("piglin-stone", MOB.format("piglin", ",IsImmuneToZombification:1b"), "stone", 5),
+        ("pillager-banner", MOB.format("pillager", ""), "white_banner", 5), ("pillager-stone", MOB.format("pillager", ""), "stone", 5),
+        ("zombie", MOB.format("zombie", ""), "iron_helmet", 1), ("zombie-stack", MOB.format("zombie", ""), "stone", 5),
+        ("skeleton", MOB.format("skeleton", ""), "carved_pumpkin", 5), ("fox", MOB.format("fox", ""), "apple", 5),
+        ("panda", MOB.format("panda", ""), "bamboo", 5), ("dolphin", MOB.format("dolphin", ""), "cod", 5),
+        ("allay", MOB.format("allay", ',equipment:{mainhand:{id:"minecraft:stone",count:1}},Inventory:[{id:"minecraft:stone",count:62}]'),
+         "stone", 5))],
     # The same call for a mob.
     *[{"name": f"mob-pickup-{can}", "distinct": True, "events": PICKUP_EVENTS, "steps": [
         "con kill @e[type=item]", f'con summon zombie 5.5 200 5.5 {{Tags:["bmob"],NoAI:1b,CanPickUpLoot:{had}}}',

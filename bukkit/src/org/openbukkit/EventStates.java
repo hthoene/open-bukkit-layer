@@ -315,8 +315,8 @@ final class EventStates {
                     }
                     begin(i);
                     Event e = events.get(i);
-                    if (e instanceof Cancellable c) {
-                        c.setCancelled(c.isCancelled() || cancelled);
+                    if (cancelled && e instanceof Cancellable c && !c.isCancelled()) {
+                        c.setCancelled(true);
                     }
                     for (RegisteredListener l : e.getHandlers().getRegisteredListeners()) {
                         VPluginManager.callListener(e, l);
@@ -389,8 +389,9 @@ final class EventStates {
                 }
                 begin(i);
                 Event e = events.get(i);
-                if (e instanceof Cancellable c) {
-                    c.setCancelled(c.isCancelled() || cancelled);
+                // Only a change: cancelling a pickup again would reset its animation.
+                if (cancelled && e instanceof Cancellable c && !c.isCancelled()) {
+                    c.setCancelled(true);
                 }
                 Layer.server.pluginManager.call(e, p);
                 cancelled = next(cancelled, e);

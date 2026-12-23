@@ -19,6 +19,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.MutableCallSite;
+import java.lang.invoke.VarHandle;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Map;
@@ -46,15 +47,45 @@ public final class Native {
      * The read epoch: advanced by every host call that may change a world or call back into
      * plugins (all but the read-only ones) and by every callback into the plugin.
      * A value read from the host stays valid while the epoch is unchanged (one call into the
-     * plugin at a time). Only the {@link #owner} thread advances it and may rely on it.
+     * plugin at a time). Only the {@linkplain #owns owning} thread advances it and may rely on it.
      */
     public static long epoch;
     /**
-     * The thread running the plugin's current serialized callback, null outside one. Threads
-     * that run code of the plugin outside its lock (concurrent packet listeners, async tasks)
-     * neither advance nor use {@link #epoch}.
+     * The id of the thread running the plugin's current serialized callback, 0 outside one ({@link
+     * #own}). Threads that run code of the plugin outside its lock (concurrent packet listeners,
+     * async tasks) neither advance nor use {@link #epoch}. An id, not the thread: every callback
+     * writes it twice, and an object in a static field costs the collector's write barrier.
      */
-    public static volatile Thread owner;
+    private static volatile long owner;
+
+    private static final VarHandle OWNER;
+
+    static {
+        try {
+            OWNER = MethodHandles.lookup().findStaticVarHandle(Native.class, "owner", long.class);
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    /**
+     * This thread runs the current callback, or with false, no thread does. A release store: a
+     * thread only asks whether the owner is itself ({@link #owns}), and always sees its own writes.
+     */
+    public static void own(boolean on) {
+        OWNER.setRelease(on ? Thread.currentThread().threadId() : 0L);
+    }
+
+    /** Whether this thread runs the current callback. */
+    public static boolean owns() {
+        return owns(Thread.currentThread());
+    }
+
+    /** Whether {@code thread} runs the current callback. */
+    static boolean owns(Thread thread) {
+        return owner == thread.threadId();
+    }
+
     /** Address of a native function {@code int noop(int)} (measurements). */
     public static long noop;
     /** Address of {@code u64 upcall_loop(fn(int) -> int, u64 n)} (measurements). */
@@ -71,9 +102,9 @@ public final class Native {
         markThread = LINKER.downcallHandle(fn, FunctionDescriptor.ofVoid());
     }
 
-    /** Advances {@link #epoch} on the {@link #owner} thread (a host call starts or ended). */
+    /** Advances {@link #epoch} on the {@linkplain #owns owning} thread (a host call starts or ended). */
     public static void bump() {
-        if (Thread.currentThread() == owner) {
+        if (owns()) {
             epoch++;
         }
     }

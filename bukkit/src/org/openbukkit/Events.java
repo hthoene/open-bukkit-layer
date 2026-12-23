@@ -478,26 +478,28 @@ final class Events {
     private static final Map<Long, State> STATES = new HashMap<>();
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
-        MemorySegment previous = Ctx.callback();
+        long previous = Ctx.callbackAddress();
         int kind = ALL.get(JAVA_INT, header.address() + SoulCore.EventHeader.kind);
-        Ctx.set(lentByCaller(previous, kind) ? previous : ctx);
+        Ctx.set(lentByCaller(previous, kind) ? previous : ctx.address());
         int stage = (int) user.address();
         boolean sole = stage == SOLE_STAGE;
         EventPriority priority = PRIORITIES[sole ? 0 : stage];
         long key = header.address();
         depth++;
         try {
-            State state = STATES.get(key);
-            if (state == null) {
-                if (priority != EventPriority.LOWEST) {
-                    return SoulCore.STATUS_OK;
-                }
-                if (kind == SoulEvents.EVENT_BLOCK_PHYSICS_BATCH) {
-                    // Every stage of every entry runs here; later stages, if they come, find no state.
+            if (kind == SoulEvents.EVENT_BLOCK_PHYSICS_BATCH) {
+                // Every stage of every entry runs in the first; later stages, if they come, do nothing.
+                if (priority == EventPriority.LOWEST) {
                     if (!BATCH_ONCE) {
                         take(ctx);
                     }
                     BlockSystemEvents.physicsBatch(header.address());
+                }
+                return SoulCore.STATUS_OK;
+            }
+            State state = STATES.get(key);
+            if (state == null) {
+                if (priority != EventPriority.LOWEST) {
                     return SoulCore.STATUS_OK;
                 }
                 state = create(header);
@@ -547,8 +549,8 @@ final class Events {
      * through the caller's context, which still owns it (Paper fires it on the main thread,
      * where they may).
      */
-    private static boolean lentByCaller(MemorySegment previous, int kind) {
-        return kind == SoulEvents.EVENT_PLAYER_KICK && !previous.equals(MemorySegment.NULL);
+    private static boolean lentByCaller(long previous, int kind) {
+        return kind == SoulEvents.EVENT_PLAYER_KICK && previous != 0;
     }
 
     private static State create(MemorySegment header) {

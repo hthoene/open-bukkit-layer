@@ -657,6 +657,32 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int CLICK_QUICK_CRAFT = 5;
     public static final int CLICK_PICKUP_ALL = 6;
 
+    // Constants click_action.
+    public static final int CLICK_ACTION_UNKNOWN = 0;
+    public static final int CLICK_ACTION_NOTHING = 1;
+    public static final int CLICK_ACTION_PICKUP_ALL = 2;
+    public static final int CLICK_ACTION_PICKUP_SOME = 3;
+    public static final int CLICK_ACTION_PICKUP_HALF = 4;
+    public static final int CLICK_ACTION_PICKUP_ONE = 5;
+    public static final int CLICK_ACTION_PLACE_ALL = 6;
+    public static final int CLICK_ACTION_PLACE_SOME = 7;
+    public static final int CLICK_ACTION_PLACE_ONE = 8;
+    public static final int CLICK_ACTION_SWAP_WITH_CURSOR = 9;
+    public static final int CLICK_ACTION_DROP_ALL_CURSOR = 10;
+    public static final int CLICK_ACTION_DROP_ONE_CURSOR = 11;
+    public static final int CLICK_ACTION_DROP_ALL_SLOT = 12;
+    public static final int CLICK_ACTION_DROP_ONE_SLOT = 13;
+    public static final int CLICK_ACTION_MOVE_TO_OTHER_INVENTORY = 14;
+    public static final int CLICK_ACTION_HOTBAR_SWAP = 15;
+    public static final int CLICK_ACTION_CLONE_STACK = 16;
+    public static final int CLICK_ACTION_COLLECT_TO_CURSOR = 17;
+    public static final int CLICK_ACTION_PICKUP_FROM_BUNDLE = 18;
+    public static final int CLICK_ACTION_PICKUP_ALL_INTO_BUNDLE = 19;
+    public static final int CLICK_ACTION_PICKUP_SOME_INTO_BUNDLE = 20;
+    public static final int CLICK_ACTION_PLACE_FROM_BUNDLE = 21;
+    public static final int CLICK_ACTION_PLACE_ALL_INTO_BUNDLE = 22;
+    public static final int CLICK_ACTION_PLACE_SOME_INTO_BUNDLE = 23;
+
     // Constants drag_type.
     public static final int DRAG_TYPE_SPLIT = 0;
     public static final int DRAG_TYPE_ONE_EACH = 1;
@@ -1369,22 +1395,6 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             SoulCore.Str.LAYOUT.withName("advancement"),
             SoulCore.Str.LAYOUT.withName("message"),
             ADDRESS.withName("message_out")).withName("AdvancementEvent");
-    }
-
-    /** Record PluginMessageEvent: layout, size and field offsets. */
-    public static final class PluginMessageEvent {
-        private PluginMessageEvent() {}
-        public static final long SIZE = 64;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long channel = 32;
-        public static final long data = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Str.LAYOUT.withName("channel"),
-            SoulCore.Bytes.LAYOUT.withName("data")).withName("PluginMessageEvent");
     }
 
 }

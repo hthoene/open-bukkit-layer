@@ -312,7 +312,8 @@ final class ContainerEvents {
             int button = e.get(JAVA_INT, SoulEvents.CraftEvent.button);
             int input = e.get(JAVA_INT, SoulEvents.CraftEvent.click);
             ClickType click = MenuClicks.type(input, button, 0);
-            InventoryAction action = craftAction(p, input, button, result);
+            InventoryAction action = MenuClicks.told(e, SoulEvents.CraftEvent.action);
+            if (action == null) action = craftAction(p, input, button, result);
             int key = click == ClickType.NUMBER_KEY ? button : -1;
             event = recipe != null
                     ? new CraftItemEvent(recipe, view, InventoryType.SlotType.RESULT, 0, click, action, key)

@@ -10,6 +10,24 @@ import static java.lang.foreign.ValueLayout.*;
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
 
+    /** Record NotePlayEvent: layout, size and field offsets. */
+    public static final class NotePlayEvent {
+        private NotePlayEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long instrument = 32;
+        public static final long note = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            SoulCore.Str.LAYOUT.withName("instrument"),
+            JAVA_INT.withName("note"),
+            MemoryLayout.paddingLayout(4)).withName("NotePlayEvent");
+    }
+
     /** Record BellRingEvent: layout, size and field offsets. */
     public static final class BellRingEvent {
         private BellRingEvent() {}
@@ -598,6 +616,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
         public static final long item = 64;
         public static final long cursor = 72;
         public static final long flags = 80;
+        public static final long action = 84;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -610,7 +629,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             JAVA_LONG.withName("item"),
             JAVA_LONG.withName("cursor"),
             JAVA_INT.withName("flags"),
-            MemoryLayout.paddingLayout(4)).withName("ClickEvent");
+            JAVA_INT.withName("action")).withName("ClickEvent");
     }
 
     /** Record DragEvent: layout, size and field offsets. */
@@ -663,13 +682,14 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record CraftEvent: layout, size and field offsets. */
     public static final class CraftEvent {
         private CraftEvent() {}
-        public static final long SIZE = 64;
+        public static final long SIZE = 72;
         public static final long header = 0;
         public static final long player = 16;
         public static final long recipe = 32;
         public static final long result = 48;
         public static final long click = 56;
         public static final long button = 60;
+        public static final long action = 64;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -677,7 +697,9 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Str.LAYOUT.withName("recipe"),
             JAVA_LONG.withName("result"),
             JAVA_INT.withName("click"),
-            JAVA_INT.withName("button")).withName("CraftEvent");
+            JAVA_INT.withName("button"),
+            JAVA_INT.withName("action"),
+            MemoryLayout.paddingLayout(4)).withName("CraftEvent");
     }
 
     /** Record AnvilPrepareEvent: layout, size and field offsets. */
@@ -1367,25 +1389,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world")).withName("WorldEvent");
-    }
-
-    /** Record WeatherChangeEvent: layout, size and field offsets. */
-    public static final class WeatherChangeEvent {
-        private WeatherChangeEvent() {}
-        public static final long SIZE = 36;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long to = 20;
-        public static final long from = 24;
-        public static final long cause = 28;
-        public static final long thunder = 32;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            JAVA_INT.withName("to"),
-            JAVA_INT.withName("from"),
-            JAVA_INT.withName("cause"),
-            JAVA_INT.withName("thunder")).withName("WeatherChangeEvent");
     }
 
 }

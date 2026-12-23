@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
+import java.lang.foreign.MemorySegment;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
 
 /** The names Paper gives a menu click: its type and its action. */
@@ -36,7 +40,42 @@ final class MenuClicks {
         return button >= 0 && button < 9 || button == 40;
     }
 
-    /** The action of a click; {@code current} is the stack of its slot. */
+    /** By the core's {@code click_action} numbers. */
+    private static final InventoryAction[] ACTIONS = {
+        InventoryAction.UNKNOWN,
+        InventoryAction.NOTHING,
+        InventoryAction.PICKUP_ALL,
+        InventoryAction.PICKUP_SOME,
+        InventoryAction.PICKUP_HALF,
+        InventoryAction.PICKUP_ONE,
+        InventoryAction.PLACE_ALL,
+        InventoryAction.PLACE_SOME,
+        InventoryAction.PLACE_ONE,
+        InventoryAction.SWAP_WITH_CURSOR,
+        InventoryAction.DROP_ALL_CURSOR,
+        InventoryAction.DROP_ONE_CURSOR,
+        InventoryAction.DROP_ALL_SLOT,
+        InventoryAction.DROP_ONE_SLOT,
+        InventoryAction.MOVE_TO_OTHER_INVENTORY,
+        InventoryAction.HOTBAR_SWAP,
+        InventoryAction.CLONE_STACK,
+        InventoryAction.COLLECT_TO_CURSOR,
+        InventoryAction.PICKUP_FROM_BUNDLE,
+        InventoryAction.PICKUP_ALL_INTO_BUNDLE,
+        InventoryAction.PICKUP_SOME_INTO_BUNDLE,
+        InventoryAction.PLACE_FROM_BUNDLE,
+        InventoryAction.PLACE_ALL_INTO_BUNDLE,
+        InventoryAction.PLACE_SOME_INTO_BUNDLE,
+    };
+
+    /** The action the core tells in the field {@code at} of a click's record; null from one too old to tell it. */
+    static InventoryAction told(MemorySegment e, long at) {
+        if (e.get(JAVA_INT, SoulCore.EventHeader.size) < at + JAVA_INT.byteSize()) return null;
+        int action = e.get(JAVA_INT, at);
+        return action >= 0 && action < ACTIONS.length ? ACTIONS[action] : InventoryAction.UNKNOWN;
+    }
+
+    /** The action of a click as far as its stacks tell; {@code current} is the stack of its slot. */
     static InventoryAction action(int click, int button, int slot, ItemStack current, ItemStack cursor) {
         ClickType type = type(click, button, slot);
         if (slot >= 0) return action(type, current, cursor);

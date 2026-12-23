@@ -27,6 +27,31 @@ final class NmsChunks extends NmsEdits implements ChunkHost {
         return SoulChunks.hostMinor() >= 5 && SoulBlocks.hostMinor() >= 15;
     }
 
+    /** Links the calls of an edit and runs the Java side of its write, without calling the server; any thread. */
+    static void warmUp() throws ClassNotFoundException {
+        List<String> calls = List.of(
+                "SoulBlocks$H_read_key",
+                "SoulBlocks$H_heights",
+                "SoulBlocks$H_get_box",
+                "SoulChunks$H_read",
+                "SoulChunks$H_write");
+        for (String call : calls) {
+            Class.forName("org.openbukkit.abi." + call, true, NmsChunks.class.getClassLoader());
+        }
+        if (SoulChunks.hostMinor() >= 6) {
+            Class.forName("org.openbukkit.abi.SoulChunks$H_packet_data", true, NmsChunks.class.getClassLoader());
+        }
+        int[] states = new int[VOLUME];
+        for (int round = 0; round < 30; round++) {
+            for (int i = 0; i < VOLUME; i++) {
+                states[i] = (i >> 4) % (round + 1);
+            }
+            try (Arena arena = Arena.ofConfined()) {
+                fill(arena, arena.allocate(SoulChunks.ChunkSection.SIZE, 8), new Section(0, states, null));
+            }
+        }
+    }
+
     /** Only the callback's thread asks for a key. */
     private final MemorySegment key = Arena.ofAuto().allocate(SoulBlocks.ReadKey.SIZE, 8);
 
@@ -129,8 +154,7 @@ final class NmsChunks extends NmsEdits implements ChunkHost {
             return null;
         }
         MemorySegment ctx = Ctx.current();
-        int status =
-                SoulChunks.packet_data(ctx, handle(dimension), chunkX, chunkZ, Native.sink(Native.scratch()));
+        int status = SoulChunks.packet_data(ctx, handle(dimension), chunkX, chunkZ, Native.sink(Native.scratch()));
         // Another host may not know the packets of this Minecraft version.
         return status != SoulCore.STATUS_UNSUPPORTED && loaded(status, "chunks.packet_data")
                 ? Native.sunkBytes()

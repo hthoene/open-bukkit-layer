@@ -49,8 +49,7 @@ final class ChunkPacketHook {
         int ready = code.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
         Label read = code.newLabel();
         code.aload(1)
-                .invokestatic(
-                        ClassDesc.ofInternalName(BRIDGE), "chunkPacketData", MethodTypeDesc.of(parts, OBJECT))
+                .invokestatic(ClassDesc.ofInternalName(BRIDGE), "chunkPacketData", MethodTypeDesc.of(parts, OBJECT))
                 .astore(ready)
                 .aload(ready)
                 .ifnull(read);

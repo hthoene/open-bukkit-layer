@@ -47,6 +47,7 @@ final class SelfTestChunkViews {
             packets(level, host);
             entities(level, host);
             heightmaps(level);
+            rehearsal(level, host);
         } finally {
             host.running = false;
         }
@@ -143,6 +144,17 @@ final class SelfTestChunkViews {
             }
         }
         check(same, "heightmaps of a view follow edits as Mojang's");
+    }
+
+    private static void rehearsal(ShadowLevel level, Host host) {
+        host.next();
+        ChunkEdits edits = level.edits();
+        long before = host.epoch();
+        int asked = host.asked;
+        ChunkRehearsal.run(level);
+        check(
+                host.epoch() == before && host.asked == asked && level.edits() == edits && !edits.pending(),
+                "a rehearsed edit asks the server for nothing");
     }
 
     /** One chunk with two chests and a sign over a stone floor. */
@@ -279,8 +291,7 @@ final class SelfTestChunkViews {
             int[] all = new int[256];
             for (int i = 0; i < all.length; i++) {
                 int y = 80;
-                while (y > -64
-                        && !Heightmap.Types.valueOf(heightmap).isOpaque().test(block(i & 15, y - 1, i >> 4))) {
+                while (y > -64 && !Heightmap.Types.valueOf(heightmap).isOpaque().test(block(i & 15, y - 1, i >> 4))) {
                     y--;
                 }
                 all[i] = y;

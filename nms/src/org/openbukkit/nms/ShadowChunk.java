@@ -180,7 +180,7 @@ final class ShadowChunk extends LevelChunk {
     @SuppressWarnings("unchecked")
     private void readHeightmaps() {
         ShadowLevel level = (ShadowLevel) getLevel();
-        ChunkHost host = Nms.host().chunks();
+        ChunkHost host = edits != null ? edits.host() : Nms.host().chunks();
         if (host == null) {
             return;
         }

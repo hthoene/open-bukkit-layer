@@ -55,7 +55,7 @@ final class ChunkEdits {
     private int entities;
     private boolean ending;
 
-    private ChunkEdits(ShadowLevel level, ChunkHost host) {
+    ChunkEdits(ShadowLevel level, ChunkHost host) {
         this.level = level;
         this.host = host;
     }

@@ -154,6 +154,11 @@ final class ShadowLevel extends ServerLevel {
         return edits;
     }
 
+    /** Makes this copy of a level a rehearsal's own: its chunk is the one {@code host} holds. */
+    void rehearse(ChunkHost host) {
+        edits = new ChunkEdits(this, host);
+    }
+
     /** Block entities tick in Soulshale's world. */
     @Override
     public void addBlockEntityTicker(net.minecraft.world.level.block.entity.TickingBlockEntity ticker) {}

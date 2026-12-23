@@ -49,10 +49,37 @@ final class Goods implements Listener {
                 (id, own, p) -> ChestMenu.threeRows(id, own, goods), Component.literal("Goods")));
     }
 
+    /** Puts one stack in slot 0 of the open menu and one on the cursor, for a click whose action is compared. */
+    void clicked(ServerPlayer who, String inside, String held) {
+        who.containerMenu.getSlot(0).set(item(inside));
+        who.containerMenu.setCarried(item(held));
+        who.getInventory().setItem(3, item("stone:4"));
+        who.getInventory().setItem(4, item("air:1"));
+    }
+
+    /** {@code dirt:5}, {@code bundle:40} (a bundle with that many stones in it). */
+    private static net.minecraft.world.item.ItemStack item(String text) {
+        String[] parts = text.split(":");
+        int count = Integer.parseInt(parts[1]);
+        var type = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                net.minecraft.resources.Identifier.withDefaultNamespace(parts[0]));
+        if (!parts[0].equals("bundle")) {
+            return new net.minecraft.world.item.ItemStack(type, count);
+        }
+        var bundle = new net.minecraft.world.item.ItemStack(type);
+        if (count > 0) {
+            var contents = new net.minecraft.world.item.component.BundleContents.Mutable();
+            contents.tryInsert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE, count));
+            bundle.set(net.minecraft.core.component.DataComponents.BUNDLE_CONTENTS, contents.toImmutable());
+        }
+        return bundle;
+    }
+
     @EventHandler
     public void click(InventoryClickEvent e) {
         if (goods != null && e.getView().getTopInventory().getSize() == 27) {
-            events.add("click " + e.getRawSlot() + " " + e.getAction() + " " + stack(e.getCursor()));
+            events.add(
+                    "click " + e.getRawSlot() + " " + e.getClick() + " " + e.getAction() + " " + stack(e.getCursor()));
         }
     }
 

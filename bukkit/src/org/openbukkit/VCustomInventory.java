@@ -165,6 +165,7 @@ public abstract class VCustomInventory extends VInventory {
         MenuStates.checkInventory(SoulInventories.create_container(Native.plugin, items.length, out), "Inventory.open");
         container = out.get(JAVA_LONG, 0);
         try {
+            if (getMaxStackSize() != 99) limitContainer();
             for (int i = 0; i < items.length; i++) {
                 if (items[i] != null && !items[i].isEmpty()) write(i, items[i]);
             }
@@ -238,12 +239,53 @@ public abstract class VCustomInventory extends VInventory {
         if (slot(index) != stack) {
             return null;
         }
-        put(index, stack.isEmpty() ? null : stack);
+        // As on Paper, a change of the stack itself is not cut to the limit.
+        store(index, stack.isEmpty() ? null : stack);
         return "";
     }
 
     @Override
-    synchronized void put(int index, VItemStack stack) {
+    public int getMaxStackSize() {
+        return of != null ? of.getMaxStackSize() : super.getMaxStackSize();
+    }
+
+    @Override
+    public synchronized void setMaxStackSize(int size) {
+        if (of != null) {
+            of.setMaxStackSize(size);
+            return;
+        }
+        super.setMaxStackSize(size);
+        if (container != 0) limitContainer();
+    }
+
+    /** The clicks of the viewers leave what is above the limit where it was. */
+    private void limitContainer() {
+        if (!NativeProps.hasContainerLimits()) return;
+        MenuStates.checkInventory(
+                SoulInventories.set_container_max_stack(Native.plugin, container, getMaxStackSize()),
+                "Inventory.setMaxStackSize");
+    }
+
+    /**
+     * What a slot keeps of a stack a plugin puts in: no more than the limit. As on Paper, a block's
+     * container also cuts it to the item's own maximum, a plain inventory ignores a limit of 0.
+     */
+    private VItemStack limited(VItemStack stack) {
+        if (stack == null) return null;
+        int most = getMaxStackSize();
+        if (block != null || likeBlock()) most = Math.min(most, stack.getMaxStackSize());
+        else if (most == 0) return stack;
+        if (stack.getAmount() > most) stack.setAmount(most);
+        return stack.isEmpty() ? null : stack;
+    }
+
+    @Override
+    void put(int index, VItemStack stack) {
+        store(index, result(index) || of != null ? stack : limited(stack));
+    }
+
+    private synchronized void store(int index, VItemStack stack) {
         if (result(index)) {
             menu.put(this, stack);
             return;
@@ -270,6 +312,7 @@ public abstract class VCustomInventory extends VInventory {
             of.putAll(first, stacks);
             return;
         }
+        for (int i = 0; i < stacks.length; i++) stacks[i] = limited(stacks[i]);
         if (container != 0) {
             refresh();
             withHandles(

@@ -359,9 +359,10 @@ public interface NmsHost {
 
     /**
      * A player clicks in a plugin's menu ({@code ContainerInput} ordinal as {@code input}):
-     * Bukkit's click event; false when a listener cancelled it.
+     * Bukkit's click event; false when a listener cancelled it. {@code endsDrag}: the click only
+     * ends a drag the client did not finish.
      */
-    default boolean menuClick(Object player, Object menu, int slot, int button, int input) {
+    default boolean menuClick(Object player, Object menu, int slot, int button, int input, boolean endsDrag) {
         return true;
     }
 

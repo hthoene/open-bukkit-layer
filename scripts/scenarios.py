@@ -125,6 +125,19 @@ INIT_DEFAULTS = ["con difficulty easy", "con weather clear", "con gamerule advan
 
 GOLD = 'Inventory:[{id:"gold_ingot",count:3}]'
 
+# Clicks on a Mojang menu a plugin runs: the stack in slot 0, the one on the cursor, the clicks.
+_PICKUPS = ("pickup 0 0", "pickup 0 1")
+MENU_CLICKS = [(*pair, _PICKUPS) for pair in (
+    ("dirt:60", "dirt:10"), ("dirt:64", "dirt:10"), ("dirt:63", "dirt:10"), ("dirt:10", "dirt:5"), ("air:1", "dirt:5"), ("dirt:5", "air:1"),
+    ("dirt:5", "stone:3"), ("air:1", "air:1"), ("bundle:0", "air:1"), ("bundle:40", "air:1"), ("air:1", "bundle:0"), ("air:1", "bundle:40"),
+    ("dirt:5", "bundle:0"), ("dirt:40", "bundle:40"), ("dirt:5", "bundle:64"), ("bundle:0", "dirt:5"), ("bundle:40", "dirt:40"),
+    ("bundle:64", "dirt:5"))] + [
+    ("dirt:5", "air:1", ("quick_move 0 0", "quick_move 0 2", "swap 0 3", "swap 0 4", "swap 0 40", "swap 0 20", "clone 0 0", "clone 0 1", "clone 0 2",
+                         "throw 0 0", "throw 0 1", "throw 0 2", "pickup_all 0 0", "pickup 0 2")),
+    ("air:1", "air:1", ("quick_move 0 0", "swap 0 3", "swap 0 4", "clone 0 2", "throw 0 0", "pickup_all 0 0")),
+    ("dirt:5", "dirt:3", ("quick_move 0 0", "swap 0 3", "clone 0 2", "throw 0 0", "pickup_all 0 0", "pickup -999 0", "pickup -999 1")),
+    ("air:1", "apple:3", ("pickup_all 0 0",))]
+
 SCENARIOS = [
     # A resource pack server on the game port (Vystorm-Core): at its start it downloads its pack over
     # the Minecraft port, where a Netty handler it added through Paper's channel listeners answers.
@@ -1088,6 +1101,11 @@ SCENARIOS = [
             f"con it goods pt00000 {how}", "wait 1", "a !click 0", "wait 1", "a !drag 1 2 3", "wait 1", "a !close", "wait 1",
             f"run {how} it goods_after pt00000")),
         "con it goods pt00000", "wait 1", "a !click 0", "wait 1", "rejoin", "wait 2", "run left it goods_after pt00000",
+        # What each click is called: a stack in the slot, one on the cursor.
+        "con it goods pt00000", "wait 1",
+        *(s for inside, held, clicks in MENU_CLICKS for click in clicks for s in (
+            f"con it goods_click pt00000 {inside} {held}", f"a !press {click}", "wait 0.15")),
+        "a !close", "wait 1", "run named it goods_after pt00000",
     ],
      "deviations": {
          "console:close": {"why": "A listener closes the menu in its drag event: Paper gives back the rest on the"

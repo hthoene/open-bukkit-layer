@@ -8,7 +8,6 @@ import com.destroystokyo.paper.event.player.PlayerAttackEntityCooldownResetEvent
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import io.papermc.paper.event.entity.EntityLandEvent;
 import java.lang.foreign.MemorySegment;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +18,6 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -225,53 +223,11 @@ final class PaperEvents {
         }
     }
 
-    /** A stand-in for an item entity that does not exist yet: its stack, type, world and place. */
+    /** An item entity that is in no world (yet): Paper's event has one, which answers like any other. */
     static Item droppedItem(VWorld w, Location at, ItemStack stack) {
-        ItemStack[] held = {stack.clone()};
-        UUID id = UUID.randomUUID();
-        return (Item) Proxy.newProxyInstance(
-                Item.class.getClassLoader(), new Class<?>[] {Item.class}, (proxy, m, args) -> switch (m.getName()) {
-                    case "getItemStack" -> held[0];
-                    case "setItemStack" -> {
-                        held[0] = args[0] == null ? ItemStack.empty() : ((ItemStack) args[0]).clone();
-                        yield null;
-                    }
-                    case "getType" -> EntityType.ITEM;
-                    case "getWorld" -> w;
-                    case "getLocation" -> {
-                        if (args != null && args.length == 1 && args[0] instanceof Location l) {
-                            l.setWorld(w);
-                            l.set(at.getX(), at.getY(), at.getZ());
-                            yield l;
-                        }
-                        yield at.clone();
-                    }
-                    case "getUniqueId" -> id;
-                    case "hashCode" -> System.identityHashCode(proxy);
-                    case "equals" -> proxy == args[0];
-                    case "toString" -> "CraftItem{" + held[0] + "}";
-                    default -> zero(m.getReturnType());
-                });
-    }
-
-    /** The default answer of a stand-in's other methods: null, false or zero. */
-    private static Object zero(Class<?> type) {
-        if (!type.isPrimitive() || type == void.class) {
-            return null;
-        }
-        if (type == boolean.class) {
-            return false;
-        }
-        return type == char.class
-                ? (Object) (char) 0
-                : switch (type.getName()) {
-                    case "byte" -> (byte) 0;
-                    case "short" -> (short) 0;
-                    case "int" -> 0;
-                    case "long" -> 0L;
-                    case "float" -> 0f;
-                    default -> 0d;
-                };
+        Item item = w.createEntity(at, Item.class);
+        item.setItemStack(stack);
+        return item;
     }
 
     static Events.State action(int action, ActionEvents.A a) {

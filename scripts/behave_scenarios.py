@@ -531,7 +531,7 @@ KEYED = (("DIRTx5", "null", ("quick_move {} 0", "quick_move {} 1", "quick_move {
          ("DIRTx5", "DIRTx3", ("quick_move {} 0", "swap {} 3", "clone {} 2", "throw {} 0", "pickup_all {} 0")),
          ("null", "DIRTx3", ("quick_move {} 0", "swap {} 3", "clone {} 2", "throw {} 1", "pickup_all {} 0")),
          ("null", "APPLEx3", ("pickup_all {} 0", "pickup_all {} 1")))
-KEYS = [give("STONEx4", 3), give("null", 4), give("BREADx2", 40)]
+KEYS = [give("STONEx4", 3), give("null", 4), give("DIRTx30", 5), give("BREADx2", 40)]
 
 
 def pressed(slot, *cases, keys=()):
@@ -549,6 +549,12 @@ def clicks_on(menu, *steps, mode="SURVIVAL"):
     return [f"bh call playerA setGameMode {mode}", "bh call playerA setLevel 0", *menu, "wait 0.5", *steps,
             "bh call playerA setItemOnCursor null", "bh policy InventoryClickEvent none", "a !close", "wait 0.3",
             "bh call playerInventory getContents", *QUIET_ITEM_KILL]
+
+
+# The clicks on a slot of an inventory that takes 16 of a stack, with less, as much and more in it.
+OVER_LIMIT = [*both((("DIRTx10", "DIRTx3"), ("DIRTx10", "DIRTx10"), ("DIRTx15", "DIRTx10"), ("DIRTx16", "DIRTx10"), ("DIRTx20", "DIRTx10"),
+                     ("null", "DIRTx20"), ("STONEx3", "DIRTx20"), ("STONEx3", "DIRTx10"), ("null", "ENDER_PEARLx16"))),
+              ("null", "null", ("swap {} 5",)), ("DIRTx3", "null", ("swap {} 5",)), ("STONEx3", "null", ("swap {} 5",))]
 
 
 CURSED = "iron_boots[enchantments={binding_curse:1}]"
@@ -581,6 +587,8 @@ PICKY = {
     "limit-double": (["con setblock 1 200 1 chest[type=left]", "con setblock 2 200 1 chest[type=right]", "a !use 1 200 1 1", "wait 0.3",
                       "bh call top setMaxStackSize 16", "bh call top getMaxStackSize"], [
         (30, both((("DIRTx10", "DIRTx3"), ("DIRTx15", "DIRTx10"), ("DIRTx20", "DIRTx10"), ("null", "DIRTx20"))))]),
+    "limit-plugin": (["bh call inventory setMaxStackSize 16", f"bh call {OPEN_MENU}"], [(3, OVER_LIMIT)]),
+    "limit-hopper": (["bh shop create hopper", "bh call top setMaxStackSize 16"], [(3, OVER_LIMIT)]),
     "shulker": (["con setblock 1 200 1 shulker_box", "a !use 1 200 1 1"], [
         (3, both((("DIRTx3", "SHULKER_BOX"), ("null", "SHULKER_BOX"), ("SHULKER_BOX", "SHULKER_BOX"))))]),
 }
@@ -811,6 +819,92 @@ PHYSICS = [
            ("5,200,4",)),
           ("break-door-half", ["con setblock 5 200 5 oak_door[half=lower]", "con setblock 5 201 5 oak_door[half=upper]"], "5,200,5", "breakNaturally",
            ["con setblock 5 200 4 redstone_block"], ("5,200,5", "5,201,5")))),
+]
+
+# Why an entity left the world, by itself: below it, above it, too old, in Peaceful.
+REMOVED = (
+    *(("void-" + kind, f"{kind} 8.5 -150 8.5 {data}", 1) for kind, data in (
+        ("item", "{Item:{id:stone}}"), ("experience_orb", ""), ("arrow", ""), ("spectral_arrow", ""), ("trident", ""), ("snowball", ""),
+        ("egg", ""), ("ender_pearl", ""), ("experience_bottle", ""), ("splash_potion", ""), ("fireball", ""), ("small_fireball", ""),
+        ("dragon_fireball", ""), ("wither_skull", ""), ("wind_charge", ""), ("breeze_wind_charge", ""), ("shulker_bullet", ""), ("llama_spit", ""),
+        ("firework_rocket", "{LifeTime:900}"), ("eye_of_ender", ""), ("tnt", "{fuse:900s}"), ("falling_block", '{BlockState:"stone",Time:1}'),
+        ("minecart", ""), ("chest_minecart", ""), ("tnt_minecart", ""), ("oak_boat", ""), ("oak_chest_boat", ""), ("armor_stand", ""),
+        ("end_crystal", ""), ("area_effect_cloud", "{Duration:900}"), ("evoker_fangs", "{Warmup:900}"), ("lightning_bolt", ""),
+        ("item_frame", "{Facing:1b,Fixed:1b}"), ("leash_knot", ""), ("marker", ""), ("interaction", ""), ("item_display", ""), ("cushion", ""))),
+    ("above-falling_block", 'falling_block 8.5 400 8.5 {BlockState:"stone",Time:99,NoGravity:1b}', 1),
+    ("above-wind_charge", "wind_charge 8.5 400 8.5", 1), ("above-breeze_wind_charge", "breeze_wind_charge 8.5 400 8.5", 1),
+    ("above-snowball", "snowball 8.5 2100 8.5", 1), ("above-fireball", "fireball 8.5 2100 8.5", 1),
+    ("old-item", "item 8.5 204 8.5 {Item:{id:stone},Age:5990s,NoGravity:1b}", 1), ("old-experience_orb", "experience_orb 8.5 230 8.5 {Age:5990s,NoGravity:1b}", 1),
+    ("old-arrow", "arrow 8.5 200 8.5 {life:1195s,Motion:[0.0,-0.5,0.0]}", 2), ("old-trident", "trident 8.5 200 8.5 {life:1195s,Motion:[0.0,-0.5,0.0]}", 2),
+    ("old-falling_block", 'falling_block 8.5 230 8.5 {BlockState:"stone",Time:598,NoGravity:1b}', 1),
+    ("old-falling_block-item", 'falling_block 8.5 230 8.5 {BlockState:"stone",Time:598,NoGravity:1b,DropItem:0b}', 1),
+    ("old-area_effect_cloud", "area_effect_cloud 8.5 204 8.5 {Duration:5,WaitTime:0}", 1), ("old-evoker_fangs", "evoker_fangs 8.5 200 8.5 {Warmup:0}", 3),
+    ("old-eye_of_ender", "eye_of_ender 8.5 204 8.5", 6), ("old-firework_rocket", "firework_rocket 8.5 204 8.5 {LifeTime:3,Life:0}", 1),
+    ("old-endermite", "endermite 8.5 200 8.5 {Lifetime:2395,Silent:1b}", 1), ("old-lightning_bolt", "lightning_bolt 8.5 230 8.5", 2),
+    ("old-trader", "wandering_trader 8.5 200 8.5 {DespawnDelay:3,NoAI:1b,Silent:1b}", 1), ("old-trader_llama", "trader_llama 8.5 200 8.5 {DespawnDelay:3,Silent:1b}", 1),
+    ("lost-leash_knot", "leash_knot 8.5 230 8.5", 6), ("lost-painting", "painting 8.5 230 8.5 {facing:0b}", 6),
+    ("lost-item_frame", "item_frame 8.5 230 8.5 {Facing:3b}", 6),
+    ("spit-in-water", "llama_spit 6.5 200.5 6.5", 1),
+)
+PEACEFUL = ("zombie", "skeleton", "slime", "ghast", "shulker", "shulker_bullet", "wither", "piglin", "hoglin", "warden", "creeper", "vex",
+            "zombie_villager", "evoker", "phantom", "pig")
+LIFE = ("hasLimitedLifetime", "getLimitedLifetimeTicks")
+VEX_CALLS = (("setLimitedLifetimeTicks 500", "setLimitedLifetime true", "setLimitedLifetime false", "setLimitedLifetime true"),
+             ("setLifeTicks 300", "setLimitedLifetime false", "setLimitedLifetimeTicks 700", "setLimitedLifetime true"),
+             ("setLifeTicks -5", "setLimitedLifetime true"), ("setLimitedLifetime true", "setLifeTicks 0", "setLimitedLifetimeTicks -3"))
+VEX_LIFE = "con data get entity @e[tag=bvex,limit=1] life_ticks"
+WEAK = 'active_effects:[{id:"minecraft:weakness",duration:9000,amplifier:0}]'
+BULLET = ("getTarget", "getCurrentMovementDirection", "getTargetDelta")
+MOB_DETAILS = [
+    *[{"name": f"removed-by-{name}", "distinct": True, "events": ("EntityRemoveEvent",), "steps": [
+        "bh call playerA setGameMode CREATIVE", *(["con setblock 6 200 6 water"] if "water" in name else []),
+        "con summon " + (summon.replace("{", '{Tags:["bold"],', 1) if "{" in summon else summon + ' {Tags:["bold"]}'), f"wait {wait}",
+        "con execute if entity @e[tag=bold] run say still there", "con kill @e[tag=bold]", *(["con setblock 6 200 6 air"] if "water" in name else []), *QUIET_ITEM_KILL]}
+      for name, summon, wait in REMOVED],
+    *[{"name": f"removed-by-peaceful-{kind}", "distinct": True, "events": ("EntityRemoveEvent",), "steps": [
+        "bh call playerA setGameMode CREATIVE", "bh call playerA setSaturation 20", "bh call playerB setSaturation 20", "con difficulty normal",
+        f'con summon {kind} 8.5 204 8.5 {{Tags:["bold"],NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b}}', "wait 0.3", "con difficulty peaceful", "wait 0.5",
+        "con execute if entity @e[tag=bold] run say still there", "con kill @e[tag=bold]", "con difficulty normal", *QUIET_ITEM_KILL]} for kind in PEACEFUL],
+    *[{"name": f"vex-life-{i}-{how}", "events": ("EntityRemoveEvent", "EntityDamageEvent"), "steps": [
+        "bh call playerA setGameMode CREATIVE", f'con summon vex 8.5 204 8.5 {{Tags:["bvex"],NoAI:1b,Silent:1b{data}}}', "wait 0.2",
+        "bh seq " + ";".join(f"@tag:bvex {c}" for c in ("hasLimitedLifetime", *(x for call in calls for x in (call, *LIFE)))), "wait 0.3",
+        "bh call @tag:bvex hasLimitedLifetime", "con execute if entity @e[tag=bvex] run say alive", "con kill @e[tag=bvex]"]}
+      for i, calls in enumerate(VEX_CALLS) for how, data in (("none", ""), ("limited", ",life_ticks:2000")) if (i, how) != (3, "limited")],
+    # The time left stands still while the lifetime is off.
+    {"name": "vex-life-keeps", "events": ("EntityRemoveEvent", "EntityDamageEvent"), "steps": [
+        "bh call playerA setGameMode CREATIVE", 'con summon vex 8.5 204 8.5 {Tags:["bvex"],NoAI:1b,Silent:1b}', "wait 0.2",
+        "bh seq @tag:bvex setLifeTicks 700;@tag:bvex setLimitedLifetime false", "wait 0.5", "bh call @tag:bvex getLimitedLifetimeTicks", VEX_LIFE,
+        "bh seq @tag:bvex setLimitedLifetime true;@tag:bvex getLimitedLifetimeTicks", "bh call @tag:bvex setLimitedLifetime false",
+        "con data merge entity @e[tag=bvex,limit=1] {Silent:1b}", "bh call @tag:bvex hasLimitedLifetime", "con kill @e[tag=bvex]"]},
+    *[{"name": f"cure-loaded-{name}", "events": ("EntityPotionEffectEvent", "EntityTransformEvent"), "steps": [
+        "bh call playerA setGameMode CREATIVE", f"con difficulty {level}",
+        f'con summon zombie_villager 8.5 200 8.5 {{Tags:["bcure"],NoAI:1b,Silent:1b,PersistenceRequired:1b,{data}}}',
+        "bh call @tag:bcure isConverting", "bh call @tag:bcure hasPotionEffect STRENGTH", "bh call @tag:bcure hasPotionEffect WEAKNESS",
+        "con execute as @e[tag=bcure] run attribute @s attack_damage get", *more, "con kill @e[tag=bcure]", "con difficulty normal", *QUIET_ITEM_KILL]}
+      for name, level, data, more in (
+          ("plain", "normal", "ConversionTime:9000", ()), ("easy", "easy", "ConversionTime:9000", ()), ("hard", "hard", "ConversionTime:9000", ()),
+          ("weak", "normal", "ConversionTime:9000," + WEAK, ()), ("none", "normal", "ConversionTime:-1," + WEAK, ()),
+          ("strong", "normal", 'ConversionTime:900,active_effects:[{id:"minecraft:strength",duration:9000,amplifier:0}]', ()),
+          ("merge", "normal", WEAK, ("con data merge entity @e[tag=bcure,limit=1] {ConversionTime:8000}", "bh call @tag:bcure isConverting",
+                                     "bh call @tag:bcure hasPotionEffect STRENGTH", "bh call @tag:bcure hasPotionEffect WEAKNESS",
+                                     "con data merge entity @e[tag=bcure,limit=1] {ConversionTime:-1}", "bh call @tag:bcure isConverting",
+                                     "bh call @tag:bcure hasPotionEffect STRENGTH")),
+          ("api", "normal", WEAK, ("bh call @tag:bcure setConversionTime 7000", "bh call @tag:bcure hasPotionEffect STRENGTH",
+                                   "bh call @tag:bcure hasPotionEffect WEAKNESS", "bh call @tag:bcure setConversionTime -1",
+                                   "bh call @tag:bcure isConverting", "bh call @tag:bcure hasPotionEffect STRENGTH")))],
+    # A converting one whose chunk was saved and loaded again.
+    {"name": "cure-reload", "events": ("EntityPotionEffectEvent",), "steps": [
+        "bh call playerA setGameMode CREATIVE", "con forceload add 3200 3200", "wait 1",
+        'con summon zombie_villager 3200.5 230 3200.5 {Tags:["bcure"],NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,ConversionTime:9000}', "wait 0.5",
+        "con forceload remove 3200 3200", "wait 3", "con execute unless entity @e[tag=bcure] run say unloaded", "con forceload add 3200 3200", "wait 1.5",
+        "bh call @tag:bcure isConverting", "bh call @tag:bcure hasPotionEffect STRENGTH", "con kill @e[tag=bcure]", "con forceload remove 3200 3200"]},
+    # The target straight ahead leaves one direction to choose from; none means down, too close to choose.
+    *[{"name": f"bullet-target-{name}", "steps": [
+        "bh call playerA setGameMode CREATIVE", f'con summon item_display {target} {{Tags:["baim"]}}',
+        'con summon shulker_bullet 8.5 230.5 8.5 {Tags:["bshot"],NoGravity:1b,Dir:0,Steps:7,TXD:0.1d}',
+        "bh seq " + ";".join(f"@tag:bshot {c}" for c in ("getFlightSteps", *BULLET, "setTarget @tag:baim", *BULLET, "setTarget null", *BULLET)),
+        "con kill @e[tag=bshot]", "con kill @e[tag=baim]"]}
+      for name, target in (("south", "8.5 230.5 18.5"), ("north", "8.5 230.5 -1.5"), ("up", "8.5 240.5 8.5"), ("down", "8.5 220.5 8.5"), ("near", "8.5 230.5 9.5"))],
 ]
 
 SCENARIOS = [
@@ -1677,6 +1771,29 @@ SCENARIOS = [
         "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", "wait 1", "bh call playerA getLocation",
         "bh call playerA getWorld", "con advancement revoke pt00000 only minecraft:story/enter_the_nether"]},
     {"name": "chest-open-cancel", "steps": ["bh policy InventoryOpenEvent cancel", "a !use 2 200 2 1", "wait 1"]},
+    # A plugin's inventory with a stack limit of its own: what plugins put in is cut to it, what players put in stays with
+    # them where it does not fit. Every item exists once.
+    *({"name": f"custom-limit-calls-{name}", "steps": [
+        *opened, *(s for limit in (16, 0, 1, 100) for s in (
+            "bh call top clear", "bh call top setItem 1 DIRTx40", f"bh call top setMaxStackSize {limit}", "bh call top getMaxStackSize",
+            "bh call top getItem 1", "bh call top setItem 0 STONEx20", "bh call top getItem 0", "bh call top setItem 0 ENDER_PEARLx20",
+            "bh call view setItem 2 STONEx20", *(("bh call top addItem DIRTx50", "bh call top addItem STONEx3") if limit else ()),
+            "bh call top getContents", "wait 0.2", "bh call top getContents")),
+        "a !close", "wait 0.3"]} for name, opened in (("chest", [f"bh call {OPEN_MENU}", "wait 0.5"]), ("hopper", ["bh shop create hopper", "wait 0.5"]))),
+    {"name": "custom-limit-closed", "steps": [
+        "bh call inventory setMaxStackSize 16", "bh call inventory setItem 1 STONEx20", "bh call inventory addItem DIRTx50", "bh call inventory getContents",
+        f"bh call {OPEN_MENU}", "wait 0.5", "bh call top getMaxStackSize", "bh call playerA setItemOnCursor DIRTx40", "a !click 20", "wait 0.2", "a !close",
+        "wait 0.3", "bh call inventory getContents", "bh call playerInventory getContents"]},
+    *({"name": f"custom-limit-{name}", "events": ("InventoryClickEvent", "InventoryDragEvent", "InventoryCloseEvent"), "steps": [
+        survival(), "bh call playerInventory clear", give("DIRTx40"), give("ENDER_PEARLx16", 1), give("DIAMOND_SWORD", 2), *opened, "wait 0.5",
+        "bh call top clear", f"bh call top setMaxStackSize {limit}", "wait 0.2",
+        *(s for step in (f"a !shift {own + 27}", f"a !shift {own + 28}", f"a !shift {own + 29}", "a !shift 0", f"a !number {last} 0", f"a !number 0 {last}",
+                         f"a !click {own + 27}", f"a !drag 0 1 {last}", "a !click 1 1", "a !click 1", "a !press pickup_all 1 0")
+          for s in (step, "wait 0.2", "bh seq top getContents;playerInventory getContents;playerA getItemOnCursor")),
+        "a !close", "wait 0.5", "bh call playerInventory getContents", *QUIET_ITEM_KILL]}
+      for name, opened, own, last, limit in (
+          ("players", [f"bh call {OPEN_MENU}"], 27, 26, 4), ("players-one", [f"bh call {OPEN_MENU}"], 27, 26, 1),
+          ("players-hopper", ["bh shop create hopper"], 5, 4, 4), ("players-dispenser", ["bh shop create dispenser"], 9, 8, 4))),
     {"name": "custom-inventory", "steps": ["bh call playerA openInventory @inventory", "wait 1", "a !click 0",
                                            "a !click 0", "a !click 4", "a !click 30", "a !close"]},
     {"name": "custom-inventory-cancel", "steps": ["bh policy InventoryClickEvent cancel",
@@ -2671,6 +2788,7 @@ SCENARIOS = [
           ("entity", ("@tag=bent setHealth 3", "@tag=bent getHealth", "playerA setLevel 7", "playerA getLevel",
                       "playerInventory setItem 5 DIRTx2", "playerInventory getItem 5")))),
     *PHYSICS,
+    *MOB_DETAILS,
     *({"name": f"loot-event-{kind}", "steps": [
         "bh call playerInventory setItem 3 STONEx5",
         f'con summon {kind} 2 200 2 {{Tags:["bent"],NoGravity:1b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',

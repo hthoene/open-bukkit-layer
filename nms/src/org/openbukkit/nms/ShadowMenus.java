@@ -212,7 +212,8 @@ final class ShadowMenus {
                             menu,
                             click.slotNum(),
                             click.buttonNum(),
-                            click.containerInput().ordinal())) {
+                            click.containerInput().ordinal(),
+                            (int) Fields.get(menu, AbstractContainerMenu.class, "quickcraftStatus") != 0)) {
                 ShadowInventories.inMenus(menu::sendAllDataToRemote);
                 return;
             }
@@ -252,7 +253,8 @@ final class ShadowMenus {
             boolean allowed;
             if (slots.size() == 1) {
                 allowed = Nms.host()
-                        .menuClick(p, menu, slots.iterator().next().index, type, ContainerInput.PICKUP.ordinal());
+                        .menuClick(
+                                p, menu, slots.iterator().next().index, type, ContainerInput.PICKUP.ordinal(), false);
             } else {
                 Map<Integer, ItemStack> results = new java.util.TreeMap<>();
                 int left = old.getCount();

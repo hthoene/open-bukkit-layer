@@ -386,6 +386,12 @@ final class VEntityProjectiles {
 
         @Override
         default void setTarget(Entity target) {
+            if (VEntityKinds.live(this, VEntityMobState.DETAILS)
+                    && (target == null || getWorld().equals(target.getWorld()))) {
+                // The bullet turns to it now.
+                VEntityMobState.setEntity(this, VEntityMobState.BULLET_TARGET, target, "ShulkerBullet.setTarget");
+                return;
+            }
             owner(this, "Target", target, "a shulker bullet's target");
         }
 

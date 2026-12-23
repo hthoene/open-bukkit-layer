@@ -336,7 +336,9 @@ final class Recorder implements Listener {
             return false;
         }
         World main = Bukkit.getWorlds().get(0);
-        return l.getWorld() != main || Math.abs(l.getX()) > 32 || Math.abs(l.getZ()) > 32 || l.getY() < Fixture.Y - 40;
+        // Nothing of the world's own is below it: what falls out there is a scenario's.
+        boolean below = l.getY() < Fixture.Y - 40 && l.getY() >= main.getMinHeight();
+        return l.getWorld() != main || Math.abs(l.getX()) > 32 || Math.abs(l.getZ()) > 32 || below;
     }
 
     static List<Method> gettersOf(Class<?> c) {

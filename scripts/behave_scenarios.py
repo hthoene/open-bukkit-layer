@@ -168,6 +168,12 @@ PICKUP_LEFT = ("con execute if entity @e[tag=bpick] run say lies there", 'con ex
                "bh call playerA getCanPickupItems", "bh call playerInventory getContents")
 CLICK_EVENTS = ("InventoryClickEvent", "InventoryDragEvent", "PlayerDropItemEvent", "ItemSpawnEvent", "EntityPickupItemEvent")
 RESULT_EVENTS = (*MENU_EVENTS, "InventoryClickEvent", "InventoryDragEvent", "CraftItemEvent")
+CRAFTS = ("ItemCraftedEvent", "CraftItemEvent", "SmithItemEvent", "InventoryClickEvent", "PrepareItemCraftEvent",
+          "PlayerStatisticIncrementEvent", "PlayerRecipeDiscoverEvent", "PlayerAdvancementDoneEvent", "PlayerDropItemEvent",
+          "CrafterCraftEvent")
+# A survival player with nothing but room for a part of one craft, and what it has after a craft.
+FULL = [survival(), "bh call playerInventory clear", *(give("DIRTx64", i) for i in range(1, 36)), give("OAK_PLANKSx62")]
+CRAFTED = ["wait 0.3", "bh call top getContents", "bh call playerInventory getContents", "bh call playerA getItemOnCursor"]
 HOPPER_EVENTS = ("HopperInventorySearchEvent", "InventoryMoveItemEvent", "InventoryPickupItemEvent")
 BEACON_EVENTS = ("BeaconActivatedEvent", "BeaconDeactivatedEvent", "BlockBreakEvent")
 SHOTS = ("EntityShootBowEvent",)
@@ -721,6 +727,43 @@ SCENARIOS = [
         "bh call top firstEmpty", "bh call top addItem #0", "a !click 37", "wait 0.3", "a !click 1", "wait 0.3", "bh call top getContents",
         "bh call top firstEmpty", "a !click 0", "wait 0.3", "a !click 38", "wait 0.3", "bh policy CraftItemEvent cancel", "a !click 0", "wait 0.3",
         "bh policy CraftItemEvent none", "a !shift 0", "wait 0.5", "a !close", "wait 0.5", "bh call playerInventory getContents"]},
+    # Every way to take what a crafting table or the player's own grid makes: one event per craft, in the order of the
+    # statistics, and every item once.
+    *({"name": f"crafted-{kind}-{way}", "events": CRAFTS, "steps": [
+        "con kill @e[type=item]", "con recipe take pt00000 *", *first, "bh call playerInventory clear", survival(), *open_grid,
+        *steps, *CRAFTED, "a !close", "wait 0.5", "bh call playerInventory getContents", "con kill @e[type=item]"]}
+      for kind, first, open_grid in (("table", ["con setblock 1 200 1 crafting_table"], ["a !use 1 200 1 1", "wait 0.5"]), ("own", [], []))
+      for way, steps in (
+          ("shift", ["bh call view setItem 1 OAK_LOGx5", "wait 0.3", "a !shift 0"]),
+          ("click", ["bh call view setItem 1 OAK_LOGx5", "wait 0.3", "a !click 0", "wait 0.3", "a !click 0"]),
+          ("key", ["bh call view setItem 1 OAK_LOGx5", "wait 0.3", "a !number 0 3", "wait 0.3", "a !number 0 3", "wait 0.3", "a !number 0 40"]),
+          ("throw", ["bh call view setItem 1 OAK_LOGx5", "wait 0.3", "a !press throw 0 0", "wait 0.3", "a !press throw 0 1"]),
+          ("rest", [*(f"bh call view setItem {i} HONEY_BOTTLEx3" for i in ((1, 2, 4, 5) if kind == "table" else (1, 2, 3, 4))),
+                    "wait 0.3", "a !shift 0"]),
+          ("full", [*FULL, "bh call view setItem 1 OAK_LOGx5", "wait 0.3", "a !shift 0", *CRAFTED, "a !shift 0"]))),
+    {"name": "crafted-table-buckets", "events": CRAFTS, "steps": [
+        survival(), "bh call playerInventory clear", "con setblock 1 200 1 crafting_table", "a !use 1 200 1 1", "wait 0.5",
+        *(f"bh call view setItem {i} {m}" for i, m in enumerate(("MILK_BUCKET",) * 3 + ("SUGAR", "EGG", "SUGAR") + ("WHEAT",) * 3, 1)),
+        "wait 0.3", "a !shift 0", *CRAFTED, "a !close", "wait 0.5", "bh call playerInventory getContents"]},
+    {"name": "crafted-stations", "events": CRAFTS, "steps": [
+        "con recipe take pt00000 *", survival(), "bh call playerInventory clear", give("STONEx4"), "con setblock 1 200 1 stonecutter",
+        "a !use 1 200 1 1", "wait 0.5", "a !shift 29", "wait 0.3", "a !button 0", "wait 0.3", "a !shift 1", *CRAFTED, "a !close",
+        "bh call playerInventory clear", give("NETHERITE_UPGRADE_SMITHING_TEMPLATEx2"), give("DIAMOND_SWORD", 1), give("NETHERITE_INGOTx2", 2),
+        "con setblock 1 200 1 smithing_table", "a !use 1 200 1 1", "wait 0.5", "a !shift 31", "a !shift 32", "a !shift 33", "wait 0.3",
+        "a !shift 3", *CRAFTED, "a !close", "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:3}]}",
+        "a !use 1 200 1 1", "wait 0.5", "a !shift 45", *CRAFTED, "a !close", "con setblock 1 200 2 redstone_block", "wait 1",
+        "con setblock 1 200 2 air", *emptied(1), "con kill @e[type=item]"]},
+    # What listeners do to the cursor, the inventory and the grid during a craft holds, and no item comes back.
+    *({"name": f"crafted-{kind}-{way}-writes", "events": CRAFTS, "steps": [
+        survival(), "bh call playerInventory clear", *open_grid, "bh call view setItem 1 OAK_LOGx3", "wait 0.3",
+        inside("ItemCraftedEvent", *calls), *steps, *CRAFTED, "a !close", "wait 0.5", "bh call playerInventory getContents"]}
+      for kind, open_grid in (("table", ["con setblock 1 200 1 crafting_table", "a !use 1 200 1 1", "wait 0.5"]), ("own", []))
+      for way, calls, steps in (
+          ("cursor", ("playerA setItemOnCursor DIAMONDx2",), ["a !click 0"]),
+          ("merge", ("playerA setItemOnCursor DIAMONDx2",), ["bh call playerA setItemOnCursor OAK_PLANKSx3", "wait 0.3", "a !click 0"]),
+          ("key", ("playerInventory setItem 3 DIAMONDx2",), ["a !number 0 3"]),
+          ("shift", ("playerInventory setItem 8 DIAMONDx2",), ["a !shift 0"]),
+          ("grid", ("view setItem 1 OAK_LOGx1",), ["a !shift 0"]))),
     # The same in the open menu of a block that is gone.
     {"name": "menu-shop-gone", "events": MENU_EVENTS, "steps": [
         *(s for block, own in (("barrel", 27), ("furnace", 3)) for s in (

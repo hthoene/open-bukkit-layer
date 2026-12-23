@@ -146,6 +146,7 @@ final class EventStates {
                 SoulEvents.EVENT_INVENTORY_CLOSE,
                 SoulEvents.EVENT_CRAFT_PREPARE,
                 SoulEvents.EVENT_CRAFT_ITEM,
+                SoulEvents.EVENT_ITEM_CRAFTED,
                 SoulEvents.EVENT_ANVIL_PREPARE,
                 SoulEvents.EVENT_ENCHANT_ITEM,
                 SoulEvents.EVENT_PREPARE_RESULT,

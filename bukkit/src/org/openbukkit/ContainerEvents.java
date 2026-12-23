@@ -59,7 +59,9 @@ final class ContainerEvents {
         m.put(CraftItemEvent.class, SoulEvents.EVENT_CRAFT_ITEM);
         m.put(PrepareAnvilEvent.class, SoulEvents.EVENT_ANVIL_PREPARE);
         m.put(PrepareHopperTransferEvent.class, SoulEvents.EVENT_INVENTORY_MOVE_ITEM);
-        m.put(ItemCraftedEvent.class, SoulEvents.EVENT_CRAFT_ITEM);
+        m.put(
+                ItemCraftedEvent.class,
+                NativeProps.hasEvents63() ? SoulEvents.EVENT_ITEM_CRAFTED : SoulEvents.EVENT_CRAFT_ITEM);
     }
 
     static Events.State create(int kind, MemorySegment h) {
@@ -70,6 +72,7 @@ final class ContainerEvents {
             case SoulEvents.EVENT_BREW -> brew(h.reinterpret(SoulEvents.BrewEvent.SIZE));
             case SoulEvents.EVENT_INVENTORY_MOVE_ITEM -> move(h.reinterpret(SoulEvents.ItemMoveEvent.SIZE));
             case SoulEvents.EVENT_CRAFT_ITEM -> craft(h.reinterpret(SoulEvents.CraftEvent.SIZE));
+            case SoulEvents.EVENT_ITEM_CRAFTED -> crafted(h.reinterpret(SoulEvents.PlayerItemEvent.SIZE));
             case SoulEvents.EVENT_ANVIL_PREPARE -> AnvilPrepare.of(h.reinterpret(SoulEvents.AnvilPrepareEvent.SIZE));
             default -> null;
         };
@@ -241,13 +244,44 @@ final class ContainerEvents {
         return -1;
     }
 
+    /** {@code ItemCraftedEvent}, once per craft while the click runs. */
+    private static Events.State crafted(MemorySegment e) {
+        VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.PlayerItemEvent.player));
+        return p == null || !Events.listens(ItemCraftedEvent.class)
+                ? null
+                : EventStates.Fire.of(
+                        e, new ItemCraftedEvent(p, WorldEvents.stack(e, SoulEvents.PlayerItemEvent.item)));
+    }
+
     /**
-     * {@code CraftItemEvent} (a plain click event when the recipe is unknown), then Paper's {@code
-     * ItemCraftedEvent} when the craft was not cancelled.
+     * What a click on a crafting result does, as Paper names it: nothing is ever placed there, so a stack on the
+     * cursor takes the result when both fit together, and a number key needs its hotbar slot empty.
+     */
+    private static InventoryAction craftAction(VPlayer p, ClickType click, int button, ItemStack result) {
+        ItemStack cursor = p.getItemOnCursor();
+        return switch (click) {
+            case NUMBER_KEY, SWAP_OFFHAND -> {
+                ItemStack there = p.getInventory().getItem(button);
+                yield there == null || there.isEmpty() ? InventoryAction.HOTBAR_SWAP : InventoryAction.NOTHING;
+            }
+            case LEFT, RIGHT ->
+                cursor.isEmpty()
+                        ? WorldEvents.action(click, result, cursor, 0)
+                        : cursor.isSimilar(result)
+                                        && result.getAmount() + cursor.getAmount() <= cursor.getMaxStackSize()
+                                ? InventoryAction.PICKUP_ALL
+                                : InventoryAction.NOTHING;
+            default -> WorldEvents.action(click, result, cursor, 0);
+        };
+    }
+
+    /**
+     * {@code CraftItemEvent} (a plain click event when the recipe is unknown), then on a server before events 1.60
+     * Paper's {@code ItemCraftedEvent} once when the craft was not cancelled.
      */
     private static Events.State craft(MemorySegment e) {
         VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.CraftEvent.player));
-        boolean crafted = Events.listens(ItemCraftedEvent.class);
+        boolean crafted = !NativeProps.hasEvents63() && Events.listens(ItemCraftedEvent.class);
         if (p == null || !crafted && !Events.listens(CraftItemEvent.class)) {
             return null;
         }
@@ -255,14 +289,15 @@ final class ContainerEvents {
         InventoryClickEvent event = null;
         if (Events.listens(CraftItemEvent.class)) {
             InventoryView view = p.getOpenInventory();
-            NamespacedKey key = NamespacedKey.fromString(str(e, SoulEvents.CraftEvent.recipe));
-            Recipe recipe = key == null ? null : Layer.server.getRecipe(key);
+            NamespacedKey name = NamespacedKey.fromString(str(e, SoulEvents.CraftEvent.recipe));
+            Recipe recipe = name == null ? null : Layer.server.getRecipe(name);
             int button = e.get(JAVA_INT, SoulEvents.CraftEvent.button);
             ClickType click = WorldEvents.clickType(e.get(JAVA_INT, SoulEvents.CraftEvent.click), button, 0);
-            InventoryAction action = WorldEvents.action(click, result, p.getItemOnCursor(), 0);
+            InventoryAction action = craftAction(p, click, button, result);
+            int key = click == ClickType.NUMBER_KEY ? button : -1;
             event = recipe != null
-                    ? new CraftItemEvent(recipe, view, InventoryType.SlotType.RESULT, 0, click, action)
-                    : new InventoryClickEvent(view, InventoryType.SlotType.RESULT, 0, click, action);
+                    ? new CraftItemEvent(recipe, view, InventoryType.SlotType.RESULT, 0, click, action, key)
+                    : new InventoryClickEvent(view, InventoryType.SlotType.RESULT, 0, click, action, key);
         }
         EventStates.Fire fire = new EventStates.Fire(e, event == null ? List.of() : List.of(event), null);
         if (crafted && !result.isEmpty()) {

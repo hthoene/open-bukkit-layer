@@ -101,8 +101,8 @@ final class ContainerEvents {
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.SmeltEvent.pos));
         ItemStack result = WorldEvents.stack(e, SoulEvents.SmeltEvent.result);
-        FurnaceSmeltEvent event =
-                new FurnaceSmeltEvent(block, WorldEvents.stack(e, SoulEvents.SmeltEvent.input), result);
+        FurnaceSmeltEvent event = new FurnaceSmeltEvent(
+                block, WorldEvents.stack(e, SoulEvents.SmeltEvent.input), result, CookEvents.cooking(e));
         return EventStates.Fire.of(e, event, stackBack(e, SoulEvents.SmeltEvent.result, event::getResult, result));
     }
 

@@ -34,9 +34,9 @@ def survival(who="playerA"):
     return f"bh call {who} setGameMode SURVIVAL"
 
 
-def inside(event, *calls):
-    """The calls run inside the next handler of the event."""
-    return f"bh policy {event} call:" + "+".join(c.replace(" ", ":") for c in calls)
+def inside(event, *calls, at=None):
+    """The calls run inside the next handler of the event (about the block at "x,y,z")."""
+    return f"bh policy {event} " + (f"at:{at}:" if at else "") + "call:" + "+".join(c.replace(" ", ":") for c in calls)
 
 
 OPEN_MENU = "playerA openInventory @inventory"
@@ -1540,8 +1540,9 @@ SCENARIOS = [
     # Reads inside the handlers of other events.
     *({"name": f"loot-in-{event}", "steps": [
         "con setblock 5 200 5 chest{LootTable:'minecraft:chests/simple_dungeon',LootTableSeed:7L}", *before,
-        inside(event, "@tile=5,200,5 getItem 0", "@tile=5,200,5 isEmpty"), *steps, "wait 0.3",
-        *([] if event == "BlockRedstoneEvent" else ["bh call @live:5,200,5 getLootTable"])]}
+        inside(event, "@tile=5,200,5 getItem 0", "@tile=5,200,5 isEmpty", at="1,200,1" if event == "BlockPhysicsEvent" else None),
+        *steps, "wait 0.3",
+        "bh call @live:5,200,5 getLootTable"]}
       for event, before, steps in (
           ("PlayerInteractEvent", ["con setblock 1 200 1 stone"], ["a !use 1 200 1 1"]),
           ("BlockPlaceEvent", [give("STONEx4")], ["a !use 1 199 1 1"]),
@@ -1552,8 +1553,27 @@ SCENARIOS = [
           ("PlayerCommandPreprocessEvent", [], ["a /bcmd inside"]),
           ("PlayerDropItemEvent", [give("STONEx4")], ["a !drop", *QUIET_ITEM_KILL]),
           ("BlockRedstoneEvent", ["con setblock 1 200 1 redstone_lamp"], ["con setblock 1 201 1 redstone_block"]),
+          ("BlockPhysicsEvent", ["con setblock 1 200 1 redstone_lamp"], ["con setblock 1 201 1 redstone_block"]),
           ("EntityDamageEvent", ["con summon bat 1 200 1 {Tags:[\"bent\"],NoAI:1b}"], ["con damage @e[tag=bent,limit=1] 1", "con kill @e[tag=bent]"]),
           ("EntitySpawnEvent", [], ["con summon bat 1 200 1 {Tags:[\"bent\"],NoAI:1b}", "con kill @e[tag=bent]"]))),
+    # Writes inside a lamp's redstone and block physics events: at once, before the lamp and the
+    # other blocks around the redstone block go on.
+    *({"name": f"write-{what}-in-{event}", "steps": [
+        "con setblock 5 200 5 chest", 'con summon bat 8 200 8 {Tags:["bent"],NoAI:1b,Silent:1b}', "con setblock 1 200 1 redstone_lamp",
+        inside(event, *calls, at="1,200,1"), "con setblock 1 201 1 redstone_block", "wait 0.5",
+        *(f"bh call {c}" for c in ("world getType 1 200 1", "world getType 1 201 1", "world getType 5 200 5", "world getType 5 201 5",
+                                   "@tile:5,200,5 getContents", "@tag:bent getHealth", "playerA getLevel", "playerInventory getItem 5")),
+        "con execute if entity @e[type=item,distance=..20] run say dropped", *QUIET_ITEM_KILL, "con kill @e[tag=bent]"]}
+      for event in ("BlockRedstoneEvent", "BlockPhysicsEvent")
+      for what, calls in (
+          ("block", ("world setType 5 201 5 STONE", "world getType 5 201 5", "world setType 5 201 5 DIRT", "world getType 5 201 5")),
+          ("own-block", ("world setType 1 200 1 STONE", "world getType 1 200 1")),
+          ("next-block", ("world setType 1 201 0 REDSTONE_LAMP", "world getType 1 201 0")),
+          ("source", ("world setType 1 201 1 AIR", "world getType 1 201 1", "world getType 1 200 1")),
+          ("container", ("@tile=5,200,5 setItem 3 DIRTx2", "@tile=5,200,5 getItem 3", "@tile=5,200,5 addItem DIRTx3", "@tile=5,200,5 getContents")),
+          ("filled-block", ("@tile=5,200,5 setItem 3 DIRTx2", "world setType 5 200 5 AIR", "world getType 5 200 5")),
+          ("entity", ("@tag=bent setHealth 3", "@tag=bent getHealth", "playerA setLevel 7", "playerA getLevel",
+                      "playerInventory setItem 5 DIRTx2", "playerInventory getItem 5")))),
     *({"name": f"loot-event-{kind}", "steps": [
         "bh call playerInventory setItem 3 STONEx5",
         f'con summon {kind} 2 200 2 {{Tags:["bent"],NoGravity:1b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',

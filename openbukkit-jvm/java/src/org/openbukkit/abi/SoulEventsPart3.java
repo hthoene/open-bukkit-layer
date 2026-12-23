@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.59, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.60, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
@@ -93,16 +93,22 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record PhysicsBatchEvent: layout, size and field offsets. */
     public static final class PhysicsBatchEvent {
         private PhysicsBatchEvent() {}
-        public static final long SIZE = 40;
+        public static final long SIZE = 56;
         public static final long header = 0;
         public static final long world = 12;
         public static final long source_state = 20;
         public static final long entries = 24;
+        public static final long changed = 40;
+        public static final long fired = 48;
+        public static final long reserved = 52;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
             JAVA_INT.withName("source_state"),
-            SoulCore.Items.LAYOUT.withName("entries")).withName("PhysicsBatchEvent");
+            SoulCore.Items.LAYOUT.withName("entries"),
+            ADDRESS.withName("changed"),
+            JAVA_INT.withName("fired"),
+            JAVA_INT.withName("reserved")).withName("PhysicsBatchEvent");
     }
 
     /** Record PhysicsEntry: layout, size and field offsets. */

@@ -357,6 +357,8 @@ public final class BehavePlugin extends JavaPlugin {
                 return Float.parseFloat(w);
             } else if (c == boolean.class || c == Boolean.class) {
                 return w.equals("true") || w.equals("false") ? Boolean.parseBoolean(w) : NO;
+            } else if (c == java.util.UUID.class) {
+                return java.util.UUID.fromString(w);
             } else if (c == String.class) {
                 return w.replace('_', ' ');
             } else if (Component.class.isAssignableFrom(c)) {

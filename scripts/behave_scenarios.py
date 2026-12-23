@@ -24,6 +24,7 @@ Besides the fixed scenarios, stories(seed, count) makes seeded connected ones (s
 import hashlib
 import random
 import re
+import uuid
 
 
 def give(material, slot=0):
@@ -166,6 +167,24 @@ VILLAGER_FULL = ',Inventory:[{id:"minecraft:bread",count:60},' + ",".join(['{id:
 PICKUP_LEFT = ("con execute if entity @e[tag=bpick] run say lies there", 'con execute as @e[tag=bpick] run data get entity @s Item',
                "con execute as @e[tag=bpick] run data get entity @s PickupDelay",
                "bh call playerA getCanPickupItems", "bh call playerInventory getContents")
+STONES_LEFT = (*PICKUP_LEFT, *(f"con execute if items entity @e[tag=bpick] contents *[count={n}] run say {n} lie there" for n in (1, 2, 3, 5)))
+PICKUP_STAGES = (("attempt", "PlayerAttemptPickupItemEvent"), ("player-event", "PlayerPickupItemEvent"), ("entity-event", "EntityPickupItemEvent"))
+# No room for a stone, room for two of three, and one slot free again.
+FULL = ("con item replace entity pt00000 container.0 with stone 64", "con give pt00000 dirt 2240")
+PART = ("con item replace entity pt00000 container.0 with stone 62", FULL[1])
+FREED = ("con item replace entity pt00000 container.5 with air",)
+PLAYER_A = uuid.UUID(bytes=hashlib.md5(b"OfflinePlayer:pt00000").digest(), version=3)
+# The three stones of somebody else, and of nobody again.
+FOREIGN = AT_FEET[0].replace("Item:", "Owner:[I;1,2,3,4],Item:")
+DISOWN = ("con execute as @e[tag=bpick] run data remove entity @s Owner",)
+
+
+def holding(mob, hand, head=None, more=""):
+    """A mob (MOB) that drops what it wears when it takes something else."""
+    head = f',head:{{id:"{head}"}}' if head else ""
+    return MOB.format(mob, f',equipment:{{mainhand:{{id:"{hand}"}}{head}}},drop_chances:{{mainhand:2.0f,head:2.0f}}{more}')
+
+
 CLICK_EVENTS = ("InventoryClickEvent", "InventoryDragEvent", "PlayerDropItemEvent", "ItemSpawnEvent", "EntityPickupItemEvent")
 RESULT_EVENTS = (*MENU_EVENTS, "InventoryClickEvent", "InventoryDragEvent", "CraftItemEvent")
 CRAFTS = ("ItemCraftedEvent", "CraftItemEvent", "SmithItemEvent", "InventoryClickEvent", "PrepareItemCraftEvent",
@@ -1901,7 +1920,7 @@ SCENARIOS = [
     # setFlyAtPlayer: whether the clients see the item fly to the player, taken or not.
     # The value counts from the pool of booleans: 0 is true, 1 is false.
     *[{"name": f"pickup-fly-{name}", "distinct": True, "events": PICKUP_EVENTS, "steps": [
-        *NO_PICKUP[:2], *before, "clients pickup", *AT_FEET, "clients pickup", *PICKUP_LEFT,
+        *NO_PICKUP[:2], *before, "clients forget", *AT_FEET, "clients pickup", *PICKUP_LEFT,
         "bh policy clear", "wait 1", "clients pickup", *PICKUP_LEFT]}
       for name, before in (
         ("default", ()),
@@ -1916,6 +1935,61 @@ SCENARIOS = [
         ("blocked-on", ("bh call playerA setCanPickupItems false", "bh policy PlayerPickupItemEvent set:setFlyAtPlayer:0")),
         ("blocked-cancel-on", ("bh call playerA setCanPickupItems false",
                                "bh policy PlayerAttemptPickupItemEvent cancel+set:setFlyAtPlayer:0")))],
+    # An item the player cannot take: nothing fits, or it belongs to somebody else (every tick the player touches it).
+    *[{"name": f"pickup-attempt-{name}", "distinct": True, "events": (*PICKUP_EVENTS, "EntityRemoveEvent"), "steps": [
+        *NO_PICKUP[:2], *before, "clients forget", at_feet, "wait 1", *(() if before[:2] == PART else ("clients pickup",)), *STONES_LEFT,
+        "bh policy clear", *after, "wait 1", *STONES_LEFT, "con kill @e[type=item]"]}
+      for name, before, at_feet, after in (
+        ("full", FULL, AT_FEET[0], FREED),
+        ("full-creative", (*FULL, "bh call playerA setGameMode CREATIVE"), AT_FEET[0], FREED),
+        ("full-cancel", (*FULL, "bh policy PlayerAttemptPickupItemEvent cancel"), AT_FEET[0], FREED),
+        ("full-cancel-on", (*FULL, "bh policy PlayerAttemptPickupItemEvent cancel+set:setFlyAtPlayer:0"), AT_FEET[0], FREED),
+        ("full-remove", (*FULL, inside("PlayerAttemptPickupItemEvent", "@tag=bpick remove")), AT_FEET[0], ()),
+        ("full-swap", (*FULL, inside("PlayerAttemptPickupItemEvent", "@tag=bpick remove", "playerInventory setItem 1 STONEx3")), AT_FEET[0], ()),
+        ("full-other-item", (*FULL, inside("PlayerAttemptPickupItemEvent", "@tag=bpick setItemStack OAK_LOGx5")), AT_FEET[0], FREED),
+        ("foreign", (), FOREIGN, DISOWN), ("foreign-full", FULL, FOREIGN, FREED), ("foreign-part", PART, FOREIGN, DISOWN),
+        ("foreign-cancel", ("bh policy EntityPickupItemEvent cancel",), FOREIGN, DISOWN),
+        ("foreign-fly", ("bh policy PlayerPickupItemEvent cancel+set:setFlyAtPlayer:0",), FOREIGN, DISOWN),
+        ("foreign-remove", (inside("EntityPickupItemEvent", "@tag=bpick remove"),), FOREIGN, ()),
+        *((f"foreign-give-{which}", (inside(event, f"@tag=bpick setOwner {PLAYER_A}"),), FOREIGN, ()) for which, event in PICKUP_STAGES),
+        *((f"delay-{which}", (inside(event, "@tag=bpick setPickupDelay 2000"),), AT_FEET[0], ()) for which, event in PICKUP_STAGES),
+        ("part", PART, AT_FEET[0], ("con clear pt00000 dirt 64",)))],
+    # Items mobs do not want: what they hold is better, or they do not eat it. A listener may allow them all the same;
+    # mob_griefing off ends the pickups before the mob takes back what it dropped.
+    *[{"name": f"mob-unwanted-{group}{how}", "distinct": True, "events": ("EntityPickupItemEvent",), "steps": [
+        "con kill @e[type=item]", "bh call playerA setGameMode CREATIVE",
+        *(["bh policy EntityPickupItemEvent uncancel"] if how else []), *(s for name, mob, item, count, held in mobs for s in (
+            "clients forget", "con gamerule mob_griefing true", f"con summon {mob}",
+            f'con summon item 5.5 200 5.5 {{Tags:["bpick"],Item:{{id:"minecraft:{item}",count:{count}}},Motion:[0.0,0.0,0.0]}}', "wait 0.3",
+            "con gamerule mob_griefing false", "clients pickup",
+            f"con execute if items entity @e[tag=bpick] contents {item}[count={count}] run say {name} all lie there",
+            f"con execute if items entity @e[tag=bmob] weapon.mainhand {item} run say {name} holds it",
+            f"con execute if items entity @e[type=item,tag=!bpick] contents {held} run say {name} dropped its own",
+            "con kill @e[tag=bmob]", "con kill @e[type=item]")), "con gamerule mob_griefing true"]}
+      for how in ("", "-allow") for group, mobs in (
+        ("monsters", (
+            ("sword", holding("zombie", "diamond_sword"), "iron_sword", 1, "diamond_sword"),
+            ("helmet", holding("husk", "diamond_sword", "diamond_helmet"), "leather_helmet", 1, "diamond_sword"),
+            ("ink", MOB.format("zombie_villager", ""), "glow_ink_sac", 1, "air"), ("zombie-ink", MOB.format("zombie", ""), "glow_ink_sac", 1, "air"),
+            ("skeleton", holding("skeleton", "bow"), "stone", 5, "bow"),
+            ("piglin", holding("piglin", "golden_sword", more=",IsImmuneToZombification:1b"), "wooden_sword", 1, "golden_sword"),
+            ("brute", holding("piglin_brute", "golden_axe", more=",IsImmuneToZombification:1b"), "golden_axe", 1, "golden_axe"),
+            ("pillager", holding("pillager", "crossbow", "white_banner"), "red_banner", 5, "crossbow"),
+            ("vindicator", holding("vindicator", "iron_axe"), "stone", 5, "iron_axe"),
+            ("enderman", holding("enderman", "diamond_sword"), "stone", 5, "diamond_sword"),
+            ("sulfur-cube", MOB.format("sulfur_cube", ""), "iron_sword", 1, "air"))),
+        ("animals", (
+            ("fox", holding("fox", "apple"), "stone", 5, "apple"), ("dolphin", holding("dolphin", "cod"), "stone", 5, "cod"),
+            ("panda", MOB.format("panda", ""), "stone", 5, "air"), ("villager", MOB.format("villager", ""), "stone", 5, "air"),
+            ("allay", holding("allay", "stone"), "dirt", 5, "stone"), ("cow", MOB.format("cow", ""), "iron_sword", 1, "air"),
+            ("saddle", MOB.format("horse", ',equipment:{saddle:{id:"saddle"}},drop_chances:{saddle:2.0f}'), "saddle", 1, "saddle"))))],
+    # A young panda takes bamboo like a grown one.
+    {"name": "mob-pickup-young-panda", "distinct": True, "events": ("EntityPickupItemEvent",), "steps": [
+        "con kill @e[type=item]", "bh call playerA setGameMode CREATIVE", "con gamerule mob_griefing true",
+        f'con summon {MOB.format("panda", ",Age:-9000")}',
+        'con summon item 5.5 200 5.5 {Tags:["bpick"],Item:{id:"minecraft:bamboo",count:5},Motion:[0.0,0.0,0.0]}', "wait 0.5",
+        "con execute if entity @e[tag=bpick] run say lies there",
+        "con execute if items entity @e[tag=bmob] weapon.mainhand bamboo[count=5] run say holds it", "con kill @e[tag=bmob]"]},
     # What EntityPickupItemEvent says is left when a mob takes a part of a stack.
     *[{"name": f"mob-remaining-{name}{how}", "distinct": True, "events": ("EntityPickupItemEvent",), "steps": [
         "con kill @e[type=item]", "bh call playerA setGameMode CREATIVE", "con gamerule mob_griefing true",

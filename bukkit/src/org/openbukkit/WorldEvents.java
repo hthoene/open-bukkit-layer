@@ -117,6 +117,8 @@ final class WorldEvents {
         // PlayerPickupArrowEvent shares the handler list of PlayerPickupItemEvent (the item kind).
         if (kinds.contains(SoulEvents.EVENT_ENTITY_PICKUP_ITEM)) {
             kinds.add(SoulEvents.EVENT_PLAYER_PICKUP_ARROW);
+            // Paper calls the pickup events for an item the player cannot take, too.
+            kinds.add(SoulEvents.EVENT_PLAYER_PICKUP_ATTEMPT);
         }
         // PlayerPickBlockEvent and PlayerPickEntityEvent share PlayerPickItemEvent's handler list.
         if (kinds.contains(SoulEvents.EVENT_PLAYER_PICK_BLOCK) || kinds.contains(SoulEvents.EVENT_PLAYER_PICK_ENTITY)) {

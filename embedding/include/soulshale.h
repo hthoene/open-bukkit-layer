@@ -98,6 +98,7 @@ typedef struct SoulEntityDropsEvent SoulEntityDropsEvent;
 typedef struct SoulEntityTargetEvent SoulEntityTargetEvent;
 typedef struct SoulExplodeEvent SoulExplodeEvent;
 typedef struct SoulPickupEvent SoulPickupEvent;
+typedef struct SoulPickupAttemptEvent SoulPickupAttemptEvent;
 typedef struct SoulTameEvent SoulTameEvent;
 typedef struct SoulBreedEvent SoulBreedEvent;
 typedef struct SoulPortalEvent SoulPortalEvent;
@@ -3727,6 +3728,38 @@ struct SoulPickupEvent {
     uint32_t count;
     /**
      * Since 1.61. One of `pickup_animation`; changeable, read for a player only.
+     */
+    uint32_t animation;
+};
+
+/**
+ * `PLAYER_PICKUP_ATTEMPT`. Since 1.64.
+ */
+struct SoulPickupAttemptEvent {
+    /**
+     * Header; cancellable.
+     */
+    SoulEventHeader header;
+    /**
+     * The player.
+     */
+    SoulUuid player;
+    /**
+     * The item entity (its stack: `entities.item`).
+     */
+    SoulUuid item_entity;
+    /**
+     * How many items the stack has.
+     */
+    uint32_t amount;
+    /**
+     * How many of them fit into the inventory: 0, or more where the item belongs to
+     * somebody else.
+     */
+    uint32_t fits;
+    /**
+     * One of `pickup_animation`; changeable: `ALWAYS` shows the item flying to the
+     * player when the event is cancelled.
      */
     uint32_t animation;
 };
@@ -13238,7 +13271,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 63
+#define SOUL_EVENTS_MINOR 64
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -15190,8 +15223,9 @@ struct SoulChunks {
      */
     SoulStatus (*set_ticket)(SoulContext *ctx, SoulWorldHandle world, int32_t x, int32_t z, SoulBool held);
     /**
-     * Captures a chunk for `capture_nbt`: a full chunk in memory as it is now (a shared
-     * copy, cheap), any other its saved record. Writes the capture's handle.
+     * Captures a chunk for `capture_nbt`: a full chunk in memory as it is now, with its
+     * current block entities (the blocks are a shared copy, only the block entities are
+     * copied on the owner), any other as it was last saved. Writes the capture's handle.
      * `status::INVALID_ARGUMENT` outside the world's coordinate limits.
      */
     /* Tier: extension. */
@@ -17521,6 +17555,7 @@ struct SoulTranslations {
 #define SOUL_EVENT_PERMISSIONS_CHANGED 317u
 #define SOUL_EVENT_PLAYER_PICK_BLOCK 318u
 #define SOUL_EVENT_PLAYER_PICK_ENTITY 319u
+#define SOUL_EVENT_PLAYER_PICKUP_ATTEMPT 328u
 #define SOUL_EVENT_ENTITIES_LOAD 1816u
 #define SOUL_EVENT_ENTITIES_UNLOAD 1817u
 #define SOUL_EVENT_SERVER_LIST_PING 2566u

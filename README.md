@@ -130,7 +130,8 @@ scripts/internals-scan.sh   # Paper internals the ~500 most used plugins use tha
 scripts/capabilities.sh     # capability matrix (docs/capabilities.md)
 scripts/embedding.sh        # bindings of other languages, runs each example host
 python3 scripts/provenance.py headers   # no foreign licence headers or Minecraft files
-python3 scripts/provenance.py clones    # clone detection against related projects (slow)
+python3 scripts/provenance.py clones    # clone detection against related projects (minutes at
+                            # first, then seconds; with --changed only the changed files)
 ```
 
 ## License

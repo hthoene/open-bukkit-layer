@@ -101,6 +101,17 @@ final class ItemCopies {
         change(read);
         out.add("moved: " + describe(inv.getItem(2)) + ", " + describe(inv.getItem(3)) + ", " + describe(copy));
 
+        // Built anew with the same content: a server may keep them as one, the slots stay apart.
+        for (int i = 0; i < 4; i++) {
+            inv.setItem(i, item(3, 4));
+        }
+        change(inv.getItem(0));
+        inv.getItem(1).setAmount(1);
+        inv.setItem(2, null);
+        inv.setItem(4, item(3, 4));
+        out.add("equal: " + describe(inv.getItem(0)) + ", " + describe(inv.getItem(1)) + ", " + describe(inv.getItem(2))
+                + ", " + describe(inv.getItem(3)) + ", " + describe(inv.getItem(4)));
+
         // More different stacks than a server may remember, each with two amounts, twice.
         int wrong = 0;
         for (int round = 0; round < 2; round++) {

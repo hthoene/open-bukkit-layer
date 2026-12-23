@@ -147,14 +147,37 @@ final class VItemMetaReading {
                 return components;
             }
         }
-        Map<String, Integer> positions = order;
-        List<Map.Entry<String, Object>> entries = new ArrayList<>(components.entrySet());
-        entries.sort(java.util.Comparator.comparingInt(e -> positions.getOrDefault(
-                e.getKey().startsWith("!") ? e.getKey().substring(1) : e.getKey(), Integer.MAX_VALUE)));
-        Map<String, Object> out = new LinkedHashMap<>();
-        entries.forEach(e -> out.put(e.getKey(), e.getValue()));
+        int n = components.size();
+        String[] keys = components.keySet().toArray(new String[n]);
+        int[] at = new int[n];
+        boolean sorted = true;
+        for (int i = 0; i < n; i++) {
+            String k = keys[i];
+            at[i] = order.getOrDefault(k.startsWith("!") ? k.substring(1) : k, Integer.MAX_VALUE);
+            sorted &= i == 0 || at[i - 1] <= at[i];
+        }
+        if (sorted) {
+            return components;
+        }
+        // a handful of entries: an insertion sort, stable for unknown components
+        for (int i = 1; i < n; i++) {
+            String k = keys[i];
+            int position = at[i];
+            int j = i;
+            for (; j > 0 && at[j - 1] > position; j--) {
+                keys[j] = keys[j - 1];
+                at[j] = at[j - 1];
+            }
+            keys[j] = k;
+            at[j] = position;
+        }
+        Map<String, Object> out = new LinkedHashMap<>(components.size() * 2);
+        for (String k : keys) {
+            out.put(k, components.get(k));
+        }
         return out;
     }
+
     /** A text of a configuration map: JSON as CraftBukkit writes it, else legacy text. */
     static Component configText(Object v) {
         String s = String.valueOf(v);

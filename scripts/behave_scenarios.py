@@ -47,10 +47,12 @@ NEAR_NPC = ["con tp pt00000 4.5 200 -3.5", "wait 1"]
 LOOT_ACCESS = ("getItem 0", "getItem 3", "getContents", "getStorageContents", "isEmpty", "firstEmpty", "first DIRT", "contains BREAD", "all BREAD",
                "addItem DIRTx2", "removeItem BREAD", "remove BREAD", "setItem 0 DIRTx2", "clear 0", "clear", "getViewers",
                "getMaxStackSize", "iterator")
+# Without the number of lying items, which merge at random.
+QUIET_ITEM_KILL = ["con gamerule send_command_feedback false", "con kill @e[type=item]", "con gamerule send_command_feedback true"]
 LOOT_BROKEN = ("BlockBreakEvent", "BlockDropItemEvent", "ItemSpawnEvent")
-# What a listener put into a broken container drops with its loot; gone before anybody picks it up.
+# What a listener put into a broken container drops with its loot.
 LOOT_DROPPED = ["wait 0.1", 'con execute if entity @e[type=item,nbt={Item:{id:"minecraft:dirt",count:3}}] run say dropped',
-                'con execute if entity @e[type=item,nbt={Item:{id:"minecraft:golden_horse_armor"}}] run say loot', "con kill @e[type=item]"]
+                'con execute if entity @e[type=item,nbt={Item:{id:"minecraft:golden_horse_armor"}}] run say loot', *QUIET_ITEM_KILL]
 # Every kind of container is measured with these, a chest and a chest minecart with all of them.
 LOOT_ACCESS_SHORT = ("getItem 0", "getItem 3", "getContents", "isEmpty", "first DIRT", "setItem 0 DIRTx2", "clear")
 
@@ -1266,10 +1268,10 @@ SCENARIOS = [
         f"con setblock 5 200 5 {'hopper[enabled=false]' if kind == 'hopper' else kind}{{LootTable:'minecraft:chests/simple_dungeon',LootTableSeed:7L}}",
         f"bh call @tile:5,200,5 {c}", "bh call @live:5,200,5 getLootTable", "bh call @tile:5,200,5 getContents")]}
       for kind in ("chest", "barrel", "hopper", "dispenser", "crafter", "shulker_box", "decorated_pot")),
-    *({"name": f"loot-{kind}-access", "steps": [s for c in (LOOT_ACCESS if kind == "chest_minecart" else LOOT_ACCESS_SHORT) for s in (
+    *({"name": f"loot-{kind}-access", "events": ("LootGenerateEvent",), "steps": [s for c in (LOOT_ACCESS if kind == "chest_minecart" else LOOT_ACCESS_SHORT) for s in (
         f'con summon {kind} 5 200 5 {{Tags:["bent"],NoGravity:1b,Enabled:0b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',
         f"bh call @taginv:bent {c}", "bh call @tag:bent getLootTable", "bh call @taginv:bent getContents",
-        "con data merge entity @e[tag=bent,limit=1] {Items:[]}", "con kill @e[tag=bent]", "con kill @e[type=item]")]}
+        "con data merge entity @e[tag=bent,limit=1] {Items:[]}", "con kill @e[tag=bent]", *QUIET_ITEM_KILL)]}
       for kind in ("oak_chest_boat", "chest_minecart", "hopper_minecart")),
     {"name": "loot-copy-access", "steps": [s for c in LOOT_ACCESS_SHORT for s in (
         "con setblock 5 200 5 air",
@@ -1294,7 +1296,9 @@ SCENARIOS = [
         inside("LootGenerateEvent", "event getLoot", "event getInventoryHolder", "playerInventory getItem 3", "playerInventory getContents",
                "playerInventory setItem 4 DIRTx2", "playerInventory getItem 4", "playerA getItemOnCursor", "playerA getOpenInventory",
                "@tile=2,200,2 getContents", "@tile=2,200,2 getItem 0", "@tile=2,200,2 setItem 26 DIRTx3", "@tile=2,200,2 getContents"),
-        *steps, "wait 0.3", "bh call playerInventory getContents", "a !close", "bh call @tile:2,200,2 getContents"]}
+        *steps, "wait 0.3", "bh call playerInventory getContents", "a !close",
+        # How far the hopper has come differs by a tick or two.
+        *([] if how == "hopper" else ["bh call @tile:2,200,2 getContents"])]}
       for how, seen, steps in (
           ("open", (), ["a !use 2 200 2 1"]),
           ("again", (), ["bh call playerA openInventory @inventory", "a !use 2 200 2 1"]),
@@ -1302,9 +1306,9 @@ SCENARIOS = [
           ("read", (), ["bh call @tile:2,200,2 getItem 0"]),
           # Without the hopper's events: the probe writes into the slots it finds empty in them.
           ("hopper", ("PlayerInventorySlotChangeEvent",), ["con setblock 2 199 2 hopper", "wait 1"]),
-          ("signal", (), ["con setblock 3 200 2 comparator[facing=west]", "con setblock 4 200 2 stone", "wait 0.5"]),
-          ("dig", LOOT_BROKEN, ["a !dig 2 200 2", *LOOT_DROPPED]),
-          ("break", LOOT_BROKEN, ["bh call world setType 2 200 2 AIR", *LOOT_DROPPED]))),
+          ("signal", ("PlayerInventorySlotChangeEvent",), ["con setblock 3 200 2 comparator[facing=west]", "con setblock 4 200 2 stone", "wait 0.5"]),
+          ("dig", LOOT_BROKEN, ["bh policy EntityPickupItemEvent cancel", "a !dig 2 200 2", *LOOT_DROPPED]),
+          ("break", LOOT_BROKEN, ["bh policy EntityPickupItemEvent cancel", "bh call world setType 2 200 2 AIR", *LOOT_DROPPED]))),
     # Reads inside the handlers of other events.
     *({"name": f"loot-in-{event}", "steps": [
         "con setblock 5 200 5 chest{LootTable:'minecraft:chests/simple_dungeon',LootTableSeed:7L}", *before,

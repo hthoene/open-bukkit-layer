@@ -1024,6 +1024,11 @@ SCENARIOS = [
         "con damage pt00000 3 minecraft:in_wall", "con damage pt00000 3 minecraft:in_wall",
         "con damage pt00000 5 minecraft:in_wall", "wait 0.2",
         "bh call playerA setMaximumNoDamageTicks 20", "bh call playerA setNoDamageTicks 0"]},
+    # Damage by a block (the void has none) names the same modifiers as any other.
+    {"name": "hurt-cooldown-void", "events": ("EntityDamageEvent", "EntityDamageByBlockEvent"), "steps": [
+        survival(), "bh call playerA setFoodLevel 10", "bh call playerA setMaximumNoDamageTicks 400",
+        "con damage pt00000 3 minecraft:out_of_world", "con damage pt00000 5 minecraft:out_of_world", "wait 0.2",
+        "bh call playerA setMaximumNoDamageTicks 20", "bh call playerA setNoDamageTicks 0"]},
     {"name": "hurt-cooldown-mob", "events": ("EntityDamageEvent", "EntityDamageByEntityEvent"), "steps": [
         "bh call villager setMaximumNoDamageTicks 400",
         "con damage @e[type=villager,limit=1] 3 minecraft:in_wall", "con damage @e[type=villager,limit=1] 3 minecraft:in_wall",

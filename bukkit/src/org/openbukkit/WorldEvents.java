@@ -836,40 +836,48 @@ final class WorldEvents {
             Entity damager = direct != null ? direct : attacker;
             EntityDamageEvent.DamageCause cause = damager == null ? kind.cause : kind.causeOf(damager);
             DamageSource built = source.build();
-            EntityDamageEvent byBlock =
-                    damager != null ? null : ProtectionEvents.byBlock(victim, typeKey, cause, built, amount);
+            // with the server's own reductions as modifiers: getFinalDamage is what it takes
+            DamageModifiers.Modifiers m =
+                    victim instanceof LivingEntity living ? modifiers(e, living, kind, amount) : null;
             EntityDamageEvent event;
-            if (victim instanceof LivingEntity living && byBlock == null) {
-                // with the server's own reductions as modifiers: getFinalDamage is what it takes
-                float protection =
-                        NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.protection) : 0f;
-                DamageModifiers.Modifiers m = NativeProps.hasEvents41()
-                        ? DamageModifiers.of(
-                                kind.tags,
-                                amount,
-                                protection,
-                                e.get(JAVA_INT, SoulEvents.EntityDamageEvent.helmet) != 0,
-                                e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.armor),
-                                e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.toughness),
-                                e.get(JAVA_INT, SoulEvents.EntityDamageEvent.resistance),
-                                e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.absorption))
-                        : DamageModifiers.of(living, type, amount, protection);
-                m = DamageModifiers.withCooldown(
-                        m,
-                        NativeProps.hasEvents57()
-                                ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.last_hurt)
-                                : DamageModifiers.cooldownReduction(living, kind.tags));
+            if (damager != null) {
                 boolean critical = direct instanceof AbstractArrow arrow && arrow.isCritical();
-                event = damager != null
+                event = m != null
                         ? new EntityDamageByEntityEvent(
                                 damager, victim, cause, built, m.values(), m.functions(), critical)
-                        : new EntityDamageEvent(victim, cause, built, m.values(), m.functions());
+                        : new EntityDamageByEntityEvent(damager, victim, cause, built, amount);
             } else {
-                event = damager != null
-                        ? new EntityDamageByEntityEvent(damager, victim, cause, built, amount)
-                        : byBlock != null ? byBlock : new EntityDamageEvent(victim, cause, built, amount);
+                event = ProtectionEvents.byBlock(victim, typeKey, cause, built, amount, m);
+                if (event == null) {
+                    event = m != null
+                            ? new EntityDamageEvent(victim, cause, built, m.values(), m.functions())
+                            : new EntityDamageEvent(victim, cause, built, amount);
+                }
             }
             return new Damage(e, event);
+        }
+
+        /** What the server takes off {@code amount} damage to {@code living}, as the event reports it. */
+        private static DamageModifiers.Modifiers modifiers(
+                MemorySegment e, LivingEntity living, DamageKind kind, double amount) {
+            float protection =
+                    NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.protection) : 0f;
+            DamageModifiers.Modifiers m = NativeProps.hasEvents41()
+                    ? DamageModifiers.of(
+                            kind.tags,
+                            amount,
+                            protection,
+                            e.get(JAVA_INT, SoulEvents.EntityDamageEvent.helmet) != 0,
+                            e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.armor),
+                            e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.toughness),
+                            e.get(JAVA_INT, SoulEvents.EntityDamageEvent.resistance),
+                            e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.absorption))
+                    : DamageModifiers.of(living, kind.type, amount, protection);
+            return DamageModifiers.withCooldown(
+                    m,
+                    NativeProps.hasEvents57()
+                            ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.last_hurt)
+                            : DamageModifiers.cooldownReduction(living, kind.tags));
         }
 
         @Override

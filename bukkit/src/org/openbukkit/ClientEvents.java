@@ -511,8 +511,17 @@ final class ClientEvents {
                 return;
             }
             if (bukkitCommand(line) != null) {
-                cancel(true);
                 String run = line.startsWith("/") ? line.substring(1) : line;
+                String blocked = VanillaDispatch.blockedLabel(run.split(" ", 2)[0]);
+                if (blocked != null) {
+                    line = VanillaDispatch.relabel(run, blocked);
+                    setText(
+                            header.get(ADDRESS, SoulEvents.ServerCommandEvent.command_out),
+                            line,
+                            SoulCore.TEXT_FORMAT_PLAIN);
+                    return;
+                }
+                cancel(true);
                 Commands.dispatchOnMain(sender, run);
                 return;
             }

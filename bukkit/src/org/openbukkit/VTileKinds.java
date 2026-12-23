@@ -1294,12 +1294,15 @@ final class VTileKinds {
 
         @Override
         public long getSeed() {
-            return get("LootTableSeed") instanceof Number n ? n.longValue() : 0;
+            Long kept = VContainerState.keptLoot(this, VLootRecords.Kept.SEED);
+            return kept != null ? kept : get("LootTableSeed") instanceof Number n ? n.longValue() : 0;
         }
 
         @Override
         public void setSeed(long seed) {
-            put("LootTableSeed", seed);
+            if (!VContainerState.keepLoot(this, VLootRecords.Kept.SEED, seed)) {
+                put("LootTableSeed", seed);
+            }
         }
 
         protected VBrushable(VWorld world, int x, int y, int z, int state) {

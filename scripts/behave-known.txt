@@ -157,4 +157,4 @@
 ^call calls @tag:bent\.(getSeed|hasBeenFilled|getLastFilled)\(\)$	open #2152: Paper remembers when a container's loot table was rolled and keeps its seed after that (also after setLootTable(null)); the core drops both with the table
 ^chat entity-command_block_minecart-api$	open #2152: CommandMinecart.setName names only the command block on Paper, here the whole cart (the /kill message shows it)
 ^(state entity-hopper_minecart-api entities|call calls @tag:bent\.getInventory\(\))$	open #2156: Paper's hopper minecart with a loot table takes the stone lying next to it into slot 0 over the rolled stack there; here the rolled stack and the stone both stay
-^state jump-api pt00000\.food$	open #2158: setFoodLevel for a player in creative mode right after a change of world is lost; the reset between the scenarios does that after death-cancel-world
+^call calls (view\.getSlotType\(int\)|top\.get(Storage)?Contents\(\))$	open #2165: Paper calls the input slots of the stations' menus CRAFTING or FUEL and gives their top inventory without the result slot; here they are CONTAINER, with one slot more

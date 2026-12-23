@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.66, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.67, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -280,6 +280,9 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_PLUGIN_ENABLE = 2569;
     public static final int EVENT_PLUGIN_DISABLE = 2570;
     public static final int EVENT_RESOURCES_RELOADED = 2571;
+    public static final int EVENT_PLUGIN_API_ADDED = 2572;
+    public static final int EVENT_PLUGIN_API_REMOVED = 2573;
+    public static final int EVENT_HANDLERS_CHANGED = 2574;
     public static final int EVENT_FIRST_CUSTOM = 65536;
 
     // Constants subscribe_flag.
@@ -291,6 +294,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int SUBSCRIBE_FLAG_SOLE = 32;
     public static final int SUBSCRIBE_FLAG_NOT_SOLE = 64;
     public static final int SUBSCRIBE_FLAG_BATCH_STOPS = 128;
+    public static final int SUBSCRIBE_FLAG_GENUINE = 256;
+    public static final int SUBSCRIBE_FLAG_RESTED = 512;
 
     // Constants item_frame_action.
     public static final int ITEM_FRAME_ACTION_PLACE = 0;
@@ -320,6 +325,11 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int INTERACT_LEFT_CLICK_BLOCK = 2;
     public static final int INTERACT_LEFT_CLICK_AIR = 3;
     public static final int INTERACT_PHYSICAL = 4;
+
+    // Constants click_part.
+    public static final int CLICK_PART_BLOCK = 1;
+    public static final int CLICK_PART_ITEM = 2;
+    public static final int CLICK_PART_PASS = 4;
 
     // Constants teleport_cause.
     public static final int TELEPORT_CAUSE_UNKNOWN = 0;
@@ -1017,7 +1027,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     /** Record InteractEvent: layout, size and field offsets. */
     public static final class InteractEvent {
         private InteractEvent() {}
-        public static final long SIZE = 112;
+        public static final long SIZE = 120;
         public static final long header = 0;
         public static final long world = 12;
         public static final long player = 24;
@@ -1029,6 +1039,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final long state = 72;
         public static final long cursor = 80;
         public static final long has_cursor = 104;
+        public static final long refused = 112;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -1043,7 +1054,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             MemoryLayout.paddingLayout(4),
             SoulCore.Vec3.LAYOUT.withName("cursor"),
             JAVA_INT.withName("has_cursor"),
-            MemoryLayout.paddingLayout(4)).withName("InteractEvent");
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("refused")).withName("InteractEvent");
     }
 
     /** Record InteractEntityEvent: layout, size and field offsets. */
@@ -1377,24 +1389,6 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             SoulCore.Uuid.LAYOUT.withName("player"),
             JAVA_INT.withName("from"),
             JAVA_INT.withName("to")).withName("GameModeEvent");
-    }
-
-    /** Record AdvancementEvent: layout, size and field offsets. */
-    public static final class AdvancementEvent {
-        private AdvancementEvent() {}
-        public static final long SIZE = 72;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long advancement = 32;
-        public static final long message = 48;
-        public static final long message_out = 64;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Str.LAYOUT.withName("advancement"),
-            SoulCore.Str.LAYOUT.withName("message"),
-            ADDRESS.withName("message_out")).withName("AdvancementEvent");
     }
 
 }

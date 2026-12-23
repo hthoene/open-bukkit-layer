@@ -8,19 +8,19 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 1.66: its constants, records and functions. */
+/** Interface soulshale.events 1.67: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEvents extends SoulEventsPart1 {
     private SoulEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 66;
+    public static final int VERSION_MINOR = 67;
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 1;
-    public static final int MINOR = 66;
+    public static final int MINOR = 67;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -154,6 +154,36 @@ public final class SoulEvents extends SoulEventsPart1 {
         Native.bump();
         try {
             return (int) H_set_armed.H.invokeExact(plugin, handler, armed);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_publish {
+        static final MethodHandle H = Native.link(T.TABLE, "events.publish", 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, SoulCore.Bytes.LAYOUT, ADDRESS), false);
+    }
+    /** events.publish [host] -> Bool (normal). */
+    public static int publish(int plugin, MemorySegment ctx, int identity, int kind, MemorySegment data, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_publish.H.invokeExact(plugin, ctx, identity, kind, data, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_has_handlers {
+        static final MethodHandle H = Native.link(T.TABLE, "events.has_handlers", 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** events.has_handlers [host] -> Bool (normal). */
+    public static int has_handlers(int plugin, int kind, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_has_handlers.H.invokeExact(plugin, kind, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

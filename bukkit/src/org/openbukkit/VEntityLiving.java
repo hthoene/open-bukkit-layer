@@ -169,7 +169,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     }
 
     /** Vanilla's {@code isPickable}: what a player's crosshair can target (no items, orbs, projectiles, markers or spectators). */
-    private static boolean pickable(Entity e) {
+    static boolean pickable(Entity e) {
         return !(e instanceof org.bukkit.entity.Item
                 || e instanceof org.bukkit.entity.ExperienceOrb
                 || e instanceof org.bukkit.entity.Projectile

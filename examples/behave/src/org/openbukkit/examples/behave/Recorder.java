@@ -113,7 +113,7 @@ final class Recorder implements Listener {
 
     final Set<String> registered = new TreeSet<>();
     final Set<String> seen = ConcurrentHashMap.newKeySet();
-    /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>", "cancel+set:<method>:<value>", "call:<target>:<method>[:<arg>...]", several joined by "+", "cancel" among them cancels the event, "result:<material>" for PrepareItemCraftEvent); "at:<x>,<y>,<z>:" before it waits for the event of that block. */
+    /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>", "cancel+set:<method>:<value>", "call:<target>:<method>[:<arg>...]", several joined by "+", "cancel" among them cancels the event, "result:<material>" for PrepareItemCraftEvent, "use:<block result>:<item result>" for PlayerInteractEvent); "at:<x>,<y>,<z>:" before it waits for the event of that block. */
     final Map<String, String> policy = new ConcurrentHashMap<>();
 
     Recorder(BehavePlugin plugin) {
@@ -223,6 +223,10 @@ final class Recorder implements Listener {
             c.setCancelled(true);
         } else if (p.equals("uncancel") && e instanceof Cancellable c) {
             c.setCancelled(false);
+        } else if (p.startsWith("use:") && e instanceof org.bukkit.event.player.PlayerInteractEvent click) {
+            String[] parts = p.split(":", 3);
+            click.setUseInteractedBlock(Event.Result.valueOf(parts[1]));
+            click.setUseItemInHand(Event.Result.valueOf(parts[2]));
         } else if (p.startsWith("set:")) {
             String[] parts = p.split(":", 3);
             Fuzz.callSetter(e, parts[1], parts.length > 2 ? parts[2] : "");
@@ -364,7 +368,9 @@ final class Recorder implements Listener {
                 || n.equals("motd")
                 || n.equals("reason")
                 || n.equals("title")
-                || n.equals("lines");
+                || n.equals("lines")
+                || n.equals("useInteractedBlock")
+                || n.equals("useItemInHand");
     }
 
     /** The events since the last call, and the counts of the timing events. */

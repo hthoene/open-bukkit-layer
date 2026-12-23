@@ -5,10 +5,29 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.66, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.67, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record RedstoneEvent: layout, size and field offsets. */
+    public static final class RedstoneEvent {
+        private RedstoneEvent() {}
+        public static final long SIZE = 44;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long state = 32;
+        public static final long old_power = 36;
+        public static final long new_power = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            JAVA_INT.withName("old_power"),
+            JAVA_INT.withName("new_power")).withName("RedstoneEvent");
+    }
 
     /** Record NotePlayEvent: layout, size and field offsets. */
     public static final class NotePlayEvent {
@@ -1364,31 +1383,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.BlockPos.LAYOUT.withName("result"),
             JAVA_INT.withName("result_structure"),
             MemoryLayout.paddingLayout(4)).withName("StructuresLocateEvent");
-    }
-
-    /** Record ChunksSavedEvent: layout, size and field offsets. */
-    public static final class ChunksSavedEvent {
-        private ChunksSavedEvent() {}
-        public static final long SIZE = 40;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long chunks = 24;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Items.LAYOUT.withName("chunks")).withName("ChunksSavedEvent");
-    }
-
-    /** Record WorldEvent: layout, size and field offsets. */
-    public static final class WorldEvent {
-        private WorldEvent() {}
-        public static final long SIZE = 20;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world")).withName("WorldEvent");
     }
 
 }

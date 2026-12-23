@@ -36,7 +36,6 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
-import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFromToEvent;
@@ -53,7 +52,6 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -150,7 +148,7 @@ final class WorldEvents {
     static Events.State create(int kind, MemorySegment header) {
         return switch (kind) {
             case SoulEvents.EVENT_BLOCK_PLACE -> Place.of(header.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
-            case SoulEvents.EVENT_PLAYER_INTERACT -> Interact.of(header.reinterpret(SoulEvents.InteractEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_INTERACT -> Clicks.of(header.reinterpret(SoulEvents.InteractEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_DAMAGE ->
                 Damage.of(header.reinterpret(
                         NativeProps.hasEvents41()
@@ -397,94 +395,6 @@ final class WorldEvents {
             if (!((BlockPlaceEvent) event).canBuild()) {
                 cancel(true);
             }
-        }
-    }
-
-    /** Where on the block the cursor of a use is (Bukkit's {@code getClickedPosition}); null for none (or before events 1.11). */
-    private static org.bukkit.util.Vector cursor(MemorySegment e) {
-        if (Integer.toUnsignedLong(e.get(JAVA_INT, SoulCore.EventHeader.size)) < SoulEvents.InteractEvent.SIZE) {
-            return null;
-        }
-        MemorySegment r = e.reinterpret(SoulEvents.InteractEvent.SIZE);
-        if (r.get(JAVA_INT, SoulEvents.InteractEvent.has_cursor) == 0) {
-            return null;
-        }
-        long at = SoulEvents.InteractEvent.cursor;
-        return new org.bukkit.util.Vector(
-                r.get(JAVA_DOUBLE, at + SoulCore.Vec3.x),
-                r.get(JAVA_DOUBLE, at + SoulCore.Vec3.y),
-                r.get(JAVA_DOUBLE, at + SoulCore.Vec3.z));
-    }
-
-    private static final class Interact extends Events.State {
-        private final PlayerInteractEvent event;
-        private final boolean onBlock;
-
-        private Interact(MemorySegment e, PlayerInteractEvent event, boolean onBlock) {
-            super(e);
-            this.event = event;
-            this.onBlock = onBlock;
-            if (cancelled()) {
-                event.setCancelled(true);
-            }
-        }
-
-        static Interact of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.InteractEvent.player));
-            VWorld w = world(e, SoulEvents.InteractEvent.world);
-            if (player == null || w == null || !Events.listens(PlayerInteractEvent.class)) {
-                return null;
-            }
-            int a = e.get(JAVA_INT, SoulEvents.InteractEvent.action);
-            boolean off = e.get(JAVA_INT, SoulEvents.InteractEvent.hand) == SoulCore.HAND_OFF;
-            Action action = switch (a) {
-                case SoulEvents.INTERACT_USE_ON_BLOCK -> Action.RIGHT_CLICK_BLOCK;
-                case SoulEvents.INTERACT_USE_ITEM -> Action.RIGHT_CLICK_AIR;
-                case SoulEvents.INTERACT_LEFT_CLICK_BLOCK -> Action.LEFT_CLICK_BLOCK;
-                case SoulEvents.INTERACT_LEFT_CLICK_AIR -> Action.LEFT_CLICK_AIR;
-                default -> Action.PHYSICAL;
-            };
-            boolean onBlock = action == Action.RIGHT_CLICK_BLOCK
-                    || action == Action.LEFT_CLICK_BLOCK
-                    || action == Action.PHYSICAL;
-            Block block = onBlock ? block(w, pos(e, SoulEvents.InteractEvent.pos)) : null;
-            ItemStack item = action == Action.PHYSICAL ? null : stack(e, SoulEvents.InteractEvent.item);
-            if (item != null && item.isEmpty()) {
-                item = null;
-            }
-            // Paper names SOUTH for a click into the air.
-            BlockFace face = onBlock && action != Action.PHYSICAL
-                    ? face(e.get(JAVA_INT, SoulEvents.InteractEvent.face))
-                    : action == Action.PHYSICAL ? BlockFace.SELF : BlockFace.SOUTH;
-            // A step on a pressure plate or farmland uses no hand (Paper: none).
-            EquipmentSlot hand = action == Action.PHYSICAL ? null : off ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
-            var event = new PlayerInteractEvent(player, action, item, block, face, hand, cursor(e));
-            return new Interact(e, event, onBlock);
-        }
-
-        @Override
-        void adopt(boolean cancelled) {
-            if (cancelled) {
-                event.setCancelled(true);
-                return;
-            }
-            event.setUseItemInHand(Event.Result.DEFAULT);
-            if (onBlock) {
-                event.setUseInteractedBlock(Event.Result.ALLOW);
-            }
-        }
-
-        @Override
-        void stage(EventPriority p) {
-            Layer.server.pluginManager.call(event, p);
-            if (p == EventPriority.MONITOR) {
-                return;
-            }
-            boolean deny = event.useItemInHand() == Event.Result.DENY;
-            if (onBlock) {
-                deny |= event.useInteractedBlock() == Event.Result.DENY;
-            }
-            cancel(deny);
         }
     }
 

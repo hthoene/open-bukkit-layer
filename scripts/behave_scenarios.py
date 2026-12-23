@@ -71,7 +71,7 @@ SMELTER = ["con setblock 1 200 1 furnace", "wait 0.2",
 IN_BLOCK = ("dug getType", "dug getBlockData", "dug getState", "dugItems getItem 0", "dugItems getItem 1")
 
 
-def held(slots):
+def emptied(slots):
     """What the container at 1 200 1 holds, then it is gone without its drops."""
     return [*(f"bh call dugItems getItem {i}" for i in range(slots)), "con data merge block 1 200 1 {Items:[]}",
             "con setblock 1 200 1 air"]
@@ -641,6 +641,17 @@ SCENARIOS = [
     {"name": "hopper-search", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
         "con setblock 0 201 -5 chest", "con setblock 0 202 -5 hopper[facing=down]",
         "con setblock 0 203 -5 chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}", "wait 2"]},
+    # What a listener puts into the container a hopper is about to fill, and into a crafter that crafts.
+    {"name": "hopper-search-write", "distinct": True, "events": HOPPER_EVENTS, "steps": [
+        "con kill @e[type=item]", "con setblock 1 200 1 chest", "wait 0.5",
+        inside("HopperInventorySearchEvent", "dugItems setItem 0 DIAMONDx2", "dugItems getItem 0"),
+        "con setblock 1 201 1 hopper[facing=down]{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}", "wait 1",
+        "con setblock 1 201 1 air", *emptied(2)]},
+    *({"name": f"crafter-craft-{name}", "events": ("CrafterCraftEvent",), "steps": [
+        "con kill @e[type=item]", "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:5}]}", "wait 0.5",
+        policy, "con setblock 1 200 2 redstone_block", "wait 1", "con setblock 1 200 2 air", *emptied(1), "con kill @e[type=item]"]}
+      for name, policy in (("write", inside("CrafterCraftEvent", "dugItems setItem 0 OAK_LOGx3", "dugItems getItem 0")),
+                           ("cancel", "bh policy CrafterCraftEvent cancel"))),
     *[{"name": f"hopper-cart-{name}", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
         "con setblock 0 200 -5 rail", *before, "con summon hopper_minecart 0.5 200.0625 -4.5 {Tags:[\"bhop\"]}", "wait 2"]}
       for name, before in (
@@ -749,6 +760,16 @@ SCENARIOS = [
         "con execute in minecraft:the_nether run summon chest_minecart 1.5 140 -1.5 "
         "{Tags:[\"binvn\"],NoGravity:1b,Items:[{Slot:0b,id:\"minecraft:diamond\",count:2}]}",
         "bh call playerA openInventory @tag:binvn", "wait 1", "a !click 0", "a !click 1", "a !close",
+        "con execute in minecraft:the_nether run kill @e[tag=binvn]",
+        "con execute in minecraft:the_nether run forceload remove 1 -2"]},
+    # What a click there changes of the player, who is in another world than the slots.
+    {"name": "open-entity-inventory-other-world-write", "steps": [
+        survival(), "con execute in minecraft:the_nether run forceload add 1 -2",
+        "con execute in minecraft:the_nether run summon chest_minecart 1.5 140 -1.5 "
+        "{Tags:[\"binvn\"],NoGravity:1b,Items:[{Slot:0b,id:\"minecraft:diamond\",count:2}]}",
+        "bh call playerA openInventory @tag:binvn", "wait 1", inside("InventoryClickEvent", "playerA setFoodLevel 7",
+                                                                     "playerA getFoodLevel", "playerA setLevel 4"),
+        "a !click 0", "wait 0.5", "bh call playerA getFoodLevel", "bh call playerA getLevel", "a !click 0", "a !close",
         "con execute in minecraft:the_nether run kill @e[tag=binvn]",
         "con execute in minecraft:the_nether run forceload remove 1 -2"]},
     {"name": "open-mount-inventory", "steps": [
@@ -877,28 +898,31 @@ SCENARIOS = [
           ("block-cancel", "bh policy EntityChangeBlockEvent cancel"))),
     # A brew that finishes: what its listener reads, cancels and makes of the results.
     *({"name": f"brew-{how}", "events": BREW_EVENTS, "steps": [
-        BREWER[0], BREWER[1], policy, BREWER[2] % (5, 10), "wait 1.5", *held(5)]}
+        BREWER[0], BREWER[1], policy, BREWER[2] % (5, 10), "wait 1.5", *emptied(5)]}
       for how, policy in (
           ("done", inside("BrewEvent", *IN_BLOCK, "dugItems getItem 3", "event getFuelLevel")),
           ("cancel", "bh policy BrewEvent cancel"),
           ("results", inside("BrewEvent", "brewed 0 GOLD_INGOTx3", "brewed 2 AIR")),
+          # A bottle the listener takes out stays out (Paper puts it back, brewed).
+          ("taken", inside("BrewEvent", "dugItems setItem 0 AIR")),
           ("write-cancel", inside("BrewEvent", "dugItems setItem 0 DIAMOND", "dugItems setItem 3 GUNPOWDERx4",
                                   "dugItems getItem 3", "cancel")))),
     {"name": "brew-start", "events": BREW_EVENTS, "steps": [
         BREWER[0], BREWER[1], inside("BrewingStandFuelEvent", *IN_BLOCK), inside("BrewingStartEvent", *IN_BLOCK),
-        BREWER[2] % (0, 0), "wait 1", *held(5)]},
+        BREWER[2] % (0, 0), "wait 1", *emptied(5)]},
     # A furnace that lights, starts an item and finishes one.
     {"name": "furnace-lights", "events": FURNACE_EVENTS, "steps": [
         SMELTER[0], SMELTER[1], inside("FurnaceBurnEvent", *IN_BLOCK), inside("FurnaceStartSmeltEvent", *IN_BLOCK),
-        SMELTER[2] % (0, 0), "wait 1", *held(3)]},
+        SMELTER[2] % (0, 0), "wait 1", *emptied(3)]},
     {"name": "furnace-burn-cancel", "distinct": True, "events": FURNACE_EVENTS, "steps": [
         SMELTER[0], SMELTER[1], "bh policy FurnaceBurnEvent cancel", SMELTER[2] % (0, 0), "wait 1", "bh call dug getBlockData",
-        *held(3)]},
+        *emptied(3)]},
     *({"name": f"furnace-{how}", "events": FURNACE_EVENTS, "steps": [
-        SMELTER[0], SMELTER[1], policy, SMELTER[2] % (190, 1000), "wait 1.5", *held(3)]}
+        SMELTER[0], SMELTER[1], policy, SMELTER[2] % (190, 1000), "wait 1.5", *emptied(3)]}
       for how, policy in (
           ("smelt", inside("FurnaceSmeltEvent", *IN_BLOCK, "event getSource", "event getRecipe")),
           ("smelt-cancel", "bh policy FurnaceSmeltEvent cancel"),
+          ("smelt-taken", inside("FurnaceSmeltEvent", "dugItems setItem 0 AIR")),
           ("smelt-result", inside("FurnaceSmeltEvent", "event setResult GOLD_INGOTx2")),
           ("smelt-write", inside("FurnaceSmeltEvent", "dugItems setItem 1 CHARCOALx5")))),
     # What a listener reads of the world as a player picks a recipe and gets into bed.

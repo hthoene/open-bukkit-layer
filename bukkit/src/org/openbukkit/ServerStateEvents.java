@@ -144,16 +144,21 @@ final class ServerStateEvents {
         int slot = e.get(JAVA_INT, SoulEvents.EditBookEvent.slot);
         var event = new PlayerEditBookEvent(player, slot == 40 ? -1 : slot, before, after, signing);
         BookMeta sent = after.clone();
+        boolean[] signs = {signing};
         return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, SoulEvents.EditBookEvent.signing, event.isSigning() ? 1 : 0);
-            if (event.getNewBookMeta().equals(sent) && event.isSigning() == signing) {
-                return;
-            }
-            // The book the server keeps: the plugin's pages and title, as written or writable book.
-            ItemStack out = new ItemStack(event.isSigning() ? Material.WRITTEN_BOOK : Material.WRITABLE_BOOK);
-            out.setItemMeta(event.getNewBookMeta());
-            WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.EditBookEvent.book_out), List.of(out));
-        });
+                    e.set(JAVA_INT, SoulEvents.EditBookEvent.signing, event.isSigning() ? 1 : 0);
+                    if (event.getNewBookMeta().equals(sent) && event.isSigning() == signs[0]) {
+                        return;
+                    }
+                    // The book the server keeps: the plugin's pages and title, as written or writable book.
+                    ItemStack out = new ItemStack(event.isSigning() ? Material.WRITTEN_BOOK : Material.WRITABLE_BOOK);
+                    out.setItemMeta(event.getNewBookMeta());
+                    WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.EditBookEvent.book_out), List.of(out));
+                })
+                .followsFlag(SoulEvents.EditBookEvent.signing, v -> {
+                    event.setSigning(v);
+                    signs[0] = v;
+                });
     }
 
     private static Events.State harvest(MemorySegment e) {

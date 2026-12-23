@@ -283,8 +283,8 @@ final class PlayerEvents {
         Entity orb = WorldEvents.entity((VWorld) p.getWorld(), uuid(e, SoulEvents.ExpChangeEvent.orb), null);
         PlayerExpChangeEvent event =
                 new PlayerExpChangeEvent(p, orb, e.get(JAVA_INT, SoulEvents.ExpChangeEvent.amount));
-        return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.ExpChangeEvent.amount, event.getAmount()));
+        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.ExpChangeEvent.amount, event.getAmount()))
+                .follows(JAVA_INT, SoulEvents.ExpChangeEvent.amount, v -> event.setAmount((int) v));
     }
 
     private static Events.State attack(MemorySegment e) {

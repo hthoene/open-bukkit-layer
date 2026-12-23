@@ -341,7 +341,8 @@ public final class BehavePlugin extends JavaPlugin {
                 return t != null && c.isInstance(t) ? t : NO;
             }
             if (w.equals("@picked") && current instanceof org.bukkit.event.inventory.InventoryPickupItemEvent pickup) {
-                return c == ItemStack.class ? pickup.getItem().getItemStack().clone() : NO;
+                ItemStack picked = pickup.getItem().getItemStack().clone();
+                return c == ItemStack.class ? picked : c == ItemStack[].class ? new ItemStack[] {picked} : NO;
             }
             if (w.startsWith("@")) {
                 Object t = fixture.target(w.substring(1));

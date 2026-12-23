@@ -319,7 +319,7 @@ public abstract class VBlockInventory extends VInventory {
      */
     @Override
     public int getMaxStackSize() {
-        NativeBatch.Holder h = holder();
+        NativeBatch.Holder h = maxStackHolder();
         int max = h == null ? -1 : NativeBatch.maxStack(h);
         return max >= 0 ? max : super.getMaxStackSize();
     }
@@ -330,8 +330,16 @@ public abstract class VBlockInventory extends VInventory {
         setLiveMaxStack(size);
     }
 
+    /** The live slots when the server keeps their {@code maxStack}; asked for others it warns in the console. */
+    private NativeBatch.Holder maxStackHolder() {
+        return switch (type) {
+            case CHEST, BARREL, SHULKER_BOX, DISPENSER, DROPPER -> holder();
+            default -> null;
+        };
+    }
+
     private void setLiveMaxStack(int size) {
-        NativeBatch.Holder h = holder();
+        NativeBatch.Holder h = maxStackHolder();
         if (h != null && !"Book".equals(single)) {
             int status = NativeBatch.setMaxStack(h, size);
             if (status == org.openbukkit.abi.SoulCore.STATUS_NOT_FOUND && bound == null && removedFromLoadedChunk())

@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.65, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.66, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -1235,18 +1235,20 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     /** Record BlockChangeEvent: layout, size and field offsets. */
     public static final class BlockChangeEvent {
         private BlockChangeEvent() {}
-        public static final long SIZE = 40;
+        public static final long SIZE = 52;
         public static final long header = 0;
         public static final long world = 12;
         public static final long pos = 20;
         public static final long old_state = 32;
         public static final long new_state = 36;
+        public static final long source = 40;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
             SoulCore.BlockPos.LAYOUT.withName("pos"),
             JAVA_INT.withName("old_state"),
-            JAVA_INT.withName("new_state")).withName("BlockChangeEvent");
+            JAVA_INT.withName("new_state"),
+            SoulCore.BlockPos.LAYOUT.withName("source")).withName("BlockChangeEvent");
     }
 
     /** Record FluidFlowEvent: layout, size and field offsets. */

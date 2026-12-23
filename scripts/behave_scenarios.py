@@ -40,6 +40,14 @@ def inside(event, *calls, at=None):
     return f"bh policy {event} " + (f"at:{at}:" if at else "") + "call:" + "+".join(c.replace(" ", ":") for c in calls)
 
 
+def removal_last(calls):
+    """The calls of a listener that removes something first, with that removal after the others."""
+    return tuple(sorted(calls, key=lambda c: 2 if c == "cancel" else c == calls[0]))
+
+
+# What a listener hands out before or after it removes what its event is about: the order of its calls.
+ORDERS = (("", tuple), ("first-", removal_last))
+
 OPEN_MENU = "playerA openInventory @inventory"
 # Within a survival player's reach of the villager.
 NEAR_NPC = ["con tp pt00000 4.5 200 -3.5", "wait 1"]
@@ -306,6 +314,29 @@ def enchant(*handler):
             "bh call playerA setEnchantmentSeed 42", give("DIAMOND_SWORD"), give("LAPIS_LAZULIx10", 1), *handler, "wait 0.3",
             "a !use 1 200 1 1", "wait 0.5", "a !shift 29", "wait 0.3", "a !shift 30", "wait 0.5", "a !button 0", "wait 0.5",
             "a !close", "wait 0.5", "bh call playerInventory getContents", "bh call playerA getLevel"]
+
+
+# The same in a menu a plugin opens, its slots filled by the player or (`filled`) by the plugin.
+PLUGIN_TABLES = {
+    "api": "bh call playerA openEnchanting null true", "far": "bh call playerA openEnchanting 5,200,5 true",
+    "table": "bh call playerA openEnchanting 1,200,1 false", "type": "bh shop show enchantment"}
+TABLE_EVENTS = ("PrepareItemEnchantEvent", "EnchantItemEvent", "PlayerLevelChangeEvent")
+
+
+def enchant_menu(how, *handler, filled=False, reads=True):
+    return [
+        "con setblock 1 200 1 enchanting_table", survival(), "bh call playerInventory clear", "bh call playerA setLevel 30",
+        "bh call playerA setEnchantmentSeed 42", *(() if filled else (give("DIAMOND_SWORD"), give("LAPIS_LAZULIx10", 1))), *handler,
+        "wait 0.3", PLUGIN_TABLES[how], "wait 0.5",
+        *(("bh call top setItem 0 DIAMOND_SWORD", "bh call top setItem 1 LAPIS_LAZULIx10") if filled else ("a !shift 29", "wait 0.3", "a !shift 30")),
+        "wait 0.5", "a !button 0", "wait 0.5", *(("bh call top getContents",) if reads else ()), "a !close", "wait 0.5",
+        # Known differences show in the player's state, not in calls every scenario shares.
+        *(("bh call playerInventory getContents", "bh call playerA getLevel") if reads else ()), "con setblock 1 200 1 air"]
+
+
+# The first entry of a stonecutter's or loom's list picked in a menu a plugin opens, and its result taken.
+PICKS = {"stonecutter": ("openStonecutter", "PlayerStonecutterRecipeSelectEvent", 0, 1, ("STONEx4",)),
+         "loom": ("openLoom", "PlayerLoomPatternSelectEvent", 1, 3, ("WHITE_BANNERx3", "RED_DYEx2"))}
 
 
 def held(pos, *stacks):
@@ -665,6 +696,9 @@ GOT_ON_ARRIVAL = [f"playerA {m}" for m in (
 GONE, PICKED_GONE, DROP = "@tag=bgone remove", "eentity remove", "world dropItem 4.5,201,-3.5"
 HOPPERS = {"block": ("con setblock 0 200 -5 hopper{Items:[%s]}", "@tile:0,200,-5"),
            "cart": ('con summon hopper_minecart 0.5 200 -4.5 {Tags:["bhop"],NoGravity:1b,Items:[%s]}', "@taginv:bhop")}
+# The blocks around 1 200 1: with glass there only the fire above it burns it.
+BESIDE = ("0 200 1", "2 200 1", "1 200 0", "1 200 2")
+OWN_MORE = "@tile=0,200,-5 addItem EMERALDx6"
 ALMOST_FULL = ",".join(['{Slot:0b,id:"minecraft:emerald",count:61}', *('{Slot:%db,id:"minecraft:dirt",count:64}' % i for i in range(1, 5))])
 NAMED = ',components:{"minecraft:custom_name":{text:"Kept",color:"red"},"minecraft:enchantments":{"minecraft:unbreaking":2}}'
 FRAME = ("con setblock -4 202 -4 stone", 'con summon item_frame -4 202 -3 {Tags:["bgone"],Facing:3b,Item:{id:"minecraft:diamond",count:1}}', "wait 0.5")
@@ -1024,6 +1058,29 @@ SCENARIOS = [
         ("none", ("enchants clear",)), ("cost-high", ("event setExpLevelCost 40",)), ("cost-low", ("event setExpLevelCost 1",)),
         ("item", ("event setItem IRON_SWORD",)), ("item-cancel", ("event setItem IRON_SWORD", "cancel")),
         ("item-type", ("eitem setType GOLDEN_SWORD",)), ("item-type-cancel", ("eitem setType GOLDEN_SWORD", "cancel")))),
+    *({"name": f"enchant-menu-{name}", "events": TABLE_EVENTS, "steps": enchant_menu(how, *handler, **more)}
+      for name, how, handler, more in (
+        *((how, how, (), {}) for how in PLUGIN_TABLES), ("filled", "type", (), {"filled": True}),
+        ("cancel", "type", ("bh policy EnchantItemEvent cancel",), {}), ("no-offers", "type", ("bh policy PrepareItemEnchantEvent cancel",), {}),
+        ("takes", "type", (inside("EnchantItemEvent", "top setItem 0 AIR"),), {"reads": False}),
+        ("closes", "type", (inside("EnchantItemEvent", "playerA closeInventory"),), {"reads": False}),
+        ("replaces", "type", (inside("EnchantItemEvent", "enchants clear", "enchants knockback 2"),), {}))),
+    *({"name": f"pick-menu-{menu}{end}", "events": (event,), "steps": [
+        survival(), "bh call playerInventory clear", *(give(item, 9 + i) for i, item in enumerate(items)), *policy,
+        f"bh call playerA {opens} null true", "wait 0.5", *(f"a !shift {result + 1 + i}" for i in range(len(items))), "wait 0.3",
+        f"a !button {button}", "wait 0.5", "bh call top getContents", f"a !click {result}", "wait 0.3", "bh call playerA getItemOnCursor",
+        "a !close", "wait 0.5", "bh call playerInventory getContents"]}
+      for menu, (opens, event, button, result, items) in PICKS.items()
+      for end, policy in (("", ()), ("-cancel", (f"bh policy {event} cancel",)))),
+    *({"name": f"trade-menu-{name}", "events": ("TradeSelectEvent", "PlayerPurchaseEvent", "PlayerTradeEvent"), "steps": [
+        survival(), "bh call playerInventory clear", give("STONEx3"), *policy, "bh shop trade", "wait 0.5", "a !click 30", "a !click 0",
+        "wait 0.3", *take, "wait 0.5", "bh call playerA getItemOnCursor", "bh call view getItem 0", "bh call view getItem 2", "a !close",
+        "wait 0.5", *(() if name == "closes" else ("bh call playerInventory getContents",))]}
+      for name, policy, take in (
+        ("click", (), ("a !click 2",)), ("shift", (), ("a !shift 2",)),
+        ("click-cancel", ("bh policy PlayerPurchaseEvent cancel",), ("a !click 2",)),
+        ("shift-cancel", ("bh policy PlayerPurchaseEvent cancel",), ("a !shift 2",)),
+        ("closes", (inside("PlayerPurchaseEvent", "playerA closeInventory"),), ("a !click 2",)))),
     # A plugin gives a hopper or a dropper another stack to move.
     *({"name": f"move-hopper-{name}", "events": ("InventoryMoveItemEvent",), "steps": [
         "con setblock 0 200 -5 stone", inside("InventoryMoveItemEvent", *calls), "con setblock 0 201 -5 hopper[facing=down]",
@@ -1389,11 +1446,12 @@ SCENARIOS = [
       ) if not (then and event == "ItemSpawnEvent")],
     # What the listener drops after the removal is what the entity was: it stays where the game made nothing of the entity (a landing
     # the listener cancels, an arrow that hit). Of a block that landed and a vehicle that broke it is dropped (behave-known.txt).
-    *[{"name": f"removed-copy-in-{name}", "distinct": True, "events": (event, "EntityRemoveEvent"), "steps": [
-        "con kill @e[type=item]", *before, inside(event, "@tag=bgone remove" if name == "hopper" else "eentity remove", f"world dropItem 4.5,201,-3.5 {item}x3", *calls), *steps, "wait 1",
+    *[{"name": f"removed-copy-{first}in-{name}", "distinct": True, "events": (event, "EntityRemoveEvent"), "steps": [
+        "con kill @e[type=item]", *before, inside(event, *order((
+            "@tag=bgone remove" if name == "hopper" else "eentity remove", f"world dropItem 4.5,201,-3.5 {item}x3", *calls))), *steps, "wait 1",
         "con execute if entity @e[type=item,nbt={Item:{id:\"minecraft:" + item.lower() + "\",count:3}}] run say three of it",
         "con kill @e[type=item]", "con kill @e[tag=bgone]"]}
-      for name, event, item, calls, before, steps in (
+      for first, order in ORDERS for name, event, item, calls, before, steps in (
         ("landing-cancel", "EntityChangeBlockEvent", "SAND", ("cancel",), (), (GONE_SAND,)),
         ("landing", "EntityChangeBlockEvent", "SAND", (), (), (GONE_SAND,)),
         ("arrow", "ProjectileHitEvent", "ARROW", (), (GONE_ZOMBIE,), ('con summon arrow 3.5 204 5.5 {Tags:["bgone"],Motion:[0.0d,-1.0d,0.0d]}',)),
@@ -1445,12 +1503,12 @@ SCENARIOS = [
         "bh call @tag:bgone setPersistent false", "bh call @tag:bgone createSnapshot", "bh call @tag:bgone copy", "con kill @e[tag=bgone]"]},
     # A listener removes the item a hopper or hopper minecart takes and drops items: each is there once, in the hopper or on the ground.
     # copy-*: what it drops is the item again, which Paper has twice (behave-known.txt). other-*: everything it drops stays.
-    *[{"name": f"hopper-{name}-{into}", "distinct": True, "events": ("InventoryPickupItemEvent",), "steps": [
-        "con gamemode spectator @a", "con kill @e[type=item]", HOPPERS[into][0] % slots, inside("InventoryPickupItemEvent", *calls),
+    *[{"name": f"hopper-{name}-{first}{into}", "distinct": True, "events": ("InventoryPickupItemEvent",), "steps": [
+        "con gamemode spectator @a", "con kill @e[type=item]", HOPPERS[into][0] % slots, inside("InventoryPickupItemEvent", *order(calls)),
         'con summon item 0.5 201 -4.5 {Tags:["bgone"],Item:{id:"minecraft:emerald",count:6%s},Motion:[0.0,0.0,0.0]}' % data, "wait 1",
-        f"bh call {HOPPERS[into][1]} getContents", f"bh call lying hopper-{name}" + (" 7,200,-7" if name == "copy-chest" else ""), "bh call @tile:7,200,-7 setItem 0 null",
+        f"bh call {HOPPERS[into][1]} getContents", f"bh call lying hopper-{name}-{first}{into}" + (" 7,200,-7" if name == "copy-chest" else ""), "bh call @tile:7,200,-7 setItem 0 null",
         "con kill @e[tag=bhop]", "con kill @e[type=item]"]}
-      for into in HOPPERS for name, slots, data, calls in (
+      for first, order in ORDERS for into in HOPPERS for name, slots, data, calls in (
         ("copy-same", "", "", (PICKED_GONE, f"{DROP} EMERALDx6")),
         ("copy-more", "", "", (PICKED_GONE, f"{DROP} EMERALDx10")),
         ("copy-parts", "", "", (PICKED_GONE, f"{DROP} EMERALDx2", f"{DROP} DIAMONDx2", f"{DROP} EMERALDx4")),
@@ -1463,13 +1521,35 @@ SCENARIOS = [
         ("other-data", "", NAMED, (PICKED_GONE, f"{DROP} EMERALDx6")),
         ("other-cancel", "", "", (PICKED_GONE, f"{DROP} EMERALDx6", "cancel")),
         ("other-cancel-partial", ALMOST_FULL, "", (PICKED_GONE, f"{DROP} EMERALDx6", "cancel")))],
+    # The listener drops the same kind and leaves the item: both are there.
+    *[{"name": f"hopper-other-kept-{into}", "distinct": True, "events": ("InventoryPickupItemEvent",), "steps": [
+        "con gamemode spectator @a", "con kill @e[type=item]", hopper % "", inside("InventoryPickupItemEvent", f"{DROP} EMERALDx6"),
+        'con summon item 0.5 201 -4.5 {Tags:["bgone"],Item:{id:"minecraft:emerald",count:6},Motion:[0.0,0.0,0.0]}', "wait 1",
+        f"bh call {inventory} getContents", f"bh call lying hopper-other-kept-{into}", "con kill @e[tag=bhop]", "con kill @e[type=item]"]}
+      for into, (hopper, inventory) in HOPPERS.items()],
+    # The listener puts the same kind into the hopper itself: beside the item it leaves, or for the one it removes.
+    *[{"name": f"hopper-{name}-block", "distinct": True, "events": ("InventoryPickupItemEvent",), "steps": [
+        "con gamemode spectator @a", "con kill @e[type=item]", HOPPERS["block"][0] % '{Slot:0b,id:"minecraft:emerald",count:1}',
+        inside("InventoryPickupItemEvent", *calls),
+        'con summon item 0.5 201 -4.5 {Tags:["bgone"],Item:{id:"minecraft:emerald",count:6},Motion:[0.0,0.0,0.0]}', "wait 1",
+        f"bh call lying hopper-{name}-block 0,200,-5", "con kill @e[type=item]"]}
+      for name, calls in (("other-more", (OWN_MORE,)), ("copy-own", (PICKED_GONE, OWN_MORE)), ("copy-own-first", (OWN_MORE, PICKED_GONE)))],
+    # The listener puts every item into the hopper itself, removes it and cancels: two items of one search are there once each.
+    *[{"name": f"hopper-other-own-{first}{into}", "distinct": True, "events": ("InventoryPickupItemEvent",), "steps": [
+        "con gamemode spectator @a", "con kill @e[type=item]", *([own] if into == "block" else []),
+        *(f'con summon item 0.5 201 -4.5 {{Tags:["bgone"],Item:{{id:"minecraft:{item}",count:{n}}},Motion:[0.0,0.0,0.0]}}'
+          for item, n in (("emerald", 6), ("diamond", 2))),
+        inside("InventoryPickupItemEvent", *order((PICKED_GONE, f"{inventory.replace(':', '=')} addItem @picked", "cancel"))), *([own] if into == "cart" else []), "wait 3",
+        f"bh call {inventory} getContents", f"bh call lying hopper-other-own-{first}{into}", "con kill @e[tag=bhop]", "con kill @e[type=item]"]}
+      for first, order in ORDERS for into, own, inventory in (
+        ("block", "con setblock 0 200 -5 hopper{TransferCooldown:40}", HOPPERS["block"][1]), ("cart", HOPPERS["cart"][0] % "", HOPPERS["cart"][1]))],
     # A listener takes what its event is about out of the world and drops it itself.
-    *[{"name": f"taken-drop-{name}", "distinct": True, "events": (event,), "steps": [
+    *[{"name": f"taken-drop-{first}{name}", "distinct": True, "events": (event,), "steps": [
         survival(), "bh call playerInventory clear", "con kill @e[type=item]",
-        *([] if name in ("extract", "lectern", "pickup", "pickup-cancel", "trade", "burn") else ["con gamemode spectator @a"]), *before, inside(event, *calls, at="1,200,1" if name == "physics" else None), *steps, "wait 1", f"bh call lying taken-drop-{name}" + (" 1,200,1" if slots else ""),
+        *([] if name in ("extract", "lectern", "pickup", "pickup-cancel", "trade", "burn") else ["con gamemode spectator @a"]), *before, inside(event, *order(calls), at="1,200,1" if name == "physics" else None), *steps, "wait 1", f"bh call lying taken-drop-{first}{name}" + (" 1,200,1" if slots else ""),
         "bh call dug getType", *([] if name == "trade" else ["bh call playerInventory getContents"]), *after,
         *(["con data merge block 1 200 1 {Items:[]}"] if slots else []), "con setblock 1 200 1 air", "con kill @e[type=item]", "con kill @e[tag=bgone]"]}
-      for name, event, slots, calls, before, steps, after in (
+      for first, order in ORDERS for name, event, slots, calls, before, steps, after in (
         ("search", "HopperInventorySearchEvent", 1, ("dugItems setItem 0 AIR", f"{DROP} STONEx3"),
          ('con setblock 1 200 1 hopper{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}',), ("con setblock 1 199 1 barrel", "wait 1"),
          ("bh call @tile:1,199,1 getContents", "con setblock 1 199 1 stone")),
@@ -1502,8 +1582,8 @@ SCENARIOS = [
          ("con setblock 1 200 -1 air", "wait 0.5", "con setblock 1 200 0 air")),
         ("physics", "BlockPhysicsEvent", 0, ("dug setType AIR", f"{DROP} TORCH"), ("con setblock 1 200 1 torch",),
          ("bh call @state:1,199,1 setType AIR", "bh call @last update true", "wait 0.5"), ("con setblock 1 199 1 stone",)),
-        ("burn", "BlockBurnEvent", 0, ("dug setType AIR", f"{DROP} OAK_LEAVES"), ("con setblock 1 200 1 oak_leaves[persistent=true]",),
-         ("con setblock 1 201 1 fire", "con tick sprint 1200", "wait 5"), ("con setblock 1 201 1 air",)),
+        ("burn", "BlockBurnEvent", 0, ("dug setType AIR", f"{DROP} OAK_LEAVES"), (*(f"con setblock {p} glass" for p in BESIDE), "con setblock 1 200 1 oak_leaves[persistent=true]"),
+         ("con setblock 1 201 1 fire", "con tick sprint 1200", "wait 5"), ("con setblock 1 201 1 air", *(f"con setblock {p} air" for p in BESIDE))),
         ("cart-slot", "VehicleDestroyEvent", 0, ("@taginv=bgone setItem 0 AIR", f"{DROP} STONEx3"),
          ('con summon chest_minecart 5 201 5 {Tags:["bgone"],Items:[{Slot:0b,id:"minecraft:stone",count:3}]}',),
          ("con damage @e[tag=bgone,limit=1] 50 minecraft:generic",), ()),

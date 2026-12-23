@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.entity.Player;
@@ -18,11 +19,13 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MenuType;
+import org.bukkit.inventory.Merchant;
+import org.bukkit.inventory.MerchantRecipe;
 
 /**
  * Menus a plugin sells the contents of: what the player put in is counted when the menu closes and
  * belongs to the plugin, which forgets the inventory then ({@code shop create|menu <type>} opens
- * one, {@code shop sold} tells what was sold so far, {@code shop forget} collects forgotten
+ * one, {@code shop show <type>} one whose contents do not count, {@code shop trade} opens a merchant, {@code shop sold} tells what was sold so far, {@code shop forget} collects forgotten
  * inventories).
  */
 final class Shops implements Listener {
@@ -62,11 +65,18 @@ final class Shops implements Listener {
     private Object answer(String[] a) {
         return switch (a[0]) {
             case "create", "menu" -> open(a[0].equals("menu"), a[1]);
+            case "show" -> {
+                Player player = (Player) plugin.fixture.target("playerA");
+                InventoryView view = kind(a[1]).create(player, null);
+                player.openInventory(view);
+                yield view.getType();
+            }
             case "sold" -> {
                 List<String> all = List.copyOf(sold);
                 sold.clear();
                 yield all;
             }
+            case "trade" -> trade();
             case "forget" -> {
                 System.gc();
                 yield open.size();
@@ -75,12 +85,26 @@ final class Shops implements Listener {
         };
     }
 
+    private static MenuType kind(String type) {
+        return Registry.MENU.getOrThrow(NamespacedKey.minecraft(type));
+    }
+
+    /** A merchant of the plugin that sells two emeralds for a stone. */
+    private Object trade() {
+        Player player = (Player) plugin.fixture.target("playerA");
+        MerchantRecipe recipe = new MerchantRecipe(new ItemStack(Material.EMERALD, 2), 5);
+        recipe.addIngredient(new ItemStack(Material.STONE));
+        Merchant merchant = Bukkit.createMerchant();
+        merchant.setRecipes(List.of(recipe));
+        InventoryView view = player.openMerchant(merchant, true);
+        return view == null ? null : view.getType();
+    }
+
     private Object open(boolean menu, String type) {
         Player player = (Player) plugin.fixture.target("playerA");
         InventoryView view;
         if (menu) {
-            MenuType kind = Registry.MENU.getOrThrow(NamespacedKey.minecraft(type));
-            view = kind.create(player, null);
+            view = kind(type).create(player, null);
             open.add(view.getTopInventory());
             player.openInventory(view);
         } else {

@@ -299,7 +299,9 @@ public final class VMenuTypes {
                     case "smithing" -> block.getType() == org.bukkit.Material.SMITHING_TABLE;
                     default -> block.getType().getKey().getKey().equals(path);
                 };
-                if (matches) inv.bound = block.getLocation();
+                // Without the workstation there its place still counts (bookshelves, sounds, the
+                // events' block). The player's own block needs no binding: the server uses it.
+                if (matches || !block.equals(player.getLocation().getBlock())) inv.bound = block.getLocation();
             }
             return VInventoryView.create(player, inv, t);
         }

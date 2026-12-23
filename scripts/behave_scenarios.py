@@ -905,8 +905,6 @@ SCENARIOS = [
           ("done", inside("BrewEvent", *IN_BLOCK, "dugItems getItem 3", "event getFuelLevel")),
           ("cancel", "bh policy BrewEvent cancel"),
           ("results", inside("BrewEvent", "brewed 0 GOLD_INGOTx3", "brewed 2 AIR")),
-          # A bottle the listener takes out stays out (Paper puts it back, brewed).
-          ("taken", inside("BrewEvent", "dugItems setItem 0 AIR")),
           ("write-cancel", inside("BrewEvent", "dugItems setItem 0 DIAMOND", "dugItems setItem 3 GUNPOWDERx4",
                                   "dugItems getItem 3", "cancel")))),
     {"name": "brew-start", "events": BREW_EVENTS, "steps": [
@@ -924,9 +922,16 @@ SCENARIOS = [
       for how, policy in (
           ("smelt", inside("FurnaceSmeltEvent", *IN_BLOCK, "event getSource", "event getRecipe")),
           ("smelt-cancel", "bh policy FurnaceSmeltEvent cancel"),
-          ("smelt-taken", inside("FurnaceSmeltEvent", "dugItems setItem 0 AIR")),
           ("smelt-result", inside("FurnaceSmeltEvent", "event setResult GOLD_INGOTx2")),
           ("smelt-write", inside("FurnaceSmeltEvent", "dugItems setItem 1 CHARCOALx5")))),
+    # What a listener takes out of a finished brew or smelt stays out; getContents is read here only, so that the
+    # registered difference covers no other scenario.
+    {"name": "brew-taken", "events": BREW_EVENTS, "steps": [
+        BREWER[0], BREWER[1], inside("BrewEvent", "dugItems setItem 0 AIR"), BREWER[2] % (5, 10), "wait 1.5",
+        "bh call dugItems getContents", *emptied(0)]},
+    {"name": "furnace-smelt-taken", "events": FURNACE_EVENTS, "steps": [
+        SMELTER[0], SMELTER[1], inside("FurnaceSmeltEvent", "dugItems setItem 0 AIR"), SMELTER[2] % (190, 1000), "wait 1.5",
+        "bh call dugItems getContents", *emptied(0)]},
     # What a listener reads of the world as a player picks a recipe and gets into bed.
     {"name": "stonecutter-pick", "events": ("PlayerStonecutterRecipeSelectEvent",), "steps": [
         survival(), "con setblock 1 200 1 stonecutter", give("STONEx4", 9), "wait 0.3", "a !use 1 200 1 1", "wait 0.5",

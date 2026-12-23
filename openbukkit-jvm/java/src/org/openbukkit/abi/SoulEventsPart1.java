@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.60, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.61, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -359,6 +359,11 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int LEVEL_FATE_WITH_INVENTORY = 0;
     public static final int LEVEL_FATE_KEEP = 1;
     public static final int LEVEL_FATE_RESET = 2;
+
+    // Constants pickup_animation.
+    public static final int PICKUP_ANIMATION_WITH_PICKUP = 0;
+    public static final int PICKUP_ANIMATION_ALWAYS = 1;
+    public static final int PICKUP_ANIMATION_NEVER = 2;
 
     // Constants potion_water.
     public static final int POTION_WATER_EXTINGUISH = 1;
@@ -1377,22 +1382,6 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             SoulCore.Uuid.LAYOUT.withName("player"),
             SoulCore.Str.LAYOUT.withName("channel"),
             SoulCore.Bytes.LAYOUT.withName("data")).withName("PluginMessageEvent");
-    }
-
-    /** Record CustomClickEvent: layout, size and field offsets. */
-    public static final class CustomClickEvent {
-        private CustomClickEvent() {}
-        public static final long SIZE = 64;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long id = 32;
-        public static final long payload = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Str.LAYOUT.withName("id"),
-            SoulCore.Str.LAYOUT.withName("payload")).withName("CustomClickEvent");
     }
 
 }

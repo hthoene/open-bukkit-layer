@@ -90,6 +90,10 @@ public final class NativeAccess {
             return again;
         }
         if (x < -30000000 || x >= 30000000 || z < -30000000 || z >= 30000000) return -1;
+        int shown = BlockCache.shown((VWorld) world, x, y, z);
+        if (shown >= 0) {
+            return shown;
+        }
         int cached = BlockCache.state((VWorld) world, x, y, z);
         if (cached >= 0) {
             return cached;
@@ -383,12 +387,16 @@ public final class NativeAccess {
         if (state < 0
                 || !(Materials.of(state).asBlockType() instanceof org.openbukkit.registry.VBlockType t
                         && t.hasBlockEntity())) return new java.util.LinkedHashMap<>();
-        return readTile(world, x, y, z);
+        return tileOrEmpty(world, x, y, z);
+    }
+
+    static Map<String, Object> tileOrEmpty(World world, int x, int y, int z) {
+        var data = NativeBatch.blockEntity(world, x, y, z);
+        return data != null ? data : Snbt.compound(blockEntity(world, x, y, z));
     }
 
     static Map<String, Object> readTile(World world, int x, int y, int z) {
-        var data = NativeBatch.blockEntity(world, x, y, z);
-        if (data == null) data = Snbt.compound(blockEntity(world, x, y, z));
+        var data = tileOrEmpty(world, x, y, z);
         if (!(data.get("id") instanceof String id) || id.isBlank())
             throw new IllegalStateException("Missing block entity data");
         return data;

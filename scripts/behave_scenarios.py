@@ -160,6 +160,9 @@ PICKUP_EVENTS = ("PlayerAttemptPickupItemEvent", "PlayerPickupItemEvent", "Entit
                  "PlayerPickupExperienceEvent", "PlayerExpChangeEvent")
 NO_PICKUP = [survival(), "con kill @e[type=item]", "bh call playerA setCanPickupItems false"]
 AT_FEET = ('con execute at pt00000 run summon item ~ ~ ~ {Tags:["bpick"],Item:{id:"minecraft:stone",count:3},Motion:[0.0,0.0,0.0]}', "wait 1")
+# A mob that picks up loot, and a villager with room for four more bread.
+MOB = '{} 5.5 200 5.5 {{Tags:["bmob"],NoAI:1b,Silent:1b,CanPickUpLoot:1b{}}}'
+VILLAGER_FULL = ',Inventory:[{id:"minecraft:bread",count:60},' + ",".join(['{id:"minecraft:stone",count:64}'] * 7) + "]"
 PICKUP_LEFT = ("con execute if entity @e[tag=bpick] run say lies there", 'con execute as @e[tag=bpick] run data get entity @s Item',
                "con execute as @e[tag=bpick] run data get entity @s PickupDelay",
                "bh call playerA getCanPickupItems", "bh call playerInventory getContents")
@@ -311,18 +314,67 @@ CLICKS = ("!click 0", "!click 5", "!click 36", "!click 1", "!click 45", "!click 
 SHIFTS = ("!shift 5", "!shift 63", "!shift 36", "!shift 71", "!shift 35", "!shift 0")
 
 
-def looks_at(whose, *steps, end=("a !close", "wait 0.5")):
-    return [survival(), *LOOKED, *FILLED, f"bh call playerA openInventory {LOOKED_AT[whose]}", "wait 0.5", *steps, *end, *BOTH_HOLD,
+def looks_at(whose, *steps, end=("a !close", "wait 0.5"), before=()):
+    return [survival(), *LOOKED, *FILLED, *before, f"bh call playerA openInventory {LOOKED_AT[whose]}", "wait 0.5", *steps, *end, *BOTH_HOLD,
             "bh call playerB removeScoreboardTag looked"]
 
 
-def clicks_in(whose):
+def clicks_in(whose, before=()):
     clicks = CLICKS + SHIFTS if whose == "other" else CLICKS
     return looks_at(
         whose, *(s for c in clicks for s in (f"a {c}", "wait 0.1")), *BOTH_HOLD, IN_LOOK, "a !click 3", "wait 0.3", *BOTH_HOLD[:2],
         IN_LOOK, "a !click 38", "wait 0.3", *BOTH_HOLD, "bh call playerA setItemOnCursor DIRTx8", "wait 0.2", "a !drag 20 21 22", "wait 0.3",
         *BOTH_HOLD, "bh policy InventoryDragEvent cancel", "bh call playerA setItemOnCursor DIRTx9", "wait 0.2", "a !drag 23 48 52 70",
-        "wait 0.3", *BOTH_HOLD)
+        "wait 0.3", *BOTH_HOLD, before=before)
+
+
+# playerB in another world before playerA opens its inventory.
+FAR = ["con advancement grant pt00001 only minecraft:story/enter_the_nether", f"{NETHER} forceload add 0 0", "wait 1",
+       f"{NETHER} fill -1 199 -1 4 199 1 glass", "bh call playerB teleport 0.5,200,0.5,world_nether", "wait 1"]
+HOME_AGAIN = ["bh call playerB teleport 3.5,200,0.5,world", "wait 1", f"{NETHER} forceload remove 0 0",
+              "con advancement revoke pt00001 only minecraft:story/enter_the_nether"]
+# playerA holds one of the stacks of playerB on the cursor, then this happens. Nobody picks up what falls: when a player
+# that joins again does is timing.
+LOOK_ENDS = {
+    "leaves": ("b !leave", "wait 1"),
+    "comes": ("bh call playerB teleport 3.5,200,0.5,world", "wait 1"),
+    "follows": ("con forceload add 0 0", "bh call playerA teleport 2.5,200,0.5,world_nether", "wait 1"),
+    "viewer-dies": ("bh call playerA setHealth 0", "wait 2"),
+    "viewer-leaves": ("a !leave", "wait 1"),
+}
+
+
+def look_ends(how, steps):
+    return [*(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB")),
+            *looks_at("other", "a !click 0", "wait 0.3", *steps, "a !click 8", "wait 0.3", "bh call view getType",
+                      "bh call playerInventory getViewers", before=FAR,
+                      end=("a !close", "wait 0.3", *(["rejoin", "wait 1"] if "leaves" in how else []))),
+            "bh death count", *QUIET_ITEM_KILL, *HOME_AGAIN, *(["con forceload remove 0 0"] if how == "follows" else []),
+            *(f"bh call {p} setCanPickupItems true" for p in ("playerA", "playerB"))]
+
+
+def look_dies(before=(), after=()):
+    """playerB dies and respawns while playerA looks into its inventory; only events and the state after it."""
+    return [survival(), *LOOKED, *FILLED, *before, "bh call playerA openInventory @tag:looked", "wait 0.5", "a !click 0", "wait 0.3",
+            "bh call playerB setHealth 0", "wait 2", "a !click 8", "wait 0.3", "a !close", "wait 0.5",
+            "bh call playerB removeScoreboardTag looked", *QUIET_ITEM_KILL, *after]
+
+
+# Every click a client can send beside the slots: outside the window and on its border, with and without a stack on the
+# cursor. A number key there, a creative copy or a double click are not in Vanilla's screens, but a client may send them.
+PRESSES = ("pickup {} 0", "pickup {} 1", "pickup {} 2", "quick_move {} 0", "quick_move {} 1", "quick_move {} 2", "swap {} 0", "swap {} 40",
+           "swap {} 20", "clone {} 0", "clone {} 2", "clone {} 1", "throw {} 0", "throw {} 1", "throw {} 2", "pickup_all {} 0")
+
+
+def beside(menu, mode):
+    asked = "event:getClickedInventory+event:getSlotType+event:isLeftClick+event:isRightClick+event:isShiftClick+event:getCurrentItem"
+    return [f"bh call playerA setGameMode {mode}", *FILLED, *menu, "wait 0.5",
+            *(s for slot in (-999, -1) for press in PRESSES for held in ("DIRTx5", "null") for s in (
+                f"bh call playerA setItemOnCursor {held}", f"a !press {press.format(slot)}", "wait 0.15", "bh call playerA getItemOnCursor")),
+            *(s for calls in ("cancel", asked, "event:setCursor:APPLEx3") for s in (
+                "bh call playerA setItemOnCursor DIRTx5", f"bh policy InventoryClickEvent call:{calls}", "a !press pickup -999 1", "wait 0.3",
+                "bh call playerA getItemOnCursor")),
+            "bh call playerA setItemOnCursor null", "a !close", "wait 0.3", "bh call playerInventory getContents", *QUIET_ITEM_KILL]
 
 
 def shop(how, kind, item, slot, own, end=("a !close",)):
@@ -385,6 +437,89 @@ ALMOST_FULL = ",".join(['{Slot:0b,id:"minecraft:emerald",count:61}', *('{Slot:%d
 NAMED = ',components:{"minecraft:custom_name":{text:"Kept",color:"red"},"minecraft:enchantments":{"minecraft:unbreaking":2}}'
 FRAME = ("con setblock -4 202 -4 stone", 'con summon item_frame -4 202 -3 {Tags:["bgone"],Facing:3b,Item:{id:"minecraft:diamond",count:1}}', "wait 0.5")
 UNHUNG = ("con setblock -4 202 -4 air", "wait 6")
+
+def physics(name, before, *steps, wait="wait 0.5", also=()):
+    """Every BlockPhysicsEvent of the steps, in order, with the blocks it names."""
+    return {"name": f"physics-{name}", "events": ("BlockPhysicsEvent", *also),
+            "steps": [*before, "bh trace BlockPhysicsEvent", *steps, wait, *QUIET_ITEM_KILL]}
+
+
+def blocks(*at):
+    return [f"bh call @block:{p} getBlockData" for p in at]
+
+
+WIRES = ["con setblock 4 200 1 redstone_wire", "con setblock 5 200 1 redstone_wire", "con setblock 6 200 1 redstone_wire", "con setblock 7 200 1 redstone_lamp"]
+CANCEL_AT = "bh policy BlockPhysicsEvent at:{}:call:cancel"
+DROPPED = [f'con execute if entity @e[type=item,nbt={{Item:{{id:"minecraft:{i}",count:{n}}}}}] run say {i} {n}'
+           for i in ("oak_fence", "redstone_lamp", "poppy", "oak_door", "stone", "redstone", "sunflower", "cobblestone") for n in (1, 2)]
+# Where BlockPhysicsEvents fire: for the neighbours of a change and for the changed block itself.
+PHYSICS = [
+    physics("setblock", ["con setblock 5 200 5 redstone_lamp"], "con setblock 5 201 5 redstone_block"),
+    physics("setblock-plain", [], "con setblock 5 201 5 stone", "con setblock 5 201 5 stone", "con setblock 5 201 5 air"),
+    physics("fill", [], "con fill 5 201 5 6 201 5 stone"),
+    physics("place", [give("STONEx4")], "a !use 1 199 1 1"),
+    physics("place-cancelled", [give("STONEx4"), "bh policy BlockPlaceEvent cancel"], "a !use 1 199 1 1"),
+    physics("place-lamp", ["con setblock 1 200 2 redstone_lamp", give("REDSTONE_BLOCKx4")], "a !use 1 199 1 1"),
+    physics("place-wire", ["con setblock 1 200 2 redstone_wire", "con setblock 2 200 1 redstone_torch", give("REDSTONEx4")], "a !use 1 199 1 1"),
+    physics("place-door", [give("OAK_DOORx4")], "a !use 1 199 1 1"),
+    physics("place-container", [give("HOPPERx4"), "con setblock 1 200 2 comparator[facing=north]"], "a !use 1 199 1 1"),
+    physics("dig", ["con setblock 1 200 1 stone", "con setblock 1 200 2 redstone_lamp"], "a !dig 1 200 1"),
+    physics("dig-door", ["con setblock 1 200 1 oak_door[half=lower]", "con setblock 1 201 1 oak_door[half=upper]"], "a !dig 1 200 1"),
+    physics("open-door", ["con setblock 1 200 1 oak_door[half=lower]", "con setblock 1 201 1 oak_door[half=upper]"], "a !use 1 200 1 1"),
+    physics("lever", ["con setblock 1 200 1 lever[face=floor]", "con setblock 1 200 2 redstone_lamp"], "a !use 1 200 1 1"),
+    physics("set-type", ["con setblock 5 200 5 redstone_lamp"], "bh call world setType 5 201 5 REDSTONE_BLOCK", "bh call world setType 5 201 5 REDSTONE_BLOCK"),
+    physics("set-type-off", ["con setblock 5 200 5 redstone_lamp"], "bh call @block:5,201,5 setType REDSTONE_BLOCK false", "bh call @block:5,201,5 setType AIR true"),
+    physics("fence", ["con setblock 5 200 5 oak_fence"], "con setblock 6 200 5 oak_fence"),
+    physics("piston", ["con setblock 5 200 5 piston[facing=east]", "con setblock 6 200 5 stone"], "con setblock 5 201 5 redstone_block", wait="wait 1"),
+    physics("piston-sticky", ["con setblock 5 200 5 sticky_piston[facing=east]", "con setblock 6 200 5 stone", "con setblock 5 200 4 redstone_block", "wait 1"],
+            "con setblock 5 200 4 air", wait="wait 1"),
+    physics("piston-destroys", ["con setblock 5 200 5 piston[facing=east]", "con setblock 6 200 5 stone", "con setblock 7 200 5 poppy"],
+            "con setblock 5 201 5 redstone_block", wait="wait 1"),
+    physics("water", ["con fill 4 200 4 7 200 6 stone", "con fill 5 200 5 6 200 5 air"], "con setblock 5 200 5 water", "wait 1", "con setblock 5 200 5 air", wait="wait 2"),
+    physics("lava-water", ["con fill 4 200 4 8 200 6 stone", "con fill 5 200 5 7 200 5 air", "con setblock 7 200 5 lava"], "con setblock 5 200 5 water", wait="wait 2"),
+    physics("wires", WIRES, "con setblock 3 200 1 redstone_block", "wait 0.5", "con setblock 3 200 1 air"),
+    physics("wire-stairs", ["con setblock 5 200 5 stone", "con setblock 4 200 5 redstone_wire", "con setblock 5 201 5 redstone_wire", "con setblock 6 201 5 stone"],
+            "con setblock 3 200 5 redstone_block", "wait 0.5", "con setblock 4 200 5 air"),
+    physics("repeater", ["con setblock 4 200 1 repeater[facing=west]", "con setblock 5 200 1 redstone_wire", "con setblock 6 200 1 redstone_lamp"],
+            "con setblock 3 200 1 redstone_block", "wait 0.5", "con setblock 3 200 1 air", wait="wait 1"),
+    physics("torch", ["con setblock 5 200 5 stone", "con setblock 5 201 5 redstone_torch"], "con setblock 4 200 5 redstone_block", wait="wait 1"),
+    physics("sand", [], "con setblock 5 202 5 sand", wait="wait 1.5"),
+    physics("flower", ["con setblock 5 200 5 dirt", "con setblock 5 201 5 poppy"], "con setblock 5 200 5 stone", *DROPPED),
+    physics("tall-flower", ["con setblock 5 200 5 dirt", "con setblock 5 201 5 sunflower[half=lower]", "con setblock 5 202 5 sunflower[half=upper]"],
+            "con setblock 5 200 5 stone"),
+    physics("tall-flower-dig", ["con setblock 1 199 1 dirt", "con setblock 1 200 1 sunflower[half=lower]", "con setblock 1 201 1 sunflower[half=upper]"],
+            "a !dig 1 201 1"),
+    physics("torch-support", ["con setblock 5 200 5 stone", "con setblock 5 201 5 torch"], "con setblock 5 200 5 air"),
+    # A cancelled event: a neighbour does not react, a changed block leaves its neighbours' shapes alone.
+    *(physics(f"cancel-{name}", before, CANCEL_AT.format(at), *steps, *DROPPED, *blocks(*look))
+      for name, before, at, steps, look in (
+          ("fence", ["con setblock 5 200 5 oak_fence"], "6,200,5", ["con setblock 6 200 5 oak_fence"], ("5,200,5", "6,200,5")),
+          ("fence-support", ["con setblock 5 200 5 stone", "con setblock 5 201 5 torch"], "5,200,5", ["con setblock 5 200 5 air"], ("5,200,5", "5,201,5")),
+          ("lamp", ["con setblock 5 200 5 redstone_lamp"], "5,200,5", ["con setblock 5 201 5 redstone_block"], ("5,200,5", "5,201,5")),
+          ("wire", WIRES, "5,200,1", ["con setblock 3 200 1 redstone_block"], ("4,200,1", "5,200,1", "6,200,1", "7,200,1")),
+          ("place", ["con setblock 1 200 2 oak_fence", give("OAK_FENCEx4")], "1,200,1", ["a !use 1 199 1 1"], ("1,200,1", "1,200,2")),
+          ("door", [give("OAK_DOORx4")], "1,200,1", ["a !use 1 199 1 1"], ("1,200,1", "1,201,1")),
+          ("flower", ["con setblock 5 200 5 dirt", "con setblock 5 201 5 poppy"], "5,201,5", ["con setblock 5 200 5 stone"], ("5,200,5", "5,201,5")),
+          ("tall-flower-dig", ["con setblock 1 199 1 dirt", "con setblock 1 200 1 sunflower[half=lower]", "con setblock 1 201 1 sunflower[half=upper]"],
+           "1,201,1", ["a !dig 1 201 1"], ("1,200,1", "1,201,1")))),
+    # A listener that changes the block of the event in it.
+    *(physics(f"own-{name}", before, inside("BlockPhysicsEvent", f"@block={at} {call}", f"world getType {at.replace(',', ' ')}", at=at), *steps,
+              *DROPPED, *blocks(*look), also=("BlockPlaceEvent",))
+      for name, before, at, call, steps, look in (
+          ("break-lamp", ["con setblock 5 200 5 redstone_lamp"], "5,200,5", "breakNaturally", ["con setblock 5 201 5 redstone_block"], ("5,200,5", "5,201,5")),
+          ("break-set", [], "5,200,5", "breakNaturally", ["con setblock 5 200 5 stone"], ("5,200,5",)),
+          ("break-set-fence", ["con setblock 6 200 5 oak_fence"], "5,200,5", "breakNaturally", ["con setblock 5 200 5 oak_fence"], ("5,200,5", "6,200,5")),
+          ("set-set", [], "5,200,5", "setType:DIRT", ["con setblock 5 200 5 stone"], ("5,200,5",)),
+          ("break-place", [survival(), give("STONEx4")], "1,200,1", "breakNaturally", ["a !use 1 199 1 1"], ("1,200,1",)),
+          ("break-door", [survival(), give("OAK_DOORx4")], "1,200,1", "breakNaturally", ["a !use 1 199 1 1"], ("1,200,1", "1,201,1")),
+          ("break-wire", WIRES, "5,200,1", "breakNaturally", ["con setblock 3 200 1 redstone_block"], ("4,200,1", "5,200,1", "6,200,1", "7,200,1")),
+          ("break-flower", ["con setblock 5 200 5 dirt", "con setblock 5 201 5 poppy"], "5,201,5", "breakNaturally", ["con setblock 5 200 5 stone"],
+           ("5,200,5", "5,201,5")),
+          ("break-torch", ["con setblock 5 200 5 redstone_block", "con setblock 5 200 4 redstone_wire"], "5,200,4", "breakNaturally", ["con setblock 5 200 5 air"],
+           ("5,200,4",)),
+          ("break-door-half", ["con setblock 5 200 5 oak_door[half=lower]", "con setblock 5 201 5 oak_door[half=upper]"], "5,200,5", "breakNaturally",
+           ["con setblock 5 200 4 redstone_block"], ("5,200,5", "5,201,5")))),
+]
 
 SCENARIOS = [
     # ---------------------------------------------------------------- chat and commands
@@ -766,6 +901,17 @@ SCENARIOS = [
         "a !click 40", "wait 0.3", "bh call view getType",
         end=("a !close", "wait 0.5", "con execute in minecraft:overworld run tp pt00001 0.5 200 0.5", "wait 1",
              "con advancement revoke pt00001 only minecraft:story/enter_the_nether"))},
+    {"name": "look-dies", "events": ("InventoryClickEvent", *MENU_EVENTS), "steps": look_dies()},
+    {"name": "look-far-dies", "events": ("InventoryClickEvent", *MENU_EVENTS), "steps": look_dies(FAR, HOME_AGAIN)},
+    {"name": "look-far-view", "events": MENU_EVENTS, "steps": [*looks_at(
+        "other", "bh seq " + ";".join([*(f"view {m}" for m in LOOKED_VIEW), "top getViewers", "top getSize", "top getLocation"]),
+        *("bh seq " + ";".join(f"view {m} {n}" for n in LOOKED_SLOTS) for m in ("getItem", "getInventory")), before=FAR), *HOME_AGAIN]},
+    {"name": "look-far-clicks", "events": CLICK_EVENTS, "steps": [*clicks_in("other", FAR), *HOME_AGAIN]},
+    *({"name": f"look-far-{how}", "events": ("InventoryClickEvent", *MENU_EVENTS), "steps": look_ends(how, steps)}
+      for how, steps in LOOK_ENDS.items()),
+    *({"name": f"clicks-beside-{name}", "events": ("InventoryClickEvent", "PlayerDropItemEvent"), "steps": beside(menu, mode)}
+      for name, menu, mode in (("own", [], "SURVIVAL"), ("chest", ["a !use 2 200 2 1"], "SURVIVAL"),
+                               ("plugin", [f"bh call {OPEN_MENU}"], "CREATIVE"))),
     {"name": "crafter-menu-writes", "steps": [
         "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1", "wait 0.5",
         "bh call top setItem 9 DIAMOND", "bh call top getItem 9", "bh call view getItem 45", "wait 0.3", "bh call top getItem 9",
@@ -1709,6 +1855,44 @@ SCENARIOS = [
             ("bh call playerA setGameMode ADVENTURE",), ("bh call playerA saveData", "bh call playerA loadData"),
             ("bh call playerA teleport 0.5,200,0.5,world_nether", "wait 1", "bh call playerA teleport 0.5,200,0.5,world", "wait 1"),
             DIE, ("rejoin", "wait 1", survival())) for s in (*step, *AT_FEET, *PICKUP_LEFT, "con kill @e[type=item]"))]},
+    # setFlyAtPlayer: whether the clients see the item fly to the player, taken or not.
+    # The value counts from the pool of booleans: 0 is true, 1 is false.
+    *[{"name": f"pickup-fly-{name}", "distinct": True, "events": PICKUP_EVENTS, "steps": [
+        *NO_PICKUP[:2], *before, "clients pickup", *AT_FEET, "clients pickup", *PICKUP_LEFT,
+        "bh policy clear", "wait 1", "clients pickup", *PICKUP_LEFT]}
+      for name, before in (
+        ("default", ()),
+        *((f"{which}-{how}", (f"bh policy {event} {policy}",))
+          for which, event in (("attempt", "PlayerAttemptPickupItemEvent"), ("player-event", "PlayerPickupItemEvent"))
+          for how, policy in (("off", "set:setFlyAtPlayer:1"), ("cancel", "cancel"),
+                              ("cancel-on", "cancel+set:setFlyAtPlayer:0"))),
+        ("entity-event-cancel", ("bh policy EntityPickupItemEvent cancel",)),
+        # The player event starts anew: only its own value counts once it was called.
+        ("attempt-off-entity-event-cancel", ("bh policy PlayerAttemptPickupItemEvent set:setFlyAtPlayer:1",
+                                             "bh policy EntityPickupItemEvent cancel")),
+        ("blocked-on", ("bh call playerA setCanPickupItems false", "bh policy PlayerPickupItemEvent set:setFlyAtPlayer:0")),
+        ("blocked-cancel-on", ("bh call playerA setCanPickupItems false",
+                               "bh policy PlayerAttemptPickupItemEvent cancel+set:setFlyAtPlayer:0")))],
+    # What EntityPickupItemEvent says is left when a mob takes a part of a stack.
+    *[{"name": f"mob-remaining-{name}{how}", "distinct": True, "events": ("EntityPickupItemEvent",), "steps": [
+        "con kill @e[type=item]", "bh call playerA setGameMode CREATIVE", "con gamerule mob_griefing true",
+        *(["bh policy EntityPickupItemEvent cancel"] if how else []),
+        f'con summon {mob}',
+        f'con summon item 5.5 200 5.5 {{Tags:["bpick"],Item:{{id:"minecraft:{item}",count:{count}}},Motion:[0.0,0.0,0.0]}}', "wait 1",
+        "clients pickup", "con execute as @e[tag=bpick] run data get entity @s Item",
+        "con data get entity @e[tag=bmob,limit=1] Inventory", "con data get entity @e[tag=bmob,limit=1] equipment",
+        "con kill @e[tag=bmob]", "con kill @e[type=item]"]}
+      for how in ("", "-cancel") for name, mob, item, count in (
+        ("villager", MOB.format("villager", VILLAGER_FULL), "bread", 10), ("villager-all", MOB.format("villager", ""), "bread", 10),
+        ("piglin", MOB.format("piglin", ",IsImmuneToZombification:1b"), "gold_ingot", 5),
+        ("piglin-nuggets", MOB.format("piglin", ",IsImmuneToZombification:1b"), "gold_nugget", 5),
+        ("piglin-stone", MOB.format("piglin", ",IsImmuneToZombification:1b"), "stone", 5),
+        ("pillager-banner", MOB.format("pillager", ""), "white_banner", 5), ("pillager-stone", MOB.format("pillager", ""), "stone", 5),
+        ("zombie", MOB.format("zombie", ""), "iron_helmet", 1), ("zombie-stack", MOB.format("zombie", ""), "stone", 5),
+        ("skeleton", MOB.format("skeleton", ""), "carved_pumpkin", 5), ("fox", MOB.format("fox", ""), "apple", 5),
+        ("panda", MOB.format("panda", ""), "bamboo", 5), ("dolphin", MOB.format("dolphin", ""), "cod", 5),
+        ("allay", MOB.format("allay", ',equipment:{mainhand:{id:"minecraft:stone",count:1}},Inventory:[{id:"minecraft:stone",count:62}]'),
+         "stone", 5))],
     # The same call for a mob.
     *[{"name": f"mob-pickup-{can}", "distinct": True, "events": PICKUP_EVENTS, "steps": [
         "con kill @e[type=item]", f'con summon zombie 5.5 200 5.5 {{Tags:["bmob"],NoAI:1b,CanPickUpLoot:{had}}}',
@@ -1896,6 +2080,7 @@ SCENARIOS = [
           ("filled-block", ("@tile=5,200,5 setItem 3 DIRTx2", "world setType 5 200 5 AIR", "world getType 5 200 5")),
           ("entity", ("@tag=bent setHealth 3", "@tag=bent getHealth", "playerA setLevel 7", "playerA getLevel",
                       "playerInventory setItem 5 DIRTx2", "playerInventory getItem 5")))),
+    *PHYSICS,
     *({"name": f"loot-event-{kind}", "steps": [
         "bh call playerInventory setItem 3 STONEx5",
         f'con summon {kind} 2 200 2 {{Tags:["bent"],NoGravity:1b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',
@@ -1957,7 +2142,7 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
 # The deaths of a prepared player: its healing, the void and the respawn place hold only within the scenario.
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("death-cancel-", "death-level-", "death-keep-items-", "death-screen"))}
 # A crossbow is drawn as long as the harness's timing has it.
-STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith("load-crossbow-")}
+STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("load-crossbow-", "physics-"))}
 # Their waits end a brew or an item as the harness's timing has it, a bed needs the night, and fires need stepped ticks.
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("brew-", "furnace-", "lectern-", "fire-", "goes-"))} | {"bed-enter"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.

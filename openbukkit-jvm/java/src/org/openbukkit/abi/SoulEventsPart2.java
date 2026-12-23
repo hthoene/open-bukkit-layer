@@ -5,10 +5,26 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.60, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.61, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
+
+    /** Record CustomClickEvent: layout, size and field offsets. */
+    public static final class CustomClickEvent {
+        private CustomClickEvent() {}
+        public static final long SIZE = 64;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long id = 32;
+        public static final long payload = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Str.LAYOUT.withName("id"),
+            SoulCore.Str.LAYOUT.withName("payload")).withName("CustomClickEvent");
+    }
 
     /** Record FoodLevelEvent: layout, size and field offsets. */
     public static final class FoodLevelEvent {
@@ -522,6 +538,7 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
         public static final long item_entity = 32;
         public static final long item = 48;
         public static final long count = 56;
+        public static final long animation = 60;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -529,7 +546,7 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             SoulCore.Uuid.LAYOUT.withName("item_entity"),
             JAVA_LONG.withName("item"),
             JAVA_INT.withName("count"),
-            MemoryLayout.paddingLayout(4)).withName("PickupEvent");
+            JAVA_INT.withName("animation")).withName("PickupEvent");
     }
 
     /** Record TameEvent: layout, size and field offsets. */
@@ -1369,23 +1386,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             JAVA_INT.withName("face"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("entity")).withName("BellRingEvent");
-    }
-
-    /** Record BellResonateEvent: layout, size and field offsets. */
-    public static final class BellResonateEvent {
-        private BellResonateEvent() {}
-        public static final long SIZE = 64;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long pos = 20;
-        public static final long raiders = 32;
-        public static final long reveal = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            SoulCore.Items.LAYOUT.withName("raiders"),
-            SoulCore.Items.LAYOUT.withName("reveal")).withName("BellResonateEvent");
     }
 
 }

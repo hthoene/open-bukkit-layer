@@ -437,7 +437,8 @@ final class BlockSystemEvents {
         }
         Block block = block(w, pos(e, SoulEvents.PhysicsEvent.pos));
         Block source = block(w, pos(e, SoulEvents.PhysicsEvent.source));
-        var data = VBlockData.of(e.get(JAVA_INT, SoulEvents.PhysicsEvent.source_state));
+        // As on Paper the "changed type" is the block the event is about.
+        var data = VBlockData.of(e.get(JAVA_INT, SoulEvents.PhysicsEvent.state));
         return EventStates.Fire.of(e, new BlockPhysicsEvent(block, data, source));
     }
 
@@ -465,15 +466,15 @@ final class BlockSystemEvents {
             return;
         }
         long entries = Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.ptr);
-        int sourceState = Events.ALL.get(JAVA_INT, header + SoulEvents.PhysicsBatchEvent.source_state);
         long end = entries + count * SoulEvents.PhysicsEntry.SIZE;
         long changed = BATCH_STOPS != 0 ? Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.changed) : 0;
         for (long at = entries; at < end; at += SoulEvents.PhysicsEntry.SIZE) {
             Native.epoch++;
+            Block block = entryBlock(w, at + SoulEvents.PhysicsEntry.pos);
+            int state = Events.ALL.get(JAVA_INT, at + SoulEvents.PhysicsEntry.state);
+            BlockCache.shown(w, block.getX(), block.getY(), block.getZ(), state);
             var event = new BlockPhysicsEvent(
-                    entryBlock(w, at + SoulEvents.PhysicsEntry.pos),
-                    VBlockData.of(sourceState),
-                    entryBlock(w, at + SoulEvents.PhysicsEntry.source));
+                    block, VBlockData.of(state), entryBlock(w, at + SoulEvents.PhysicsEntry.source));
             // One pass over the listeners in priority order, as a single event's stages run;
             // the outcome is the one before the first MONITOR listener.
             boolean cancelled = false;

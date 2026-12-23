@@ -5,10 +5,27 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.60, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.61, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record BellResonateEvent: layout, size and field offsets. */
+    public static final class BellResonateEvent {
+        private BellResonateEvent() {}
+        public static final long SIZE = 64;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long raiders = 32;
+        public static final long reveal = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            SoulCore.Items.LAYOUT.withName("raiders"),
+            SoulCore.Items.LAYOUT.withName("reveal")).withName("BellResonateEvent");
+    }
 
     /** Record TntPrimeEvent: layout, size and field offsets. */
     public static final class TntPrimeEvent {
@@ -1369,25 +1386,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Uuid.LAYOUT.withName("entity"),
             SoulCore.Items.LAYOUT.withName("blocks"),
             SoulCore.Items.LAYOUT.withName("states")).withName("PortalCreateEvent");
-    }
-
-    /** Record WorldLoadEvent: layout, size and field offsets. */
-    public static final class WorldLoadEvent {
-        private WorldLoadEvent() {}
-        public static final long SIZE = 64;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long dimension = 24;
-        public static final long folder = 40;
-        public static final long save = 56;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Str.LAYOUT.withName("dimension"),
-            SoulCore.Str.LAYOUT.withName("folder"),
-            JAVA_INT.withName("save"),
-            MemoryLayout.paddingLayout(4)).withName("WorldLoadEvent");
     }
 
 }

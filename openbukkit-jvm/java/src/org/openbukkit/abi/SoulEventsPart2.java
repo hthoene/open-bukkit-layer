@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.66, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.67, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -1375,19 +1375,21 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     /** Record DispenseEvent: layout, size and field offsets. */
     public static final class DispenseEvent {
         private DispenseEvent() {}
-        public static final long SIZE = 48;
+        public static final long SIZE = 72;
         public static final long header = 0;
         public static final long world = 12;
         public static final long pos = 20;
         public static final long state = 32;
         public static final long item = 40;
+        public static final long velocity = 48;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
             SoulCore.BlockPos.LAYOUT.withName("pos"),
             JAVA_INT.withName("state"),
             MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("item")).withName("DispenseEvent");
+            JAVA_LONG.withName("item"),
+            SoulCore.Vec3.LAYOUT.withName("velocity")).withName("DispenseEvent");
     }
 
 }

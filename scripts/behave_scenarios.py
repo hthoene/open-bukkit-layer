@@ -1276,7 +1276,9 @@ SCENARIOS = [
              # A knot stays on a fence only.
              *(["con setblock 5 203 5 oak_fence"] if kind == "leash_knot" else []),
              f"con summon {kind} 5 203 5 " + KILL_DATA.get(kind, "{Tags:[\"bkill\"],NoGravity:1b}"), "con kill @e[tag=bkill]",
-             "con kill @e[type=item]")]},
+             "con kill @e[type=item]",
+             # The fence pushes what the pig drops towards the player.
+             *(["con setblock 5 203 5 air"] if kind == "leash_knot" else []))]},
     # A menu that opens hands its slots to the inventory_changed criterion too.
     {"name": "menu-slots-criterion", "events": ("PlayerAdvancementDoneEvent", "PlayerAdvancementCriterionGrantEvent"), "steps": [
         give("COBBLESTONEx5"), "wait 0.5", "con advancement revoke pt00000 only minecraft:story/mine_stone", "wait 0.5",

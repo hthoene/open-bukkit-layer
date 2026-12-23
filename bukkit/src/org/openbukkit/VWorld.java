@@ -894,9 +894,11 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public String[] getGameRules() {
         List<String> names = new java.util.ArrayList<>();
         for (org.bukkit.GameRule<?> rule : org.bukkit.Registry.GAME_RULE) {
-            String feature = RULE_FEATURES.get(rule.getName());
+            // As Paper (Vanilla's GameRule.id): without the namespace minecraft, unlike GameRule.getName.
+            String name = rule.getKey().asMinimalString();
+            String feature = RULE_FEATURES.get(name);
             if (feature == null || hasFeature(feature)) {
-                names.add(rule.getName());
+                names.add(name);
             }
         }
         return names.toArray(String[]::new);

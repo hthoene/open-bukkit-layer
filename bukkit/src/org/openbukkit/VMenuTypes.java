@@ -276,7 +276,9 @@ public final class VMenuTypes {
             if (storage != null) {
                 VCustomInventory inv = VCustomInventory.create(
                         (InventoryType) storage[0], (int) storage[1], null, title == null ? defaultTitle(path) : title);
-                return VInventoryView.create(player, inv, inv.title);
+                VInventoryView view = VInventoryView.create(player, inv, inv.title);
+                view.ofMenuType = true;
+                return view;
             }
             if (path.equals("merchant")) {
                 return VMerchant.view(player, merchant, title);

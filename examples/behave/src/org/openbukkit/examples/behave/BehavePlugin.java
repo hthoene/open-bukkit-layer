@@ -197,7 +197,8 @@ public final class BehavePlugin extends JavaPlugin {
 
     /**
      * {@code call <target> <method> [args]}: one call with arguments parsed from the words. In an
-     * event's handler {@code event} is the event, {@code shot} the projectile of a bow's and
+     * event's handler {@code event} is the event, {@code eentity} an entity or vehicle event's own entity,
+     * {@code shot} the projectile of a bow's and
      * {@code eitem} the item of an enchantment or a hopper's move; {@code enchants clear} and
      * {@code enchants <name> <level>} change the enchantments the event adds; {@code brewed <slot>
      * <item>} sets a result of a finished brew.
@@ -220,6 +221,11 @@ public final class BehavePlugin extends JavaPlugin {
             api = current.getClass();
         } else if (a[0].equals("shot") && current instanceof org.bukkit.event.entity.EntityShootBowEvent shoot) {
             target = shoot.getProjectile();
+            api = org.bukkit.entity.Entity.class;
+        } else if (a[0].equals("eentity")) {
+            target = current instanceof org.bukkit.event.vehicle.VehicleEvent vehicle
+                    ? vehicle.getVehicle()
+                    : ((org.bukkit.event.entity.EntityEvent) current).getEntity();
             api = org.bukkit.entity.Entity.class;
         } else if (a[0].equals("eitem")) {
             target = current instanceof org.bukkit.event.enchantment.EnchantItemEvent enchant
@@ -328,6 +334,13 @@ public final class BehavePlugin extends JavaPlugin {
             } else if (c == Material.class) {
                 Material m = Material.matchMaterial(w);
                 return m == null ? NO : m;
+            } else if (c == ItemStack[].class) {
+                String[] p = w.split(",");
+                ItemStack[] items = new ItemStack[p.length];
+                for (int i = 0; i < p.length; i++) {
+                    if (!p[i].equals("null")) items[i] = (ItemStack) parse(ItemStack.class, ItemStack.class, p[i]);
+                }
+                return items;
             } else if (c == ItemStack.class) {
                 String[] p = w.split("x");
                 Material m = Material.matchMaterial(p[0]);

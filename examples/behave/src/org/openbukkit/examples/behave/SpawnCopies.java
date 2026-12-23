@@ -272,8 +272,7 @@ final class SpawnCopies implements Listener {
     /** Items a block dropped, for {@code toss}: {@code spawncopy drop <n>} (the plugin's own drops). */
     private static void drop(World world, int n) {
         for (int i = 0; i < n; i++) {
-            world.dropItemNaturally(
-                    new Location(world, 5, Fixture.Y, 5), new ItemStack(Material.DIAMOND));
+            world.dropItemNaturally(new Location(world, 5, Fixture.Y, 5), new ItemStack(Material.DIAMOND));
         }
     }
 

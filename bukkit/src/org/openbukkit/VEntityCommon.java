@@ -343,8 +343,8 @@ public abstract class VEntityCommon extends VEntityBase {
         if (at == null || !(at.getWorld() instanceof VWorld world)) return false;
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = SoulChunks.state(
-                Ctx.current(), Api.world(world.id), at.getBlockX() >> 4, at.getBlockZ() >> 4, out);
+        int status =
+                SoulChunks.state(Ctx.current(), Api.world(world.id), at.getBlockX() >> 4, at.getBlockZ() >> 4, out);
         // The launch of a projectile lends no chunks: what launches it ticks there
         if (status == SoulCore.STATUS_WRONG_OWNER && hidden(uuid)) return true;
         Ctx.check(status, "Entity.isTicking");

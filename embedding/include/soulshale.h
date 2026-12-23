@@ -4208,6 +4208,27 @@ struct SoulPotionSplashEvent {
      * entity out).
      */
     SoulItemsMut_f64 intensities;
+    /**
+     * Since 1.59. The entity the potion hit (`Uuid::NIL` for a block or none).
+     */
+    SoulUuid hit;
+    /**
+     * Since 1.59. The block the potion hit.
+     */
+    SoulBlockPos pos;
+    /**
+     * Since 1.59. Its state (`block_state::NONE` when the potion hit no block).
+     */
+    SoulBlockState state;
+    /**
+     * Since 1.59. The face hit, one of `face`.
+     */
+    uint32_t face;
+    /**
+     * Since 1.59. `POTION_WATER_SPLASH`: bits of `potion_water` in the order of
+     * `entities`; changeable. Empty for the other kinds.
+     */
+    SoulItemsMut_u32 water;
 };
 
 /**
@@ -6001,6 +6022,10 @@ struct SoulSmeltEvent {
      * The result; changeable.
      */
     SoulItemStack result;
+    /**
+     * Since 1.58. The recipe; empty for a campfire's item without one.
+     */
+    SoulStr recipe;
 };
 
 /**
@@ -13190,7 +13215,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 57
+#define SOUL_EVENTS_MINOR 59
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -14167,7 +14192,7 @@ struct SoulServer {
 /* Tier: common. */
 #define SOUL_ENTITIES_NAME "soulshale.entities"
 #define SOUL_ENTITIES_MAJOR 1
-#define SOUL_ENTITIES_MINOR 27
+#define SOUL_ENTITIES_MINOR 28
 struct SoulEntities {
     uint32_t size;
     uint16_t major;
@@ -14885,7 +14910,7 @@ struct SoulWorlds {
 /* Tier: common. */
 #define SOUL_BLOCKS_NAME "soulshale.blocks"
 #define SOUL_BLOCKS_MAJOR 1
-#define SOUL_BLOCKS_MINOR 15
+#define SOUL_BLOCKS_MINOR 16
 struct SoulBlocks {
     uint32_t size;
     uint16_t major;
@@ -15666,9 +15691,9 @@ struct SoulMenuTargets {
     /**
      * Since 1.2. What a block's menu does before a player sees it, ahead of
      * `MenuTargets::open_target` with the same target and session, which then does
-     * not do it again: asks the block's lock (`MENU_LOCK`) and prepares a crafter's
-     * result (`CRAFT_PREPARE`). The menu open now stays open. `false` when the block
-     * stays locked; the player was told.
+     * not do it again: asks the block's lock (`MENU_LOCK`), rolls its loot table (also a
+     * container entity's) and prepares a crafter's result (`CRAFT_PREPARE`). The menu open
+     * now stays open. `false` when the block stays locked; the player was told.
      */
     SoulStatus (*prepare_target)(SoulContext *ctx, SoulUuid player, const SoulMenuTarget *target, SoulStr name, SoulBool *out);
     /**
@@ -17313,6 +17338,7 @@ struct SoulTranslations {
 #define SOUL_EVENT_PROJECTILE_HIT 770u
 #define SOUL_EVENT_POTION_SPLASH 771u
 #define SOUL_EVENT_AREA_EFFECT_CLOUD_APPLY 772u
+#define SOUL_EVENT_POTION_WATER_SPLASH 773u
 #define SOUL_EVENT_VEHICLE_ENTER 1025u
 #define SOUL_EVENT_VEHICLE_EXIT 1026u
 #define SOUL_EVENT_VEHICLE_CREATE 1027u
@@ -17569,6 +17595,13 @@ struct SoulTranslations {
 #define SOUL_LEVEL_FATE_WITH_INVENTORY 0u
 #define SOUL_LEVEL_FATE_KEEP 1u
 #define SOUL_LEVEL_FATE_RESET 2u
+
+/**
+ * Since 1.59. What the water of a breaking potion does to an entity besides hurting it
+ * (bits of `PotionSplashEvent::water`).
+ */
+#define SOUL_POTION_WATER_EXTINGUISH 1u
+#define SOUL_POTION_WATER_REHYDRATE 2u
 
 /**
  * Why an entity spawns (`EntitySpawnEvent::reason`): Vanilla's `EntitySpawnReason`
@@ -18521,6 +18554,9 @@ struct SoulTranslations {
 #define SOUL_PROP_FORGET_MEMORY 288u
 #define SOUL_PROP_CREEPER_IGNITER 289u
 #define SOUL_PROP_SITTING 290u
+#define SOUL_PROP_LOOT_SEED 291u
+#define SOUL_PROP_LOOT_LAST_FILLED 292u
+#define SOUL_PROP_LOOT_NEXT_REFILL 293u
 
 /**
  * Since 1.13. Why an experience orb was added (`prop::XP_ORB_REASON`; Paper's
@@ -18608,6 +18644,7 @@ struct SoulTranslations {
 #define SOUL_ENTITY_ACTION_PROJECTILE_CAN_HIT 95u
 #define SOUL_ENTITY_ACTION_HOOK_RESET 96u
 #define SOUL_ENTITY_ACTION_HOOK_RETRIEVE 97u
+#define SOUL_ENTITY_ACTION_COMMAND_BLOCK_NAME 98u
 #define SOUL_ENTITY_ACTION_COMBAT_ENTRIES 80u
 #define SOUL_ENTITY_ACTION_COMBAT_DEATH_MESSAGE 81u
 #define SOUL_ENTITY_ACTION_COMBAT_FALL_LOCATION 82u
@@ -18876,6 +18913,9 @@ struct SoulTranslations {
 #define SOUL_BLOCK_PROP_CLEAR_NOTE_BLOCK_SOUND 13u
 #define SOUL_BLOCK_PROP_CLEAR_EXIT_PORTAL 14u
 #define SOUL_BLOCK_PROP_CLEAR_FLOWER 15u
+#define SOUL_BLOCK_PROP_LOOT_SEED 16u
+#define SOUL_BLOCK_PROP_LOOT_LAST_FILLED 17u
+#define SOUL_BLOCK_PROP_LOOT_NEXT_REFILL 18u
 
 /**
  * Since 1.7. Actions of `Blocks::act` on the block at a position. Each says what it

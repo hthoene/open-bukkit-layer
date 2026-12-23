@@ -157,5 +157,3 @@
 ^call calls @tag:bent\.(getSeed|hasBeenFilled|getLastFilled)\(\)$	open #2152: Paper remembers when a container's loot table was rolled and keeps its seed after that (also after setLootTable(null)); the core drops both with the table
 ^chat entity-command_block_minecart-api$	open #2152: CommandMinecart.setName names only the command block on Paper, here the whole cart (the /kill message shows it)
 ^state jump-api pt00000\.food$	open #2158: setFoodLevel for a player in creative mode right after a change of world is lost; the reset between the scenarios does that after death-cancel-world
-^events removed-in-potion-splash fields PotionSplashEvent getHitBlock,getHitBlockFace$	open #2170: the event does not name the block the potion hit (run of 2026-12-23)
-^chat removed-in-landing$	open #2170: the /summon feedback names a falling block without its block (run of 2026-12-23)

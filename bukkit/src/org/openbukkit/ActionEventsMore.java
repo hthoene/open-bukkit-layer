@@ -58,7 +58,10 @@ final class ActionEventsMore {
                 if (!Events.listens(ExpBottleEvent.class) || !(a.entity() instanceof ThrownExpBottle b)) {
                     yield null;
                 }
-                ExpBottleEvent ev = new ExpBottleEvent(b, a.other(), a.block(), null, a.value());
+                // Flag 2: it hit the block at the face of the cause.
+                boolean block = (a.flags() & 2) != 0;
+                ExpBottleEvent ev = new ExpBottleEvent(
+                        b, a.other(), block ? a.block() : null, block ? WorldEvents.face(a.cause()) : null, a.value());
                 ev.setShowEffect((a.flags() & 1) != 0);
                 yield EventStates.Fire.of(a.e(), ev, () -> {
                             a.value(ev.getExperience());

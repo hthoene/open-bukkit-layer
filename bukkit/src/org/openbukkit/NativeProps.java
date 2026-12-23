@@ -63,6 +63,7 @@ final class NativeProps {
         static final boolean EVENTS_53 = on(SoulEvents.NAME, SoulEvents.MAJOR, 53);
         static final boolean EVENTS_55 = on(SoulEvents.NAME, SoulEvents.MAJOR, 55);
         static final boolean EVENTS_57 = on(SoulEvents.NAME, SoulEvents.MAJOR, 57);
+        static final boolean EVENTS_59 = on(SoulEvents.NAME, SoulEvents.MAJOR, 59);
         static final boolean ENTITIES_27 = on(SoulEntities.NAME, SoulEntities.MAJOR, 27);
 
         private static boolean on(String name, int major, int minor) {
@@ -233,6 +234,11 @@ final class NativeProps {
     /** Events 1.57: the damage event reports the last hit's damage while within its cool-down. */
     static boolean hasEvents57() {
         return Has.EVENTS_57;
+    }
+
+    /** Events 1.59: the splash events name what the potion hit, and a breaking potion's water has its own. */
+    static boolean hasEvents59() {
+        return Has.EVENTS_59;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

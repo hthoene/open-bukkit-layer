@@ -8,16 +8,25 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.openbukkit.Events.uuid;
 
 import io.papermc.paper.event.entity.EntityLoadCrossbowEvent;
+import io.papermc.paper.event.entity.WaterBottleSplashEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.entity.AreaEffectCloud;
+import org.bukkit.entity.Axolotl;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.HumanEntity;
@@ -57,6 +66,7 @@ final class LivingEvents {
         m.put(EntityLoadCrossbowEvent.class, SoulEvents.EVENT_ENTITY_LOAD_CROSSBOW);
         m.put(EntityChangeBlockEvent.class, SoulEvents.EVENT_ENTITY_CHANGE_BLOCK);
         m.put(PotionSplashEvent.class, SoulEvents.EVENT_POTION_SPLASH);
+        m.put(WaterBottleSplashEvent.class, SoulEvents.EVENT_POTION_WATER_SPLASH);
         m.put(AreaEffectCloudApplyEvent.class, SoulEvents.EVENT_AREA_EFFECT_CLOUD_APPLY);
     }
 
@@ -69,6 +79,7 @@ final class LivingEvents {
             case SoulEvents.EVENT_ENTITY_LOAD_CROSSBOW -> load(h.reinterpret(SoulEvents.LoadCrossbowEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_CHANGE_BLOCK -> changeBlock(h.reinterpret(SoulEvents.ChangeBlockEvent.SIZE));
             case SoulEvents.EVENT_POTION_SPLASH -> splash(h.reinterpret(SoulEvents.PotionSplashEvent.SIZE));
+            case SoulEvents.EVENT_POTION_WATER_SPLASH -> waterSplash(h.reinterpret(SoulEvents.PotionSplashEvent.SIZE));
             case SoulEvents.EVENT_AREA_EFFECT_CLOUD_APPLY -> cloud(h.reinterpret(SoulEvents.PotionSplashEvent.SIZE));
             default -> null;
         };
@@ -281,7 +292,8 @@ final class LivingEvents {
                 affected.put(l, values.getAtIndex(JAVA_DOUBLE, i));
             }
         }
-        var event = new PotionSplashEvent(potion, affected);
+        Hit hit = Hit.of(e, potion);
+        var event = new PotionSplashEvent(potion, hit.entity, hit.block, hit.face, affected);
         return EventStates.Fire.of(e, event, () -> {
             for (int i = 0; i < n; i++) {
                 if (order[i] != null) {
@@ -289,6 +301,105 @@ final class LivingEvents {
                 }
             }
         });
+    }
+
+    /** What a breaking potion hit: an entity, a block and its face, or nothing (nulls). */
+    private record Hit(Entity entity, Block block, BlockFace face) {
+        static Hit of(MemorySegment e, ThrownPotion potion) {
+            if (!NativeProps.hasEvents59()) {
+                return new Hit(null, null, null);
+            }
+            Entity entity = LivingEvents.entity(e, SoulEvents.PotionSplashEvent.hit);
+            if (e.get(JAVA_INT, SoulEvents.PotionSplashEvent.state) == SoulCore.BLOCK_STATE_NONE
+                    || !(potion.getWorld() instanceof VWorld w)) {
+                return new Hit(entity, null, null);
+            }
+            return new Hit(
+                    entity,
+                    WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.PotionSplashEvent.pos)),
+                    WorldEvents.face(e.get(JAVA_INT, SoulEvents.PotionSplashEvent.face)));
+        }
+    }
+
+    /**
+     * Any potion that breaks, before its water works: Paper fires {@code WaterBottleSplashEvent}, a
+     * {@code PotionSplashEvent}, for every one, with those the water hurts, puts out and rehydrates.
+     */
+    private static Events.State waterSplash(MemorySegment e) {
+        if (!Events.listens(PotionSplashEvent.class)
+                || !(entity(e, SoulEvents.PotionSplashEvent.potion) instanceof ThrownPotion potion)) {
+            return null;
+        }
+        int n = WorldEvents.count(e, SoulEvents.PotionSplashEvent.entities);
+        MemorySegment ids = WorldEvents.items(e, SoulEvents.PotionSplashEvent.entities, SoulCore.Uuid.SIZE);
+        MemorySegment hurt = WorldEvents.items(e, SoulEvents.PotionSplashEvent.intensities, JAVA_DOUBLE.byteSize());
+        MemorySegment water = WorldEvents.items(e, SoulEvents.PotionSplashEvent.water, JAVA_INT.byteSize());
+        Map<LivingEntity, Double> damage = new HashMap<>();
+        Set<LivingEntity> rehydrate = new HashSet<>();
+        Set<LivingEntity> extinguish = new HashSet<>();
+        List<LivingEntity> order = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            LivingEntity l = entity(ids, i * SoulCore.Uuid.SIZE) instanceof LivingEntity living ? living : null;
+            order.add(l);
+            if (l == null) {
+                continue;
+            }
+            int does = water.getAtIndex(JAVA_INT, i);
+            if (hurt.getAtIndex(JAVA_DOUBLE, i) > 0) damage.put(l, 1.0);
+            if ((does & SoulEvents.POTION_WATER_REHYDRATE) != 0) rehydrate.add(l);
+            if ((does & SoulEvents.POTION_WATER_EXTINGUISH) != 0) extinguish.add(l);
+        }
+        Hit hit = Hit.of(e, potion);
+        var event = new WaterBottleSplashEvent(potion, hit.entity, hit.block, hit.face, damage, rehydrate, extinguish);
+        return EventStates.Fire.of(e, event, () -> {
+                    for (int i = 0; i < n; i++) {
+                        LivingEntity l = order.get(i);
+                        if (l != null) {
+                            hurt.setAtIndex(JAVA_DOUBLE, i, event.getIntensity(l) > 0 ? 1 : 0);
+                            water.setAtIndex(
+                                    JAVA_INT,
+                                    i,
+                                    (rehydrate.contains(l) ? SoulEvents.POTION_WATER_REHYDRATE : 0)
+                                            | (extinguish.contains(l) ? SoulEvents.POTION_WATER_EXTINGUISH : 0));
+                        }
+                    }
+                })
+                .then(() -> {
+                    if (!event.isCancelled()) {
+                        waterAdded(event, order);
+                    }
+                });
+    }
+
+    /** What the water does to the entities listeners added: the server knows only those it named ({@code named}). */
+    private static void waterAdded(WaterBottleSplashEvent event, List<LivingEntity> named) {
+        for (LivingEntity l : event.getToDamage()) {
+            if (!named.contains(l)) {
+                DamageSource.Builder source =
+                        DamageSource.builder(DamageType.INDIRECT_MAGIC).withDirectEntity(event.getPotion());
+                if (event.getPotion().getShooter() instanceof Entity thrower) {
+                    source.withCausingEntity(thrower);
+                }
+                l.damage(1, source.build());
+            }
+        }
+        for (LivingEntity l : event.getToExtinguish()) {
+            if (!named.contains(l) && l.getFireTicks() > 0) {
+                l.setFireTicks(0);
+                l.getWorld()
+                        .playSound(
+                                l.getLocation(),
+                                Sound.ENTITY_GENERIC_EXTINGUISH_FIRE,
+                                l instanceof Player ? SoundCategory.PLAYERS : SoundCategory.NEUTRAL,
+                                0.7f,
+                                1.6f);
+            }
+        }
+        for (LivingEntity l : event.getToRehydrate()) {
+            if (!named.contains(l) && l instanceof Axolotl axolotl) {
+                axolotl.setRemainingAir(Math.min(axolotl.getRemainingAir() + 1800, axolotl.getMaximumAir()));
+            }
+        }
     }
 
     /**

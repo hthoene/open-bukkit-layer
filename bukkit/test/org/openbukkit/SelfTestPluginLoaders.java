@@ -34,6 +34,36 @@ final class SelfTestPluginLoaders {
         System.out.println("ok: " + what);
     }
 
+    /** Plugins find the JDBC drivers on their class path by their names and through DriverManager. */
+    private static void databaseDrivers(ClassLoader plugin) throws Exception {
+        for (String name : new String[] {"org.sqlite.JDBC", "com.mysql.cj.jdbc.Driver", "com.mysql.jdbc.Driver"}) {
+            check(
+                    Class.forName(name, true, plugin).getDeclaredConstructor().newInstance() instanceof java.sql.Driver,
+                    "plugin loaders: a plugin loads the driver " + name);
+        }
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite::memory:");
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("CREATE TABLE homes (name TEXT, x REAL)");
+            statement.executeUpdate("INSERT INTO homes VALUES ('base', 1.5)");
+            try (var row = statement.executeQuery("SELECT name, x FROM homes")) {
+                check(
+                        row.next() && row.getString(1).equals("base") && row.getDouble(2) == 1.5,
+                        "plugin loaders: SQLite stores and reads a row");
+            }
+        }
+        String refused = "";
+        try {
+            // Nothing listens on port 1: the driver answers for the address and cannot connect.
+            java.sql.DriverManager.getConnection("jdbc:mysql://127.0.0.1:1/test?connectTimeout=2000", "user", "")
+                    .close();
+        } catch (java.sql.SQLException e) {
+            refused = e.getClass().getName();
+        }
+        check(
+                refused.equals("com.mysql.cj.jdbc.exceptions.CommunicationsException"),
+                "plugin loaders: the MySQL driver tries to connect");
+    }
+
     static void run() throws Exception {
         // the service classes a plugin needs, made as Layer.load makes them
         Impl.of(VBridge.class);
@@ -72,6 +102,7 @@ final class SelfTestPluginLoaders {
             check(
                     SelfTest.refuses(() -> bukkit.initialize(plugin), IllegalArgumentException.class),
                     "plugin loaders: a plugin is initialized once");
+            databaseDrivers(bukkit);
         } finally {
             ((VPluginClassLoader) bukkit).discard(new Exception(), false);
         }

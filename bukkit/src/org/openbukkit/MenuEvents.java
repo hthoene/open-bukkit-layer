@@ -242,6 +242,72 @@ final class MenuEvents {
         return VInventoryView.create(p, top, Component.empty());
     }
 
+    /** The crafting inventory of a prepare event with its menu's grid. */
+    private static VMenuViews.PreparedCrafting prepared(
+            VPlayer p, String menu, NamespacedKey recipe, ItemStack result) {
+        VMenuViews.PreparedCrafting grid;
+        try {
+            grid = (VMenuViews.PreparedCrafting) Prepared.NEW.invokeExact(p, menu);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+        grid.recipe = recipe == null ? null : Layer.server.getRecipe(recipe);
+        grid.result = result.clone();
+        return grid;
+    }
+
+    private static final String REPAIR = "minecraft:repair_item";
+
+    /**
+     * The prepare events of a plugin's crafter menu as Paper builds it, ahead of its open event: one for
+     * the menu, then one for each filled slot. The server's own ones as it opens the menu are left out
+     * ({@link #craft}).
+     */
+    static void buildCrafter(VInventoryView view) {
+        if (!(view.top instanceof VCustomInventory || view.top instanceof VBlockInventory b && b.backing() != null)
+                || view.top.getType() != InventoryType.CRAFTER) {
+            return;
+        }
+        if (!Events.listens(PrepareItemCraftEvent.class)) return;
+        VPlayer p = view.player;
+        CrafterResult menu = view.top.crafterResult();
+        if (menu == null) {
+            // Paper's menu of an inventory with a holder has an empty grid of its own: it asks once and never again.
+            askBuilding(
+                    p,
+                    VCustomInventory.create(InventoryType.CRAFTER, VInventoryView.CRAFTER_GRID, null, null)
+                            .shownTo(p));
+            return;
+        }
+        if (menu.built) return;
+        menu.built = true;
+        askBuilding(p, view.top);
+        for (int slot = 0; slot <= VInventoryView.CRAFTER_RESULT; slot++) {
+            ItemStack item = view.getItem(slot);
+            if (item != null && !item.isEmpty()) askBuilding(p, view.top);
+        }
+    }
+
+    /** One prepare event of the crafter menu being built with the inventory {@code top}, whose result it sets. */
+    private static void askBuilding(VPlayer p, VInventory top) {
+        CrafterResult menu = top.crafterResult();
+        ItemStack[] matrix = top.getContents();
+        NamespacedKey recipe = null;
+        ItemStack result = VItemStack.empty();
+        if (!top.isEmpty() && Layer.server.getCraftingRecipe(matrix, p.getWorld()) instanceof org.bukkit.Keyed keyed) {
+            recipe = keyed.getKey();
+            result = Layer.server.craftItemResult(matrix, p.getWorld()).getResult();
+        }
+        VMenuViews.PreparedCrafting grid = prepared(p, "minecraft:crafter_3x3", recipe, result);
+        grid.built = top;
+        menu.stage(top, result);
+        Layer.server.pluginManager.callEvent(new PrepareItemCraftEvent(
+                grid,
+                VInventoryView.create(p, top, Component.empty()),
+                recipe != null && recipe.toString().equals(REPAIR)));
+        menu.stage(top, grid.result);
+    }
+
     /** The grid's result through the event's crafting inventory ({@code getInventory().setResult}). */
     private static Events.State craft(MemorySegment e) {
         VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.CraftPrepareEvent.player));
@@ -250,28 +316,30 @@ final class MenuEvents {
         }
         int flags = NativeProps.hasEvents43() ? e.get(JAVA_INT, SoulEvents.CraftPrepareEvent.flags) : 0;
         boolean crafter = (flags & SoulEvents.CRAFT_PREPARE_CRAFTER) != 0;
-        VInventoryView open = p.openView;
+        ItemStack result = WorldEvents.stack(e, SoulEvents.CraftPrepareEvent.result);
+        VInventoryView open = p.openingMenu ? p.pendingView : p.openView;
+        if (crafter && open != null && open.backing != null) {
+            CrafterResult shown = open.top.crafterResult();
+            if (p.openingMenu && shown != null) {
+                // Asked as the menu was built.
+                ContainerEvents.stackBack(
+                                e, SoulEvents.CraftPrepareEvent.result, () -> shown.opening(open.top, result), result)
+                        .run();
+            }
+            if (p.openingMenu || shown == null) return null;
+        }
         boolean table = !crafter
                 && open != null
                 && open.top.getType() == InventoryType.WORKBENCH
                 && !(open.top instanceof VCustomInventory);
-        VMenuViews.PreparedCrafting grid;
-        // A String variable: invokeExact takes the static type of its arguments.
         String menu = crafter ? "minecraft:crafter_3x3" : table ? "minecraft:crafting" : "minecraft:inventory";
-        try {
-            grid = (VMenuViews.PreparedCrafting) Prepared.NEW.invokeExact(p, menu);
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
-        }
         String id = str(e, SoulEvents.CraftPrepareEvent.recipe);
-        NamespacedKey key = id.isEmpty() ? null : NamespacedKey.fromString(id);
-        grid.recipe = key == null ? null : Layer.server.getRecipe(key);
-        ItemStack result = WorldEvents.stack(e, SoulEvents.CraftPrepareEvent.result);
-        grid.result = result.clone();
+        VMenuViews.PreparedCrafting grid =
+                prepared(p, menu, id.isEmpty() ? null : NamespacedKey.fromString(id), result);
         VInventoryView view = crafter
                 ? crafterView(p, (flags & SoulEvents.CRAFT_PREPARE_OPENING) != 0)
                 : VInventoryView.create(p, grid, table ? open.title : Component.translatable("container.crafting"));
-        PrepareItemCraftEvent event = new PrepareItemCraftEvent(grid, view, id.equals("minecraft:repair_item"));
+        PrepareItemCraftEvent event = new PrepareItemCraftEvent(grid, view, id.equals(REPAIR));
         return EventStates.Fire.of(
                 e, event, ContainerEvents.stackBack(e, SoulEvents.CraftPrepareEvent.result, () -> grid.result, result));
     }

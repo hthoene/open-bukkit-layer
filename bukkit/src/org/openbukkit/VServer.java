@@ -412,7 +412,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public org.bukkit.inventory.Inventory createInventory(
             org.bukkit.inventory.InventoryHolder owner, org.bukkit.event.inventory.InventoryType type) {
-        return createInventory(owner, type, type.defaultTitle());
+        return createInventory(owner, type, (Component) null);
     }
 
     @Override

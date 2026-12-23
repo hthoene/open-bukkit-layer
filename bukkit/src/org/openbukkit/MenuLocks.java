@@ -132,6 +132,11 @@ final class MenuLocks {
     }
 
     /** A lockable block entity's default name ({@code getDefaultName}): its container's, not the block's. */
+    static Component containerName(org.bukkit.event.inventory.InventoryType type) {
+        return containerName(Material.valueOf(
+                type == org.bukkit.event.inventory.InventoryType.BREWING ? "BREWING_STAND" : type.name()));
+    }
+
     static Component containerName(Material type) {
         String key = switch (type) {
             case CHEST, TRAPPED_CHEST -> "container.chest";

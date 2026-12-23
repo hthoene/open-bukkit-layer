@@ -1303,6 +1303,8 @@ public abstract class VPlayer extends VPlayerDisplay
     Location moveEventAt;
     /** Where the last movement packet took the player: a next move from elsewhere was moved by the server. */
     Location movePacketTo;
+    /** The last right click on a block {@code PlayerInteractEvent} told of; null once the item's use after it came. */
+    Clicks.Last lastClick;
 
     @Override
     public boolean teleport(org.bukkit.entity.Entity destination) {

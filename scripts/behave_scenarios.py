@@ -830,7 +830,7 @@ MOB_DETAILS = [
     *[{"name": f"removed-by-peaceful-{kind}", "distinct": True, "events": ("EntityRemoveEvent",), "steps": [
         "bh call playerA setGameMode CREATIVE", "bh call playerA setSaturation 20", "bh call playerB setSaturation 20", "con difficulty normal",
         f'con summon {kind} 8.5 204 8.5 {{Tags:["bold"],NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b}}', "wait 0.3", "con difficulty peaceful", "wait 0.5",
-        "con execute if entity @e[tag=bold] run say still there", "con kill @e[tag=bold]", "con difficulty normal"]} for kind in PEACEFUL],
+        "con execute if entity @e[tag=bold] run say still there", "con kill @e[tag=bold]", "con difficulty normal", *QUIET_ITEM_KILL]} for kind in PEACEFUL],
     *[{"name": f"vex-life-{i}-{how}", "events": ("EntityRemoveEvent", "EntityDamageEvent"), "steps": [
         "bh call playerA setGameMode CREATIVE", f'con summon vex 8.5 204 8.5 {{Tags:["bvex"],NoAI:1b,Silent:1b{data}}}', "wait 0.2",
         "bh seq " + ";".join(f"@tag:bvex {c}" for c in ("hasLimitedLifetime", *(x for call in calls for x in (call, *LIFE)))), "wait 0.3",
@@ -846,7 +846,7 @@ MOB_DETAILS = [
         "bh call playerA setGameMode CREATIVE", f"con difficulty {level}",
         f'con summon zombie_villager 8.5 200 8.5 {{Tags:["bcure"],NoAI:1b,Silent:1b,PersistenceRequired:1b,{data}}}',
         "bh call @tag:bcure isConverting", "bh call @tag:bcure hasPotionEffect STRENGTH", "bh call @tag:bcure hasPotionEffect WEAKNESS",
-        "con execute as @e[tag=bcure] run attribute @s attack_damage get", *more, "con kill @e[tag=bcure]", "con difficulty normal"]}
+        "con execute as @e[tag=bcure] run attribute @s attack_damage get", *more, "con kill @e[tag=bcure]", "con difficulty normal", *QUIET_ITEM_KILL]}
       for name, level, data, more in (
           ("plain", "normal", "ConversionTime:9000", ()), ("easy", "easy", "ConversionTime:9000", ()), ("hard", "hard", "ConversionTime:9000", ()),
           ("weak", "normal", "ConversionTime:9000," + WEAK, ()), ("none", "normal", "ConversionTime:-1," + WEAK, ()),

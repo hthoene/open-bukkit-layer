@@ -5,10 +5,26 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.64, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.65, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
+
+    /** Record PluginMessageEvent: layout, size and field offsets. */
+    public static final class PluginMessageEvent {
+        private PluginMessageEvent() {}
+        public static final long SIZE = 64;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long channel = 32;
+        public static final long data = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Str.LAYOUT.withName("channel"),
+            SoulCore.Bytes.LAYOUT.withName("data")).withName("PluginMessageEvent");
+    }
 
     /** Record CustomClickEvent: layout, size and field offsets. */
     public static final class CustomClickEvent {
@@ -1371,24 +1387,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             JAVA_INT.withName("state"),
             JAVA_INT.withName("old_power"),
             JAVA_INT.withName("new_power")).withName("RedstoneEvent");
-    }
-
-    /** Record NotePlayEvent: layout, size and field offsets. */
-    public static final class NotePlayEvent {
-        private NotePlayEvent() {}
-        public static final long SIZE = 56;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long pos = 20;
-        public static final long instrument = 32;
-        public static final long note = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            SoulCore.Str.LAYOUT.withName("instrument"),
-            JAVA_INT.withName("note"),
-            MemoryLayout.paddingLayout(4)).withName("NotePlayEvent");
     }
 
 }

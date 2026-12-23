@@ -380,9 +380,11 @@ def look_ends(how, steps):
 
 def look_dies(before=(), after=()):
     """playerB dies and respawns while playerA looks into its inventory; only events and the state after it."""
-    return [survival(), *LOOKED, *FILLED, *before, "bh call playerA openInventory @tag:looked", "wait 0.5", "a !click 0", "wait 0.3",
+    return ["bh call playerA setCanPickupItems false", survival(), *LOOKED, *FILLED, *before,
+            "bh call playerA openInventory @tag:looked", "wait 0.5", "a !click 0", "wait 0.3",
             "bh call playerB setHealth 0", "wait 2", "a !click 8", "wait 0.3", "a !close", "wait 0.5",
-            "bh call playerB removeScoreboardTag looked", *QUIET_ITEM_KILL, *after]
+            "bh call playerB removeScoreboardTag looked", *QUIET_ITEM_KILL, *after,
+            "bh call playerA setCanPickupItems true"]
 
 
 # Every click a client can send beside the slots: outside the window and on its border, with and without a stack on the
@@ -400,6 +402,162 @@ def beside(menu, mode):
                 "bh call playerA setItemOnCursor DIRTx5", f"bh policy InventoryClickEvent call:{calls}", "a !press pickup -999 1", "wait 0.3",
                 "bh call playerA getItemOnCursor")),
             "bh call playerA setItemOnCursor null", "a !close", "wait 0.3", "bh call playerInventory getContents", *QUIET_ITEM_KILL]
+
+
+# What a click on a slot is called: (the slot's stack, the cursor's), with a left and a right click each.
+STACKED = (("DIRTx60", "DIRTx10"), ("DIRTx64", "DIRTx10"), ("DIRTx63", "DIRTx10"), ("DIRTx10", "DIRTx5"), ("DIRTx10", "DIRTx1"),
+           ("null", "DIRTx1"), ("null", "DIRTx5"), ("DIRTx5", "null"), ("DIRTx1", "null"), ("DIRTx5", "STONEx3"),
+           ("DIAMOND_SWORD", "DIAMOND_SWORD"), ("DIAMOND_SWORD", "IRON_SWORD"), ("null", "null"))
+
+
+def bundle(*counts):
+    return "bundle[bundle_contents=[" + ",".join("{id:stone,count:%d}" % n for n in counts) + "]]"
+
+
+BUNDLED = (("BUNDLE", "null"), (bundle(40), "null"), ("null", "BUNDLE"), ("null", bundle(40)), ("DIRTx5", "BUNDLE"), ("DIRTx40", bundle(40)),
+           ("DIRTx5", bundle(64)), ("ENDER_PEARLx3", bundle(60)), ("BUNDLE", "DIRTx5"), (bundle(40), "DIRTx40"), (bundle(64), "DIRTx5"),
+           (bundle(40), "STONEx3"), (bundle(8), bundle(40)), ("BUNDLE", "BUNDLE"), ("SHULKER_BOX", "BUNDLE"), ("BUNDLE", "SHULKER_BOX"))
+# Every other click: (the slot's stack, the cursor's, the clicks).
+KEYED = (("DIRTx5", "null", ("quick_move {} 0", "quick_move {} 1", "quick_move {} 2", "swap {} 3", "swap {} 4", "swap {} 40", "swap {} 20",
+                             "clone {} 0", "clone {} 1", "clone {} 2", "throw {} 0", "throw {} 1", "throw {} 2", "pickup_all {} 0", "pickup {} 2")),
+         ("null", "null", ("quick_move {} 0", "quick_move {} 1", "swap {} 3", "swap {} 4", "swap {} 40", "clone {} 2", "throw {} 0",
+                           "throw {} 1", "pickup_all {} 0")),
+         ("DIRTx5", "DIRTx3", ("quick_move {} 0", "swap {} 3", "clone {} 2", "throw {} 0", "pickup_all {} 0")),
+         ("null", "DIRTx3", ("quick_move {} 0", "swap {} 3", "clone {} 2", "throw {} 1", "pickup_all {} 0")),
+         ("null", "APPLEx3", ("pickup_all {} 0", "pickup_all {} 1")))
+KEYS = [give("STONEx4", 3), give("null", 4), give("BREADx2", 40)]
+
+
+def pressed(slot, *cases, keys=()):
+    """The clicks on one slot of the open menu, each from the same stacks: the slot, the cursor, the clicks."""
+    return [s for on, held, clicks in cases for click in clicks for s in (
+        "bh seq " + ";".join([*(k.removeprefix("bh call ") for k in keys), f"view setItem {slot} {on}", f"playerA setItemOnCursor {held}"]),
+        f"a !press {click.format(slot)}", "wait 0.1", f"bh seq view getItem {slot};playerA getItemOnCursor")]
+
+
+def both(pairs):
+    return [(on, held, ("pickup {} 0", "pickup {} 1")) for on, held in pairs]
+
+
+def clicks_on(menu, *steps, mode="SURVIVAL"):
+    return [f"bh call playerA setGameMode {mode}", "bh call playerA setLevel 0", *menu, "wait 0.5", *steps,
+            "bh call playerA setItemOnCursor null", "bh policy InventoryClickEvent none", "a !close", "wait 0.3",
+            "bh call playerInventory getContents", *QUIET_ITEM_KILL]
+
+
+CURSED = "iron_boots[enchantments={binding_curse:1}]"
+# Slots that take or give only some stacks: (the menu, the slot, the clicks).
+PICKY = {
+    "armor": ([], [
+        (8, [*both((("null", "IRON_BOOTS"), ("IRON_BOOTS", "GOLDEN_BOOTS"), ("IRON_BOOTS", "DIRTx3"), (CURSED, "null"), (CURSED, "GOLDEN_BOOTS"))),
+             ("null", "DIRTx3", ("pickup {} 1",)), ("IRON_BOOTS", "null", ("swap {} 3", "swap {} 4", "quick_move {} 0", "throw {} 0")),
+             (CURSED, "null", ("swap {} 4", "quick_move {} 0", "throw {} 0", "throw {} 1"))]),
+        (45, both((("SHIELD", "null"), ("DIRTx5", "DIRTx5"))))]),
+    "furnace": (["con setblock 1 200 1 furnace", "a !use 1 200 1 1"], [
+        (2, [*both((("IRON_INGOTx5", "IRON_INGOTx3"), ("IRON_INGOTx62", "IRON_INGOTx3"), ("IRON_INGOTx5", "DIRTx3"), ("IRON_INGOTx5", "null"))),
+             ("IRON_INGOTx5", "null", ("swap {} 3", "swap {} 4")), ("null", "null", ("swap {} 3",))]),
+        (1, both((("COALx3", "COALx5"), ("COALx3", "DIRTx5"), ("BUCKET", "BUCKETx3"))))]),
+    "brewing": (["con setblock 1 200 1 brewing_stand", "a !use 1 200 1 1"], [
+        (0, both((("null", "GLASS_BOTTLEx3"), ("GLASS_BOTTLE", "GLASS_BOTTLEx3"), ("GLASS_BOTTLE", "POTION"), ("GLASS_BOTTLE", "DIRT")))),
+        (4, both((("BLAZE_POWDERx3", "BLAZE_POWDERx2"), ("BLAZE_POWDERx3", "DIRT"))))]),
+    "anvil": (["con setblock 1 200 1 anvil", "a !use 1 200 1 1", "wait 0.3", "bh seq view setItem 0 DIAMOND_SWORD;view setItem 1 DIAMONDx2",
+               "bh call playerA setItemOnCursor null", "wait 0.3"], [
+        (2, [("DIAMOND_SWORD", "null", ("pickup {} 0", "quick_move {} 0", "swap {} 4", "throw {} 0")),
+             ("DIAMOND_SWORD", "DIRTx2", ("pickup {} 0",))])]),
+    "enchanting": (["con setblock 1 200 1 enchanting_table", "a !use 1 200 1 1"], [
+        (0, both((("null", "BOOKx3"), ("BOOK", "BOOKx3"), ("BOOK", "DIRTx3"), ("BOOK", "DIRT")))),
+        (1, both((("LAPIS_LAZULIx3", "LAPIS_LAZULIx2"), ("LAPIS_LAZULIx3", "DIRT"))))]),
+    "crafting": (["con setblock 1 200 1 crafting_table", "a !use 1 200 1 1"], [
+        (0, [("null", "null", ("pickup {} 0", "swap {} 3")), ("null", "DIRTx2", ("pickup {} 0", "pickup {} 1"))])]),
+    "limit": (["con setblock 1 200 1 chest", "a !use 1 200 1 1", "wait 0.3", "bh call top setMaxStackSize 16"], [
+        (3, both((("DIRTx10", "DIRTx3"), ("DIRTx10", "DIRTx10"), ("DIRTx15", "DIRTx10"), ("DIRTx16", "DIRTx10"), ("DIRTx20", "DIRTx10"),
+                  ("DIRTx17", "DIRTx10"), ("null", "DIRTx20"), ("STONEx3", "DIRTx20"), ("STONEx3", "DIRTx10"))))]),
+    "limit-double": (["con setblock 1 200 1 chest[type=left]", "con setblock 2 200 1 chest[type=right]", "a !use 1 200 1 1", "wait 0.3",
+                      "bh call top setMaxStackSize 16", "bh call top getMaxStackSize"], [
+        (30, both((("DIRTx10", "DIRTx3"), ("DIRTx15", "DIRTx10"), ("DIRTx20", "DIRTx10"), ("null", "DIRTx20"))))]),
+    "shulker": (["con setblock 1 200 1 shulker_box", "a !use 1 200 1 1"], [
+        (3, both((("DIRTx3", "SHULKER_BOX"), ("null", "SHULKER_BOX"), ("SHULKER_BOX", "SHULKER_BOX"))))]),
+}
+
+
+def picky(name):
+    menu, slots = PICKY[name]
+    return clicks_on(menu, *(s for slot, cases in slots for s in pressed(slot, *cases, keys=KEYS)))
+
+
+# The result of a crafting table as each click takes it.
+def crafted():
+    grid = "bh seq " + ";".join(["view setItem 1 OAK_LOGx20", *(k.removeprefix("bh call ") for k in KEYS)])
+    return clicks_on(["con setblock 1 200 1 crafting_table", "a !use 1 200 1 1"], *(
+        s for held in ("null", "OAK_PLANKSx5", "OAK_PLANKSx62", "DIRTx3") for click in (
+            "pickup 0 0", "pickup 0 1", *(("swap 0 3", "swap 0 4", "throw 0 0", "throw 0 1", "quick_move 0 0", "clone 0 2") if held == "null" else ()))
+        for s in (grid, "wait 0.1", f"bh call playerA setItemOnCursor {held}", f"a !press {click}", "wait 0.1",
+                  "bh seq view getItem 1;playerA getItemOnCursor")))
+
+
+# playerB lies dead and playerA has its inventory open: it puts one of the stacks back, takes another, and goes on after
+# the respawn. Every stack exists once, on the players or on the ground.
+VIEWED = "bh seq view getType;top getContents;top getViewers;playerA getItemOnCursor;playerB isDead"
+
+
+def look_death(*between, rule="false", before=(), after=(), end=(VIEWED, "a !click 63", "wait 0.3", "a !close", "wait 0.3"), policy=()):
+    return [*(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB")), *QUIET_ITEM_KILL,
+            f"con gamerule keep_inventory {rule}", survival(), survival("playerB"), *LOOKED, *FILLED, *before,
+            "bh call playerA openInventory @tag:looked", "wait 0.5", "a !click 0", "wait 0.3", "b !lie", *policy,
+            "bh call playerB setHealth 0", "wait 0.3", VIEWED, "a !click 8", "wait 0.3", VIEWED, "wait 1.5", "a !click 54", "wait 0.2",
+            "a !click 3", "wait 0.3", VIEWED, *between, *end, "bh policy clear", *BOTH_HOLD, "bh call lying look-death",
+            "con gamerule keep_inventory false", "bh call playerB removeScoreboardTag looked", *QUIET_ITEM_KILL, *after,
+            *(f"bh call {p} setCanPickupItems true" for p in ("playerA", "playerB"))]
+
+
+BACK = ("b !respawn", "wait 1.5", VIEWED, "a !click 3", "wait 0.3", "a !click 2", "wait 0.3")
+DEAD_READS = ("playerB isDead", "playerB getHealth", "playerB getFoodLevel", "playerB getInventory", "top getContents", "top setItem 6 COOKIEx2",
+              "top getItem 6")
+OPPOSITE = [*FAR, "con forceload add 0 0", "bh call playerA teleport 2.5,200,0.5,world_nether", "bh call playerB teleport 3.5,200,0.5,world", "wait 1"]
+BOTH_FAR = [*FAR, "bh call playerA teleport 2.5,200,0.5,world_nether", "wait 1"]
+A_HOME = ["bh call playerA teleport 0.5,200,0.5,world", "wait 1", "con forceload remove 0 0", *HOME_AGAIN]
+LOOK_DEATHS = {
+    "back": look_death(*BACK), "back-keep": look_death(*BACK, rule="true"),
+    "far": look_death(*BACK, before=FAR, after=HOME_AGAIN), "far-keep": look_death(*BACK, rule="true", before=FAR, after=HOME_AGAIN),
+    "viewer-far": look_death(*BACK, before=OPPOSITE, after=A_HOME),
+    "both-far": look_death(*BACK, before=BOTH_FAR, after=A_HOME),
+    "both-far-keep": look_death(*BACK, rule="true", before=BOTH_FAR, after=A_HOME),
+    "closes": look_death(end=("a !close", "wait 0.3", "b !respawn", "wait 1.5"), policy=(inside("InventoryCloseEvent", *DEAD_READS),)),
+    "clicks": look_death(*BACK, policy=(inside("InventoryClickEvent", *DEAD_READS),)),
+    "closes-back": look_death(*BACK, policy=(inside("InventoryCloseEvent", *DEAD_READS),)),
+    # Who joins again picks items up, so they are counted before.
+    "leaves": look_death("bh call lying look-death-leaves", *QUIET_ITEM_KILL, "b !leave", "wait 1", end=("a !close", "wait 0.3", "rejoin", "wait 1")),
+    "at-once": look_death("bh policy PlayerPostRespawnEvent call:" + "+".join(c.replace(" ", ":") for c in ("top getContents", "view getType")),
+                          "b !respawn", "a !click 2", "a !click 5", "a !click 3", "wait 1", VIEWED),
+    "close-at-once": look_death("b !respawn", "a !close", "wait 1", VIEWED),
+}
+
+
+# A command of the console that changes what a player in another world holds: its events reach both worlds.
+REMOTE_CALLS = ("world getBlockAt 0 199 0", "playerB getInventory", "playerB getLocation", "chestInventory getItem 0", "world getEntityCount")
+REMOTE_COMMANDS = {
+    "replace": tuple("item replace entity pt00001 {} with {}".format(*c) for c in (
+        ("hotbar.2", "apple 3"), ("armor.head", "iron_helmet"), ("weapon.offhand", "shield"), ("weapon.mainhand", "stick"))),
+    "give": ("give pt00001 apple 2", "loot give pt00001 loot minecraft:blocks/stone"),
+    "modify": ("item replace entity pt00001 hotbar.4 with apple 3",
+               "item modify entity pt00001 hotbar.4 {function:\"minecraft:set_count\",count:5}",
+               "loot replace entity pt00001 hotbar.5 loot minecraft:blocks/stone"),
+    "clear": ("item replace entity pt00001 hotbar.4 with apple 3", "clear pt00001 apple"),
+    "xp": ("xp add pt00001 40 points", "xp set pt00001 3 levels"),
+    "effect": ("effect give pt00001 speed 5 0", "effect clear pt00001"),
+    "enchant": ("item replace entity pt00001 weapon.mainhand with iron_sword", "enchant pt00001 sharpness 2"),
+    "recipe": ("recipe give pt00001 minecraft:stick", "recipe take pt00001 minecraft:stick"),
+}
+REMOTE_EVENTS = ("PlayerInventorySlotChangeEvent", "PlayerArmorChangeEvent", "EntityEquipmentChangedEvent", "PlayerExpChangeEvent",
+                 "PlayerLevelChangeEvent", "EntityPotionEffectEvent", "PlayerRecipeDiscoverEvent")
+
+
+def remotely(commands):
+    """Console commands on a player in the Nether, whose handlers read the overworld. Mobs change their equipment too: no
+    reads in that event."""
+    return [survival("playerB"), "bh call playerB getInventory", *FAR, "bh call playerInventory clear",
+            *(s for c in commands for s in (*(inside(e, *REMOTE_CALLS) for e in REMOTE_EVENTS if e != "EntityEquipmentChangedEvent"), f"con {c}", "wait 0.4")),
+            "bh policy clear", "bh call playerB getInventory", *HOME_AGAIN]
 
 
 def shop(how, kind, item, slot, own, end=("a !close",)):
@@ -974,6 +1132,18 @@ SCENARIOS = [
     *({"name": f"clicks-beside-{name}", "events": ("InventoryClickEvent", "PlayerDropItemEvent"), "steps": beside(menu, mode)}
       for name, menu, mode in (("own", [], "SURVIVAL"), ("chest", ["a !use 2 200 2 1"], "SURVIVAL"),
                                ("plugin", [f"bh call {OPEN_MENU}"], "CREATIVE"))),
+    {"name": "clicks-on-stacks", "events": CLICK_EVENTS, "steps": clicks_on(["a !use 2 200 2 1"], *pressed(4, *both(STACKED)))},
+    {"name": "clicks-on-bundles", "events": CLICK_EVENTS, "steps": clicks_on(["a !use 2 200 2 1"], *pressed(4, *both(BUNDLED)))},
+    *({"name": f"clicks-on-keys-{mode.lower()}", "events": CLICK_EVENTS, "steps": clicks_on(
+        ["a !use 2 200 2 1"], *pressed(4, *KEYED, keys=KEYS), mode=mode)} for mode in ("SURVIVAL", "CREATIVE")),
+    {"name": "clicks-on-plugin", "events": CLICK_EVENTS, "steps": clicks_on(
+        [f"bh call {OPEN_MENU}"], *pressed(4, *both(STACKED[:5] + BUNDLED[1:8]), *KEYED[2:], keys=KEYS), "bh call playerA setItemOnCursor DIRTx5",
+        "a !drag 5", "wait 0.2")},
+    *({"name": f"clicks-on-{name}", "events": CLICK_EVENTS, "steps": picky(name)} for name in PICKY),
+    {"name": "clicks-on-result", "events": (*CLICK_EVENTS, "CraftItemEvent"), "steps": crafted()},
+    *({"name": f"look-death-{how}", "events": ("InventoryClickEvent", "PlayerRespawnEvent", "PlayerPostRespawnEvent", *MENU_EVENTS), "steps": steps}
+      for how, steps in LOOK_DEATHS.items()),
+    *({"name": f"remote-{name}", "events": REMOTE_EVENTS, "steps": remotely(commands)} for name, commands in REMOTE_COMMANDS.items()),
     {"name": "crafter-menu-writes", "steps": [
         "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1", "wait 0.5",
         "bh call top setItem 9 DIAMOND", "bh call top getItem 9", "bh call view getItem 45", "wait 0.3", "bh call top getItem 9",

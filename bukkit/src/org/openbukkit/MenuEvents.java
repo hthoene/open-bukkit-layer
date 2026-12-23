@@ -111,7 +111,7 @@ final class MenuEvents {
      * The click event of a menu slot: {@code SmithItemEvent} on a smithing table's result, Paper's
      * {@code CartographyItemEvent} on a cartography table's, else (also on an empty one) a plain one; null on a crafting
      * result the click takes while craft events are delivered ({@code CraftItemEvent} comes in its
-     * place, as on Paper).
+     * place, as on Paper, which fires it for the clicks that take nothing too).
      */
     static InventoryClickEvent click(
             VInventoryView view,
@@ -125,13 +125,13 @@ final class MenuEvents {
         boolean server = !(view.top instanceof VCustomInventory);
         boolean key = type == ClickType.NUMBER_KEY;
         boolean filled = current != null && !current.isEmpty();
-        if (server
-                && slot == 0
-                && (t == InventoryType.CRAFTING || t == InventoryType.WORKBENCH)
-                && takes(type)
-                && filled
-                && Events.subscribed.contains(SoulEvents.EVENT_CRAFT_ITEM)) {
-            return null;
+        if (server && slot == 0 && filled && (t == InventoryType.CRAFTING || t == InventoryType.WORKBENCH)) {
+            if (takes(type)) {
+                if (Events.subscribed.contains(SoulEvents.EVENT_CRAFT_ITEM)) return null;
+            } else if (view.top instanceof org.bukkit.inventory.CraftingInventory grid && grid.getRecipe() != null) {
+                return new org.bukkit.event.inventory.CraftItemEvent(
+                        grid.getRecipe(), view, slotType, slot, type, action);
+            }
         }
         if (server && filled && t == InventoryType.SMITHING && slot == VMenuViews.resultSlot(t)) {
             return key

@@ -337,9 +337,12 @@ final class MenuStates {
             view.cursor(cursor);
             ItemStack current = slot < 0 ? null : stack(e, SoulEvents.ClickEvent.item);
             InventoryType.SlotType slotType = view.getSlotType(slot);
-            InventoryAction action = view.crafterResult(slot) || swapsNothing(player, type, current, button)
-                    ? InventoryAction.NOTHING
-                    : MenuClicks.action(click, button, slot, current, cursor);
+            InventoryAction action = MenuClicks.told(e, SoulEvents.ClickEvent.action);
+            if (action == null) {
+                action = view.crafterResult(slot) || swapsNothing(player, type, current, button)
+                        ? InventoryAction.NOTHING
+                        : MenuClicks.action(click, button, slot, current, cursor);
+            }
             // The result slot of a smithing or cartography table: Paper's special click events.
             InventoryClickEvent event = MenuEvents.click(view, slotType, slot, type, action, button, current);
             if (event == null) {

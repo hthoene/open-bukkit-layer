@@ -221,6 +221,8 @@ public final class BehavePlugin extends JavaPlugin {
             var items = new java.util.TreeMap<String, Integer>();
             for (var item : fixture.world().getEntitiesByClass(org.bukkit.entity.Item.class)) {
                 ItemStack stack = item.getItemStack();
+                // Drops at random from the sea below the platform.
+                if (stack.getType() == org.bukkit.Material.KELP) continue;
                 items.merge(stack.getType() + (stack.hasItemMeta() ? "*" : ""), stack.getAmount(), Integer::sum);
             }
             var inside = a.length > 2 ? fixture.container(a[2]) : null;
@@ -376,6 +378,9 @@ public final class BehavePlugin extends JavaPlugin {
                     if (!p[i].equals("null")) items[i] = (ItemStack) parse(ItemStack.class, ItemStack.class, p[i]);
                 }
                 return items;
+            } else if (c == ItemStack.class && w.indexOf('[') > 0) {
+                // An item with components, as in a command.
+                return Bukkit.getItemFactory().createItemStack(w);
             } else if (c == ItemStack.class) {
                 String[] p = w.split("x");
                 Material m = Material.matchMaterial(p[0]);

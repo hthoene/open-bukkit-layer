@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.hosting 1.3: its constants, records and functions. */
+/** Interface soulshale.hosting 1.4: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulHosting {
     private SoulHosting() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 3;
+    public static final int VERSION_MINOR = 4;
 
     // Constants hosting_limits.
     public static final int HOSTING_LIMITS_MAX_HOSTED_PLUGINS = 4096;
@@ -25,6 +25,11 @@ public final class SoulHosting {
     public static final int CHILD_STATE_ENABLED = 1;
     public static final int CHILD_STATE_DISABLED = 2;
     public static final int CHILD_STATE_CRASHED = 3;
+
+    // Constants lock_wait.
+    public static final int LOCK_WAIT_TAKEN = 0;
+    public static final int LOCK_WAIT_RAN = 1;
+    public static final int LOCK_WAIT_REFUSED = 2;
 
     /** Record HostedPlugin: layout, size and field offsets. */
     public static final class HostedPlugin {
@@ -94,16 +99,37 @@ public final class SoulHosting {
             ADDRESS.withName("user")).withName("HangReport");
     }
 
+    /** Record HostedLock: layout, size and field offsets. */
+    public static final class HostedLock {
+        private HostedLock() {}
+        public static final long SIZE = 48;
+        public static final long size = 0;
+        public static final long ctx = 8;
+        public static final long holder = 16;
+        public static final long try_lock = 24;
+        public static final long call = 32;
+        public static final long user = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("ctx"),
+            ADDRESS.withName("holder"),
+            ADDRESS.withName("try_lock"),
+            ADDRESS.withName("call"),
+            ADDRESS.withName("user")).withName("HostedLock");
+    }
+
     /** Descriptors of the callback types (for upcall stubs). */
     public static final class Fn {
         private Fn() {}
         public static final FunctionDescriptor HangReportFn = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS);
+        public static final FunctionDescriptor HostedLockFn = FunctionDescriptor.of(JAVA_INT, ADDRESS);
     }
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.hosting";
     public static final int MAJOR = 1;
-    public static final int MINOR = 3;
+    public static final int MINOR = 4;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -218,6 +244,51 @@ public final class SoulHosting {
         Native.bump();
         try {
             return (int) H_set_hang_report.H.invokeExact(plugin, report);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_lock_token {
+        static final MethodHandle H = Native.link(T.TABLE, "hosting.lock_token", 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** hosting.lock_token [host] -> u64 (normal). */
+    public static int lock_token(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_lock_token.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_wait_lock {
+        static final MethodHandle H = Native.link(T.TABLE, "hosting.wait_lock", 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS), false);
+    }
+    /** hosting.wait_lock [host] -> u32 (normal). */
+    public static int wait_lock(int plugin, MemorySegment lock, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_wait_lock.H.invokeExact(plugin, lock, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_wake_lock {
+        static final MethodHandle H = Native.link(T.TABLE, "hosting.wake_lock", 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** hosting.wake_lock [host] (normal). */
+    public static int wake_lock(int plugin, MemorySegment holder) {
+        Native.bump();
+        try {
+            return (int) H_wake_lock.H.invokeExact(plugin, holder);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

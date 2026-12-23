@@ -263,7 +263,15 @@ final class InventorySlots {
     interface Crafting extends org.bukkit.inventory.CraftingInventory {
         @Override
         default org.bukkit.inventory.Recipe getRecipe() {
-            return menuRecipe(this);
+            org.bukkit.inventory.Recipe recipe = menuRecipe(this);
+            ItemStack result = getResult();
+            if (recipe != null || result == null || result.isEmpty() || !(this instanceof VMenuInventory m)) return recipe;
+            // The player's own grid, and a table while a click on it runs.
+            ItemStack[] grid = getMatrix();
+            if (grid.length == 4) {
+                grid = new ItemStack[] {grid[0], grid[1], null, grid[2], grid[3], null, null, null, null};
+            }
+            return Layer.server.getCraftingRecipe(grid, m.player.getWorld());
         }
 
         @Override

@@ -112,6 +112,7 @@ typedef struct SoulVehicleEvent SoulVehicleEvent;
 typedef struct SoulRegainHealthEvent SoulRegainHealthEvent;
 typedef struct SoulCombustEvent SoulCombustEvent;
 typedef struct SoulShootBowEvent SoulShootBowEvent;
+typedef struct SoulLoadCrossbowEvent SoulLoadCrossbowEvent;
 typedef struct SoulChangeBlockEvent SoulChangeBlockEvent;
 typedef struct SoulPotionSplashEvent SoulPotionSplashEvent;
 typedef struct SoulEquipmentChange SoulEquipmentChange;
@@ -227,6 +228,7 @@ typedef struct SoulConnectionCloseEvent SoulConnectionCloseEvent;
 typedef struct SoulSpawnLocationEvent SoulSpawnLocationEvent;
 typedef struct SoulServerCommandEvent SoulServerCommandEvent;
 typedef struct SoulBlockCommandEvent SoulBlockCommandEvent;
+typedef struct SoulCommandMessageEvent SoulCommandMessageEvent;
 typedef struct SoulUnknownCommandEvent SoulUnknownCommandEvent;
 typedef struct SoulMaintenanceEvent SoulMaintenanceEvent;
 typedef struct SoulRestartEvent SoulRestartEvent;
@@ -4113,6 +4115,37 @@ struct SoulShootBowEvent {
 };
 
 /**
+ * `ENTITY_LOAD_CROSSBOW`. Since 1.52.
+ */
+struct SoulLoadCrossbowEvent {
+    /**
+     * Header; cancellable: the crossbow stays empty and nothing is used up.
+     */
+    SoulEventHeader header;
+    /**
+     * Who loads it.
+     */
+    SoulUuid entity;
+    /**
+     * Its type.
+     */
+    SoulKey kind;
+    /**
+     * The crossbow, not loaded yet.
+     */
+    SoulItemStack crossbow;
+    /**
+     * The hand holding it (`hand`).
+     */
+    uint32_t hand;
+    /**
+     * Whether the load uses up the arrow or rocket; changeable. A projectile that cost
+     * nothing cannot be picked up, except in creative mode.
+     */
+    SoulBool consume;
+};
+
+/**
  * `ENTITY_CHANGE_BLOCK`. Since 1.3.
  */
 struct SoulChangeBlockEvent {
@@ -5650,7 +5683,7 @@ struct SoulCompostEvent {
      */
     SoulBlockPos pos;
     /**
-     * The villager (`Uuid::NIL` for a hopper).
+     * The villager or player (`Uuid::NIL` for a hopper).
      */
     SoulUuid entity;
     /**
@@ -5658,9 +5691,13 @@ struct SoulCompostEvent {
      */
     SoulItemStack item;
     /**
-     * Whether the level rises; changeable.
+     * Whether the level rises; changeable. Before 1.52 it was set for every item.
      */
     SoulBool raise;
+    /**
+     * Since 1.52. By how many levels it rises, 0 for none; changeable.
+     */
+    int32_t levels;
 };
 
 /**
@@ -7492,6 +7529,12 @@ struct SoulServerCommandEvent {
      * read it only when the header's size covers it.
      */
     SoulStr address;
+    /**
+     * Since 1.51. Where the command's output goes, as
+     * `Sender::answer` (0 for the console); read it
+     * only when the header's size covers it.
+     */
+    uint64_t answer;
 };
 
 /**
@@ -7518,6 +7561,28 @@ struct SoulBlockCommandEvent {
      * The command block minecart; nil for a command block.
      */
     SoulUuid entity;
+};
+
+/**
+ * `COMMAND_MESSAGE`. Since 1.53.
+ */
+struct SoulCommandMessageEvent {
+    /**
+     * Header (not cancellable).
+     */
+    SoulEventHeader header;
+    /**
+     * The player the command runs as; nil for anything else.
+     */
+    SoulUuid player;
+    /**
+     * The message with its selectors resolved, as a JSON text component.
+     */
+    SoulStr message;
+    /**
+     * Replaces the message.
+     */
+    const SoulTextOut *message_out;
 };
 
 /**
@@ -7880,6 +7945,15 @@ struct SoulSender {
      * The sender's position.
      */
     SoulVec3 pos;
+    /**
+     * Since 1.9 (a smaller record has none). Where the output for this sender goes when
+     * the command came from a remote console: the id of the RCON connection (or of the
+     * control socket's command) for `Commands::answer`; 0 for none. `kind` is
+     * `CONSOLE`, or `ENTITY` after `execute as`. Given to `Commands::run` with
+     * `CONSOLE`, the line runs as that remote console and its feedback joins the
+     * answer. Ids are never used again while the server runs.
+     */
+    uint64_t answer;
 };
 
 /**
@@ -13046,7 +13120,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 50
+#define SOUL_EVENTS_MINOR 53
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -13119,7 +13193,7 @@ struct SoulEvents {
 /* Tier: core. */
 #define SOUL_COMMANDS_NAME "soulshale.commands"
 #define SOUL_COMMANDS_MAJOR 1
-#define SOUL_COMMANDS_MINOR 8
+#define SOUL_COMMANDS_MINOR 9
 struct SoulCommands {
     uint32_t size;
     uint16_t major;
@@ -13212,6 +13286,29 @@ struct SoulCommands {
      * (`CommandStorage.keys`).
      */
     SoulStatus (*storage_keys)(SoulPluginId plugin, const SoulListSink_Str *out);
+    /**
+     * Since 1.9. Appends `text` to the answer (`Sender::answer`) of the remote command
+     * that runs there now, from any thread. End each message with a line break; colours
+     * are `§` codes, which RCON clients get as they are. `status::NOT_FOUND` once the
+     * answer went out: such output is lost, as on Paper, unless the same connection runs
+     * its next command by then. It never reaches another client.
+     * `status::LIMIT` when the answer is longer than 1 MiB.
+     */
+    SoulStatus (*answer)(SoulPluginId plugin, uint64_t answer, SoulStr text);
+    /**
+     * Since 1.9. Lets the answer of the remote command that runs there now wait until
+     * `Commands::release_answer`, for a command that continues after its callback (in a
+     * later tick); writes the hold's handle. No tick waits, only the remote client, and at
+     * most 5 seconds: then the answer goes out as it is. A disabled plugin's holds end.
+     * `status::NOT_FOUND` when no command runs there, `status::LIMIT` when the plugin
+     * holds the answer 16 times.
+     */
+    SoulStatus (*hold_answer)(SoulPluginId plugin, uint64_t answer, uint64_t *out);
+    /**
+     * Since 1.9. Ends a hold of the plugin; `status::NOT_FOUND` for one that ended
+     * already.
+     */
+    SoulStatus (*release_answer)(SoulPluginId plugin, uint64_t hold);
 };
 
 /**
@@ -13220,7 +13317,7 @@ struct SoulCommands {
 /* Tier: core. */
 #define SOUL_PLAYERS_NAME "soulshale.players"
 #define SOUL_PLAYERS_MAJOR 1
-#define SOUL_PLAYERS_MINOR 24
+#define SOUL_PLAYERS_MINOR 25
 struct SoulPlayers {
     uint32_t size;
     uint16_t major;
@@ -13330,8 +13427,11 @@ struct SoulPlayers {
      * Since 1.1. Hides an entity from the player (non-zero) or shows it again
      * (`Player.hideEntity` / `showEntity`), in any world, also one whose
      * `super::entities::prop::VISIBLE_BY_DEFAULT` is off. Kept with the player while it
-     * is online; the entity leaves or enters the player's view with the next tick. Since
-     * 1.4 a hidden player also leaves the viewer's player list, also when it joins later.
+     * is online, and since 1.25 no longer than the entity: it ends when a hidden player
+     * quits and when another entity leaves its world (unloaded and moved to another world
+     * included). Hidden, the entity leaves the player's view at once (before 1.25 with the
+     * next tick); shown, it enters it with the next tick. Since 1.4 a hidden player also
+     * leaves the viewer's player list.
      */
     SoulStatus (*set_entity_hidden)(SoulContext *ctx, SoulUuid player, SoulUuid entity, SoulBool hidden);
     /**
@@ -13979,7 +14079,7 @@ struct SoulServer {
 /* Tier: common. */
 #define SOUL_ENTITIES_NAME "soulshale.entities"
 #define SOUL_ENTITIES_MAJOR 1
-#define SOUL_ENTITIES_MINOR 25
+#define SOUL_ENTITIES_MINOR 26
 struct SoulEntities {
     uint32_t size;
     uint16_t major;
@@ -17027,6 +17127,7 @@ struct SoulTranslations {
 #define SOUL_EVENT_PLAYER_UNTRACK_ENTITY 324u
 #define SOUL_EVENT_BLOCK_COMMAND 325u
 #define SOUL_EVENT_PLAYER_RESPAWN_LOCATION 326u
+#define SOUL_EVENT_COMMAND_MESSAGE 327u
 #define SOUL_EVENT_PLAYER_FOOD_LEVEL_CHANGE 291u
 #define SOUL_EVENT_PLAYER_BUCKET 292u
 #define SOUL_EVENT_PLAYER_LOCALE_CHANGE 293u
@@ -17096,6 +17197,7 @@ struct SoulTranslations {
 #define SOUL_EVENT_SLIME_PATHFIND 554u
 #define SOUL_EVENT_PLAYER_NATURAL_SPAWN 555u
 #define SOUL_EVENT_ENTITY_DYING 556u
+#define SOUL_EVENT_ENTITY_LOAD_CROSSBOW 557u
 #define SOUL_EVENT_PROJECTILE_LAUNCH 769u
 #define SOUL_EVENT_PROJECTILE_HIT 770u
 #define SOUL_EVENT_POTION_SPLASH 771u
@@ -18307,6 +18409,7 @@ struct SoulTranslations {
 #define SOUL_PROP_CLEAR_BASE_POTION 287u
 #define SOUL_PROP_FORGET_MEMORY 288u
 #define SOUL_PROP_CREEPER_IGNITER 289u
+#define SOUL_PROP_SITTING 290u
 
 /**
  * Since 1.13. Why an experience orb was added (`prop::XP_ORB_REASON`; Paper's

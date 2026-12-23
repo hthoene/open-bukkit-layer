@@ -5,10 +5,29 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.50, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.53, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record DifficultyEvent: layout, size and field offsets. */
+    public static final class DifficultyEvent {
+        private DifficultyEvent() {}
+        public static final long SIZE = 48;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long difficulty = 20;
+        public static final long previous = 24;
+        public static final long by_command = 28;
+        public static final long player = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            JAVA_INT.withName("difficulty"),
+            JAVA_INT.withName("previous"),
+            JAVA_INT.withName("by_command"),
+            SoulCore.Uuid.LAYOUT.withName("player")).withName("DifficultyEvent");
+    }
 
     /** Record GameRuleEvent: layout, size and field offsets. */
     public static final class GameRuleEvent {
@@ -305,18 +324,20 @@ public abstract class SoulEventsPart4 {
     /** Record ServerCommandEvent: layout, size and field offsets. */
     public static final class ServerCommandEvent {
         private ServerCommandEvent() {}
-        public static final long SIZE = 56;
+        public static final long SIZE = 64;
         public static final long header = 0;
         public static final long sender = 12;
         public static final long command = 16;
         public static final long command_out = 32;
         public static final long address = 40;
+        public static final long answer = 56;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             JAVA_INT.withName("sender"),
             SoulCore.Str.LAYOUT.withName("command"),
             ADDRESS.withName("command_out"),
-            SoulCore.Str.LAYOUT.withName("address")).withName("ServerCommandEvent");
+            SoulCore.Str.LAYOUT.withName("address"),
+            JAVA_LONG.withName("answer")).withName("ServerCommandEvent");
     }
 
     /** Record BlockCommandEvent: layout, size and field offsets. */
@@ -335,6 +356,22 @@ public abstract class SoulEventsPart4 {
             ADDRESS.withName("command_out"),
             SoulCore.Location.LAYOUT.withName("location"),
             SoulCore.Uuid.LAYOUT.withName("entity")).withName("BlockCommandEvent");
+    }
+
+    /** Record CommandMessageEvent: layout, size and field offsets. */
+    public static final class CommandMessageEvent {
+        private CommandMessageEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long message = 32;
+        public static final long message_out = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Str.LAYOUT.withName("message"),
+            ADDRESS.withName("message_out")).withName("CommandMessageEvent");
     }
 
     /** Record UnknownCommandEvent: layout, size and field offsets. */

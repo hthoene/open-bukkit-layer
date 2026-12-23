@@ -5,10 +5,27 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.50, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.53, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record SpongeAbsorbEvent: layout, size and field offsets. */
+    public static final class SpongeAbsorbEvent {
+        private SpongeAbsorbEvent() {}
+        public static final long SIZE = 64;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long blocks = 32;
+        public static final long keep = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            SoulCore.Items.LAYOUT.withName("blocks"),
+            SoulCore.Items.LAYOUT.withName("keep")).withName("SpongeAbsorbEvent");
+    }
 
     /** Record CauldronEvent: layout, size and field offsets. */
     public static final class CauldronEvent {
@@ -429,6 +446,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
         public static final long entity = 32;
         public static final long item = 48;
         public static final long raise = 56;
+        public static final long levels = 60;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -436,7 +454,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Uuid.LAYOUT.withName("entity"),
             JAVA_LONG.withName("item"),
             JAVA_INT.withName("raise"),
-            MemoryLayout.paddingLayout(4)).withName("CompostEvent");
+            JAVA_INT.withName("levels")).withName("CompostEvent");
     }
 
     /** Record BlockGameEvent: layout, size and field offsets. */
@@ -1367,25 +1385,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             MemoryLayout.paddingLayout(4),
             SoulCore.Location.LAYOUT.withName("from"),
             SoulCore.Location.LAYOUT.withName("to")).withName("SpawnChangeEvent");
-    }
-
-    /** Record DifficultyEvent: layout, size and field offsets. */
-    public static final class DifficultyEvent {
-        private DifficultyEvent() {}
-        public static final long SIZE = 48;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long difficulty = 20;
-        public static final long previous = 24;
-        public static final long by_command = 28;
-        public static final long player = 32;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            JAVA_INT.withName("difficulty"),
-            JAVA_INT.withName("previous"),
-            JAVA_INT.withName("by_command"),
-            SoulCore.Uuid.LAYOUT.withName("player")).withName("DifficultyEvent");
     }
 
 }

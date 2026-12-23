@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.50, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.53, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -805,6 +805,27 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             MemoryLayout.paddingLayout(4)).withName("ShootBowEvent");
     }
 
+    /** Record LoadCrossbowEvent: layout, size and field offsets. */
+    public static final class LoadCrossbowEvent {
+        private LoadCrossbowEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long entity = 16;
+        public static final long kind = 32;
+        public static final long crossbow = 40;
+        public static final long hand = 48;
+        public static final long consume = 52;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("kind"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("crossbow"),
+            JAVA_INT.withName("hand"),
+            JAVA_INT.withName("consume")).withName("LoadCrossbowEvent");
+    }
+
     /** Record ChangeBlockEvent: layout, size and field offsets. */
     public static final class ChangeBlockEvent {
         private ChangeBlockEvent() {}
@@ -1373,23 +1394,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             SoulCore.Uuid.LAYOUT.withName("entity"),
             JAVA_INT.withName("has_source"),
             SoulCore.BlockPos.LAYOUT.withName("source")).withName("TntPrimeEvent");
-    }
-
-    /** Record SpongeAbsorbEvent: layout, size and field offsets. */
-    public static final class SpongeAbsorbEvent {
-        private SpongeAbsorbEvent() {}
-        public static final long SIZE = 64;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long pos = 20;
-        public static final long blocks = 32;
-        public static final long keep = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            SoulCore.Items.LAYOUT.withName("blocks"),
-            SoulCore.Items.LAYOUT.withName("keep")).withName("SpongeAbsorbEvent");
     }
 
 }

@@ -318,6 +318,39 @@ final class SelfTestEvents {
         Native.trimIdleBuffers();
         check(s.alloc(16).scope() != large.scope(), "idle large scratch is retired");
         s.reset();
+        listsOnThePool();
+    }
+
+    /**
+     * A list result of the host arrives whole on the common pool's threads ({@code CompletableFuture.supplyAsync}),
+     * which clear their thread-locals after each task, also while other threads call the host.
+     */
+    static void listsOnThePool() throws Throwable {
+        var push = Native.LINKER.downcallHandle(org.openbukkit.abi.SoulCore.ListSink.PUSH);
+        for (int task = 0; task < 64; task++) {
+            var seen = new java.util.concurrent.atomic.AtomicInteger();
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+                        Native.scratch();
+                        Native.forEach(
+                                sink -> {
+                                    try {
+                                        Thread other = new Thread(Native::scratch);
+                                        other.start();
+                                        other.join();
+                                        var fn = sink.get(
+                                                java.lang.foreign.ValueLayout.ADDRESS,
+                                                org.openbukkit.abi.SoulCore.ListSink.push);
+                                        push.invokeExact(fn, java.lang.foreign.MemorySegment.NULL, sink);
+                                    } catch (Throwable t) {
+                                        throw Native.rethrow(t);
+                                    }
+                                    return 0;
+                                },
+                                item -> seen.incrementAndGet());
+                    })
+                    .get();
+            check(seen.get() == 1, "a list result on the common pool keeps its elements (task " + task + ")");
+        }
     }
 
     private static void growScratch() {

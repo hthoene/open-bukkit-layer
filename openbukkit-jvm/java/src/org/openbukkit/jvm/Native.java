@@ -324,12 +324,20 @@ public final class Native {
     /** The scratch asked for last, to skip the thread-local lookup while one thread calls the host. */
     private static Scratch lastScratch;
 
-    /** The calling thread's scratch memory. */
+    /**
+     * The calling thread's scratch memory. A {@link java.util.concurrent.ForkJoinPool} worker (what
+     * {@code CompletableFuture.supplyAsync} runs on) never comes from {@link #lastScratch}: the common
+     * pool clears its thread-locals after each task, so the same call would get another scratch as soon
+     * as another thread called the host in between, and a list result would lose its elements.
+     */
     private static Scratch mine() {
         Scratch s = lastScratch;
-        if (s == null || s.thread != Thread.currentThread()) {
+        Thread t = Thread.currentThread();
+        if (s == null || s.thread != t) {
             s = SCRATCH.get();
-            lastScratch = s;
+            if (!(t instanceof java.util.concurrent.ForkJoinWorkerThread)) {
+                lastScratch = s;
+            }
         }
         return s;
     }

@@ -1051,7 +1051,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     private Entity detachedIgniter;
 
+    /** Of a creeper, or of a TNT minecart whose fuse burns. */
     public boolean isIgnited() {
+        if (this instanceof org.bukkit.entity.minecart.ExplosiveMinecart cart) {
+            return cart.getFuseTicks() > -1;
+        }
         Object value = VEntityKinds.nbt(this).get("ignited");
         return Boolean.TRUE.equals(value) || number(value) != 0;
     }

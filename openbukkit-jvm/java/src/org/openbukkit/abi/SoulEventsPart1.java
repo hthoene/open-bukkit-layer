@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.50, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.53, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -52,6 +52,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_PLAYER_UNTRACK_ENTITY = 324;
     public static final int EVENT_BLOCK_COMMAND = 325;
     public static final int EVENT_PLAYER_RESPAWN_LOCATION = 326;
+    public static final int EVENT_COMMAND_MESSAGE = 327;
     public static final int EVENT_PLAYER_FOOD_LEVEL_CHANGE = 291;
     public static final int EVENT_PLAYER_BUCKET = 292;
     public static final int EVENT_PLAYER_LOCALE_CHANGE = 293;
@@ -121,6 +122,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_SLIME_PATHFIND = 554;
     public static final int EVENT_PLAYER_NATURAL_SPAWN = 555;
     public static final int EVENT_ENTITY_DYING = 556;
+    public static final int EVENT_ENTITY_LOAD_CROSSBOW = 557;
     public static final int EVENT_PROJECTILE_LAUNCH = 769;
     public static final int EVENT_PROJECTILE_HIT = 770;
     public static final int EVENT_POTION_SPLASH = 771;

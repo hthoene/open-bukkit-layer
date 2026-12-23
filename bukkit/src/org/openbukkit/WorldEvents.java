@@ -956,6 +956,11 @@ final class WorldEvents {
 
     /** Writes a list of stacks through a native {@code ItemsOut} (the host copies them). */
     static void setStacks(MemorySegment out, List<ItemStack> stacks) {
+        setStacks(out, stacks, false);
+    }
+
+    /** {@code slots}: an empty stack keeps its place, and one the server refuses changes none. */
+    static void setStacks(MemorySegment out, List<ItemStack> stacks, boolean slots) {
         if (out.equals(MemorySegment.NULL)) {
             return;
         }
@@ -966,7 +971,8 @@ final class WorldEvents {
         List<Long> handles = new ArrayList<>(stacks.size());
         RuntimeException refused;
         try (Arena arena = Arena.ofConfined()) {
-            refused = Api.stacks(stacks, handles);
+            refused = Api.stacks(stacks, handles, slots);
+            if (refused != null && slots) throw refused;
             MemorySegment array = arena.allocate(JAVA_LONG, Math.max(1, handles.size()));
             for (int i = 0; i < handles.size(); i++) {
                 array.setAtIndex(JAVA_LONG, i, handles.get(i));

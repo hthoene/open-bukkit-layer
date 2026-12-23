@@ -169,7 +169,7 @@ final class ContainerEvents {
         BrewEvent event = new BrewEvent(block, inventory, results, stand.getFuelLevel());
         return EventStates.Fire.of(e, event, () -> {
             if (!event.getResults().equals(before)) {
-                WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BrewEvent.results_out), event.getResults());
+                WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BrewEvent.results_out), event.getResults(), true);
                 before.clear();
                 event.getResults().forEach(r -> before.add(r == null ? null : r.clone()));
             }

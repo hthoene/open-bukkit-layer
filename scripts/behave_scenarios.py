@@ -896,11 +896,11 @@ SCENARIOS = [
                                          "top getItem 0", "event getStonecutterInventory"),
         "a !button 0", "wait 0.5", "bh call top getItem 1", "a !close", "wait 0.3", "con setblock 1 200 1 air"]},
     {"name": "bed-enter", "events": ("PlayerBedEnterEvent", "PlayerBedLeaveEvent", "PlayerSpawnChangeEvent"), "steps": [
-        "con advancement grant pt00000 only minecraft:adventure/sleep_in_bed", "bh call world setTime 18000",
+        "con advancement grant pt00000 only minecraft:adventure/sleep_in_bed",
         "con setblock 1 200 2 red_bed[part=head,facing=south]", "con setblock 1 200 1 red_bed[part=foot,facing=south]", "wait 0.5",
         *(inside(e, "dug getType", "playerA getFoodLevel") for e in (
             "PlayerBedEnterEvent", "PlayerBedLeaveEvent", "PlayerSpawnChangeEvent")),
-        "a !use 1 200 1 1", "wait 1", "bh call playerA wakeup true", "wait 0.5", "bh call world setTime 6000",
+        "a !use 1 200 1 1", "wait 1", "bh call playerA wakeup true", "wait 0.5",
         "con setblock 1 200 2 air", "con setblock 1 200 1 air"]},
     # Who hurts a vehicle an arrow hits: the arrow, its shooter the cause.
     {"name": "shoot-vehicles", "events": ("VehicleDamageEvent", "VehicleDestroyEvent"), "steps": [

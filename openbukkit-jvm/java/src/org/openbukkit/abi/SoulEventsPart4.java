@@ -5,10 +5,46 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.56, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.58, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record OverloadEvent: layout, size and field offsets. */
+    public static final class OverloadEvent {
+        private OverloadEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long level = 20;
+        public static final long previous = 24;
+        public static final long mspt = 32;
+        public static final long sheds = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            JAVA_INT.withName("level"),
+            JAVA_INT.withName("previous"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_DOUBLE.withName("mspt"),
+            SoulCore.Str.LAYOUT.withName("sheds")).withName("OverloadEvent");
+    }
+
+    /** Record SpawnChangeEvent: layout, size and field offsets. */
+    public static final class SpawnChangeEvent {
+        private SpawnChangeEvent() {}
+        public static final long SIZE = 104;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long from = 24;
+        public static final long to = 64;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Location.LAYOUT.withName("from"),
+            SoulCore.Location.LAYOUT.withName("to")).withName("SpawnChangeEvent");
+    }
 
     /** Record DifficultyEvent: layout, size and field offsets. */
     public static final class DifficultyEvent {

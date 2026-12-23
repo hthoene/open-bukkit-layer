@@ -280,6 +280,9 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_PLUGIN_ENABLE = 2569;
     public static final int EVENT_PLUGIN_DISABLE = 2570;
     public static final int EVENT_RESOURCES_RELOADED = 2571;
+    public static final int EVENT_PLUGIN_API_ADDED = 2572;
+    public static final int EVENT_PLUGIN_API_REMOVED = 2573;
+    public static final int EVENT_HANDLERS_CHANGED = 2574;
     public static final int EVENT_FIRST_CUSTOM = 65536;
 
     // Constants subscribe_flag.
@@ -291,6 +294,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int SUBSCRIBE_FLAG_SOLE = 32;
     public static final int SUBSCRIBE_FLAG_NOT_SOLE = 64;
     public static final int SUBSCRIBE_FLAG_BATCH_STOPS = 128;
+    public static final int SUBSCRIBE_FLAG_GENUINE = 256;
 
     // Constants item_frame_action.
     public static final int ITEM_FRAME_ACTION_PLACE = 0;
@@ -1377,24 +1381,6 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             SoulCore.Uuid.LAYOUT.withName("player"),
             JAVA_INT.withName("from"),
             JAVA_INT.withName("to")).withName("GameModeEvent");
-    }
-
-    /** Record AdvancementEvent: layout, size and field offsets. */
-    public static final class AdvancementEvent {
-        private AdvancementEvent() {}
-        public static final long SIZE = 72;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long advancement = 32;
-        public static final long message = 48;
-        public static final long message_out = 64;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Str.LAYOUT.withName("advancement"),
-            SoulCore.Str.LAYOUT.withName("message"),
-            ADDRESS.withName("message_out")).withName("AdvancementEvent");
     }
 
 }

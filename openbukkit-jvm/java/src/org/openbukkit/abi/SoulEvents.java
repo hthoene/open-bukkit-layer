@@ -161,4 +161,34 @@ public final class SoulEvents extends SoulEventsPart1 {
         }
     }
 
+    private static final class H_publish {
+        static final MethodHandle H = Native.link(T.TABLE, "events.publish", 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, SoulCore.Bytes.LAYOUT, ADDRESS), false);
+    }
+    /** events.publish [host] -> Bool (normal). */
+    public static int publish(int plugin, MemorySegment ctx, int identity, int kind, MemorySegment data, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_publish.H.invokeExact(plugin, ctx, identity, kind, data, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_has_handlers {
+        static final MethodHandle H = Native.link(T.TABLE, "events.has_handlers", 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** events.has_handlers [host] -> Bool (normal). */
+    public static int has_handlers(int plugin, int kind, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_has_handlers.H.invokeExact(plugin, kind, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
 }

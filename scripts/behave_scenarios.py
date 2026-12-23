@@ -505,7 +505,7 @@ KEYED = (("DIRTx5", "null", ("quick_move {} 0", "quick_move {} 1", "quick_move {
          ("DIRTx5", "DIRTx3", ("quick_move {} 0", "swap {} 3", "clone {} 2", "throw {} 0", "pickup_all {} 0")),
          ("null", "DIRTx3", ("quick_move {} 0", "swap {} 3", "clone {} 2", "throw {} 1", "pickup_all {} 0")),
          ("null", "APPLEx3", ("pickup_all {} 0", "pickup_all {} 1")))
-KEYS = [give("STONEx4", 3), give("null", 4), give("BREADx2", 40)]
+KEYS = [give("STONEx4", 3), give("null", 4), give("DIRTx30", 5), give("BREADx2", 40)]
 
 
 def pressed(slot, *cases, keys=()):
@@ -523,6 +523,12 @@ def clicks_on(menu, *steps, mode="SURVIVAL"):
     return [f"bh call playerA setGameMode {mode}", "bh call playerA setLevel 0", *menu, "wait 0.5", *steps,
             "bh call playerA setItemOnCursor null", "bh policy InventoryClickEvent none", "a !close", "wait 0.3",
             "bh call playerInventory getContents", *QUIET_ITEM_KILL]
+
+
+# The clicks on a slot of an inventory that takes 16 of a stack, with less, as much and more in it.
+OVER_LIMIT = [*both((("DIRTx10", "DIRTx3"), ("DIRTx10", "DIRTx10"), ("DIRTx15", "DIRTx10"), ("DIRTx16", "DIRTx10"), ("DIRTx20", "DIRTx10"),
+                     ("null", "DIRTx20"), ("STONEx3", "DIRTx20"), ("STONEx3", "DIRTx10"), ("null", "ENDER_PEARLx16"))),
+              ("null", "null", ("swap {} 5",)), ("DIRTx3", "null", ("swap {} 5",)), ("STONEx3", "null", ("swap {} 5",))]
 
 
 CURSED = "iron_boots[enchantments={binding_curse:1}]"
@@ -555,6 +561,8 @@ PICKY = {
     "limit-double": (["con setblock 1 200 1 chest[type=left]", "con setblock 2 200 1 chest[type=right]", "a !use 1 200 1 1", "wait 0.3",
                       "bh call top setMaxStackSize 16", "bh call top getMaxStackSize"], [
         (30, both((("DIRTx10", "DIRTx3"), ("DIRTx15", "DIRTx10"), ("DIRTx20", "DIRTx10"), ("null", "DIRTx20"))))]),
+    "limit-plugin": (["bh call inventory setMaxStackSize 16", f"bh call {OPEN_MENU}"], [(3, OVER_LIMIT)]),
+    "limit-hopper": (["bh shop create hopper", "bh call top setMaxStackSize 16"], [(3, OVER_LIMIT)]),
     "shulker": (["con setblock 1 200 1 shulker_box", "a !use 1 200 1 1"], [
         (3, both((("DIRTx3", "SHULKER_BOX"), ("null", "SHULKER_BOX"), ("SHULKER_BOX", "SHULKER_BOX"))))]),
 }
@@ -1737,6 +1745,29 @@ SCENARIOS = [
         "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", "wait 1", "bh call playerA getLocation",
         "bh call playerA getWorld", "con advancement revoke pt00000 only minecraft:story/enter_the_nether"]},
     {"name": "chest-open-cancel", "steps": ["bh policy InventoryOpenEvent cancel", "a !use 2 200 2 1", "wait 1"]},
+    # A plugin's inventory with a stack limit of its own: what plugins put in is cut to it, what players put in stays with
+    # them where it does not fit. Every item exists once.
+    *({"name": f"custom-limit-calls-{name}", "steps": [
+        *opened, *(s for limit in (16, 0, 1, 100) for s in (
+            "bh call top clear", "bh call top setItem 1 DIRTx40", f"bh call top setMaxStackSize {limit}", "bh call top getMaxStackSize",
+            "bh call top getItem 1", "bh call top setItem 0 STONEx20", "bh call top getItem 0", "bh call top setItem 0 ENDER_PEARLx20",
+            "bh call view setItem 2 STONEx20", *(("bh call top addItem DIRTx50", "bh call top addItem STONEx3") if limit else ()),
+            "bh call top getContents", "wait 0.2", "bh call top getContents")),
+        "a !close", "wait 0.3"]} for name, opened in (("chest", [f"bh call {OPEN_MENU}", "wait 0.5"]), ("hopper", ["bh shop create hopper", "wait 0.5"]))),
+    {"name": "custom-limit-closed", "steps": [
+        "bh call inventory setMaxStackSize 16", "bh call inventory setItem 1 STONEx20", "bh call inventory addItem DIRTx50", "bh call inventory getContents",
+        f"bh call {OPEN_MENU}", "wait 0.5", "bh call top getMaxStackSize", "bh call playerA setItemOnCursor DIRTx40", "a !click 20", "wait 0.2", "a !close",
+        "wait 0.3", "bh call inventory getContents", "bh call playerInventory getContents"]},
+    *({"name": f"custom-limit-{name}", "events": ("InventoryClickEvent", "InventoryDragEvent", "InventoryCloseEvent"), "steps": [
+        survival(), "bh call playerInventory clear", give("DIRTx40"), give("ENDER_PEARLx16", 1), give("DIAMOND_SWORD", 2), *opened, "wait 0.5",
+        "bh call top clear", f"bh call top setMaxStackSize {limit}", "wait 0.2",
+        *(s for step in (f"a !shift {own + 27}", f"a !shift {own + 28}", f"a !shift {own + 29}", "a !shift 0", f"a !number {last} 0", f"a !number 0 {last}",
+                         f"a !click {own + 27}", f"a !drag 0 1 {last}", "a !click 1 1", "a !click 1", "a !press pickup_all 1 0")
+          for s in (step, "wait 0.2", "bh seq top getContents;playerInventory getContents;playerA getItemOnCursor")),
+        "a !close", "wait 0.5", "bh call playerInventory getContents", *QUIET_ITEM_KILL]}
+      for name, opened, own, last, limit in (
+          ("players", [f"bh call {OPEN_MENU}"], 27, 26, 4), ("players-one", [f"bh call {OPEN_MENU}"], 27, 26, 1),
+          ("players-hopper", ["bh shop create hopper"], 5, 4, 4), ("players-dispenser", ["bh shop create dispenser"], 9, 8, 4))),
     {"name": "custom-inventory", "steps": ["bh call playerA openInventory @inventory", "wait 1", "a !click 0",
                                            "a !click 0", "a !click 4", "a !click 30", "a !close"]},
     {"name": "custom-inventory-cancel", "steps": ["bh policy InventoryClickEvent cancel",

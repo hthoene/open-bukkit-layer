@@ -14,6 +14,7 @@ import org.openbukkit.abi.SoulBlocks;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEntities;
 import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.abi.SoulInventories;
 import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.abi.SoulRecipes;
 import org.openbukkit.abi.SoulServer;
@@ -38,6 +39,7 @@ final class NativeProps {
         static final boolean PLAYERS = on(SoulPlayers.NAME, SoulPlayers.MAJOR, 8);
         static final boolean SERVER = on(SoulServer.NAME, SoulServer.MAJOR, 4);
         static final boolean RECIPES = on(SoulRecipes.NAME, SoulRecipes.MAJOR, 2);
+        static final boolean INVENTORIES_11 = on(SoulInventories.NAME, SoulInventories.MAJOR, 11);
         static final boolean DIFFICULTY = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 11);
         static final boolean WEATHER_FLAGS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 12);
         static final boolean TNT_LIMIT = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 13);
@@ -104,6 +106,11 @@ final class NativeProps {
 
     static void worlds(String what) {
         need(Has.WORLDS, what, "worlds 1.8");
+    }
+
+    /** Whether the server keeps a stack limit of a plugin's container (inventories 1.11). */
+    static boolean hasContainerLimits() {
+        return Has.INVENTORIES_11;
     }
 
     /** Whether the server has the world difficulty property (worlds 1.11). */

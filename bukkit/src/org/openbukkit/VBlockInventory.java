@@ -327,6 +327,8 @@ public abstract class VBlockInventory extends VInventory {
     @Override
     public void setMaxStackSize(int size) {
         super.setMaxStackSize(size);
+        VCustomInventory store = independent();
+        if (store != null) store.setMaxStackSize(size);
         setLiveMaxStack(size);
     }
 

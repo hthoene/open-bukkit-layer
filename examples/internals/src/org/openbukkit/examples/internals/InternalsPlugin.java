@@ -294,6 +294,11 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                             player,
                             (net.minecraft.server.level.ServerPlayer) handle(player),
                             args.length > 2 ? args[2] : "");
+                case "goods_click" ->
+                    goods.clicked(
+                            (net.minecraft.server.level.ServerPlayer) handle(player),
+                            args[args.length - 2],
+                            args[args.length - 1]);
                 case "goods_after" -> goods.after(player);
                 case "own_inventory" ->
                     goods.ownInventory(player, (net.minecraft.server.level.ServerPlayer) handle(player));

@@ -99,6 +99,7 @@ MENU_EVENTS = ("BlockLockCheckEvent", "PrepareItemCraftEvent", "InventoryOpenEve
 HOPPER_EVENTS = ("HopperInventorySearchEvent", "InventoryMoveItemEvent", "InventoryPickupItemEvent")
 BEACON_EVENTS = ("BeaconActivatedEvent", "BeaconDeactivatedEvent", "BlockBreakEvent")
 SHOTS = ("EntityShootBowEvent",)
+LOADS = ("EntityLoadCrossbowEvent",)
 SHOT_EVENTS = SHOTS + ("ProjectileLaunchEvent", "EntityRemoveEvent", "EntityAddToWorldEvent", "EntityRemoveFromWorldEvent",
                        "PlayerItemDamageEvent")
 AMMO_LEFT = [f"bh call playerInventory getItem {slot}" for slot in (0, 9, 20, 40)]
@@ -729,6 +730,35 @@ SCENARIOS = [
             f"con gamemode {mode} pt00000", VOLLEY.replace("minecraft:arrow", f"minecraft:{ammo}"), "wait 0.3",
             LOADED.format("if", "loaded"), "bh policy EntityShootBowEvent cancel", "a !useitem", "wait 0.5",
             LOADED.format("if", "still loaded"), LOADED.format("unless", "empty"), *AMMO_LEFT)]},
+    # A crossbow about to load: what it takes when a listener lets it, makes it free or cancels it (then it is asked
+    # again every tick, how often is the harness's timing), and whether it is loaded.
+    *({"name": f"load-crossbow-{how}", "distinct": True, "events": LOADS, "steps": [
+        s for mode, ammo in (("survival", "arrow"), ("survival", "firework_rocket"), ("creative", "arrow")) for s in (
+            "con clear pt00000", f"con gamemode {mode} pt00000",
+            "con item replace entity pt00000 weapon.mainhand with crossbow[enchantments={multishot:1}]",
+            f"con item replace entity pt00000 weapon.offhand with {ammo} 8", policy, "wait 0.3", "a !useitem", "wait 2",
+            "a !release", "wait 0.3", LOADED.format("if", "loaded"), LOADED.format("unless", "empty"),
+            "bh call playerInventory getItem 0", *AMMO_LEFT)]}
+      for how, policy in (
+          ("pass", inside("EntityLoadCrossbowEvent", "event getHand", "event getCrossbow", "event shouldConsumeItem")),
+          ("free", inside("EntityLoadCrossbowEvent", "event setConsumeItem false")),
+          ("cancel", "bh policy EntityLoadCrossbowEvent cancel"))),
+    {"name": "load-crossbow-mob", "distinct": True, "events": LOADS, "steps": [
+        survival(), "con effect give pt00000 resistance infinite 4 true", "con fill -1 200 -2 2 203 -2 glass",
+        'con summon pillager 0.5 200 6.5 {Tags:["bload"],DeathLootTable:"minecraft:empty",equipment:{mainhand:'
+        '{id:"minecraft:crossbow",count:1,components:{"minecraft:unbreakable":{}}}}}',
+        "wait 5", "con kill @e[tag=bload]", *QUIET_ARROW_KILL, "con fill -1 200 -2 2 203 -2 air", "con effect clear pt00000"]},
+    # A player's item in a composter: who, how many levels, and what a listener makes of it. A cake always counts.
+    *({"name": f"compost-{how}", "events": ("CompostItemEvent", "EntityCompostItemEvent", "EntityChangeBlockEvent"), "steps": [
+        survival(), "con setblock 1 200 1 composter", give("CAKEx1"), "wait 0.3", policy, "a !use 1 200 1 1", "wait 0.5",
+        *(f"con execute if block 1 200 1 composter[level={n}] run say level {n}" for n in range(5)),
+        "bh call playerInventory getItem 0", "con setblock 1 200 1 air"]}
+      for how, policy in (
+          ("pass", inside("EntityCompostItemEvent", "event getEntity", "event getItem", "event willRaiseLevel")),
+          ("levels", inside("EntityCompostItemEvent", "event setLevelsToRaise 3")),
+          ("none", inside("EntityCompostItemEvent", "event setLevelsToRaise 0")),
+          ("cancel", "bh policy EntityCompostItemEvent cancel"),
+          ("block-cancel", "bh policy EntityChangeBlockEvent cancel"))),
     # Who hurts a vehicle an arrow hits: the arrow, its shooter the cause.
     {"name": "shoot-vehicles", "events": ("VehicleDamageEvent", "VehicleDestroyEvent"), "steps": [
         s for kind in ("oak_boat", "minecart") for s in (
@@ -1086,6 +1116,8 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
               "teleport-nether-in-swing", "teleport-nether-async-in-swing", "hanging"}
 # The deaths of a prepared player: its healing, the void and the respawn place hold only within the scenario.
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("death-cancel-", "death-level-", "death-keep-items-", "death-screen"))}
+# A crossbow is drawn as long as the harness's timing has it.
+STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith("load-crossbow-")}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.
 STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
 

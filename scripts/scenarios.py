@@ -1747,13 +1747,14 @@ FLOWS = [
     # made with World.createEntity).
     {"name": "Flow: Prism", "plugins": ["Prism", "NBT-API"], "mask": NUMBERS,
      "expect": {"built": ['"minecraft:oak_planks": 2'], "rolled_back": ['"minecraft:air": 3'],
-                "chat:mobs": ["pillager", "piglin"]}, "steps": [
+                "chat:placed": ["kill_a_mob"], "chat:mobs": ["husk", "pillager", "piglin"]}, "steps": [
         "con setblock 4 200 -2 stone", "con setblock 6 200 2 chest[facing=west]", "wait 1",
         "con item replace entity pt00001 hotbar.0 with oak_planks 16", "b !slot 0",
         "b !use 2 199 2 1", "b !use 3 199 2 1", "b !dig 4 200 -2", "wait 2",
         "b !use 6 200 2 1", "wait 1", "b !close",
-        "con summon zombie 6 200 -2 {NoAI:1b,Health:1f}", "con summon cow 2 200 -2 {NoAI:1b}", "wait 2",
-        "b !attack {eid:world 6 200 -2 2 ZOMBIE}", "wait 2", "con kill @e[type=cow]", "wait 2",
+        # The hit does less than 1 damage through the armour. A zombie would burn in the sun.
+        "con summon husk 6 200 -2 {NoAI:1b,Health:0.1f}", "con summon cow 2 200 -2 {NoAI:1b}", "wait 2",
+        "b !attack {eid:world 6 200 -2 2 HUSK}", "wait 2", "con kill @e[type=cow]", "wait 2",
         # Prism reads the inventory of every dying mob that has one.
         "con summon pillager 2 200 -2 {NoAI:1b,Inventory:[{id:arrow,count:3}]}",
         "con summon piglin 4 200 -2 {NoAI:1b,IsImmuneToZombification:1b,Inventory:[{id:gold_ingot,count:3}]}",

@@ -222,7 +222,8 @@ SET_ON_ARRIVAL = ("setHealth 15", "setFoodLevel 17", "setSaturation 3", "setExha
                   "setArrowsInBody 2", "setPortalCooldown 500", "setAbsorptionAmount 0", "setGlowing true",
                   "setVelocity 0,0.4,0", "addPotionEffect #0")
 MOVED_VALUE_EVENTS = ("PlayerTeleportEvent", "PlayerChangedWorldEvent", "PlayerLevelChangeEvent", "PlayerVelocityEvent",
-                      "PlayerInventorySlotChangeEvent", "EntityPotionEffectEvent", "FoodLevelChangeEvent")
+                      "PlayerInventorySlotChangeEvent", "EntityPotionEffectEvent", "FoodLevelChangeEvent",
+                      "EntityEquipmentChangedEvent")
 GOT_ON_ARRIVAL = [f"playerA {m}" for m in (
     "getHealth", "getFoodLevel", "getSaturation", "getExhaustion", "getLevel", "getExp", "getTotalExperience",
     "getRemainingAir", "getAllowFlight", "isFlying", "getFlySpeed", "getWalkSpeed", "getArrowsInBody", "isGlowing",

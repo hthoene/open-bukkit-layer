@@ -395,7 +395,7 @@ def beside(menu, mode):
     asked = "event:getClickedInventory+event:getSlotType+event:isLeftClick+event:isRightClick+event:isShiftClick+event:getCurrentItem"
     return [f"bh call playerA setGameMode {mode}", *FILLED, *menu, "wait 0.5",
             *(s for slot in (-999, -1) for press in PRESSES for held in ("DIRTx5", "null") for s in (
-                f"bh call playerA setItemOnCursor {held}", f"a !press {press.format(slot)}", "wait 0.15", "bh call playerA getItemOnCursor")),
+        f"bh call playerA setItemOnCursor {held}", f"a !press {press.format(slot)}", "wait 0.15", "bh call playerA getItemOnCursor")),
             *(s for calls in ("cancel", asked, "event:setCursor:APPLEx3") for s in (
                 "bh call playerA setItemOnCursor DIRTx5", f"bh policy InventoryClickEvent call:{calls}", "a !press pickup -999 1", "wait 0.3",
                 "bh call playerA getItemOnCursor")),
@@ -880,7 +880,7 @@ SCENARIOS = [
         "con execute at pt00000 run summon experience_orb ~ ~ ~ {Value:20}", "wait 1.5"]},
     # A menu that opens reports every filled slot of the player's inventory it shows (PlayerInventorySlotChangeEvent).
     {"name": "menu-slots-plugin", "steps": [*FILLED, f"bh call {OPEN_MENU}", "wait 0.5", "a !close", "wait 0.5",
-                                            f"bh call {OPEN_MENU}", "wait 0.5", "bh call playerA closeInventory"]},
+                                    f"bh call {OPEN_MENU}", "wait 0.5", "bh call playerA closeInventory"]},
     {"name": "menu-slots-chest", "steps": [*FILLED, "a !use 2 200 2 1", "wait 0.5", "a !close", "wait 0.5",
                                            "a !use 2 200 2 1", "wait 0.5", "a !close"]},
     {"name": "menu-slots-stations", "steps": [*FILLED] + [s for b in STATIONS for s in (
@@ -951,7 +951,7 @@ SCENARIOS = [
             *("bh seq " + ";".join(f"view {m} {n}" for n in LOOKED_SLOTS) for m in ("getSlotType", "convertSlot", "getItem", "getInventory")))},
         {"name": f"look-writes-{whose}", "events": CLICK_EVENTS, "steps": looks_at(
             whose, *(s for i, n in enumerate((4, 26, 36, 40, 41, 43, 45, 62, 63, 69, 70, 71, 78, 79, 85, 86, -2)) for s in (
-                f"bh seq view setItem {n} DIAMONDx{i + 1};view getItem {n}", *BOTH_HOLD[:2])),
+        f"bh seq view setItem {n} DIAMONDx{i + 1};view getItem {n}", *BOTH_HOLD[:2])),
             "bh seq view setItem -1 EMERALD;view setItem -999 EMERALD", "wait 0.5")})),
     *({"name": f"look-clicks-{whose}", "events": CLICK_EVENTS, "steps": clicks_in(whose)} for whose in ("own", "other")),
     {"name": "look-leaves", "events": MENU_EVENTS, "steps": looks_at(
@@ -1069,8 +1069,9 @@ SCENARIOS = [
     # A listener copies the entity its event is about to add, before and after it cancels the event or removes the entity:
     # every copy is there once (or not, where its own event is cancelled too), and what the entity says of itself until then.
     *[{"name": f"spawn-copy-{name}", "events": ("PlayerRespawnEvent",), "steps": [*QUIET_ITEM_KILL, *first, *(
-        step for acts in ("look,snapshot,task,copy,copyto", "cancel,look,snapshot,task,copy,copyto", "remove,look,snapshot,copy,copyto",
-                          "copyto,cancel", "copyto,remove", "cancelcopy,cancel,copyto", "cancel,later", "remove,later")
+        step for acts in ("look,found,snapshot,task,copy,copyto", "cancel,look,found,snapshot,task,copy,copyto", "remove,look,found,snapshot,copy,copyto",
+                          "copyto,cancel", "copyto,remove", "cancelcopy,cancel,copyto", "cancel,later", "remove,later",
+                          *(("stack", "cancel,stack", "cancelcopy,cancel,stack", "nostack") if kind == "ITEM" else ()))
         for step in (*before, f"bh spawncopy {event} {kind} {acts}", *steps, "wait 0.5", "bh spawncopy count"))]}
       for name, event, kind, first, before, steps in (
         ("item", "ItemSpawnEvent", "ITEM", (), (), ("bh call world dropItem 4.5,201,6.5 STONEx3",)),
@@ -1089,6 +1090,13 @@ SCENARIOS = [
         ("falling", "EntitySpawnEvent", "FALLING_BLOCK", (), (),
          ('con summon falling_block 3.5 230 5.5 {BlockState:{Name:"minecraft:sand"},Time:1,NoGravity:1b}',)),
         ("hanging", "HangingPlaceEvent", "ITEM_FRAME", ("con setblock 1 200 4 stone",), (give("ITEM_FRAMEx2"),), ("a !use 1 200 4 2",)))],
+    # A mob spawner's mob whose spawn is cancelled, copied in the event and a tick later.
+    *[{"name": f"spawn-copy-spawner{name}", "events": ("PlayerRespawnEvent",), "steps": [
+        "con tp pt00000 0.5 200 0.5", f"bh spawncopy CreatureSpawnEvent COW {acts}",
+            'con setblock 5 201 5 spawner{SpawnData:{entity:{id:"minecraft:cow",NoAI:1b},custom_spawn_rules:{sky_light_limit:[0,15],'
+            'block_light_limit:[0,15]}},Delay:1s,SpawnCount:1s,MinSpawnDelay:400s,MaxSpawnDelay:400s,SpawnRange:1s}',
+            "wait 2", "con setblock 5 201 5 air", "bh spawncopy count"]}
+      for name, acts in (("", "cancel,look,found,snapshot,copy"), ("-later", "cancel,later"))],
     # OneBlock 1.6.4 cancels every item that spawns in its block and spawns a copy 0.8 higher, again while that one is still in the block.
     {"name": "spawn-copy-toss", "events": ("PlayerRespawnEvent",), "steps": [
         *QUIET_ITEM_KILL, "con fill 4 200 4 8 200 8 dirt", "bh spawncopy toss 200", "con fill 4 200 4 8 200 8 air destroy", "wait 0.5",

@@ -899,6 +899,9 @@ final class VEntityObjects {
             if (item == null || item.isEmpty()) {
                 // Paper empties the item entity; it goes with its next tick.
                 merge(this, "Item", new java.util.LinkedHashMap<String, Object>());
+                if (this instanceof VEntity v && v.queuedSpawn() instanceof Map<String, Object> spawn) {
+                    spawn.put("Item", Map.of());
+                }
                 return;
             }
             VEntityKinds.setItem(this, "Item", item);

@@ -4,7 +4,9 @@ package org.openbukkit.examples.behave;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -29,6 +31,7 @@ import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.hanging.HangingPlaceEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.vehicle.VehicleCreateEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Vector;
 
@@ -95,15 +98,24 @@ final class SpawnCopies implements Listener {
             copies.forEach(c -> out.add("copy valid " + c.isValid()));
         }
         int there = 0;
+        // (stacks merge: of each kind how many there are)
+        Map<String, Integer> kinds = new TreeMap<>();
         for (Entity e : world.getEntities()) {
             if (!before.contains(e.getUniqueId()) && (e.getType() == type || e instanceof Item)) {
                 there += e.getType() == type ? amount(e) : 0;
+                if (e instanceof Item item) {
+                    ItemStack stack = item.getItemStack();
+                    kinds.merge(stack.getType() + " of " + stack.getMaxStackSize(), stack.getAmount(), Integer::sum);
+                }
                 e.remove();
             }
         }
         if (type == EntityType.ITEM_FRAME) {
             // Paper's copy of a hanging entity faces nowhere: it breaks at its next check, a random one
             return said;
+        }
+        if (type == EntityType.ITEM) {
+            kinds.forEach((stack, n) -> out.add("lies " + stack + " x" + n));
         }
         out.add("there " + there);
         return out;
@@ -166,6 +178,25 @@ final class SpawnCopies implements Listener {
             case "look" -> {
                 return look(entity);
             }
+            case "found" -> {
+                return found(entity);
+            }
+            case "stack" -> {
+                // The item of a copy its own listener has not seen yet
+                Item copy = (Item) entity.copy(entity.getLocation().add(0, 0.8, 0));
+                copies.add(copy);
+                ItemStack named = new ItemStack(Material.EMERALD, 2);
+                named.editMeta(m -> m.setMaxStackSize(16));
+                copy.setItemStack(named);
+                String first = stack(copy);
+                copy.setItemStack(new ItemStack(Material.GOLD_INGOT, 5));
+                return first + ", " + stack(copy);
+            }
+            case "nostack" -> {
+                Item copy = (Item) entity.copy(entity.getLocation().add(0, 0.8, 0));
+                copy.setItemStack(new ItemStack(Material.AIR));
+                return stack(copy);
+            }
             case "snapshot" -> {
                 var snapshot = entity.createSnapshot();
                 return snapshot == null ? "none" : snapshot.getEntityType().toString();
@@ -200,7 +231,7 @@ final class SpawnCopies implements Listener {
             }
             case "later" ->
                 Bukkit.getScheduler().runTask(JavaPlugin.getPlugin(BehavePlugin.class), () -> {
-                    for (String next : List.of("look", "snapshot", "copyto")) {
+                    for (String next : List.of("look", "found", "snapshot", "copyto")) {
                         said.add("later " + next + ": " + tried(next, e, entity));
                     }
                 });
@@ -210,6 +241,19 @@ final class SpawnCopies implements Listener {
             default -> throw new IllegalArgumentException(act);
         }
         return "done";
+    }
+
+    private static String found(Entity e) {
+        UUID id = e.getUniqueId();
+        return "ticking " + e.isTicking() + " server " + (Bukkit.getEntity(id) != null) + " world "
+                + (e.getWorld().getEntity(id) != null) + " listed "
+                + e.getWorld().getEntities().stream()
+                        .anyMatch(o -> o.getUniqueId().equals(id));
+    }
+
+    private static String stack(Item item) {
+        ItemStack stack = item.getItemStack();
+        return stack.getType() + " x" + stack.getAmount() + " of " + stack.getMaxStackSize();
     }
 
     private static String look(Entity e) {
@@ -229,7 +273,7 @@ final class SpawnCopies implements Listener {
     private static void drop(World world, int n) {
         for (int i = 0; i < n; i++) {
             world.dropItemNaturally(
-                    new Location(world, 5, Fixture.Y, 5), new org.bukkit.inventory.ItemStack(Material.DIAMOND));
+                    new Location(world, 5, Fixture.Y, 5), new ItemStack(Material.DIAMOND));
         }
     }
 

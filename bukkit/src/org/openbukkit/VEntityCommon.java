@@ -2,6 +2,7 @@
 package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
@@ -337,11 +338,17 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean isTicking() {
-        if (!isValid()) return false;
-        Location at = getLocation();
-        return at.getWorld() instanceof VWorld world
-                && VChunk.state(world, at.getBlockX() >> 4, at.getBlockZ() >> 4)
-                        == SoulChunks.CHUNK_STATE_ENTITY_TICKING;
+        // As Paper: whether entities tick where it is or last was, in the world or not
+        Location at = isValid() ? getLocation() : lastSeen();
+        if (at == null || !(at.getWorld() instanceof VWorld world)) return false;
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        int status = SoulChunks.state(
+                Ctx.current(), Api.world(world.id), at.getBlockX() >> 4, at.getBlockZ() >> 4, out);
+        // The launch of a projectile lends no chunks: what launches it ticks there
+        if (status == SoulCore.STATUS_WRONG_OWNER && hidden(uuid)) return true;
+        Ctx.check(status, "Entity.isTicking");
+        return out.get(JAVA_INT, 0) == SoulChunks.CHUNK_STATE_ENTITY_TICKING;
     }
 
     // ----- Motion, teleports, removal

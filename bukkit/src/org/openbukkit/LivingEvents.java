@@ -176,7 +176,7 @@ final class LivingEvents {
         EntityType type = VEntity.typeOf(WorldEvents.key(e, SoulEvents.ShootBowEvent.projectile_kind));
         Location at = made ? VEntity.create(w, id, type).getLocation() : shooter.getEyeLocation();
         Entity projectile = VEntity.pending(w, id, type, at);
-        ((VEntity) projectile).unadded = made;
+        if (made) ((VEntity) projectile).unadded(true);
         EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.ShootBowEvent.hand) == SoulCore.HAND_OFF
                 ? EquipmentSlot.OFF_HAND
                 : EquipmentSlot.HAND;
@@ -214,7 +214,7 @@ final class LivingEvents {
                 e.set(JAVA_LONG, at + SoulCore.Uuid.lo, id.getLeastSignificantBits());
             }
         } finally {
-            ((VEntity) made).unadded = false;
+            ((VEntity) made).unadded(false);
         }
     }
 

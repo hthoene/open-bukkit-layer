@@ -526,6 +526,7 @@ final class Events {
             }
         } catch (Throwable t) {
             STATES.remove(key);
+            VEntityBase.forgetAnnounced();
             Native.log(SoulCore.LOG_LEVEL_ERROR, "Event dispatch failed: " + Native.trace(t));
         } finally {
             depth--;

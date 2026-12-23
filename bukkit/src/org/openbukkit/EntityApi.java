@@ -85,17 +85,20 @@ final class EntityApi {
         return key;
     }
 
-    /** Changes an entity's whole data as one write; an entity that is gone throws. */
-    static void edit(UUID entity, java.util.function.Consumer<java.util.Map<String, Object>> change) {
+    /** Changes an entity's whole data as one write; false when no world has the entity. */
+    static boolean edit(UUID entity, java.util.function.Consumer<java.util.Map<String, Object>> change) {
         var s = Native.scratch();
         MemorySegment sink = Native.sink(s);
-        Ctx.check(SoulEntities.nbt_bytes(Ctx.current(), s.uuid(entity), sink), "Entity data");
+        int status = SoulEntities.nbt_bytes(Ctx.current(), s.uuid(entity), sink);
+        if (status == SoulCore.STATUS_NOT_FOUND) return false;
+        Ctx.check(status, "Entity data");
         var data = BinaryNbt.read(Native.sunkBytes());
         change.accept(data);
         s = Native.scratch();
         Ctx.check(
                 SoulEntities.load_nbt_bytes(Ctx.current(), s.uuid(entity), bytes(s, BinaryNbt.write(data))),
                 "Entity data");
+        return true;
     }
 
     static MemorySegment bytes(Native.Scratch s, byte[] nbt) {

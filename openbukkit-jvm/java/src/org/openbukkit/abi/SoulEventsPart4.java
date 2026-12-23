@@ -5,10 +5,76 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.49, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.51, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record GameRuleEvent: layout, size and field offsets. */
+    public static final class GameRuleEvent {
+        private GameRuleEvent() {}
+        public static final long SIZE = 80;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long player = 24;
+        public static final long rule = 40;
+        public static final long value = 56;
+        public static final long value_out = 72;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Str.LAYOUT.withName("rule"),
+            SoulCore.Str.LAYOUT.withName("value"),
+            ADDRESS.withName("value_out")).withName("GameRuleEvent");
+    }
+
+    /** Record BorderEvent: layout, size and field offsets. */
+    public static final class BorderEvent {
+        private BorderEvent() {}
+        public static final long SIZE = 80;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long old_size = 24;
+        public static final long new_size = 32;
+        public static final long duration = 40;
+        public static final long old_x = 48;
+        public static final long old_z = 56;
+        public static final long new_x = 64;
+        public static final long new_z = 72;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_DOUBLE.withName("old_size"),
+            JAVA_DOUBLE.withName("new_size"),
+            JAVA_LONG.withName("duration"),
+            JAVA_DOUBLE.withName("old_x"),
+            JAVA_DOUBLE.withName("old_z"),
+            JAVA_DOUBLE.withName("new_x"),
+            JAVA_DOUBLE.withName("new_z")).withName("BorderEvent");
+    }
+
+    /** Record LightningEvent: layout, size and field offsets. */
+    public static final class LightningEvent {
+        private LightningEvent() {}
+        public static final long SIZE = 72;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long bolt = 24;
+        public static final long pos = 40;
+        public static final long visual = 64;
+        public static final long cause = 68;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("bolt"),
+            SoulCore.Vec3.LAYOUT.withName("pos"),
+            JAVA_INT.withName("visual"),
+            JAVA_INT.withName("cause")).withName("LightningEvent");
+    }
 
     /** Record RaidEvent: layout, size and field offsets. */
     public static final class RaidEvent {
@@ -239,18 +305,20 @@ public abstract class SoulEventsPart4 {
     /** Record ServerCommandEvent: layout, size and field offsets. */
     public static final class ServerCommandEvent {
         private ServerCommandEvent() {}
-        public static final long SIZE = 56;
+        public static final long SIZE = 64;
         public static final long header = 0;
         public static final long sender = 12;
         public static final long command = 16;
         public static final long command_out = 32;
         public static final long address = 40;
+        public static final long answer = 56;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             JAVA_INT.withName("sender"),
             SoulCore.Str.LAYOUT.withName("command"),
             ADDRESS.withName("command_out"),
-            SoulCore.Str.LAYOUT.withName("address")).withName("ServerCommandEvent");
+            SoulCore.Str.LAYOUT.withName("address"),
+            JAVA_LONG.withName("answer")).withName("ServerCommandEvent");
     }
 
     /** Record BlockCommandEvent: layout, size and field offsets. */

@@ -338,6 +338,22 @@ SCENARIOS = [
         # /top reads the height map of generated terrain away from the platform.
         "con tp pt00000 40.5 120 40.5", "wait 2", "a /top", "wait 2", "probe top player pt00000", "chat top",
     ]},
+    # What RCON clients get from plugin commands (#2137): every way to send a message, commands
+    # dispatched on to Vanilla's and other plugins', a command run by /execute, and that output after
+    # the command ended reaches neither another client nor the console.
+    {"name": "Remote console", "plugins": ["EssentialsX", "Vault"], "rcon": True, "steps": [
+        "rcon list one list", "rcon balance one balance pt00001",
+        "rcon texts one ssrcon texts", "rcon who one ssrcon who", "rcon who_again one ssrcon who",
+        "rcon who_other two ssrcon who",
+        "rcon pass_vanilla one ssrcon pass seed", "rcon pass_plugin one ssrcon pass balance pt00001",
+        "rcon execute one execute run ssrcon who",
+        "rcon execute_as one execute as pt00000 run ssrcon who",
+        "rcon usage one ssrcon", "rcon throw one ssrcon throw",
+        "rcon slow one ssrcon slow s1",
+        "rcon late one ssrcon late l1", "wait 1", "rcon after_other two ssrcon who", "rcon after_same one ssrcon who",
+        "rcon vanilla one difficulty", "run execute_console execute run ssrcon who",
+        "log console (?i)players online|plain string|strings|remote=|now l1|later l1|async l1|(start|end) s1",
+    ], "expect": {"rcon:list": ["players online"], "rcon:late": ["now l1"], "rcon:slow": ["end s1"]}},
     # EssentialsX listens to PlayerPickupArrowEvent (its fireball arrows); the probe records the
     # pickups and cancels them first: the arrow stays in the ground, then it is picked up.
     {"name": "Arrow pickup", "plugins": ["EssentialsX", "Vault"], "steps": [
@@ -1495,7 +1511,7 @@ SUITE = [
     "Block break statistics", "Interaction drops", "Inventory session",
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "WorldEdit chest copy", "PlotSquared", "PlotSquared world creation (NMS mode)", "Multiverse-Core",
     "LuckPerms",
-    "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
+    "EssentialsX", "Remote console", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "Internals cursor", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm",

@@ -399,6 +399,8 @@ ENVIRONMENT = re.compile(
     r"|Could not fetch name for uuid: .*api\.minecraftservices\.com/minecraft/profile/lookup"
     # a Paper method with the plugin's relocated Adventure in its signature: Paper has none either
     r"|NoSuchMethodError: '[^']*(?<!net\.kyori)\.adventure\.text\.Component"
+    # the probe's command that throws on purpose (the scenario "Remote console")
+    r"|Unhandled exception executing command 'ssrcon' in plugin"
     # the test runs commands without arguments: a plugin that reads the first one unchecked fails on Paper too
     r"|Unhandled exception executing command '\S+' in plugin .*ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0")
 # The plugin's own word that it does not support this Minecraft version (it would fail on Paper

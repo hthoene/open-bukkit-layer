@@ -4,6 +4,7 @@ package org.openbukkit;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.openbukkit.Events.fromJson;
 import static org.openbukkit.Events.setText;
 import static org.openbukkit.Events.str;
@@ -400,7 +401,8 @@ final class ClientEvents {
             }
             return null;
         }
-        CommandSender sender = remote ? VRemoteConsole.of(rconAddress(e)) : Layer.server.getConsoleSender();
+        CommandSender sender =
+                remote ? VRemoteConsole.of(rconAddress(e), rconAnswer(e)) : Layer.server.getConsoleSender();
         ServerCommandEvent event = !listened
                 ? null
                 : remote ? new RemoteServerCommandEvent(sender, command) : new ServerCommandEvent(sender, command);
@@ -501,7 +503,7 @@ final class ClientEvents {
             if (bukkitCommand(line) != null) {
                 cancel(true);
                 String run = line.startsWith("/") ? line.substring(1) : line;
-                Layer.server.scheduler.onMain(() -> Commands.dispatch(sender, run));
+                Commands.dispatchOnMain(sender, run);
                 return;
             }
             String decorated = remote ? null : Events.decorateCommand(null, line);
@@ -514,9 +516,16 @@ final class ClientEvents {
         }
     }
 
+    /** The connection whose answer the command's output is; 0 from a server that does not say (events before 1.51). */
+    private static long rconAnswer(MemorySegment e) {
+        return e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.ServerCommandEvent.SIZE
+                ? 0
+                : e.get(JAVA_LONG, SoulEvents.ServerCommandEvent.answer);
+    }
+
     /** The RCON client's address ({@code ip:port}); null from a server that does not send it (events before 1.15). */
     private static java.net.InetSocketAddress rconAddress(MemorySegment e) {
-        if (e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.ServerCommandEvent.SIZE) {
+        if (e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.ServerCommandEvent.answer) {
             return null;
         }
         String address = str(e, SoulEvents.ServerCommandEvent.address);

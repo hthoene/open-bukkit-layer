@@ -1117,6 +1117,7 @@ final class WorldEvents {
             if (event instanceof CreatureSpawnEvent spawn && spawn.getEntity() instanceof VEntity v) {
                 v.inSpawnEvent = false;
             }
+            CANCELLED.set(cancelled());
         }
 
         @Override

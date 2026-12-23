@@ -293,6 +293,20 @@ public final class VEntityKinds {
         Ctx.check(status, "Remove " + field);
     }
 
+    /**
+     * Whether {@code e} is in the world of a server with entities 1.{@code minor}: its properties
+     * are asked and set there. One that is not (yet or any more) has only its data.
+     */
+    static boolean live(Entity e, int minor) {
+        return SoulEntities.hostMinor() >= minor
+                && e instanceof VEntity v
+                && v.shadow == null
+                && v.queuedSpawn() == null
+                && !v.awaitsSpawn()
+                && detached(e) == null
+                && v.present();
+    }
+
     static boolean fieldOperations() {
         return SoulEntities.hostMinor() >= 18;
     }

@@ -336,29 +336,46 @@ final class VEntityMonsters {
             return nbt(this).containsKey("life_ticks");
         }
 
+        /** The ticks left, also while they do not run ({@link #setLimitedLifetime}). */
         @Override
         default int getLimitedLifetimeTicks() {
-            return integer(this, "life_ticks", 0);
+            return VEntityKinds.live(this, VEntityMobState.DETAILS)
+                    ? VEntityMobState.number(this, VEntityMobState.VEX_LIFE_TICKS, "Vex.getLimitedLifetimeTicks")
+                    : integer(this, "life_ticks", 0);
         }
 
+        /** Sets the ticks left; whether they run stays. */
         @Override
         default void setLimitedLifetimeTicks(int ticks) {
-            merge(this, "life_ticks", ticks);
+            if (VEntityKinds.live(this, VEntityMobState.DETAILS)) {
+                VEntityMobState.set(this, VEntityMobState.VEX_LIFE_TICKS, ticks, "Vex.setLimitedLifetimeTicks");
+            } else {
+                merge(this, "life_ticks", ticks);
+            }
         }
 
+        /** Sets the ticks left and lets them run, below 0 stops them. */
         @Override
         default void setLifeTicks(int ticks) {
-            merge(this, "life_ticks", ticks);
+            if (VEntityKinds.live(this, VEntityMobState.DETAILS)) {
+                setLimitedLifetimeTicks(ticks);
+                setLimitedLifetime(ticks >= 0);
+            } else if (ticks < 0) {
+                VEntityKinds.clear(this, "life_ticks");
+            } else {
+                merge(this, "life_ticks", ticks);
+            }
         }
 
+        /** Whether the ticks left run; they stay when they stop. */
         @Override
         default void setLimitedLifetime(boolean limited) {
-            if (limited) {
-                if (!hasLimitedLifetime()) {
-                    merge(this, "life_ticks", 0);
-                }
-            } else {
+            if (VEntityKinds.live(this, VEntityMobState.DETAILS)) {
+                VEntityMobState.set(this, VEntityMobState.VEX_LIMITED_LIFE, limited, "Vex.setLimitedLifetime");
+            } else if (!limited) {
                 VEntityKinds.clear(this, "life_ticks");
+            } else if (!hasLimitedLifetime()) {
+                merge(this, "life_ticks", 0);
             }
         }
     }

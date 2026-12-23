@@ -1011,10 +1011,15 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     @Override
     public void setVisibleByDefault(boolean visible) {
-        if (!visible && draft == null && isVisibleByDefault()) {
+        boolean changed = draft == null && isVisibleByDefault() != visible;
+        if (changed && !visible) {
             ApiEvents.hiddenByDefault(this);
         }
         setProp(SoulEntities.PROP_VISIBLE_BY_DEFAULT, visible ? 1 : 0, "Entity.setVisibleByDefault");
+        if (changed) {
+            // Paper's resetAndHideEntity and resetAndShowEntity
+            VPlayerViews.removed(uuid);
+        }
     }
 
     // ----- Creepers (NBT powered, Fuse, ExplosionRadius, ignited)

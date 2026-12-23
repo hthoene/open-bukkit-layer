@@ -164,11 +164,19 @@ final class PaperEvents {
             this.event = event;
             made = List.copyOf(event.getItems());
             taken = new boolean[made.size()];
+            event.setCancelled(cancelled());
+        }
+
+        @Override
+        void adopt(boolean cancelled) {
+            event.setCancelled(cancelled);
         }
 
         @Override
         void stage(EventPriority priority) {
             Layer.server.pluginManager.call(event, priority);
+            // A cancelled list leaves the native event's experience; only taking a cancel back goes there.
+            if (!event.isCancelled()) cancel(false);
             MemorySegment add = WorldEvents.items(header, SoulEvents.BlockDropEvent.add, 1);
             for (int i = 0; i < made.size(); i++) {
                 boolean kept = !event.isCancelled() && event.getItems().contains(made.get(i));

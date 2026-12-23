@@ -1322,6 +1322,7 @@ public final class Layer implements JvmPlugin {
             server.pluginManager.disablePlugins();
             SparkStats.disable();
             server.scheduler.cancelTasks(null);
+            org.openbukkit.jvm.Leftovers.runShutdownHooks(Layer.class.getClassLoader());
             return SoulCore.STATUS_OK;
         } finally {
             Ctx.set(previous);

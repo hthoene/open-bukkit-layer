@@ -54,10 +54,11 @@ com.googlecode.json-simple:json-simple:1.1.1 4e69696892b88b41c55d49ab2fdcc21eead
 # What Paper also puts on the class path of plugins: JDBC drivers (SQLite, MySQL), commons-lang 2 and
 # geantyref (used by Configurate, which plugins such as MiniMOTD shade without it), Configurate
 # itself, Mojang's DataFixerUpper (plugins such as AdvancedServerList and nightcore use them
-# without shading) and ASM (JourneyMap scans plugin classes with it)
-org.xerial:sqlite-jdbc:3.49.1.0 5c8609d2ca341deb8c6f71778974b5ba4995c7d32d7c7c89d9392a3e72c39291
-com.mysql:mysql-connector-j:9.2.0 7e9941bbdcca244d878ea95bfff788fd9ba6a65af757f24be6c632930d61c7ed
-com.google.protobuf:protobuf-java:4.29.0 16901851ebe5e89fe88aaad3c26866373695bc2e30627bb8932847e2f5fc2e76
+# without shading) and ASM (JourneyMap scans plugin classes with it). The two drivers are newer than
+# Paper's (its versions have known vulnerabilities); protobuf is the version the MySQL driver names.
+org.xerial:sqlite-jdbc:3.55.0.0 e3c658125a6faf6399baa84bb4418c739f4eab8266be9648c0c1a0df97ec2c0f
+com.mysql:mysql-connector-j:26.10.0 cef70caf532833c9ab8f41f74773ce22c08bf503fad215c9c2ee1e9db87e759e
+com.google.protobuf:protobuf-java:4.36.1 26434a93561a1a44bf7157b2630fa73a5b4d8df20e94df167bc03fcd14abd7e4
 commons-lang:commons-lang:2.6 50f11b09f877c294d56f24463f47d28f929cf5044f648661c0f0cfbae9a2f49c
 io.leangen.geantyref:geantyref:1.3.16 7f1d591092d5142b6aaa7cf59f94c4c74d57dbeef03b2f8262949f8f36bac6e3
 org.spongepowered:configurate-core:4.2.0 06c1e9f7789a189af0c0156ebe9f469da7cc674233f43e8133c83131edd9f7e0

@@ -277,7 +277,7 @@ final class SelfTest739 {
                         && io.papermc.paper.block.bed.BedEnterProblem.OTHER.errorMessage() == null,
                 "bed enter problems with Vanilla's messages");
         var address = new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 25575);
-        var rcon = VRemoteConsole.of(address);
+        var rcon = VRemoteConsole.of(address, 0);
         check(
                 rcon.getAddress().equals(address) && rcon.getName().equals("Rcon"),
                 "the RCON sender has its client's address");

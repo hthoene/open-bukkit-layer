@@ -7,6 +7,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.openbukkit.Events.uuid;
 
+import io.papermc.paper.event.entity.EntityLoadCrossbowEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,6 +34,7 @@ import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
+import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.openbukkit.abi.SoulCore;
@@ -40,7 +42,7 @@ import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native events of living things → Bukkit events: food level, regained health, catching fire,
- * bow shots, entities changing blocks, splash potions and area effect clouds.
+ * loading crossbows, bow shots, entities changing blocks, splash potions and area effect clouds.
  */
 final class LivingEvents {
     private LivingEvents() {}
@@ -52,6 +54,7 @@ final class LivingEvents {
         m.put(EntityCombustByEntityEvent.class, SoulEvents.EVENT_ENTITY_COMBUST);
         m.put(EntityCombustByBlockEvent.class, SoulEvents.EVENT_ENTITY_COMBUST);
         m.put(EntityShootBowEvent.class, SoulEvents.EVENT_ENTITY_SHOOT_BOW);
+        m.put(EntityLoadCrossbowEvent.class, SoulEvents.EVENT_ENTITY_LOAD_CROSSBOW);
         m.put(EntityChangeBlockEvent.class, SoulEvents.EVENT_ENTITY_CHANGE_BLOCK);
         m.put(PotionSplashEvent.class, SoulEvents.EVENT_POTION_SPLASH);
         m.put(AreaEffectCloudApplyEvent.class, SoulEvents.EVENT_AREA_EFFECT_CLOUD_APPLY);
@@ -63,6 +66,7 @@ final class LivingEvents {
             case SoulEvents.EVENT_ENTITY_REGAIN_HEALTH -> regain(h.reinterpret(SoulEvents.RegainHealthEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_COMBUST -> combust(h.reinterpret(SoulEvents.CombustEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_SHOOT_BOW -> shoot(h.reinterpret(SoulEvents.ShootBowEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_LOAD_CROSSBOW -> load(h.reinterpret(SoulEvents.LoadCrossbowEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_CHANGE_BLOCK -> changeBlock(h.reinterpret(SoulEvents.ChangeBlockEvent.SIZE));
             case SoulEvents.EVENT_POTION_SPLASH -> splash(h.reinterpret(SoulEvents.PotionSplashEvent.SIZE));
             case SoulEvents.EVENT_AREA_EFFECT_CLOUD_APPLY -> cloud(h.reinterpret(SoulEvents.PotionSplashEvent.SIZE));
@@ -212,6 +216,28 @@ final class LivingEvents {
             return reported;
         }
         return player ? reported / 3f : 1f;
+    }
+
+    /** The crossbow is the one in the entity's hand, as on Paper: what listeners change in it stays. */
+    private static Events.State load(MemorySegment e) {
+        if (!Events.listens(EntityLoadCrossbowEvent.class)
+                || !(entity(e, SoulEvents.LoadCrossbowEvent.entity) instanceof LivingEntity who)) {
+            return null;
+        }
+        EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.LoadCrossbowEvent.hand) == SoulCore.HAND_OFF
+                ? EquipmentSlot.OFF_HAND
+                : EquipmentSlot.HAND;
+        EntityEquipment held = who.getEquipment();
+        ItemStack crossbow = held == null ? null : held.getItem(hand);
+        if (crossbow == null || crossbow.getType() != Material.CROSSBOW) {
+            crossbow = WorldEvents.stack(e, SoulEvents.LoadCrossbowEvent.crossbow);
+        }
+        var event = new EntityLoadCrossbowEvent(who, crossbow, hand);
+        event.setConsumeItem(e.get(JAVA_INT, SoulEvents.LoadCrossbowEvent.consume) != 0);
+        return EventStates.Fire.of(
+                e,
+                event,
+                () -> e.set(JAVA_INT, SoulEvents.LoadCrossbowEvent.consume, event.shouldConsumeItem() ? 1 : 0));
     }
 
     private static Events.State changeBlock(MemorySegment e) {

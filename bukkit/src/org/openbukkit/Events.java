@@ -353,7 +353,15 @@ final class Events {
             case LOW -> SoulCore.PRIORITY_LOW;
             case NORMAL -> SoulCore.PRIORITY_NORMAL;
             case HIGH -> SoulCore.PRIORITY_HIGH;
-            case HIGHEST -> SoulCore.PRIORITY_HIGHEST;
+            // Here the layer runs a Java command or sends the lines of a chat message itself: after every
+            // other plugin of the server that may still cancel it.
+            case HIGHEST ->
+                switch (kind) {
+                    case SoulEvents.EVENT_PLAYER_CHAT,
+                            SoulEvents.EVENT_PLAYER_COMMAND,
+                            SoulEvents.EVENT_SERVER_COMMAND -> SoulCore.PRIORITY_MONITOR - 1;
+                    default -> SoulCore.PRIORITY_HIGHEST;
+                };
             // Block break listeners still replace drops here and death listeners cancel, which counts on
             // Paper. Finish before read-only native monitors.
             case MONITOR ->

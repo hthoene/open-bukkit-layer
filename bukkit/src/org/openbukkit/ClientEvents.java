@@ -504,7 +504,8 @@ final class ClientEvents {
                             SoulCore.TEXT_FORMAT_PLAIN);
                 }
             }
-            if (p != EventPriority.HIGHEST) {
+            // Also without a Bukkit listener another plugin of the server stops the line.
+            if (p != EventPriority.HIGHEST || cancelled()) {
                 return;
             }
             if (bukkitCommand(line) != null) {

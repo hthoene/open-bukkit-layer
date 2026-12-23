@@ -295,6 +295,7 @@ def main():
     ap.add_argument("--port", type=int, default=30960)
     ap.add_argument("--start-timeout", type=int, default=240)
     args = ap.parse_args()
+    pt.run_gate()
     t0 = time.time()
     pt.CACHE_DIR = args.cache
     shutil.rmtree(args.out, ignore_errors=True)

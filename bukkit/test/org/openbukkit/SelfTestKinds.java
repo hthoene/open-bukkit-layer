@@ -539,14 +539,8 @@ final class SelfTestKinds {
         bullet.setCurrentMovementDirection(org.bukkit.block.BlockFace.WEST);
         check(((Number) data.get("Dir")).intValue() == 4, "shulker bullet direction as Vanilla's id");
         data.put("Owner", VEntityKinds.uuidNbt(friend));
-        try {
-            bullet.setShooter(null);
-            check(false, "clearing a saved value throws");
-        } catch (UnsupportedOperationException ex) {
-            check(
-                    ex.getMessage().startsWith("Open Bukkit Layer:"),
-                    "clearing a saved value throws: " + ex.getMessage());
-        }
+        bullet.setShooter(null);
+        check(!data.containsKey("Owner") && bullet.getShooter() == null, "a null shooter clears the saved owner");
         VEntityKinds.DETACHED.remove(id);
     }
 

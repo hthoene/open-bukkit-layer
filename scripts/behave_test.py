@@ -1112,6 +1112,7 @@ def main():
     ap.add_argument("--preload", default="", help="LD_PRELOAD of the test servers and bots")
     ap.add_argument("--mojang", nargs=2, metavar=("VERSION", "JAR"), help="Mojang's server jar for Paper's launcher")
     args = ap.parse_args()
+    st.pt.run_gate()
     st.pt.CACHE_DIR = args.cache
     os.makedirs(args.out, exist_ok=True)
     scenarios = bs.SCENARIOS

@@ -224,8 +224,9 @@ final class VAdvancements {
 
         @Override
         public Collection<Advancement> getChildren() {
+            // As on Paper the tree of now, also for an advancement read before a reload or a load.
             List<Advancement> out = new ArrayList<>();
-            for (String c : children) {
+            for (String c : get(getKey) instanceof VAdvancement now ? now.children : List.<String>of()) {
                 NamespacedKey k = NamespacedKey.fromString(c);
                 Advancement a = k == null ? null : get(k);
                 if (a != null) {

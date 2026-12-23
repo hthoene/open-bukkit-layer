@@ -23,6 +23,7 @@ import io.papermc.paper.event.block.DragonEggFormEvent;
 import io.papermc.paper.event.block.PlayerShearBlockEvent;
 import io.papermc.paper.event.block.TargetHitEvent;
 import io.papermc.paper.event.block.VaultChangeStateEvent;
+import io.papermc.paper.event.entity.EntityCompostItemEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -116,6 +117,7 @@ final class BlockSystemEvents {
         m.put(TargetHitEvent.class, SoulEvents.EVENT_TARGET_HIT);
         m.put(BlockDestroyEvent.class, SoulEvents.EVENT_BLOCK_DESTROY);
         m.put(CompostItemEvent.class, SoulEvents.EVENT_COMPOST_ITEM);
+        m.put(EntityCompostItemEvent.class, SoulEvents.EVENT_COMPOST_ITEM);
     }
 
     static Events.State create(int kind, MemorySegment h) {

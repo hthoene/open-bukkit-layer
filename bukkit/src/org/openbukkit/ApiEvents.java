@@ -121,9 +121,10 @@ final class ApiEvents {
     /**
      * A plugin removes {@code entity} with {@code remove}: Paper's removal events run before the
      * exit events of its passengers, so when the server's own event arrives within the call, else
-     * (a queued removal) after it.
+     * (a queued removal) after it. {@code keep} makes the entity answer from its last state once
+     * the server has it no more: before the events of a queued removal, whose listeners read it.
      */
-    static void removing(Entity entity, Runnable remove) {
+    static void removing(Entity entity, Runnable remove, Runnable keep) {
         synchronized (REMOVED_NOW) {
             REMOVED_NOW.add(entity.getUniqueId());
         }
@@ -131,7 +132,9 @@ final class ApiEvents {
         REMOVING.set(entity);
         try {
             remove.run();
-            if (REMOVING.get() == entity) {
+            boolean announce = REMOVING.get() == entity;
+            keep.run();
+            if (announce) {
                 removed(entity);
             }
         } catch (RuntimeException | Error failure) {
@@ -177,6 +180,14 @@ final class ApiEvents {
             }
         } finally {
             ANNOUNCING.set(outer);
+        }
+    }
+
+    /** A plugin removes {@code entity}, which is in no world (not yet, or no more): Paper's {@code EntityRemoveEvent} alone. */
+    static void removedOutsideWorld(Entity entity) {
+        VEntityBody.removed(entity, SoulEvents.REMOVE_CAUSE_PLUGIN);
+        if (Events.listens(EntityRemoveEvent.class)) {
+            call(new EntityRemoveEvent(entity, EntityRemoveEvent.Cause.PLUGIN));
         }
     }
 

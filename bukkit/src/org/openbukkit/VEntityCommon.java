@@ -539,11 +539,7 @@ public abstract class VEntityCommon extends VEntityBase {
             return;
         }
         if (VEntityBody.standKilledQuietly(this) && !isValid()) {
-            VEntityBody.removed(this, SoulEvents.REMOVE_CAUSE_PLUGIN);
-            if (Events.listens(org.bukkit.event.entity.EntityRemoveEvent.class)) {
-                ApiEvents.call(new org.bukkit.event.entity.EntityRemoveEvent(
-                        this, org.bukkit.event.entity.EntityRemoveEvent.Cause.PLUGIN));
-            }
+            ApiEvents.removedOutsideWorld(this);
             return;
         }
         if (removedData != null || ApiEvents.announcing(this)) return;
@@ -553,37 +549,46 @@ public abstract class VEntityCommon extends VEntityBase {
             if (!(this instanceof VEntity v && v.inSpawnEvent)) {
                 throw new IllegalStateException("Cannot remove an entity before spawn");
             }
-            v.removedInSpawnEvent = true;
+            if (!v.removedInSpawnEvent) {
+                v.removedInSpawnEvent = true;
+                ApiEvents.removedOutsideWorld(this);
+            }
             return;
         }
         if (!present()) return;
         getLocation();
         Object[] before = null;
-        boolean queued = false;
         try {
             before = dataNow();
         } catch (IllegalStateException e) {
             // A queued spawn has no data in the server yet: its removal waits for it there.
             // An entity spawned in this callback that is in the world keeps its data as any.
             if (queuedSpawn() == null) throw e;
-            queued = true;
         }
-        ApiEvents.removing(this, () -> {
-            // The server announces no removal of an item that never joined the world.
-            if (unadded && this instanceof org.bukkit.entity.Item) ApiEvents.removedByCall(this);
-            Ctx.check(SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove");
-        });
-        if (queued) spawned(null, null);
-        if (before != null) {
-            keepData(before);
-            // and its health, as it was at the removal (a converted one's left with it before)
-            if (kept(KEPT_CONVERTED, 0) == 0
-                    && before[0] instanceof java.util.Map<?, ?> data
-                    && data.get("Health") instanceof Number n) {
-                keep(SoulEntities.PROP_HEALTH, n.doubleValue());
-            }
-        }
+        Object[] data = before;
+        ApiEvents.removing(
+                this,
+                () -> {
+                    // The server announces no removal of an item that never joined the world.
+                    if (unadded && this instanceof org.bukkit.entity.Item) ApiEvents.removedByCall(this);
+                    Ctx.check(
+                            SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove");
+                },
+                () -> {
+                    if (data != null) keepAtRemoval(data);
+                });
+        if (data == null) spawned(null, null);
         NmsMode.removed(uuid);
+    }
+
+    /** {@link #keepData}, and the health as it was at the removal (a converted entity's left with it before). */
+    private void keepAtRemoval(Object[] data) {
+        keepData(data);
+        if (kept(KEPT_CONVERTED, 0) == 0
+                && data[0] instanceof java.util.Map<?, ?> nbt
+                && nbt.get("Health") instanceof Number n) {
+            keep(SoulEntities.PROP_HEALTH, n.doubleValue());
+        }
     }
 
     /** The data, default gravity, no-damage ticks, size and max health of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
@@ -857,6 +862,18 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public String getName() {
+        // a command minecart answers with the name of its command block, "@" without one
+        if (this instanceof org.bukkit.entity.minecart.CommandMinecart
+                && NativeProps.hasEntities28()
+                && VEntityTraits.placed(this)) {
+            String json =
+                    NativeProps.actText(this, SoulEntities.ENTITY_ACTION_COMMAND_BLOCK_NAME, "CommandMinecart.getName");
+            return json.isEmpty()
+                    ? "@"
+                    : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+                            .serialize(net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                                    .deserialize(json));
+        }
         String custom = getCustomName();
         if (custom != null) {
             return custom;
@@ -877,11 +894,28 @@ public abstract class VEntityCommon extends VEntityBase {
         return b.toString();
     }
 
-    /** Vanilla's name of an entity without a custom one: its type's, a dropped item's that of its stack. */
+    /**
+     * Vanilla's name of an entity without a custom one: its type's, a dropped item's that of its stack, a command
+     * minecart's "@", a villager's its profession, a falling block's with its block.
+     */
     private net.kyori.adventure.text.Component typeName() {
         if (this instanceof org.bukkit.entity.Item item) {
             return net.kyori.adventure.text.Component.translatable(
                     item.getItemStack().translationKey());
+        }
+        // a command minecart answers with the name of its command block, "@" without one
+        if (this instanceof org.bukkit.entity.minecart.CommandMinecart) {
+            return net.kyori.adventure.text.Component.text("@");
+        }
+        if (this instanceof org.bukkit.entity.Villager villager) {
+            return net.kyori.adventure.text.Component.translatable(
+                    villager.getProfession().translationKey());
+        }
+        if (this instanceof org.bukkit.entity.FallingBlock falling) {
+            return net.kyori.adventure.text.Component.translatable(
+                    "entity.minecraft.falling_block_type",
+                    net.kyori.adventure.text.Component.translatable(
+                            falling.getBlockData().getMaterial().translationKey()));
         }
         EntityType type = getType();
         return type == EntityType.UNKNOWN

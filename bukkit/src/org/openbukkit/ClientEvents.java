@@ -4,6 +4,7 @@ package org.openbukkit;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.openbukkit.Events.fromJson;
 import static org.openbukkit.Events.setText;
 import static org.openbukkit.Events.str;
@@ -17,6 +18,7 @@ import com.destroystokyo.paper.event.profile.ProfileWhitelistVerifyEvent;
 import com.destroystokyo.paper.profile.PlayerProfile;
 import io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent;
 import io.papermc.paper.event.connection.configuration.PlayerConnectionInitialConfigureEvent;
+import io.papermc.paper.event.player.AsyncChatCommandDecorateEvent;
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import io.papermc.paper.event.player.PlayerClientLoadedWorldEvent;
@@ -102,6 +104,7 @@ final class ClientEvents {
             case SoulEvents.EVENT_SERVER_COMMAND -> serverCommand(h.reinterpret(SoulEvents.ServerCommandEvent.SIZE));
             case SoulEvents.EVENT_BLOCK_COMMAND -> blockCommand(h.reinterpret(SoulEvents.BlockCommandEvent.SIZE));
             case SoulEvents.EVENT_UNKNOWN_COMMAND -> unknownCommand(h.reinterpret(SoulEvents.UnknownCommandEvent.SIZE));
+            case SoulEvents.EVENT_COMMAND_MESSAGE -> commandMessage(h.reinterpret(SoulEvents.CommandMessageEvent.SIZE));
             default -> null;
         };
     }
@@ -400,7 +403,8 @@ final class ClientEvents {
             }
             return null;
         }
-        CommandSender sender = remote ? VRemoteConsole.of(rconAddress(e)) : Layer.server.getConsoleSender();
+        CommandSender sender =
+                remote ? VRemoteConsole.of(rconAddress(e), rconAnswer(e)) : Layer.server.getConsoleSender();
         ServerCommandEvent event = !listened
                 ? null
                 : remote ? new RemoteServerCommandEvent(sender, command) : new ServerCommandEvent(sender, command);
@@ -475,6 +479,13 @@ final class ClientEvents {
         }
 
         @Override
+        void adopt(boolean cancelled) {
+            if (event != null) {
+                event.setCancelled(cancelled);
+            }
+        }
+
+        @Override
         void stage(EventPriority p) {
             if (event != null) {
                 Layer.server.pluginManager.call(event, p);
@@ -495,13 +506,23 @@ final class ClientEvents {
                             SoulCore.TEXT_FORMAT_PLAIN);
                 }
             }
-            if (p != EventPriority.HIGHEST) {
+            // Also without a Bukkit listener another plugin of the server stops the line.
+            if (p != EventPriority.HIGHEST || cancelled()) {
                 return;
             }
             if (bukkitCommand(line) != null) {
-                cancel(true);
                 String run = line.startsWith("/") ? line.substring(1) : line;
-                Layer.server.scheduler.onMain(() -> Commands.dispatch(sender, run));
+                String blocked = VanillaDispatch.blockedLabel(run.split(" ", 2)[0]);
+                if (blocked != null) {
+                    line = VanillaDispatch.relabel(run, blocked);
+                    setText(
+                            header.get(ADDRESS, SoulEvents.ServerCommandEvent.command_out),
+                            line,
+                            SoulCore.TEXT_FORMAT_PLAIN);
+                    return;
+                }
+                cancel(true);
+                Commands.dispatchOnMain(sender, run);
                 return;
             }
             String decorated = remote ? null : Events.decorateCommand(null, line);
@@ -514,9 +535,16 @@ final class ClientEvents {
         }
     }
 
+    /** The connection whose answer the command's output is; 0 from a server that does not say (events before 1.51). */
+    private static long rconAnswer(MemorySegment e) {
+        return e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.ServerCommandEvent.SIZE
+                ? 0
+                : e.get(JAVA_LONG, SoulEvents.ServerCommandEvent.answer);
+    }
+
     /** The RCON client's address ({@code ip:port}); null from a server that does not send it (events before 1.15). */
     private static java.net.InetSocketAddress rconAddress(MemorySegment e) {
-        if (e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.ServerCommandEvent.SIZE) {
+        if (e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.ServerCommandEvent.answer) {
             return null;
         }
         String address = str(e, SoulEvents.ServerCommandEvent.address);
@@ -540,8 +568,13 @@ final class ClientEvents {
             return null;
         }
         UUID id = uuid(e, SoulEvents.UnknownCommandEvent.player);
-        CommandSender sender =
-                id.equals(WorldEvents.NIL) ? Layer.server.getConsoleSender() : Layer.server.players.get(id);
+        // Before events 1.56 the record ends before the answer.
+        long answer = e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.UnknownCommandEvent.SIZE
+                ? 0
+                : e.get(JAVA_LONG, SoulEvents.UnknownCommandEvent.answer);
+        CommandSender sender = answer != 0
+                ? VRemoteConsole.of(null, answer)
+                : id.equals(WorldEvents.NIL) ? Layer.server.getConsoleSender() : Layer.server.players.get(id);
         if (sender == null) {
             return null;
         }
@@ -554,6 +587,34 @@ final class ClientEvents {
                 setText(
                         e.get(ADDRESS, SoulEvents.UnknownCommandEvent.message_out),
                         now == null ? "" : Texts.json(now),
+                        SoulCore.TEXT_FORMAT_JSON);
+            }
+        });
+    }
+
+    /** The native kind of {@code AsyncChatCommandDecorateEvent}: before events 1.55 it comes with the command line. */
+    static int decorateKind() {
+        return NativeProps.hasEvents55() ? SoulEvents.EVENT_COMMAND_MESSAGE : SoulEvents.EVENT_PLAYER_COMMAND;
+    }
+
+    /**
+     * Paper's {@code AsyncChatCommandDecorateEvent}: the message of {@code say}, {@code me}, {@code msg} and
+     * {@code teammsg}, also run by another command, with the player the command runs as (null for others).
+     */
+    static Events.State commandMessage(MemorySegment e) {
+        if (!Events.listens(AsyncChatCommandDecorateEvent.class)) {
+            return null;
+        }
+        UUID id = uuid(e, SoulEvents.CommandMessageEvent.player);
+        Component message = fromJson(str(e, SoulEvents.CommandMessageEvent.message));
+        var event = new AsyncChatCommandDecorateEvent(
+                id.equals(WorldEvents.NIL) ? null : Layer.server.players.get(id), message);
+        return EventStates.Fire.of(e, event, () -> {
+            Component now = event.isCancelled() ? message : event.result();
+            if (now != message) {
+                setText(
+                        e.get(ADDRESS, SoulEvents.CommandMessageEvent.message_out),
+                        Texts.json(now),
                         SoulCore.TEXT_FORMAT_JSON);
             }
         });

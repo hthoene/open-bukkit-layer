@@ -14,6 +14,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.DoubleChestInventory;
 import org.bukkit.inventory.Inventory;
+import org.openbukkit.abi.SoulBlocks;
 
 /**
  * The state of a container block (chest, barrel, shulker box, dispenser, dropper, hopper,
@@ -55,19 +56,6 @@ public abstract class VContainerState extends VTileState implements Container {
         }
     }
 
-    public void setLootTable(org.bukkit.loot.LootTable table, long seed) {
-        setLootTable(table);
-        setSeed(seed);
-    }
-
-    public void setSeed(long seed) {
-        put("LootTableSeed", seed);
-    }
-
-    public long getSeed() {
-        return get("LootTableSeed") instanceof Number n ? n.longValue() : 0;
-    }
-
     /** {@link VLootRecords} of the kinds that are lootable. */
     public Object lootTag(String key) {
         return get(key);
@@ -75,6 +63,39 @@ public abstract class VContainerState extends VTileState implements Container {
 
     public void lootTag(String key, Object value) {
         put(key, value);
+    }
+
+    public Long kept(VLootRecords.Kept value) {
+        return keptLoot(this, value);
+    }
+
+    public boolean keep(VLootRecords.Kept value, long to) {
+        return keepLoot(this, value, to);
+    }
+
+    /** {@link VLootRecords#kept} of the block a state writes through to. */
+    static Long keptLoot(VTileState tile, VLootRecords.Kept value) {
+        if (!tile.writesThrough() || !NativeProps.hasBlocks16()) {
+            return null;
+        }
+        int prop = switch (value) {
+            case SEED -> SoulBlocks.BLOCK_PROP_LOOT_SEED;
+            case LAST_FILLED -> SoulBlocks.BLOCK_PROP_LOOT_LAST_FILLED;
+            case NEXT_REFILL -> SoulBlocks.BLOCK_PROP_LOOT_NEXT_REFILL;
+        };
+        return NativeProps.blockLong(tile, prop, value.what);
+    }
+
+    /** {@link VLootRecords#keep} of the block a state writes through to. */
+    static boolean keepLoot(VTileState tile, VLootRecords.Kept value, long to) {
+        if (!tile.writesThrough() || !NativeProps.hasBlocks16()) {
+            return false;
+        }
+        int prop = value == VLootRecords.Kept.SEED
+                ? SoulBlocks.BLOCK_PROP_LOOT_SEED
+                : SoulBlocks.BLOCK_PROP_LOOT_NEXT_REFILL;
+        NativeProps.setBlock(tile, prop, () -> NativeProps.integer(to), value.what);
+        return true;
     }
 
     // ----- Chest
@@ -387,9 +408,29 @@ public abstract class VContainerState extends VTileState implements Container {
             }
         }
 
+        /**
+         * {@code CompoundContainer} has contents only through {@code getItem}, so what reads them (from
+         * the first slot on) rolls the loot tables of both halves.
+         */
         @Override
         VItemStack slot(int index) {
-            return index < left.getSize() ? left.slot(index) : right.slot(index - left.getSize());
+            if (index == 0) right.slot(0, true);
+            return half(index);
+        }
+
+        private VItemStack half(int index) {
+            int right = index - left.getSize();
+            return right < 0 ? left.slot(index, index == 0) : this.right.slot(right, right == 0);
+        }
+
+        @Override
+        public org.bukkit.inventory.ItemStack getItem(int index) {
+            return half(index);
+        }
+
+        @Override
+        public boolean isEmpty() {
+            return left.isEmpty() && right.isEmpty();
         }
 
         @Override
@@ -411,6 +452,8 @@ public abstract class VContainerState extends VTileState implements Container {
 
         @Override
         public org.bukkit.inventory.ItemStack[] getContents() {
+            left.slot(0, true);
+            right.slot(0, true);
             org.bukkit.inventory.ItemStack[] a = left.getContents();
             org.bukkit.inventory.ItemStack[] b = right.getContents();
             org.bukkit.inventory.ItemStack[] out = java.util.Arrays.copyOf(a, a.length + b.length);

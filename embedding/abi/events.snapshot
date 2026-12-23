@@ -1,4 +1,4 @@
-abi 1.49
+abi 1.60
 type EventFn = unsafeextern"C"fn(user:*mutc_void,ctx:Ctx,event:*mutEventHeader)->Status
 type ChatRenderFn = unsafeextern"C"fn(user:*mutc_void,ctx:Ctx,request:*constChatRenderRequest,out:*constTextOut,)->Status
 type ChatRendererSetFn = unsafeextern"C"fn(state:*mutc_void,ctx:Ctx,render:Option<ChatRenderFn>,user:*mutc_void,)
@@ -44,6 +44,7 @@ const event::PLAYER_TRACK_ENTITY: u32 = 323
 const event::PLAYER_UNTRACK_ENTITY: u32 = 324
 const event::BLOCK_COMMAND: u32 = 325
 const event::PLAYER_RESPAWN_LOCATION: u32 = 326
+const event::COMMAND_MESSAGE: u32 = 327
 const event::PLAYER_FOOD_LEVEL_CHANGE: u32 = 291
 const event::PLAYER_BUCKET: u32 = 292
 const event::PLAYER_LOCALE_CHANGE: u32 = 293
@@ -112,10 +113,13 @@ const event::ENDERMAN_ATTACK_PLAYER: u32 = 552
 const event::ENTITY_INSIDE_BLOCK: u32 = 553
 const event::SLIME_PATHFIND: u32 = 554
 const event::PLAYER_NATURAL_SPAWN: u32 = 555
+const event::ENTITY_DYING: u32 = 556
+const event::ENTITY_LOAD_CROSSBOW: u32 = 557
 const event::PROJECTILE_LAUNCH: u32 = 769
 const event::PROJECTILE_HIT: u32 = 770
 const event::POTION_SPLASH: u32 = 771
 const event::AREA_EFFECT_CLOUD_APPLY: u32 = 772
+const event::POTION_WATER_SPLASH: u32 = 773
 const event::VEHICLE_ENTER: u32 = 1025
 const event::VEHICLE_EXIT: u32 = 1026
 const event::VEHICLE_CREATE: u32 = 1027
@@ -273,6 +277,7 @@ const subscribe_flag::BATCH: u32 = 8
 const subscribe_flag::BATCH_ONCE: u32 = 16
 const subscribe_flag::SOLE: u32 = 32
 const subscribe_flag::NOT_SOLE: u32 = 64
+const subscribe_flag::BATCH_STOPS: u32 = 128
 const item_frame_action::PLACE: u32 = 0
 const item_frame_action::REMOVE: u32 = 1
 const item_frame_action::ROTATE: u32 = 2
@@ -319,6 +324,11 @@ const fish_state::CAUGHT_FISH: u32 = 2
 const fish_state::IN_GROUND: u32 = 3
 const fish_state::REEL_IN: u32 = 4
 const chat_format::CHAT_LINE: u32 = 2
+const level_fate::WITH_INVENTORY: u32 = 0
+const level_fate::KEEP: u32 = 1
+const level_fate::RESET: u32 = 2
+const potion_water::EXTINGUISH: u32 = 1
+const potion_water::REHYDRATE: u32 = 2
 const spawn_reason::DEFAULT: u32 = 0
 const spawn_reason::NATURAL: u32 = 1
 const spawn_reason::CHUNK_GENERATION: u32 = 2
@@ -777,7 +787,7 @@ struct PlayerBlockEvent size=88 align=8
   item: ItemStack @72
   experience: i32 @80
   drop_items: Bool @84
-struct PlayerDeathEvent size=96 align=8
+struct PlayerDeathEvent size=192 align=8
   header: EventHeader @0
   world: WorldHandle @12
   player: Uuid @24
@@ -786,6 +796,21 @@ struct PlayerDeathEvent size=96 align=8
   message: Str @64
   message_out: *constTextOut @80
   keep_inventory: Bool @88
+  level_fate: u32 @92
+  drops: Items<ItemStack> @96
+  drops_out: *constItemsOut @112
+  experience: i32 @120
+  new_level: i32 @124
+  new_total_experience: i32 @128
+  new_experience: i32 @132
+  sound: Key @136
+  sound_source: u32 @140
+  sound_volume: f32 @144
+  sound_pitch: f32 @148
+  play_sound: Bool @152
+  revive_health: f64 @160
+  full_message: Str @168
+  screen_message_out: *constTextOut @184
 struct PlayerWorldEvent size=80 align=8
   header: EventHeader @0
   player: Uuid @16
@@ -923,7 +948,7 @@ struct PickItemEvent size=96 align=8
   include_data: Bool @80
   target_slot: i32 @84
   source_slot: i32 @88
-struct EntityDamageEvent size=112 align=8
+struct EntityDamageEvent size=120 align=8
   header: EventHeader @0
   world: WorldHandle @12
   entity: Uuid @24
@@ -938,6 +963,7 @@ struct EntityDamageEvent size=112 align=8
   resistance: i32 @100
   absorption: f32 @104
   helmet: Bool @108
+  last_hurt: f32 @112
 struct EntityDeathEvent size=64 align=8
   header: EventHeader @0
   world: WorldHandle @12
@@ -945,6 +971,22 @@ struct EntityDeathEvent size=64 align=8
   kind: Key @40
   damage_type: Key @44
   killer: Uuid @48
+struct EntityDyingEvent size=128 align=8
+  header: EventHeader @0
+  world: WorldHandle @12
+  entity: Uuid @24
+  kind: Key @40
+  killer: Uuid @48
+  damage_type: Key @64
+  drops: Items<ItemStack> @72
+  drops_out: *constItemsOut @88
+  experience: i32 @96
+  sound: Key @100
+  sound_source: u32 @104
+  sound_volume: f32 @108
+  sound_pitch: f32 @112
+  play_sound: Bool @116
+  revive_health: f64 @120
 struct EntitySpawnEvent size=96 align=8
   header: EventHeader @0
   entity: Uuid @16
@@ -1074,6 +1116,13 @@ struct ShootBowEvent size=88 align=8
   projectile_kind: Key @72
   hand: u32 @76
   force: f32 @80
+struct LoadCrossbowEvent size=56 align=8
+  header: EventHeader @0
+  entity: Uuid @16
+  kind: Key @32
+  crossbow: ItemStack @40
+  hand: u32 @48
+  consume: Bool @52
 struct ChangeBlockEvent size=64 align=8
   header: EventHeader @0
   world: WorldHandle @12
@@ -1081,12 +1130,17 @@ struct ChangeBlockEvent size=64 align=8
   kind: Key @40
   pos: BlockPos @44
   state: BlockState @56
-struct PotionSplashEvent size=80 align=8
+struct PotionSplashEvent size=136 align=8
   header: EventHeader @0
   potion: Uuid @16
   shooter: Uuid @32
   entities: Items<Uuid> @48
   intensities: ItemsMut<f64> @64
+  hit: Uuid @80
+  pos: BlockPos @96
+  state: BlockState @108
+  face: u32 @112
+  water: ItemsMut<u32> @120
 struct EquipmentChange size=24 align=8
   slot: u32 @0
   old_item: ItemStack @8
@@ -1295,11 +1349,14 @@ struct PhysicsEvent size=52 align=4
   state: BlockState @32
   source: BlockPos @36
   source_state: BlockState @48
-struct PhysicsBatchEvent size=40 align=8
+struct PhysicsBatchEvent size=56 align=8
   header: EventHeader @0
   world: WorldHandle @12
   source_state: BlockState @20
   entries: ItemsMut<PhysicsEntry> @24
+  changed: *constu32 @40
+  fired: u32 @48
+  reserved: u32 @52
 struct PhysicsEntry size=32 align=4
   pos: BlockPos @0
   state: BlockState @12
@@ -1434,6 +1491,7 @@ struct CompostEvent size=64 align=8
   entity: Uuid @32
   item: ItemStack @48
   raise: Bool @56
+  levels: i32 @60
 struct BlockGameEvent size=56 align=8
   header: EventHeader @0
   world: WorldHandle @12
@@ -1466,7 +1524,7 @@ struct ClickEvent size=88 align=8
   item: ItemStack @64
   cursor: ItemStack @72
   flags: u32 @80
-struct DragEvent size=88 align=8
+struct DragEvent size=112 align=8
   header: EventHeader @0
   player: Uuid @16
   menu_type: Str @32
@@ -1474,6 +1532,8 @@ struct DragEvent size=88 align=8
   drag: u32 @64
   cursor: ItemStack @72
   flags: u32 @80
+  results: Items<ItemStack> @88
+  rest: ItemStack @104
 struct CraftPrepareEvent size=64 align=8
   header: EventHeader @0
   player: Uuid @16
@@ -1493,13 +1553,14 @@ struct AnvilPrepareEvent size=64 align=8
   result: ItemStack @32
   cost: i32 @40
   name: Str @48
-struct SmeltEvent size=56 align=8
+struct SmeltEvent size=72 align=8
   header: EventHeader @0
   world: WorldHandle @12
   pos: BlockPos @20
   state: BlockState @32
   input: ItemStack @40
   result: ItemStack @48
+  recipe: Str @56
 struct FuelBurnEvent size=56 align=8
   header: EventHeader @0
   world: WorldHandle @12
@@ -1520,13 +1581,15 @@ struct ItemMoveEvent size=96 align=8
   to: Vec3 @48
   minecart: Uuid @72
   item: ItemStack @88
-struct EnchantEvent size=80 align=8
+struct EnchantEvent size=96 align=8
   header: EventHeader @0
   player: Uuid @16
   pos: BlockPos @32
   item: ItemStack @48
   cost: i32 @56
   enchantments: Str @64
+  button: i32 @80
+  enchantments_out: *constTextOut @88
 struct BrewEvent size=56 align=8
   header: EventHeader @0
   world: WorldHandle @12
@@ -1848,24 +1911,31 @@ struct SpawnLocationEvent size=96 align=8
   name: Str @32
   new_player: Bool @48
   location: Location @56
-struct ServerCommandEvent size=56 align=8
+struct ServerCommandEvent size=64 align=8
   header: EventHeader @0
   sender: u32 @12
   command: Str @16
   command_out: *constTextOut @32
   address: Str @40
+  answer: u64 @56
 struct BlockCommandEvent size=96 align=8
   header: EventHeader @0
   command: Str @16
   command_out: *constTextOut @32
   location: Location @40
   entity: Uuid @80
-struct UnknownCommandEvent size=72 align=8
+struct CommandMessageEvent size=56 align=8
+  header: EventHeader @0
+  player: Uuid @16
+  message: Str @32
+  message_out: *constTextOut @48
+struct UnknownCommandEvent size=80 align=8
   header: EventHeader @0
   player: Uuid @16
   command: Str @32
   message: Str @48
   message_out: *constTextOut @64
+  answer: u64 @72
 struct MaintenanceEvent size=32 align=8
   header: EventHeader @0
   on: Bool @12

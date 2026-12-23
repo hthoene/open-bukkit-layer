@@ -314,6 +314,8 @@ class Store:
         todo = list(got["meta"]["depend"]) + USES.get(norm(got["meta"]["name"]), [])
         for d in got.get("deps", []):
             dep = self.fetch(d)
+            if "jar" in dep and norm(dep["meta"]["name"]) in skip:
+                continue
             if "jar" in dep and own.get(norm(dep["meta"]["name"]), dep) is not dep:
                 continue  # one of the plugins tested together provides it
             if "jar" in dep and dep["jar"] not in jars:
@@ -399,6 +401,8 @@ ENVIRONMENT = re.compile(
     r"|Could not fetch name for uuid: .*api\.minecraftservices\.com/minecraft/profile/lookup"
     # a Paper method with the plugin's relocated Adventure in its signature: Paper has none either
     r"|NoSuchMethodError: '[^']*(?<!net\.kyori)\.adventure\.text\.Component"
+    # the probe's command that throws on purpose (the scenario "Remote console")
+    r"|Unhandled exception executing command 'ssrcon' in plugin"
     # the test runs commands without arguments: a plugin that reads the first one unchecked fails on Paper too
     r"|Unhandled exception executing command '\S+' in plugin .*ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0")
 # The plugin's own word that it does not support this Minecraft version (it would fail on Paper
@@ -701,6 +705,14 @@ def status(result, tested):
 
 # ---------------------------------------------------------------- main
 
+def run_gate():
+    """On a machine shared with other heavy work: starts this script again through the command
+    HEAVY_RUN_GATE names (`<gate> run <command>`), which runs it once there is room for its servers."""
+    gate = os.environ.pop("HEAVY_RUN_GATE", "")
+    if gate:
+        os.execvp(gate, [gate, "run", sys.executable, *sys.argv])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True, help="the command that starts the host in the current directory")
@@ -721,6 +733,7 @@ def main():
     ap.add_argument("--max-commands", type=int, default=12)
     ap.add_argument("--start-timeout", type=int, default=180)
     args = ap.parse_args()
+    run_gate()
     global CACHE_DIR
     CACHE_DIR = args.cache
     os.makedirs(args.out, exist_ok=True)

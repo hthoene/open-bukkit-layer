@@ -51,6 +51,21 @@ def wav_tone(seconds=4, rate=48000, hz=440):
     return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
+PERMISSIONS = """\
+scen.file:
+  default: true
+  children:
+    scen.child: true
+scen.op:
+  description: Without a default an entry is for operators
+minecraft.command.me:
+  default: op
+bukkit.command.version:
+  default: op
+bukkit.command.plugins:
+  default: false
+"""
+
 # Emotecraft's plugin messages as its client sends them (protocol of 3.6.0): its built-in waving
 # emote streamed, then stopped while it plays (it plays 2.5 s).
 EMOTE_WAVING = (
@@ -143,6 +158,13 @@ SCENARIOS = [
                          " inventory, which no player has. Reads answer on both.",
                   "expect": [r'^\[true, true, true, true, true, true, \[false, false, false\]\]$']},
     }},
+    # The server's own permissions file: its entries come before what plugins and the server declare.
+    {"name": "Permissions file", "plugins": [], "files": {"permissions.yml": PERMISSIONS}, "steps": [
+        "probe perm_file perm pt00001 scen.file", "probe perm_child perm pt00001 scen.child",
+        "probe perm_op_b perm pt00001 scen.op", "probe perm_op_a perm pt00000 scen.op",
+        "probe perm_me perm pt00001 minecraft.command.me", "probe perm_version perm pt00001 bukkit.command.version",
+        "b /me waves", "wait 1", "b /version", "wait 1", "b /plugins", "wait 1", "chat refused",
+    ]},
     {"name": "Block break statistics", "plugins": [], "steps": [
         "probe listen break_stats", "con setblock 2 200 2 dirt", "wait 1", "b !dig 2 200 2", "wait 1",
         "probe start break_player pt00001", "wait 1",
@@ -293,6 +315,14 @@ SCENARIOS = [
         "chat:connected": [r"voice: svc connected", r"voice: plasmo connected"],
         "chat:heard": [r"voice: svc connected true, location sound frames [1-9]\d{2,}, categories \[[^\]]*music_discs",
                        r"voice: plasmo connected true, source audio frames ([1-9]\d{2,}), decrypted \1\b"]}},
+    # A moderation add-on written for Simple Voice Chat's plugin API mutes pt00001 (not when it
+    # whispers): the server's voice chat drops the frames it cancels.
+    {"name": "Voice mute on Soulshale Voice", "plugins": ["local:voicemute"],
+     "native": ["Soulshale Voice"], "layer_provides": ["voicechat"],
+     "no_reference": "Soulshale only: Soulshale Voice with the layer's voicechat API instead of Simple Voice Chat",
+     "files": {"plugins/soulshale-voice/config.toml": "port = -1\n"}, "steps": [
+        "a /voicemute", "wait 1", "chat mute",
+    ], "expect": {"chat:mute": [r"dropped: a false, b true, b whispering false; connected \[pt00000\]"]}},
     # Axiom's No Clip: its PlayerFailMoveEvent listener lets a flying player with the Axiom client
     # mod (!axiom answers its handshake) through blocks and lets it make far moves. Without the
     # mod, without the permission (bot b) or not flying the wall sets the player back.
@@ -338,6 +368,27 @@ SCENARIOS = [
         # /top reads the height map of generated terrain away from the platform.
         "con tp pt00000 40.5 120 40.5", "wait 2", "a /top", "wait 2", "probe top player pt00000", "chat top",
     ]},
+    # What RCON clients get from plugin commands (#2137): every way to send a message, commands
+    # dispatched on to Vanilla's and other plugins', a command run by /execute, and that output after
+    # the command ended reaches neither another client nor the console.
+    {"name": "Remote console", "plugins": ["EssentialsX", "Vault"], "rcon": True, "steps": [
+        "rcon list one list", "rcon balance one balance pt00001",
+        "rcon texts one ssrcon texts", "rcon who one ssrcon who", "rcon who_again one ssrcon who",
+        "rcon who_other two ssrcon who",
+        "rcon pass_vanilla one ssrcon pass seed", "rcon pass_plugin one ssrcon pass balance pt00001",
+        # A command a plugin dispatches in its own command runs after it (#2150).
+        "rcon around_vanilla one ssrcon around seed", "rcon around_plugin one ssrcon around ssrcon who",
+        "rcon around_nested one ssrcon around ssrcon around ssrcon who",
+        "rcon around_unknown one ssrcon around nosuchcommand",
+        "rcon listen one ssrcon listen", "rcon unknown one nosuchcommand a", "rcon unknown_who one ssrcon unknown",
+        "rcon execute one execute run ssrcon who",
+        "rcon execute_as one execute as pt00000 run ssrcon who",
+        "rcon usage one ssrcon", "rcon throw one ssrcon throw",
+        "rcon slow one ssrcon slow s1",
+        "rcon late one ssrcon late l1", "wait 1", "rcon after_other two ssrcon who", "rcon after_same one ssrcon who",
+        "rcon vanilla one difficulty", "run execute_console execute run ssrcon who",
+        "log console (?i)players online|plain string|strings|remote=|now l1|later l1|async l1|(start|end) s1",
+    ], "expect": {"rcon:list": ["players online"], "rcon:late": ["now l1"], "rcon:slow": ["end s1"]}},
     # EssentialsX listens to PlayerPickupArrowEvent (its fireball arrows); the probe records the
     # pickups and cancels them first: the arrow stays in the ground, then it is picked up.
     {"name": "Arrow pickup", "plugins": ["EssentialsX", "Vault"], "steps": [
@@ -1027,7 +1078,25 @@ SCENARIOS = [
         "run event_armed it carried pt00000 event", "wait 1", "a !click 20", "wait 1", "a !close", "wait 1",
         "run event_closed it carried_after", "rejoin", "wait 2", "run event_rejoined it carried_after",
     ]},
+    # A Mojang menu a plugin runs: drags fire their event (over one slot a click), a listener's cursor,
+    # cancel and close count, the menu closes before the quit event, and no stone is lost or doubled.
+    {"name": "Internals menus", "plugins": ["local:internals"], "steps": [
+        "wait 1", "run own it own_inventory pt00000", "wait 1",
+        "con it goods pt00000", "wait 1", "a !click 0", "wait 1", "a !drag 1 2 3", "wait 1", "a !drag 4", "wait 1",
+        "a !close", "wait 1", "run dragged it goods_after pt00000",
+        *(s for how in ("cursor", "cancel", "close") for s in (
+            f"con it goods pt00000 {how}", "wait 1", "a !click 0", "wait 1", "a !drag 1 2 3", "wait 1", "a !close", "wait 1",
+            f"run {how} it goods_after pt00000")),
+        "con it goods pt00000", "wait 1", "a !click 0", "wait 1", "rejoin", "wait 2", "run left it goods_after pt00000",
+    ],
+     "deviations": {
+         "console:close": {"why": "A listener closes the menu in its drag event: Paper gives back the rest on the"
+                                  " cursor and still puts the dragged stacks into the closed menu; the layer gives"
+                                  " back the whole stack and drags nothing. All ten stones are there on both",
+                           "expect": [r"menu 0, with the player's 10 stones", r"close PLUGIN"]},
+     }},
     {"name": "Internals calls", "plugins": ["local:internals"],
+     "mask": [r"(?<=commonPool-worker-)\d+"],
      "files": {"plugins/OpenBukkitInternals/login-channels": ""}, "steps": [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
         "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",
@@ -1495,7 +1564,7 @@ SUITE = [
     "Block break statistics", "Interaction drops", "Inventory session",
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "WorldEdit chest copy", "PlotSquared", "PlotSquared world creation (NMS mode)", "Multiverse-Core",
     "LuckPerms",
-    "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
+    "EssentialsX", "Remote console", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "Internals cursor", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm",
@@ -1678,13 +1747,14 @@ FLOWS = [
     # made with World.createEntity).
     {"name": "Flow: Prism", "plugins": ["Prism", "NBT-API"], "mask": NUMBERS,
      "expect": {"built": ['"minecraft:oak_planks": 2'], "rolled_back": ['"minecraft:air": 3'],
-                "chat:mobs": ["pillager", "piglin"]}, "steps": [
+                "chat:placed": ["kill_a_mob"], "chat:mobs": ["husk", "pillager", "piglin"]}, "steps": [
         "con setblock 4 200 -2 stone", "con setblock 6 200 2 chest[facing=west]", "wait 1",
         "con item replace entity pt00001 hotbar.0 with oak_planks 16", "b !slot 0",
         "b !use 2 199 2 1", "b !use 3 199 2 1", "b !dig 4 200 -2", "wait 2",
         "b !use 6 200 2 1", "wait 1", "b !close",
-        "con summon zombie 6 200 -2 {NoAI:1b,Health:1f}", "con summon cow 2 200 -2 {NoAI:1b}", "wait 2",
-        "b !attack {eid:world 6 200 -2 2 ZOMBIE}", "wait 2", "con kill @e[type=cow]", "wait 2",
+        # The hit does less than 1 damage through the armour. A zombie would burn in the sun.
+        "con summon husk 6 200 -2 {NoAI:1b,Health:0.1f}", "con summon cow 2 200 -2 {NoAI:1b}", "wait 2",
+        "b !attack {eid:world 6 200 -2 2 HUSK}", "wait 2", "con kill @e[type=cow]", "wait 2",
         # Prism reads the inventory of every dying mob that has one.
         "con summon pillager 2 200 -2 {NoAI:1b,Inventory:[{id:arrow,count:3}]}",
         "con summon piglin 4 200 -2 {NoAI:1b,IsImmuneToZombification:1b,Inventory:[{id:gold_ingot,count:3}]}",
@@ -1865,19 +1935,33 @@ FLOWS = [
      "expect": {"synced": ['"number": 42', r'kept \\"quoted', '"nested": "1.5 inner"', '"ender": "minecraft:emerald 3"',
                            '"level": 7', "minecraft:speed 1", '"max_health": 30'],
                 "state": ["DIAMOND x5"], "seen": ["1 world during", "1 world later", "3 quit during", "3 quit later"],
-                "stored": ['"number": 42', '"ender": "minecraft:emerald 3"', '"level": 7'], "data:kept": ["diamond"]},
+                "stored": ['"number": 42', '"ender": "minecraft:emerald 3"', '"level": 10'], "data:kept": ["gold_ingot"],
+                "kicked": ['"level": 10', '"ender": "minecraft:emerald 3"'], "data:kicked": ["diamond", "gold_ingot"],
+                "data:kicked_menu": ["gold_ingot"],
+                "data:kicked_chest": ["diamond"]},
      "steps": [
         "wait 3", "probe set player_data_set pt00001", "probe other player_data_set pt00000",
         "probe watch player_data_watch pt00001",
         "con give pt00001 diamond 5", "con item replace entity pt00001 enderchest.0 with emerald 3",
         "con xp add pt00001 7 levels", "con effect give pt00001 minecraft:speed 600 1",
-        "con attribute pt00001 minecraft:max_health base set 30", "wait 2",
+        "con attribute pt00001 minecraft:max_health base set 30",
+        "con advancement grant pt00001 only minecraft:story/mine_stone", "wait 2",
         # The save of the world makes HuskSync save the players online on its own thread.
         "con save-all", "wait 3",
+        # Creative mode's reach is an attribute modifier (#2121).
+        "con gamemode creative pt00001", "wait 1",
         "con execute in minecraft:the_nether run tp pt00001 0.5 200 0.5", "wait 2",
+        "con gamemode survival pt00001", "wait 1",
         "con execute in minecraft:overworld run tp pt00001 3.5 200 0.5", "wait 2",
         "rejoin", "wait 8", "probe seen player_data_seen pt00001", "probe synced player_data pt00001", "probe state player pt00001",
         "rejoin", "wait 8", "probe again player_data pt00001", "chat sync",
+        # A kicked player, first with nothing open, then with a chest open it has just put its diamonds into: they
+        # are in the chest only.
+        "con give pt00001 gold_ingot 4", "con xp add pt00001 3 levels", "wait 1", "con kick pt00001", "wait 4",
+        "rejoin", "wait 8", "probe kicked player_data pt00001", "data kicked entity pt00001 Inventory",
+        "con setblock 2 200 2 chest", "con tp pt00001 2.5 200 0.5", "wait 2", "b !use 2 200 2 1", "wait 1", "b !click 54",
+        "wait 0.5", "b !click 0", "wait 1", "con kick pt00001", "wait 4", "rejoin", "wait 8", "probe kicked_menu player_data pt00001",
+        "data kicked_menu entity pt00001 Inventory", "data kicked_chest block 2 200 2",
         # The players leave as the server stops, and only HuskSync still has their data.
         "restart world/players", "wait 8", "probe stored player_data pt00001", "probe stored_other player_data pt00000",
         "data kept entity pt00001 Inventory",

@@ -339,6 +339,27 @@ public final class NmsMode {
         }
     }
 
+    /** Whether a class of a plugin jar writes blocks into Minecraft's chunk sections, as building plugins do. */
+    static boolean editsSections(File jar) {
+        try (JarFile file = new JarFile(jar)) {
+            for (JarEntry e : java.util.Collections.list(file.entries())) {
+                if (e.getName().endsWith(".class") && !e.getName().startsWith(OWN_ADAPTERS)) {
+                    try (InputStream in = file.getInputStream(e)) {
+                        String text = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+                        if (text.contains(SECTION) && text.contains("setBlockState")) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (IOException e) {
+            // nothing to prepare for
+        }
+        return false;
+    }
+
+    private static final String SECTION = "net/minecraft/world/level/chunk/LevelChunkSection";
+
     /** Where WorldEdit and FastAsyncWorldEdit keep their adapters per Minecraft version. */
     private static final String OWN_ADAPTERS = "com/sk89q/worldedit/bukkit/adapter/";
 
@@ -676,13 +697,15 @@ public final class NmsMode {
     }
 
     /** How long after the start the bootstrap's garbage is collected. */
-    private static final long STARTUP_GC_DELAY_MS = 5_000;
+    private static final long STARTUP_GC_DELAY_MS = 1_000;
 
     /**
      * The bootstrap leaves much garbage (data pack parsing): collected once after the start so
-     * the heap shrinks back instead of staying at its peak. On a daemon thread a few seconds
-     * after the plugins are enabled: a full collection stops every thread that runs Java code,
-     * also the server thread while it still enables the layer (#580, #594).
+     * the heap shrinks back instead of staying at its peak. On a daemon thread a moment after
+     * the plugins are enabled: a full collection stops every thread that runs Java code, also
+     * the server thread while it still enables the layer (#580, #594) and, for half a second and
+     * longer on a busy machine, the game of players already online: then {@link IdleGc} collects
+     * once they left.
      */
     static void collectBootstrapGarbage() {
         if (!running) {
@@ -695,7 +718,9 @@ public final class NmsMode {
                     } catch (InterruptedException e) {
                         return;
                     }
-                    System.gc();
+                    if (Layer.server.players.isEmpty()) {
+                        System.gc();
+                    }
                 },
                 "Open Bukkit Layer startup GC");
         thread.setDaemon(true);
@@ -867,7 +892,7 @@ public final class NmsMode {
 
     /** The server's copy of a Bukkit item stack ({@code CraftItemStack.asCraftCopy}). */
     public static org.bukkit.inventory.ItemStack copy(org.bukkit.inventory.ItemStack stack) {
-        return stack == null ? VItemStack.empty() : VItemStack.of(stack);
+        return VItemStack.view(stack).clone();
     }
 
     /** Gives the server the profile a plugin set on the player's mirror, when it changed. */
@@ -889,13 +914,17 @@ public final class NmsMode {
     }
 
     /** Closes the menu a plugin runs that a player sees, with its close event; false when there is none. */
-    static boolean closePluginMenu(UUID player) {
-        return NmsBridge.closePluginMenu(player);
+    static boolean closePluginMenu(UUID player, org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
+        return NmsBridge.closePluginMenu(player, reason);
     }
 
-    /** The server opens a menu of its own for a player: a plugin's menu the player sees ends. */
-    static void dropPluginMenu(UUID player) {
-        NmsBridge.dropPluginMenu(player);
+    /**
+     * The server opens a menu of its own for a player, or the player leaves: a plugin's menu the
+     * player sees ends, {@code quiet} without its close event.
+     */
+    static void dropPluginMenu(
+            UUID player, org.bukkit.event.inventory.InventoryCloseEvent.Reason reason, boolean quiet) {
+        NmsBridge.dropPluginMenu(player, reason, quiet);
     }
 
     /** Sends a player's open menu again under a new title ({@code CraftInventoryView.sendInventoryTitleChange}). */

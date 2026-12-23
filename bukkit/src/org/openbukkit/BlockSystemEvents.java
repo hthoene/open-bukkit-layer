@@ -23,6 +23,7 @@ import io.papermc.paper.event.block.DragonEggFormEvent;
 import io.papermc.paper.event.block.PlayerShearBlockEvent;
 import io.papermc.paper.event.block.TargetHitEvent;
 import io.papermc.paper.event.block.VaultChangeStateEvent;
+import io.papermc.paper.event.entity.EntityCompostItemEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -116,6 +117,7 @@ final class BlockSystemEvents {
         m.put(TargetHitEvent.class, SoulEvents.EVENT_TARGET_HIT);
         m.put(BlockDestroyEvent.class, SoulEvents.EVENT_BLOCK_DESTROY);
         m.put(CompostItemEvent.class, SoulEvents.EVENT_COMPOST_ITEM);
+        m.put(EntityCompostItemEvent.class, SoulEvents.EVENT_COMPOST_ITEM);
     }
 
     static Events.State create(int kind, MemorySegment h) {
@@ -166,7 +168,8 @@ final class BlockSystemEvents {
                 e.get(JAVA_INT, SoulEvents.RedstoneEvent.old_power),
                 e.get(JAVA_INT, SoulEvents.RedstoneEvent.new_power));
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.RedstoneEvent.new_power, event.getNewCurrent()));
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.RedstoneEvent.new_power, event.getNewCurrent()))
+                .follows(JAVA_INT, SoulEvents.RedstoneEvent.new_power, v -> event.setNewCurrent((int) v));
     }
 
     /** The Bukkit instrument of a note block's {@code instrument} value. */
@@ -197,10 +200,16 @@ final class BlockSystemEvents {
         int note = Math.clamp(e.get(JAVA_INT, SoulEvents.NotePlayEvent.note), 0, 24);
         var event = new NotePlayEvent(block, instrument(str(e, SoulEvents.NotePlayEvent.instrument)), new Note(note));
         return EventStates.Fire.of(
-                e,
-                event,
-                () -> e.set(
-                        JAVA_INT, SoulEvents.NotePlayEvent.note, event.getNote().getId()));
+                        e,
+                        event,
+                        () -> e.set(
+                                JAVA_INT,
+                                SoulEvents.NotePlayEvent.note,
+                                event.getNote().getId()))
+                .follows(
+                        JAVA_INT,
+                        SoulEvents.NotePlayEvent.note,
+                        v -> event.setNote(new Note(Math.clamp((int) v, 0, 24))));
     }
 
     private static Events.State bell(MemorySegment e) {
@@ -260,10 +269,13 @@ final class BlockSystemEvents {
                         java.lang.foreign.ValueLayout.ADDRESS,
                         SoulEvents.BellResonateEvent.reveal + org.openbukkit.abi.SoulCore.Items.ptr)
                 .reinterpret(4L * n);
-        return new EventStates.Fire(e, events, () -> {
+        var fire = new EventStates.Fire(e, events, () -> {
             for (int i = 0; i < n; i++) {
                 LivingEntity r = raiders.get(i);
-                boolean keep = r == null || resonate.getResonatedEntities().contains(r);
+                if (r == null) {
+                    continue;
+                }
+                boolean keep = resonate.getResonatedEntities().contains(r);
                 for (BellRevealRaiderEvent reveal : reveals) {
                     if (reveal.getEntity().equals(r) && reveal.isCancelled()) {
                         keep = false;
@@ -272,6 +284,24 @@ final class BlockSystemEvents {
                 mask.setAtIndex(JAVA_INT, i, keep ? 1 : 0);
             }
         });
+        for (int i = 0; i < n; i++) {
+            LivingEntity r = raiders.get(i);
+            if (r == null) {
+                continue;
+            }
+            fire.follow(mask, JAVA_INT, i * 4L, v -> {
+                resonate.getResonatedEntities().remove(r);
+                if (v != 0) {
+                    resonate.getResonatedEntities().add(r);
+                }
+                for (BellRevealRaiderEvent reveal : reveals) {
+                    if (reveal.getEntity().equals(r)) {
+                        reveal.setCancelled(v == 0);
+                    }
+                }
+            });
+        }
+        return fire.apart();
     }
 
     private static Events.State tnt(MemorySegment e) {
@@ -333,7 +363,7 @@ final class BlockSystemEvents {
                         java.lang.foreign.ValueLayout.ADDRESS,
                         SoulEvents.SpongeAbsorbEvent.keep + org.openbukkit.abi.SoulCore.Items.ptr)
                 .reinterpret(4L * n);
-        return EventStates.Fire.of(e, event, () -> {
+        var fire = EventStates.Fire.of(e, event, () -> {
             for (int i = 0; i < n; i++) {
                 Block b = blocks.get(i);
                 boolean keep = event.getBlocks().stream()
@@ -341,6 +371,17 @@ final class BlockSystemEvents {
                 mask.setAtIndex(JAVA_INT, i, keep ? 1 : 0);
             }
         });
+        List<BlockState> all = List.copyOf(states);
+        for (int i = 0; i < n; i++) {
+            BlockState s = all.get(i);
+            fire.follow(mask, JAVA_INT, i * 4L, v -> {
+                event.getBlocks().removeIf(o -> o.getLocation().equals(s.getLocation()));
+                if (v != 0) {
+                    event.getBlocks().add(s);
+                }
+            });
+        }
+        return fire;
     }
 
     private static Events.State change(int kind, MemorySegment e) {
@@ -401,9 +442,19 @@ final class BlockSystemEvents {
     }
 
     /**
+     * The flag that lends the world writable to a batch and ends it after a listener's change
+     * (events 1.60), 0 on servers before: there such changes wait for the end of the batch.
+     */
+    static final int BATCH_STOPS =
+            Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 60).equals(MemorySegment.NULL)
+                    ? 0
+                    : SoulEvents.SUBSCRIBE_FLAG_BATCH_STOPS;
+
+    /**
      * The entries of a {@code PhysicsBatchEvent} (events 1.29): each fires its
      * {@link BlockPhysicsEvent} through all stages, in order, as its single event would, and
-     * gets its outcome written back.
+     * gets its outcome written back. After an entry whose listeners changed the world the batch
+     * ends: the server first runs what the change caused, then sends the rest.
      */
     static void physicsBatch(long header) {
         long count = Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.len);
@@ -416,6 +467,7 @@ final class BlockSystemEvents {
         long entries = Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.ptr);
         int sourceState = Events.ALL.get(JAVA_INT, header + SoulEvents.PhysicsBatchEvent.source_state);
         long end = entries + count * SoulEvents.PhysicsEntry.SIZE;
+        long changed = BATCH_STOPS != 0 ? Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.changed) : 0;
         for (long at = entries; at < end; at += SoulEvents.PhysicsEntry.SIZE) {
             Native.epoch++;
             var event = new BlockPhysicsEvent(
@@ -437,6 +489,11 @@ final class BlockSystemEvents {
                 cancelled = event.isCancelled();
             }
             Events.ALL.set(JAVA_INT, at + SoulEvents.PhysicsEntry.cancelled, cancelled ? 1 : 0);
+            if (changed != 0 && Events.ALL.get(JAVA_INT, changed) != 0) {
+                int fired = (int) ((at - entries) / SoulEvents.PhysicsEntry.SIZE) + 1;
+                Events.ALL.set(JAVA_INT, header + SoulEvents.PhysicsBatchEvent.fired, fired);
+                return;
+            }
         }
     }
 
@@ -469,9 +526,10 @@ final class BlockSystemEvents {
                 item,
                 e.get(JAVA_INT, SoulEvents.BlockDamageEvent.insta_break) != 0);
         return EventStates.Fire.of(
-                e,
-                event,
-                () -> e.set(JAVA_INT, SoulEvents.BlockDamageEvent.insta_break, event.getInstaBreak() ? 1 : 0));
+                        e,
+                        event,
+                        () -> e.set(JAVA_INT, SoulEvents.BlockDamageEvent.insta_break, event.getInstaBreak() ? 1 : 0))
+                .followsFlag(SoulEvents.BlockDamageEvent.insta_break, event::setInstaBreak);
     }
 
     private static Events.State canBuild(MemorySegment e) {
@@ -490,7 +548,10 @@ final class BlockSystemEvents {
                 e.get(JAVA_INT, SoulEvents.CanBuildEvent.buildable) != 0,
                 hand);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.CanBuildEvent.buildable, event.isBuildable() ? 1 : 0));
+                        e,
+                        event,
+                        () -> e.set(JAVA_INT, SoulEvents.CanBuildEvent.buildable, event.isBuildable() ? 1 : 0))
+                .followsFlag(SoulEvents.CanBuildEvent.buildable, event::setBuildable);
     }
 
     private static Events.State dispenseEntity(int kind, MemorySegment e) {
@@ -575,7 +636,8 @@ final class BlockSystemEvents {
         var event = new SculkBloomEvent(
                 block(w, pos(e, SoulEvents.SculkBloomEvent.pos)), e.get(JAVA_INT, SoulEvents.SculkBloomEvent.charge));
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.SculkBloomEvent.charge, event.getCharge()));
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.SculkBloomEvent.charge, event.getCharge()))
+                .follows(JAVA_INT, SoulEvents.SculkBloomEvent.charge, v -> event.setCharge((int) v));
     }
 
     private static Events.State vaultItem(MemorySegment e) {

@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.commands 1.8: its constants, records and functions. */
+/** Interface soulshale.commands 1.9: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulCommands {
     private SoulCommands() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 8;
+    public static final int VERSION_MINOR = 9;
 
     // Constants node.
     public static final int NODE_LITERAL = 0;
@@ -151,18 +151,20 @@ public final class SoulCommands {
     /** Record Sender: layout, size and field offsets. */
     public static final class Sender {
         private Sender() {}
-        public static final long SIZE = 56;
+        public static final long SIZE = 64;
         public static final long size = 0;
         public static final long kind = 4;
         public static final long entity = 8;
         public static final long world = 24;
         public static final long pos = 32;
+        public static final long answer = 56;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("kind"),
             SoulCore.Uuid.LAYOUT.withName("entity"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.Vec3.LAYOUT.withName("pos")).withName("Sender");
+            SoulCore.Vec3.LAYOUT.withName("pos"),
+            JAVA_LONG.withName("answer")).withName("Sender");
     }
 
     /** Record CommandArg: layout, size and field offsets. */
@@ -279,7 +281,7 @@ public final class SoulCommands {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.commands";
     public static final int MAJOR = 1;
-    public static final int MINOR = 8;
+    public static final int MINOR = 9;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -486,6 +488,51 @@ public final class SoulCommands {
         Native.bump();
         try {
             return (int) H_storage_keys.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_answer {
+        static final MethodHandle H = Native.link(T.TABLE, "commands.answer", 112, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SoulCore.Str.LAYOUT), false);
+    }
+    /** commands.answer [global] (normal). */
+    public static int answer(int plugin, long answer, MemorySegment text) {
+        Native.bump();
+        try {
+            return (int) H_answer.H.invokeExact(plugin, answer, text);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_hold_answer {
+        static final MethodHandle H = Native.link(T.TABLE, "commands.hold_answer", 120, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
+    }
+    /** commands.hold_answer [global] -> u64 (normal). */
+    public static int hold_answer(int plugin, long answer, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_hold_answer.H.invokeExact(plugin, answer, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_release_answer {
+        static final MethodHandle H = Native.link(T.TABLE, "commands.release_answer", 128, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG), false);
+    }
+    /** commands.release_answer [global] (normal). */
+    public static int release_answer(int plugin, long hold) {
+        Native.bump();
+        try {
+            return (int) H_release_answer.H.invokeExact(plugin, hold);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -58,7 +58,7 @@ IGNORE_STARTUP = r"\.(getSpawnLocation|getLocation|getFrom|getTo|getRespawnLocat
 UNORDERED_CALLS = r"\.(getTileEntities)\("
 UNORDERED = {"PlayerAdvancementCriterionGrantEvent", "PlayerAdvancementDoneEvent", "PlayerRecipeDiscoverEvent"}
 IGNORE_CALLS = {
-    r"\.(getTicksLived|getEntityId|getUniqueId|getPing|getLastLogin|getLastSeen|getFirstPlayed|getLastPlayed)\(": "timing or numbering",
+    r"\.(getTicksLived|getEntityId|getUniqueId|getPing|getLastLogin|getLastSeen|getFirstPlayed|getLastPlayed|getLastFilled)\(": "timing or numbering",
     r"\.(getSoundPitch)\(": "random per call (Vanilla's voice pitch)",
     r"^(?!player)\w+\.(getScoreboardEntryName|teamDisplayName)\(": "the entity's random UUID",
     r"\.(getInhabitedTime|getWardenTimeSinceLastWarning)\(": "ticks since the server start",
@@ -329,9 +329,9 @@ def run_steps(side, steps, results, label):
         word, _, rest = s.partition(" ")
         if word == "bh":
             r = side.behave(rest)
-            if rest.startswith(("call ", "genworld ", "shop ")):
+            if rest.startswith(("call ", "genworld ", "shop ", "model")):
                 results.setdefault(label + "/calls", []).append(r)
-            elif rest.startswith("chain "):
+            elif rest.startswith(("chain ", "seq ")):
                 results.setdefault(label + "/calls", []).extend(r if isinstance(r, list) else [r])
             elif rest == "persist":
                 results.setdefault(label + "/persist", []).append(r)
@@ -351,11 +351,11 @@ def run_steps(side, steps, results, label):
 
 
 def picked(rec, sc):
-    """What counts of a recording: a scenario's "events" name the only ones compared, "distinct" keeps
-    the first of equal ones (events that repeat every tick)."""
-    if not isinstance(rec, dict) or "events" not in rec or not (sc.get("events") or sc.get("distinct")):
+    """What counts of a recording: a scenario's "events" name the only ones compared (none with an empty list),
+    "distinct" keeps the first of equal ones (events that repeat every tick)."""
+    if not isinstance(rec, dict) or "events" not in rec or not ("events" in sc or sc.get("distinct")):
         return rec
-    events = [e for e in rec["events"] if not sc.get("events") or e.get("ev") in sc["events"]]
+    events = [e for e in rec["events"] if "events" not in sc or e.get("ev") in sc["events"]]
     if sc.get("distinct"):
         seen = {}
         for e in events:
@@ -721,12 +721,23 @@ def no_port(v):
     return re.sub(r":\d+$", "", v) if isinstance(v, str) else v
 
 
+def same_effect(a, b, most=40):
+    """The same effect with up to `most` ticks more or less left of its time: an effect that ended runs while the
+    harness goes from step to step."""
+    if not isinstance(a, str) or not isinstance(b, str) or not a.startswith("effect:"):
+        return False
+    (ka, _, ta), (kb, _, tb) = a.rpartition(","), b.rpartition(",")
+    return ka == kb and int(ta) > 0 and int(tb) > 0 and abs(int(ta) - int(tb)) <= most
+
+
 def field_diff(fa, fb, event=""):
     out = {}
     for k in sorted(set(fa) | set(fb)):
         if ignored_field(event.rstrip("!") + "." + k):
             continue
         if k == "getHostname" and no_port(fa.get(k)) == no_port(fb.get(k)):
+            continue
+        if k == "getOldEffect" and same_effect(fa.get(k), fb.get(k)):
             continue
         if any(re.search(rx, event + "." + k) for rx in KNOWN_FIELDS) and _no_rotation(fa.get(k)) == _no_rotation(fb.get(k)):
             continue
@@ -736,10 +747,10 @@ def field_diff(fa, fb, event=""):
             continue
         if KNOCKBACK_FIELDS.search(event + "." + k) and str(fa.get("getEntity", "")).startswith("entity:ZOMBIE"):
             continue
-        # The pickup statistic also counts the earlier scenarios' pickups, which were random:
+        # The statistics of pickups and drops also count the earlier scenarios', some of them random:
         # compared by the step.
-        if k in ("getNewValue", "getPreviousValue") and fa.get("getStatistic") == "PICKUP" \
-                and fb.get("getStatistic") == "PICKUP" and _stat_step(fa) == _stat_step(fb):
+        if k in ("getNewValue", "getPreviousValue") and fa.get("getStatistic") in ("PICKUP", "DROP", "DROP_COUNT") \
+                and fb.get("getStatistic") == fa["getStatistic"] and _stat_step(fa) == _stat_step(fb):
             continue
         if fa.get(k, "<absent>") != fb.get(k, "<absent>"):
             out[k] = [fa.get(k, "<absent>"), fb.get(k, "<absent>")]
@@ -829,6 +840,8 @@ def compare(paper, soul):
             global SCENARIO
             SCENARIO = label[:-len("/events")]
             a, b, known = split_known(SCENARIO, a, b)
+            if paper_left_first(paper, SCENARIO):
+                a = json.loads(json.dumps(a).replace('"getReason": "DISCONNECT"', '"getReason": "CANT_USE"'))
             if SCENARIO == bs.LAST["name"] and isinstance(a, dict) and a.get("error") == "no answer" and isinstance(b, dict) \
                     and "events" in b:
                 # Paper's side of the last scenario: the kicked bot's server leaves the command unanswered
@@ -856,10 +869,28 @@ def compare(paper, soul):
         else:
             if label.endswith("/chat"):
                 a, b = kills(a), kills(b)
+                if paper_left_first(paper, label[:-len("/chat")]):
+                    a, b = without_place(a), without_place(b)
             d = [] if st.mask(json.dumps(a, sort_keys=True)) == st.mask(json.dumps(b, sort_keys=True)) else [[a, b]]
         if d:
             diffs[label] = d
     return diffs
+
+
+def paper_left_first(paper, scenario):
+    """Whether Paper took a leaving or kicked player out before the player's next tick. That tick closes the block's
+    menu of a closed connection (CANT_USE, the cursor's stack goes to the inventory); taken out first, the menu closes
+    with DISCONNECT and the stack drops. Which comes first is chance on Paper."""
+    events = paper.results.get(scenario + "/events")
+    return scenario in ("cursor-leave-menu", "cursor-kick-menu") and isinstance(events, dict) and any(
+        e.get("ev") == "InventoryCloseEvent" and e.get("f", {}).get("getReason") == "DISCONNECT"
+        for e in events.get("events", []))
+
+
+def without_place(chat):
+    """The chat without where a stack is (its slot, or a /kill that hit it on the ground); the total stays."""
+    return {k: [line for line in v if not re.match(r"system: (slot \d+ |.*commands\.kill\.success)", str(line))]
+            if isinstance(v, list) else v for k, v in chat.items()} if isinstance(chat, dict) else chat
 
 
 def kills(chat):
@@ -1092,6 +1123,7 @@ def main():
     ap.add_argument("--preload", default="", help="LD_PRELOAD of the test servers and bots")
     ap.add_argument("--mojang", nargs=2, metavar=("VERSION", "JAR"), help="Mojang's server jar for Paper's launcher")
     args = ap.parse_args()
+    st.pt.run_gate()
     st.pt.CACHE_DIR = args.cache
     os.makedirs(args.out, exist_ok=True)
     scenarios = bs.SCENARIOS

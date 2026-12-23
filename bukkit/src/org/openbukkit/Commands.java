@@ -180,12 +180,16 @@ final class Commands {
             return null;
         }
         MemorySegment rec = pointer.reinterpret(SoulCommands.Sender.SIZE);
-        if (Integer.toUnsignedLong(rec.get(JAVA_INT, SoulCommands.Sender.size)) < SoulCommands.Sender.SIZE) {
+        long size = Integer.toUnsignedLong(rec.get(JAVA_INT, SoulCommands.Sender.size));
+        // Before commands 1.9 the record ends before the answer.
+        if (size < SoulCommands.Sender.answer) {
             return null;
         }
         int kind = rec.get(JAVA_INT, SoulCommands.Sender.kind);
+        long answer = size < SoulCommands.Sender.SIZE ? 0 : rec.get(JAVA_LONG, SoulCommands.Sender.answer);
+        CommandSender console = answer == 0 ? Layer.server.console : VRemoteConsole.of(null, answer);
         if (kind == SoulCommands.SENDER_CONSOLE) {
-            return Layer.server.console;
+            return console;
         }
         if (kind == SoulCommands.SENDER_PLAYER) {
             VPlayer p =
@@ -194,11 +198,14 @@ final class Commands {
                 return p;
             }
         } else if (kind == SoulCommands.SENDER_ENTITY) {
+            if (console instanceof VRemoteConsole) {
+                return console; // as on Paper: the sender stays who sent the command
+            }
             // `/execute as` a non-player entity: the original sender is not known here.
             org.bukkit.entity.Entity e =
                     Layer.server.getEntity(Native.uuid(rec.asSlice(SoulCommands.Sender.entity, SoulCore.Uuid.SIZE)));
             if (e != null) {
-                return VSenders.proxied(Layer.server.console, e);
+                return VSenders.proxied(console, e);
             }
         } else if (kind == SoulCommands.SENDER_COMMAND_BLOCK) {
             VWorld world =
@@ -211,6 +218,28 @@ final class Commands {
             }
         }
         return null;
+    }
+
+    private static synchronized String label(int number) {
+        return LABELS.get(number - 1);
+    }
+
+    /** The part of a whole line that is the command {@code label}: after {@code /execute ... run} it is not the start. */
+    static String ownPart(String line, String label) {
+        int at = 0;
+        while (!startsWithWord(line, at, label)) {
+            int run = line.indexOf(" run ", at);
+            if (run < 0) {
+                return line;
+            }
+            at = run + " run ".length();
+        }
+        return line.substring(at);
+    }
+
+    private static boolean startsWithWord(String line, int at, String word) {
+        int end = at + word.length();
+        return line.startsWith(word, at) && (end == line.length() || line.charAt(end) == ' ');
     }
 
     private static int execute(MemorySegment user, MemorySegment ctx, MemorySegment invocation, MemorySegment result) {
@@ -231,9 +260,16 @@ final class Commands {
             } else {
                 // On the main thread, which may use every world, as Bukkit commands expect: the
                 // server runs plugin commands (the console's too) without world access.
-                String label = line.split(" ", 2)[0];
+                String label = label(number);
                 ok = Layer.server.commandMap.getCommand(label) != null;
-                Layer.server.scheduler.onMain(() -> dispatch(who, line));
+                String own = ownPart(line, label);
+                String blocked = VanillaDispatch.blockedLabel(label);
+                if (blocked == null || blocked.equals(label)) {
+                    dispatchOnMain(who, own);
+                } else {
+                    // Another label of a blocked command: the server decides who may run it.
+                    onMain(who, () -> VanillaDispatch.run(who, "/" + VanillaDispatch.relabel(own, blocked), false));
+                }
             }
             result.reinterpret(4).set(JAVA_INT, 0, ok ? 1 : 0);
         } catch (Throwable t) {
@@ -245,17 +281,43 @@ final class Commands {
         return SoulCore.STATUS_OK;
     }
 
+    /** Runs a command line of the console or a remote console on the main thread; a remote client's answer waits for it. */
+    static void dispatchOnMain(CommandSender who, String line) {
+        onMain(who, () -> dispatch(who, line));
+    }
+
+    private static void onMain(CommandSender who, Runnable run) {
+        Runnable done = VRemoteConsole.hold(who);
+        try {
+            Layer.server.scheduler.onMain(() -> {
+                try {
+                    run.run();
+                } finally {
+                    done.run();
+                }
+            });
+        } catch (RuntimeException | Error e) {
+            done.run();
+            throw e;
+        }
+    }
+
     /** Runs a command line of the command map; false when it has no such command. */
     static boolean dispatch(CommandSender who, String line) {
         try {
-            return Layer.server.commandMap.dispatch(who, line);
+            return CommandOrder.run(() -> Layer.server.commandMap.dispatch(who, line));
         } catch (org.bukkit.command.CommandException e) {
             Native.log(
                     SoulCore.LOG_LEVEL_ERROR,
                     e.getMessage() + ": " + Native.trace(e.getCause() != null ? e.getCause() : e));
             // Paper's answer to a command that threw (Brigadier's generic failure).
-            who.sendMessage(net.kyori.adventure.text.Component.translatable(
-                    "command.failed", net.kyori.adventure.text.format.NamedTextColor.RED));
+            var failed = net.kyori.adventure.text.Component.translatable(
+                    "command.failed", net.kyori.adventure.text.format.NamedTextColor.RED);
+            if (who instanceof VRemoteConsole remote) {
+                remote.fail(failed);
+            } else {
+                who.sendMessage(failed);
+            }
             return false;
         }
     }
@@ -263,10 +325,14 @@ final class Commands {
     private static final org.apache.logging.log4j.Logger COMMAND_LOG =
             org.apache.logging.log4j.LogManager.getLogger("Minecraft");
 
+    /** Through the logging back end, as on Paper: console filters (e.g. AuthMe's for passwords) apply. */
+    static void logged(VPlayer player, String line) {
+        COMMAND_LOG.info(player.getName() + " issued server command: " + line);
+    }
+
     /** A player's Bukkit command: runs on the main thread at the start of the next tick. */
     static void runAsPlayer(VPlayer player, String line) {
-        // Through the logging back end, as on Paper: console filters (e.g. AuthMe's for passwords) apply.
-        COMMAND_LOG.info(player.getName() + " issued server command: /" + line);
+        logged(player, "/" + line);
         Layer.server.scheduler.onMain(() -> {
             if (player.isOnline()) {
                 dispatch(player, line);

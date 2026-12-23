@@ -24,6 +24,51 @@ final class SelfTestApi {
                 "Villager.Profession.translationKey() is Minecraft's entity.minecraft.villager.<id>");
     }
 
+    /** Texts of items as NBT are their JSON form read as SNBT; binary NBT means the same as the text. */
+    static void itemTexts() {
+        var gson = net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson();
+        var gold = net.kyori.adventure.text.format.NamedTextColor.GOLD;
+        var hex = net.kyori.adventure.text.format.TextColor.color(0x0a0b0c);
+        var bold = net.kyori.adventure.text.format.TextDecoration.BOLD;
+        var italic = net.kyori.adventure.text.format.TextDecoration.ITALIC;
+        var obfuscated = net.kyori.adventure.text.format.TextDecoration.OBFUSCATED;
+        Component styled = Component.text("a \"b\" \\ \n \u00e9\ud83d\ude00", gold)
+                .decoration(italic, false)
+                .decorate(obfuscated, bold);
+        for (Component c : new Component[] {
+            Component.empty(),
+            Component.text("plain"),
+            styled,
+            Component.text("hex", hex),
+            Component.text("x").append(styled).append(Component.text("y")),
+            Component.text()
+                    .append(Component.translatable("item.minecraft.stick", gold, Component.text(3)))
+                    .build(),
+            styled.clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/a")),
+            styled.hoverEvent(Component.text("h", hex)),
+            Component.text("f").font(net.kyori.adventure.key.Key.key("minecraft:uniform")),
+            Component.text("i").insertion("z"),
+            Component.keybind("key.jump"),
+        }) {
+            Object nbt = TextNbt.of(c);
+            String old = Snbt.write(Snbt.parse(gson.serialize(c)));
+            check(Snbt.write(nbt).equals(old), "text as NBT: " + old);
+            java.util.Map<String, Object> root = new java.util.LinkedHashMap<>();
+            root.put("t", nbt);
+            root.put("n", java.util.List.of(1.5f, 2.5f));
+            byte[] binary = BinaryNbt.writeOrNull(root);
+            check(
+                    Snbt.write(BinaryNbt.read(binary))
+                            .equals(Snbt.write(root).replace(":true", ":1b").replace(":false", ":0b")),
+                    "text as binary NBT: " + old);
+        }
+        check(
+                BinaryNbt.writeOrNull(java.util.Map.of("t", "\ud83d")) == null
+                        && BinaryNbt.writeOrNull(java.util.Map.of("t", "x".repeat(65_536))) == null
+                        && BinaryNbt.writeOrNull(java.util.Map.of("t", "x".repeat(65_535))) != null,
+                "strings without a binary form go as text");
+    }
+
     /** #721: a broken bukkit.yml is reported with its line and what plugins get instead. */
     static void configFiles() throws Exception {
         String report = null;
@@ -666,10 +711,12 @@ final class SelfTestApi {
         check(furnaceView.getCookTime() == 0.5F, "detached machine data belongs to its view");
         var view = VInventoryView.create(viewer, (VInventory) owner.getInventory(), null);
         check(
-                view.countSlots() == 72
-                        && view.convertSlot(35) == 35
-                        && view.convertSlot(36) == 9
-                        && view.convertSlot(71) == 8,
+                view.countSlots() == 86
+                        && view.convertSlot(42) == 42
+                        && view.convertSlot(43) == 9
+                        && view.convertSlot(69) == 35
+                        && view.convertSlot(70) == 0
+                        && view.convertSlot(78) == 8,
                 "player menu row boundaries");
         var station = VMenuInventory.create(viewer, "minecraft:crafting");
         station.bound = new org.bukkit.Location(viewer.world, 1, 2, 3);

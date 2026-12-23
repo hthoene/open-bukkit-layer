@@ -16,6 +16,7 @@ import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
+import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.LayeredRegistryAccess;
@@ -36,7 +37,7 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.RegistryLayer;
 import net.minecraft.server.ReloadableServerRegistries;
-import net.minecraft.server.ReloadableServerResources;
+import net.minecraft.server.ServerAdvancementManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackResources;
@@ -45,11 +46,11 @@ import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.CloseableResourceManager;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
-import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.tags.TagLoader;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -71,8 +72,10 @@ public final class Nms {
 
     private static volatile NmsHost host;
     private static volatile RegistryAccess.Frozen registries;
-    private static ReloadableServerResources resources;
-    private static java.util.function.Supplier<ReloadableServerResources> pending;
+    private static RecipeManager recipes;
+    private static java.util.function.Supplier<RecipeManager> pendingRecipes;
+    private static ServerAdvancementManager advancements;
+    private static Commands commands;
     private static ReloadableServerRegistries.Holder fullRegistries;
     private static java.util.function.Supplier<ReloadableServerRegistries.Holder> pendingLoot;
     private static volatile FeatureFlagSet features;
@@ -183,9 +186,10 @@ public final class Nms {
         LayeredRegistryAccess<RegistryLayer> layers = initial.replaceFrom(RegistryLayer.WORLD, world, baked);
         features = repository.getRequestedFeatureFlags();
         // Item components and the tags of the static registries: what items, blocks and entities
-        // need. Loot tables (with predicates and item modifiers), recipes, advancements,
-        // functions and Mojang's command tree only load when a plugin asks (fullRegistries(),
-        // resources()).
+        // need. Loot tables (with predicates and item modifiers), recipes, advancements and
+        // Mojang's command tree only load when a plugin asks, each on its own: the asking thread
+        // is mostly the server thread and waits for it (fullRegistries(), recipes(),
+        // advancements(), commands()).
         HolderLookup.Provider withTags = HolderLookup.Provider.create(
                 TagLoader.buildUpdatedLookups(layers.getAccessForLoading(RegistryLayer.RELOADABLE), staticTags)
                         .stream());
@@ -197,19 +201,19 @@ public final class Nms {
                 ReloadableServerRegistries.reload(layers, staticTags, resourceManager, executor)
                         .join()
                         .lookupWithUpdatedTags());
-        pending = () -> {
-            ReloadableServerResources loaded = ReloadableServerResources.loadResources(
+        pendingRecipes = () -> {
+            List<HolderLookup.RegistryLookup<?>> context =
+                    TagLoader.buildUpdatedLookups(layers.getAccessForLoading(RegistryLayer.RELOADABLE), staticTags);
+            RegistryAccess.Frozen loaded = RegistryDataLoader.load(
                             resourceManager,
-                            layers,
-                            staticTags,
-                            features,
-                            Commands.CommandSelection.DEDICATED,
-                            LevelBasedPermissionSet.GAMEMASTER,
-                            executor,
-                            Runnable::run)
+                            context,
+                            RegistryDataLoader.RELOADABLE_REGISTRIES.stream()
+                                    .filter(data -> data.key().equals(Registries.RECIPE))
+                                    .toList(),
+                            executor)
                     .join();
-            loaded.updateComponentsAndStaticRegistryTags();
-            return loaded;
+            return new RecipeManager(
+                    HolderLookup.Provider.create(Stream.concat(context.stream(), loaded.listRegistries())));
         };
         registries = layers.compositeAccess();
         List<String> differences = check();
@@ -478,18 +482,32 @@ public final class Nms {
         return dataDir;
     }
 
-    /** The full server resources (recipes, advancements, functions, commands); loaded on first use. */
-    static synchronized ReloadableServerResources resources() {
-        if (resources == null) {
-            resources = pending.get();
-            Fields.set(
-                    resources.getRecipeManager(),
-                    net.minecraft.world.item.crafting.RecipeManager.class,
-                    "openbukkitFeatures",
-                    features);
-            pending = null;
+    /** The data packs' recipes alone; loaded on first use. */
+    static synchronized RecipeManager recipes() {
+        if (recipes == null) {
+            RecipeManager loaded = pendingRecipes.get();
+            Fields.set(loaded, RecipeManager.class, "openbukkitFeatures", features);
+            recipes = loaded;
+            pendingRecipes = null;
         }
-        return resources;
+        return recipes;
+    }
+
+    /** The data packs' advancements, which refer to the other reloadable registries; loaded on first use. */
+    static synchronized ServerAdvancementManager advancements() {
+        if (advancements == null) {
+            advancements = new ServerAdvancementManager(fullRegistries().lookup());
+        }
+        return advancements;
+    }
+
+    /** Mojang's command tree; built on first use. */
+    static synchronized Commands commands() {
+        if (commands == null) {
+            commands =
+                    Commands.createVanilla(Commands.CommandSelection.DEDICATED, CommandBuildContext.simple(features));
+        }
+        return commands;
     }
 
     /** Mojang's reloadable registries (loot tables, predicates, item modifiers); loaded on first use. */
@@ -568,6 +586,19 @@ public final class Nms {
             return null;
         } finally {
             buf.release();
+        }
+    }
+
+    /**
+     * Runs a large chunk edit of its own in memory, so that a plugin's first one does not load and
+     * interpret Mojang's chunk code within a tick. Any thread, once {@link #start} ran.
+     */
+    public static void rehearseChunkEdits() {
+        for (ShadowLevel level : LEVELS.values()) {
+            if (level.edits() != null) {
+                ChunkRehearsal.run(level);
+                return;
+            }
         }
     }
 
@@ -726,14 +757,20 @@ public final class Nms {
         return ShadowMenus.menu(player);
     }
 
-    /** Closes the menu a plugin runs that a player sees (with its close event); false when there is none. */
-    public static boolean closePluginMenu(UUID player) {
-        return ShadowMenus.close(player);
+    /**
+     * Closes the menu a plugin runs that a player sees, with its close event for a {@code
+     * InventoryCloseEvent.Reason}; false when there is none.
+     */
+    public static boolean closePluginMenu(UUID player, String reason) {
+        return ShadowMenus.close(player, reason);
     }
 
-    /** The server opens a menu of its own for a player: a plugin's menu ends (no packet). */
-    public static void dropPluginMenu(UUID player) {
-        ShadowMenus.drop(player);
+    /**
+     * The server opens a menu of its own for a player, or the player leaves: a plugin's menu ends
+     * (no packet), {@code quiet} without its close event.
+     */
+    public static void dropPluginMenu(UUID player, String reason, boolean quiet) {
+        ShadowMenus.drop(player, reason, quiet);
     }
 
     /** The mirror of a non-player entity ({@code CraftEntity.getHandle()}); null when Mojang cannot create its type. */

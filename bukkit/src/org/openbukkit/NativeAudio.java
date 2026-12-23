@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.bukkit.World;
 import org.openbukkit.abi.SoulAudio;
 import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 import org.openbukkit.abi.SoulServices;
 import org.openbukkit.jvm.Native;
 
@@ -214,5 +215,63 @@ public final class NativeAudio {
         UUID group = Native.uuid(out.asSlice(SoulAudio.AudioVoiceState.group, SoulCore.Uuid.SIZE));
         boolean none = group.getMostSignificantBits() == 0 && group.getLeastSignificantBits() == 0;
         return new State(out.get(JAVA_INT, SoulAudio.AudioVoiceState.flags), none ? null : group);
+    }
+
+    /** What a voice chat event does; true cancels it (only {@code VOICE_SPEAK} can be). */
+    public interface VoiceHandler {
+        boolean handle(UUID player, boolean whispering);
+    }
+
+    private static final java.util.Map<Integer, VoiceHandler> VOICE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Listens to a voice chat event ({@code SoulEvents.EVENT_VOICE_*}); false when the server has
+     * none. The handler runs on the voice chat's threads, about 50 times a second for each player
+     * who speaks, and not for a frame another plugin cancelled.
+     */
+    public static synchronized boolean onVoice(int kind, VoiceHandler handler) {
+        if (Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 13).equals(MemorySegment.NULL)) {
+            return false;
+        }
+        if (VOICE.put(kind, handler) != null) {
+            return true;
+        }
+        try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
+            MemorySegment spec = arena.allocate(SoulEvents.SubscribeSpec.LAYOUT);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.size, (int) SoulEvents.SubscribeSpec.SIZE);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.kind, kind);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, SoulCore.PRIORITY_NORMAL);
+            spec.set(
+                    JAVA_INT,
+                    SoulEvents.SubscribeSpec.flags,
+                    SoulEvents.SUBSCRIBE_FLAG_CONCURRENT | SoulEvents.SUBSCRIBE_FLAG_IGNORE_CANCELLED);
+            spec.set(
+                    ADDRESS,
+                    SoulEvents.SubscribeSpec.run,
+                    Native.upcall(NativeAudio.class, "voice", SoulEvents.Fn.EventFn));
+            spec.set(ADDRESS, SoulEvents.SubscribeSpec.drop, MemorySegment.NULL);
+            spec.set(ADDRESS, SoulEvents.SubscribeSpec.user, MemorySegment.NULL);
+            if (SoulEvents.subscribe(Native.plugin, spec, arena.allocate(JAVA_LONG)) == SoulCore.STATUS_OK) {
+                return true;
+            }
+        }
+        VOICE.remove(kind);
+        return false;
+    }
+
+    private static int voice(MemorySegment user, MemorySegment ctx, MemorySegment header) {
+        try {
+            MemorySegment e = header.reinterpret(SoulEvents.VoiceEvent.SIZE);
+            VoiceHandler handler = VOICE.get(e.get(JAVA_INT, SoulCore.EventHeader.kind));
+            if (handler != null
+                    && handler.handle(
+                            Native.uuid(e.asSlice(SoulEvents.VoiceEvent.player, SoulCore.Uuid.SIZE)),
+                            e.get(JAVA_INT, SoulEvents.VoiceEvent.whispering) != 0)) {
+                e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
+            }
+        } catch (Throwable t) {
+            RepeatedErrors.log(SoulCore.LOG_LEVEL_ERROR, "A voice chat event failed", t);
+        }
+        return SoulCore.STATUS_OK;
     }
 }

@@ -68,11 +68,34 @@ final class VMenuViews {
         };
     }
 
-    /** The menus whose first slot Bukkit types {@code SlotType.CRAFTING}. */
-    static boolean furnaceOrAnvil(org.bukkit.event.inventory.InventoryType type) {
+    /** The menus whose slots Bukkit types {@code SlotType.CRAFTING}, but for the result and the fuel. */
+    static boolean craftingSlots(org.bukkit.event.inventory.InventoryType type) {
         return switch (type) {
-            case FURNACE, SMOKER, BLAST_FURNACE, ANVIL -> true;
+            case CRAFTING,
+                    WORKBENCH,
+                    FURNACE,
+                    SMOKER,
+                    BLAST_FURNACE,
+                    BREWING,
+                    ENCHANTING,
+                    BEACON,
+                    ANVIL,
+                    CARTOGRAPHY,
+                    GRINDSTONE,
+                    MERCHANT,
+                    STONECUTTER,
+                    LOOM,
+                    SMITHING -> true;
             default -> false;
+        };
+    }
+
+    /** The raw slot Bukkit types {@code SlotType.FUEL}; -1 for none. */
+    static int fuelSlot(org.bukkit.event.inventory.InventoryType type) {
+        return switch (type) {
+            case FURNACE, SMOKER, BLAST_FURNACE -> 1;
+            case BREWING -> 3;
+            default -> -1;
         };
     }
 
@@ -713,6 +736,8 @@ final class VMenuViews {
     public abstract static class PreparedCrafting extends VMenuInventory implements InventorySlots.Crafting {
         Recipe recipe;
         ItemStack result;
+        /** The top of the menu while it is built, which has the grid until the server has the menu; else null. */
+        VInventory built;
 
         protected PreparedCrafting(VPlayer player, String menuType) {
             super(player, menuType);
@@ -723,13 +748,15 @@ final class VMenuViews {
             if (index == 0) {
                 return result == null || result.isEmpty() ? null : VItemStack.of(result);
             }
-            return super.slot(gridSlot(index));
+            return built != null ? built.slot(gridSlot(index)) : super.slot(gridSlot(index));
         }
 
         @Override
         void put(int index, VItemStack stack) {
             if (index == 0) {
                 result = stack;
+            } else if (built != null) {
+                built.put(gridSlot(index), stack);
             } else {
                 super.put(gridSlot(index), stack);
             }

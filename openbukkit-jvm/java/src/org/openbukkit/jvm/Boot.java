@@ -63,6 +63,7 @@ public final class Boot {
                 Native.noop = table.getAtIndex(ADDRESS, CALL_NOOP).address();
                 Native.upcallLoop = table.getAtIndex(ADDRESS, CALL_UPCALL_LOOP).address();
                 Native.linkMarkThread(table.getAtIndex(ADDRESS, CALL_MARK_THREAD));
+                Exit.install();
                 linked = true;
             }
             // The expanded class path, e.g. for the training run of an AOT cache.
@@ -78,6 +79,7 @@ public final class Boot {
             JvmPlugin created = (JvmPlugin)
                     Class.forName(main, true, loader).getConstructor().newInstance();
             plugin = created;
+            Exit.stopping = false;
             created.load();
             return SoulCore.STATUS_OK;
         } catch (Throwable t) {
@@ -126,6 +128,7 @@ public final class Boot {
         if (plugin == null) {
             return SoulCore.STATUS_OK;
         }
+        Exit.stopping = true;
         try {
             return plugin.disable(ctx);
         } catch (Throwable t) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent;
@@ -155,7 +156,8 @@ final class TickActionEvents {
                     yield null;
                 }
                 PlayerNaturallySpawnCreaturesEvent ev = new PlayerNaturallySpawnCreaturesEvent(p, (byte) a.value());
-                yield EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getSpawnRadius()));
+                yield EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getSpawnRadius()))
+                        .follows(JAVA_INT, SoulEvents.ActionEvent.value, v -> ev.setSpawnRadius((byte) v));
             }
             default -> null;
         };
@@ -180,7 +182,8 @@ final class TickActionEvents {
                     yield null;
                 }
                 SlimeChangeDirectionEvent ev = new SlimeChangeDirectionEvent(cube, (float) a.amount());
-                yield EventStates.Fire.of(a.e(), ev, () -> a.amount(ev.getNewYaw()));
+                yield EventStates.Fire.of(a.e(), ev, () -> a.amount(ev.getNewYaw()))
+                        .follows(JAVA_DOUBLE, SoulEvents.ActionEvent.amount, v -> ev.setNewYaw((float) v));
             }
         };
     }

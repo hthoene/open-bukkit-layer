@@ -42,6 +42,9 @@ public abstract class VBlockInventory extends VInventory {
     private VItemStack[] liveRead;
 
     private long liveEpoch;
+    /** Whether {@link #liveRead} was read as {@code getItem} reads, after rolling a loot table. */
+    private boolean liveRolled;
+
     private volatile VCustomInventory reserve;
     private volatile boolean removed;
     /**
@@ -51,12 +54,12 @@ public abstract class VBlockInventory extends VInventory {
      */
     private volatile VCustomInventory removedEntity;
 
-    /** The player whose open crafter this is: with the menu's result as slot 9; null for the block's inventory. */
-    private VPlayer menuOf;
+    /** The result (slot 9) of the player's crafter menu this is the top of; null for the block's inventory. */
+    private CrafterResult menu;
 
     /** The inventory as the top of a player's menu: a crafter's has its result as well. */
     VInventory shownTo(VPlayer player) {
-        if (type != InventoryType.CRAFTER || menuOf != null || !live()) return this;
+        if (type != InventoryType.CRAFTER || menu != null || snapshot == null && !live()) return this;
         try {
             VBlockInventory shown = getClass()
                     .getDeclaredConstructor(
@@ -68,9 +71,9 @@ public abstract class VBlockInventory extends VInventory {
                             int.class,
                             String.class,
                             VTileState.class)
-                    .newInstance(world, x, y, z, type, size, single, null);
+                    .newInstance(world, x, y, z, type, size, single, snapshot);
             shown.bound = bound;
-            shown.menuOf = player;
+            shown.menu = new CrafterResult(player);
             return shown;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
@@ -78,7 +81,12 @@ public abstract class VBlockInventory extends VInventory {
     }
 
     private boolean result(int index) {
-        return menuOf != null && index == size;
+        return menu != null && index == size;
+    }
+
+    @Override
+    CrafterResult crafterResult() {
+        return menu;
     }
 
     @Override
@@ -131,8 +139,7 @@ public abstract class VBlockInventory extends VInventory {
         this.size = size;
         this.single = single;
         this.snapshot = snapshot;
-        this.liveHolder =
-                snapshot == null && !"Book".equals(single) ? NativeBatch.Holder.blockEntity(world, x, y, z) : null;
+        this.liveHolder = snapshot == null ? NativeBatch.Holder.blockEntity(world, x, y, z) : null;
     }
 
     /** The inventory of a block entity kind (its id, e.g. {@code minecraft:furnace}); null for a kind without one. */
@@ -282,8 +289,7 @@ public abstract class VBlockInventory extends VInventory {
     }
 
     /**
-     * The live slots as the server holds them (a lectern's book has no slot there), null for the
-     * snapshot's inventory.
+     * The live slots as the server holds them, null for the snapshot's inventory.
      */
     private NativeBatch.Holder holder() {
         return liveHolder;
@@ -300,7 +306,9 @@ public abstract class VBlockInventory extends VInventory {
             return false;
         }
         int status = NativeBatch.setSlots(h, first, stacks);
-        if (bound != null && status != NativeBatch.MISSING) Ctx.check(status, "Live block slots");
+        // An older server knows no slot of a lectern: its book is merged.
+        if (bound != null && status != NativeBatch.MISSING && !"Book".equals(single))
+            Ctx.check(status, "Live block slots");
         return status == org.openbukkit.abi.SoulCore.STATUS_OK;
     }
 
@@ -324,7 +332,7 @@ public abstract class VBlockInventory extends VInventory {
 
     private void setLiveMaxStack(int size) {
         NativeBatch.Holder h = holder();
-        if (h != null) {
+        if (h != null && !"Book".equals(single)) {
             int status = NativeBatch.setMaxStack(h, size);
             if (status == org.openbukkit.abi.SoulCore.STATUS_NOT_FOUND && bound == null && removedFromLoadedChunk())
                 return;
@@ -337,14 +345,15 @@ public abstract class VBlockInventory extends VInventory {
     /**
      * The live slots (one read of the block entity, or the read of the current read epoch on the
      * callback's thread), null for an empty slot; null when the server refused. Shared: copy a
-     * stack ({@link VItemStack#copyRead}) before handing it out.
+     * stack ({@link VItemStack#copyRead}) before handing it out. {@code rolled}: a loot table is
+     * rolled first.
      */
-    private VItemStack[] liveSlots(NativeBatch.Holder h) {
+    private VItemStack[] liveSlots(NativeBatch.Holder h, boolean rolled) {
         boolean mine = Ctx.mine();
-        if (mine && liveRead != null && liveEpoch == Native.epoch) {
+        if (mine && liveRead != null && liveEpoch == Native.epoch && (liveRolled || !rolled)) {
             return liveRead;
         }
-        VItemStack[] stacks = NativeBatch.stacks(h, 0, size);
+        VItemStack[] stacks = rolled ? NativeBatch.rolledStacks(h, 0, size) : NativeBatch.stacks(h, 0, size);
         if (stacks != null) {
             for (int i = 0; i < stacks.length; i++) {
                 if (stacks[i] != null && stacks[i].isEmpty()) stacks[i] = null;
@@ -353,6 +362,7 @@ public abstract class VBlockInventory extends VInventory {
         if (mine) {
             liveRead = stacks;
             liveEpoch = Native.epoch;
+            liveRolled = rolled;
         }
         return stacks;
     }
@@ -360,7 +370,7 @@ public abstract class VBlockInventory extends VInventory {
     /** All slots at once, new copies (one read of the block entity). */
     private VItemStack[] all() {
         NativeBatch.Holder h = holder();
-        VItemStack[] stacks = h == null ? null : liveSlots(h);
+        VItemStack[] stacks = h == null ? null : liveSlots(h, false);
         if (stacks != null) {
             VItemStack[] out = new VItemStack[size];
             for (int i = 0; i < size; i++) {
@@ -371,7 +381,7 @@ public abstract class VBlockInventory extends VInventory {
         return fromData();
     }
 
-    /** All slots read from the block entity's data (a snapshot, a lectern, a server without holder calls). */
+    /** All slots read from the block entity's data (a snapshot, a server without holder calls). */
     private VItemStack[] fromData() {
         VItemStack[] out = new VItemStack[size];
         Map<String, Object> d = data();
@@ -416,9 +426,13 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     VItemStack slot(int index) {
+        return slot(index, false);
+    }
+
+    /** Vanilla's {@code Container.getItem} rolls a loot table, what searches the contents does not. */
+    VItemStack slot(int index, boolean rolled) {
         if (result(index)) {
-            VItemStack v = open() ? menuOf.menuSlot(VInventoryView.CRAFTER_RESULT) : null;
-            return v == null || v.isEmpty() ? null : v.mirror(this, index);
+            return menu.slot(this, index);
         }
         if (index < 0 || index >= size) {
             throw new ArrayIndexOutOfBoundsException(index);
@@ -426,16 +440,31 @@ public abstract class VBlockInventory extends VInventory {
         VCustomInventory store = independent();
         if (store != null) return store.slot(index);
         NativeBatch.Holder h = holder();
-        VItemStack[] stacks = h == null ? null : liveSlots(h);
+        VItemStack[] stacks = h == null ? null : liveSlots(h, rolled);
         VItemStack v = stacks != null ? stacks[index] : fromData()[index];
         if (v == null || v.isEmpty()) return null;
         return (stacks != null ? v.copyRead() : v).mirror(this, index);
     }
 
     @Override
+    public ItemStack getItem(int index) {
+        // Vanilla's containers with one item have nothing in any other slot.
+        if (single != null && index != 0 && !result(index)) return null;
+        // Paper rolls the table with the first slot only.
+        return slot(index, index == 0);
+    }
+
+    /** {@code Container.isEmpty} rolls a loot table too. */
+    @Override
+    public boolean isEmpty() {
+        if (size > 0) slot(0, true);
+        return super.isEmpty();
+    }
+
+    @Override
     void put(int index, VItemStack stack) {
         if (result(index)) {
-            if (open()) menuOf.sendMenuSlot(VInventoryView.CRAFTER_RESULT, stack);
+            menu.put(this, stack);
             return;
         }
         if (index < 0 || index >= size) {
@@ -483,7 +512,7 @@ public abstract class VBlockInventory extends VInventory {
         VCustomInventory store = independent();
         if (store != null) return store.getContents();
         NativeBatch.Holder h = holder();
-        VItemStack[] stacks = h == null ? null : liveSlots(h);
+        VItemStack[] stacks = h == null ? null : liveSlots(h, false);
         VItemStack[] items = stacks != null ? stacks : fromData();
         ItemStack[] out = new ItemStack[size];
         for (int i = 0; i < size; i++) {
@@ -500,7 +529,7 @@ public abstract class VBlockInventory extends VInventory {
     @Override
     void putAll(int first, VItemStack[] stacks) {
         if (first == 0 && stacks.length == size) {
-            setContents(stacks);
+            writeContents(stacks);
         } else {
             NativeBatch.checkStacks(stacks);
             super.putAll(first, stacks);
@@ -509,31 +538,32 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     public void setContents(ItemStack[] items) {
+        if (items.length > getSize()) {
+            throw new IllegalArgumentException(
+                    "Invalid inventory size (" + items.length + "); expected " + getSize() + " or less");
+        }
+        writeContents(items.length > size ? java.util.Arrays.copyOf(items, size) : items);
+        if (menu != null) setItem(size, items.length > size ? items[size] : null);
+    }
+
+    private void writeContents(ItemStack[] items) {
         VCustomInventory store = independent();
         if (store != null) {
             store.setContents(items);
             return;
         }
-        if (items.length > size) {
-            throw new IllegalArgumentException(
-                    "Invalid inventory size (" + items.length + "); expected " + size + " or less");
-        }
         VItemStack[] out = new VItemStack[size];
         for (int i = 0; i < items.length; i++) {
             out[i] = items[i] == null || items[i].isEmpty()
                     ? null
-                    : VItemStack.of(items[i]).clone();
+                    : VItemStack.view(items[i]).clone();
         }
         writeAll(out);
     }
 
     @Override
     public int getSize() {
-        return menuOf != null ? size + 1 : size;
-    }
-
-    private boolean open() {
-        return menuOf.openView != null && menuOf.openView.top == this;
+        return menu != null ? size + 1 : size;
     }
 
     @Override

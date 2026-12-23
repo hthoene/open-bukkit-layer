@@ -171,30 +171,104 @@ public final class BehavePlugin extends JavaPlugin {
             }
             case "genworld" -> GenWorlds.run(a);
             case "shop" -> shops.run(a);
+            case "model" -> model();
             case "large" -> LargeItems.run(a[0], fixture.a(), fixture.world());
+            case "copies" -> ItemCopies.run(a[0], fixture.a(), fixture.world());
+            case "death" -> DeathItems.run(a, fixture.a(), fixture.world(), fixture);
             default -> Map.of("error", "unknown command " + cmd);
         };
     }
+
+    private static final List<Class<?>> LOOTABLE_BLOCKS = List.of(
+            org.bukkit.block.Chest.class,
+            org.bukkit.block.Barrel.class,
+            org.bukkit.block.Hopper.class,
+            org.bukkit.block.Dispenser.class,
+            org.bukkit.block.Dropper.class,
+            org.bukkit.block.Crafter.class,
+            org.bukkit.block.ShulkerBox.class,
+            org.bukkit.block.BrushableBlock.class);
+
+    /** The block state {@code @last} calls: the one the last {@code @state:} or {@code @live:} got. */
+    private org.bukkit.block.BlockState last;
 
     /** The event whose handler runs calls ({@link Recorder#policy}). */
     org.bukkit.event.Event current;
 
     /**
      * {@code call <target> <method> [args]}: one call with arguments parsed from the words. In an
-     * event's handler {@code event} is the event and {@code shot} the projectile of a bow's.
+     * event's handler {@code event} is the event, {@code eentity} an entity or vehicle event's own entity,
+     * {@code shot} the projectile of a bow's and
+     * {@code eitem} the item of an enchantment or a hopper's move; {@code enchants clear} and
+     * {@code enchants <name> <level>} change the enchantments the event adds; {@code brewed <slot>
+     * <item>} sets a result of a finished brew.
+     * {@code @state:x,y,z} is a new copy of the block's state, {@code @live:x,y,z} the state that
+     * writes through, {@code @last} the one of these before and {@code @copy} its snapshot
+     * inventory. {@code @tile:x,y,z} is a block's live inventory, {@code @taginv:tag} an entity's.
      */
     Object call(String[] a) {
         // "@tag=" where ":" separates the words (a policy's calls)
         boolean tagged = a[0].startsWith("@tag:") || a[0].startsWith("@tag=");
         Object target =
                 tagged ? fixture.tagged(a[0].substring(5), org.bukkit.entity.Entity.class) : fixture.target(a[0]);
-        Class<?> api = tagged ? org.bukkit.entity.Entity.class : fixture.apiOf(a[0]);
+        Class<?> api = !tagged
+                ? fixture.apiOf(a[0])
+                : target == null
+                        ? org.bukkit.entity.Entity.class
+                        : ((org.bukkit.entity.Entity) target).getType().getEntityClass();
         if (a[0].equals("event") && current != null) {
             target = current;
             api = current.getClass();
         } else if (a[0].equals("shot") && current instanceof org.bukkit.event.entity.EntityShootBowEvent shoot) {
             target = shoot.getProjectile();
             api = org.bukkit.entity.Entity.class;
+        } else if (a[0].equals("eentity")) {
+            target = current instanceof org.bukkit.event.vehicle.VehicleEvent vehicle
+                    ? vehicle.getVehicle()
+                    : ((org.bukkit.event.entity.EntityEvent) current).getEntity();
+            api = org.bukkit.entity.Entity.class;
+        } else if (a[0].equals("eitem")) {
+            target = current instanceof org.bukkit.event.enchantment.EnchantItemEvent enchant
+                    ? enchant.getItem()
+                    : ((org.bukkit.event.inventory.InventoryMoveItemEvent) current).getItem();
+            api = ItemStack.class;
+        } else if (a[0].equals("brewed") && current instanceof org.bukkit.event.inventory.BrewEvent brew) {
+            brew.getResults().set(Integer.parseInt(a[1]), (ItemStack) parse(ItemStack.class, ItemStack.class, a[2]));
+            return Map.of("brewed", brew.getResults().size());
+        } else if (a[0].equals("enchants")
+                && current instanceof org.bukkit.event.enchantment.EnchantItemEvent enchant) {
+            var adds = enchant.getEnchantsToAdd();
+            if (a[1].equals("clear")) {
+                adds.clear();
+            } else {
+                adds.put(
+                        org.bukkit.Registry.ENCHANTMENT.getOrThrow(NamespacedKey.minecraft(a[1])),
+                        Integer.parseInt(a[2]));
+            }
+            return Map.of("enchants", adds.size());
+        }
+        if (a[0].startsWith("@state:") || a[0].startsWith("@live:") || a[0].equals("@last")) {
+            if (!a[0].equals("@last")) {
+                String[] p = a[0].substring(a[0].indexOf(':') + 1).split(",");
+                last = fixture.world()
+                        .getBlockAt(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]))
+                        .getState(a[0].startsWith("@state:"));
+            }
+            target = last;
+            api = LOOTABLE_BLOCKS.stream()
+                    .filter(c -> c.isInstance(last))
+                    .findFirst()
+                    .orElse(org.bukkit.block.BlockState.class);
+        }
+        if (a[0].startsWith("@tile:") || a[0].startsWith("@tile=")) {
+            target = fixture.container(a[0].substring(6));
+            api = org.bukkit.inventory.Inventory.class;
+        } else if (a[0].startsWith("@taginv")) {
+            target = fixture.tagged(a[0].substring(8), org.bukkit.inventory.Inventory.class);
+            api = org.bukkit.inventory.Inventory.class;
+        } else if (a[0].equals("@copy")) {
+            target = ((org.bukkit.block.Container) last).getSnapshotInventory();
+            api = org.bukkit.inventory.Inventory.class;
         }
         if (api == null) {
             return Map.of("error", "unknown target " + a[0]);
@@ -255,13 +329,24 @@ public final class BehavePlugin extends JavaPlugin {
                 return w.replace('_', ' ');
             } else if (Component.class.isAssignableFrom(c)) {
                 return Component.text(w.replace('_', ' '));
+            } else if (c == org.bukkit.block.data.BlockData.class) {
+                return Bukkit.createBlockData(w.toLowerCase(java.util.Locale.ROOT));
             } else if (c == Material.class) {
                 Material m = Material.matchMaterial(w);
                 return m == null ? NO : m;
+            } else if (c == ItemStack[].class) {
+                String[] p = w.split(",");
+                ItemStack[] items = new ItemStack[p.length];
+                for (int i = 0; i < p.length; i++) {
+                    if (!p[i].equals("null")) items[i] = (ItemStack) parse(ItemStack.class, ItemStack.class, p[i]);
+                }
+                return items;
             } else if (c == ItemStack.class) {
                 String[] p = w.split("x");
                 Material m = Material.matchMaterial(p[0]);
                 return m == null ? NO : new ItemStack(m, p.length > 1 ? Integer.parseInt(p[1]) : 1);
+            } else if (c == ItemStack[].class) {
+                return parse(ItemStack.class, ItemStack.class, w) instanceof ItemStack i ? new ItemStack[] {i} : NO;
             } else if (c == org.bukkit.util.Vector.class) {
                 String[] p = w.split(",");
                 return new org.bukkit.util.Vector(
@@ -292,6 +377,29 @@ public final class BehavePlugin extends JavaPlugin {
             return NO;
         }
         return NO;
+    }
+
+    /** The model data of the item in the player's hand as its meta gives it, and through a copy of the meta. */
+    private Map<String, Object> model() {
+        ItemStack held = fixture.a().getInventory().getItemInMainHand();
+        ItemStack copy = held.clone();
+        copy.setItemMeta(copy.getItemMeta());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("copy", held.isSimilar(copy));
+        var meta = held.getItemMeta();
+        out.put("saved", held.isSimilar(ItemStack.deserialize(held.serialize())));
+        out.put("has", meta.hasCustomModelData() + " " + meta.hasCustomModelDataComponent());
+        if (meta.hasCustomModelData()) {
+            out.put("data", meta.getCustomModelData());
+        }
+        var model = meta.getCustomModelDataComponent();
+        out.put("component", model.getFloats() + " " + model.getFlags() + " " + model.getStrings());
+        ItemStack plain = new ItemStack(held.getType());
+        var one = plain.getItemMeta();
+        one.setCustomModelData(1);
+        plain.setItemMeta(one);
+        out.put("like one", held.isSimilar(plain));
+        return out;
     }
 
     private Map<String, Object> coverage() {

@@ -394,7 +394,7 @@ final class ShadowServer extends DedicatedServer {
 
     @Override
     public net.minecraft.server.ServerAdvancementManager getAdvancements() {
-        return Nms.resources().getAdvancements();
+        return Nms.advancements();
     }
 
     private volatile net.minecraft.world.clock.ServerClockManager clocks;
@@ -436,13 +436,13 @@ final class ShadowServer extends DedicatedServer {
 
     @Override
     public RecipeManager getRecipeManager() {
-        return Nms.resources().getRecipeManager();
+        return Nms.recipes();
     }
 
-    /** Mojang's command dispatcher of the full server resources (BetterHud registers its commands there while it loads). */
+    /** Mojang's own command dispatcher (BetterHud registers its commands there while it loads). */
     @Override
     public net.minecraft.commands.Commands getCommands() {
-        return Nms.resources().getCommands();
+        return Nms.commands();
     }
 
     @Override

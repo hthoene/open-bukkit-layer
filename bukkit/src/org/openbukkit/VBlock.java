@@ -97,12 +97,19 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
     }
 
     private void set(int state, boolean applyPhysics, String what) {
+        // CraftBukkit removes the old block entity first: no contents, experience, record or book drop.
+        set(state, applyPhysics, NativeProps.skipBlockEntityDrops(), what);
+    }
+
+    /** As the world's own {@code setType} and {@code setBlockData}: what the old block holds drops. */
+    void setDropping(int state, String what) {
+        set(state, true, 0, what);
+    }
+
+    private void set(int state, boolean applyPhysics, int drops, String what) {
         if (applyPhysics) PaperRefusals.blockPlace(state, this::stateId);
         int load = applyPhysics ? NativeAccess.preparePhysics(world, x, z) : 0;
-        // CraftBukkit removes the old block entity first: no contents, experience, record or book drop.
-        int mode = (applyPhysics ? SoulBlocks.SET_MODE_UPDATE : SoulBlocks.SET_MODE_NO_PHYSICS)
-                | NativeProps.skipBlockEntityDrops()
-                | load;
+        int mode = (applyPhysics ? SoulBlocks.SET_MODE_UPDATE : SoulBlocks.SET_MODE_NO_PHYSICS) | drops | load;
         int status = setOnce(state, mode);
         // Paper loads the chunk of a block a plugin sets (VoxelBench's chunk ticking test).
         if (status == SoulCore.STATUS_NOT_LOADED && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {

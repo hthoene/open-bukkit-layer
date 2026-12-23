@@ -195,6 +195,14 @@ final class EventStates {
         private boolean chain;
         /** Whether the layer alone fires the events one after the other, each through all its priorities, as Paper calls them. */
         private boolean inTurn;
+
+        private Runnable takenBack;
+        /** Runs on each event right before its first listener. */
+        private java.util.function.Consumer<Event> begin;
+        /** How many of the events {@link #begin} is done with. */
+        private int begun;
+
+        private boolean apart;
         /** Whether the last cancellable event alone decides (it starts with the state of those before it). */
         private boolean lastDecides;
 
@@ -243,6 +251,42 @@ final class EventStates {
             return this;
         }
 
+        /** {@link #follow} for a value {@code after} writes back. */
+        Fire follows(java.lang.foreign.ValueLayout layout, long at, java.util.function.DoubleConsumer set) {
+            follow(header, layout, at, set);
+            return this;
+        }
+
+        /** {@link #follows} for a yes or no. */
+        Fire followsFlag(long at, java.util.function.Consumer<Boolean> set) {
+            return follows(java.lang.foreign.ValueLayout.JAVA_INT, at, v -> set.accept(v != 0));
+        }
+
+        /** The events each speak for a part of the action: one that is cancelled leaves the others and the header. */
+        Fire apart() {
+            this.apart = true;
+            return this;
+        }
+
+        /** Runs {@code taken} when another plugin of the server took a cancelling back. */
+        Fire onTakenBack(Runnable taken) {
+            this.takenBack = taken;
+            return this;
+        }
+
+        /** Runs {@code begin} on each event of a chain right before its first listener, after all those before it. */
+        Fire beginning(java.util.function.Consumer<Event> begin) {
+            this.begin = begin;
+            return this;
+        }
+
+        private void begin(int index) {
+            if (begin != null && index >= begun) {
+                begun = index + 1;
+                begin.accept(events.get(index));
+            }
+        }
+
         /** Runs {@code done} after the {@code MONITOR} stage. */
         Fire then(Runnable done) {
             this.done = done;
@@ -265,10 +309,12 @@ final class EventStates {
         void allStages() {
             if (inTurn && after == null && events.size() > 1) {
                 boolean cancelled = false;
-                for (Event e : events) {
+                for (int i = 0; i < events.size(); i++) {
                     if (chain && cancelled) {
                         break;
                     }
+                    begin(i);
+                    Event e = events.get(i);
                     if (e instanceof Cancellable c) {
                         c.setCancelled(c.isCancelled() || cancelled);
                     }
@@ -302,6 +348,21 @@ final class EventStates {
             done();
         }
 
+        @Override
+        void adopt(boolean cancelled) {
+            for (Event e : events) {
+                if (e instanceof Cancellable c) {
+                    c.setCancelled(cancelled);
+                }
+            }
+            if (!cancelled) {
+                begun = events.size();
+            }
+            if (!cancelled && takenBack != null) {
+                takenBack.run();
+            }
+        }
+
         /** Whether the events up to {@code e} cancel the action. */
         private boolean next(boolean cancelled, Event e) {
             if (!(e instanceof Cancellable c)) {
@@ -312,11 +373,22 @@ final class EventStates {
 
         @Override
         void stage(EventPriority p) {
+            if (apart) {
+                for (Event e : events) {
+                    Layer.server.pluginManager.call(e, p);
+                }
+                if (p != EventPriority.MONITOR) {
+                    after.run();
+                }
+                return;
+            }
             boolean cancelled = false;
-            for (Event e : events) {
+            for (int i = 0; i < events.size(); i++) {
                 if (chain && cancelled) {
                     break;
                 }
+                begin(i);
+                Event e = events.get(i);
                 if (e instanceof Cancellable c) {
                     c.setCancelled(c.isCancelled() || cancelled);
                 }

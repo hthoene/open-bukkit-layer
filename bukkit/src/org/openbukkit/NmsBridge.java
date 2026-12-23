@@ -157,7 +157,10 @@ final class NmsBridge extends NmsWorldHost {
         if (stack == null || stack.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        return org.openbukkit.nms.Values.item(stack == null ? "" : VItemStack.snbt(stack));
+        VItemStack v = VItemStack.view(stack);
+        return v instanceof CraftItemStack c && c.handle != null
+                ? c.handle.copy()
+                : org.openbukkit.nms.Values.item(v.toSnbt());
     }
 
     static org.bukkit.inventory.ItemStack toBukkit(Object stack, boolean mirror) {
@@ -223,27 +226,16 @@ final class NmsBridge extends NmsWorldHost {
         v.handleSeen = Items.snapshot(c.handle);
     }
 
-    /** Mojang's items by {@code Material} ordinal, looked up once each (the registry is frozen). */
-    private static final net.minecraft.world.item.Item[] ITEMS =
-            new net.minecraft.world.item.Item[org.bukkit.Material.values().length];
-
     /** Mojang's stack for a server stack's state (a plain one without SNBT). */
     private static ItemStack mojang(VItemStack v) {
         if (v.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        if (v.plain()) {
-            org.bukkit.Material type = v.getType();
-            net.minecraft.world.item.Item item = ITEMS[type.ordinal()];
-            if (item == null) {
-                org.bukkit.NamespacedKey key = type.getKey();
-                item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
-                        Nms.id(key.getNamespace(), key.getKey()));
-                ITEMS[type.ordinal()] = item;
-            }
-            return new ItemStack(item, v.getAmount());
+        java.util.Map<String, Object> nbt = v.rawNbt();
+        if (!nbt.containsKey("components")) {
+            return Items.plain(v.getType(), v.getAmount());
         }
-        return org.openbukkit.nms.Values.item(v.rawSnbt());
+        return org.openbukkit.nms.Values.item(nbt);
     }
 
     static void joined(UUID player) {
@@ -1165,6 +1157,17 @@ final class NmsBridge extends NmsWorldHost {
     }
 
     @Override
+    public long[] itemStamps(UUID player, int count) {
+        if (SoulInventories.hostMinor() < 9 || Layer.server.players.get(player) == null) {
+            return null;
+        }
+        var s = Native.scratch();
+        MemorySegment data = s.alloc(8L * count);
+        int status = SoulInventories.player_stamps(Ctx.current(), s.uuid(player), s.items(data, count));
+        return status == SoulCore.STATUS_OK ? data.toArray(JAVA_LONG) : null;
+    }
+
+    @Override
     public boolean setItem(UUID player, String slot, String snbt) {
         VPlayer p = Layer.server.players.get(player);
         if (p == null) {
@@ -1296,10 +1299,38 @@ final class NmsBridge extends NmsWorldHost {
     }
 
     @Override
-    public void menuClose(Object player, Object menu) {
+    @SuppressWarnings("unchecked")
+    public <T> T menuDrag(Object player, Object menu, boolean single, java.util.Map<Integer, T> results, T rest) {
+        org.bukkit.inventory.InventoryView view = view(menu);
+        if (view == null || !Events.listens(org.bukkit.event.inventory.InventoryDragEvent.class)) {
+            return rest;
+        }
+        java.util.Map<Integer, org.bukkit.inventory.ItemStack> slots = new java.util.HashMap<>();
+        results.forEach((slot, stack) -> slots.put(slot, toBukkit(stack, false)));
+        org.bukkit.inventory.ItemStack left = toBukkit(rest, false);
+        var event = new org.bukkit.event.inventory.InventoryDragEvent(
+                view,
+                left.clone(),
+                toBukkit(((net.minecraft.world.inventory.AbstractContainerMenu) menu).getCarried(), false),
+                single,
+                slots);
+        Layer.server.pluginManager.callEvent(event);
+        if (event.getResult() == org.bukkit.event.Event.Result.DENY) {
+            return null;
+        }
+        org.bukkit.inventory.ItemStack now = event.getCursor();
+        if (now == null) {
+            return (T) ItemStack.EMPTY;
+        }
+        return now.equals(left) ? rest : (T) org.bukkit.craftbukkit.inventory.CraftItemStack.asNMSCopy(now);
+    }
+
+    @Override
+    public void menuClose(Object player, Object menu, String reason) {
         org.bukkit.inventory.InventoryView view = view(menu);
         if (view != null) {
-            Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(view));
+            Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
+                    view, org.bukkit.event.inventory.InventoryCloseEvent.Reason.valueOf(reason)));
         }
     }
 
@@ -1399,12 +1430,13 @@ final class NmsBridge extends NmsWorldHost {
         return menu == null ? null : view(menu);
     }
 
-    static boolean closePluginMenu(UUID player) {
-        return Nms.closePluginMenu(player);
+    static boolean closePluginMenu(UUID player, org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
+        return Nms.closePluginMenu(player, reason.name());
     }
 
-    static void dropPluginMenu(UUID player) {
-        Nms.dropPluginMenu(player);
+    static void dropPluginMenu(
+            UUID player, org.bukkit.event.inventory.InventoryCloseEvent.Reason reason, boolean quiet) {
+        Nms.dropPluginMenu(player, reason.name(), quiet);
     }
 
     static void retitle(org.bukkit.entity.HumanEntity player, String title) {

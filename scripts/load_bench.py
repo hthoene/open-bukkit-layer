@@ -262,6 +262,7 @@ def main():
     ap.add_argument("--gate", action="append", default=[], metavar="CALL=MAX",
                     help="fail when the Soulshale / Paper ratio of a VBench call is above MAX (repeatable)")
     args = ap.parse_args()
+    pt.run_gate()
     if args.vbench_runs < 1:
         ap.error("--vbench-runs must be at least 1")
     pt.CACHE_DIR = args.cache

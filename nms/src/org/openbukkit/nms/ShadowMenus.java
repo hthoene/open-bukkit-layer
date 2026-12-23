@@ -4,6 +4,7 @@ package org.openbukkit.nms;
 import io.netty.buffer.Unpooled;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -24,6 +25,7 @@ import net.minecraft.network.protocol.game.ServerboundSetBeaconPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -168,18 +170,26 @@ final class ShadowMenus {
         return true;
     }
 
+    /** Most packets of one player that run in a tick, far more than a client sends; the others wait in their order. */
+    private static final int PACKETS_PER_TICK = 128;
+
     /** The tick's packets of plugin menus. */
     static void handlePackets() {
-        for (Object[] e; (e = PACKETS.peek()) != null; ) {
+        Map<UUID, Integer> run = new java.util.HashMap<>();
+        for (var packets = PACKETS.iterator(); packets.hasNext(); ) {
+            Object[] e = packets.next();
+            if (run.merge((UUID) e[0], 1, Integer::sum) > PACKETS_PER_TICK) {
+                continue;
+            }
             try {
                 ServerPlayer p = Mirrors.player((UUID) e[0]);
                 if (p != null) {
                     ShadowInventories.settleAll();
                     handle(p, (Packet<?>) e[1]);
-                    ShadowInventories.syncAll();
+                    ShadowInventories.writeAll();
                 }
             } finally {
-                PACKETS.poll();
+                packets.remove();
             }
         }
     }
@@ -189,33 +199,95 @@ final class ShadowMenus {
         AbstractContainerMenu menu = p.containerMenu;
         if (packet instanceof ServerboundContainerClickPacket click) {
             if (menu.containerId != click.containerId() || p.isSpectator()) {
-                menu.sendAllDataToRemote();
+                ShadowInventories.inMenus(menu::sendAllDataToRemote);
                 return;
             }
-            if (click.containerInput() != ContainerInput.QUICK_CRAFT
-                    && !Nms.host()
-                            .menuClick(
-                                    p,
-                                    menu,
-                                    click.slotNum(),
-                                    click.buttonNum(),
-                                    click.containerInput().ordinal())) {
-                menu.sendAllDataToRemote();
+            if (click.containerInput() == ContainerInput.QUICK_CRAFT) {
+                drag(p, menu, click);
+                return;
+            }
+            if (!Nms.host()
+                    .menuClick(
+                            p,
+                            menu,
+                            click.slotNum(),
+                            click.buttonNum(),
+                            click.containerInput().ordinal())) {
+                ShadowInventories.inMenus(menu::sendAllDataToRemote);
                 return;
             }
         } else if (packet instanceof ServerboundContainerClosePacket) {
             if (menu == p.inventoryMenu) {
                 return;
             }
-            Nms.host().menuClose(p, menu);
+            Nms.host().menuClose(p, menu, "PLAYER");
             if (p.containerMenu != menu) {
                 return;
             }
             dropOfDead(p, menu);
         }
-        ShadowServer.handleNow(p.connection, (Packet<ServerGamePacketListener>) packet);
+        ShadowInventories.inMenus(
+                () -> ShadowServer.handleNow(p.connection, (Packet<ServerGamePacketListener>) packet));
         if (packet instanceof ServerboundContainerClosePacket) {
             Nms.host().transferViewers(menu, p.inventoryMenu, Nms.host().bukkitEntity(p));
+        }
+    }
+
+    /**
+     * A step of a drag. Its end over several slots is Bukkit's drag event, over one slot the click
+     * Mojang's menu runs it as. The cursor holds the old stack during the event, so a listener that
+     * closes the menu gets it back whole.
+     */
+    @SuppressWarnings("unchecked")
+    private static void drag(ServerPlayer p, AbstractContainerMenu menu, ServerboundContainerClickPacket click) {
+        Set<Slot> slots = (Set<Slot>) Fields.get(menu, AbstractContainerMenu.class, "quickcraftSlots");
+        ItemStack old = menu.getCarried();
+        ItemStack cursor = null;
+        if (AbstractContainerMenu.getQuickcraftHeader(click.buttonNum()) == AbstractContainerMenu.QUICKCRAFT_HEADER_END
+                && (int) Fields.get(menu, AbstractContainerMenu.class, "quickcraftStatus")
+                        == AbstractContainerMenu.QUICKCRAFT_HEADER_CONTINUE
+                && !slots.isEmpty()
+                && !old.isEmpty()) {
+            int type = (int) Fields.get(menu, AbstractContainerMenu.class, "quickcraftType");
+            boolean allowed;
+            if (slots.size() == 1) {
+                allowed = Nms.host()
+                        .menuClick(p, menu, slots.iterator().next().index, type, ContainerInput.PICKUP.ordinal());
+            } else {
+                Map<Integer, ItemStack> results = new java.util.TreeMap<>();
+                int left = old.getCount();
+                for (Slot slot : slots) {
+                    if (AbstractContainerMenu.canItemQuickReplace(slot, old, true)
+                            && slot.mayPlace(old)
+                            && (type == AbstractContainerMenu.QUICKCRAFT_TYPE_CLONE || old.getCount() >= slots.size())
+                            && menu.canDragTo(slot)) {
+                        int had = slot.getItem().getCount();
+                        int now = Math.min(
+                                had + AbstractContainerMenu.getQuickCraftPlaceCount(slots.size(), type, old),
+                                Math.min(old.getMaxStackSize(), slot.getMaxStackSize(old)));
+                        left -= now - had;
+                        results.put(slot.index, old.copyWithCount(now));
+                    }
+                }
+                ItemStack rest = left > 0 ? old.copyWithCount(left) : ItemStack.EMPTY;
+                ItemStack chosen = Nms.host()
+                        .menuDrag(p, menu, type == AbstractContainerMenu.QUICKCRAFT_TYPE_GREEDY, results, rest);
+                allowed = chosen != null;
+                cursor = chosen == rest ? null : chosen;
+            }
+            if (!allowed || p.containerMenu != menu) {
+                Fields.setInt(menu, AbstractContainerMenu.class, "quickcraftStatus", 0);
+                slots.clear();
+                if (p.containerMenu == menu) {
+                    ShadowInventories.inMenus(menu::sendAllDataToRemote);
+                }
+                return;
+            }
+        }
+        ShadowInventories.inMenus(
+                () -> ShadowServer.handleNow(p.connection, (Packet<ServerGamePacketListener>) (Packet<?>) click));
+        if (cursor != null) {
+            menu.setCarried(cursor);
         }
     }
 
@@ -228,11 +300,11 @@ final class ShadowMenus {
                 OPEN.remove(e.getKey(), e.getValue());
                 continue;
             }
-            menu.broadcastChanges();
+            ShadowInventories.inMenus(menu::broadcastChanges);
             // Paper: a menu that does not check the player's reach (checkReachable) stays valid.
             if (Boolean.TRUE.equals(Fields.get(menu, AbstractContainerMenu.class, "checkReachable"))
                     && !menu.stillValid(p)) {
-                close(p.getUUID());
+                close(p.getUUID(), "CANT_USE");
             }
         }
     }
@@ -244,21 +316,24 @@ final class ShadowMenus {
                 : null;
     }
 
-    /** Closes the plugin menu a player sees (Bukkit's {@code closeInventory}); false when none is open. */
-    static boolean close(UUID player) {
+    /**
+     * Closes the plugin menu a player sees (Bukkit's {@code closeInventory}) for a {@code
+     * InventoryCloseEvent.Reason}; false when none is open.
+     */
+    static boolean close(UUID player, String reason) {
         AbstractContainerMenu menu = menu(player);
         if (menu == null) {
             return false;
         }
         ServerPlayer p = (ServerPlayer) Mirrors.byUuid(player);
-        Nms.host().menuClose(p, menu);
+        Nms.host().menuClose(p, menu, reason);
         if (p.containerMenu == menu) {
             dropOfDead(p, menu);
             p.closeContainer();
             Nms.host().transferViewers(menu, p.inventoryMenu, Nms.host().bukkitEntity(p));
         }
         OPEN.remove(player);
-        ShadowInventories.syncAll();
+        ShadowInventories.writeAll();
         return true;
     }
 
@@ -277,17 +352,29 @@ final class ShadowMenus {
         }
     }
 
-    /** The server opens a menu of its own for a player: the plugin menu ends without a packet (the new screen replaces it). */
-    static void drop(UUID player) {
+    /**
+     * The server opens a menu of its own for a player ({@code OPEN_NEW}), or the player leaves
+     * ({@code CANT_USE}): the plugin menu ends without a packet; {@code quiet}: without its close
+     * event.
+     */
+    static void drop(UUID player, String reason, boolean quiet) {
         AbstractContainerMenu menu = menu(player);
-        OPEN.remove(player);
-        if (menu != null) {
-            ServerPlayer p = (ServerPlayer) Mirrors.byUuid(player);
-            dropOfDead(p, menu);
-            p.doCloseContainer();
-            Nms.host().transferViewers(menu, p.inventoryMenu, Nms.host().bukkitEntity(p));
-            ShadowInventories.syncAll();
+        if (menu == null) {
+            OPEN.remove(player);
+            return;
         }
+        ServerPlayer p = (ServerPlayer) Mirrors.byUuid(player);
+        if (!quiet) {
+            Nms.host().menuClose(p, menu, reason);
+            if (p.containerMenu != menu) {
+                return;
+            }
+        }
+        OPEN.remove(player);
+        dropOfDead(p, menu);
+        p.doCloseContainer();
+        Nms.host().transferViewers(menu, p.inventoryMenu, Nms.host().bukkitEntity(p));
+        ShadowInventories.writeAll();
     }
 
     /** A player left. */

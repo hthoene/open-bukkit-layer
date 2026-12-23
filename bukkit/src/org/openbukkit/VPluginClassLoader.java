@@ -43,12 +43,14 @@ public abstract class VPluginClassLoader extends URLClassLoader implements Confi
 
     /** A class of this plugin as the layer loads it: rewritten for the current API ({@code UnsafeValues.processClass}). */
     byte[] process(String name, byte[] bytes) {
+        PlayerRecords.scan(bytes);
         if (legacyMaterials) {
             bytes = LegacyMaterialCalls.rewrite(bytes, this);
         }
         bytes = LegacyNames.rewrite(bytes, getParent(), this);
         bytes = Detached.rewrite(bytes);
         bytes = ListenerCalls.rewrite(bytes, this);
+        bytes = PluginExit.rewrite(bytes, this);
         if (legacy != null) {
             bytes = legacy.rewrite(name, bytes);
         }

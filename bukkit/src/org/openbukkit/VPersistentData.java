@@ -130,7 +130,36 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
                     "The found tag instance (" + p.getClass().getSimpleName() + ") cannot store "
                             + type.getPrimitiveType().getSimpleName());
         }
-        return p;
+        return own(p);
+    }
+
+    /**
+     * A value as only its container holds it (as Paper's, which stores and reads copies): arrays
+     * and containers copied, so that a plugin changing its own never changes a stored one.
+     */
+    @SuppressWarnings("unchecked")
+    private static <P> P own(P v) {
+        Object o = switch (v) {
+            case byte[] a -> a.clone();
+            case int[] a -> a.clone();
+            case long[] a -> a.clone();
+            case VPersistentData d -> d.copy();
+            case PersistentDataContainer[] a -> {
+                PersistentDataContainer[] c = a.clone();
+                for (int i = 0; i < c.length; i++) {
+                    c[i] = own(c[i]);
+                }
+                yield c;
+            }
+            case List<?> l
+            when !l.isEmpty() && !(l.getFirst() instanceof Number || l.getFirst() instanceof String) -> {
+                List<Object> c = new ArrayList<>(l.size());
+                l.forEach(x -> c.add(own(x)));
+                yield c;
+            }
+            default -> v;
+        };
+        return (P) o;
     }
 
     /** As Paper: a null key or type is an IllegalArgumentException. */
@@ -189,7 +218,7 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
             throw new IllegalArgumentException("The value of " + key + " is not a "
                     + type.getPrimitiveType().getSimpleName());
         }
-        return type.fromPrimitive(p, this);
+        return type.fromPrimitive(own(p), this);
     }
 
     /** A stored value as the primitive type, converting NBT number forms; null when it does not fit. */

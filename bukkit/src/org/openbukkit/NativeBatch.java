@@ -40,6 +40,7 @@ final class NativeBatch {
         static final boolean HOLDERS = on(SoulInventories.NAME, SoulInventories.MAJOR, 6);
         static final boolean MAX_STACK = on(SoulInventories.NAME, SoulInventories.MAJOR, 7);
         static final boolean CONTENTS = on(SoulInventories.NAME, SoulInventories.MAJOR, 8);
+        static final boolean ROLLED = on(SoulInventories.NAME, SoulInventories.MAJOR, 10);
         static final boolean BLOCKS = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 10);
         static final boolean WORLDS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 17);
         static final boolean PLAYERS = on(SoulPlayers.NAME, SoulPlayers.MAJOR, 15);
@@ -129,6 +130,23 @@ final class NativeBatch {
      * copies; null when the server refused. A stack without components comes without SNBT.
      */
     static VItemStack[] stacks(Holder holder, int first, int count) {
+        return stacks(holder, first, count, false);
+    }
+
+    /**
+     * {@link #stacks} as {@code Container.getItem} reads them: a loot table the container still has is
+     * rolled first. It stays in an event that lends its world read-only.
+     */
+    static VItemStack[] rolledStacks(Holder holder, int first, int count) {
+        return stacks(holder, first, count, Has.ROLLED);
+    }
+
+    private static void rollLoot(Holder holder, int first, int count) {
+        var s = Native.scratch();
+        SoulInventories.roll_loot(Ctx.current(), holder.record(s), first, count, s.alloc(1));
+    }
+
+    private static VItemStack[] stacks(Holder holder, int first, int count, boolean rolled) {
         if (!Has.CONTENTS) {
             String[] snbt = slots(holder, first, count);
             if (snbt == null) {
@@ -144,7 +162,13 @@ final class NativeBatch {
         long size = SoulInventories.SlotContent.SIZE;
         MemorySegment data = s.alloc(size * Math.max(count, 1));
         data.fill((byte) 0);
-        int status = SoulInventories.slot_contents(Ctx.current(), holder.record(s), first, s.items(data, count));
+        int status = rolled
+                ? SoulInventories.rolled_slot_contents(Ctx.current(), holder.record(s), first, s.items(data, count))
+                : SoulInventories.slot_contents(Ctx.current(), holder.record(s), first, s.items(data, count));
+        if (rolled && status == SoulCore.STATUS_WRONG_PHASE) {
+            rollLoot(holder, first, count);
+            return stacks(holder, first, count, false);
+        }
         if (status != SoulCore.STATUS_OK) {
             return null;
         }
@@ -186,28 +210,24 @@ final class NativeBatch {
         if (Has.CONTENTS) {
             return setContents(holder, first, stacks);
         }
-        long[] handles = new long[stacks.length];
-        try {
+        try (StackHandles made = new StackHandles(stacks.length, Api::stack)) {
+            long[] handles = new long[stacks.length];
             for (int i = 0; i < stacks.length; i++) {
-                handles[i] = handle(stacks[i]);
+                handles[i] = stacks[i] == null ? SoulCore.ITEM_STACK_EMPTY : made.of(VItemStack.view(stacks[i]));
             }
             var s = Native.scratch();
             MemorySegment data = s.alloc(8L * Math.max(handles.length, 1));
             MemorySegment.copy(handles, 0, data, JAVA_LONG, 0, handles.length);
             return SoulInventories.set_slots(Ctx.current(), holder.record(s), first, s.items(data, handles.length));
-        } finally {
-            for (long h : handles) {
-                Api.release(h);
-            }
         }
     }
 
     /** {@link #setSlots} with a stack without components as its item and count, without SNBT. */
     private static int setContents(Holder holder, int first, ItemStack[] stacks) {
         int n = stacks.length;
-        // Handles first: making one may use the scratch memory.
-        long[] handles = handles(stacks);
-        try {
+        try (StackHandles made = new StackHandles(n, Api::stack)) {
+            // Handles first: making one may use the scratch memory.
+            long[] handles = handles(stacks, made);
             long size = SoulInventories.SlotContent.SIZE;
             var s = Native.scratch();
             // The records straight into the scratch memory.
@@ -218,7 +238,7 @@ final class NativeBatch {
                 int id = 0;
                 int count = 0;
                 if (handle == SoulCore.ITEM_STACK_EMPTY && stack != null && !stack.isEmpty()) {
-                    VItemStack v = VItemStack.of(stack);
+                    VItemStack v = VItemStack.view(stack);
                     id = Math.max(v.plainItemId(), 0);
                     count = id > 0 ? v.getAmount() : 0;
                 }
@@ -228,8 +248,6 @@ final class NativeBatch {
                 data.set(JAVA_LONG, at + SoulInventories.SlotContent.stack, handle);
             }
             return SoulInventories.set_slot_contents(Ctx.current(), holder.record(s), first, s.items(data, n));
-        } finally {
-            release(handles);
         }
     }
 
@@ -238,34 +256,25 @@ final class NativeBatch {
      * the first of them.
      */
     static void checkStacks(ItemStack[] stacks) {
-        release(handles(stacks));
+        try (StackHandles made = new StackHandles(stacks.length, Api::stack)) {
+            handles(stacks, made);
+        }
     }
 
-    /** The handles of the stacks with components (0 for the others); null without any. */
-    private static long[] handles(ItemStack[] stacks) {
+    /** The handles of the stacks with components (0 for the others) out of {@code made}; null without any. */
+    private static long[] handles(ItemStack[] stacks, StackHandles made) {
         long[] handles = null;
-        try {
-            for (int i = 0; i < stacks.length; i++) {
-                ItemStack stack = stacks[i];
-                if (stack != null && !stack.isEmpty() && VItemStack.of(stack).plainItemId() <= 0) {
+        for (int i = 0; i < stacks.length; i++) {
+            ItemStack stack = stacks[i];
+            if (stack != null && !stack.isEmpty()) {
+                VItemStack v = VItemStack.view(stack);
+                if (v.plainItemId() <= 0) {
                     if (handles == null) handles = new long[stacks.length];
-                    Native.scratch();
-                    handles[i] = handle(stack);
+                    handles[i] = made.of(v);
                 }
             }
-            return handles;
-        } catch (RuntimeException e) {
-            release(handles);
-            throw e;
         }
-    }
-
-    private static void release(long[] handles) {
-        if (handles != null) {
-            for (long h : handles) {
-                Api.release(h);
-            }
-        }
+        return handles;
     }
 
     /**
@@ -288,11 +297,6 @@ final class NativeBatch {
             return MISSING;
         }
         return SoulInventories.set_holder_max_stack(Ctx.current(), holder.record(Native.scratch()), max);
-    }
-
-    /** A new stack handle of a Bukkit stack (the empty stack for null or air). */
-    private static long handle(ItemStack item) {
-        return item == null || item.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : Api.stack(VItemStack.snbt(item));
     }
 
     /** An offer as the host pushes it: the stack handles are the layer's until it releases them. */

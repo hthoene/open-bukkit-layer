@@ -101,8 +101,8 @@ final class ContainerEvents {
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.SmeltEvent.pos));
         ItemStack result = WorldEvents.stack(e, SoulEvents.SmeltEvent.result);
-        FurnaceSmeltEvent event =
-                new FurnaceSmeltEvent(block, WorldEvents.stack(e, SoulEvents.SmeltEvent.input), result);
+        FurnaceSmeltEvent event = new FurnaceSmeltEvent(
+                block, WorldEvents.stack(e, SoulEvents.SmeltEvent.input), result, CookEvents.cooking(e));
         return EventStates.Fire.of(e, event, stackBack(e, SoulEvents.SmeltEvent.result, event::getResult, result));
     }
 
@@ -112,17 +112,24 @@ final class ContainerEvents {
             return null;
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.FuelBurnEvent.pos));
-        FurnaceBurnEvent event = new FurnaceBurnEvent(
-                block,
-                WorldEvents.stack(e, SoulEvents.FuelBurnEvent.fuel),
-                e.get(JAVA_INT, SoulEvents.FuelBurnEvent.burn_ticks));
+        return burning(
+                e,
+                new FurnaceBurnEvent(
+                        block,
+                        WorldEvents.stack(e, SoulEvents.FuelBurnEvent.fuel),
+                        e.get(JAVA_INT, SoulEvents.FuelBurnEvent.burn_ticks)));
+    }
+
+    static Events.State burning(MemorySegment e, FurnaceBurnEvent event) {
         return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, SoulEvents.FuelBurnEvent.burn_ticks, event.getBurnTime());
-            if (!event.isBurning()) {
-                event.setCancelled(true);
-                e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
-            }
-        });
+                    e.set(JAVA_INT, SoulEvents.FuelBurnEvent.burn_ticks, event.getBurnTime());
+                    if (!event.isBurning()) {
+                        event.setCancelled(true);
+                        e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
+                    }
+                })
+                .follows(JAVA_INT, SoulEvents.FuelBurnEvent.burn_ticks, v -> event.setBurnTime((int) v))
+                .onTakenBack(() -> event.setBurning(true));
     }
 
     private static Events.State extract(MemorySegment e) {
@@ -135,7 +142,10 @@ final class ContainerEvents {
         FurnaceExtractEvent event = new FurnaceExtractEvent(
                 p, block, item, item.getAmount(), e.get(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience));
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience, event.getExpToDrop()));
+                        e,
+                        event,
+                        () -> e.set(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience, event.getExpToDrop()))
+                .follows(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience, v -> event.setExpToDrop((int) v));
     }
 
     private static Events.State brew(MemorySegment e) {
@@ -159,7 +169,7 @@ final class ContainerEvents {
         BrewEvent event = new BrewEvent(block, inventory, results, stand.getFuelLevel());
         return EventStates.Fire.of(e, event, () -> {
             if (!event.getResults().equals(before)) {
-                WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BrewEvent.results_out), event.getResults());
+                WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BrewEvent.results_out), event.getResults(), true);
                 before.clear();
                 event.getResults().forEach(r -> before.add(r == null ? null : r.clone()));
             }
@@ -214,7 +224,10 @@ final class ContainerEvents {
             return null;
         }
         InventoryMoveItemEvent move = new InventoryMoveItemEvent(from, item, to, sourceMoves);
-        return EventStates.Fire.of(e, move);
+        if (!NativeProps.hasEvents53()) {
+            return EventStates.Fire.of(e, move);
+        }
+        return EventStates.Fire.of(e, move, stackBack(e, SoulEvents.ItemMoveEvent.item, move::getItem, item));
     }
 
     /** The first slot of an inventory holding a stack like this one; -1 for none. */

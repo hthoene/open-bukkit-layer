@@ -2,7 +2,6 @@
 package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import com.destroystokyo.paper.event.player.PlayerAttackEntityCooldownResetEvent;
@@ -157,20 +156,55 @@ final class PaperEvents {
     private static final class MadeDrops extends Events.State {
         private final BlockDropItemEvent event;
         private final List<Item> made;
+        /** The drops this event took out ({@link Followed#keep}). */
+        private final boolean[] taken;
 
         MadeDrops(MemorySegment e, BlockDropItemEvent event) {
             super(e);
             this.event = event;
             made = List.copyOf(event.getItems());
+            taken = new boolean[made.size()];
+            event.setCancelled(cancelled());
+        }
+
+        @Override
+        void adopt(boolean cancelled) {
+            event.setCancelled(cancelled);
         }
 
         @Override
         void stage(EventPriority priority) {
-            Layer.server.pluginManager.call(event, priority);
             MemorySegment add = WorldEvents.items(header, SoulEvents.BlockDropEvent.add, 1);
+            others(add);
+            Layer.server.pluginManager.call(event, priority);
+            // A cancelled list leaves the native event's experience; only taking a cancel back goes there.
+            if (!event.isCancelled()) cancel(false);
             for (int i = 0; i < made.size(); i++) {
                 boolean kept = !event.isCancelled() && event.getItems().contains(made.get(i));
-                add.set(JAVA_BYTE, i, kept ? (byte) 1 : (byte) 0);
+                Followed.keep(add, i, kept, taken);
+            }
+        }
+
+        /**
+         * Drops another plugin of the server took out are not in the event's list, so no listener
+         * gives them to somebody a second time. One it gives back is in it again; of a cancelled
+         * list only those drop.
+         */
+        private void others(MemorySegment add) {
+            List<Item> items = event.getItems();
+            boolean back = false;
+            for (int i = 0; i < made.size(); i++) back |= Followed.restored(add, i, taken);
+            if (back && event.isCancelled()) {
+                event.setCancelled(false);
+                items.clear();
+            }
+            for (int i = 0; i < made.size(); i++) {
+                Item item = made.get(i);
+                if (add.get(java.lang.foreign.ValueLayout.JAVA_BYTE, i) == 0) {
+                    if (!taken[i]) items.remove(item);
+                } else if (!items.contains(item)) {
+                    items.add(item);
+                }
             }
         }
 

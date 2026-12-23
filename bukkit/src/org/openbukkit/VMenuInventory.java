@@ -6,6 +6,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
 
 /**
  * The container part of a menu the server opened for a player (a chest, a furnace, its own
@@ -169,7 +170,27 @@ public abstract class VMenuInventory extends VInventory {
 
     @Override
     int contentsSize() {
-        return type == InventoryType.CRAFTER ? VInventoryView.CRAFTER_GRID : size;
+        return switch (type) {
+            case CRAFTER, ANVIL, GRINDSTONE, SMITHING, CARTOGRAPHY, LOOM, STONECUTTER -> size - 1;
+            default -> size;
+        };
+    }
+
+    @Override
+    boolean hasFreeSlots() {
+        return type != InventoryType.CRAFTING && type != InventoryType.WORKBENCH;
+    }
+
+    /** As on Paper: a crafting inventory has air in its empty slots, any other one null. */
+    @Override
+    public ItemStack[] getContents() {
+        ItemStack[] out = super.getContents();
+        if (!hasFreeSlots()) {
+            for (int i = 0; i < out.length; i++) {
+                if (out[i] == null) out[i] = VItemStack.empty();
+            }
+        }
+        return out;
     }
 
     /** The kind's inventory interface (its named slots) of a menu type, null for a plain one. */

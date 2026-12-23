@@ -58,6 +58,15 @@ final class NativeProps {
         static final boolean EVENTS_47 = on(SoulEvents.NAME, SoulEvents.MAJOR, 47);
         static final boolean EVENTS_48 = on(SoulEvents.NAME, SoulEvents.MAJOR, 48);
         static final boolean EVENTS_49 = on(SoulEvents.NAME, SoulEvents.MAJOR, 49);
+        static final boolean EVENTS_50 = on(SoulEvents.NAME, SoulEvents.MAJOR, 50);
+        static final boolean EVENTS_52 = on(SoulEvents.NAME, SoulEvents.MAJOR, 52);
+        static final boolean EVENTS_53 = on(SoulEvents.NAME, SoulEvents.MAJOR, 53);
+        static final boolean EVENTS_55 = on(SoulEvents.NAME, SoulEvents.MAJOR, 55);
+        static final boolean EVENTS_57 = on(SoulEvents.NAME, SoulEvents.MAJOR, 57);
+        static final boolean EVENTS_59 = on(SoulEvents.NAME, SoulEvents.MAJOR, 59);
+        static final boolean ENTITIES_27 = on(SoulEntities.NAME, SoulEntities.MAJOR, 27);
+        static final boolean ENTITIES_28 = on(SoulEntities.NAME, SoulEntities.MAJOR, 28);
+        static final boolean BLOCKS_16 = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 16);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -196,6 +205,54 @@ final class NativeProps {
         return Has.EVENTS_49;
     }
 
+    /** Events 1.50: deaths are asked about, with all their values, before anything of them happens. */
+    static boolean hasEvents50() {
+        return Has.EVENTS_50;
+    }
+
+    /** Events 1.52: a compost event says by how many levels the item raises the composter. */
+    static boolean hasEvents52() {
+        return Has.EVENTS_52;
+    }
+
+    /**
+     * Events 1.53: a drag's resulting stacks and the rest on the cursor, which can be changed as
+     * a moved item, an enchantment's item, cost and enchantments can.
+     */
+    static boolean hasEvents53() {
+        return Has.EVENTS_53;
+    }
+
+    /** Events 1.55: the message of a chat command is asked for, whoever runs it. */
+    static boolean hasEvents55() {
+        return Has.EVENTS_55;
+    }
+
+    /** Entities 1.27: sitting mobs and jumping players. */
+    static boolean hasEntities27() {
+        return Has.ENTITIES_27;
+    }
+
+    /** Entities 1.28: the seed and records of a vehicle's loot, the name of a cart's command block. */
+    static boolean hasEntities28() {
+        return Has.ENTITIES_28;
+    }
+
+    /** Blocks 1.16: the seed and records of a container's loot. */
+    static boolean hasBlocks16() {
+        return Has.BLOCKS_16;
+    }
+
+    /** Events 1.57: the damage event reports the last hit's damage while within its cool-down. */
+    static boolean hasEvents57() {
+        return Has.EVENTS_57;
+    }
+
+    /** Events 1.59: the splash events name what the potion hit, and a breaking potion's water has its own. */
+    static boolean hasEvents59() {
+        return Has.EVENTS_59;
+    }
+
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */
     static boolean hasVelocity() {
         return Has.ENTITIES_16;
@@ -325,6 +382,12 @@ final class NativeProps {
         return Api.number(VEntityGameActs.value(e, prop, what));
     }
 
+    /** An integer property, with all its 64 bits. */
+    static long propLong(Entity e, int prop, String what) {
+        entities(what);
+        return VEntityGameActs.value(e, prop, what).get(JAVA_LONG, SoulCore.Value.i);
+    }
+
     static void setProp(Entity e, int prop, long value, String what) {
         entities(what);
         VEntityGameActs.set(e, prop, integer(value), what);
@@ -360,6 +423,15 @@ final class NativeProps {
                 tile,
                 what,
                 () -> Api.number(blockValue(tile.getWorld(), tile.getX(), tile.getY(), tile.getZ(), prop, what)));
+    }
+
+    /** An integer property, with all its 64 bits. */
+    static long blockLong(org.bukkit.block.BlockState tile, int prop, String what) {
+        return withBlock(
+                tile,
+                what,
+                () -> blockValue(tile.getWorld(), tile.getX(), tile.getY(), tile.getZ(), prop, what)
+                        .get(JAVA_LONG, SoulCore.Value.i));
     }
 
     static UUID blockUuid(org.bukkit.block.BlockState tile, int prop, String what) {

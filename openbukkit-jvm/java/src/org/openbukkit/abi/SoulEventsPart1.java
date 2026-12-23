@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.49, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.60, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -52,6 +52,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_PLAYER_UNTRACK_ENTITY = 324;
     public static final int EVENT_BLOCK_COMMAND = 325;
     public static final int EVENT_PLAYER_RESPAWN_LOCATION = 326;
+    public static final int EVENT_COMMAND_MESSAGE = 327;
     public static final int EVENT_PLAYER_FOOD_LEVEL_CHANGE = 291;
     public static final int EVENT_PLAYER_BUCKET = 292;
     public static final int EVENT_PLAYER_LOCALE_CHANGE = 293;
@@ -120,10 +121,13 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_ENTITY_INSIDE_BLOCK = 553;
     public static final int EVENT_SLIME_PATHFIND = 554;
     public static final int EVENT_PLAYER_NATURAL_SPAWN = 555;
+    public static final int EVENT_ENTITY_DYING = 556;
+    public static final int EVENT_ENTITY_LOAD_CROSSBOW = 557;
     public static final int EVENT_PROJECTILE_LAUNCH = 769;
     public static final int EVENT_PROJECTILE_HIT = 770;
     public static final int EVENT_POTION_SPLASH = 771;
     public static final int EVENT_AREA_EFFECT_CLOUD_APPLY = 772;
+    public static final int EVENT_POTION_WATER_SPLASH = 773;
     public static final int EVENT_VEHICLE_ENTER = 1025;
     public static final int EVENT_VEHICLE_EXIT = 1026;
     public static final int EVENT_VEHICLE_CREATE = 1027;
@@ -283,6 +287,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int SUBSCRIBE_FLAG_BATCH_ONCE = 16;
     public static final int SUBSCRIBE_FLAG_SOLE = 32;
     public static final int SUBSCRIBE_FLAG_NOT_SOLE = 64;
+    public static final int SUBSCRIBE_FLAG_BATCH_STOPS = 128;
 
     // Constants item_frame_action.
     public static final int ITEM_FRAME_ACTION_PLACE = 0;
@@ -349,6 +354,15 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
 
     // Constants chat_format.
     public static final int CHAT_FORMAT_CHAT_LINE = 2;
+
+    // Constants level_fate.
+    public static final int LEVEL_FATE_WITH_INVENTORY = 0;
+    public static final int LEVEL_FATE_KEEP = 1;
+    public static final int LEVEL_FATE_RESET = 2;
+
+    // Constants potion_water.
+    public static final int POTION_WATER_EXTINGUISH = 1;
+    public static final int POTION_WATER_REHYDRATE = 2;
 
     // Constants spawn_reason.
     public static final int SPAWN_REASON_DEFAULT = 0;
@@ -1224,7 +1238,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     /** Record PlayerDeathEvent: layout, size and field offsets. */
     public static final class PlayerDeathEvent {
         private PlayerDeathEvent() {}
-        public static final long SIZE = 96;
+        public static final long SIZE = 192;
         public static final long header = 0;
         public static final long world = 12;
         public static final long player = 24;
@@ -1233,6 +1247,21 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final long message = 64;
         public static final long message_out = 80;
         public static final long keep_inventory = 88;
+        public static final long level_fate = 92;
+        public static final long drops = 96;
+        public static final long drops_out = 112;
+        public static final long experience = 120;
+        public static final long new_level = 124;
+        public static final long new_total_experience = 128;
+        public static final long new_experience = 132;
+        public static final long sound = 136;
+        public static final long sound_source = 140;
+        public static final long sound_volume = 144;
+        public static final long sound_pitch = 148;
+        public static final long play_sound = 152;
+        public static final long revive_health = 160;
+        public static final long full_message = 168;
+        public static final long screen_message_out = 184;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -1244,7 +1273,22 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             SoulCore.Str.LAYOUT.withName("message"),
             ADDRESS.withName("message_out"),
             JAVA_INT.withName("keep_inventory"),
-            MemoryLayout.paddingLayout(4)).withName("PlayerDeathEvent");
+            JAVA_INT.withName("level_fate"),
+            SoulCore.Items.LAYOUT.withName("drops"),
+            ADDRESS.withName("drops_out"),
+            JAVA_INT.withName("experience"),
+            JAVA_INT.withName("new_level"),
+            JAVA_INT.withName("new_total_experience"),
+            JAVA_INT.withName("new_experience"),
+            JAVA_INT.withName("sound"),
+            JAVA_INT.withName("sound_source"),
+            JAVA_FLOAT.withName("sound_volume"),
+            JAVA_FLOAT.withName("sound_pitch"),
+            JAVA_INT.withName("play_sound"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_DOUBLE.withName("revive_health"),
+            SoulCore.Str.LAYOUT.withName("full_message"),
+            ADDRESS.withName("screen_message_out")).withName("PlayerDeathEvent");
     }
 
     /** Record PlayerWorldEvent: layout, size and field offsets. */
@@ -1349,52 +1393,6 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             SoulCore.Uuid.LAYOUT.withName("player"),
             SoulCore.Str.LAYOUT.withName("id"),
             SoulCore.Str.LAYOUT.withName("payload")).withName("CustomClickEvent");
-    }
-
-    /** Record FoodLevelEvent: layout, size and field offsets. */
-    public static final class FoodLevelEvent {
-        private FoodLevelEvent() {}
-        public static final long SIZE = 48;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long food_level = 32;
-        public static final long item = 40;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("food_level"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("item")).withName("FoodLevelEvent");
-    }
-
-    /** Record BucketEvent: layout, size and field offsets. */
-    public static final class BucketEvent {
-        private BucketEvent() {}
-        public static final long SIZE = 96;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long player = 24;
-        public static final long action = 40;
-        public static final long hand = 44;
-        public static final long pos = 48;
-        public static final long clicked = 60;
-        public static final long face = 72;
-        public static final long bucket = 80;
-        public static final long result = 88;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("action"),
-            JAVA_INT.withName("hand"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            SoulCore.BlockPos.LAYOUT.withName("clicked"),
-            JAVA_INT.withName("face"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("bucket"),
-            JAVA_LONG.withName("result")).withName("BucketEvent");
     }
 
 }

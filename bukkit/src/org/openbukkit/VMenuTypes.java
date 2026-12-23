@@ -35,11 +35,24 @@ public final class VMenuTypes {
         }
         return switch (path) {
             case "generic_3x3" -> new Object[] {InventoryType.DISPENSER, 9};
-            case "crafter_3x3" -> new Object[] {InventoryType.CRAFTER, 9};
             case "hopper" -> new Object[] {InventoryType.HOPPER, 5};
             case "shulker_box" -> new Object[] {InventoryType.SHULKER_BOX, 27};
             default -> null;
         };
+    }
+
+    /** The title of a menu its plugin gives none: the block's name. */
+    private static Component defaultTitle(String path) {
+        String name = switch (path) {
+            case "generic_9x6" -> "chestDouble";
+            case "generic_3x3" -> "dispenser";
+            case "crafter_3x3" -> "crafter";
+            case "shulker_box" -> "shulkerBox";
+            case "brewing_stand" -> "brewing";
+            case "beacon", "blast_furnace", "furnace", "hopper", "lectern", "smoker" -> path;
+            default -> "chest";
+        };
+        return Component.translatable("container." + name);
     }
 
     /** The default title of a workstation a plugin may open; null for the other menus. */
@@ -218,6 +231,7 @@ public final class VMenuTypes {
             if (location != null && org.openbukkit.abi.SoulMenuTargets.available())
                 view.target = VMenuTarget.capture(view.top);
             if (view.target != null) view.target.reserve(view);
+            else MenuEvents.buildCrafter(view);
             return view;
         }
 
@@ -233,13 +247,12 @@ public final class VMenuTypes {
                 if (path.equals("beacon") && state instanceof org.bukkit.block.Beacon) {
                     VMenuInventory inv = VMenuInventory.create(player, type.key.toString());
                     inv.bound = location.getBlock().getLocation();
-                    return VInventoryView.create(
-                            player, inv, title != null ? title : InventoryType.BEACON.defaultTitle());
+                    return VInventoryView.create(player, inv, title != null ? title : defaultTitle(path));
                 }
             }
             if (path.equals("beacon")) {
                 VMenuInventory inv = VMenuInventory.create(player, type.key.toString());
-                return VInventoryView.create(player, inv, title == null ? InventoryType.BEACON.defaultTitle() : title);
+                return VInventoryView.create(player, inv, title == null ? defaultTitle(path) : title);
             }
             if (switch (path) {
                 case "furnace", "blast_furnace", "smoker", "brewing_stand", "lectern", "crafter_3x3" -> true;
@@ -257,14 +270,15 @@ public final class VMenuTypes {
                         Materials.state(org.bukkit.Material.valueOf(block.toUpperCase(java.util.Locale.ROOT))),
                         nbt);
                 VBlockInventory inv = VBlockInventory.create(state, id, false);
-                return VInventoryView.create(
-                        player, inv, title == null ? inv.getType().defaultTitle() : title);
+                return VInventoryView.create(player, inv, title == null ? defaultTitle(path) : title);
             }
             Object[] storage = storage(path);
             if (storage != null) {
-                VCustomInventory inv =
-                        VCustomInventory.create((InventoryType) storage[0], (int) storage[1], null, title);
-                return VInventoryView.create(player, inv, inv.title);
+                VCustomInventory inv = VCustomInventory.create(
+                        (InventoryType) storage[0], (int) storage[1], null, title == null ? defaultTitle(path) : title);
+                VInventoryView view = VInventoryView.create(player, inv, inv.title);
+                view.ofMenuType = true;
+                return view;
             }
             if (path.equals("merchant")) {
                 return VMerchant.view(player, merchant, title);

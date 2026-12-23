@@ -958,6 +958,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     public void setCanPickupItems(boolean pickup) {
         if (!(this instanceof org.bukkit.entity.Mob)) {
             keep(KEPT_PICKUP, pickup ? 1 : 0);
+            if (!pickup && this instanceof VPlayer) {
+                EntityEvents.blockPickups();
+            }
             return;
         }
         mergeNbt("{CanPickUpLoot:" + pickup + "}");
@@ -1011,10 +1014,15 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     @Override
     public void setVisibleByDefault(boolean visible) {
-        if (!visible && draft == null && isVisibleByDefault()) {
+        boolean changed = draft == null && isVisibleByDefault() != visible;
+        if (changed && !visible) {
             ApiEvents.hiddenByDefault(this);
         }
         setProp(SoulEntities.PROP_VISIBLE_BY_DEFAULT, visible ? 1 : 0, "Entity.setVisibleByDefault");
+        if (changed) {
+            // Paper's resetAndHideEntity and resetAndShowEntity
+            VPlayerViews.removed(uuid);
+        }
     }
 
     // ----- Creepers (NBT powered, Fuse, ExplosionRadius, ignited)
@@ -1051,7 +1059,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     private Entity detachedIgniter;
 
+    /** Of a creeper, or of a TNT minecart whose fuse burns. */
     public boolean isIgnited() {
+        if (this instanceof org.bukkit.entity.minecart.ExplosiveMinecart cart) {
+            return cart.getFuseTicks() > -1;
+        }
         Object value = VEntityKinds.nbt(this).get("ignited");
         return Boolean.TRUE.equals(value) || number(value) != 0;
     }

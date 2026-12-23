@@ -54,6 +54,9 @@ Step syntax (strings):
   probe <label> <query>    records a probe answer (ssprobe queries: player, perm, blocks, ...)
   run <label> <command>    records what a console command prints to the log
   data <label> <target>    records what `data get <target>` prints, as data (Paper's own keys left out)
+  rcon <label> <client> <command>
+                           records the answer to a command of that RCON client (a name; each has a
+                           connection of its own, kept open), of a scenario with "rcon": True
   log <label> <regex>      records the log lines so far that match (what a plugin reported at its start)
   motd <label>             records the server list entries of 8 requests (description, players)
   axiom <a|b> <packet> <JSON>
@@ -110,6 +113,44 @@ GAP_STATUSES = ("no-reference", "unsupported")
 
 def log(*a):
     print(*a, file=sys.stderr, flush=True)
+
+
+# ---------------------------------------------------------------- rcon
+
+RCON_PASSWORD = "scenario-test"
+# A server's RCON port above its game port.
+RCON_PORTS = 50
+
+
+class Rcon:
+    """One RCON connection."""
+
+    def __init__(self, port):
+        self.sock = socket.create_connection(("127.0.0.1", port), timeout=15)
+        if self._request(3, RCON_PASSWORD)[0] == -1:
+            raise RuntimeError("RCON login refused")
+
+    def _request(self, kind, body):
+        data = struct.pack("<ii", 7, kind) + body.encode() + b"\0\0"
+        self.sock.sendall(struct.pack("<i", len(data)) + data)
+        return self._packet()
+
+    def _read(self, n):
+        data = b""
+        while len(data) < n:
+            part = self.sock.recv(n - len(data))
+            if not part:
+                raise RuntimeError("the RCON connection was closed")
+            data += part
+        return data
+
+    def _packet(self):
+        data = self._read(struct.unpack("<i", self._read(4))[0])
+        return struct.unpack("<i", data[:4])[0], data[8:-2].decode(errors="replace")
+
+    def run(self, command):
+        """The answer (of one packet: at most 4096 characters)."""
+        return self._request(2, command)[1]
 
 
 # ---------------------------------------------------------------- text
@@ -266,6 +307,8 @@ class Side:
         self.bots = None
         # The bots of `join` steps by their prefix.
         self.guests = {}
+        # The RCON clients by name.
+        self.rcon = {}
         self.hung = False
         self.log_text = ""
         self.all_errors = self.errors = []
@@ -316,9 +359,12 @@ class Side:
             os.makedirs(os.path.dirname(full), exist_ok=True)
             with open(full, "wb" if isinstance(content, bytes) else "w") as fh:
                 fh.write(content if isinstance(content, bytes) else self.services.fill(content))
+        properties = dict(self.scenario.get("properties", {}))
+        if self.scenario.get("rcon"):
+            properties |= {"enable-rcon": "true", "rcon.password": RCON_PASSWORD, "rcon.port": self.port + RCON_PORTS}
         with open(os.path.join(self.work, "server.properties"), "w") as fh:
             fh.write(pt.PROPERTIES.format(port=self.port) + "gamemode=survival\nwhite-list=false\nenforce-whitelist=false\n"
-                     + "".join(f"{k}={v}\n" for k, v in self.scenario.get("properties", {}).items()))
+                     + "".join(f"{k}={v}\n" for k, v in properties.items()))
         with open(os.path.join(self.work, "eula.txt"), "w") as fh:
             fh.write("eula=true\n")
 
@@ -399,6 +445,8 @@ class Side:
         return {"error": "no probe answer"}
 
     def stop(self):
+        for client in self.rcon.values():
+            client.sock.close()
         for bots in [self.bots, *self.guests.values()]:
             if bots:
                 bots.quit()
@@ -553,6 +601,12 @@ def step(side, s, masks, drop=()):
         time.sleep(RUN_WAIT)
         lines = console_lines(side.server.text()[start:], masks, drop)
         return "data:" + label, [entity_data(l) for l in lines]
+    elif word == "rcon":
+        label, client, command = rest.split(" ", 2)
+        if client not in side.rcon:
+            side.rcon[client] = Rcon(side.port + RCON_PORTS)
+        return "rcon:" + label, [mask(line.replace("§", "&"), masks)
+                                  for line in side.rcon[client].run(command).split("\n")]
     elif word == "log":
         label, _, rx = rest.partition(" ")
         return "log:" + label, [l for l in console_lines(side.server.text(), masks, drop) if re.search(rx, l)]
@@ -1031,6 +1085,7 @@ def main():
     ap.add_argument("--lock", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugins.lock.json"))
     ap.add_argument("--pin", action="store_true", help="renew --lock for the fixed set (see plugin_lock.py) and stop")
     args = ap.parse_args()
+    pt.run_gate()
     if args.pin:
         names = sorted({p for s in sc.SCENARIOS + sc.FLOWS if s["name"] in sc.SUITE or s in sc.FLOWS
                         for p in s["plugins"] if ":" not in p})

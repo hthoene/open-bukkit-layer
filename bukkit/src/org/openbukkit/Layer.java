@@ -262,6 +262,9 @@ public final class Layer implements JvmPlugin {
         // Names (and provided names) of plugins that load again later: a plugin that needs one
         // loads again after it, as its classes come only then.
         Set<String> later = new HashSet<>();
+        if (CustomPermissions.beforePlugins()) {
+            CustomPermissions.load();
+        }
         List<Created> created = createAll(found, later);
         for (Created p : created) {
             try {
@@ -353,6 +356,9 @@ public final class Layer implements JvmPlugin {
         if (!bare) {
             out.add(SoulEvents.EVENT_PLAYER_LOGIN);
             out.add(SoulEvents.EVENT_PLAYER_COMMAND);
+            // A plugin's command runs instead of the server's of the same name for the console and
+            // RCON too, and an RCON sender gets its address here (ClientEvents.serverCommand).
+            out.add(SoulEvents.EVENT_SERVER_COMMAND);
             out.add(SoulEvents.EVENT_PLAYER_PLUGIN_MESSAGE);
             // Dialog callbacks (DialogAction.customClick) need the clicks without a listener.
             out.add(SoulEvents.EVENT_PLAYER_CUSTOM_CLICK);
@@ -808,8 +814,8 @@ public final class Layer implements JvmPlugin {
                 } catch (IllegalArgumentException e) {
                     Native.log(
                             SoulCore.LOG_LEVEL_WARN,
-                            "Plugin " + description.getFullName() + " tried to register permission " + p.getName()
-                                    + " but it is already registered");
+                            "Plugin " + description.getFullName() + " tried to register permission '" + p.getName()
+                                    + "' but it's already registered");
                 }
             }
             return new Created(c, plugin, loader);
@@ -1208,6 +1214,9 @@ public final class Layer implements JvmPlugin {
             // defaults
             org.bukkit.util.permissions.DefaultPermissions.registerCorePermissions();
             VanillaPermissions.register();
+            if (!CustomPermissions.beforePlugins()) {
+                CustomPermissions.load();
+            }
             server.getConsoleSender().recalculatePermissions();
             registerServerAliases();
             PaperCommands.start();
@@ -1316,6 +1325,7 @@ public final class Layer implements JvmPlugin {
             server.pluginManager.disablePlugins();
             SparkStats.disable();
             server.scheduler.cancelTasks(null);
+            org.openbukkit.jvm.Leftovers.runShutdownHooks(Layer.class.getClassLoader());
             return SoulCore.STATUS_OK;
         } finally {
             Ctx.set(previous);

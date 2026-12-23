@@ -2,6 +2,7 @@
 package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.openbukkit.Events.str;
 import static org.openbukkit.Events.uuid;
 import static org.openbukkit.WorldEvents.*;
@@ -159,6 +160,13 @@ final class MenuStates {
         }
 
         @Override
+        void adopt(boolean cancelled) {
+            if (event instanceof org.bukkit.event.Cancellable c) {
+                c.setCancelled(cancelled);
+            }
+        }
+
+        @Override
         void stage(EventPriority p) {
             Menu outer = current;
             current = this;
@@ -219,7 +227,7 @@ final class MenuStates {
             }
             if (NmsMode.running()) {
                 // Paper: the menu that is open closes before the new one's event.
-                NmsMode.closePluginMenu(player.getUniqueId());
+                NmsMode.closePluginMenu(player.getUniqueId(), InventoryCloseEvent.Reason.OPEN_NEW);
             }
             return new MenuOpen(e, player, menuView(player, e));
         }
@@ -283,7 +291,13 @@ final class MenuStates {
                     && (player.openView == null || !player.openView.openedDead)) {
                 return InventoryCloseEvent.Reason.DEATH;
             }
-            if ((flags & PaperEvents.MENU_UNUSABLE) != 0) return InventoryCloseEvent.Reason.CANT_USE;
+            if ((flags & PaperEvents.MENU_UNUSABLE) != 0) {
+                // Another player's inventory: that player left the world.
+                boolean left = player.openView != null
+                        && player.openView.top instanceof VPlayerInventory top
+                        && top != player.getInventory();
+                return left ? InventoryCloseEvent.Reason.UNLOADED : InventoryCloseEvent.Reason.CANT_USE;
+            }
             if ((flags & PaperEvents.MENU_WORLD_LEFT) != 0) return InventoryCloseEvent.Reason.UNLOADED;
             // Paper closes the menu of a player that left as one it can no longer use.
             if ((flags & PaperEvents.MENU_PLAYER_LEFT) != 0) return InventoryCloseEvent.Reason.CANT_USE;
@@ -322,8 +336,9 @@ final class MenuStates {
             view.cursor(cursor);
             ItemStack current = slot < 0 ? null : stack(e, SoulEvents.ClickEvent.item);
             InventoryType.SlotType slotType = view.getSlotType(slot);
-            InventoryAction action =
-                    view.crafterResult(slot) ? InventoryAction.NOTHING : action(type, current, cursor, slot);
+            InventoryAction action = view.crafterResult(slot) || swapsNothing(player, type, current, button)
+                    ? InventoryAction.NOTHING
+                    : action(type, current, cursor, slot);
             // The result slot of a smithing or cartography table: Paper's special click events.
             InventoryClickEvent event = MenuEvents.click(view, slotType, slot, type, action, button, current);
             if (event == null) {
@@ -334,11 +349,43 @@ final class MenuStates {
             }
             return new Click(e, player, view, event);
         }
+
+        /** Whether a number or off hand key was pressed over an empty slot with nothing in the key's slot. */
+        private static boolean swapsNothing(VPlayer player, ClickType type, ItemStack current, int key) {
+            if (type != ClickType.NUMBER_KEY && type != ClickType.SWAP_OFFHAND) return false;
+            if (current != null && !current.isEmpty()) return false;
+            ItemStack held = player.getInventory().getItem(key);
+            return held == null || held.isEmpty();
+        }
     }
 
     static final class Drag extends Menu {
-        Drag(MemorySegment e, InventoryDragEvent event) {
+        private final VPlayer player;
+        private final Runnable back;
+        /** The player's cursor while the event runs: Paper puts the rest there first and the event's afterwards. */
+        private ItemStack live;
+
+        Drag(MemorySegment e, VPlayer player, InventoryDragEvent event) {
             super(e, event);
+            this.player = player;
+            ItemStack rest = event.getCursor();
+            live = rest == null ? ItemStack.empty() : rest.clone();
+            back = NativeProps.hasEvents53()
+                    ? ContainerEvents.stackBack(e, SoulEvents.DragEvent.rest, event::getCursor, rest)
+                    : () -> {};
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            ItemStack outer = player.dragCursor;
+            player.dragCursor = live;
+            try {
+                super.stage(p);
+            } finally {
+                live = player.dragCursor;
+                player.dragCursor = outer;
+            }
+            back.run();
         }
 
         static Drag of(MemorySegment e) {
@@ -353,6 +400,15 @@ final class MenuStates {
             int n = count(e, SoulEvents.DragEvent.slots);
             MemorySegment list = items(e, SoulEvents.DragEvent.slots, JAVA_INT.byteSize());
             int type = e.get(JAVA_INT, SoulEvents.DragEvent.drag);
+            if (NativeProps.hasEvents53()) {
+                MemorySegment results = items(e, SoulEvents.DragEvent.results, JAVA_LONG.byteSize());
+                for (int i = 0; i < n; i++) {
+                    slots.put(
+                            list.getAtIndex(JAVA_INT, i),
+                            VItemStack.fromSnbt(Api.snbt(results.getAtIndex(JAVA_LONG, i))));
+                }
+                return of(e, player, view, stack(e, SoulEvents.DragEvent.rest), cursor, type, slots);
+            }
             int each = n == 0
                     ? 0
                     : type == SoulEvents.DRAG_TYPE_ONE_EACH
@@ -368,8 +424,20 @@ final class MenuStates {
             ItemStack left = cursor.clone();
             left.setAmount(
                     Math.max(0, cursor.getAmount() - (type == SoulEvents.DRAG_TYPE_CLONE ? 0 : each * slots.size())));
+            return of(e, player, view, left, cursor, type, slots);
+        }
+
+        private static Drag of(
+                MemorySegment e,
+                VPlayer player,
+                VInventoryView view,
+                ItemStack left,
+                ItemStack cursor,
+                int type,
+                Map<Integer, ItemStack> slots) {
             return new Drag(
                     e,
+                    player,
                     new InventoryDragEvent(
                             view,
                             left.isEmpty() ? ItemStack.empty() : left,

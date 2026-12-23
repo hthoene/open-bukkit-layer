@@ -12,6 +12,7 @@ import io.papermc.paper.chat.ChatRenderer;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.DoubleConsumer;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
@@ -75,7 +77,7 @@ final class Events {
             Map.entry("io/papermc/paper/event/player/AsyncChatDecorateEvent", SoulEvents.EVENT_PLAYER_CHAT),
             Map.entry("org/bukkit/event/player/PlayerChatEvent", SoulEvents.EVENT_PLAYER_CHAT),
             Map.entry("org/bukkit/event/player/PlayerCommandPreprocessEvent", SoulEvents.EVENT_PLAYER_COMMAND),
-            Map.entry("io/papermc/paper/event/player/AsyncChatCommandDecorateEvent", SoulEvents.EVENT_PLAYER_COMMAND),
+            Map.entry("io/papermc/paper/event/player/AsyncChatCommandDecorateEvent", ClientEvents.decorateKind()),
             Map.entry("org/bukkit/event/player/PlayerTeleportEvent", SoulEvents.EVENT_PLAYER_TELEPORT),
             Map.entry("org/bukkit/event/player/PlayerRespawnEvent", RespawnEvents.KIND),
             Map.entry("com/destroystokyo/paper/event/player/PlayerPostRespawnEvent", SoulEvents.EVENT_PLAYER_RESPAWN),
@@ -93,6 +95,7 @@ final class Events {
      */
     static final Map<String, Integer> ALSO = Map.of(
             "org/bukkit/event/entity/ArrowBodyCountChangeEvent", SoulEvents.EVENT_GAMEPLAY_ACTION,
+            "org/bukkit/event/entity/PotionSplashEvent", SoulEvents.EVENT_POTION_WATER_SPLASH,
             "org/bukkit/event/server/ServerCommandEvent", SoulEvents.EVENT_BLOCK_COMMAND,
             "org/bukkit/event/player/PlayerChangedWorldEvent", SoulEvents.EVENT_PLAYER_RESPAWN);
 
@@ -307,6 +310,7 @@ final class Events {
                         ? SoulEvents.SUBSCRIBE_FLAG_NESTED
                                 | SoulEvents.SUBSCRIBE_FLAG_BATCH
                                 | (BATCH_ONCE ? SoulEvents.SUBSCRIBE_FLAG_BATCH_ONCE : 0)
+                                | BlockSystemEvents.BATCH_STOPS
                         : SoulEvents.SUBSCRIBE_FLAG_NESTED;
                 boolean pair = paired(kind);
                 // With a pair the SOLE first stage comes first: where it runs it runs every stage,
@@ -353,10 +357,23 @@ final class Events {
             case LOW -> SoulCore.PRIORITY_LOW;
             case NORMAL -> SoulCore.PRIORITY_NORMAL;
             case HIGH -> SoulCore.PRIORITY_HIGH;
-            case HIGHEST -> SoulCore.PRIORITY_HIGHEST;
-            // Block break listeners still replace drops here. Finish before read-only native monitors.
+            // Here the layer runs a Java command or sends the lines of a chat message itself: after every
+            // other plugin of the server that may still cancel it.
+            case HIGHEST ->
+                switch (kind) {
+                    case SoulEvents.EVENT_PLAYER_CHAT,
+                            SoulEvents.EVENT_PLAYER_COMMAND,
+                            SoulEvents.EVENT_SERVER_COMMAND -> SoulCore.PRIORITY_MONITOR - 1;
+                    default -> SoulCore.PRIORITY_HIGHEST;
+                };
+            // Block break listeners still replace drops here and death listeners cancel, which counts on
+            // Paper. Finish before read-only native monitors.
             case MONITOR ->
-                kind == SoulEvents.EVENT_BLOCK_BREAK ? SoulCore.PRIORITY_MONITOR - 1 : SoulCore.PRIORITY_MONITOR;
+                kind == SoulEvents.EVENT_BLOCK_BREAK
+                                || kind == SoulEvents.EVENT_ENTITY_DYING
+                                || kind == SoulEvents.EVENT_PLAYER_DEATH
+                        ? SoulCore.PRIORITY_MONITOR - 1
+                        : SoulCore.PRIORITY_MONITOR;
         };
     }
 
@@ -382,14 +399,51 @@ final class Events {
         /** Runs the listeners of one priority and writes the changes back. */
         abstract void stage(EventPriority p);
 
-        /** {@link #stage}, with a player that quit as {@link #about} says. */
+        /** Whether the native event was cancelled after the layer's last stage; null before the first. */
+        private Boolean was;
+
+        /**
+         * {@link #stage}, with a player that quit as {@link #about} says. What another plugin of
+         * the server decided since the last stage goes to the Bukkit event first, so its listeners
+         * see it and only one that changes it writes it back.
+         */
         final void run(EventPriority p) {
+            boolean now = cancelled();
+            if (was != null && was != now) {
+                adopt(now);
+            }
+            if (followed != null) {
+                for (Followed f : followed) f.read();
+            }
             if (left == null) {
                 stage(p);
             } else {
                 ScopedValue.where(QUITTING, left).run(() -> stage(p));
             }
+            was = cancelled();
+            if (followed != null) {
+                for (Followed f : followed) f.keepNow();
+            }
         }
+
+        /** The values {@link #follow} names; null for none. */
+        private java.util.List<Followed> followed;
+
+        /**
+         * A value of the event ({@code int}, {@code float}, {@code double} or {@code long} at
+         * {@code at} of {@code record}) that other plugins of the server write too: what they set
+         * between two stages goes to the Bukkit event ({@code set}) first, so its listeners see it
+         * and {@link #stage} writes it back unless one of them changes it.
+         */
+        final void follow(MemorySegment record, ValueLayout layout, long at, DoubleConsumer set) {
+            if (followed == null) {
+                followed = new java.util.ArrayList<>(2);
+            }
+            followed.add(new Followed(record, layout, at, set));
+        }
+
+        /** Another plugin of the server cancelled the event between two stages, or took that back. */
+        void adopt(boolean cancelled) {}
 
         /** After the {@code MONITOR} stage. */
         void done() {}
@@ -679,6 +733,16 @@ final class Events {
         }
 
         @Override
+        void adopt(boolean cancelled) {
+            if (cancelled) {
+                login.disallow(
+                        PlayerLoginEvent.Result.KICK_OTHER, fromJson(str(header, SoulEvents.LoginEvent.message)));
+            } else {
+                login.allow();
+            }
+        }
+
+        @Override
         void stage(EventPriority p) {
             if (preDenied) {
                 cancel(true);
@@ -879,6 +943,11 @@ final class Events {
         private Quit(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
+            if (NmsMode.running()) {
+                // Paper: the menu closes before the quit event.
+                NmsMode.dropPluginMenu(
+                        player.getUniqueId(), org.bukkit.event.inventory.InventoryCloseEvent.Reason.CANT_USE, false);
+            }
             message = fromJson(str(e, SoulEvents.PlayerJoinEvent.message));
             event = player.kicked
                     ? new PlayerQuitEvent(player, player.kickLeaveMessage, PlayerQuitEvent.QuitReason.KICKED)
@@ -915,13 +984,8 @@ final class Events {
             if (player.isOnline()) {
                 try {
                     ScopedValue.where(QUITTING, player).run(() -> {
-                        // Paper: the quit closes the player's own inventory view after the quit event (an
-                        // open menu closes in the core and fires its own close).
-                        if (player.openView == null && listens(org.bukkit.event.inventory.InventoryCloseEvent.class)) {
-                            Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
-                                    player.getOpenInventory(),
-                                    org.bukkit.event.inventory.InventoryCloseEvent.Reason.UNLOADED));
-                        }
+                        // Paper: after the quit event.
+                        ((VPlayerInventory) player.getInventory()).closeViews();
                         player.endSession();
                     });
                 } finally {
@@ -1038,6 +1102,13 @@ final class Events {
         static Chat of(MemorySegment e) {
             VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.PlayerTextEvent.player));
             return player == null ? null : new Chat(e, player);
+        }
+
+        @Override
+        void adopt(boolean cancelled) {
+            if (!conversing) {
+                event.setCancelled(cancelled);
+            }
         }
 
         @Override
@@ -1166,6 +1237,11 @@ final class Events {
         }
 
         @Override
+        void adopt(boolean cancelled) {
+            event.setCancelled(cancelled);
+        }
+
+        @Override
         void stage(EventPriority p) {
             Layer.server.pluginManager.call(event, p);
             if (p == EventPriority.MONITOR) {
@@ -1188,7 +1264,14 @@ final class Events {
                 Command command = Layer.server.commandMap.getCommand(label);
                 // A command the player may not use is not in its tree, as on Paper: the server
                 // answers it as an unknown command.
-                if (command != null && command.testPermissionSilent(player)) {
+                String blocked = VanillaDispatch.blockedLabel(label);
+                if (blocked != null) {
+                    line = "/" + VanillaDispatch.relabel(commandLine, blocked);
+                    setText(
+                            header.get(ADDRESS, SoulEvents.PlayerTextEvent.text_out),
+                            line.substring(1),
+                            SoulCore.TEXT_FORMAT_PLAIN);
+                } else if (command != null && command.testPermissionSilent(player)) {
                     cancel(true);
                     Commands.runAsPlayer(player, commandLine);
                 } else {
@@ -1213,10 +1296,11 @@ final class Events {
 
     /**
      * Paper's {@code AsyncChatCommandDecorateEvent} of a command line (without its slash) of a player or, with
-     * {@code player} null, the console: the changed command line, or null when it stays.
+     * {@code player} null, the console: the changed command line, or null when it stays. For servers before events
+     * 1.55, newer ones ask for the message itself ({@link ClientEvents#commandMessage}).
      */
     static String decorateCommand(Player player, String commandLine) {
-        if (!listens(io.papermc.paper.event.player.AsyncChatCommandDecorateEvent.class)) {
+        if (NativeProps.hasEvents55() || !listens(io.papermc.paper.event.player.AsyncChatCommandDecorateEvent.class)) {
             return null;
         }
         String[] parts = commandLine.split(" ", 2);
@@ -1341,20 +1425,20 @@ final class Events {
                 return;
             }
             VPlayer player = (VPlayer) event.getPlayer();
-            // Paper: leaving the world closes the player's own inventory view (an open menu
-            // closes in the core and fires its own close).
-            if (to.getWorld() != null
-                    && !to.getWorld().equals(event.getFrom().getWorld())
-                    && player.openView == null
-                    && listens(org.bukkit.event.inventory.InventoryCloseEvent.class)) {
-                Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
-                        player.getOpenInventory(), org.bukkit.event.inventory.InventoryCloseEvent.Reason.UNLOADED));
+            if (to.getWorld() == null || to.getWorld().equals(event.getFrom().getWorld())) {
+                return;
             }
+            ((VPlayerInventory) player.getInventory()).closeViews();
         }
 
         static State of(MemorySegment e) {
             VPlayer player = VServer.onlineOrLeaving(uuid(e, SoulEvents.PlayerTeleportEvent.player));
             return player == null ? null : new Teleport(e, player).about(player);
+        }
+
+        @Override
+        void adopt(boolean cancelled) {
+            event.setCancelled(cancelled);
         }
 
         @Override

@@ -222,6 +222,15 @@ public final class PaperBridge {
         }
     }
 
+    /**
+     * The parts of {@code ClientboundLevelChunkPacketData(chunk)} when the server has them ready:
+     * heightmaps, section data and block entities; null when Mojang's constructor reads the chunk.
+     */
+    public static Object[] chunkPacketData(Object chunk) {
+        ChunkPacketData data = chunk instanceof ShadowChunk shadow ? shadow.packetData() : null;
+        return data == null ? null : new Object[] {data.heightmaps(), data.sections(), data.blockEntities()};
+    }
+
     /** A block entity took the data of an item ({@code applyComponents}): one of a shadow level goes to Soulshale. */
     public static void blockEntityApplied(Object entity) {
         var blockEntity = (net.minecraft.world.level.block.entity.BlockEntity) entity;
@@ -329,6 +338,11 @@ public final class PaperBridge {
     /** {@code Player.getInventory()} is about to return a player's inventory. */
     public static void inventory(Object player) {
         ShadowInventories.touch((net.minecraft.world.entity.player.Player) player, false);
+    }
+
+    /** A method of a player's {@code Inventory} is about to read or change its slots. */
+    public static void usedInventory(Object player) {
+        ShadowInventories.used((net.minecraft.world.entity.player.Player) player);
     }
 
     /** {@code Player.getEnderChestInventory()} is about to return a player's ender chest. */

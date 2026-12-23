@@ -12,7 +12,6 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.openbukkit.jvm.Native;
 
 /**
  * What every inventory of the layer shares: the Bukkit operations (add, remove, find, contents)
@@ -47,20 +46,13 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     /** Makes the server's handles of all stacks, then calls {@code writer} for each in order. */
     static void withHandles(VItemStack[] stacks, HandleWriter writer) {
-        long[] handles = new long[stacks.length];
-        try {
+        try (StackHandles made = new StackHandles(stacks.length, Api::inventoryStack)) {
+            long[] handles = new long[stacks.length];
             for (int i = 0; i < stacks.length; i++) {
-                if (stacks[i] != null) {
-                    Native.scratch();
-                    handles[i] = Api.inventoryStack(stacks[i].toSnbt());
-                }
+                handles[i] = made.of(stacks[i]);
             }
             for (int i = 0; i < stacks.length; i++) {
                 writer.write(i, handles[i]);
-            }
-        } finally {
-            for (long handle : handles) {
-                Api.release(handle);
             }
         }
     }
@@ -70,7 +62,9 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
         VItemStack[] out = new VItemStack[count];
         for (int i = 0; items != null && i < count && i < items.length; i++) {
             ItemStack item = items[i];
-            out[i] = item == null || item.isEmpty() ? null : VItemStack.of(item).clone();
+            out[i] = item == null || item.isEmpty()
+                    ? null
+                    : VItemStack.view(item).clone();
         }
         return out;
     }
@@ -89,9 +83,22 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
         return VItemStack.Slots.raw(slot(index));
     }
 
-    /** The slots of {@link #getContents} and of what searches it: all but a crafter's result. */
+    /** The result slot of a crafter's menu this inventory is the top of, else null. */
+    CrafterResult crafterResult() {
+        return null;
+    }
+
+    /** The slots of {@link #getContents} and of what searches it: all but the result of a crafter, an anvil, a loom, ... */
     int contentsSize() {
         return getSize();
+    }
+
+    /**
+     * Whether an empty slot counts as free ({@link #firstEmpty}, {@link #addItem}): not in Paper's
+     * crafting inventories, whose contents have air there.
+     */
+    boolean hasFreeSlots() {
+        return true;
     }
 
     /** Slots that {@link #addItem} and {@link #getStorageContents} use. */
@@ -107,7 +114,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public void setItem(int index, ItemStack item) {
-        put(index, item == null || item.isEmpty() ? null : VItemStack.of(item).clone());
+        put(index, item == null || item.isEmpty() ? null : VItemStack.view(item).clone());
     }
 
     @Override
@@ -132,13 +139,19 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
         return out;
     }
 
+    /** As Paper: every slot is written, also a result that {@link #getContents} leaves out. */
     @Override
     public void setContents(ItemStack[] items) {
-        if (items.length > contentsSize()) {
+        int size = getSize();
+        if (items.length > size) {
             throw new IllegalArgumentException(
-                    "Invalid inventory size (" + items.length + "); expected " + contentsSize() + " or less");
+                    "Invalid inventory size (" + items.length + "); expected " + size + " or less");
         }
-        putAll(0, copies(items, contentsSize()));
+        VItemStack[] stacks = copies(items, size);
+        putAll(0, Arrays.copyOf(stacks, contentsSize()));
+        for (int i = contentsSize(); i < size; i++) {
+            put(i, stacks[i]);
+        }
     }
 
     @Override
@@ -148,6 +161,10 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public void setStorageContents(ItemStack[] items) {
+        if (storageSize() == contentsSize()) {
+            setContents(items);
+            return;
+        }
         if (items.length > storageSize()) {
             throw new IllegalArgumentException(
                     "Invalid inventory size (" + items.length + "); expected " + storageSize() + " or less");
@@ -183,11 +200,11 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
                     amount -= add;
                 }
             }
-            for (int i = 0; i < size && amount > 0; i++) {
+            for (int i = 0; i < size && hasFreeSlots() && amount > 0; i++) {
                 VItemStack s = slot(i);
                 if ((s == null || s.isEmpty()) && max > 0) {
                     int add = Math.min(max, amount);
-                    VItemStack c = VItemStack.of(item).clone();
+                    VItemStack c = VItemStack.view(item).clone();
                     c.setAmount(add);
                     put(i, c);
                     amount -= add;
@@ -345,6 +362,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public int firstEmpty() {
+        if (!hasFreeSlots()) return -1;
         for (int i = 0; i < storageSize(); i++) {
             VItemStack s = slot(i);
             if (s == null || s.isEmpty()) {

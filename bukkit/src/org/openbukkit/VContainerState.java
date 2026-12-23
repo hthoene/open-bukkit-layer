@@ -14,6 +14,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.DoubleChestInventory;
 import org.bukkit.inventory.Inventory;
+import org.openbukkit.abi.SoulBlocks;
 
 /**
  * The state of a container block (chest, barrel, shulker box, dispenser, dropper, hopper,
@@ -55,19 +56,6 @@ public abstract class VContainerState extends VTileState implements Container {
         }
     }
 
-    public void setLootTable(org.bukkit.loot.LootTable table, long seed) {
-        setLootTable(table);
-        setSeed(seed);
-    }
-
-    public void setSeed(long seed) {
-        put("LootTableSeed", seed);
-    }
-
-    public long getSeed() {
-        return get("LootTableSeed") instanceof Number n ? n.longValue() : 0;
-    }
-
     /** {@link VLootRecords} of the kinds that are lootable. */
     public Object lootTag(String key) {
         return get(key);
@@ -75,6 +63,39 @@ public abstract class VContainerState extends VTileState implements Container {
 
     public void lootTag(String key, Object value) {
         put(key, value);
+    }
+
+    public Long kept(VLootRecords.Kept value) {
+        return keptLoot(this, value);
+    }
+
+    public boolean keep(VLootRecords.Kept value, long to) {
+        return keepLoot(this, value, to);
+    }
+
+    /** {@link VLootRecords#kept} of the block a state writes through to. */
+    static Long keptLoot(VTileState tile, VLootRecords.Kept value) {
+        if (!tile.writesThrough() || !NativeProps.hasBlocks16()) {
+            return null;
+        }
+        int prop = switch (value) {
+            case SEED -> SoulBlocks.BLOCK_PROP_LOOT_SEED;
+            case LAST_FILLED -> SoulBlocks.BLOCK_PROP_LOOT_LAST_FILLED;
+            case NEXT_REFILL -> SoulBlocks.BLOCK_PROP_LOOT_NEXT_REFILL;
+        };
+        return NativeProps.blockLong(tile, prop, value.what);
+    }
+
+    /** {@link VLootRecords#keep} of the block a state writes through to. */
+    static boolean keepLoot(VTileState tile, VLootRecords.Kept value, long to) {
+        if (!tile.writesThrough() || !NativeProps.hasBlocks16()) {
+            return false;
+        }
+        int prop = value == VLootRecords.Kept.SEED
+                ? SoulBlocks.BLOCK_PROP_LOOT_SEED
+                : SoulBlocks.BLOCK_PROP_LOOT_NEXT_REFILL;
+        NativeProps.setBlock(tile, prop, () -> NativeProps.integer(to), value.what);
+        return true;
     }
 
     // ----- Chest

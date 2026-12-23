@@ -10,6 +10,68 @@ public interface VLootRecords extends com.destroystokyo.paper.loottable.Lootable
 
     void lootTag(String key, Object value);
 
+    /**
+     * What the server keeps of the loot besides the data: the seed and Paper's records, which stay
+     * after the table was rolled or removed.
+     */
+    enum Kept {
+        SEED(0, "LootTableSeed", "Lootable.getSeed"),
+        LAST_FILLED(-1, "lastFill", "LootableInventory.getLastFilled"),
+        NEXT_REFILL(-1, "nextRefill", "LootableInventory.getNextRefill");
+
+        final long none;
+        /** Its key in the data, a record's below {@link #RECORDS}. */
+        final String key;
+
+        final String what;
+
+        Kept(long none, String key, String what) {
+            this.none = none;
+            this.key = key;
+            this.what = what;
+        }
+    }
+
+    /** What Paper saves its records under, next to a loot table. */
+    String RECORDS = "Paper.LootableData";
+
+    /** The value the server keeps, null where only the data has it (a copy, an older server). */
+    Long kept(Kept value);
+
+    /** Sets a value the server keeps; false where only the data has it. */
+    boolean keep(Kept value, long to);
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> records() {
+        return lootTag(RECORDS) instanceof Map<?, ?> m
+                ? new java.util.LinkedHashMap<>((Map<String, Object>) m)
+                : new java.util.LinkedHashMap<>();
+    }
+
+    private long record(Kept value) {
+        Long kept = kept(value);
+        return kept != null ? kept : records().get(value.key) instanceof Number n ? n.longValue() : value.none;
+    }
+
+    @Override
+    default long getSeed() {
+        Long kept = kept(Kept.SEED);
+        return kept != null ? kept : lootTag(Kept.SEED.key) instanceof Number n ? n.longValue() : 0;
+    }
+
+    @Override
+    default void setSeed(long seed) {
+        if (!keep(Kept.SEED, seed)) {
+            lootTag(Kept.SEED.key, seed);
+        }
+    }
+
+    @Override
+    default void setLootTable(org.bukkit.loot.LootTable table, long seed) {
+        setLootTable(table);
+        setSeed(seed);
+    }
+
     /** Soulshale refills no lootable container (Paper's replenishable lootables are off). */
     @Override
     default boolean isRefillEnabled() {
@@ -21,7 +83,7 @@ public interface VLootRecords extends com.destroystokyo.paper.loottable.Lootable
         return getLastFilled() != -1;
     }
 
-    /** The plugins' looting and refill records, kept with the container (under a {@code Bukkit.} key). */
+    /** The plugins' looting records, kept with the container (under a {@code Bukkit.} key). */
     String LOOTABLE = "Bukkit.OpenBukkitLootable";
 
     @SuppressWarnings("unchecked")
@@ -36,10 +98,6 @@ public interface VLootRecords extends com.destroystokyo.paper.loottable.Lootable
         return lootable().get("looted") instanceof Map<?, ?> m
                 ? new java.util.LinkedHashMap<>((Map<String, Object>) m)
                 : new java.util.LinkedHashMap<>();
-    }
-
-    private long lootableLong(String key) {
-        return lootable().get(key) instanceof Number n ? n.longValue() : -1;
     }
 
     @Override
@@ -82,20 +140,23 @@ public interface VLootRecords extends com.destroystokyo.paper.loottable.Lootable
 
     @Override
     default long getLastFilled() {
-        return lootableLong("lastFilled");
+        return record(Kept.LAST_FILLED);
     }
 
     @Override
     default long getNextRefill() {
-        return lootableLong("nextRefill");
+        return record(Kept.NEXT_REFILL);
     }
 
     @Override
     default long setNextRefill(long refillAt) {
         long before = getNextRefill();
-        Map<String, Object> data = lootable();
-        data.put("nextRefill", refillAt < 0 ? -1L : refillAt);
-        lootTag(LOOTABLE, data);
+        long at = Math.max(-1, refillAt);
+        if (!keep(Kept.NEXT_REFILL, at)) {
+            Map<String, Object> data = records();
+            data.put(Kept.NEXT_REFILL.key, at);
+            lootTag(RECORDS, data);
+        }
         return before;
     }
 }

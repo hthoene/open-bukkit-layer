@@ -2401,6 +2401,16 @@ struct SoulInteractEvent {
      * Since 1.11. Whether `cursor` is set (only `USE_ON_BLOCK`).
      */
     SoulBool has_cursor;
+    /**
+     * Since 1.67. `USE_ON_BLOCK`, `LEFT_CLICK_BLOCK`: what of the click is refused, a
+     * set of `click_part`; changeable. Later handlers see what earlier ones refused.
+     * The client is corrected for what is refused. A cancelled event refuses all of
+     * it, whatever is set here. `ITEM` is set before the first handler while the item
+     * is on cooldown, `BLOCK` when a spectator clicks a block without a menu: taking
+     * these back changes nothing. 64 bits wide, so that a server without it is known by
+     * the record's size.
+     */
+    uint64_t refused;
 };
 
 /**
@@ -4984,9 +4994,15 @@ struct SoulDispenseEvent {
      */
     SoulBlockState state;
     /**
-     * The stack it dispenses; changeable.
+     * The stack it dispenses; changeable. Another item goes out in its own way.
      */
     SoulItemStack item;
+    /**
+     * Since 1.67. The movement of an item that drops, the direction of a projectile, the
+     * place where TNT, a boat or a minecart appears, else the block it acts on;
+     * changeable.
+     */
+    SoulVec3 velocity;
 };
 
 /**
@@ -5380,7 +5396,8 @@ struct SoulDispenseEntityEvent {
      */
     SoulBlockState state;
     /**
-     * The armor or the shears.
+     * The armor or the shears. Since 1.67 the armor is changeable: the entity wears the
+     * other item instead and the dispenser keeps its own.
      */
     SoulItemStack item;
     /**
@@ -13841,11 +13858,12 @@ struct SoulCommands {
     /**
      * Adds a command tree, also after `load`: the server adds the trees registered during
      * a tick at its next tick and sends every player its command tree again. A top-level
-     * name of a server command replaces it (the server's stays as `minecraft:<name>`)
-     * unless the server has `minecraft:<name>` as a name of its own; one of an earlier
-     * plugin stays with that plugin. Neither is an error: `Commands::taken_commands`
-     * lists the names the plugin did not get. `Commands::remove` removes a tree; adding
-     * one of the name again afterwards replaces it.
+     * name of a server command replaces it (the server's stays as `minecraft:<name>`),
+     * except for those that run the server, such as `stop` and `op`, while it has them as
+     * `minecraft:<name>` too; one of an earlier plugin stays with that plugin. Neither is an
+     * error: `Commands::taken_commands` lists the names the plugin did not get.
+     * `Commands::remove` removes a tree; adding one of the name again afterwards replaces
+     * it.
      */
     SoulStatus (*add)(SoulPluginId plugin, const SoulCommandSpec *spec);
     /**
@@ -18291,6 +18309,7 @@ struct SoulInterop {
 #define SOUL_SUBSCRIBE_FLAG_NOT_SOLE 64u
 #define SOUL_SUBSCRIBE_FLAG_BATCH_STOPS 128u
 #define SOUL_SUBSCRIBE_FLAG_GENUINE 256u
+#define SOUL_SUBSCRIBE_FLAG_RESTED 512u
 
 /**
  * What a player does with an item frame (`ItemFrameChangeEvent::action`). Since 1.30.
@@ -18330,6 +18349,13 @@ struct SoulInterop {
 #define SOUL_INTERACT_LEFT_CLICK_BLOCK 2u
 #define SOUL_INTERACT_LEFT_CLICK_AIR 3u
 #define SOUL_INTERACT_PHYSICAL 4u
+
+/**
+ * What of a click is refused (`InteractEvent::refused`). Since 1.67.
+ */
+#define SOUL_CLICK_PART_BLOCK 1u
+#define SOUL_CLICK_PART_ITEM 2u
+#define SOUL_CLICK_PART_PASS 4u
 
 /**
  * Why a player is teleported (`PlayerTeleportEvent::cause`).

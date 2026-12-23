@@ -181,6 +181,7 @@ public final class BehavePlugin extends JavaPlugin {
             case "genworld" -> GenWorlds.run(a);
             case "shop" -> shops.run(a);
             case "model" -> model();
+            case "click" -> Clicks.run(a, fixture.a(), fixture.world(), recorder.policy);
             case "large" -> LargeItems.run(a[0], fixture.a(), fixture.world());
             case "copies" -> ItemCopies.run(a[0], fixture.a(), fixture.world());
             case "spawncopy" -> SpawnCopies.run(a, fixture.a(), fixture.world());

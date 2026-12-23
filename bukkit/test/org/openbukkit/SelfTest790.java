@@ -65,6 +65,7 @@ final class SelfTest790 {
     private static void population(VWorld world) throws Throwable {
         int[] ids = states(Material.STONE, Material.CHEST);
         existingTiles(world, ids[1]);
+        treeArea(world);
         var region = VLimitedRegion.of(
                 MemorySegment.ofArray(new int[48 * 48 * 16]), MemorySegment.NULL, 64, 16, 0, 0, null, world);
         var chest = VTileKinds.of(
@@ -110,6 +111,31 @@ final class SelfTest790 {
                         && region.getEntities().getFirst().getType() == EntityType.WITCH,
                 "one structure entity in the generating region");
         VWorldGaps.Unspawned.release(region.getEntities().getFirst());
+    }
+
+    /** The area a tree in a neighbour chunk is planned on: the same blocks at the same places. */
+    private static void treeArea(VWorld world) {
+        int[] blocks = new int[48 * 48 * 16];
+        for (int i = 0; i < blocks.length; i++) blocks[i] = i + 1;
+        var region = VLimitedRegion.of(MemorySegment.ofArray(blocks), MemorySegment.NULL, 64, 16, 0, 0, null, world);
+        try (var arena = Arena.ofConfined()) {
+            for (int cx = -1; cx <= 1; cx++) {
+                for (int cz = -1; cz <= 1; cz++) {
+                    int[] moved = region.around(cx, cz, arena).toArray(JAVA_INT);
+                    for (int i = 0; i < moved.length; i++) {
+                        int x = i % 48 + cx * 16;
+                        int z = i / 48 % 48 + cz * 16;
+                        boolean inside = x >= 0 && x < 48 && z >= 0 && z < 48;
+                        int expected = inside ? (i / (48 * 48) * 48 + z) * 48 + x + 1 : 0;
+                        check(moved[i] == expected, "tree area around " + cx + " " + cz + " at " + i);
+                    }
+                }
+            }
+        }
+        var outside = new org.bukkit.Location(world, 40, 70, 0);
+        check(
+                !region.generateTree(outside, new java.util.Random(0), org.bukkit.TreeType.TREE),
+                "no tree and no error outside the area");
     }
 
     private static void existingTiles(VWorld world, int chest) {

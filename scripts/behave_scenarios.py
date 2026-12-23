@@ -7,6 +7,7 @@ at -2 200 2, still mobs: pig, zombie, villager, armor stand, minecart, an item),
 event while its steps run and then the state of the test area and the chat the bots got.
 
 Steps (besides those of scenario_test.py: con, a, b, wait, chat):
+  quick <bot> <text>  a bot step that waits only a few ticks
   bh <command ...>    an ssbehave command (call <target> <method> <args>, policy <event> <action>)
   @state:<x>,<y>,<z>  a new copy of the block state there, @live:<x>,<y>,<z> the one that writes through,
                       @last the one of these before
@@ -16,7 +17,8 @@ Steps (besides those of scenario_test.py: con, a, b, wait, chat):
 A scenario's "events" name the only events compared; "distinct" compares equal ones once.
 Policies: cancel, uncancel, set:<setter>:<pool index or x,y,z[,world]>, fuzz:<seed>:<calls> (random API calls inside
 the next handler of that event), call:<target>:<method>[:<arg>...] (one call inside the next handler;
-several joined by "+", "cancel" among them cancels the event), result:<material> (what a crafting grid makes).
+several joined by "+", "cancel" among them cancels the event), result:<material> (what a crafting grid makes),
+use:<block>:<item> (what a PlayerInteractEvent lets the block and the item in the hand do: DEFAULT, ALLOW, DENY).
 
 Besides the fixed scenarios, stories(seed, count) makes seeded connected ones (story-<seed>-<n>).
 """
@@ -123,6 +125,30 @@ def emptied(slots):
     """What the container at 1 200 1 holds, then it is gone without its drops."""
     return [*(f"bh call dugItems getItem {i}" for i in range(slots)), "con data merge block 1 200 1 {Items:[]}",
             "con setblock 1 200 1 air"]
+
+
+# A right click on the block at 1 200 1 as a client sends it: on the block, then (with a look) with the item, whose ray
+# meets the same block. What a listener lets the block and the item do, and what is left of both (Clicks.java).
+USE_EVENTS = ("PlayerInteractEvent", "BlockPlaceEvent", "BlockMultiPlaceEvent", "PlayerBucketEmptyEvent", "InventoryOpenEvent",
+                "PlayerItemConsumeEvent", "PlayerArmSwingEvent", "PlayerAnimationEvent")
+RESULTS = ("DEFAULT", "ALLOW", "DENY")
+CLICKED = ("oak_door", "chest", "stone")
+CLICKED_WITH = {"food": "BREADx3", "block": "DIRTx3", "bucket": "LAVA_BUCKET", "nothing": "AIR"}
+
+
+def use(block, item, policy, look=" -46 35", hand="main"):
+    slot, hand = (40, " off") if hand == "off" else (0, " main")
+    return [f"bh click set {block} {CLICKED_WITH[item]} {slot} {policy}", f"quick a !use 1 200 1 1{hand}{look}",
+            f"bh click look {slot}"]
+
+
+def uses(block, item):
+    policies = [f"use:{b}:{i}" for b in RESULTS for i in RESULTS]
+    some = ["use:DENY:DEFAULT", "use:ALLOW:DENY", "cancel"]
+    return {"name": f"click-{block}-{item}", "events": USE_EVENTS, "steps": [
+        survival(), "con effect give pt00000 fire_resistance infinite 0 true", "bh call playerA setFoodLevel 10", *sum((use(block, item, p) for p in [*policies, "cancel"]), []),
+        *sum((use(block, item, p, look="") for p in some), []), *sum((use(block, item, p, hand="off") for p in some), []),
+        "a !sneak", *sum((use(block, item, p) for p in some), []), "a !unsneak", "clients swing"]}
 
 
 RESPAWN_EVENTS = ("PlayerDeathEvent", "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerChangedWorldEvent",
@@ -2157,6 +2183,10 @@ SCENARIOS = [
         "con summon tnt 6 212 -6 {fuse:2,owner:[I;1402143059,-1647299399,-1673088660,-367525169]}", "wait 1.5",
         # with an owner a kill within 5 s would still be the player's: its orbs fly off at random
         "con summon tnt 6 212 -6 {fuse:2}", "wait 5", "con kill @e[tag=bshot]"]},
+    *(uses(block, item) for block in CLICKED for item in CLICKED_WITH),
+    # A swing at a block and at nothing (the player looks down at the platform, then up).
+    {"name": "swing-looking", "events": USE_EVENTS, "steps": [
+        "a !move 0.5 200 0.5 0 80", "wait 0.3", "quick a !swing", "a !move 0.5 200 0.5 0 -80", "wait 0.3", "quick a !swing"]},
     {"name": "interact-air-cancel", "steps": [give("SNOWBALLx4"), "bh policy PlayerInteractEvent cancel",
                                               "a !useitem", "wait 1"]},
     # A menu a plugin opens for the click itself shows, also when it cancels the click.

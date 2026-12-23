@@ -787,6 +787,92 @@ PHYSICS = [
            ["con setblock 5 200 4 redstone_block"], ("5,200,5", "5,201,5")))),
 ]
 
+# Why an entity left the world, by itself: below it, above it, too old, in Peaceful.
+REMOVED = (
+    *(("void-" + kind, f"{kind} 8.5 -150 8.5 {data}", 1) for kind, data in (
+        ("item", "{Item:{id:stone}}"), ("experience_orb", ""), ("arrow", ""), ("spectral_arrow", ""), ("trident", ""), ("snowball", ""),
+        ("egg", ""), ("ender_pearl", ""), ("experience_bottle", ""), ("splash_potion", ""), ("fireball", ""), ("small_fireball", ""),
+        ("dragon_fireball", ""), ("wither_skull", ""), ("wind_charge", ""), ("breeze_wind_charge", ""), ("shulker_bullet", ""), ("llama_spit", ""),
+        ("firework_rocket", "{LifeTime:900}"), ("eye_of_ender", ""), ("tnt", "{fuse:900s}"), ("falling_block", '{BlockState:"stone",Time:1}'),
+        ("minecart", ""), ("chest_minecart", ""), ("tnt_minecart", ""), ("oak_boat", ""), ("oak_chest_boat", ""), ("armor_stand", ""),
+        ("end_crystal", ""), ("area_effect_cloud", "{Duration:900}"), ("evoker_fangs", "{Warmup:900}"), ("lightning_bolt", ""),
+        ("item_frame", "{Facing:1b,Fixed:1b}"), ("leash_knot", ""), ("marker", ""), ("interaction", ""), ("item_display", ""), ("cushion", ""))),
+    ("above-falling_block", 'falling_block 8.5 400 8.5 {BlockState:"stone",Time:99,NoGravity:1b}', 1),
+    ("above-wind_charge", "wind_charge 8.5 400 8.5", 1), ("above-breeze_wind_charge", "breeze_wind_charge 8.5 400 8.5", 1),
+    ("above-snowball", "snowball 8.5 2100 8.5", 1), ("above-fireball", "fireball 8.5 2100 8.5", 1),
+    ("old-item", "item 8.5 204 8.5 {Item:{id:stone},Age:5990s,NoGravity:1b}", 1), ("old-experience_orb", "experience_orb 8.5 230 8.5 {Age:5990s,NoGravity:1b}", 1),
+    ("old-arrow", "arrow 8.5 200 8.5 {life:1195s,Motion:[0.0,-0.5,0.0]}", 2), ("old-trident", "trident 8.5 200 8.5 {life:1195s,Motion:[0.0,-0.5,0.0]}", 2),
+    ("old-falling_block", 'falling_block 8.5 230 8.5 {BlockState:"stone",Time:598,NoGravity:1b}', 1),
+    ("old-falling_block-item", 'falling_block 8.5 230 8.5 {BlockState:"stone",Time:598,NoGravity:1b,DropItem:0b}', 1),
+    ("old-area_effect_cloud", "area_effect_cloud 8.5 204 8.5 {Duration:5,WaitTime:0}", 1), ("old-evoker_fangs", "evoker_fangs 8.5 200 8.5 {Warmup:0}", 3),
+    ("old-eye_of_ender", "eye_of_ender 8.5 204 8.5", 6), ("old-firework_rocket", "firework_rocket 8.5 204 8.5 {LifeTime:3,Life:0}", 1),
+    ("old-endermite", "endermite 8.5 200 8.5 {Lifetime:2395,Silent:1b}", 1), ("old-lightning_bolt", "lightning_bolt 8.5 230 8.5", 2),
+    ("old-trader", "wandering_trader 8.5 200 8.5 {DespawnDelay:3,NoAI:1b,Silent:1b}", 1), ("old-trader_llama", "trader_llama 8.5 200 8.5 {DespawnDelay:3,Silent:1b}", 1),
+    ("lost-leash_knot", "leash_knot 8.5 230 8.5", 6), ("lost-painting", "painting 8.5 230 8.5 {facing:0b}", 6),
+    ("lost-item_frame", "item_frame 8.5 230 8.5 {Facing:3b}", 6),
+    ("spit-in-water", "llama_spit 6.5 200.5 6.5", 1),
+)
+PEACEFUL = ("zombie", "skeleton", "slime", "ghast", "shulker", "shulker_bullet", "wither", "piglin", "hoglin", "warden", "creeper", "vex",
+            "zombie_villager", "evoker", "phantom", "pig")
+LIFE = ("hasLimitedLifetime", "getLimitedLifetimeTicks")
+VEX_CALLS = (("setLimitedLifetimeTicks 500", "setLimitedLifetime true", "setLimitedLifetime false", "setLimitedLifetime true"),
+             ("setLifeTicks 300", "setLimitedLifetime false", "setLimitedLifetimeTicks 700", "setLimitedLifetime true"),
+             ("setLifeTicks -5", "setLimitedLifetime true"), ("setLimitedLifetime true", "setLifeTicks 0", "setLimitedLifetimeTicks -3"))
+VEX_LIFE = "con data get entity @e[tag=bvex,limit=1] life_ticks"
+WEAK = 'active_effects:[{id:"minecraft:weakness",duration:9000,amplifier:0}]'
+BULLET = ("getTarget", "getCurrentMovementDirection", "getTargetDelta")
+MOB_DETAILS = [
+    *[{"name": f"removed-by-{name}", "distinct": True, "events": ("EntityRemoveEvent",), "steps": [
+        "bh call playerA setGameMode CREATIVE", *(["con setblock 6 200 6 water"] if "water" in name else []),
+        "con summon " + (summon.replace("{", '{Tags:["bold"],', 1) if "{" in summon else summon + ' {Tags:["bold"]}'), f"wait {wait}",
+        "con execute if entity @e[tag=bold] run say still there", "con kill @e[tag=bold]", *(["con setblock 6 200 6 air"] if "water" in name else []), *QUIET_ITEM_KILL]}
+      for name, summon, wait in REMOVED],
+    *[{"name": f"removed-by-peaceful-{kind}", "distinct": True, "events": ("EntityRemoveEvent",), "steps": [
+        "bh call playerA setGameMode CREATIVE", "bh call playerA setSaturation 20", "bh call playerB setSaturation 20", "con difficulty normal",
+        f'con summon {kind} 8.5 204 8.5 {{Tags:["bold"],NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b}}', "wait 0.3", "con difficulty peaceful", "wait 0.5",
+        "con execute if entity @e[tag=bold] run say still there", "con kill @e[tag=bold]", "con difficulty normal", *QUIET_ITEM_KILL]} for kind in PEACEFUL],
+    *[{"name": f"vex-life-{i}-{how}", "events": ("EntityRemoveEvent", "EntityDamageEvent"), "steps": [
+        "bh call playerA setGameMode CREATIVE", f'con summon vex 8.5 204 8.5 {{Tags:["bvex"],NoAI:1b,Silent:1b{data}}}', "wait 0.2",
+        "bh seq " + ";".join(f"@tag:bvex {c}" for c in ("hasLimitedLifetime", *(x for call in calls for x in (call, *LIFE)))), "wait 0.3",
+        "bh call @tag:bvex hasLimitedLifetime", "con execute if entity @e[tag=bvex] run say alive", "con kill @e[tag=bvex]"]}
+      for i, calls in enumerate(VEX_CALLS) for how, data in (("none", ""), ("limited", ",life_ticks:2000")) if (i, how) != (3, "limited")],
+    # The time left stands still while the lifetime is off.
+    {"name": "vex-life-keeps", "events": ("EntityRemoveEvent", "EntityDamageEvent"), "steps": [
+        "bh call playerA setGameMode CREATIVE", 'con summon vex 8.5 204 8.5 {Tags:["bvex"],NoAI:1b,Silent:1b}', "wait 0.2",
+        "bh seq @tag:bvex setLifeTicks 700;@tag:bvex setLimitedLifetime false", "wait 0.5", "bh call @tag:bvex getLimitedLifetimeTicks", VEX_LIFE,
+        "bh seq @tag:bvex setLimitedLifetime true;@tag:bvex getLimitedLifetimeTicks", "bh call @tag:bvex setLimitedLifetime false",
+        "con data merge entity @e[tag=bvex,limit=1] {Silent:1b}", "bh call @tag:bvex hasLimitedLifetime", "con kill @e[tag=bvex]"]},
+    *[{"name": f"cure-loaded-{name}", "events": ("EntityPotionEffectEvent", "EntityTransformEvent"), "steps": [
+        "bh call playerA setGameMode CREATIVE", f"con difficulty {level}",
+        f'con summon zombie_villager 8.5 200 8.5 {{Tags:["bcure"],NoAI:1b,Silent:1b,PersistenceRequired:1b,{data}}}',
+        "bh call @tag:bcure isConverting", "bh call @tag:bcure hasPotionEffect STRENGTH", "bh call @tag:bcure hasPotionEffect WEAKNESS",
+        "con execute as @e[tag=bcure] run attribute @s attack_damage get", *more, "con kill @e[tag=bcure]", "con difficulty normal", *QUIET_ITEM_KILL]}
+      for name, level, data, more in (
+          ("plain", "normal", "ConversionTime:9000", ()), ("easy", "easy", "ConversionTime:9000", ()), ("hard", "hard", "ConversionTime:9000", ()),
+          ("weak", "normal", "ConversionTime:9000," + WEAK, ()), ("none", "normal", "ConversionTime:-1," + WEAK, ()),
+          ("strong", "normal", 'ConversionTime:900,active_effects:[{id:"minecraft:strength",duration:9000,amplifier:0}]', ()),
+          ("merge", "normal", WEAK, ("con data merge entity @e[tag=bcure,limit=1] {ConversionTime:8000}", "bh call @tag:bcure isConverting",
+                                     "bh call @tag:bcure hasPotionEffect STRENGTH", "bh call @tag:bcure hasPotionEffect WEAKNESS",
+                                     "con data merge entity @e[tag=bcure,limit=1] {ConversionTime:-1}", "bh call @tag:bcure isConverting",
+                                     "bh call @tag:bcure hasPotionEffect STRENGTH")),
+          ("api", "normal", WEAK, ("bh call @tag:bcure setConversionTime 7000", "bh call @tag:bcure hasPotionEffect STRENGTH",
+                                   "bh call @tag:bcure hasPotionEffect WEAKNESS", "bh call @tag:bcure setConversionTime -1",
+                                   "bh call @tag:bcure isConverting", "bh call @tag:bcure hasPotionEffect STRENGTH")))],
+    # A converting one whose chunk was saved and loaded again.
+    {"name": "cure-reload", "events": ("EntityPotionEffectEvent",), "steps": [
+        "bh call playerA setGameMode CREATIVE", "con forceload add 3200 3200", "wait 1",
+        'con summon zombie_villager 3200.5 230 3200.5 {Tags:["bcure"],NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,ConversionTime:9000}', "wait 0.5",
+        "con forceload remove 3200 3200", "wait 3", "con execute unless entity @e[tag=bcure] run say unloaded", "con forceload add 3200 3200", "wait 1.5",
+        "bh call @tag:bcure isConverting", "bh call @tag:bcure hasPotionEffect STRENGTH", "con kill @e[tag=bcure]", "con forceload remove 3200 3200"]},
+    # The target straight ahead leaves one direction to choose from; none means down, too close to choose.
+    *[{"name": f"bullet-target-{name}", "steps": [
+        "bh call playerA setGameMode CREATIVE", f'con summon item_display {target} {{Tags:["baim"]}}',
+        'con summon shulker_bullet 8.5 230.5 8.5 {Tags:["bshot"],NoGravity:1b,Dir:0,Steps:7,TXD:0.1d}',
+        "bh seq " + ";".join(f"@tag:bshot {c}" for c in ("getFlightSteps", *BULLET, "setTarget @tag:baim", *BULLET, "setTarget null", *BULLET)),
+        "con kill @e[tag=bshot]", "con kill @e[tag=baim]"]}
+      for name, target in (("south", "8.5 230.5 18.5"), ("north", "8.5 230.5 -1.5"), ("up", "8.5 240.5 8.5"), ("down", "8.5 220.5 8.5"), ("near", "8.5 230.5 9.5"))],
+]
+
 SCENARIOS = [
     # ---------------------------------------------------------------- chat and commands
     {"name": "chat", "steps": ["a hello world", "b second message"]},
@@ -2641,6 +2727,7 @@ SCENARIOS = [
           ("entity", ("@tag=bent setHealth 3", "@tag=bent getHealth", "playerA setLevel 7", "playerA getLevel",
                       "playerInventory setItem 5 DIRTx2", "playerInventory getItem 5")))),
     *PHYSICS,
+    *MOB_DETAILS,
     *({"name": f"loot-event-{kind}", "steps": [
         "bh call playerInventory setItem 3 STONEx5",
         f'con summon {kind} 2 200 2 {{Tags:["bent"],NoGravity:1b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',

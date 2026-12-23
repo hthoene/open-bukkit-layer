@@ -101,6 +101,14 @@ final class VEntityMobState {
     static final int DRAGON_DEATH_TICKS = 266;
     static final int VEX_OWNER = 267;
 
+    /** Since entities 1.29 ({@link VEntityKinds#live}). */
+    static final int DETAILS = 29;
+
+    static final int VEX_LIMITED_LIFE = 294;
+    static final int VEX_LIFE_TICKS = 295;
+    static final int VILLAGER_CURE_TICKS = 296;
+    static final int BULLET_TARGET = 297;
+
     static final int ARMADILLO_ROLL_UP = 65;
     static final int ARMADILLO_ROLL_OUT = 66;
     static final int CREAKING_ACTIVATE = 67;

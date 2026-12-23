@@ -1039,13 +1039,23 @@ final class VEntityMobs {
 
         @Override
         default void setConversionTime(int ticks) {
-            merge(this, "ConversionTime", ticks < 0 ? -1 : ticks);
+            setConversionTime(ticks, true);
         }
 
-        /** Sets the conversion time; the data merge sends no entity effect. */
+        /** Starts the cure as a golden apple does, by no player; below 0 it stops. */
         @Override
         default void setConversionTime(int ticks, boolean broadcastEntityEffect) {
-            setConversionTime(ticks);
+            boolean live = VEntityKinds.live(this, VEntityMobState.DETAILS);
+            if (live && (broadcastEntityEffect || ticks < 0)) {
+                VEntityMobState.set(
+                        this, VEntityMobState.VILLAGER_CURE_TICKS, ticks, "ZombieVillager.setConversionTime");
+                return;
+            }
+            if (live && getConversionPlayer() != null) {
+                VEntityKinds.clear(this, "ConversionPlayer");
+            }
+            // the data merge starts it too, without the entity effect
+            merge(this, "ConversionTime", ticks < 0 ? -1 : ticks);
         }
 
         @Override

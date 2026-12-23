@@ -178,10 +178,18 @@ final class ConfigurePhase {
     /** A custom click of a held connection (network thread): fired on the event threads, in order. */
     private static byte[] click(long connection, UUID player, String address, byte[] body) {
         VConfigConnection view = ACTIVE.get(connection);
-        if (view == null) {
+        if (view == null || view.kick != null) {
             return null;
         }
-        Click c = Click.parse(body);
+        Click c;
+        try {
+            c = Click.parse(body);
+        } catch (RuntimeException e) {
+            // As Vanilla for a packet it cannot read.
+            view.disconnect(Component.translatable(
+                    "disconnect.genericReason", Component.text("Internal Exception: " + e.getMessage())));
+            return ServerPackets.CANCEL;
+        }
         CLICKS.compute(
                 connection,
                 (k, before) -> (before == null ? CompletableFuture.<Void>completedFuture(null) : before)
@@ -207,15 +215,21 @@ final class ConfigurePhase {
 
     /** A {@code custom_click_action}: its id and its payload as SNBT (empty for none). */
     record Click(String id, String payload) {
+        /** Vanilla's limits of the payload: its bytes, then the size and nesting of the tag. */
+        private static final int MAX_BYTES = 65536;
+
+        private static final long MAX_SIZE = 32768;
+        private static final int MAX_DEPTH = 16;
+
         static Click parse(byte[] body) {
             ServerPackets.Reader r = new ServerPackets.Reader(body);
             r.varInt();
             String id = r.string(32767);
             int len = r.varInt();
-            if (len < 0 || r.at + len > body.length) {
+            if (len < 0 || len > MAX_BYTES || len > body.length - r.at) {
                 throw new IllegalArgumentException("bad payload length " + len);
             }
-            Object tag = BinaryNbt.readNetwork(Arrays.copyOfRange(body, r.at, r.at + len));
+            Object tag = BinaryNbt.readNetwork(Arrays.copyOfRange(body, r.at, r.at + len), MAX_SIZE, MAX_DEPTH);
             return new Click(id, tag == null ? "" : Snbt.write(tag));
         }
     }

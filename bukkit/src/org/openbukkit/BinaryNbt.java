@@ -16,6 +16,61 @@ import java.util.Map;
 final class BinaryNbt {
     private BinaryNbt() {}
 
+    /** Vanilla's deepest nesting of tags. */
+    private static final int MAX_DEPTH = 512;
+
+    /**
+     * The bytes read and what is still allowed: a length is checked against the bytes that are left
+     * before anything is allocated for it; the size of the values and the nesting are counted as
+     * Vanilla's {@code NbtAccounter} counts them.
+     */
+    private static final class In extends DataInputStream {
+        private long left;
+        private int depth;
+
+        In(byte[] bytes, long quota, int depth) {
+            super(new ByteArrayInputStream(bytes));
+            this.left = quota;
+            this.depth = depth;
+        }
+
+        void account(long bytes) throws IOException {
+            left -= bytes;
+            if (left < 0) {
+                throw new IOException("The NBT tag is too big");
+            }
+        }
+
+        void push() throws IOException {
+            if (--depth < 0) {
+                throw new IOException("The NBT tag is nested too deep");
+            }
+        }
+
+        void pop() {
+            depth++;
+        }
+
+        /** The length of an array or list whose elements take at least {@code size} bytes each. */
+        int length(int size) throws IOException {
+            int n = readInt();
+            if (n < 0 || (long) n * size > available()) {
+                throw new IOException("Bad NBT length " + n);
+            }
+            return n;
+        }
+
+        String string() throws IOException {
+            String s = readUTF();
+            account(2L * s.length());
+            return s;
+        }
+    }
+
+    private static In in(byte[] bytes) {
+        return new In(bytes, Long.MAX_VALUE, MAX_DEPTH);
+    }
+
     /** The root compound; empty for no bytes. */
     static Map<String, Object> read(byte[] bytes) {
         return read(bytes, true);
@@ -26,7 +81,7 @@ final class BinaryNbt {
         if (bytes == null || bytes.length == 0) {
             return new LinkedHashMap<>();
         }
-        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
+        try (In in = in(bytes)) {
             if (in.readByte() != 10) {
                 throw new IllegalArgumentException("The NBT root is not a compound");
             }
@@ -42,7 +97,7 @@ final class BinaryNbt {
      * few bytes, an {@link IOException} for a root that is no compound or a broken tag.
      */
     static Map<String, Object> readRoot(byte[] bytes) throws IOException {
-        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
+        try (In in = in(bytes)) {
             // as Vanilla's NbtIo.read: the root's name and payload first, then its type
             byte type = in.readByte();
             if (type != 0) {
@@ -53,21 +108,38 @@ final class BinaryNbt {
                 value(in, type);
             }
             throw new IOException("Root tag must be a named compound tag");
-        } catch (IllegalArgumentException | NegativeArraySizeException e) {
+        } catch (IllegalArgumentException e) {
             throw new IOException(e);
         }
     }
 
-    private static Map<String, Object> compound(DataInputStream in) throws IOException {
+    private static Map<String, Object> compound(In in) throws IOException {
+        in.push();
+        in.account(48);
         Map<String, Object> out = new LinkedHashMap<>();
         for (byte type = in.readByte(); type != 0; type = in.readByte()) {
-            String name = in.readUTF();
-            out.put(name, value(in, type));
+            in.account(28);
+            String name = in.string();
+            if (out.put(name, value(in, type)) == null) {
+                in.account(36);
+            }
         }
+        in.pop();
         return out;
     }
 
-    private static Object value(DataInputStream in, byte type) throws IOException {
+    private static Object value(In in, byte type) throws IOException {
+        // what Vanilla counts for the tag itself; the content follows
+        in.account(
+                switch (type) {
+                    case 1 -> 9;
+                    case 2 -> 10;
+                    case 3, 5 -> 12;
+                    case 4, 6 -> 16;
+                    case 7, 11, 12 -> 24;
+                    case 8, 9 -> 36;
+                    default -> 0;
+                });
         return switch (type) {
             case 1 -> in.readByte();
             case 2 -> in.readShort();
@@ -76,31 +148,38 @@ final class BinaryNbt {
             case 5 -> in.readFloat();
             case 6 -> in.readDouble();
             case 7 -> {
-                byte[] a = new byte[in.readInt()];
+                byte[] a = new byte[in.length(1)];
+                in.account(a.length);
                 in.readFully(a);
                 yield a;
             }
-            case 8 -> in.readUTF();
+            case 8 -> in.string();
             case 9 -> {
+                in.push();
                 byte element = in.readByte();
-                int n = in.readInt();
-                List<Object> l = new ArrayList<>(Math.max(0, n));
+                // every element takes a byte at least
+                int n = in.length(1);
+                in.account(4L * n);
+                List<Object> l = new ArrayList<>(n);
                 for (int i = 0; i < n; i++) {
                     Object item = value(in, element);
                     l.add(item instanceof Map<?, ?> m && listWrapper(m) ? m.get("") : item);
                 }
+                in.pop();
                 yield l;
             }
             case 10 -> compound(in);
             case 11 -> {
-                int[] a = new int[in.readInt()];
+                int[] a = new int[in.length(4)];
+                in.account(4L * a.length);
                 for (int i = 0; i < a.length; i++) {
                     a[i] = in.readInt();
                 }
                 yield a;
             }
             case 12 -> {
-                long[] a = new long[in.readInt()];
+                long[] a = new long[in.length(8)];
+                in.account(8L * a.length);
                 for (int i = 0; i < a.length; i++) {
                     a[i] = in.readLong();
                 }
@@ -110,12 +189,15 @@ final class BinaryNbt {
         };
     }
 
-    /** A network tag (its type, then its value, no name; Vanilla's optional tag): null for none. */
-    static Object readNetwork(byte[] bytes) {
+    /**
+     * A network tag (its type, then its value, no name; Vanilla's optional tag): null for none.
+     * At most {@code quota} bytes as Vanilla counts them, nested {@code depth} deep.
+     */
+    static Object readNetwork(byte[] bytes, long quota, int depth) {
         if (bytes == null || bytes.length == 0 || bytes[0] == 0) {
             return null;
         }
-        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
+        try (In in = new In(bytes, quota, depth)) {
             return value(in, in.readByte());
         } catch (IOException e) {
             throw new UncheckedIOException(e);

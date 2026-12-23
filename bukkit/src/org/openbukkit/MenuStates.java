@@ -159,6 +159,13 @@ final class MenuStates {
         }
 
         @Override
+        void adopt(boolean cancelled) {
+            if (event instanceof org.bukkit.event.Cancellable c) {
+                c.setCancelled(cancelled);
+            }
+        }
+
+        @Override
         void stage(EventPriority p) {
             Menu outer = current;
             current = this;

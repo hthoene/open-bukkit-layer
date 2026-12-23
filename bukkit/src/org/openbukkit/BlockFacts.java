@@ -79,7 +79,8 @@ final class BlockFacts {
         return new Facts(flags, light, mapColor, push, destroySpeed, sound);
     }
 
-    private static Sound sound(int key) {
+    /** The sound of a host key; null for none. */
+    static Sound sound(int key) {
         return key == SoulCore.KEY_NONE ? null : VEntityKinds.registry(RegistryKey.SOUND_EVENT, Api.keyName(key));
     }
 

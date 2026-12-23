@@ -172,7 +172,7 @@ public final class BehavePlugin extends JavaPlugin {
             case "genworld" -> GenWorlds.run(a);
             case "shop" -> shops.run(a);
             case "large" -> LargeItems.run(a[0], fixture.a(), fixture.world());
-            case "death" -> DeathItems.run(a[0], fixture.a(), fixture.world());
+            case "death" -> DeathItems.run(a, fixture.a(), fixture.world(), fixture);
             default -> Map.of("error", "unknown command " + cmd);
         };
     }

@@ -49,7 +49,8 @@ import org.openbukkit.abi.SoulCore;
 
 /**
  * Simple Voice Chat's server API on the server's voice chat: channels, audio players, Opus codecs
- * and volume categories go to {@code soulshale.audio}; players and worlds are Bukkit's. Groups,
+ * and volume categories go to {@code soulshale.audio}, who connects and speaks comes from its
+ * events; players and worlds are Bukkit's. Groups,
  * audio senders and listeners, single sound packets and MP3 have no form there: they warn once
  * and do nothing ({@code null}, {@code false} or empty).
  */
@@ -57,7 +58,7 @@ final class Api implements VoicechatServerApi {
     /** The voice chat's distance when it tells none. */
     private static final double DISTANCE = 48;
 
-    private final Events events = new Events();
+    private final Events events = new Events(this);
     private final List<VoicechatPlugin> plugins = new ArrayList<>();
     private final Map<String, Category> categories = new ConcurrentHashMap<>();
     /** Open channels, to stop them when the plugin is disabled. */

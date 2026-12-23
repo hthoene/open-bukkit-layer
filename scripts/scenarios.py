@@ -51,6 +51,21 @@ def wav_tone(seconds=4, rate=48000, hz=440):
     return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
+PERMISSIONS = """\
+scen.file:
+  default: true
+  children:
+    scen.child: true
+scen.op:
+  description: Without a default an entry is for operators
+minecraft.command.me:
+  default: op
+bukkit.command.version:
+  default: op
+bukkit.command.plugins:
+  default: false
+"""
+
 # Emotecraft's plugin messages as its client sends them (protocol of 3.6.0): its built-in waving
 # emote streamed, then stopped while it plays (it plays 2.5 s).
 EMOTE_WAVING = (
@@ -143,6 +158,13 @@ SCENARIOS = [
                          " inventory, which no player has. Reads answer on both.",
                   "expect": [r'^\[true, true, true, true, true, true, \[false, false, false\]\]$']},
     }},
+    # The server's own permissions file: its entries come before what plugins and the server declare.
+    {"name": "Permissions file", "plugins": [], "files": {"permissions.yml": PERMISSIONS}, "steps": [
+        "probe perm_file perm pt00001 scen.file", "probe perm_child perm pt00001 scen.child",
+        "probe perm_op_b perm pt00001 scen.op", "probe perm_op_a perm pt00000 scen.op",
+        "probe perm_me perm pt00001 minecraft.command.me", "probe perm_version perm pt00001 bukkit.command.version",
+        "b /me waves", "wait 1", "b /version", "wait 1", "b /plugins", "wait 1", "chat refused",
+    ]},
     {"name": "Block break statistics", "plugins": [], "steps": [
         "probe listen break_stats", "con setblock 2 200 2 dirt", "wait 1", "b !dig 2 200 2", "wait 1",
         "probe start break_player pt00001", "wait 1",
@@ -293,6 +315,14 @@ SCENARIOS = [
         "chat:connected": [r"voice: svc connected", r"voice: plasmo connected"],
         "chat:heard": [r"voice: svc connected true, location sound frames [1-9]\d{2,}, categories \[[^\]]*music_discs",
                        r"voice: plasmo connected true, source audio frames ([1-9]\d{2,}), decrypted \1\b"]}},
+    # A moderation add-on written for Simple Voice Chat's plugin API mutes pt00001 (not when it
+    # whispers): the server's voice chat drops the frames it cancels.
+    {"name": "Voice mute on Soulshale Voice", "plugins": ["local:voicemute"],
+     "native": ["Soulshale Voice"], "layer_provides": ["voicechat"],
+     "no_reference": "Soulshale only: Soulshale Voice with the layer's voicechat API instead of Simple Voice Chat",
+     "files": {"plugins/soulshale-voice/config.toml": "port = -1\n"}, "steps": [
+        "a /voicemute", "wait 1", "chat mute",
+    ], "expect": {"chat:mute": [r"dropped: a false, b true, b whispering false; connected \[pt00000\]"]}},
     # Axiom's No Clip: its PlayerFailMoveEvent listener lets a flying player with the Axiom client
     # mod (!axiom answers its handshake) through blocks and lets it make far moves. Without the
     # mod, without the permission (bot b) or not flying the wall sets the player back.
@@ -338,6 +368,22 @@ SCENARIOS = [
         # /top reads the height map of generated terrain away from the platform.
         "con tp pt00000 40.5 120 40.5", "wait 2", "a /top", "wait 2", "probe top player pt00000", "chat top",
     ]},
+    # What RCON clients get from plugin commands (#2137): every way to send a message, commands
+    # dispatched on to Vanilla's and other plugins', a command run by /execute, and that output after
+    # the command ended reaches neither another client nor the console.
+    {"name": "Remote console", "plugins": ["EssentialsX", "Vault"], "rcon": True, "steps": [
+        "rcon list one list", "rcon balance one balance pt00001",
+        "rcon texts one ssrcon texts", "rcon who one ssrcon who", "rcon who_again one ssrcon who",
+        "rcon who_other two ssrcon who",
+        "rcon pass_vanilla one ssrcon pass seed", "rcon pass_plugin one ssrcon pass balance pt00001",
+        "rcon execute one execute run ssrcon who",
+        "rcon execute_as one execute as pt00000 run ssrcon who",
+        "rcon usage one ssrcon", "rcon throw one ssrcon throw",
+        "rcon slow one ssrcon slow s1",
+        "rcon late one ssrcon late l1", "wait 1", "rcon after_other two ssrcon who", "rcon after_same one ssrcon who",
+        "rcon vanilla one difficulty", "run execute_console execute run ssrcon who",
+        "log console (?i)players online|plain string|strings|remote=|now l1|later l1|async l1|(start|end) s1",
+    ], "expect": {"rcon:list": ["players online"], "rcon:late": ["now l1"], "rcon:slow": ["end s1"]}},
     # EssentialsX listens to PlayerPickupArrowEvent (its fireball arrows); the probe records the
     # pickups and cancels them first: the arrow stays in the ground, then it is picked up.
     {"name": "Arrow pickup", "plugins": ["EssentialsX", "Vault"], "steps": [
@@ -1495,7 +1541,7 @@ SUITE = [
     "Block break statistics", "Interaction drops", "Inventory session",
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "WorldEdit chest copy", "PlotSquared", "PlotSquared world creation (NMS mode)", "Multiverse-Core",
     "LuckPerms",
-    "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
+    "EssentialsX", "Remote console", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "Internals cursor", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm",

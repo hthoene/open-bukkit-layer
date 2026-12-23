@@ -58,6 +58,8 @@ final class NativeProps {
         static final boolean EVENTS_47 = on(SoulEvents.NAME, SoulEvents.MAJOR, 47);
         static final boolean EVENTS_48 = on(SoulEvents.NAME, SoulEvents.MAJOR, 48);
         static final boolean EVENTS_49 = on(SoulEvents.NAME, SoulEvents.MAJOR, 49);
+        static final boolean EVENTS_50 = on(SoulEvents.NAME, SoulEvents.MAJOR, 50);
+        static final boolean EVENTS_52 = on(SoulEvents.NAME, SoulEvents.MAJOR, 52);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -194,6 +196,16 @@ final class NativeProps {
      */
     static boolean hasEvents49() {
         return Has.EVENTS_49;
+    }
+
+    /** Events 1.50: deaths are asked about, with all their values, before anything of them happens. */
+    static boolean hasEvents50() {
+        return Has.EVENTS_50;
+    }
+
+    /** Events 1.52: a compost event says by how many levels the item raises the composter. */
+    static boolean hasEvents52() {
+        return Has.EVENTS_52;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

@@ -60,6 +60,31 @@ ANCHOR_AFTER = ["bh call playerA getWorld", f"{NETHER} tp pt00000 0.5 200 0.5", 
 RESPAWN_EVENTS = ("PlayerDeathEvent", "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerChangedWorldEvent",
                   "PlayerTeleportEvent", "ArrowBodyCountChangeEvent", "PlayerPortalEvent", "PlayerQuitEvent")
 DIE = ["bh call playerA setHealth 0", "wait 2", "bh call playerA getLocation"]
+# A survival player with items and levels, too hungry to heal, and a listener that cancels its death (bh death ...).
+MORTAL = [survival(), "bh call playerA setFoodLevel 10", give("STONEx5"), give("DIRTx3", 9), give("IRON_BOOTS", 36), give("BREADx2", 40),
+          "bh call playerA setLevel 3", "bh call playerA giveExp 5"]
+LIVES = ["wait 1", "bh death look", "bh death count", "bh death off", "con kill @e[type=item]", "con kill @e[type=experience_orb]"]
+DEATH_EVENTS = ("PlayerDeathEvent", "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerLevelChangeEvent",
+                "PlayerExpChangeEvent")
+# Without the totem's effects, whose order is random on Paper.
+TOTEM_EVENTS = ("EntityDamageEvent", "EntityResurrectEvent", "PlayerDeathEvent", "PlayerStatisticIncrementEvent")
+# Without the void's pushes, whose ticks differ by one, and without the change of the
+# world, which comes after the event (decision 666).
+MOVED_EVENTS = ("EntityDamageEvent", "EntityDamageByBlockEvent", "EntityResurrectEvent", "PlayerDeathEvent",
+                "PlayerLevelChangeEvent", "PlayerRespawnEvent")
+# Away from its drops after the death; a spectator keeps the chunks loaded and takes nothing.
+AWAY = ["bh call playerB setGameMode SPECTATOR", "con setblock 0 230 0 glass",
+        "bh policy PlayerRespawnEvent set:setRespawnLocation:0.5,231,0.5"]
+# Mobs with items: what they are, wear and carry (tag "d").
+CARRIERS = {
+    "zombie": "zombie 5.5 200 5.5 {Tags:[d],NoAI:1b,equipment:{mainhand:{id:iron_sword},head:{id:iron_helmet}},"
+              "drop_chances:{mainhand:2f,head:2f}}",
+    "allay": "allay 5.5 201 5.5 {Tags:[d],NoAI:1b,Inventory:[{id:stone,count:5}],equipment:{mainhand:{id:glass}}}",
+    "piglin": "piglin 5.5 200 5.5 {Tags:[d],NoAI:1b,IsImmuneToZombification:1b,Inventory:[{id:gold_ingot,count:5}]}",
+    "donkey": "donkey 5.5 200 5.5 {Tags:[d],NoAI:1b,Tame:1b,ChestedHorse:1b,Items:[{Slot:0b,id:stone,count:5}]}",
+    "stand": "armor_stand 5.5 200 5.5 {Tags:[d],equipment:{head:{id:iron_helmet}}}",
+    "dragon": "ender_dragon 5.5 215 5.5 {Tags:[d],NoAI:1b}",
+}
 # Player state only plugins set: name, value, Vanilla's value.
 KEPT_BY_DEATH = (("SaturatedRegenRate", "7", "10"), ("UnsaturatedRegenRate", "70", "80"), ("StarvationRate", "60", "80"),
                  ("MaximumAir", "200", "300"), ("Silent", "true", "false"), ("Invulnerable", "true", "false"),
@@ -74,6 +99,7 @@ MENU_EVENTS = ("BlockLockCheckEvent", "PrepareItemCraftEvent", "InventoryOpenEve
 HOPPER_EVENTS = ("HopperInventorySearchEvent", "InventoryMoveItemEvent", "InventoryPickupItemEvent")
 BEACON_EVENTS = ("BeaconActivatedEvent", "BeaconDeactivatedEvent", "BlockBreakEvent")
 SHOTS = ("EntityShootBowEvent",)
+LOADS = ("EntityLoadCrossbowEvent",)
 SHOT_EVENTS = SHOTS + ("ProjectileLaunchEvent", "EntityRemoveEvent", "EntityAddToWorldEvent", "EntityRemoveFromWorldEvent",
                        "PlayerItemDamageEvent")
 AMMO_LEFT = [f"bh call playerInventory getItem {slot}" for slot in (0, 9, 20, 40)]
@@ -177,6 +203,10 @@ SCENARIOS = [
     {"name": "command-plugin", "steps": ["a /bcmd one two", "a /bcmdalias x", "a /bcmd usage", "b /bcmd"]},
     {"name": "command-unknown", "steps": ["a /nosuchcommand", "b /nosuchcommand arg"]},
     {"name": "command-vanilla", "steps": ["a /me waves", "a /tp pt00000 1.5 200 1.5", "b /gamemode survival"]},
+    # A plugin's command line in the player's name goes through the same event as one the player typed.
+    {"name": "command-api", "events": ("PlayerCommandPreprocessEvent",), "steps": [
+        "bh call playerA chat /bcmd", "wait 0.5", "bh policy PlayerCommandPreprocessEvent cancel",
+        "bh call playerA chat /bcmd", "wait 0.5"]},
     {"name": "command-cancel", "steps": ["bh policy PlayerCommandPreprocessEvent cancel", "a /bcmd x", "a /me hi"]},
     {"name": "command-console", "steps": ["con say from console", "con bcmd console", "con nosuchcommand"]},
     {"name": "command-console-cancel", "steps": ["bh policy ServerCommandEvent cancel", "con say cancelled"]},
@@ -700,12 +730,54 @@ SCENARIOS = [
             f"con gamemode {mode} pt00000", VOLLEY.replace("minecraft:arrow", f"minecraft:{ammo}"), "wait 0.3",
             LOADED.format("if", "loaded"), "bh policy EntityShootBowEvent cancel", "a !useitem", "wait 0.5",
             LOADED.format("if", "still loaded"), LOADED.format("unless", "empty"), *AMMO_LEFT)]},
+    # A crossbow about to load: what it takes when a listener lets it, makes it free or cancels it (then it is asked
+    # again every tick, how often is the harness's timing), and whether it is loaded.
+    *({"name": f"load-crossbow-{how}", "distinct": True, "events": LOADS, "steps": [
+        s for mode, ammo in (("survival", "arrow"), ("survival", "firework_rocket"), ("creative", "arrow")) for s in (
+            "con clear pt00000", f"con gamemode {mode} pt00000",
+            "con item replace entity pt00000 weapon.mainhand with crossbow[enchantments={multishot:1}]",
+            f"con item replace entity pt00000 weapon.offhand with {ammo} 8", policy, "wait 0.3", "a !useitem", "wait 2",
+            "a !release", "wait 0.3", LOADED.format("if", "loaded"), LOADED.format("unless", "empty"),
+            "bh call playerInventory getItem 0", *AMMO_LEFT)]}
+      for how, policy in (
+          ("pass", inside("EntityLoadCrossbowEvent", "event getHand", "event getCrossbow", "event shouldConsumeItem")),
+          ("free", inside("EntityLoadCrossbowEvent", "event setConsumeItem false")),
+          ("cancel", "bh policy EntityLoadCrossbowEvent cancel"))),
+    {"name": "load-crossbow-mob", "distinct": True, "events": LOADS, "steps": [
+        survival(), "con effect give pt00000 resistance infinite 4 true", "con fill -1 200 -2 2 203 -2 glass",
+        'con summon pillager 0.5 200 6.5 {Tags:["bload"],DeathLootTable:"minecraft:empty",equipment:{mainhand:'
+        '{id:"minecraft:crossbow",count:1,components:{"minecraft:unbreakable":{}}}}}',
+        "wait 5", "con kill @e[tag=bload]", *QUIET_ARROW_KILL, "con fill -1 200 -2 2 203 -2 air", "con effect clear pt00000"]},
+    # A player's item in a composter: who, how many levels, and what a listener makes of it. A cake always counts.
+    *({"name": f"compost-{how}", "events": ("CompostItemEvent", "EntityCompostItemEvent", "EntityChangeBlockEvent"), "steps": [
+        survival(), "con setblock 1 200 1 composter", give("CAKEx1"), "wait 0.3", policy, "a !use 1 200 1 1", "wait 0.5",
+        *(f"con execute if block 1 200 1 composter[level={n}] run say level {n}" for n in range(5)),
+        "bh call playerInventory getItem 0", "con setblock 1 200 1 air"]}
+      for how, policy in (
+          ("pass", inside("EntityCompostItemEvent", "event getEntity", "event getItem", "event willRaiseLevel")),
+          ("levels", inside("EntityCompostItemEvent", "event setLevelsToRaise 3")),
+          ("none", inside("EntityCompostItemEvent", "event setLevelsToRaise 0")),
+          ("cancel", "bh policy EntityCompostItemEvent cancel"),
+          ("block-cancel", "bh policy EntityChangeBlockEvent cancel"))),
     # Who hurts a vehicle an arrow hits: the arrow, its shooter the cause.
     {"name": "shoot-vehicles", "events": ("VehicleDamageEvent", "VehicleDestroyEvent"), "steps": [
         s for kind in ("oak_boat", "minecart") for s in (
             survival(), give("BOW"), give("ARROWx8", 9), "con tp pt00000 0.5 200 0.5 0 0",
             f'con summon {kind} 0.5 201.3 4.5 {{Tags:["bveh"],NoGravity:1b}}', *BOW_SHOT, "wait 0.5",
             "con kill @e[tag=bveh]")]},
+    # Who hurts an entity: the arrow, the snowball or the TNT, the player behind it the cause.
+    {"name": "damage-by-shot", "events": ("EntityDamageEvent", "EntityDamageByEntityEvent"), "steps": [
+        survival(), "con tp pt00000 0.5 200 0.5 0 0",
+        'con summon zombie 0.5 200 4.5 {Tags:["bshot"],NoAI:1b,Silent:1b,PersistenceRequired:1b,'
+        'DeathLootTable:"minecraft:empty"}',
+        give("SNOWBALLx4"), "wait 0.3", "a !useitem", "wait 1",
+        give("BOW"), give("ARROWx8", 9), *BOW_SHOT, "wait 0.5", "con kill @e[tag=bshot]"]},
+    {"name": "damage-by-tnt", "events": ("EntityDamageEvent", "EntityDamageByEntityEvent"), "steps": [
+        'con summon zombie 6 212 -8 {Tags:["bshot"],NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,Health:900f,'
+        'DeathLootTable:"minecraft:empty",attributes:[{id:"minecraft:max_health",base:900.0}]}', "wait 0.3",
+        "con summon tnt 6 212 -6 {fuse:2,owner:[I;1402143059,-1647299399,-1673088660,-367525169]}", "wait 1.5",
+        # with an owner a kill within 5 s would still be the player's: its orbs fly off at random
+        "con summon tnt 6 212 -6 {fuse:2}", "wait 5", "con kill @e[tag=bshot]"]},
     {"name": "interact-air-cancel", "steps": [give("SNOWBALLx4"), "bh policy PlayerInteractEvent cancel",
                                               "a !useitem", "wait 1"]},
     # A menu a plugin opens for the click itself shows, also when it cancels the click.
@@ -763,6 +835,59 @@ SCENARIOS = [
       for how in ("amounts", "again", "keep")),
     {"name": "death-message", "steps": [survival(), "bh policy PlayerDeathEvent set:deathMessage:0",
                                         "bh call playerA setHealth 0", "wait 2"]},
+    # A cancelled death leaves the player as it was, however it dies and whatever listeners changed before.
+    *({"name": f"death-cancel-{name}", **({"events": TOTEM_EVENTS} if name == "totem" else {}), "steps": [*MORTAL, f"bh death {how}", *kill, *LIVES]}
+      for name, how, kill in (
+          ("health", "cancel", ["bh call playerA setHealth 0"]),
+          ("damage", "cancel", ["bh call playerA damage 100"]),
+          ("kill", "cancel", ["con kill pt00000"]),
+          ("command", "cancel", ["con damage pt00000 100 minecraft:magic"]),
+          ("changed", "clear+cancel", ["bh call playerA damage 100"]),
+          ("rule", "cancel", ["con gamerule keep_inventory true", "bh call playerA damage 100"]),
+          # The totem's regeneration heals at once and again after 25 ticks: its end comes well before that.
+          ("totem", "cancel", [give("TOTEM_OF_UNDYING", 40), inside("EntityResurrectEvent", "cancel"),
+                               "bh call playerA damage 100", "wait 1", "bh death look", "bh call playerA setNoDamageTicks 0",
+                               "bh call playerA damage 100", "wait 0.1", "bh call playerA clearActivePotionEffects"]))),
+    {"name": "death-cancel-void", "events": MOVED_EVENTS, "steps": [
+        *MORTAL, inside("PlayerDeathEvent", "playerA setHealth 7", "cancel", "playerA teleport 0.5,200,0.5"),
+        "bh call playerA setHealth 1", "con tp pt00000 0.5 -200 0.5", "wait 1", *LIVES]},
+    {"name": "death-cancel-healed", "steps": [
+        *MORTAL, inside("PlayerDeathEvent", "event setReviveHealth 7", "playerA setHealth 12", "cancel"),
+        "bh call playerA damage 100", *LIVES]},
+    {"name": "death-cancel-world", "events": MOVED_EVENTS, "steps": [
+        *MORTAL, inside("PlayerDeathEvent", "playerA setHealth 7", "cancel", "playerA teleport 0.5,200,0.5,world_nether"),
+        "bh call playerA setGravity false", "bh call playerA damage 100", "wait 1", "bh call playerA getWorld", *LIVES,
+        "bh call playerA setGravity true"]},
+    # Items, levels and experience of a death, with and without the game rule; new values count without kept levels.
+    *({"name": f"death-level-{rule}-{inventory}-{level}", "events": DEATH_EVENTS, "steps": [
+        *MORTAL, *AWAY, f"con gamerule keep_inventory {rule}", inside(
+            "PlayerDeathEvent", f"event setKeepInventory {inventory}", f"event setKeepLevel {level}", "event setNewLevel 4",
+            "event setNewExp 40", "event setNewTotalExp 77", "event setDroppedExp 33"),
+        "bh call playerA setHealth 0", "wait 4", *LIVES]}
+      for rule in ("false", "true") for inventory in ("false", "true") for level in ("false", "true")),
+    {"name": "death-level-no-drop", "events": DEATH_EVENTS, "steps": [
+        *MORTAL, *AWAY, inside("PlayerDeathEvent", "event setShouldDropExperience false", "event setNewExp 3"),
+        "bh call playerA setHealth 0", "wait 4", *LIVES]},
+    *({"name": f"death-keep-items-{rule}", "events": DEATH_EVENTS, "steps": [
+        *MORTAL, *AWAY, f"con gamerule keep_inventory {rule}", "bh death keep", inside("PlayerDeathEvent", "event setKeepInventory false"),
+        "bh call playerA setHealth 0", "wait 4", *LIVES]} for rule in ("false", "true")),
+    {"name": "death-screen", "events": DEATH_EVENTS, "steps": [
+        *MORTAL, *AWAY, "con gamerule immediate_respawn false", inside(
+            "PlayerDeathEvent", "event deathScreenMessageOverride only_you", "event setShouldPlayDeathSound false"),
+        "bh call playerA setHealth 0", "wait 1", *LIVES]},
+    # Mobs: a cancelled death keeps them with all they have, else each item exists once.
+    *({"name": f"mob-death-cancel-{mob}-{kill}", "steps": [
+        "con kill @e[type=item]", f"con summon {CARRIERS[mob]}",
+        *(["con summon chicken 5.5 200 5.5 {Tags:[r],NoAI:1b}", "con ride @e[tag=r,limit=1] mount @e[tag=d,limit=1]"]
+          if mob == "zombie" else []),
+        "wait 0.5", "bh death look d", "bh death cancel", f"bh death {kill} d" if kill != "command" else "con kill @e[tag=d]", "wait 1",
+        "bh death look d", "bh death total", "bh death off"]}
+      for mob, kill in (("zombie", "health"), ("zombie", "damage"), ("zombie", "kill"), ("zombie", "command"), ("allay", "damage"),
+                        ("piglin", "damage"), ("donkey", "damage"), ("stand", "damage"), ("stand", "command"), ("dragon", "command"))),
+    *({"name": f"mob-death-{'-'.join(how.split('+'))}-{mob}", "events": ("EntityDeathEvent",), "steps": [
+        "con kill @e[type=item]", f"con summon {CARRIERS[mob]}", "wait 0.5",
+        f"bh death {how}", "bh death damage d", "wait 2", "bh death look d", "bh death total", "bh death off"]}
+      for mob in ("allay", "piglin") for how in ("inventory", "inventory+cancel")),
     # Where a player respawns: what PlayerRespawnEvent knows and sees, and what a listener makes of it.
     {"name": "respawn-moved", "events": RESPAWN_EVENTS, "steps": [
         survival(), "bh policy PlayerRespawnEvent set:setRespawnLocation:5.5,200,5.5", *DIE]},
@@ -985,11 +1110,15 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
               "take-drop-empty-slot", "shoot-bow", "shoot-crossbow", "shoot-mobs",
               "shoot-bow-write", "shoot-bow-replace", "shoot-bow-remove", "shoot-bow-cancel", "shoot-bow-replace-cancel",
               "shoot-bow-launch-cancel", "shoot-volley-replace", "shoot-volley-remove", "shoot-volley-launch-cancel",
-              "shoot-vehicles", "shoot-cancel-give-back", "shoot-cancel-ammo", "shoot-no-consume",
+              "shoot-vehicles", "damage-by-shot", "damage-by-tnt", "shoot-cancel-give-back", "shoot-cancel-ammo", "shoot-no-consume",
               "shoot-cancel-crossbow", "jump-api", "inventory-max-stack", "say-in-execute",
               # registered differences that change what comes after them: the order of the events, the item a
               # creative player keeps
               "teleport-nether-in-swing", "teleport-nether-async-in-swing", "hanging"}
+# The deaths of a prepared player: its healing, the void and the respawn place hold only within the scenario.
+STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("death-cancel-", "death-level-", "death-keep-items-", "death-screen"))}
+# A crossbow is drawn as long as the harness's timing has it.
+STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith("load-crossbow-")}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.
 STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
 

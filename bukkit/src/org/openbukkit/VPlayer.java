@@ -465,7 +465,14 @@ public abstract class VPlayer extends VPlayerDisplay
     public void chat(String message) {
         if (message.startsWith("/")) {
             PaperRefusals.syncEvent("PlayerCommandPreprocessEvent");
-            performCommand(message.substring(1));
+            Commands.logged(this, message);
+            var event = new org.bukkit.event.player.PlayerCommandPreprocessEvent(
+                    this, message, new java.util.HashSet<>(Layer.server.players.values()));
+            Layer.server.pluginManager.callEvent(event);
+            if (!event.isCancelled()) {
+                String line = event.getMessage();
+                performCommand(line.startsWith("/") ? line.substring(1) : line);
+            }
             return;
         }
         if (!message.isEmpty()
@@ -1216,7 +1223,9 @@ public abstract class VPlayer extends VPlayerDisplay
             Integer after = teleportId();
             if (after == null || after < 0 || after.equals(before)) {
                 queuedTeleport = before.equals(after) ? to.clone() : null;
-                return false;
+                // A server that asks about deaths refuses what it does not do: OK without a move is a
+                // teleport it does right after this callback (a void hit in the player's own tick).
+                return queuedTeleport != null && NativeProps.hasEvents50();
             }
         }
         queuedTeleport = null;

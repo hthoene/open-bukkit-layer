@@ -663,11 +663,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         if (!(getLastDamageCause() instanceof org.bukkit.event.entity.EntityDamageByEntityEvent hit)) {
             return null;
         }
-        Entity damager = hit.getDamager();
-        if (damager instanceof org.bukkit.entity.Projectile p && p.getShooter() instanceof Player shooter) {
-            return shooter;
-        }
-        return damager instanceof Player p ? p : null;
+        return hit.getDamageSource().getCausingEntity() instanceof Player p ? p : null;
     }
 
     // ----- Paper's collision and air state (VEntityPaper)

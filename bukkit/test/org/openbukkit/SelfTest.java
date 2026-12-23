@@ -464,6 +464,8 @@ public final class SelfTest {
         SelfTestLoginAddress.run();
         SelfTestTracking.run((VWorld) world);
         SelfTestInTurn.run();
+        SelfTestForeign.run();
+        SelfTestForeign.nbt();
         SelfTest844.run();
         SelfTestWorldNames.run();
         SelfTest1030.run();
@@ -483,6 +485,7 @@ public final class SelfTest {
         bootstrapEvents();
         SelfTestEvents.pluginRun595();
         SelfTestBridges.run();
+        SelfTestExit.run();
         org.bukkit.permissions.Permission node =
                 new org.bukkit.permissions.Permission("test.node", org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);
@@ -494,15 +497,20 @@ public final class SelfTest {
                                 .contains(node),
                 "permission registry");
         if (args.length > 0) {
-            for (String name : new String[] {"HelloBukkit.jar", "VBench.jar"}) {
-                try (JarFile jar = new JarFile(new File(args[0], name));
-                        InputStream in = jar.getInputStream(jar.getJarEntry("plugin.yml"))) {
-                    PluginDescriptionFile d = new PluginDescriptionFile(in);
-                    check(!d.getCommands().isEmpty(), "plugin.yml of " + d.getFullName());
-                }
-            }
+            exampleDescriptions(args[0]);
         }
         System.out.println("self test passed");
+    }
+
+    /** The descriptions of the example plugins are read. */
+    private static void exampleDescriptions(String directory) throws Exception {
+        for (String name : new String[] {"HelloBukkit.jar", "VBench.jar"}) {
+            try (JarFile jar = new JarFile(new File(directory, name));
+                    InputStream in = jar.getInputStream(jar.getJarEntry("plugin.yml"))) {
+                PluginDescriptionFile d = new PluginDescriptionFile(in);
+                check(!d.getCommands().isEmpty(), "plugin.yml of " + d.getFullName());
+            }
+        }
     }
 
     /** The version string names the packaged layer version; every implementation class is generated. */

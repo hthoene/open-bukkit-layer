@@ -544,7 +544,7 @@ final class SelfTestEvents {
         var click = ConfigurePhase.Click.parse(clicked);
         var none = ConfigurePhase.Click.parse(new byte[] {0x09, 0x04, 'a', ':', 'b', 'c', 0x01, 0x00});
         byte[] tag = java.util.Arrays.copyOfRange(shown, 1, shown.length);
-        var read = (java.util.Map<?, ?>) BinaryNbt.readNetwork(tag);
+        var read = (java.util.Map<?, ?>) BinaryNbt.readNetwork(tag, Long.MAX_VALUE, 512);
         check(
                 shown[0] == 0x12
                         && java.util.Arrays.equals(BinaryNbt.writeNetwork(read), tag)

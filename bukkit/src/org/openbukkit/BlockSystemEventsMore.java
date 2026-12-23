@@ -15,8 +15,10 @@ import io.papermc.paper.event.block.BlockPreDispenseEvent;
 import io.papermc.paper.event.block.CompostItemEvent;
 import io.papermc.paper.event.block.PlayerShearBlockEvent;
 import io.papermc.paper.event.block.TargetHitEvent;
+import io.papermc.paper.event.entity.EntityCompostItemEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.List;
+import java.util.UUID;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -149,16 +151,31 @@ final class BlockSystemEventsMore {
         });
     }
 
+    /** A hopper's is a {@code CompostItemEvent}, a player's and villager's names the entity and can be cancelled. */
     private static Events.State compost(MemorySegment e) {
         VWorld w = BlockSystemEvents.w(e, SoulEvents.CompostEvent.world);
         if (w == null || !Events.listens(CompostItemEvent.class)) {
             return null;
         }
-        var event = new CompostItemEvent(
-                block(w, pos(e, SoulEvents.CompostEvent.pos)),
-                WorldEvents.stack(e, SoulEvents.CompostEvent.item),
-                e.get(JAVA_INT, SoulEvents.CompostEvent.raise) != 0 ? 1 : 0);
-        return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.CompostEvent.raise, event.getLevelsToRaise() > 0 ? 1 : 0));
+        Block composter = block(w, pos(e, SoulEvents.CompostEvent.pos));
+        ItemStack item = WorldEvents.stack(e, SoulEvents.CompostEvent.item);
+        boolean counts = NativeProps.hasEvents52();
+        int levels = counts
+                ? e.get(JAVA_INT, SoulEvents.CompostEvent.levels)
+                : e.get(JAVA_INT, SoulEvents.CompostEvent.raise) != 0 ? 1 : 0;
+        UUID id = uuid(e, SoulEvents.CompostEvent.entity);
+        Entity by = Layer.server.players.get(id);
+        if (by == null && !id.equals(WorldEvents.NIL)) {
+            by = WorldEvents.entity(w, id, null);
+        }
+        CompostItemEvent event = by == null
+                ? new CompostItemEvent(composter, item, levels)
+                : new EntityCompostItemEvent(by, composter, item, levels);
+        return EventStates.Fire.of(e, event, () -> {
+            e.set(JAVA_INT, SoulEvents.CompostEvent.raise, event.getLevelsToRaise() > 0 ? 1 : 0);
+            if (counts) {
+                e.set(JAVA_INT, SoulEvents.CompostEvent.levels, event.getLevelsToRaise());
+            }
+        });
     }
 }

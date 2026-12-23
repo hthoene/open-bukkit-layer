@@ -49,6 +49,7 @@ public abstract class VPluginClassLoader extends URLClassLoader implements Confi
         bytes = LegacyNames.rewrite(bytes, getParent(), this);
         bytes = Detached.rewrite(bytes);
         bytes = ListenerCalls.rewrite(bytes, this);
+        bytes = PluginExit.rewrite(bytes, this);
         if (legacy != null) {
             bytes = legacy.rewrite(name, bytes);
         }

@@ -83,6 +83,10 @@ compile_java "$BUILD/classes/internals" "$CLASSPATH_LIBS:$CLASSPATH_MC:$BUILD/cl
 rm -r "$BUILD/classes/internals/org/bukkit"
 cp -r examples/internals/resources/. "$BUILD/classes/internals/"
 "$JAR" --create --file "$BUILD/local-plugins/internals.jar" -C "$BUILD/classes/internals" .
+fetch_compat voicechat
+compile_java "$BUILD/classes/voicemute" "$CLASSPATH_LIBS:$CLASSPATH_COMPAT:$BUILD/classes/jvm" examples/voicemute/src
+cp -r examples/voicemute/resources/. "$BUILD/classes/voicemute/"
+"$JAR" --create --file "$BUILD/local-plugins/voicemute.jar" -C "$BUILD/classes/voicemute" .
 fetch_paper_jar
 CATALOGUE="$BUILD/plugin-test/catalogue.json"
 exec python3 "$ROOT/scripts/scenario_test.py" --server "$SERVER" \

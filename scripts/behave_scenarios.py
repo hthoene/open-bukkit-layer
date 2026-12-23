@@ -124,6 +124,9 @@ GONE_BLAZE = 'con summon blaze 4.5 200 5.5 {Tags:["bgone"],NoAI:1b,Silent:1b,Per
 POTION_EVENTS = ("PotionSplashEvent", "WaterBottleSplashEvent", "LingeringPotionSplashEvent", "ExpBottleEvent", "ProjectileHitEvent",
                  "EntityPotionEffectEvent", "EntityDamageEvent", "EntitySpawnEvent", "EntityChangeBlockEvent", "EntityRemoveEvent")
 
+# How much experience a bottle holds is random.
+NO_EXPERIENCE = "bh policy ExpBottleEvent set:setExperience:1"
+
 
 def potion(name):
     return ',components:{"minecraft:potion_contents":{potion:"minecraft:' + name + '"}}'
@@ -687,14 +690,14 @@ SCENARIOS = [
         ("lingering-effect", "lingering_potion", potion("swiftness"), ()),
         ("lingering-entity", "lingering_potion", potion("swiftness"), (GONE_ZOMBIE,)),
         ("lingering-cancel", "lingering_potion", potion("swiftness"), ("bh policy LingeringPotionSplashEvent cancel",)),
-        ("bottle", "experience_bottle", "", ()),
-        ("bottle-entity", "experience_bottle", "", (GONE_ZOMBIE,)))],
+        ("bottle", "experience_bottle", "", (NO_EXPERIENCE,)),
+        ("bottle-entity", "experience_bottle", "", (GONE_ZOMBIE, NO_EXPERIENCE)))],
     # The names of the entities whose type's name says more: a falling block its block, a villager its profession.
     {"name": "type-names", "steps": [survival(),
-        'con summon falling_block 5 203 5 {Tags:["bkill"],BlockState:{Name:"minecraft:sand"},NoGravity:1b,Time:1}',
+        'con summon falling_block 5 203 5 {UUID:[I;1,2,3,4],Tags:["bkill"],BlockState:{Name:"minecraft:sand"},NoGravity:1b,Time:1}',
         "bh call @tag:bkill getName", "bh call @tag:bkill name", "con say @e[tag=bkill]",
         "con damage pt00000 100 minecraft:falling_anvil by @e[tag=bkill,limit=1]", "con kill @e[tag=bkill]", "wait 2",
-        'con summon villager 5 200 5 {Tags:["bkill"],NoAI:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"}}',
+        'con summon villager 5 200 5 {UUID:[I;1,2,3,5],Tags:["bkill"],NoAI:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"}}',
         "bh call @tag:bkill getName", "bh call @tag:bkill name", "con say @e[tag=bkill]",
         "con damage pt00000 100 minecraft:mob_attack by @e[tag=bkill,limit=1]", "con kill @e[tag=bkill]", "wait 2"]},
     # Every search of a hopper and of a hopper minecart: how often depends on the harness, so only the different ones count.

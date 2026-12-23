@@ -168,7 +168,8 @@ final class BlockSystemEvents {
                 e.get(JAVA_INT, SoulEvents.RedstoneEvent.old_power),
                 e.get(JAVA_INT, SoulEvents.RedstoneEvent.new_power));
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.RedstoneEvent.new_power, event.getNewCurrent()));
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.RedstoneEvent.new_power, event.getNewCurrent()))
+                .follows(JAVA_INT, SoulEvents.RedstoneEvent.new_power, v -> event.setNewCurrent((int) v));
     }
 
     /** The Bukkit instrument of a note block's {@code instrument} value. */
@@ -199,10 +200,16 @@ final class BlockSystemEvents {
         int note = Math.clamp(e.get(JAVA_INT, SoulEvents.NotePlayEvent.note), 0, 24);
         var event = new NotePlayEvent(block, instrument(str(e, SoulEvents.NotePlayEvent.instrument)), new Note(note));
         return EventStates.Fire.of(
-                e,
-                event,
-                () -> e.set(
-                        JAVA_INT, SoulEvents.NotePlayEvent.note, event.getNote().getId()));
+                        e,
+                        event,
+                        () -> e.set(
+                                JAVA_INT,
+                                SoulEvents.NotePlayEvent.note,
+                                event.getNote().getId()))
+                .follows(
+                        JAVA_INT,
+                        SoulEvents.NotePlayEvent.note,
+                        v -> event.setNote(new Note(Math.clamp((int) v, 0, 24))));
     }
 
     private static Events.State bell(MemorySegment e) {
@@ -262,10 +269,13 @@ final class BlockSystemEvents {
                         java.lang.foreign.ValueLayout.ADDRESS,
                         SoulEvents.BellResonateEvent.reveal + org.openbukkit.abi.SoulCore.Items.ptr)
                 .reinterpret(4L * n);
-        return new EventStates.Fire(e, events, () -> {
+        var fire = new EventStates.Fire(e, events, () -> {
             for (int i = 0; i < n; i++) {
                 LivingEntity r = raiders.get(i);
-                boolean keep = r == null || resonate.getResonatedEntities().contains(r);
+                if (r == null) {
+                    continue;
+                }
+                boolean keep = resonate.getResonatedEntities().contains(r);
                 for (BellRevealRaiderEvent reveal : reveals) {
                     if (reveal.getEntity().equals(r) && reveal.isCancelled()) {
                         keep = false;
@@ -274,6 +284,24 @@ final class BlockSystemEvents {
                 mask.setAtIndex(JAVA_INT, i, keep ? 1 : 0);
             }
         });
+        for (int i = 0; i < n; i++) {
+            LivingEntity r = raiders.get(i);
+            if (r == null) {
+                continue;
+            }
+            fire.follow(mask, JAVA_INT, i * 4L, v -> {
+                resonate.getResonatedEntities().remove(r);
+                if (v != 0) {
+                    resonate.getResonatedEntities().add(r);
+                }
+                for (BellRevealRaiderEvent reveal : reveals) {
+                    if (reveal.getEntity().equals(r)) {
+                        reveal.setCancelled(v == 0);
+                    }
+                }
+            });
+        }
+        return fire.apart();
     }
 
     private static Events.State tnt(MemorySegment e) {
@@ -335,7 +363,7 @@ final class BlockSystemEvents {
                         java.lang.foreign.ValueLayout.ADDRESS,
                         SoulEvents.SpongeAbsorbEvent.keep + org.openbukkit.abi.SoulCore.Items.ptr)
                 .reinterpret(4L * n);
-        return EventStates.Fire.of(e, event, () -> {
+        var fire = EventStates.Fire.of(e, event, () -> {
             for (int i = 0; i < n; i++) {
                 Block b = blocks.get(i);
                 boolean keep = event.getBlocks().stream()
@@ -343,6 +371,17 @@ final class BlockSystemEvents {
                 mask.setAtIndex(JAVA_INT, i, keep ? 1 : 0);
             }
         });
+        List<BlockState> all = List.copyOf(states);
+        for (int i = 0; i < n; i++) {
+            BlockState s = all.get(i);
+            fire.follow(mask, JAVA_INT, i * 4L, v -> {
+                event.getBlocks().removeIf(o -> o.getLocation().equals(s.getLocation()));
+                if (v != 0) {
+                    event.getBlocks().add(s);
+                }
+            });
+        }
+        return fire;
     }
 
     private static Events.State change(int kind, MemorySegment e) {
@@ -471,9 +510,10 @@ final class BlockSystemEvents {
                 item,
                 e.get(JAVA_INT, SoulEvents.BlockDamageEvent.insta_break) != 0);
         return EventStates.Fire.of(
-                e,
-                event,
-                () -> e.set(JAVA_INT, SoulEvents.BlockDamageEvent.insta_break, event.getInstaBreak() ? 1 : 0));
+                        e,
+                        event,
+                        () -> e.set(JAVA_INT, SoulEvents.BlockDamageEvent.insta_break, event.getInstaBreak() ? 1 : 0))
+                .followsFlag(SoulEvents.BlockDamageEvent.insta_break, event::setInstaBreak);
     }
 
     private static Events.State canBuild(MemorySegment e) {
@@ -492,7 +532,10 @@ final class BlockSystemEvents {
                 e.get(JAVA_INT, SoulEvents.CanBuildEvent.buildable) != 0,
                 hand);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.CanBuildEvent.buildable, event.isBuildable() ? 1 : 0));
+                        e,
+                        event,
+                        () -> e.set(JAVA_INT, SoulEvents.CanBuildEvent.buildable, event.isBuildable() ? 1 : 0))
+                .followsFlag(SoulEvents.CanBuildEvent.buildable, event::setBuildable);
     }
 
     private static Events.State dispenseEntity(int kind, MemorySegment e) {
@@ -577,7 +620,8 @@ final class BlockSystemEvents {
         var event = new SculkBloomEvent(
                 block(w, pos(e, SoulEvents.SculkBloomEvent.pos)), e.get(JAVA_INT, SoulEvents.SculkBloomEvent.charge));
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.SculkBloomEvent.charge, event.getCharge()));
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.SculkBloomEvent.charge, event.getCharge()))
+                .follows(JAVA_INT, SoulEvents.SculkBloomEvent.charge, v -> event.setCharge((int) v));
     }
 
     private static Events.State vaultItem(MemorySegment e) {

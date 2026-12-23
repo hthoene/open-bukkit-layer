@@ -12,6 +12,7 @@ import io.papermc.paper.chat.ChatRenderer;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.DoubleConsumer;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
@@ -408,12 +410,34 @@ final class Events {
             if (was != null && was != now) {
                 adopt(now);
             }
+            if (followed != null) {
+                for (Followed f : followed) f.read();
+            }
             if (left == null) {
                 stage(p);
             } else {
                 ScopedValue.where(QUITTING, left).run(() -> stage(p));
             }
             was = cancelled();
+            if (followed != null) {
+                for (Followed f : followed) f.keepNow();
+            }
+        }
+
+        /** The values {@link #follow} names; null for none. */
+        private java.util.List<Followed> followed;
+
+        /**
+         * A value of the event ({@code int}, {@code float}, {@code double} or {@code long} at
+         * {@code at} of {@code record}) that other plugins of the server write too: what they set
+         * between two stages goes to the Bukkit event ({@code set}) first, so its listeners see it
+         * and {@link #stage} writes it back unless one of them changes it.
+         */
+        final void follow(MemorySegment record, ValueLayout layout, long at, DoubleConsumer set) {
+            if (followed == null) {
+                followed = new java.util.ArrayList<>(2);
+            }
+            followed.add(new Followed(record, layout, at, set));
         }
 
         /** Another plugin of the server cancelled the event between two stages, or took that back. */
@@ -446,21 +470,6 @@ final class Events {
 
         void cancel(boolean on) {
             header.set(JAVA_INT, SoulCore.EventHeader.cancelled, on ? 1 : 0);
-        }
-
-        /**
-         * One of an event's flag bytes other plugins write too (a block to blow up, a drop to add):
-         * the layer clears it when {@code on} is false and sets it again only when it cleared it
-         * itself ({@code cleared}).
-         */
-        static void keep(MemorySegment flags, int i, boolean on, boolean[] cleared) {
-            if (on && cleared[i]) {
-                flags.set(java.lang.foreign.ValueLayout.JAVA_BYTE, i, (byte) 1);
-                cleared[i] = false;
-            } else if (!on && flags.get(java.lang.foreign.ValueLayout.JAVA_BYTE, i) != 0) {
-                flags.set(java.lang.foreign.ValueLayout.JAVA_BYTE, i, (byte) 0);
-                cleared[i] = true;
-            }
         }
     }
 

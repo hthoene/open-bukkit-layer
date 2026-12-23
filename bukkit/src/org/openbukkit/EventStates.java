@@ -195,6 +195,9 @@ final class EventStates {
         private boolean chain;
         /** Whether the layer alone fires the events one after the other, each through all its priorities, as Paper calls them. */
         private boolean inTurn;
+
+        private Runnable takenBack;
+        private boolean apart;
         /** Whether the last cancellable event alone decides (it starts with the state of those before it). */
         private boolean lastDecides;
 
@@ -240,6 +243,29 @@ final class EventStates {
         /** The last cancellable event decides whether the action is cancelled, as Paper's hit after its collide event. */
         Fire lastDecides() {
             this.lastDecides = true;
+            return this;
+        }
+
+        /** {@link #follow} for a value {@code after} writes back. */
+        Fire follows(java.lang.foreign.ValueLayout layout, long at, java.util.function.DoubleConsumer set) {
+            follow(header, layout, at, set);
+            return this;
+        }
+
+        /** {@link #follows} for a yes or no. */
+        Fire followsFlag(long at, java.util.function.Consumer<Boolean> set) {
+            return follows(java.lang.foreign.ValueLayout.JAVA_INT, at, v -> set.accept(v != 0));
+        }
+
+        /** The events each speak for a part of the action: one that is cancelled leaves the others and the header. */
+        Fire apart() {
+            this.apart = true;
+            return this;
+        }
+
+        /** Runs {@code taken} when another plugin of the server took a cancelling back. */
+        Fire onTakenBack(Runnable taken) {
+            this.takenBack = taken;
             return this;
         }
 
@@ -309,6 +335,9 @@ final class EventStates {
                     c.setCancelled(cancelled);
                 }
             }
+            if (!cancelled && takenBack != null) {
+                takenBack.run();
+            }
         }
 
         /** Whether the events up to {@code e} cancel the action. */
@@ -321,6 +350,15 @@ final class EventStates {
 
         @Override
         void stage(EventPriority p) {
+            if (apart) {
+                for (Event e : events) {
+                    Layer.server.pluginManager.call(e, p);
+                }
+                if (p != EventPriority.MONITOR) {
+                    after.run();
+                }
+                return;
+            }
             boolean cancelled = false;
             for (Event e : events) {
                 if (chain && cancelled) {

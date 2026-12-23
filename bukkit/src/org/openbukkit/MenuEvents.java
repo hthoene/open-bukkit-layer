@@ -460,20 +460,21 @@ final class MenuEvents {
                 item);
         Map<Enchantment, Integer> written = new LinkedHashMap<>(enchants);
         return EventStates.Fire.of(e, event, () -> {
-            back.run();
-            e.set(JAVA_INT, SoulEvents.EnchantEvent.cost, event.getExpLevelCost());
-            Map<Enchantment, Integer> now = event.getEnchantsToAdd();
-            if (changeable && !now.equals(written)) {
-                written.clear();
-                written.putAll(now);
-                Map<String, Object> levels = new LinkedHashMap<>();
-                now.forEach((k, v) -> levels.put(k.getKey().toString(), v));
-                Events.setText(
-                        e.get(ADDRESS, SoulEvents.EnchantEvent.enchantments_out),
-                        Snbt.write(levels),
-                        SoulCore.TEXT_FORMAT_PLAIN);
-            }
-        });
+                    back.run();
+                    e.set(JAVA_INT, SoulEvents.EnchantEvent.cost, event.getExpLevelCost());
+                    Map<Enchantment, Integer> now = event.getEnchantsToAdd();
+                    if (changeable && !now.equals(written)) {
+                        written.clear();
+                        written.putAll(now);
+                        Map<String, Object> levels = new LinkedHashMap<>();
+                        now.forEach((k, v) -> levels.put(k.getKey().toString(), v));
+                        Events.setText(
+                                e.get(ADDRESS, SoulEvents.EnchantEvent.enchantments_out),
+                                Snbt.write(levels),
+                                SoulCore.TEXT_FORMAT_PLAIN);
+                    }
+                })
+                .follows(JAVA_INT, SoulEvents.EnchantEvent.cost, v -> event.setExpLevelCost((int) v));
     }
 
     private static boolean goesThrough(VPlayer p, EnchantItemEvent event) {

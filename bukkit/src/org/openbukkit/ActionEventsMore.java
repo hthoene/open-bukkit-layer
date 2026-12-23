@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import com.destroystokyo.paper.event.entity.CreeperIgniteEvent;
 import com.destroystokyo.paper.event.entity.EndermanEscapeEvent;
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
@@ -59,9 +61,11 @@ final class ActionEventsMore {
                 ExpBottleEvent ev = new ExpBottleEvent(b, a.other(), a.block(), null, a.value());
                 ev.setShowEffect((a.flags() & 1) != 0);
                 yield EventStates.Fire.of(a.e(), ev, () -> {
-                    a.value(ev.getExperience());
-                    a.flags(ev.getShowEffect());
-                });
+                            a.value(ev.getExperience());
+                            a.flags(ev.getShowEffect());
+                        })
+                        .follows(JAVA_INT, SoulEvents.ActionEvent.value, v -> ev.setExperience((int) v))
+                        .follows(JAVA_INT, SoulEvents.ActionEvent.flags, v -> ev.setShowEffect(((int) v & 1) != 0));
             }
             case SoulEvents.GAMEPLAY_ACTION_FIREWORK_EXPLODE ->
                 a.entity() instanceof Firework f && Events.listens(FireworkExplodeEvent.class)
@@ -75,7 +79,8 @@ final class ActionEventsMore {
                     yield null;
                 }
                 EntityAirChangeEvent ev = new EntityAirChangeEvent(a.entity(), a.value());
-                yield EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getAmount()));
+                yield EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getAmount()))
+                        .follows(JAVA_INT, SoulEvents.ActionEvent.value, v -> ev.setAmount((int) v));
             }
             case SoulEvents.GAMEPLAY_ACTION_ELYTRA_BOOST -> {
                 if (!Events.listens(PlayerElytraBoostEvent.class)
@@ -161,7 +166,8 @@ final class ActionEventsMore {
             return null;
         }
         PlayerItemCooldownEvent ev = new PlayerItemCooldownEvent(p, a.item().getType(), key, a.value());
-        return EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getCooldown()));
+        return EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getCooldown()))
+                .follows(JAVA_INT, SoulEvents.ActionEvent.value, v -> ev.setCooldown((int) v));
     }
 
     /**
@@ -189,8 +195,11 @@ final class ActionEventsMore {
             events.add(change);
         }
         // the cooldown's event only after a pickup that went through
-        return new EventStates.Fire(a.e(), events, change == null ? null : () -> a.value(change.getNewCooldown()))
+        var fire = new EventStates.Fire(a.e(), events, change == null ? null : () -> a.value(change.getNewCooldown()))
                 .chain();
+        return change == null
+                ? fire
+                : fire.follows(JAVA_INT, SoulEvents.ActionEvent.value, v -> change.setNewCooldown((int) v));
     }
 
     private static Events.State knockback(ActionEvents.A a) {
@@ -333,7 +342,11 @@ final class ActionEventsMore {
                 d,
                 before >= 0 && before < phases.length ? phases[before] : null,
                 phases[Math.clamp(now, 0, phases.length - 1)]);
-        return EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getNewPhase().ordinal()));
+        return EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getNewPhase().ordinal()))
+                .follows(
+                        JAVA_INT,
+                        SoulEvents.ActionEvent.value,
+                        v -> ev.setNewPhase(phases[Math.clamp((int) v, 0, phases.length - 1)]));
     }
 
     private static Events.State escape(ActionEvents.A a) {
@@ -360,9 +373,11 @@ final class ActionEventsMore {
         ThrownEggHatchEvent ev = new ThrownEggHatchEvent(
                 egg, (a.flags() & 1) != 0, (byte) a.value(), hatched == null ? EntityType.CHICKEN : hatched);
         return EventStates.Fire.of(a.e(), ev, () -> {
-            a.value(ev.getNumHatches());
-            a.flags(ev.isHatching());
-        });
+                    a.value(ev.getNumHatches());
+                    a.flags(ev.isHatching());
+                })
+                .follows(JAVA_INT, SoulEvents.ActionEvent.value, v -> ev.setNumHatches((byte) v))
+                .follows(JAVA_INT, SoulEvents.ActionEvent.flags, v -> ev.setHatching(((int) v & 1) != 0));
     }
 
     /** Paper's lightning events of a conversion ({@code ENTITY_TRANSFORM} with {@code LIGHTNING}). */

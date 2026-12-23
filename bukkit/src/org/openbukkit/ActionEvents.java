@@ -175,7 +175,10 @@ final class ActionEvents {
                 action,
                 e.get(JAVA_INT, SoulEvents.PotionEffectEvent.replace) != 0);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.PotionEffectEvent.replace, event.isOverride() ? 1 : 0));
+                        e,
+                        event,
+                        () -> e.set(JAVA_INT, SoulEvents.PotionEffectEvent.replace, event.isOverride() ? 1 : 0))
+                .followsFlag(SoulEvents.PotionEffectEvent.replace, event::setOverride);
     }
 
     private static PotionEffect state(
@@ -329,9 +332,11 @@ final class ActionEvents {
                 }
                 ExplosionPrimeEvent ev = new ExplosionPrimeEvent(a.entity, (float) a.amount(), (a.flags() & 1) != 0);
                 yield EventStates.Fire.of(e, ev, () -> {
-                    a.amount(ev.getRadius());
-                    a.flags(ev.getFire());
-                });
+                            a.amount(ev.getRadius());
+                            a.flags(ev.getFire());
+                        })
+                        .follows(JAVA_DOUBLE, SoulEvents.ActionEvent.amount, v -> ev.setRadius((float) v))
+                        .follows(JAVA_INT, SoulEvents.ActionEvent.flags, v -> ev.setFire(((int) v & 1) != 0));
             }
             case SoulEvents.GAMEPLAY_ACTION_ENTITY_TELEPORT -> {
                 if (!Events.listens(EntityTeleportEvent.class)) {
@@ -361,7 +366,8 @@ final class ActionEvents {
                     yield null;
                 }
                 SlimeSplitEvent ev = new SlimeSplitEvent(slime, a.value());
-                yield EventStates.Fire.of(e, ev, () -> a.value(ev.getCount()));
+                yield EventStates.Fire.of(e, ev, () -> a.value(ev.getCount()))
+                        .follows(JAVA_INT, SoulEvents.ActionEvent.value, v -> ev.setCount((int) v));
             }
             case SoulEvents.GAMEPLAY_ACTION_ENTER_LOVE_MODE -> {
                 if (!Events.listens(EntityEnterLoveModeEvent.class) || !(a.entity instanceof Animals animal)) {
@@ -369,7 +375,8 @@ final class ActionEvents {
                 }
                 EntityEnterLoveModeEvent ev = new EntityEnterLoveModeEvent(
                         animal, a.other instanceof HumanEntity human ? human : null, a.value());
-                yield EventStates.Fire.of(e, ev, () -> a.value(ev.getTicksInLove()));
+                yield EventStates.Fire.of(e, ev, () -> a.value(ev.getTicksInLove()))
+                        .follows(JAVA_INT, SoulEvents.ActionEvent.value, v -> ev.setTicksInLove((int) v));
             }
             case SoulEvents.GAMEPLAY_ACTION_SHEAR_ENTITY -> {
                 if (!Events.listens(PlayerShearEntityEvent.class)

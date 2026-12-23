@@ -110,9 +110,11 @@ final class TradeEvents {
                 ? new PlayerTradeEvent(p, villager, recipe, exp, uses)
                 : new PlayerPurchaseEvent(p, merchant, recipe, exp, uses);
         return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, SoulEvents.PlayerTradeEvent.reward_exp, event.isRewardingExp() ? 1 : 0);
-            e.set(JAVA_INT, SoulEvents.PlayerTradeEvent.increase_uses, event.willIncreaseTradeUses() ? 1 : 0);
-        });
+                    e.set(JAVA_INT, SoulEvents.PlayerTradeEvent.reward_exp, event.isRewardingExp() ? 1 : 0);
+                    e.set(JAVA_INT, SoulEvents.PlayerTradeEvent.increase_uses, event.willIncreaseTradeUses() ? 1 : 0);
+                })
+                .followsFlag(SoulEvents.PlayerTradeEvent.increase_uses, event::setIncreaseTradeUses)
+                .followsFlag(SoulEvents.PlayerTradeEvent.reward_exp, event::setRewardExp);
     }
 
     /** A new or restocked trade; a trade set in its place (or changed) goes back as offer SNBT. */

@@ -99,7 +99,8 @@ final class LivingEvents {
                 e.get(JAVA_INT, SoulEvents.FoodLevelEvent.food_level),
                 item.getType().isAir() ? null : item);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.FoodLevelEvent.food_level, event.getFoodLevel()));
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.FoodLevelEvent.food_level, event.getFoodLevel()))
+                .follows(JAVA_INT, SoulEvents.FoodLevelEvent.food_level, v -> event.setFoodLevel((int) v));
     }
 
     private static Events.State regain(MemorySegment e) {
@@ -122,7 +123,10 @@ final class LivingEvents {
         var event =
                 new EntityRegainHealthEvent(who, e.get(JAVA_FLOAT, SoulEvents.RegainHealthEvent.amount), reason, fast);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_FLOAT, SoulEvents.RegainHealthEvent.amount, (float) event.getAmount()));
+                        e,
+                        event,
+                        () -> e.set(JAVA_FLOAT, SoulEvents.RegainHealthEvent.amount, (float) event.getAmount()))
+                .follows(JAVA_FLOAT, SoulEvents.RegainHealthEvent.amount, v -> event.setAmount(v));
     }
 
     private static Events.State combust(MemorySegment e) {
@@ -146,7 +150,8 @@ final class LivingEvents {
             default -> new EntityCombustEvent(who, seconds);
         };
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_FLOAT, SoulEvents.CombustEvent.seconds, event.getDuration()));
+                        e, event, () -> e.set(JAVA_FLOAT, SoulEvents.CombustEvent.seconds, event.getDuration()))
+                .follows(JAVA_FLOAT, SoulEvents.CombustEvent.seconds, v -> event.setDuration((float) v));
     }
 
     private static Events.State shoot(MemorySegment e) {
@@ -235,9 +240,10 @@ final class LivingEvents {
         var event = new EntityLoadCrossbowEvent(who, crossbow, hand);
         event.setConsumeItem(e.get(JAVA_INT, SoulEvents.LoadCrossbowEvent.consume) != 0);
         return EventStates.Fire.of(
-                e,
-                event,
-                () -> e.set(JAVA_INT, SoulEvents.LoadCrossbowEvent.consume, event.shouldConsumeItem() ? 1 : 0));
+                        e,
+                        event,
+                        () -> e.set(JAVA_INT, SoulEvents.LoadCrossbowEvent.consume, event.shouldConsumeItem() ? 1 : 0))
+                .followsFlag(SoulEvents.LoadCrossbowEvent.consume, event::setConsumeItem);
     }
 
     private static Events.State changeBlock(MemorySegment e) {

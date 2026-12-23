@@ -129,7 +129,8 @@ final class BlockSystemEventsMore {
                 WorldEvents.face(e.get(JAVA_INT, SoulEvents.TargetHitEvent.face)),
                 e.get(JAVA_INT, SoulEvents.TargetHitEvent.signal));
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.TargetHitEvent.signal, event.getSignalStrength()));
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.TargetHitEvent.signal, event.getSignalStrength()))
+                .follows(JAVA_INT, SoulEvents.TargetHitEvent.signal, v -> event.setSignalStrength((int) v));
     }
 
     private static Events.State destroy(MemorySegment e) {
@@ -146,9 +147,11 @@ final class BlockSystemEventsMore {
                 e.get(JAVA_INT, SoulEvents.BlockDestroyEvent.drops) != 0);
         event.setPlayEffect(e.get(JAVA_INT, SoulEvents.BlockDestroyEvent.effect) != 0);
         return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, SoulEvents.BlockDestroyEvent.drops, event.willDrop() ? 1 : 0);
-            e.set(JAVA_INT, SoulEvents.BlockDestroyEvent.effect, event.playEffect() ? 1 : 0);
-        });
+                    e.set(JAVA_INT, SoulEvents.BlockDestroyEvent.drops, event.willDrop() ? 1 : 0);
+                    e.set(JAVA_INT, SoulEvents.BlockDestroyEvent.effect, event.playEffect() ? 1 : 0);
+                })
+                .followsFlag(SoulEvents.BlockDestroyEvent.effect, event::setPlayEffect)
+                .followsFlag(SoulEvents.BlockDestroyEvent.drops, event::setWillDrop);
     }
 
     /** A hopper's is a {@code CompostItemEvent}, a player's and villager's names the entity and can be cancelled. */
@@ -171,11 +174,19 @@ final class BlockSystemEventsMore {
         CompostItemEvent event = by == null
                 ? new CompostItemEvent(composter, item, levels)
                 : new EntityCompostItemEvent(by, composter, item, levels);
-        return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, SoulEvents.CompostEvent.raise, event.getLevelsToRaise() > 0 ? 1 : 0);
-            if (counts) {
-                e.set(JAVA_INT, SoulEvents.CompostEvent.levels, event.getLevelsToRaise());
-            }
-        });
+        var fire = EventStates.Fire.of(e, event, () -> {
+                    e.set(JAVA_INT, SoulEvents.CompostEvent.raise, event.getLevelsToRaise() > 0 ? 1 : 0);
+                    if (counts) {
+                        e.set(JAVA_INT, SoulEvents.CompostEvent.levels, event.getLevelsToRaise());
+                    }
+                })
+                .follows(
+                        JAVA_INT,
+                        SoulEvents.CompostEvent.raise,
+                        v -> event.setLevelsToRaise(v == 0 ? 0 : Math.max(1, event.getLevelsToRaise())));
+        if (counts) {
+            fire.follows(JAVA_INT, SoulEvents.CompostEvent.levels, v -> event.setLevelsToRaise((int) v));
+        }
+        return fire;
     }
 }

@@ -170,7 +170,10 @@ public abstract class VMenuInventory extends VInventory {
 
     @Override
     int contentsSize() {
-        return type == InventoryType.CRAFTER ? VInventoryView.CRAFTER_GRID : size;
+        return switch (type) {
+            case CRAFTER, ANVIL, GRINDSTONE, SMITHING, CARTOGRAPHY, LOOM, STONECUTTER -> size - 1;
+            default -> size;
+        };
     }
 
     @Override

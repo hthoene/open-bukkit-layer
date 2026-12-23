@@ -88,7 +88,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
         return null;
     }
 
-    /** The slots of {@link #getContents} and of what searches it: all but a crafter's result. */
+    /** The slots of {@link #getContents} and of what searches it: all but the result of a crafter, an anvil, a loom, ... */
     int contentsSize() {
         return getSize();
     }
@@ -139,13 +139,19 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
         return out;
     }
 
+    /** As Paper: every slot is written, also a result that {@link #getContents} leaves out. */
     @Override
     public void setContents(ItemStack[] items) {
-        if (items.length > contentsSize()) {
+        int size = getSize();
+        if (items.length > size) {
             throw new IllegalArgumentException(
-                    "Invalid inventory size (" + items.length + "); expected " + contentsSize() + " or less");
+                    "Invalid inventory size (" + items.length + "); expected " + size + " or less");
         }
-        putAll(0, copies(items, contentsSize()));
+        VItemStack[] stacks = copies(items, size);
+        putAll(0, Arrays.copyOf(stacks, contentsSize()));
+        for (int i = contentsSize(); i < size; i++) {
+            put(i, stacks[i]);
+        }
     }
 
     @Override
@@ -155,6 +161,10 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public void setStorageContents(ItemStack[] items) {
+        if (storageSize() == contentsSize()) {
+            setContents(items);
+            return;
+        }
         if (items.length > storageSize()) {
             throw new IllegalArgumentException(
                     "Invalid inventory size (" + items.length + "); expected " + storageSize() + " or less");

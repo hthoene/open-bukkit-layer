@@ -339,6 +339,27 @@ public final class NmsMode {
         }
     }
 
+    /** Whether a class of a plugin jar writes blocks into Minecraft's chunk sections, as building plugins do. */
+    static boolean editsSections(File jar) {
+        try (JarFile file = new JarFile(jar)) {
+            for (JarEntry e : java.util.Collections.list(file.entries())) {
+                if (e.getName().endsWith(".class") && !e.getName().startsWith(OWN_ADAPTERS)) {
+                    try (InputStream in = file.getInputStream(e)) {
+                        String text = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+                        if (text.contains(SECTION) && text.contains("setBlockState")) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (IOException e) {
+            // nothing to prepare for
+        }
+        return false;
+    }
+
+    private static final String SECTION = "net/minecraft/world/level/chunk/LevelChunkSection";
+
     /** Where WorldEdit and FastAsyncWorldEdit keep their adapters per Minecraft version. */
     private static final String OWN_ADAPTERS = "com/sk89q/worldedit/bukkit/adapter/";
 

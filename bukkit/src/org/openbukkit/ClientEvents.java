@@ -557,8 +557,13 @@ final class ClientEvents {
             return null;
         }
         UUID id = uuid(e, SoulEvents.UnknownCommandEvent.player);
-        CommandSender sender =
-                id.equals(WorldEvents.NIL) ? Layer.server.getConsoleSender() : Layer.server.players.get(id);
+        // Before events 1.54 the record ends before the answer.
+        long answer = e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.UnknownCommandEvent.SIZE
+                ? 0
+                : e.get(JAVA_LONG, SoulEvents.UnknownCommandEvent.answer);
+        CommandSender sender = answer != 0
+                ? VRemoteConsole.of(null, answer)
+                : id.equals(WorldEvents.NIL) ? Layer.server.getConsoleSender() : Layer.server.players.get(id);
         if (sender == null) {
             return null;
         }

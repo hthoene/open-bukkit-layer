@@ -466,6 +466,7 @@ public final class SelfTest {
         SelfTestInTurn.run();
         SelfTestForeign.run();
         SelfTestForeign.nbt();
+        SelfTestCommandOrder.run();
         SelfTest844.run();
         SelfTestWorldNames.run();
         SelfTest1030.run();

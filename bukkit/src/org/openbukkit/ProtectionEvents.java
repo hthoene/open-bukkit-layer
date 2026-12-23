@@ -82,7 +82,7 @@ final class ProtectionEvents {
                 // Paper's block is the one the hanging entity takes (beside the clicked block)
                 org.bukkit.block.BlockFace face = face(a.cause());
                 Block at = a.block() == null ? null : a.block().getRelative(face);
-                yield EventStates.Fire.of(
+                var fire = EventStates.Fire.of(
                         a.e(),
                         new HangingPlaceEvent(
                                 hanging,
@@ -91,13 +91,17 @@ final class ProtectionEvents {
                                 face,
                                 hand(a.value()),
                                 a.item()));
+                // a leash knot is in the world already
+                yield face == org.bukkit.block.BlockFace.SELF
+                        ? fire
+                        : ((VEntity) hanging).unaddedIn(fire, fire::cancelled, false);
             }
             case SoulEvents.GAMEPLAY_ACTION_HANGING_BREAK -> hangingBreak(a);
             case SoulEvents.GAMEPLAY_ACTION_ENTITY_PLACE -> {
                 if (!Events.listens(EntityPlaceEvent.class)) {
                     yield null;
                 }
-                yield EventStates.Fire.of(
+                var fire = EventStates.Fire.of(
                         a.e(),
                         new EntityPlaceEvent(
                                 a.entity(),
@@ -105,6 +109,7 @@ final class ProtectionEvents {
                                 a.block(),
                                 face(a.cause()),
                                 hand(a.value())));
+                yield ((VEntity) a.entity()).unaddedIn(fire, fire::cancelled, false);
             }
             case SoulEvents.GAMEPLAY_ACTION_ARMOR_STAND_MANIPULATE -> {
                 if (!Events.listens(PlayerArmorStandManipulateEvent.class)
@@ -210,8 +215,8 @@ final class ProtectionEvents {
         Entity drop = WorldEvents.entity(
                 (VWorld) p.getWorld(), Events.uuid(e, SoulEvents.PlayerItemEvent.entity), "minecraft:item");
         if (!(drop instanceof Item item)) return null;
-        ((VEntity) item).unadded = true;
-        return EventStates.Fire.of(e, new PlayerDropItemEvent(p, item)).then(() -> ((VEntity) item).unadded = false);
+        var event = new PlayerDropItemEvent(p, item);
+        return ((VEntity) item).unaddedIn(EventStates.Fire.of(e, event), event::isCancelled, false);
     }
 
     /**

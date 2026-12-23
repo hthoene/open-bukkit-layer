@@ -307,7 +307,15 @@ interface VWorldGaps extends World {
             if (Npcs.facade(id) != null) throw new IllegalArgumentException("UUID already in use");
             VEntity e = (VEntity) VEntity.create(world, id, type);
             e.draft = new State(nbt);
-            e.cacheLocation(at);
+            Location placed = at.clone();
+            if (nbt.get("Rotation") instanceof List<?> r
+                    && r.size() == 2
+                    && r.get(0) instanceof Number yaw
+                    && r.get(1) instanceof Number pitch) {
+                placed.setYaw(yaw.floatValue());
+                placed.setPitch(pitch.floatValue());
+            }
+            e.cacheLocation(placed);
             return e;
         }
 

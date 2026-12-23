@@ -476,6 +476,13 @@ public final class NativeAccess {
         if (status[0] == SoulCore.STATUS_NOT_FOUND && player != null && player.finalNbt() instanceof String last) {
             return last; // the read waited for the world while the player quit
         }
+        if (status[0] == SoulCore.STATUS_NOT_FOUND
+                && entity instanceof VEntity v
+                && v.queuedSpawn() instanceof java.util.Map<String, Object> spawn
+                && (spawn.containsKey("Air") || spawn.containsKey("Item"))) {
+            // a copy (its whole data) or a dropped item the server adds after this callback
+            return Snbt.write(spawn);
+        }
         Ctx.check(status[0], "Entity data");
         return data;
     }

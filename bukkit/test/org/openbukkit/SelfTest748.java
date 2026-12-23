@@ -45,6 +45,32 @@ final class SelfTest748 {
         preLogin();
         explosionDecay(world);
         lightning(world);
+        spawning(world);
+    }
+
+    /** An entity its own spawn event announces is not valid yet, but not removed: copies are made of it. */
+    private static void spawning(VWorld world) {
+        var at = new org.bukkit.Location(world, 0.5, 300, 0.5, 90, 10);
+        var type = org.bukkit.entity.EntityType.ITEM;
+        var item = (VEntity) VEntity.pending(world, UUID.randomUUID(), type, at);
+        item.inSpawnEvent = true;
+        Native.epoch++;
+        check(
+                !item.isValid() && !item.isInWorld() && !item.isDead(),
+                "spawn event: its entity is neither valid nor dead in every stage");
+        item.removedInSpawnEvent = true;
+        check(
+                !item.isValid() && item.isDead() && item.createSnapshot() == null,
+                "spawn event: a removed entity is dead and has no snapshot");
+        var made = VWorldGaps.Unspawned.create(world, type, at, new java.util.HashMap<>(java.util.Map.of("Age", 5)));
+        check(!made.isValid() && !made.isDead() && made.createSnapshot() != null, "an entity in no world is not dead");
+        made.remove();
+        var copy = made.copy();
+        check(
+                made.isDead() && made.createSnapshot() == null && !copy.isDead() && copy.getYaw() == 90,
+                "a removed entity has no snapshot, its copy is a new entity with its turn");
+        VWorldGaps.Unspawned.release(made);
+        VWorldGaps.Unspawned.release(copy);
     }
 
     /** A strike announced before the bolt enters the world has no name yet; a plugin's strike is a bolt. */

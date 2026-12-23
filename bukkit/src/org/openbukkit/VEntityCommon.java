@@ -191,7 +191,7 @@ public abstract class VEntityCommon extends VEntityBase {
      */
     @Override
     public boolean isInvulnerableTo(org.bukkit.damage.DamageSource source) {
-        if (!isValid()) {
+        if (removed()) {
             return true;
         }
         org.bukkit.damage.DamageType type = source.getDamageType();
@@ -362,16 +362,21 @@ public abstract class VEntityCommon extends VEntityBase {
         if (!kept && removedData == null && VEntityKinds.detached(this) == null && NativeProps.hasVelocity()) {
             var s = Native.scratch();
             MemorySegment out = s.alloc(SoulCore.Vec3.SIZE);
-            Ctx.check(SoulEntities.velocity(Ctx.current(), s.uuid(uuid), out), "Entity.getVelocity");
+            int status = SoulEntities.velocity(Ctx.current(), s.uuid(uuid), out);
+            if (status == SoulCore.STATUS_NOT_FOUND && queuedSpawn() != null) return motion(queuedSpawn());
+            Ctx.check(status, "Entity.getVelocity");
             return new org.bukkit.util.Vector(
                     out.get(JAVA_DOUBLE, SoulCore.Vec3.x),
                     out.get(JAVA_DOUBLE, SoulCore.Vec3.y),
                     out.get(JAVA_DOUBLE, SoulCore.Vec3.z));
         }
-        if (nbt().get("Motion") instanceof List<?> m && m.size() == 3) {
-            return new org.bukkit.util.Vector(number(m.get(0)), number(m.get(1)), number(m.get(2)));
-        }
-        return new org.bukkit.util.Vector();
+        return motion(nbt());
+    }
+
+    private static org.bukkit.util.Vector motion(java.util.Map<String, Object> data) {
+        return data.get("Motion") instanceof List<?> m && m.size() == 3
+                ? new org.bukkit.util.Vector(number(m.get(0)), number(m.get(1)), number(m.get(2)))
+                : new org.bukkit.util.Vector();
     }
 
     @Override
@@ -392,6 +397,7 @@ public abstract class VEntityCommon extends VEntityBase {
                     return SoulEntities.set_velocity(Ctx.current(), s.uuid(uuid), s.vec3(x, y, z));
                 },
                 "Entity.setVelocity");
+        if (queuedSpawn() instanceof java.util.Map<String, Object> data) data.put("Motion", List.of(x, y, z));
     }
 
     @Override
@@ -429,7 +435,7 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         boolean moved = Teleports.move((VEntity) this, to, cause, flags);
         // A queued spawn is moved when it is added: its reads until then answer the new place.
-        if (moved && queuedSpawn() != null) cacheLocation(to);
+        if (moved && (queuedSpawn() != null || awaitsSpawn())) cacheLocation(to);
         return moved;
     }
 
@@ -550,8 +556,10 @@ public abstract class VEntityCommon extends VEntityBase {
                 throw new IllegalStateException("Cannot remove an entity before spawn");
             }
             if (!v.removedInSpawnEvent) {
+                Object[] data = dataNow();
                 v.removedInSpawnEvent = true;
                 ApiEvents.removedOutsideWorld(this);
+                keepAtRemoval(data);
             }
             return;
         }
@@ -615,11 +623,23 @@ public abstract class VEntityCommon extends VEntityBase {
      * its fields. Nothing when it answers as removed already or the entity cannot be read.
      */
     final void keepRemoved() {
-        if (removedData != null) return;
+        if (removedData != null || VWorldGaps.Unspawned.isUnspawned(this)) return;
         try {
             getLocation();
             Object[] now = dataNow();
             if (now != null) keepData(now);
+        } catch (IllegalStateException e) {
+            // gone before its event ended: it answers as an entity the layer never read
+        }
+    }
+
+    /** The server drops the entity it made without adding it: from now on it is one in no world ({@code World.addEntity} adds it). */
+    final void neverAdded() {
+        if (removedData != null) return;
+        try {
+            Location at = getLocation();
+            ((VEntity) this).draft = new VWorldGaps.Unspawned.State(nbt());
+            cacheLocation(at);
         } catch (IllegalStateException e) {
             // gone before its event ended: it answers as an entity the layer never read
         }
@@ -1245,7 +1265,7 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     public boolean isDead() {
-        return !present();
+        return removed();
     }
 
     /** Merges into the entity's data; a removed or dead entity keeps it as Paper's detached entity keeps its fields. */

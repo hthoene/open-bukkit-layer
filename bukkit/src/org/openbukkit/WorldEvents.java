@@ -1119,9 +1119,22 @@ final class WorldEvents {
             return event instanceof org.bukkit.event.vehicle.VehicleCreateEvent v ? v.getVehicle() : null;
         }
 
+        /**
+         * A mob the world tries to spawn again and again while listeners cancel it: the data of
+         * such a one is not read for listeners that may keep it.
+         */
+        private boolean frequent() {
+            return event instanceof CreatureSpawnEvent spawn
+                    && switch (spawn.getSpawnReason()) {
+                        case NATURAL, SPAWNER, CHUNK_GEN -> true;
+                        default -> false;
+                    };
+        }
+
         @Override
         void done() {
             if (entity() instanceof VEntity v) {
+                if (cancelled() && !frequent()) v.keepRemoved();
                 v.inSpawnEvent = false;
             }
             CANCELLED.set(cancelled());

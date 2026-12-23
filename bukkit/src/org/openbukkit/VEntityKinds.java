@@ -215,6 +215,9 @@ public final class VEntityKinds {
         Ctx.check(
                 SoulEntities.merge_nbt(Ctx.current(), s.uuid(e.getUniqueId()), s.str(Snbt.write(values))),
                 "Entity data");
+        if (e instanceof VEntity v && v.queuedSpawn() instanceof Map<String, Object> data) {
+            mergeInto(data, compound(Snbt.write(values)));
+        }
     }
 
     /**

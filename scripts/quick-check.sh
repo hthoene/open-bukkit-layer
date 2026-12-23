@@ -6,7 +6,8 @@
 # size limits (scripts/SizeCheck.java), API signatures match, Paper's additions to Mojang's
 # classes are built or listed, Paper's internals that popular plugins use are there or listed, the
 # layer refuses off the main thread where the pinned Paper does (scripts/PaperRefusalScan.java), no
-# commit silently undoes commits already on main (scripts/revert-guard.py), no downcall is linked
+# commit silently undoes commits already on main (scripts/revert-guard.py), no changed code is a copy
+# of a related project's or Mojang's (scripts/provenance.py), no downcall is linked
 # critical (no safepoint while it runs) unless scripts/critical-downcalls.txt allows it.
 # The steps run in parallel as far as they depend on each other, and every step runs (a step whose
 # input failed is skipped); the failed steps' output follows, then the time of each step.
@@ -131,6 +132,9 @@ size_check() {
 }
 
 step provenance "" python3 scripts/provenance.py headers
+# The changed lines are no copy of a related project's or Mojang's code. Only on machines with the
+# reference sources (`provenance.py clones` downloads them once); says so where there are none.
+step provenance-changed "" python3 scripts/provenance.py clones --changed
 # No commit undoes commits that already landed without naming them (a stale working tree).
 step revert-guard "" python3 scripts/revert-guard.py
 step format "" bash scripts/format.sh --check

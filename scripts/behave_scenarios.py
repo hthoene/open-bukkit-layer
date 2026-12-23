@@ -163,6 +163,40 @@ def dragged(slots, *handler):
 
 STATIONS = ("crafting_table", "furnace", "brewing_stand", "shulker_box", "enchanting_table", "anvil", "loom", "stonecutter",
             "smithing_table", "grindstone[face=floor]", "cartography_table", "dispenser", "beacon")
+# Workstations whose result is no part of their contents: the inputs, a stack for the result slot.
+RESULT_STATIONS = {
+    "anvil": ("DIAMOND_SWORDx1", "DIAMONDx2"), "stonecutter": ("STONEx7",), "loom": ("WHITE_BANNERx3", "RED_DYEx2", "null"),
+    "smithing_table": ("NETHERITE_UPGRADE_SMITHING_TEMPLATEx2", "DIAMOND_SWORDx1", "NETHERITE_INGOTx2"),
+    "grindstone[face=floor]": ("IRON_SWORDx1", "IRON_SWORDx1"), "cartography_table": ("PAPERx8", "PAPERx4")}
+
+
+def station_writes(menu, inputs, result=None):
+    """Every way to write a workstation's top inventory, each with what all its slots hold right after and later."""
+    n = len(inputs)
+    reads = ("top getContents", f"top getItem {n}", "top firstEmpty", f"view getItem {result or n}")
+
+    def seq(*calls):
+        return "bh seq " + ";".join((*calls, *reads))
+    full = ",".join(inputs)
+    return [
+        "bh call playerInventory clear", give("DIRTx3", 9), *menu, "wait 0.5", *(s for call in (
+            f"top setContents {full}", f"top setContents {full},BREADx5", "top setStorageContents null", f"top setStorageContents {full},BREADx5",
+            f"top setContents {full},BREADx5,BREADx6", f"top setStorageContents {full},BREADx5,BREADx6", f"top setItem {n} APPLEx2",
+            "top contains APPLE", "top contains APPLE 1", "top first APPLE", "top all APPLE", "top removeItem APPLEx1", "top removeItemAnySlot APPLEx1",
+            "top remove APPLE", "top clear 0", "top addItem COBBLESTONEx70", "top addItem APPLEx3", "top addItem DIRTx64,BREADx64,GLASSx64",
+            f"top iterator {n}", "top iterator -1", "top isEmpty", "top clear", "top isEmpty", f"top setItem {n} APPLEx2", "top isEmpty",
+            f"top setContents {full},BREADx5") for s in (seq(call), "wait 0.1", seq())),
+        "a !close", "wait 0.5", "bh call playerInventory getContents"]
+
+
+def station_clicks(menu, item, slot, own):
+    """Clicks on every kind of slot of a menu and a drag, whose handlers ask for the types of the slots."""
+    asked = "bh policy InventoryDragEvent call:" + "+".join(f"view:getSlotType:{s}" for s in (0, 1, 2, 3, own, own + 27, own + 35))
+    return ["bh call playerInventory clear", give(item), give("DIRTx6", 9), *menu, "wait 0.5",
+            *(s for n in (own + 27, slot, *(i for i in range(min(own, 10)) if i != slot), own, own + 9, own + 26, own + 27, own + 28, own + 29, own + 35)
+              for s in (f"a !click {n}", "wait 0.1")),
+            "a !close", "wait 0.3", "bh call playerInventory clear", give("DIRTx6"), *menu, "wait 0.5", f"a !click {own + 27}", "wait 0.1",
+            asked, f"a !drag {own} {own + 1}", "wait 0.3", "a !close", "wait 0.3", "bh call playerInventory getContents"]
 # Menus a plugin opens: the item a player puts in, its slot, the slots before the player's own.
 SHOP_MENUS = {
     "create": (("furnace", "GOLD_INGOTx3", 0, 3), ("smoker", "GOLD_INGOTx4", 0, 3), ("blast_furnace", "GOLD_INGOTx5", 0, 3),
@@ -579,8 +613,16 @@ SCENARIOS = [
         ("menus", ("convertSlot", "getItem", "getInventory"), (
             ["con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1"], CRAFTER_API[:1],
             ["a !use 2 200 2 1"], ["bh call playerA openInventory @enderChest"], ["con setblock 1 200 1 ender_chest", "a !use 1 200 1 1"],
-            ["con setblock 1 200 1 hopper", "a !use 1 200 1 1"], [f"bh call {OPEN_MENU}"])),
+            ["con setblock 1 200 1 hopper", "a !use 1 200 1 1"], [f"bh call {OPEN_MENU}"], ["bh call playerA openInventory @playerInventory"])),
         ("stations", (), [["con setblock 1 200 1 air", f"con setblock 1 200 1 {b}", "a !use 1 200 1 1"] for b in STATIONS]))],
+    *({"name": f"station-writes-{b.split('[')[0]}", "events": MENU_EVENTS, "steps": station_writes([f"con setblock 1 200 1 {b}", "a !use 1 200 1 1"], inputs)}
+      for b, inputs in RESULT_STATIONS.items()),
+    *({"name": f"crafter-writes-{how}", "events": MENU_EVENTS, "steps": station_writes(
+        ["con setblock 1 200 1 crafter", menu], ("OAK_LOGx4", *["null"] * 7, "OAK_PLANKSx2"), 45)}
+      for how, menu in (("used", "a !use 1 200 1 1"), ("tile", "bh call playerA openInventory @tile:1,200,1"), ("create", "bh shop create crafter"))),
+    *({"name": f"view-slots-clicks-{how}", "events": ("InventoryClickEvent", "InventoryDragEvent"), "steps": [
+        s for kind, item, slot, own in SHOP_MENUS[how] for s in station_clicks([f"bh shop {'menu' if how == 'station' else how} {kind}"], item, slot, own)]}
+      for how in ("create", "station")),
     {"name": "crafter-menu-writes", "steps": [
         "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1", "wait 0.5",
         "bh call top setItem 9 DIAMOND", "bh call top getItem 9", "bh call view getItem 45", "wait 0.3", "bh call top getItem 9",

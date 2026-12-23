@@ -504,7 +504,7 @@ public abstract class VBlockInventory extends VInventory {
     @Override
     void putAll(int first, VItemStack[] stacks) {
         if (first == 0 && stacks.length == size) {
-            setContents(stacks);
+            writeContents(stacks);
         } else {
             NativeBatch.checkStacks(stacks);
             super.putAll(first, stacks);
@@ -513,14 +513,19 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     public void setContents(ItemStack[] items) {
+        if (items.length > getSize()) {
+            throw new IllegalArgumentException(
+                    "Invalid inventory size (" + items.length + "); expected " + getSize() + " or less");
+        }
+        writeContents(items.length > size ? java.util.Arrays.copyOf(items, size) : items);
+        if (menu != null) setItem(size, items.length > size ? items[size] : null);
+    }
+
+    private void writeContents(ItemStack[] items) {
         VCustomInventory store = independent();
         if (store != null) {
             store.setContents(items);
             return;
-        }
-        if (items.length > size) {
-            throw new IllegalArgumentException(
-                    "Invalid inventory size (" + items.length + "); expected " + size + " or less");
         }
         VItemStack[] out = new VItemStack[size];
         for (int i = 0; i < items.length; i++) {

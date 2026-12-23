@@ -283,6 +283,13 @@ public final class BehavePlugin extends JavaPlugin {
             } else if (c == Material.class) {
                 Material m = Material.matchMaterial(w);
                 return m == null ? NO : m;
+            } else if (c == ItemStack[].class) {
+                String[] p = w.split(",");
+                ItemStack[] items = new ItemStack[p.length];
+                for (int i = 0; i < p.length; i++) {
+                    if (!p[i].equals("null")) items[i] = (ItemStack) parse(ItemStack.class, ItemStack.class, p[i]);
+                }
+                return items;
             } else if (c == ItemStack.class) {
                 String[] p = w.split("x");
                 Material m = Material.matchMaterial(p[0]);

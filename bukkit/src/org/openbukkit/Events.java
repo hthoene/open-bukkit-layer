@@ -1267,7 +1267,14 @@ final class Events {
                 Command command = Layer.server.commandMap.getCommand(label);
                 // A command the player may not use is not in its tree, as on Paper: the server
                 // answers it as an unknown command.
-                if (command != null && command.testPermissionSilent(player)) {
+                String blocked = VanillaDispatch.blockedLabel(label);
+                if (blocked != null) {
+                    line = "/" + VanillaDispatch.relabel(commandLine, blocked);
+                    setText(
+                            header.get(ADDRESS, SoulEvents.PlayerTextEvent.text_out),
+                            line.substring(1),
+                            SoulCore.TEXT_FORMAT_PLAIN);
+                } else if (command != null && command.testPermissionSilent(player)) {
                     cancel(true);
                     Commands.runAsPlayer(player, commandLine);
                 } else {

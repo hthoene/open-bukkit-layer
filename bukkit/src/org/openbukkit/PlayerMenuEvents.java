@@ -208,7 +208,7 @@ final class PlayerMenuEvents {
 
     /** The menus whose slots the server never reports as they open (they broadcast before anyone listens). */
     private static boolean broadcastsWhenBuilt(VInventory top) {
-        return !(top instanceof VCustomInventory)
+        return (!(top instanceof VCustomInventory) || top.crafterResult() != null)
                 && switch (top.getType()) {
                     case ANVIL, STONECUTTER, SMITHING, GRINDSTONE, CARTOGRAPHY, CRAFTER -> true;
                     default -> false;

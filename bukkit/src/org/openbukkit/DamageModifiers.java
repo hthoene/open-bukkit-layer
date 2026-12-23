@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import com.google.common.base.Function;
+import java.lang.foreign.MemorySegment;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -17,6 +21,7 @@ import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.tag.DamageTypeTags;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * The damage modifiers of an {@code EntityDamageEvent} the way the server reduces a hit after the
@@ -108,6 +113,27 @@ final class DamageModifiers {
     }
 
     record Modifiers(Map<DamageModifier, Double> values, Map<DamageModifier, Function<Double, Double>> functions) {}
+
+    /** What the server takes off {@code amount} damage to {@code living}, as its damage event reports it. */
+    static Modifiers reported(MemorySegment e, LivingEntity living, DamageType type, int tags, double amount) {
+        float protection = NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.protection) : 0f;
+        Modifiers m = NativeProps.hasEvents41()
+                ? of(
+                        tags,
+                        amount,
+                        protection,
+                        e.get(JAVA_INT, SoulEvents.EntityDamageEvent.helmet) != 0,
+                        e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.armor),
+                        e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.toughness),
+                        e.get(JAVA_INT, SoulEvents.EntityDamageEvent.resistance),
+                        e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.absorption))
+                : of(living, type, amount, protection);
+        return withCooldown(
+                m,
+                NativeProps.hasEvents57()
+                        ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.last_hurt)
+                        : cooldownReduction(living, tags));
+    }
 
     /**
      * What a hit within the cool-down of the victim's last hit does not deal: that hit's damage

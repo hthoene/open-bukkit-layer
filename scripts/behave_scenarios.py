@@ -380,6 +380,90 @@ GOT_ON_ARRIVAL = [f"playerA {m}" for m in (
     "getRemainingAir", "getAllowFlight", "isFlying", "getFlySpeed", "getWalkSpeed", "getArrowsInBody", "isGlowing",
     "getGameMode", "getWorld")]
 
+
+def physics(name, before, *steps, wait="wait 0.5", also=()):
+    """Every BlockPhysicsEvent of the steps, in order, with the blocks it names."""
+    return {"name": f"physics-{name}", "events": ("BlockPhysicsEvent", *also),
+            "steps": [*before, "bh trace BlockPhysicsEvent", *steps, wait, *QUIET_ITEM_KILL]}
+
+
+def blocks(*at):
+    return [f"bh call @block:{p} getBlockData" for p in at]
+
+
+WIRES = ["con setblock 4 200 1 redstone_wire", "con setblock 5 200 1 redstone_wire", "con setblock 6 200 1 redstone_wire", "con setblock 7 200 1 redstone_lamp"]
+CANCEL_AT = "bh policy BlockPhysicsEvent at:{}:call:cancel"
+DROPPED = [f'con execute if entity @e[type=item,nbt={{Item:{{id:"minecraft:{i}",count:{n}}}}}] run say {i} {n}'
+           for i in ("oak_fence", "redstone_lamp", "poppy", "oak_door", "stone", "redstone", "sunflower", "cobblestone") for n in (1, 2)]
+# Where BlockPhysicsEvents fire: for the neighbours of a change and for the changed block itself.
+PHYSICS = [
+    physics("setblock", ["con setblock 5 200 5 redstone_lamp"], "con setblock 5 201 5 redstone_block"),
+    physics("setblock-plain", [], "con setblock 5 201 5 stone", "con setblock 5 201 5 stone", "con setblock 5 201 5 air"),
+    physics("fill", [], "con fill 5 201 5 6 201 5 stone"),
+    physics("place", [give("STONEx4")], "a !use 1 199 1 1"),
+    physics("place-cancelled", [give("STONEx4"), "bh policy BlockPlaceEvent cancel"], "a !use 1 199 1 1"),
+    physics("place-lamp", ["con setblock 1 200 2 redstone_lamp", give("REDSTONE_BLOCKx4")], "a !use 1 199 1 1"),
+    physics("place-wire", ["con setblock 1 200 2 redstone_wire", "con setblock 2 200 1 redstone_torch", give("REDSTONEx4")], "a !use 1 199 1 1"),
+    physics("place-door", [give("OAK_DOORx4")], "a !use 1 199 1 1"),
+    physics("place-container", [give("HOPPERx4"), "con setblock 1 200 2 comparator[facing=north]"], "a !use 1 199 1 1"),
+    physics("dig", ["con setblock 1 200 1 stone", "con setblock 1 200 2 redstone_lamp"], "a !dig 1 200 1"),
+    physics("dig-door", ["con setblock 1 200 1 oak_door[half=lower]", "con setblock 1 201 1 oak_door[half=upper]"], "a !dig 1 200 1"),
+    physics("open-door", ["con setblock 1 200 1 oak_door[half=lower]", "con setblock 1 201 1 oak_door[half=upper]"], "a !use 1 200 1 1"),
+    physics("lever", ["con setblock 1 200 1 lever[face=floor]", "con setblock 1 200 2 redstone_lamp"], "a !use 1 200 1 1"),
+    physics("set-type", ["con setblock 5 200 5 redstone_lamp"], "bh call world setType 5 201 5 REDSTONE_BLOCK", "bh call world setType 5 201 5 REDSTONE_BLOCK"),
+    physics("set-type-off", ["con setblock 5 200 5 redstone_lamp"], "bh call @block:5,201,5 setType REDSTONE_BLOCK false", "bh call @block:5,201,5 setType AIR true"),
+    physics("fence", ["con setblock 5 200 5 oak_fence"], "con setblock 6 200 5 oak_fence"),
+    physics("piston", ["con setblock 5 200 5 piston[facing=east]", "con setblock 6 200 5 stone"], "con setblock 5 201 5 redstone_block", wait="wait 1"),
+    physics("piston-sticky", ["con setblock 5 200 5 sticky_piston[facing=east]", "con setblock 6 200 5 stone", "con setblock 5 200 4 redstone_block", "wait 1"],
+            "con setblock 5 200 4 air", wait="wait 1"),
+    physics("piston-destroys", ["con setblock 5 200 5 piston[facing=east]", "con setblock 6 200 5 stone", "con setblock 7 200 5 poppy"],
+            "con setblock 5 201 5 redstone_block", wait="wait 1"),
+    physics("water", ["con fill 4 200 4 7 200 6 stone", "con fill 5 200 5 6 200 5 air"], "con setblock 5 200 5 water", "wait 1", "con setblock 5 200 5 air", wait="wait 2"),
+    physics("lava-water", ["con fill 4 200 4 8 200 6 stone", "con fill 5 200 5 7 200 5 air", "con setblock 7 200 5 lava"], "con setblock 5 200 5 water", wait="wait 2"),
+    physics("wires", WIRES, "con setblock 3 200 1 redstone_block", "wait 0.5", "con setblock 3 200 1 air"),
+    physics("wire-stairs", ["con setblock 5 200 5 stone", "con setblock 4 200 5 redstone_wire", "con setblock 5 201 5 redstone_wire", "con setblock 6 201 5 stone"],
+            "con setblock 3 200 5 redstone_block", "wait 0.5", "con setblock 4 200 5 air"),
+    physics("repeater", ["con setblock 4 200 1 repeater[facing=west]", "con setblock 5 200 1 redstone_wire", "con setblock 6 200 1 redstone_lamp"],
+            "con setblock 3 200 1 redstone_block", "wait 0.5", "con setblock 3 200 1 air", wait="wait 1"),
+    physics("torch", ["con setblock 5 200 5 stone", "con setblock 5 201 5 redstone_torch"], "con setblock 4 200 5 redstone_block", wait="wait 1"),
+    physics("sand", [], "con setblock 5 202 5 sand", wait="wait 1.5"),
+    physics("flower", ["con setblock 5 200 5 dirt", "con setblock 5 201 5 poppy"], "con setblock 5 200 5 stone", *DROPPED),
+    physics("tall-flower", ["con setblock 5 200 5 dirt", "con setblock 5 201 5 sunflower[half=lower]", "con setblock 5 202 5 sunflower[half=upper]"],
+            "con setblock 5 200 5 stone"),
+    physics("tall-flower-dig", ["con setblock 1 199 1 dirt", "con setblock 1 200 1 sunflower[half=lower]", "con setblock 1 201 1 sunflower[half=upper]"],
+            "a !dig 1 201 1"),
+    physics("torch-support", ["con setblock 5 200 5 stone", "con setblock 5 201 5 torch"], "con setblock 5 200 5 air"),
+    # A cancelled event: a neighbour does not react, a changed block leaves its neighbours' shapes alone.
+    *(physics(f"cancel-{name}", before, CANCEL_AT.format(at), *steps, *DROPPED, *blocks(*look))
+      for name, before, at, steps, look in (
+          ("fence", ["con setblock 5 200 5 oak_fence"], "6,200,5", ["con setblock 6 200 5 oak_fence"], ("5,200,5", "6,200,5")),
+          ("fence-support", ["con setblock 5 200 5 stone", "con setblock 5 201 5 torch"], "5,200,5", ["con setblock 5 200 5 air"], ("5,200,5", "5,201,5")),
+          ("lamp", ["con setblock 5 200 5 redstone_lamp"], "5,200,5", ["con setblock 5 201 5 redstone_block"], ("5,200,5", "5,201,5")),
+          ("wire", WIRES, "5,200,1", ["con setblock 3 200 1 redstone_block"], ("4,200,1", "5,200,1", "6,200,1", "7,200,1")),
+          ("place", ["con setblock 1 200 2 oak_fence", give("OAK_FENCEx4")], "1,200,1", ["a !use 1 199 1 1"], ("1,200,1", "1,200,2")),
+          ("door", [give("OAK_DOORx4")], "1,200,1", ["a !use 1 199 1 1"], ("1,200,1", "1,201,1")),
+          ("flower", ["con setblock 5 200 5 dirt", "con setblock 5 201 5 poppy"], "5,201,5", ["con setblock 5 200 5 stone"], ("5,200,5", "5,201,5")),
+          ("tall-flower-dig", ["con setblock 1 199 1 dirt", "con setblock 1 200 1 sunflower[half=lower]", "con setblock 1 201 1 sunflower[half=upper]"],
+           "1,201,1", ["a !dig 1 201 1"], ("1,200,1", "1,201,1")))),
+    # A listener that changes the block of the event in it.
+    *(physics(f"own-{name}", before, inside("BlockPhysicsEvent", f"@block={at} {call}", f"world getType {at.replace(',', ' ')}", at=at), *steps,
+              *DROPPED, *blocks(*look), also=("BlockPlaceEvent",))
+      for name, before, at, call, steps, look in (
+          ("break-lamp", ["con setblock 5 200 5 redstone_lamp"], "5,200,5", "breakNaturally", ["con setblock 5 201 5 redstone_block"], ("5,200,5", "5,201,5")),
+          ("break-set", [], "5,200,5", "breakNaturally", ["con setblock 5 200 5 stone"], ("5,200,5",)),
+          ("break-set-fence", ["con setblock 6 200 5 oak_fence"], "5,200,5", "breakNaturally", ["con setblock 5 200 5 oak_fence"], ("5,200,5", "6,200,5")),
+          ("set-set", [], "5,200,5", "setType:DIRT", ["con setblock 5 200 5 stone"], ("5,200,5",)),
+          ("break-place", [survival(), give("STONEx4")], "1,200,1", "breakNaturally", ["a !use 1 199 1 1"], ("1,200,1",)),
+          ("break-door", [survival(), give("OAK_DOORx4")], "1,200,1", "breakNaturally", ["a !use 1 199 1 1"], ("1,200,1", "1,201,1")),
+          ("break-wire", WIRES, "5,200,1", "breakNaturally", ["con setblock 3 200 1 redstone_block"], ("4,200,1", "5,200,1", "6,200,1", "7,200,1")),
+          ("break-flower", ["con setblock 5 200 5 dirt", "con setblock 5 201 5 poppy"], "5,201,5", "breakNaturally", ["con setblock 5 200 5 stone"],
+           ("5,200,5", "5,201,5")),
+          ("break-torch", ["con setblock 5 200 5 redstone_block", "con setblock 5 200 4 redstone_wire"], "5,200,4", "breakNaturally", ["con setblock 5 200 5 air"],
+           ("5,200,4",)),
+          ("break-door-half", ["con setblock 5 200 5 oak_door[half=lower]", "con setblock 5 201 5 oak_door[half=upper]"], "5,200,5", "breakNaturally",
+           ["con setblock 5 200 4 redstone_block"], ("5,200,5", "5,201,5")))),
+]
+
 SCENARIOS = [
     # ---------------------------------------------------------------- chat and commands
     {"name": "chat", "steps": ["a hello world", "b second message"]},
@@ -1852,6 +1936,7 @@ SCENARIOS = [
           ("filled-block", ("@tile=5,200,5 setItem 3 DIRTx2", "world setType 5 200 5 AIR", "world getType 5 200 5")),
           ("entity", ("@tag=bent setHealth 3", "@tag=bent getHealth", "playerA setLevel 7", "playerA getLevel",
                       "playerInventory setItem 5 DIRTx2", "playerInventory getItem 5")))),
+    *PHYSICS,
     *({"name": f"loot-event-{kind}", "steps": [
         "bh call playerInventory setItem 3 STONEx5",
         f'con summon {kind} 2 200 2 {{Tags:["bent"],NoGravity:1b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',
@@ -1913,7 +1998,7 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
 # The deaths of a prepared player: its healing, the void and the respawn place hold only within the scenario.
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("death-cancel-", "death-level-", "death-keep-items-", "death-screen"))}
 # A crossbow is drawn as long as the harness's timing has it.
-STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith("load-crossbow-")}
+STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("load-crossbow-", "physics-"))}
 # Their waits end a brew or an item as the harness's timing has it, a bed needs the night, and fires need stepped ticks.
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("brew-", "furnace-", "lectern-", "fire-", "goes-"))} | {"bed-enter"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.

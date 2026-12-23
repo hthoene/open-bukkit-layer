@@ -108,6 +108,9 @@ final class Recorder implements Listener {
     private final Map<String, Integer> noise = new ConcurrentHashMap<>();
     private final Map<Class<?>, List<Method>> getters = new ConcurrentHashMap<>();
     private volatile boolean recording = true;
+    /** Names of {@link #NOISE} events a scenario records all the same, until the reset. */
+    final Set<String> traced = ConcurrentHashMap.newKeySet();
+
     final Set<String> registered = new TreeSet<>();
     final Set<String> seen = ConcurrentHashMap.newKeySet();
     /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>", "cancel+set:<method>:<value>", "call:<target>:<method>[:<arg>...]", several joined by "+", "cancel" among them cancels the event, "result:<material>" for PrepareItemCraftEvent); "at:<x>,<y>,<z>:" before it waits for the event of that block. */
@@ -255,7 +258,7 @@ final class Recorder implements Listener {
         if (!recording) {
             return;
         }
-        if (NOISE.contains(name)) {
+        if (NOISE.contains(name) && !traced.contains(name)) {
             noise.merge(name, 1, Integer::sum);
             return;
         }

@@ -38,26 +38,30 @@ interface VServerPaper extends Server {
     }
 
     /**
-     * Registers the permissions again: clears them, adds every plugin's declared permissions and
-     * Bukkit's own, then recalculates the players' and the console's.
+     * Registers the permissions again: clears them, adds those of the server's permissions file,
+     * every plugin's declared ones, Bukkit's own and Minecraft's, then recalculates the players' and the console's.
      */
     @Override
     default void reloadPermissions() {
         org.bukkit.plugin.PluginManager pm = getPluginManager();
         pm.clearPermissions();
+        boolean first = CustomPermissions.beforePlugins();
+        if (first) CustomPermissions.load();
         for (org.bukkit.plugin.Plugin plugin : pm.getPlugins()) {
             for (org.bukkit.permissions.Permission perm : plugin.getPluginMeta().getPermissions()) {
                 try {
                     pm.addPermission(perm);
                 } catch (IllegalArgumentException e) {
                     getLogger()
-                            .warning("Plugin " + plugin.getPluginMeta().getDisplayName()
+                            .warning("Plugin " + plugin.getDescription().getFullName()
                                     + " tried to register permission '" + perm.getName()
                                     + "' but it's already registered");
                 }
             }
         }
+        if (!first) CustomPermissions.load();
         org.bukkit.util.permissions.DefaultPermissions.registerCorePermissions();
+        VanillaPermissions.register();
         for (Player p : getOnlinePlayers()) {
             p.recalculatePermissions();
         }

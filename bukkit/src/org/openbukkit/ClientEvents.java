@@ -475,6 +475,13 @@ final class ClientEvents {
         }
 
         @Override
+        void adopt(boolean cancelled) {
+            if (event != null) {
+                event.setCancelled(cancelled);
+            }
+        }
+
+        @Override
         void stage(EventPriority p) {
             if (event != null) {
                 Layer.server.pluginManager.call(event, p);

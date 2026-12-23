@@ -263,10 +263,14 @@ final class Commands {
     private static final org.apache.logging.log4j.Logger COMMAND_LOG =
             org.apache.logging.log4j.LogManager.getLogger("Minecraft");
 
+    /** Through the logging back end, as on Paper: console filters (e.g. AuthMe's for passwords) apply. */
+    static void logged(VPlayer player, String line) {
+        COMMAND_LOG.info(player.getName() + " issued server command: " + line);
+    }
+
     /** A player's Bukkit command: runs on the main thread at the start of the next tick. */
     static void runAsPlayer(VPlayer player, String line) {
-        // Through the logging back end, as on Paper: console filters (e.g. AuthMe's for passwords) apply.
-        COMMAND_LOG.info(player.getName() + " issued server command: /" + line);
+        logged(player, "/" + line);
         Layer.server.scheduler.onMain(() -> {
             if (player.isOnline()) {
                 dispatch(player, line);

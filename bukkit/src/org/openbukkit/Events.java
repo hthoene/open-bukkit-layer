@@ -387,14 +387,29 @@ final class Events {
         /** Runs the listeners of one priority and writes the changes back. */
         abstract void stage(EventPriority p);
 
-        /** {@link #stage}, with a player that quit as {@link #about} says. */
+        /** Whether the native event was cancelled after the layer's last stage; null before the first. */
+        private Boolean was;
+
+        /**
+         * {@link #stage}, with a player that quit as {@link #about} says. What another plugin of
+         * the server decided since the last stage goes to the Bukkit event first, so its listeners
+         * see it and only one that changes it writes it back.
+         */
         final void run(EventPriority p) {
+            boolean now = cancelled();
+            if (was != null && was != now) {
+                adopt(now);
+            }
             if (left == null) {
                 stage(p);
             } else {
                 ScopedValue.where(QUITTING, left).run(() -> stage(p));
             }
+            was = cancelled();
         }
+
+        /** Another plugin of the server cancelled the event between two stages, or took that back. */
+        void adopt(boolean cancelled) {}
 
         /** After the {@code MONITOR} stage. */
         void done() {}
@@ -423,6 +438,21 @@ final class Events {
 
         void cancel(boolean on) {
             header.set(JAVA_INT, SoulCore.EventHeader.cancelled, on ? 1 : 0);
+        }
+
+        /**
+         * One of an event's flag bytes other plugins write too (a block to blow up, a drop to add):
+         * the layer clears it when {@code on} is false and sets it again only when it cleared it
+         * itself ({@code cleared}).
+         */
+        static void keep(MemorySegment flags, int i, boolean on, boolean[] cleared) {
+            if (on && cleared[i]) {
+                flags.set(java.lang.foreign.ValueLayout.JAVA_BYTE, i, (byte) 1);
+                cleared[i] = false;
+            } else if (!on && flags.get(java.lang.foreign.ValueLayout.JAVA_BYTE, i) != 0) {
+                flags.set(java.lang.foreign.ValueLayout.JAVA_BYTE, i, (byte) 0);
+                cleared[i] = true;
+            }
         }
     }
 
@@ -680,6 +710,16 @@ final class Events {
                     default -> PlayerLoginEvent.Result.KICK_OTHER;
                 };
                 login.disallow(result, fromJson(str(e, SoulEvents.LoginEvent.message)));
+            }
+        }
+
+        @Override
+        void adopt(boolean cancelled) {
+            if (cancelled) {
+                login.disallow(
+                        PlayerLoginEvent.Result.KICK_OTHER, fromJson(str(header, SoulEvents.LoginEvent.message)));
+            } else {
+                login.allow();
             }
         }
 
@@ -1046,6 +1086,13 @@ final class Events {
         }
 
         @Override
+        void adopt(boolean cancelled) {
+            if (!conversing) {
+                event.setCancelled(cancelled);
+            }
+        }
+
+        @Override
         void stage(EventPriority p) {
             if (conversing) {
                 return;
@@ -1168,6 +1215,11 @@ final class Events {
         static CommandLine of(MemorySegment e) {
             VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.PlayerTextEvent.player));
             return player == null ? null : new CommandLine(e, player);
+        }
+
+        @Override
+        void adopt(boolean cancelled) {
+            event.setCancelled(cancelled);
         }
 
         @Override
@@ -1360,6 +1412,11 @@ final class Events {
         static State of(MemorySegment e) {
             VPlayer player = VServer.onlineOrLeaving(uuid(e, SoulEvents.PlayerTeleportEvent.player));
             return player == null ? null : new Teleport(e, player).about(player);
+        }
+
+        @Override
+        void adopt(boolean cancelled) {
+            event.setCancelled(cancelled);
         }
 
         @Override

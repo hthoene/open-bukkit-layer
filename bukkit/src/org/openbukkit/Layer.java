@@ -262,6 +262,9 @@ public final class Layer implements JvmPlugin {
         // Names (and provided names) of plugins that load again later: a plugin that needs one
         // loads again after it, as its classes come only then.
         Set<String> later = new HashSet<>();
+        if (CustomPermissions.beforePlugins()) {
+            CustomPermissions.load();
+        }
         List<Created> created = createAll(found, later);
         for (Created p : created) {
             try {
@@ -808,8 +811,8 @@ public final class Layer implements JvmPlugin {
                 } catch (IllegalArgumentException e) {
                     Native.log(
                             SoulCore.LOG_LEVEL_WARN,
-                            "Plugin " + description.getFullName() + " tried to register permission " + p.getName()
-                                    + " but it is already registered");
+                            "Plugin " + description.getFullName() + " tried to register permission '" + p.getName()
+                                    + "' but it's already registered");
                 }
             }
             return new Created(c, plugin, loader);
@@ -1208,6 +1211,9 @@ public final class Layer implements JvmPlugin {
             // defaults
             org.bukkit.util.permissions.DefaultPermissions.registerCorePermissions();
             VanillaPermissions.register();
+            if (!CustomPermissions.beforePlugins()) {
+                CustomPermissions.load();
+            }
             server.getConsoleSender().recalculatePermissions();
             registerServerAliases();
             PaperCommands.start();

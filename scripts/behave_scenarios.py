@@ -202,6 +202,10 @@ SCENARIOS = [
     {"name": "command-plugin", "steps": ["a /bcmd one two", "a /bcmdalias x", "a /bcmd usage", "b /bcmd"]},
     {"name": "command-unknown", "steps": ["a /nosuchcommand", "b /nosuchcommand arg"]},
     {"name": "command-vanilla", "steps": ["a /me waves", "a /tp pt00000 1.5 200 1.5", "b /gamemode survival"]},
+    # A plugin's command line in the player's name goes through the same event as one the player typed.
+    {"name": "command-api", "events": ("PlayerCommandPreprocessEvent",), "steps": [
+        "bh call playerA chat /bcmd", "wait 0.5", "bh policy PlayerCommandPreprocessEvent cancel",
+        "bh call playerA chat /bcmd", "wait 0.5"]},
     {"name": "command-cancel", "steps": ["bh policy PlayerCommandPreprocessEvent cancel", "a /bcmd x", "a /me hi"]},
     {"name": "command-console", "steps": ["con say from console", "con bcmd console", "con nosuchcommand"]},
     {"name": "command-console-cancel", "steps": ["bh policy ServerCommandEvent cancel", "con say cancelled"]},
@@ -731,6 +735,19 @@ SCENARIOS = [
             survival(), give("BOW"), give("ARROWx8", 9), "con tp pt00000 0.5 200 0.5 0 0",
             f'con summon {kind} 0.5 201.3 4.5 {{Tags:["bveh"],NoGravity:1b}}', *BOW_SHOT, "wait 0.5",
             "con kill @e[tag=bveh]")]},
+    # Who hurts an entity: the arrow, the snowball or the TNT, the player behind it the cause.
+    {"name": "damage-by-shot", "events": ("EntityDamageEvent", "EntityDamageByEntityEvent"), "steps": [
+        survival(), "con tp pt00000 0.5 200 0.5 0 0",
+        'con summon zombie 0.5 200 4.5 {Tags:["bshot"],NoAI:1b,Silent:1b,PersistenceRequired:1b,'
+        'DeathLootTable:"minecraft:empty"}',
+        give("SNOWBALLx4"), "wait 0.3", "a !useitem", "wait 1",
+        give("BOW"), give("ARROWx8", 9), *BOW_SHOT, "wait 0.5", "con kill @e[tag=bshot]"]},
+    {"name": "damage-by-tnt", "events": ("EntityDamageEvent", "EntityDamageByEntityEvent"), "steps": [
+        'con summon zombie 6 212 -8 {Tags:["bshot"],NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,Health:900f,'
+        'DeathLootTable:"minecraft:empty",attributes:[{id:"minecraft:max_health",base:900.0}]}', "wait 0.3",
+        "con summon tnt 6 212 -6 {fuse:2,owner:[I;1402143059,-1647299399,-1673088660,-367525169]}", "wait 1.5",
+        # with an owner a kill within 5 s would still be the player's: its orbs fly off at random
+        "con summon tnt 6 212 -6 {fuse:2}", "wait 5", "con kill @e[tag=bshot]"]},
     {"name": "interact-air-cancel", "steps": [give("SNOWBALLx4"), "bh policy PlayerInteractEvent cancel",
                                               "a !useitem", "wait 1"]},
     # A menu a plugin opens for the click itself shows, also when it cancels the click.
@@ -1062,7 +1079,7 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
               "take-drop-empty-slot", "shoot-bow", "shoot-crossbow", "shoot-mobs",
               "shoot-bow-write", "shoot-bow-replace", "shoot-bow-remove", "shoot-bow-cancel", "shoot-bow-replace-cancel",
               "shoot-bow-launch-cancel", "shoot-volley-replace", "shoot-volley-remove", "shoot-volley-launch-cancel",
-              "shoot-vehicles", "shoot-cancel-give-back", "shoot-cancel-ammo", "shoot-no-consume",
+              "shoot-vehicles", "damage-by-shot", "damage-by-tnt", "shoot-cancel-give-back", "shoot-cancel-ammo", "shoot-no-consume",
               "shoot-cancel-crossbow", "jump-api", "inventory-max-stack", "say-in-execute",
               # registered differences that change what comes after them: the order of the events, the item a
               # creative player keeps

@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -228,6 +229,33 @@ public final class Packets {
         }
     }
 
+    /** Errors per plugin, as ProtocolLib counts them. */
+    private static final Map<String, AtomicInteger> ERRORS = new ConcurrentHashMap<>();
+
+    /** ProtocolLib's limit of errors reported one by one for a plugin. */
+    private static final int MAX_ERRORS = 20;
+
+    /**
+     * Reports a listener's error as ProtocolLib does: the first ones of a plugin each, then only
+     * those whose number is a power of two. The packet goes on with what the listeners left.
+     */
+    private static void failed(String plugin, String where, PacketType type, Throwable t) {
+        int n = ERRORS.computeIfAbsent(plugin, k -> new AtomicInteger()).incrementAndGet();
+        if (!reported(n)) {
+            return;
+        }
+        Native.log(
+                SoulCore.LOG_LEVEL_ERROR,
+                "[ProtocolLib] Unhandled exception " + (n < MAX_ERRORS ? "" : "number " + n + " ") + "occurred in "
+                        + where + " for " + plugin + (type == null ? "" : " on " + type.name()) + ": "
+                        + Native.trace(t));
+    }
+
+    /** Whether a plugin's error number {@code n} is reported. */
+    private static boolean reported(int n) {
+        return n < MAX_ERRORS && n > 0 || Integer.bitCount(n) == 1;
+    }
+
     /**
      * The native packet listener: runs the Java listeners of one packet type. On a network thread
      * (or the thread that encodes a packet) without the layer's lock and without a callback
@@ -267,12 +295,13 @@ public final class Packets {
                         e.listener().onPacketReceiving(pe);
                     }
                 } catch (Throwable t) {
-                    String name = e.listener().getPlugin() == null
-                            ? "?"
-                            : e.listener().getPlugin().getName();
-                    Native.log(
-                            SoulCore.LOG_LEVEL_ERROR,
-                            "[ProtocolLib] " + name + " failed on " + sub.type.name() + ": " + Native.trace(t));
+                    failed(
+                            e.listener().getPlugin() == null
+                                    ? "?"
+                                    : e.listener().getPlugin().getName(),
+                            sending ? "onPacketSending(PacketEvent)" : "onPacketReceiving(PacketEvent)",
+                            sub.type,
+                            t);
                 }
             }
             ev.set(JAVA_INT, SoulNetwork.PacketEvent.cancelled, pe.isCancelled() ? 1 : 0);
@@ -281,7 +310,7 @@ public final class Packets {
                 replace(ev, result.encode());
             }
         } catch (Throwable t) {
-            Native.log(SoulCore.LOG_LEVEL_ERROR, "[ProtocolLib] Packet listener failed: " + Native.trace(t));
+            failed("ProtocolLib", "the packet listener", null, t);
         }
         return SoulCore.STATUS_OK;
     }

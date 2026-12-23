@@ -173,6 +173,11 @@ final class DyingEvents {
             event.setCancelled(cancelled());
         }
 
+        @Override
+        void adopt(boolean cancelled) {
+            event.setCancelled(cancelled);
+        }
+
         /** The experience that drops. */
         int experience() {
             return event.getDroppedExp();

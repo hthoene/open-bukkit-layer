@@ -465,7 +465,14 @@ public abstract class VPlayer extends VPlayerDisplay
     public void chat(String message) {
         if (message.startsWith("/")) {
             PaperRefusals.syncEvent("PlayerCommandPreprocessEvent");
-            performCommand(message.substring(1));
+            Commands.logged(this, message);
+            var event = new org.bukkit.event.player.PlayerCommandPreprocessEvent(
+                    this, message, new java.util.HashSet<>(Layer.server.players.values()));
+            Layer.server.pluginManager.callEvent(event);
+            if (!event.isCancelled()) {
+                String line = event.getMessage();
+                performCommand(line.startsWith("/") ? line.substring(1) : line);
+            }
             return;
         }
         if (!message.isEmpty()

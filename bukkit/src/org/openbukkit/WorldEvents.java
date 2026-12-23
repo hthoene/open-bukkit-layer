@@ -16,8 +16,10 @@ import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
@@ -28,6 +30,7 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
+import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
@@ -304,6 +307,11 @@ final class WorldEvents {
         }
 
         @Override
+        void adopt(boolean cancelled) {
+            ((org.bukkit.event.Cancellable) event).setCancelled(cancelled);
+        }
+
+        @Override
         void stage(EventPriority p) {
             Layer.server.pluginManager.call(event, p);
             if (p != EventPriority.MONITOR) {
@@ -450,6 +458,18 @@ final class WorldEvents {
         }
 
         @Override
+        void adopt(boolean cancelled) {
+            if (cancelled) {
+                event.setCancelled(true);
+                return;
+            }
+            event.setUseItemInHand(Event.Result.DEFAULT);
+            if (onBlock) {
+                event.setUseInteractedBlock(Event.Result.ALLOW);
+            }
+        }
+
+        @Override
         void stage(EventPriority p) {
             Layer.server.pluginManager.call(event, p);
             if (p == EventPriority.MONITOR) {
@@ -547,11 +567,37 @@ final class WorldEvents {
     static final class Explode extends Cancellable {
         private final List<Block> list;
         private final List<Block> original;
+        /** The blocks this event took out ({@link Events.State#keep}). */
+        private final boolean[] taken;
 
         Explode(MemorySegment e, Event event, List<Block> list) {
             super(e, event);
             this.list = list;
             this.original = List.copyOf(list);
+            this.taken = new boolean[original.size()];
+        }
+
+        private MemorySegment destroy() {
+            return items(header, SoulEvents.ExplodeEvent.destroy, 1);
+        }
+
+        private int flags() {
+            return Math.min(original.size(), count(header, SoulEvents.ExplodeEvent.destroy));
+        }
+
+        /** Blocks another plugin of the server keeps are not in the event's list. */
+        @Override
+        void stage(EventPriority p) {
+            MemorySegment destroy = destroy();
+            Set<Block> kept = null;
+            for (int i = 0, n = flags(); i < n; i++) {
+                if (destroy.get(JAVA_BYTE, i) == 0 && !taken[i]) {
+                    if (kept == null) kept = new HashSet<>();
+                    kept.add(original.get(i));
+                }
+            }
+            if (kept != null) list.removeIf(kept::contains);
+            super.stage(p);
         }
 
         static Explode of(MemorySegment e) {
@@ -620,15 +666,20 @@ final class WorldEvents {
          */
         @Override
         void after() {
-            if (list.equals(original)) {
+            boolean whole = list.equals(original);
+            if (whole && !changed) {
                 return;
             }
-            MemorySegment destroy = items(header, SoulEvents.ExplodeEvent.destroy, 1);
-            int n = Math.min(original.size(), count(header, SoulEvents.ExplodeEvent.destroy));
-            for (int i = 0; i < n; i++) {
-                destroy.set(JAVA_BYTE, i, list.contains(original.get(i)) ? (byte) 1 : (byte) 0);
+            changed = true;
+            Set<Block> left = whole ? null : new HashSet<>(list);
+            MemorySegment destroy = destroy();
+            for (int i = 0, n = flags(); i < n; i++) {
+                keep(destroy, i, whole || left.contains(original.get(i)), taken);
             }
         }
+
+        /** Whether listeners changed the list before. */
+        private boolean changed;
     }
 
     // ----- Entities
@@ -686,7 +737,8 @@ final class WorldEvents {
      * What a damage type key of an event means to the API, parsed once per key: its type (null
      * for one the registry lacks) and that type's {@link DamageModifiers#tags}.
      */
-    private record DamageKind(String typeKey, EntityDamageEvent.DamageCause cause, DamageType type, int tags) {
+    private record DamageKind(
+            String typeKey, EntityDamageEvent.DamageCause cause, DamageType type, int tags, boolean explosion) {
         private static volatile DamageKind[] known = new DamageKind[64];
 
         static DamageKind of(int key) {
@@ -697,10 +749,28 @@ final class WorldEvents {
                 String typeKey = name == null ? "" : name;
                 NamespacedKey k = NamespacedKey.fromString(typeKey);
                 DamageType type = k == null ? null : Registry.DAMAGE_TYPE.get(k);
-                kind = new DamageKind(typeKey, WorldEvents.cause(typeKey), type, DamageModifiers.tags(type));
+                kind = new DamageKind(
+                        typeKey, WorldEvents.cause(typeKey), type, DamageModifiers.tags(type), explosion(typeKey));
                 remember(key, kind);
             }
             return kind;
+        }
+
+        private static boolean explosion(String typeKey) {
+            return switch (typeKey) {
+                case "minecraft:explosion", "minecraft:player_explosion", "minecraft:fireworks" -> true;
+                default -> false;
+            };
+        }
+
+        /** The cause of a hit by {@code damager}: as on Paper, primed TNT is a block's explosion. */
+        EntityDamageEvent.DamageCause causeOf(Entity damager) {
+            if (!explosion) {
+                return cause;
+            }
+            return damager instanceof org.bukkit.entity.TNTPrimed
+                    ? EntityDamageEvent.DamageCause.BLOCK_EXPLOSION
+                    : EntityDamageEvent.DamageCause.ENTITY_EXPLOSION;
         }
 
         private static synchronized void remember(int key, DamageKind kind) {
@@ -720,12 +790,16 @@ final class WorldEvents {
     private static final class Damage extends Events.State {
         private final EntityDamageEvent event;
         private double damage;
+        /** The native event's amount as the layer last saw it. */
+        private float amount;
+
         private final NmsFakeHost.Motion motion;
 
         private Damage(MemorySegment e, EntityDamageEvent event) {
             super(e);
             this.event = event;
             this.damage = event.getDamage();
+            this.amount = e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.amount);
             event.setCancelled(cancelled());
             motion = NmsMode.running() ? NmsFakeHost.motion(event.getEntity()) : null;
         }
@@ -761,10 +835,10 @@ final class WorldEvents {
             if (direct != null) {
                 source.withDirectEntity(direct);
             }
-            EntityDamageEvent.DamageCause cause = kind.cause;
-            // The damager: the player behind a projectile when there is one (protection plugins
-            // look for players), else the entity that hit.
-            Entity damager = attacker instanceof VPlayer ? attacker : direct != null ? direct : attacker;
+            // As Paper: the entity that hit (the projectile, the TNT); who is behind it is the
+            // source's causing entity and the projectile's shooter. Without one in the world any more, who caused it.
+            Entity damager = direct != null ? direct : attacker;
+            EntityDamageEvent.DamageCause cause = damager == null ? kind.cause : kind.causeOf(damager);
             DamageSource built = source.build();
             EntityDamageEvent byBlock =
                     damager != null ? null : ProtectionEvents.byBlock(victim, typeKey, cause, built, amount);
@@ -785,8 +859,10 @@ final class WorldEvents {
                                 e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.absorption))
                         : DamageModifiers.of(living, type, amount, protection);
                 m = DamageModifiers.withCooldown(m, DamageModifiers.cooldownReduction(living, kind.tags));
+                boolean critical = direct instanceof AbstractArrow arrow && arrow.isCritical();
                 event = damager != null
-                        ? new EntityDamageByEntityEvent(damager, victim, cause, built, m.values(), m.functions(), false)
+                        ? new EntityDamageByEntityEvent(
+                                damager, victim, cause, built, m.values(), m.functions(), critical)
                         : new EntityDamageEvent(victim, cause, built, m.values(), m.functions());
             } else {
                 event = damager != null
@@ -797,7 +873,19 @@ final class WorldEvents {
         }
 
         @Override
+        void adopt(boolean cancelled) {
+            event.setCancelled(cancelled);
+        }
+
+        @Override
         void stage(EventPriority p) {
+            // the amount as another plugin of the server left it
+            float now = header.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.amount);
+            if (now != amount) {
+                amount = now;
+                event.setDamage(now);
+                damage = event.getDamage();
+            }
             Layer.server.pluginManager.call(event, p);
             if (p == EventPriority.MONITOR) {
                 if (!event.isCancelled()) {
@@ -808,7 +896,8 @@ final class WorldEvents {
             cancel(event.isCancelled());
             if (event.getDamage() != damage) {
                 damage = event.getDamage();
-                header.set(JAVA_FLOAT, SoulEvents.EntityDamageEvent.amount, (float) damage);
+                amount = (float) damage;
+                header.set(JAVA_FLOAT, SoulEvents.EntityDamageEvent.amount, amount);
             }
         }
     }
@@ -1303,6 +1392,11 @@ final class WorldEvents {
         void done() {
             player.moveEventAt = event.isCancelled() ? null : to.clone();
             player.movePacketTo = to.clone();
+        }
+
+        @Override
+        void adopt(boolean cancelled) {
+            event.setCancelled(cancelled);
         }
 
         @Override

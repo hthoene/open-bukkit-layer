@@ -51,6 +51,21 @@ def wav_tone(seconds=4, rate=48000, hz=440):
     return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
+PERMISSIONS = """\
+scen.file:
+  default: true
+  children:
+    scen.child: true
+scen.op:
+  description: Without a default an entry is for operators
+minecraft.command.me:
+  default: op
+bukkit.command.version:
+  default: op
+bukkit.command.plugins:
+  default: false
+"""
+
 # Emotecraft's plugin messages as its client sends them (protocol of 3.6.0): its built-in waving
 # emote streamed, then stopped while it plays (it plays 2.5 s).
 EMOTE_WAVING = (
@@ -143,6 +158,13 @@ SCENARIOS = [
                          " inventory, which no player has. Reads answer on both.",
                   "expect": [r'^\[true, true, true, true, true, true, \[false, false, false\]\]$']},
     }},
+    # The server's own permissions file: its entries come before what plugins and the server declare.
+    {"name": "Permissions file", "plugins": [], "files": {"permissions.yml": PERMISSIONS}, "steps": [
+        "probe perm_file perm pt00001 scen.file", "probe perm_child perm pt00001 scen.child",
+        "probe perm_op_b perm pt00001 scen.op", "probe perm_op_a perm pt00000 scen.op",
+        "probe perm_me perm pt00001 minecraft.command.me", "probe perm_version perm pt00001 bukkit.command.version",
+        "b /me waves", "wait 1", "b /version", "wait 1", "b /plugins", "wait 1", "chat refused",
+    ]},
     {"name": "Block break statistics", "plugins": [], "steps": [
         "probe listen break_stats", "con setblock 2 200 2 dirt", "wait 1", "b !dig 2 200 2", "wait 1",
         "probe start break_player pt00001", "wait 1",
@@ -293,6 +315,14 @@ SCENARIOS = [
         "chat:connected": [r"voice: svc connected", r"voice: plasmo connected"],
         "chat:heard": [r"voice: svc connected true, location sound frames [1-9]\d{2,}, categories \[[^\]]*music_discs",
                        r"voice: plasmo connected true, source audio frames ([1-9]\d{2,}), decrypted \1\b"]}},
+    # A moderation add-on written for Simple Voice Chat's plugin API mutes pt00001 (not when it
+    # whispers): the server's voice chat drops the frames it cancels.
+    {"name": "Voice mute on Soulshale Voice", "plugins": ["local:voicemute"],
+     "native": ["Soulshale Voice"], "layer_provides": ["voicechat"],
+     "no_reference": "Soulshale only: Soulshale Voice with the layer's voicechat API instead of Simple Voice Chat",
+     "files": {"plugins/soulshale-voice/config.toml": "port = -1\n"}, "steps": [
+        "a /voicemute", "wait 1", "chat mute",
+    ], "expect": {"chat:mute": [r"dropped: a false, b true, b whispering false; connected \[pt00000\]"]}},
     # Axiom's No Clip: its PlayerFailMoveEvent listener lets a flying player with the Axiom client
     # mod (!axiom answers its handshake) through blocks and lets it make far moves. Without the
     # mod, without the permission (bot b) or not flying the wall sets the player back.

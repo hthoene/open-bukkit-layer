@@ -314,6 +314,8 @@ class Store:
         todo = list(got["meta"]["depend"]) + USES.get(norm(got["meta"]["name"]), [])
         for d in got.get("deps", []):
             dep = self.fetch(d)
+            if "jar" in dep and norm(dep["meta"]["name"]) in skip:
+                continue
             if "jar" in dep and own.get(norm(dep["meta"]["name"]), dep) is not dep:
                 continue  # one of the plugins tested together provides it
             if "jar" in dep and dep["jar"] not in jars:

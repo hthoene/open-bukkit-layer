@@ -1085,6 +1085,7 @@ def main():
     ap.add_argument("--lock", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugins.lock.json"))
     ap.add_argument("--pin", action="store_true", help="renew --lock for the fixed set (see plugin_lock.py) and stop")
     args = ap.parse_args()
+    pt.run_gate()
     if args.pin:
         names = sorted({p for s in sc.SCENARIOS + sc.FLOWS if s["name"] in sc.SUITE or s in sc.FLOWS
                         for p in s["plugins"] if ":" not in p})

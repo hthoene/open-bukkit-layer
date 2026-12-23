@@ -193,7 +193,11 @@ public final class BehavePlugin extends JavaPlugin {
         boolean tagged = a[0].startsWith("@tag:") || a[0].startsWith("@tag=");
         Object target =
                 tagged ? fixture.tagged(a[0].substring(5), org.bukkit.entity.Entity.class) : fixture.target(a[0]);
-        Class<?> api = tagged ? org.bukkit.entity.Entity.class : fixture.apiOf(a[0]);
+        Class<?> api = !tagged
+                ? fixture.apiOf(a[0])
+                : target == null
+                        ? org.bukkit.entity.Entity.class
+                        : ((org.bukkit.entity.Entity) target).getType().getEntityClass();
         if (a[0].equals("event") && current != null) {
             target = current;
             api = current.getClass();

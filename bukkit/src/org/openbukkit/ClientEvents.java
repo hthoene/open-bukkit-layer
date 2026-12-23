@@ -18,6 +18,7 @@ import com.destroystokyo.paper.event.profile.ProfileWhitelistVerifyEvent;
 import com.destroystokyo.paper.profile.PlayerProfile;
 import io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent;
 import io.papermc.paper.event.connection.configuration.PlayerConnectionInitialConfigureEvent;
+import io.papermc.paper.event.player.AsyncChatCommandDecorateEvent;
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import io.papermc.paper.event.player.PlayerClientLoadedWorldEvent;
@@ -103,6 +104,7 @@ final class ClientEvents {
             case SoulEvents.EVENT_SERVER_COMMAND -> serverCommand(h.reinterpret(SoulEvents.ServerCommandEvent.SIZE));
             case SoulEvents.EVENT_BLOCK_COMMAND -> blockCommand(h.reinterpret(SoulEvents.BlockCommandEvent.SIZE));
             case SoulEvents.EVENT_UNKNOWN_COMMAND -> unknownCommand(h.reinterpret(SoulEvents.UnknownCommandEvent.SIZE));
+            case SoulEvents.EVENT_COMMAND_MESSAGE -> commandMessage(h.reinterpret(SoulEvents.CommandMessageEvent.SIZE));
             default -> null;
         };
     }
@@ -571,6 +573,34 @@ final class ClientEvents {
                 setText(
                         e.get(ADDRESS, SoulEvents.UnknownCommandEvent.message_out),
                         now == null ? "" : Texts.json(now),
+                        SoulCore.TEXT_FORMAT_JSON);
+            }
+        });
+    }
+
+    /** The native kind of {@code AsyncChatCommandDecorateEvent}: before events 1.55 it comes with the command line. */
+    static int decorateKind() {
+        return NativeProps.hasEvents55() ? SoulEvents.EVENT_COMMAND_MESSAGE : SoulEvents.EVENT_PLAYER_COMMAND;
+    }
+
+    /**
+     * Paper's {@code AsyncChatCommandDecorateEvent}: the message of {@code say}, {@code me}, {@code msg} and
+     * {@code teammsg}, also run by another command, with the player the command runs as (null for others).
+     */
+    static Events.State commandMessage(MemorySegment e) {
+        if (!Events.listens(AsyncChatCommandDecorateEvent.class)) {
+            return null;
+        }
+        UUID id = uuid(e, SoulEvents.CommandMessageEvent.player);
+        Component message = fromJson(str(e, SoulEvents.CommandMessageEvent.message));
+        var event = new AsyncChatCommandDecorateEvent(
+                id.equals(WorldEvents.NIL) ? null : Layer.server.players.get(id), message);
+        return EventStates.Fire.of(e, event, () -> {
+            Component now = event.isCancelled() ? message : event.result();
+            if (now != message) {
+                setText(
+                        e.get(ADDRESS, SoulEvents.CommandMessageEvent.message_out),
+                        Texts.json(now),
                         SoulCore.TEXT_FORMAT_JSON);
             }
         });

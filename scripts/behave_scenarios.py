@@ -844,9 +844,10 @@ SCENARIOS = [
           ("command", "cancel", ["con damage pt00000 100 minecraft:magic"]),
           ("changed", "clear+cancel", ["bh call playerA damage 100"]),
           ("rule", "cancel", ["con gamerule keep_inventory true", "bh call playerA damage 100"]),
+          # The totem's regeneration heals at once and again after 25 ticks: its end comes well before that.
           ("totem", "cancel", [give("TOTEM_OF_UNDYING", 40), inside("EntityResurrectEvent", "cancel"),
                                "bh call playerA damage 100", "wait 1", "bh death look", "bh call playerA setNoDamageTicks 0",
-                               "bh call playerA damage 100", "wait 0.5", "bh call playerA clearActivePotionEffects"]))),
+                               "bh call playerA damage 100", "wait 0.1", "bh call playerA clearActivePotionEffects"]))),
     {"name": "death-cancel-void", "events": MOVED_EVENTS, "steps": [
         *MORTAL, inside("PlayerDeathEvent", "playerA setHealth 7", "cancel", "playerA teleport 0.5,200,0.5"),
         "bh call playerA setHealth 1", "con tp pt00000 0.5 -200 0.5", "wait 1", *LIVES]},

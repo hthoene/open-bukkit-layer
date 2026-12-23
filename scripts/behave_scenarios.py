@@ -1142,6 +1142,39 @@ SCENARIOS = [
     # What the API battery leaves behind (the reset takes it back): a player told to jump, a lower stack limit.
     {"name": "jump-api", "events": ("EntityJumpEvent", "PlayerJumpEvent"), "distinct": True, "steps": [
         "bh call playerA setJumping true", "wait 2", "bh call playerA isJumping", "bh call playerA setJumping false"]},
+    # The methods of single entity types on entities in the world: loot tables, spawner, command and TNT carts,
+    # sitting mobs (with their event), a cushion's colour, breeding food, a zombie's profession.
+    *({"name": f"entity-{kind}-api", "events": ("EntityToggleSitEvent",), "steps": [
+        f"con summon {kind.removeprefix('food-')} 5 200 5 {{Tags:[\"bent\"],{data}}}", *(f"bh call @tag:bent {c}" for c in calls),
+        *(("bh call @tag:bent getInventory",) if kind == "hopper_minecart" else ()), "con kill @e[tag=bent]"]}
+      for kind, data, calls in (
+          *((k, 'LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L', (
+              "hasLootTable", "getLootTable", "getSeed", "setSeed 9", "getSeed", "isRefillEnabled", "hasBeenFilled",
+              "hasPendingRefill", "getLastFilled", "getNextRefill", "setNextRefill 5", "getNextRefill",
+              "hasPlayerLooted @playerA", "getLastLooted @playerA", "setHasPlayerLooted @playerA true",
+              "hasPlayerLooted @playerA", "setHasPlayerLooted @playerA false", "hasPlayerLooted @playerA", "setLootTable null", "hasLootTable", "getLootTable", "getSeed"))
+            for k in ("oak_chest_boat", "chest_minecart", "hopper_minecart")),
+          ("spawner_minecart", 'SpawnData:{entity:{id:"minecraft:pig"}}', (
+              "getSpawnedType", "setSpawnedType SHEEP", "getSpawnedType", "getMinSpawnDelay", "setMinSpawnDelay 100",
+              "getMinSpawnDelay", "getMaxSpawnDelay", "setMaxSpawnDelay 900", "getMaxSpawnDelay", "getSpawnCount",
+              "setSpawnCount 2", "getSpawnCount", "getMaxNearbyEntities", "getRequiredPlayerRange",
+              "setRequiredPlayerRange 3", "getRequiredPlayerRange", "getSpawnRange", "setSpawnRange 6", "getSpawnRange",
+              "setMinSpawnDelay 2000", "getPotentialSpawns")),
+          ("command_block_minecart", 'Command:"say x"', (
+              "getCommand", "setCommand say_hi", "getCommand", "getSuccessCount", "setSuccessCount 3", "getSuccessCount",
+              "lastOutput", "lastOutput out", "lastOutput", "getName", "setName cart", "getName")),
+          ("tnt_minecart", "", (
+              "getFuseTicks", "isIgnited", "getExplosionSpeedFactor", "setExplosionSpeedFactor 2", "getExplosionSpeedFactor",
+              "getYield", "setYield 1", "getYield", "isIncendiary", "setIsIncendiary true", "isIncendiary", "setFuseTicks 200", "isIgnited")),
+          *((k, "NoAI:1b", (
+              "isSitting", "setSitting true", "isSitting", "setSitting true", "setSitting false", "isSitting", "setSitting false"))
+            for k in ("camel", "camel_husk", "panda", "fox", "cat", "wolf", "parrot")),
+          ("cushion", "", ("getColor", "setColor RED", "getColor", "setColor null", "getColor")),
+          *((k, "NoAI:1b", ("isBreedItem WHEAT", "isBreedItem CARROT", "isBreedItem CARROTx2", "isBreedItem COD", "isBreedItem BONE"))
+            for k in ("food-cow", "food-pig", "food-ocelot", "food-camel")),
+          ("zombie", "NoAI:1b", ("isVillager", "getVillagerProfession", "setVillagerProfession #0", "getVillagerProfession")),
+          ("zombie_villager", 'NoAI:1b,VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"}', (
+              "isVillager", "getVillagerProfession", "setVillagerProfession #0", "getVillagerProfession", "getVillagerType")))),
     {"name": "inventory-max-stack", "steps": [
         "bh call playerInventory setMaxStackSize 1", "bh call playerInventory getMaxStackSize", give("DIRTx8"), "wait 0.3",
         "a !use 2 200 2 1", "wait 0.5", "a !click 54", "wait 0.3", "a !drag 55 56", "wait 0.3", "a !click 0", "wait 0.3",
@@ -1175,6 +1208,7 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
               "shoot-bow-launch-cancel", "shoot-volley-replace", "shoot-volley-remove", "shoot-volley-launch-cancel",
               "shoot-vehicles", "damage-by-shot", "damage-by-tnt", "shoot-cancel-give-back", "shoot-cancel-ammo", "shoot-no-consume",
               "shoot-cancel-crossbow", "jump-api", "inventory-max-stack", "say-in-execute",
+              "entity-command_block_minecart-api", "entity-hopper_minecart-api",
               # registered differences that change what comes after them: the order of the events, the item a
               # creative player keeps
               "teleport-nether-in-swing", "teleport-nether-async-in-swing", "hanging"}

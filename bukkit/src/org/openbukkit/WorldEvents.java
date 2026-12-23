@@ -83,7 +83,7 @@ final class WorldEvents {
         m.put("org/bukkit/event/entity/EntityDamageEvent", SoulEvents.EVENT_ENTITY_DAMAGE);
         m.put("org/bukkit/event/entity/EntityDamageByEntityEvent", SoulEvents.EVENT_ENTITY_DAMAGE);
         m.put("org/bukkit/event/entity/PlayerDeathEvent", SoulEvents.EVENT_PLAYER_DEATH);
-        m.put("org/bukkit/event/entity/EntityDeathEvent", SoulEvents.EVENT_ENTITY_DROPS);
+        m.put("org/bukkit/event/entity/EntityDeathEvent", DyingEvents.kind());
         m.put("org/bukkit/event/entity/EntityExplodeEvent", SoulEvents.EVENT_ENTITY_EXPLODE);
         m.put("org/bukkit/event/block/BlockExplodeEvent", SoulEvents.EVENT_ENTITY_EXPLODE);
         m.put("org/bukkit/event/block/BlockPistonExtendEvent", SoulEvents.EVENT_BLOCK_PISTON);
@@ -140,11 +140,11 @@ final class WorldEvents {
             kinds.add(SoulEvents.EVENT_INVENTORY_CLICK);
         }
         RespawnEvents.imply(kinds);
-        // Death events: a player's death (message, inventory) comes before its drops; the
-        // listeners of both share one handler list.
-        if (kinds.contains(SoulEvents.EVENT_PLAYER_DEATH) || kinds.contains(SoulEvents.EVENT_ENTITY_DROPS)) {
+        // Death events: the listeners of players' and other deaths share one handler list. On older
+        // servers a player's drops come after its death.
+        if (kinds.contains(SoulEvents.EVENT_PLAYER_DEATH) || kinds.contains(DyingEvents.kind())) {
             kinds.add(SoulEvents.EVENT_PLAYER_DEATH);
-            kinds.add(SoulEvents.EVENT_ENTITY_DROPS);
+            kinds.add(DyingEvents.kind());
         }
     }
 
@@ -159,7 +159,11 @@ final class WorldEvents {
                                 : NativeProps.hasEvents21()
                                         ? SoulEvents.EntityDamageEvent.armor
                                         : SoulEvents.EntityDamageEvent.protection));
-            case SoulEvents.EVENT_PLAYER_DEATH -> PlayerDeath.of(header.reinterpret(SoulEvents.PlayerDeathEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_DEATH ->
+                NativeProps.hasEvents50()
+                        ? DyingEvents.player(header.reinterpret(SoulEvents.PlayerDeathEvent.SIZE))
+                        : PlayerDeath.of(header.reinterpret(SoulEvents.PlayerDeathEvent.level_fate));
+            case SoulEvents.EVENT_ENTITY_DYING -> DyingEvents.mob(header.reinterpret(SoulEvents.EntityDyingEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_DROPS -> Drops.of(header.reinterpret(SoulEvents.EntityDropsEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_EXPLODE -> Explode.of(header.reinterpret(SoulEvents.ExplodeEvent.SIZE));
             case SoulEvents.EVENT_BLOCK_PISTON -> Piston.of(header.reinterpret(SoulEvents.PistonEvent.SIZE));

@@ -206,11 +206,14 @@ final class ProtectionEvents {
     /**
      * Bukkit's {@code EntityDamageByBlockEvent} of damage a block deals (cactus, berry bush,
      * magma, lava, fire, campfire, dripstone): the block of that kind the victim touches; null
-     * for other damage or when none is found.
+     * for other damage or when none is found. The void is Paper's block damage without a block.
      */
     @SuppressWarnings("removal")
     static EntityDamageEvent byBlock(
             Entity victim, String typeKey, EntityDamageEvent.DamageCause cause, DamageSource source, double amount) {
+        if (typeKey.equals("minecraft:out_of_world")) {
+            return new EntityDamageByBlockEvent(null, null, victim, cause, source, amount);
+        }
         java.util.Set<Material> blocks = switch (typeKey) {
             case "minecraft:cactus" -> java.util.Set.of(Material.CACTUS);
             case "minecraft:sweet_berry_bush" -> java.util.Set.of(Material.SWEET_BERRY_BUSH);

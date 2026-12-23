@@ -92,14 +92,20 @@ kind you fire in `events.fired_kinds`.
 | Moving | `PLAYER_MOVE`, `PLAYER_TELEPORT`, `PLAYER_CHANGE_WORLD`, `PLAYER_RESPAWN`, `PLAYER_GAME_MODE_CHANGE` |
 | Interaction | `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_DROP_ITEM`, `ENTITY_PICKUP_ITEM` |
 | Blocks and protection | `BLOCK_BREAK`, `BLOCK_PLACE`, `BLOCK_IGNITE`, `BLOCK_PISTON`, `ENTITY_EXPLODE`, `ENTITY_CHANGE_BLOCK` |
-| Combat and life | `ENTITY_SPAWN`, `ENTITY_DAMAGE`, `PLAYER_DEATH`, `ENTITY_DROPS`, `PLAYER_FOOD_LEVEL_CHANGE` |
+| Combat and life | `ENTITY_SPAWN`, `ENTITY_DAMAGE`, `PLAYER_DEATH`, `ENTITY_DYING` (before events 1.50: `ENTITY_DROPS`), `PLAYER_FOOD_LEVEL_CHANGE` |
 | Menus | `INVENTORY_OPEN`, `INVENTORY_CLICK`, `INVENTORY_DRAG`, `INVENTORY_CLOSE` |
 | Worlds | `CHUNK_LOAD`, `CHUNK_UNLOAD`, `WORLD_UNLOAD` |
 
 Some kinds come in groups: menus need open, click and close together (the layer keeps its views
-with them); a player's death comes with its drops; `BLOCK_BREAK` comes with `BLOCK_DROP` for the
+with them); `BLOCK_BREAK` comes with `BLOCK_DROP` for the
 experience. Every other kind is optional: a plugin that listens to an event you never fire
 simply never gets it, and the layer warns once.
+
+Deaths need interface events 1.50 to behave as on Paper: `PLAYER_DEATH` and `ENTITY_DYING` ask
+before anything of the death happens, so a plugin can cancel it, and carry the drops, experience,
+levels, sound and messages it may change. With an older server the layer uses `PLAYER_DEATH` and
+`ENTITY_DROPS`, which come when the death has begun: cancelling them is ignored and new levels
+do not count.
 
 ## Threads
 

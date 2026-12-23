@@ -354,9 +354,14 @@ final class Events {
             case NORMAL -> SoulCore.PRIORITY_NORMAL;
             case HIGH -> SoulCore.PRIORITY_HIGH;
             case HIGHEST -> SoulCore.PRIORITY_HIGHEST;
-            // Block break listeners still replace drops here. Finish before read-only native monitors.
+            // Block break listeners still replace drops here and death listeners cancel, which counts on
+            // Paper. Finish before read-only native monitors.
             case MONITOR ->
-                kind == SoulEvents.EVENT_BLOCK_BREAK ? SoulCore.PRIORITY_MONITOR - 1 : SoulCore.PRIORITY_MONITOR;
+                kind == SoulEvents.EVENT_BLOCK_BREAK
+                                || kind == SoulEvents.EVENT_ENTITY_DYING
+                                || kind == SoulEvents.EVENT_PLAYER_DEATH
+                        ? SoulCore.PRIORITY_MONITOR - 1
+                        : SoulCore.PRIORITY_MONITOR;
         };
     }
 

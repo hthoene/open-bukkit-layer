@@ -24,7 +24,8 @@ import org.bukkit.inventory.ItemStack;
 import org.openbukkit.abi.*;
 
 /**
- * {@code PlayerDeathEvent} at the native player death: the death message and
+ * {@code PlayerDeathEvent} of servers before events 1.50 ({@link DyingEvents} since), at the native
+ * player death, which has begun and cannot be cancelled: the death message and
  * keepInventory go back at once; the drops and the experience it decided replace the
  * player's drops in the drops event that follows (only when the inventory is not kept).
  * With items to keep the server keeps the whole inventory, and the rest is taken out of it here.

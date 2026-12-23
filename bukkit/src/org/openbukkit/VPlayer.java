@@ -1216,7 +1216,9 @@ public abstract class VPlayer extends VPlayerDisplay
             Integer after = teleportId();
             if (after == null || after < 0 || after.equals(before)) {
                 queuedTeleport = before.equals(after) ? to.clone() : null;
-                return false;
+                // A server that asks about deaths refuses what it does not do: OK without a move is a
+                // teleport it does right after this callback (a void hit in the player's own tick).
+                return queuedTeleport != null && NativeProps.hasEvents50();
             }
         }
         queuedTeleport = null;

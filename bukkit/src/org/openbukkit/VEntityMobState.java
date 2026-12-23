@@ -961,34 +961,50 @@ final class VEntityMobState {
                     table == null ? (byte) 0 : table.getKey().toString());
         }
 
-        @Override
-        default void setLootTable(org.bukkit.loot.LootTable table, long seed) {
-            VEntityKinds.merge(
-                    getEntity(),
-                    java.util.Map.of(
-                            "LootTable",
-                            table == null ? (byte) 0 : table.getKey().toString(),
-                            "LootTableSeed",
-                            seed));
+        /** Whether the server has the entity (not before its spawn or after its removal) and keeps its loot. */
+        private boolean serverKeeps() {
+            return NativeProps.hasEntities28() && VEntityTraits.placed(getEntity());
         }
 
         @Override
-        default long getSeed() {
-            return VEntityKinds.longOf(getEntity(), "LootTableSeed", 0);
+        default Long kept(Kept value) {
+            if (!serverKeeps()) {
+                return null;
+            }
+            int prop =
+                    switch (value) {
+                        case SEED -> SoulEntities.PROP_LOOT_SEED;
+                        case LAST_FILLED -> SoulEntities.PROP_LOOT_LAST_FILLED;
+                        case NEXT_REFILL -> SoulEntities.PROP_LOOT_NEXT_REFILL;
+                    };
+            return NativeProps.propLong(getEntity(), prop, value.what);
         }
 
         @Override
-        default void setSeed(long seed) {
-            VEntityKinds.merge(getEntity(), "LootTableSeed", seed);
+        default boolean keep(Kept value, long to) {
+            if (!serverKeeps()) {
+                return false;
+            }
+            int prop = value == Kept.SEED ? SoulEntities.PROP_LOOT_SEED : SoulEntities.PROP_LOOT_NEXT_REFILL;
+            NativeProps.setProp(getEntity(), prop, to, value.what);
+            return true;
         }
     }
 
-    /** The name the command block of the minecart runs its command as ({@code CustomName}, as Vanilla saves it). */
+    /**
+     * The name the command block of the minecart runs its command as, not the minecart's own name; a
+     * server before entities 1.28 changes both.
+     */
     public interface KCommandCart extends org.bukkit.entity.minecart.CommandMinecart {
         @Override
         @SuppressWarnings("deprecation")
         default void setName(String name) {
-            setCustomName(name);
+            if (!NativeProps.hasEntities28() || !VEntityTraits.placed(this)) {
+                setCustomName(name);
+                return;
+            }
+            String json = name == null || name.isEmpty() ? null : Texts.json(Texts.legacy(name));
+            NativeProps.act(this, SoulEntities.ENTITY_ACTION_COMMAND_BLOCK_NAME, 0, null, json, "CommandMinecart.setName");
         }
     }
 

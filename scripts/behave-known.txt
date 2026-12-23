@@ -154,6 +154,5 @@
 ^events station-open-api (extra|missing) PlayerClientLoadedWorldEvent$	random: the client's answer to the change of world of the scenario before, at the latest 60 ticks later, falls before or after a step (run of 2026-12-23)
 ^events move-hopper-\S+ fields InventoryMoveItemEvent getSource$	display only: while a hopper pulls, Paper's source slot shows the moved count (1) instead of its whole stack; what moves is the same (run of 2026-12-23)
 ^events menu-shop-drag-(create|menu) fields PrepareItemCraftEvent getInventory$	display only (#2120): Paper puts a drag into a plugin's crafter slot by slot (in the order of a hash map) and prepares the result after each; here all slots have their items before the first event. The items and the result at the end are the same (run of 2026-12-23)
-^call calls @tag:bent\.(getSeed|hasBeenFilled|getLastFilled)\(\)$	open #2152: Paper remembers when a container's loot table was rolled and keeps its seed after that (also after setLootTable(null)); the core drops both with the table
-^chat entity-command_block_minecart-api$	open #2152: CommandMinecart.setName names only the command block on Paper, here the whole cart (the /kill message shows it)
 ^state jump-api pt00000\.food$	open #2158: setFoodLevel for a player in creative mode right after a change of world is lost; the reset between the scenarios does that after death-cancel-world
+^events command-cart-name fields AsyncChatCommandDecorateEvent originalMessage$	display only: the minecart's random UUID and the empty text Paper wraps a name of setCustomName(String) in

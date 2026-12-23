@@ -109,11 +109,12 @@ record VMenuTarget(int kind, long world, UUID owner, Location pos, Location othe
     }
 
     /**
-     * What Paper does before a block's menu asks {@code InventoryOpenEvent}: the block's lock, and a
-     * crafter's first results. False when the block stays shut.
+     * What Paper does before a container's menu asks {@code InventoryOpenEvent}: a block's lock, the
+     * loot table, and a crafter's first results. False when it stays shut.
      */
     boolean prepare(VInventoryView view, String name) {
-        if (kind != SoulMenuTargets.MENU_OWNER_BLOCK && kind != SoulMenuTargets.MENU_OWNER_DOUBLE) return true;
+        boolean block = kind == SoulMenuTargets.MENU_OWNER_BLOCK || kind == SoulMenuTargets.MENU_OWNER_DOUBLE;
+        if (!block && kind != SoulMenuTargets.MENU_OWNER_ENTITY) return true;
         if (SoulMenuTargets.hostMinor() >= 2 && (int) world == view.player.worldId()) {
             view.prepared = NEXT.incrementAndGet();
             var s = Native.scratchKept();
@@ -129,7 +130,7 @@ record VMenuTarget(int kind, long world, UUID owner, Location pos, Location othe
         }
         // Inside an event that has the player, or across worlds: the lock's event now, the lock
         // itself and a crafter's results as the menu opens.
-        return MenuLocks.opens(view, pos) && (other == null || MenuLocks.opens(view, other));
+        return !block || MenuLocks.opens(view, pos) && (other == null || MenuLocks.opens(view, other));
     }
 
     int open(VInventoryView view, String name, String title, MemorySegment out) {

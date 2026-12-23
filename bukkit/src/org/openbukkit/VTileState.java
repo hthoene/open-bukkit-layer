@@ -77,6 +77,11 @@ public abstract class VTileState
         return NativeAccess.readTile(world, x, y, z);
     }
 
+    /** Whether changes go to the block at once ({@code getState(false)}); a copy keeps them. */
+    final boolean writesThrough() {
+        return binding != null;
+    }
+
     /** Live data or the captured snapshot. */
     final Map<String, Object> nbt() {
         if (binding != null) return liveData();

@@ -1112,6 +1112,7 @@ final class WorldEvents {
             super(e, event);
             if (entity() instanceof VEntity v) {
                 v.inSpawnEvent = true;
+                v.announced(true);
             }
         }
 
@@ -1138,6 +1139,7 @@ final class WorldEvents {
             if (entity() instanceof VEntity v) {
                 if (cancelled() && !frequent()) v.keepRemoved();
                 v.inSpawnEvent = false;
+                v.announced(false);
             }
             CANCELLED.set(cancelled());
         }

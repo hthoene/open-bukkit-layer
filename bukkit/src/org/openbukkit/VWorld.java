@@ -825,6 +825,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         // the entities' getLocation and isValid answer from them until the epoch moves on.
         boolean mine = Ctx.mine();
         for (Found f : found) {
+            if (VEntityBase.hidden(f.uuid)) continue;
             VPlayer player = Layer.server.players.get(f.uuid);
             // Typed (an item is an Item), so plugins' instanceof checks work.
             if (f.kind == SoulCore.KEY_NONE) throw new IllegalStateException("Missing entity type");
@@ -965,6 +966,11 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     @Override
     public Entity getEntity(UUID uuid) {
         PaperRefusals.ENTITIES.check();
+        return VEntityBase.hidden(uuid) ? null : known(uuid);
+    }
+
+    /** {@link #getEntity}, also one the server adds only after the running event. */
+    Entity known(UUID uuid) {
         VPlayer player = Layer.server.players.get(uuid);
         if (player != null && !player.leaving) {
             return player.getWorld() == this ? player : null;
@@ -1000,7 +1006,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             if (f.uuid.equals(uuid)) {
                 List<Entity> one = new ArrayList<>(1);
                 deliver(List.of(f), one::add);
-                return one.get(0);
+                return one.isEmpty() ? null : one.get(0);
             }
         }
         return null;

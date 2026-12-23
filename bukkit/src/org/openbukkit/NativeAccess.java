@@ -544,6 +544,11 @@ public final class NativeAccess {
         return new Spawned(status, status == SoulCore.STATUS_OK ? Native.uuid(out) : null);
     }
 
+    /** {@code Bukkit.getEntity}, also of an entity whose spawn event runs. */
+    public static Entity entity(UUID id) {
+        return Layer.server.known(id);
+    }
+
     /**
      * A player by UUID: an online one, else one who is logging in (its first play packets, such
      * as {@code login}, go out before it joins); null for none.

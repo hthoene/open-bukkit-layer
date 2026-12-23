@@ -117,7 +117,7 @@ final class PaperEvents {
             for (int i = 0; i < made; i++) {
                 UUID uuid = Native.uuid(ids.asSlice(i * SoulCore.Uuid.SIZE, SoulCore.Uuid.SIZE));
                 if (WorldEvents.entity(w, uuid, "minecraft:item") instanceof Item item) {
-                    ((VEntity) item).unadded = true;
+                    ((VEntity) item).unadded(true);
                     items.add(item);
                 }
             }
@@ -213,7 +213,7 @@ final class PaperEvents {
             MemorySegment add = WorldEvents.items(header, SoulEvents.BlockDropEvent.add, 1);
             for (int i = 0; i < made.size(); i++) {
                 VEntity item = (VEntity) made.get(i);
-                item.unadded = false;
+                item.unadded(false);
                 if (add.get(java.lang.foreign.ValueLayout.JAVA_BYTE, i) == 0) item.neverAdded();
             }
             if (event.isCancelled()) return;

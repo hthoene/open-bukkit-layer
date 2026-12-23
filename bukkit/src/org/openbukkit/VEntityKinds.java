@@ -245,7 +245,15 @@ public final class VEntityKinds {
             return;
         }
         if (e instanceof VEntity v) v.checkSession();
-        EntityApi.edit(e.getUniqueId(), data -> putItem(data, key, value));
+        if (EntityApi.edit(e.getUniqueId(), data -> putItem(data, key, value))) return;
+        Map<String, Object> spawn = e instanceof VEntity v ? v.queuedSpawn() : null;
+        if (spawn == null) Ctx.check(SoulCore.STATUS_NOT_FOUND, "Entity data");
+        // The server adds it after this callback: the old item goes first, with its components
+        if (spawn.get(key) instanceof Map<?, ?> old && old.containsKey("components")) {
+            merge(e, key, e instanceof org.bukkit.entity.Item ? Map.of() : "");
+        }
+        spawn.remove(key);
+        merge(e, key, value);
     }
 
     private static void putItem(Map<String, Object> data, String key, Map<String, Object> item) {

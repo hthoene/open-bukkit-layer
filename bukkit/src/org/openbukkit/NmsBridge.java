@@ -718,7 +718,7 @@ final class NmsBridge extends NmsWorldHost {
 
     @Override
     public Object entity(String dimension, UUID uuid) {
-        org.bukkit.entity.Entity entity = world(dimension).getEntity(uuid);
+        org.bukkit.entity.Entity entity = world(dimension).known(uuid);
         return entity == null ? null : handle((VEntity) entity);
     }
 
@@ -749,7 +749,7 @@ final class NmsBridge extends NmsWorldHost {
     public void registerAttribute(UUID entity, String attribute) {
         org.bukkit.attribute.Attribute a =
                 org.bukkit.Registry.ATTRIBUTE.get(org.bukkit.NamespacedKey.fromString(attribute));
-        if (a != null && Layer.server.getEntity(entity) instanceof org.bukkit.entity.LivingEntity living) {
+        if (a != null && Layer.server.known(entity) instanceof org.bukkit.entity.LivingEntity living) {
             living.registerAttribute(a);
         }
     }
@@ -867,7 +867,7 @@ final class NmsBridge extends NmsWorldHost {
         VPlayer p = FakeSpawn.player(uuid);
         if (p != null) return p;
         VWorld w = world(e.level().dimension().identifier().toString());
-        org.bukkit.entity.Entity found = w.getEntity(uuid);
+        org.bukkit.entity.Entity found = w.known(uuid);
         // An entity a plugin created in a shadow level only (not in Soulshale's world): a view of it, as on Paper.
         return found != null ? found : NmsEntities.view(e, w);
     }
@@ -951,7 +951,7 @@ final class NmsBridge extends NmsWorldHost {
     @Override
     public boolean mount(UUID rider, NmsHost.Entity vehicle) {
         VPlayer player = Layer.server.players.get(rider);
-        org.bukkit.entity.Entity passenger = player != null ? player : Layer.server.getEntity(rider);
+        org.bukkit.entity.Entity passenger = player != null ? player : Layer.server.known(rider);
         if (passenger != null) {
             VWorld w = world(vehicle.dimension());
             org.bukkit.entity.Entity seat = Layer.server.players.get(vehicle.uuid());

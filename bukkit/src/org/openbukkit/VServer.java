@@ -891,6 +891,11 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public org.bukkit.entity.Entity getEntity(UUID id) {
         PaperRefusals.ENTITIES.check();
+        return VEntityBase.hidden(id) ? null : known(id);
+    }
+
+    /** {@link #getEntity}, also one the server adds only after the running event. */
+    final org.bukkit.entity.Entity known(UUID id) {
         VPlayer player = players.get(id);
         if (player != null) {
             return player;
@@ -899,7 +904,7 @@ public abstract class VServer extends VServerWorlds {
         for (VWorld w : worlds) {
             if (w == null) continue;
             try {
-                org.bukkit.entity.Entity e = w.getEntity(id);
+                org.bukkit.entity.Entity e = w.known(id);
                 if (e != null) return e;
             } catch (IllegalStateException | UnsupportedOperationException e) {
                 failure = e;

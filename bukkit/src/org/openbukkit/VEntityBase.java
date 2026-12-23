@@ -169,12 +169,54 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
     }
 
+    /**
+     * The entities of running events about something the server adds only after them. The server
+     * already has them in its world, on Paper no world finds them yet: queries leave them out.
+     * One a listener removed stays here, by the last tick in which the server may still remove it.
+     */
+    private static final java.util.concurrent.ConcurrentHashMap<UUID, Integer> ANNOUNCED =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Whether no world finds the entity {@code id}, although the server has it already or still. */
+    static boolean hidden(UUID id) {
+        if (ANNOUNCED.isEmpty()) return false;
+        Integer until = ANNOUNCED.get(id);
+        if (until == null) return false;
+        if (until >= Layer.server.getCurrentTick()) return true;
+        ANNOUNCED.remove(id, until);
+        return false;
+    }
+
+    /** Notes that the event about this entity starts or ended ({@link #hidden}). */
+    final void announced(boolean runs) {
+        if (runs) {
+            // (the spawn event of one a listener of its place event removed changes nothing)
+            if (!hidden(uuid)) ANNOUNCED.put(uuid, Integer.MAX_VALUE);
+        } else if (this instanceof VEntity v && v.removedData != null) {
+            int now = Layer.server.getCurrentTick();
+            ANNOUNCED.values().removeIf(until -> until < now);
+            ANNOUNCED.put(uuid, now + 1);
+        } else {
+            ANNOUNCED.remove(uuid, Integer.MAX_VALUE);
+        }
+    }
+
+    static void forgetAnnounced() {
+        ANNOUNCED.clear();
+    }
+
     long pendingEpoch = -1;
     /**
      * Whether the server made the entity but adds it only after the event that runs (a drop): its
      * values are the server's, but as on Paper it is not valid yet.
      */
     boolean unadded;
+
+    final void unadded(boolean waits) {
+        unadded = waits;
+        announced(waits);
+    }
+
     /** Whether the event that announced the pending entity still runs (see {@link #announcedBy}). */
     private boolean inAnnouncingEvent;
     /** Whether the server adds the pending entity as a fresh one (see {@link #announcedBy}). */
@@ -626,11 +668,13 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     EventStates.Fire announcedBy(EventStates.Fire fire, boolean fresh, Runnable last) {
         if (fire == null) return null;
         inAnnouncingEvent = true;
+        announced(true);
         this.fresh = fresh;
         return fire.then(() -> {
             try {
                 if (last != null) last.run();
             } finally {
+                announced(false);
                 inAnnouncingEvent = false;
             }
         });
@@ -642,9 +686,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
      * added; either way it still answers and is copied afterwards.
      */
     EventStates.Fire unaddedIn(EventStates.Fire fire, java.util.function.BooleanSupplier refused, boolean discards) {
-        unadded = true;
+        unadded(true);
         return fire.then(() -> {
-            unadded = false;
+            unadded(false);
             if (!refused.getAsBoolean()) return;
             if (discards) ((VEntityCommon) this).keepRemoved();
             else ((VEntityCommon) this).neverAdded();

@@ -448,6 +448,8 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     public ItemStack getItem(int index) {
+        // Vanilla's containers with one item have nothing in any other slot.
+        if (single != null && index != 0 && !result(index)) return null;
         // Paper rolls the table with the first slot only.
         return slot(index, index == 0);
     }

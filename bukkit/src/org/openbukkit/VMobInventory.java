@@ -59,6 +59,17 @@ public abstract class VMobInventory extends VInventory {
     }
 
     @Override
+    public org.bukkit.inventory.ItemStack[] getContents() {
+        if (container == null) return super.getContents();
+        org.bukkit.inventory.ItemStack[] out = new org.bukkit.inventory.ItemStack[contentsSize()];
+        VItemStack[] read = NativeBatch.stacks(container, 0, out.length);
+        for (int i = 0; read != null && i < out.length; i++) {
+            if (read[i] != null && !read[i].isEmpty()) out[i] = read[i].mirror(this, i);
+        }
+        return out;
+    }
+
+    @Override
     void put(int index, VItemStack stack) {
         if (container != null) {
             Ctx.check(

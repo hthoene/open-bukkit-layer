@@ -138,6 +138,8 @@ SHOT_LEFT = [f"con execute if entity @e[{which}] run say {what}" for which, what
 # How many arrows mobs left is random: the feedback does not name it.
 QUIET_ARROW_KILL = ["con gamerule send_command_feedback false", "con kill @e[type=arrow]",
                     "con gamerule send_command_feedback true"]
+GONE_ZOMBIE = ('con summon zombie 3.5 200 5.5 {Tags:["bgone"],NoAI:1b,Silent:1b,PersistenceRequired:1b,'
+               'DeathLootTable:"minecraft:empty"}')
 KILL_EVENTS = ("EntityRemoveEvent", "VehicleDestroyEvent", "EntityDeathEvent", "ItemSpawnEvent")
 KILL_DATA = {"item": '{Tags:["bkill"],Item:{id:"minecraft:stone",count:1}}', "item_frame": '{Tags:["bkill"],Fixed:1b}',
              "falling_block": '{Tags:["bkill"],BlockState:{Name:"minecraft:sand"},NoGravity:1b}',
@@ -694,6 +696,30 @@ SCENARIOS = [
       for name, hopper, holder in (
         ("block", "con setblock 0 200 -5 hopper", "@tile:0,200,-5"),
         ("cart", "con summon hopper_minecart 0.5 200 -4.5 {Tags:[\"bhop\"],NoGravity:1b}", "@tag:bhop"))],
+    # A listener removes the entity its event is about: the listeners of the removal read where it was, and nothing of it stays.
+    *[{"name": f"removed-in-{name}", "distinct": True, "events": (event, "EntityRemoveEvent", "EntityRemoveFromWorldEvent"), "steps": [
+        "con kill @e[type=item]", f"bh policy {event} call:eentity:remove", *steps, "wait 1", "con kill @e[tag=bgone]"]}
+      for name, event, steps in (
+        ("damage", "EntityDamageEvent", (GONE_ZOMBIE, "con damage @e[tag=bgone,limit=1] 2 minecraft:generic")),
+        ("death", "EntityDeathEvent", (GONE_ZOMBIE, "con damage @e[tag=bgone,limit=1] 900 minecraft:generic")),
+        ("summon", "CreatureSpawnEvent", (GONE_ZOMBIE,)),
+        ("item-spawn", "ItemSpawnEvent", ("bh call world dropItem 4.5,201,6.5 STONEx3",)),
+        ("vehicle-create", "VehicleCreateEvent", ('con summon minecart 3.5 200 5.5 {Tags:["bgone"]}',)),
+        ("other-spawn", "EntitySpawnEvent", ('con summon tnt 3.5 200 5.5 {Tags:["bgone"],fuse:100}',)),
+        ("projectile-hit", "ProjectileHitEvent", ('con summon arrow 3.5 203 5.5 {Tags:["bgone"],Motion:[0.0d,-1.0d,0.0d]}',)),
+        ("projectile-hit-entity", "ProjectileHitEvent", (
+            GONE_ZOMBIE, 'con summon arrow 3.5 204 5.5 {Tags:["bgone"],Motion:[0.0d,-1.0d,0.0d]}')),
+        ("potion-splash", "PotionSplashEvent", (
+            'con summon splash_potion 3.5 203 5.5 {Tags:["bgone"],Item:{id:"minecraft:splash_potion",count:1,'
+            'components:{"minecraft:potion_contents":{potion:"minecraft:strong_harming"}}},Motion:[0.0d,-1.0d,0.0d]}',)),
+        ("explode", "EntityExplodeEvent", ('con summon tnt 6 212 -6 {Tags:["bgone"],fuse:2}',)),
+        ("prime", "ExplosionPrimeEvent", ('con summon tnt 6 212 -6 {Tags:["bgone"],fuse:2}',)),
+        ("landing", "EntityChangeBlockEvent", (
+            'con summon falling_block 3.5 202 5.5 {Tags:["bgone"],BlockState:{Name:"minecraft:sand"},Time:1}',)),
+        ("teleport", "EntityTeleportEvent", (GONE_ZOMBIE, "bh call @tag:bgone teleport 1.5,200,5.5")),
+        ("vehicle-damage", "VehicleDamageEvent", ("a !attack {eid:cart}",)),
+        ("vehicle-destroy", "VehicleDestroyEvent", ("a !attack {eid:cart}",)),
+      )],
     # Every search of a hopper and of a hopper minecart: how often depends on the harness, so only the different ones count.
     {"name": "hopper-search", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
         "con setblock 0 201 -5 chest", "con setblock 0 202 -5 hopper[facing=down]",

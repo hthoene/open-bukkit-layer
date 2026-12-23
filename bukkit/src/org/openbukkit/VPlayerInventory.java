@@ -18,6 +18,8 @@ import org.openbukkit.jvm.Native;
 public abstract class VPlayerInventory extends VHumanInventory {
     private static final MethodHandle NEW = Impl.constructor(VPlayerInventory.class, VPlayer.class);
     private static final String[] SLOTS = new String[43];
+    /** The hotbar and main slots, which a menu of the inventory shows. */
+    static final int STORAGE = 36;
 
     static {
         for (int i = 0; i < 36; i++) {
@@ -148,13 +150,36 @@ public abstract class VPlayerInventory extends VHumanInventory {
         return player;
     }
 
+    /** As Paper: the player always looks into it, and once more with a menu of it. */
     @Override
     public List<HumanEntity> getViewers() {
         List<HumanEntity> viewers = new java.util.ArrayList<>();
         viewers.add(player);
-        for (VPlayer p : Layer.server.players.values())
-            if (p != player && p.openView != null && p.openView.top == this) viewers.add(p);
+        for (VPlayer p : Layer.server.players.values()) {
+            VInventoryView view = p.openView;
+            if (p.eventTop != this && (view == null || view.top != this)) continue;
+            viewers.add(view != null && view.ownerLeft ? viewers.lastIndexOf(player) : viewers.size(), p);
+        }
         return viewers;
+    }
+
+    /**
+     * As Paper when the player leaves its world or the server: closes its own inventory view (an open
+     * menu closes in the core and fires its own close), then the menus others have open of this
+     * inventory. Its own view opened again before that, so it comes after them.
+     */
+    void closeViews() {
+        var why = org.bukkit.event.inventory.InventoryCloseEvent.Reason.UNLOADED;
+        if (player.openView == null && Events.listens(org.bukkit.event.inventory.InventoryCloseEvent.class)) {
+            Layer.server.pluginManager.callEvent(
+                    new org.bukkit.event.inventory.InventoryCloseEvent(player.getOpenInventory(), why));
+        }
+        for (VPlayer p : Layer.server.players.values()) {
+            VInventoryView view = p.openView;
+            if (p == player || view == null || view.top != this) continue;
+            view.ownerLeft = true;
+            p.closeInventory(why);
+        }
     }
 
     @Override

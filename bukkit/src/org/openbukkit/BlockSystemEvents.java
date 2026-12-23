@@ -444,7 +444,8 @@ final class BlockSystemEvents {
     /**
      * The entries of a {@code PhysicsBatchEvent} (events 1.29): each fires its
      * {@link BlockPhysicsEvent} through all stages, in order, as its single event would, and
-     * gets its outcome written back.
+     * gets its outcome written back. After an entry whose listeners changed the world the batch
+     * ends: the server first runs what the change caused, then sends the rest.
      */
     static void physicsBatch(long header) {
         long count = Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.len);
@@ -457,6 +458,8 @@ final class BlockSystemEvents {
         long entries = Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.ptr);
         int sourceState = Events.ALL.get(JAVA_INT, header + SoulEvents.PhysicsBatchEvent.source_state);
         long end = entries + count * SoulEvents.PhysicsEntry.SIZE;
+        long changed =
+                Events.BATCH_STOPS ? Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.changed) : 0;
         for (long at = entries; at < end; at += SoulEvents.PhysicsEntry.SIZE) {
             Native.epoch++;
             var event = new BlockPhysicsEvent(
@@ -478,6 +481,11 @@ final class BlockSystemEvents {
                 cancelled = event.isCancelled();
             }
             Events.ALL.set(JAVA_INT, at + SoulEvents.PhysicsEntry.cancelled, cancelled ? 1 : 0);
+            if (changed != 0 && Events.ALL.get(JAVA_INT, changed) != 0) {
+                int fired = (int) ((at - entries) / SoulEvents.PhysicsEntry.SIZE) + 1;
+                Events.ALL.set(JAVA_INT, header + SoulEvents.PhysicsBatchEvent.fired, fired);
+                return;
+            }
         }
     }
 

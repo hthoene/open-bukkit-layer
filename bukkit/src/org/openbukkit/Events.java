@@ -160,6 +160,13 @@ final class Events {
             BATCHES && !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 36).equals(MemorySegment.NULL);
 
     /**
+     * Whether the server lends the world writable to a batch that ends after a listener's change
+     * (events 1.60, {@code subscribe_flag.BATCH_STOPS}); before, such changes waited.
+     */
+    static final boolean BATCH_STOPS =
+            BATCHES && !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 60).equals(MemorySegment.NULL);
+
+    /**
      * Whether the server runs a {@code subscribe_flag.SOLE} handler only where it takes the rest of
      * its dispatch (events 1.42): the first stage of a kind is subscribed twice, {@code SOLE} and
      * {@code NOT_SOLE}, and the one that runs tells whether it runs all six, without a
@@ -309,6 +316,7 @@ final class Events {
                         ? SoulEvents.SUBSCRIBE_FLAG_NESTED
                                 | SoulEvents.SUBSCRIBE_FLAG_BATCH
                                 | (BATCH_ONCE ? SoulEvents.SUBSCRIBE_FLAG_BATCH_ONCE : 0)
+                                | (BATCH_STOPS ? SoulEvents.SUBSCRIBE_FLAG_BATCH_STOPS : 0)
                         : SoulEvents.SUBSCRIBE_FLAG_NESTED;
                 boolean pair = paired(kind);
                 // With a pair the SOLE first stage comes first: where it runs it runs every stage,

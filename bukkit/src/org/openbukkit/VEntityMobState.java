@@ -971,12 +971,11 @@ final class VEntityMobState {
             if (!serverKeeps()) {
                 return null;
             }
-            int prop =
-                    switch (value) {
-                        case SEED -> SoulEntities.PROP_LOOT_SEED;
-                        case LAST_FILLED -> SoulEntities.PROP_LOOT_LAST_FILLED;
-                        case NEXT_REFILL -> SoulEntities.PROP_LOOT_NEXT_REFILL;
-                    };
+            int prop = switch (value) {
+                case SEED -> SoulEntities.PROP_LOOT_SEED;
+                case LAST_FILLED -> SoulEntities.PROP_LOOT_LAST_FILLED;
+                case NEXT_REFILL -> SoulEntities.PROP_LOOT_NEXT_REFILL;
+            };
             return NativeProps.propLong(getEntity(), prop, value.what);
         }
 
@@ -1004,7 +1003,8 @@ final class VEntityMobState {
                 return;
             }
             String json = name == null || name.isEmpty() ? null : Texts.json(Texts.legacy(name));
-            NativeProps.act(this, SoulEntities.ENTITY_ACTION_COMMAND_BLOCK_NAME, 0, null, json, "CommandMinecart.setName");
+            NativeProps.act(
+                    this, SoulEntities.ENTITY_ACTION_COMMAND_BLOCK_NAME, 0, null, json, "CommandMinecart.setName");
         }
     }
 

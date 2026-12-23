@@ -171,14 +171,18 @@ final class EntityEvents {
         }
         // Paper calls each of them in turn, the next only while the one before went through. All but
         // the attempt start cancelled for a player that may not pick up items when they are called.
-        return new EventStates.Fire(e, events, null).chain().inTurn().beginning(event -> {
-            if (pickupsBlocked
-                    && who instanceof Player p
-                    && !p.getCanPickupItems()
-                    && !(event instanceof org.bukkit.event.player.PlayerAttemptPickupItemEvent)) {
-                ((org.bukkit.event.Cancellable) event).setCancelled(true);
-            }
-        }).then(() -> animate(e, events));
+        return new EventStates.Fire(e, events, null)
+                .chain()
+                .inTurn()
+                .beginning(event -> {
+                    if (pickupsBlocked
+                            && who instanceof Player p
+                            && !p.getCanPickupItems()
+                            && !(event instanceof org.bukkit.event.player.PlayerAttemptPickupItemEvent)) {
+                        ((org.bukkit.event.Cancellable) event).setCancelled(true);
+                    }
+                })
+                .then(() -> animate(e, events));
     }
 
     /**

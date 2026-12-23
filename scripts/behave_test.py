@@ -331,7 +331,7 @@ def run_steps(side, steps, results, label):
             r = side.behave(rest)
             if rest.startswith(("call ", "genworld ", "shop ", "model")):
                 results.setdefault(label + "/calls", []).append(r)
-            elif rest.startswith("chain "):
+            elif rest.startswith(("chain ", "seq ")):
                 results.setdefault(label + "/calls", []).extend(r if isinstance(r, list) else [r])
             elif rest == "persist":
                 results.setdefault(label + "/persist", []).append(r)

@@ -72,6 +72,26 @@ ANCHOR_AFTER = ["bh call playerA getWorld", f"{NETHER} tp pt00000 0.5 200 0.5", 
     f"{NETHER} execute if block 2 200 2 respawn_anchor[charges={n}] run say charges {n}" for n in (1, 2)] + [
     "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", "wait 1",
     "con advancement revoke pt00000 only minecraft:story/enter_the_nether"]
+# A brewing stand or furnace at 1 200 1 (the targets dug and dugItems): a brew and an item about to finish, one that
+# starts, and what the block holds afterwards.
+BREW_EVENTS = ("BrewEvent", "BrewingStartEvent", "BrewingStandFuelEvent")
+WATER = '{id:"minecraft:potion",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:water"}},Slot:%db}'
+BREWER = ["con setblock 1 200 1 brewing_stand", "wait 0.2",
+          "con data merge block 1 200 1 {Fuel:%d,BrewTime:%d,Items:[" + WATER % 0 + "," + WATER % 2
+          + ',{id:"minecraft:nether_wart",count:3,Slot:3b},{id:"minecraft:blaze_powder",count:2,Slot:4b}]}']
+FURNACE_EVENTS = ("FurnaceBurnEvent", "FurnaceStartSmeltEvent", "FurnaceSmeltEvent")
+SMELTER = ["con setblock 1 200 1 furnace", "wait 0.2",
+           "con data merge block 1 200 1 {cooking_time_spent:%d,cooking_total_time:200,lit_time_remaining:%d,lit_total_time:"
+           '1600,Items:[{id:"minecraft:raw_iron",count:3,Slot:0b},{id:"minecraft:coal",count:2,Slot:1b}]}']
+IN_BLOCK = ("dug getType", "dug getBlockData", "dug getState", "dugItems getItem 0", "dugItems getItem 1")
+
+
+def emptied(slots):
+    """What the container at 1 200 1 holds, then it is gone without its drops."""
+    return [*(f"bh call dugItems getItem {i}" for i in range(slots)), "con data merge block 1 200 1 {Items:[]}",
+            "con setblock 1 200 1 air"]
+
+
 RESPAWN_EVENTS = ("PlayerDeathEvent", "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerChangedWorldEvent",
                   "PlayerTeleportEvent", "ArrowBodyCountChangeEvent", "PlayerPortalEvent", "PlayerQuitEvent")
 DIE = ["bh call playerA setHealth 0", "wait 2", "bh call playerA getLocation"]
@@ -230,6 +250,19 @@ def fell(*steps):
     """Bot a breaks an oak log with an iron axe."""
     return dig("OAK_LOG", *steps, "a !dig 1 200 1", "wait 0.7", "a !finish 1 200 1", "wait 0.5", tool="iron_axe")
 
+
+SET_ON_ARRIVAL = ("setHealth 15", "setFoodLevel 17", "setSaturation 3", "setExhaustion 1", "setLevel 4", "setExp 0.5",
+                  "setTotalExperience 77", "setFireTicks -5", "setRemainingAir 250", "setFreezeTicks 0",
+                  "setAllowFlight true", "setFlying false", "setFlySpeed 0.2", "setWalkSpeed 0.3", "setNoDamageTicks 0",
+                  "setArrowsInBody 2", "setPortalCooldown 500", "setAbsorptionAmount 0", "setGlowing true",
+                  "setVelocity 0,0.4,0", "addPotionEffect #0")
+MOVED_VALUE_EVENTS = ("PlayerTeleportEvent", "PlayerChangedWorldEvent", "PlayerLevelChangeEvent", "PlayerVelocityEvent",
+                      "PlayerInventorySlotChangeEvent", "EntityPotionEffectEvent", "FoodLevelChangeEvent",
+                      "EntityEquipmentChangedEvent")
+GOT_ON_ARRIVAL = [f"playerA {m}" for m in (
+    "getHealth", "getFoodLevel", "getSaturation", "getExhaustion", "getLevel", "getExp", "getTotalExperience",
+    "getRemainingAir", "getAllowFlight", "isFlying", "getFlySpeed", "getWalkSpeed", "getArrowsInBody", "isGlowing",
+    "getGameMode", "getWorld")]
 
 SCENARIOS = [
     # ---------------------------------------------------------------- chat and commands
@@ -636,6 +669,17 @@ SCENARIOS = [
     {"name": "hopper-search", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
         "con setblock 0 201 -5 chest", "con setblock 0 202 -5 hopper[facing=down]",
         "con setblock 0 203 -5 chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}", "wait 2"]},
+    # What a listener puts into the container a hopper is about to fill, and into a crafter that crafts.
+    {"name": "hopper-search-write", "distinct": True, "events": HOPPER_EVENTS, "steps": [
+        "con kill @e[type=item]", "con setblock 1 200 1 chest", "wait 0.5",
+        inside("HopperInventorySearchEvent", "dugItems setItem 0 DIAMONDx2", "dugItems getItem 0"),
+        "con setblock 1 201 1 hopper[facing=down]{Items:[{Slot:0b,id:\"minecraft:stone\",count:1}]}", "wait 1",
+        "con setblock 1 201 1 air", *emptied(2)]},
+    *({"name": f"crafter-craft-{name}", "events": ("CrafterCraftEvent",), "steps": [
+        "con kill @e[type=item]", "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:5}]}", "wait 0.5",
+        policy, "con setblock 1 200 2 redstone_block", "wait 1", "con setblock 1 200 2 air", *emptied(1), "con kill @e[type=item]"]}
+      for name, policy in (("write", inside("CrafterCraftEvent", "dugItems setItem 0 OAK_LOGx3", "dugItems getItem 0")),
+                           ("cancel", "bh policy CrafterCraftEvent cancel"))),
     *[{"name": f"hopper-cart-{name}", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
         "con setblock 0 200 -5 rail", *before, "con summon hopper_minecart 0.5 200.0625 -4.5 {Tags:[\"bhop\"]}", "wait 2"]}
       for name, before in (
@@ -744,6 +788,16 @@ SCENARIOS = [
         "con execute in minecraft:the_nether run summon chest_minecart 1.5 140 -1.5 "
         "{Tags:[\"binvn\"],NoGravity:1b,Items:[{Slot:0b,id:\"minecraft:diamond\",count:2}]}",
         "bh call playerA openInventory @tag:binvn", "wait 1", "a !click 0", "a !click 1", "a !close",
+        "con execute in minecraft:the_nether run kill @e[tag=binvn]",
+        "con execute in minecraft:the_nether run forceload remove 1 -2"]},
+    # What a click there changes of the player, who is in another world than the slots.
+    {"name": "open-entity-inventory-other-world-write", "steps": [
+        survival(), "con execute in minecraft:the_nether run forceload add 1 -2",
+        "con execute in minecraft:the_nether run summon chest_minecart 1.5 140 -1.5 "
+        "{Tags:[\"binvn\"],NoGravity:1b,Items:[{Slot:0b,id:\"minecraft:diamond\",count:2}]}",
+        "bh call playerA openInventory @tag:binvn", "wait 1", inside("InventoryClickEvent", "playerA setFoodLevel 7",
+                                                                     "playerA getFoodLevel", "playerA setLevel 4"),
+        "a !click 0", "wait 0.5", "bh call playerA getFoodLevel", "bh call playerA getLevel", "a !click 0", "a !close",
         "con execute in minecraft:the_nether run kill @e[tag=binvn]",
         "con execute in minecraft:the_nether run forceload remove 1 -2"]},
     {"name": "open-mount-inventory", "steps": [
@@ -870,6 +924,53 @@ SCENARIOS = [
           ("none", inside("EntityCompostItemEvent", "event setLevelsToRaise 0")),
           ("cancel", "bh policy EntityCompostItemEvent cancel"),
           ("block-cancel", "bh policy EntityChangeBlockEvent cancel"))),
+    # A brew that finishes: what its listener reads, cancels and makes of the results.
+    *({"name": f"brew-{how}", "events": BREW_EVENTS, "steps": [
+        BREWER[0], BREWER[1], policy, BREWER[2] % (5, 10), "wait 1.5", *emptied(5)]}
+      for how, policy in (
+          ("done", inside("BrewEvent", *IN_BLOCK, "dugItems getItem 3", "event getFuelLevel")),
+          ("cancel", "bh policy BrewEvent cancel"),
+          ("results", inside("BrewEvent", "brewed 0 GOLD_INGOTx3", "brewed 2 AIR")),
+          ("write-cancel", inside("BrewEvent", "dugItems setItem 0 DIAMOND", "dugItems setItem 3 GUNPOWDERx4",
+                                  "dugItems getItem 3", "cancel")))),
+    {"name": "brew-start", "events": BREW_EVENTS, "steps": [
+        BREWER[0], BREWER[1], inside("BrewingStandFuelEvent", *IN_BLOCK), inside("BrewingStartEvent", *IN_BLOCK),
+        BREWER[2] % (0, 0), "wait 1", *emptied(5)]},
+    # A furnace that lights, starts an item and finishes one.
+    {"name": "furnace-lights", "events": FURNACE_EVENTS, "steps": [
+        SMELTER[0], SMELTER[1], inside("FurnaceBurnEvent", *IN_BLOCK), inside("FurnaceStartSmeltEvent", *IN_BLOCK),
+        SMELTER[2] % (0, 0), "wait 1", *emptied(3)]},
+    {"name": "furnace-burn-cancel", "distinct": True, "events": FURNACE_EVENTS, "steps": [
+        SMELTER[0], SMELTER[1], "bh policy FurnaceBurnEvent cancel", SMELTER[2] % (0, 0), "wait 1", "bh call dug getBlockData",
+        *emptied(3)]},
+    *({"name": f"furnace-{how}", "events": FURNACE_EVENTS, "steps": [
+        SMELTER[0], SMELTER[1], policy, SMELTER[2] % (190, 1000), "wait 1.5", *emptied(3)]}
+      for how, policy in (
+          ("smelt", inside("FurnaceSmeltEvent", *IN_BLOCK, "event getSource", "event getRecipe")),
+          ("smelt-cancel", "bh policy FurnaceSmeltEvent cancel"),
+          ("smelt-result", inside("FurnaceSmeltEvent", "event setResult GOLD_INGOTx2")),
+          ("smelt-write", inside("FurnaceSmeltEvent", "dugItems setItem 1 CHARCOALx5")))),
+    # What a listener takes out of a finished brew or smelt stays out; getContents is read here only, so that the
+    # registered difference covers no other scenario.
+    {"name": "brew-taken", "events": BREW_EVENTS, "steps": [
+        BREWER[0], BREWER[1], inside("BrewEvent", "dugItems setItem 0 AIR"), BREWER[2] % (5, 10), "wait 1.5",
+        "bh call dugItems getContents", *emptied(0)]},
+    {"name": "furnace-smelt-taken", "events": FURNACE_EVENTS, "steps": [
+        SMELTER[0], SMELTER[1], inside("FurnaceSmeltEvent", "dugItems setItem 0 AIR"), SMELTER[2] % (190, 1000), "wait 1.5",
+        "bh call dugItems getContents", *emptied(0)]},
+    # What a listener reads of the world as a player picks a recipe and gets into bed.
+    {"name": "stonecutter-pick", "events": ("PlayerStonecutterRecipeSelectEvent",), "steps": [
+        survival(), "con setblock 1 200 1 stonecutter", give("STONEx4", 9), "wait 0.3", "a !use 1 200 1 1", "wait 0.5",
+        "a !shift 2", "wait 0.3", inside("PlayerStonecutterRecipeSelectEvent", "dug getType", "playerA getFoodLevel",
+                                         "top getItem 0", "event getStonecutterInventory"),
+        "a !button 0", "wait 0.5", "bh call top getItem 1", "a !close", "wait 0.3", "con setblock 1 200 1 air"]},
+    {"name": "bed-enter", "events": ("PlayerBedEnterEvent", "PlayerBedLeaveEvent", "PlayerSpawnChangeEvent"), "steps": [
+        "con advancement grant pt00000 only minecraft:adventure/sleep_in_bed",
+        "con setblock 1 200 2 red_bed[part=head,facing=south]", "con setblock 1 200 1 red_bed[part=foot,facing=south]", "wait 0.5",
+        *(inside(e, "dug getType", "playerA getFoodLevel") for e in (
+            "PlayerBedEnterEvent", "PlayerBedLeaveEvent", "PlayerSpawnChangeEvent")),
+        "a !use 1 200 1 1", "wait 1", "bh call playerA wakeup true", "wait 0.5",
+        "con setblock 1 200 2 air", "con setblock 1 200 1 air"]},
     # Who hurts a vehicle an arrow hits: the arrow, its shooter the cause.
     {"name": "shoot-vehicles", "events": ("VehicleDamageEvent", "VehicleDestroyEvent"), "steps": [
         s for kind in ("oak_boat", "minecart") for s in (
@@ -1092,6 +1193,14 @@ SCENARIOS = [
     {"name": "teleport-nether-async-in-swing", "steps": [
         "bh policy PlayerArmSwingEvent call:playerA:teleportAsync:0.5,120,0.5,world_nether", "a !swing", "wait 4",
         "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
+    # What a plugin sets of a player in the tick it moves it to another world arrives there, also while the
+    # listeners of the world it left read it and write back what they read (the probe).
+    *({"name": f"values-after-world-change-{mode}", "events": MOVED_VALUE_EVENTS, "steps": [
+        "bh seq " + ";".join(["playerA teleport 0.5,200,0.5,world_nether", f"playerA setGameMode {mode.upper()}",
+                              "playerA setAllowFlight true", "playerA setFlying true", "playerA setFoodLevel 10"]),
+        "wait 4", "bh seq " + ";".join(["playerA teleport 0.5,200,0.5,world", *(f"playerA {c}" for c in SET_ON_ARRIVAL),
+                                        "playerInventory setItem 5 STONEx5", "playerInventory setHeldItemSlot 5", *GOT_ON_ARRIVAL]),
+        "wait 4", "bh seq " + ";".join(GOT_ON_ARRIVAL)]} for mode in ("creative", "survival")),
     {"name": "read-other-world-in-event", "steps": [
         "bh call playerB teleport 0.5,120,0.5,world_nether", survival(), "bh call playerA setFoodLevel 10",
         give("BREADx3"), "wait 1", "bh policy PlayerItemConsumeEvent call:playerB:getLocation", "a !useitem",
@@ -1388,6 +1497,8 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("death-cancel-", "death-level-", "death-keep-items-", "death-screen"))}
 # A crossbow is drawn as long as the harness's timing has it.
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith("load-crossbow-")}
+# Their waits end a brew or an item as the harness's timing has it, and a bed needs the night.
+STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("brew-", "furnace-"))} | {"bed-enter"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.
 STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
 

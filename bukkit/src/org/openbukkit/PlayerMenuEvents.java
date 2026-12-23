@@ -126,19 +126,28 @@ final class PlayerMenuEvents {
         }
         boolean[] now = {makeAll};
         return new EventStates.Fire(e, events, () -> {
-            if (second != null && second.isShiftClick() != now[0]) {
-                now[0] = second.isShiftClick();
-            } else if (first != null && first.isMakeAll() != now[0]) {
-                now[0] = first.isMakeAll();
-            }
-            if (first != null) {
-                first.setMakeAll(now[0]);
-            }
-            if (second != null) {
-                second.setShiftClick(now[0]);
-            }
-            e.set(JAVA_INT, SoulEvents.RecipeBookClickEvent.make_all, now[0] ? 1 : 0);
-        });
+                    if (second != null && second.isShiftClick() != now[0]) {
+                        now[0] = second.isShiftClick();
+                    } else if (first != null && first.isMakeAll() != now[0]) {
+                        now[0] = first.isMakeAll();
+                    }
+                    if (first != null) {
+                        first.setMakeAll(now[0]);
+                    }
+                    if (second != null) {
+                        second.setShiftClick(now[0]);
+                    }
+                    e.set(JAVA_INT, SoulEvents.RecipeBookClickEvent.make_all, now[0] ? 1 : 0);
+                })
+                .followsFlag(SoulEvents.RecipeBookClickEvent.make_all, v -> {
+                    now[0] = v;
+                    if (first != null) {
+                        first.setMakeAll(v);
+                    }
+                    if (second != null) {
+                        second.setShiftClick(v);
+                    }
+                });
     }
 
     private static Events.State discover(MemorySegment e) {
@@ -208,7 +217,7 @@ final class PlayerMenuEvents {
 
     /** The menus whose slots the server never reports as they open (they broadcast before anyone listens). */
     private static boolean broadcastsWhenBuilt(VInventory top) {
-        return !(top instanceof VCustomInventory)
+        return (!(top instanceof VCustomInventory) || top.crafterResult() != null)
                 && switch (top.getType()) {
                     case ANVIL, STONECUTTER, SMITHING, GRINDSTONE, CARTOGRAPHY, CRAFTER -> true;
                     default -> false;
@@ -324,12 +333,14 @@ final class PlayerMenuEvents {
         var event = new PlayerChangeBeaconEffectEvent(p, primary, secondary, beacon);
         event.setConsumeItem(on(e, SoulEvents.BeaconEffectEvent.consume));
         return EventStates.Fire.of(e, event, () -> {
-            if (!Objects.equals(event.getPrimary(), primary) || !Objects.equals(event.getSecondary(), secondary)) {
-                e.set(JAVA_INT, SoulEvents.BeaconEffectEvent.primary, effectKey(event.getPrimary()));
-                e.set(JAVA_INT, SoulEvents.BeaconEffectEvent.secondary, effectKey(event.getSecondary()));
-            }
-            e.set(JAVA_INT, SoulEvents.BeaconEffectEvent.consume, event.willConsumeItem() ? 1 : 0);
-        });
+                    if (!Objects.equals(event.getPrimary(), primary)
+                            || !Objects.equals(event.getSecondary(), secondary)) {
+                        e.set(JAVA_INT, SoulEvents.BeaconEffectEvent.primary, effectKey(event.getPrimary()));
+                        e.set(JAVA_INT, SoulEvents.BeaconEffectEvent.secondary, effectKey(event.getSecondary()));
+                    }
+                    e.set(JAVA_INT, SoulEvents.BeaconEffectEvent.consume, event.willConsumeItem() ? 1 : 0);
+                })
+                .followsFlag(SoulEvents.BeaconEffectEvent.consume, event::setConsumeItem);
     }
 
     /** Not changeable (Paper's event has no setter). */
@@ -405,6 +416,7 @@ final class PlayerMenuEvents {
                 page,
                 next);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.LecternEvent.new_page, event.getNewPage()));
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.LecternEvent.new_page, event.getNewPage()))
+                .follows(JAVA_INT, SoulEvents.LecternEvent.new_page, v -> event.setNewPage((int) v));
     }
 }

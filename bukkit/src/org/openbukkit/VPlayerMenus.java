@@ -57,13 +57,11 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     void sendMenuSlot(int slot, VItemStack stack) {
         requireSession();
-        long handle = Api.inventoryStack(VItemStack.snbt(stack));
-        try {
+        try (StackHandles handles = new StackHandles(1, Api::inventoryStack)) {
+            long handle = handles.of(stack);
             var s = Native.scratch();
             MenuStates.checkInventory(
                     SoulInventories.set_menu_slot(Ctx.current(), s.uuid(uuid), slot, handle), "InventoryView.setItem");
-        } finally {
-            Api.release(handle);
         }
     }
 
@@ -187,9 +185,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         if (top instanceof VBlockInventory block) {
             if (block.live())
                 return MenuLocks.containerName(block.getLocation().getBlock().getType());
-            if (top.getType() == org.bukkit.event.inventory.InventoryType.CHEST) {
-                return Component.translatable("container.chest");
-            }
+            if (block.menuType() != null) return MenuLocks.containerName(top.getType());
         }
         return top.getType().defaultTitle();
     }
@@ -255,8 +251,9 @@ public abstract class VPlayerMenus extends VPlayerProps {
     }
 
     private boolean bindView(VInventoryView view) {
-        VCustomInventory custom =
-                view.top instanceof VCustomInventory c ? c : view.top instanceof VBlockInventory b ? b.backing() : null;
+        VCustomInventory custom = view.top instanceof VCustomInventory c
+                ? c.store()
+                : view.top instanceof VBlockInventory b ? b.backing() : null;
         view.backing = custom;
         if (custom != null && view.target != null) {
             if (view.checkReachable) return false;
@@ -305,6 +302,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             if (openView == view && !closeForNew(view)) return;
             if (!bindView(view)) return;
             if (view.target != null && view.backing == null && !view.target.prepare(view, menuType(view))) return;
+            MenuEvents.buildCrafter(view);
             if (openView != null && !closeForNew(view)) return;
             VCustomInventory custom = view.backing;
             VInventoryView old = openView;

@@ -62,6 +62,7 @@ final class NativeProps {
         static final boolean EVENTS_52 = on(SoulEvents.NAME, SoulEvents.MAJOR, 52);
         static final boolean EVENTS_53 = on(SoulEvents.NAME, SoulEvents.MAJOR, 53);
         static final boolean EVENTS_55 = on(SoulEvents.NAME, SoulEvents.MAJOR, 55);
+        static final boolean EVENTS_57 = on(SoulEvents.NAME, SoulEvents.MAJOR, 57);
         static final boolean ENTITIES_27 = on(SoulEntities.NAME, SoulEntities.MAJOR, 27);
 
         private static boolean on(String name, int major, int minor) {
@@ -227,6 +228,11 @@ final class NativeProps {
     /** Entities 1.27: sitting mobs and jumping players. */
     static boolean hasEntities27() {
         return Has.ENTITIES_27;
+    }
+
+    /** Events 1.57: the damage event reports the last hit's damage while within its cool-down. */
+    static boolean hasEvents57() {
+        return Has.EVENTS_57;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

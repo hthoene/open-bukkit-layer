@@ -116,10 +116,6 @@ final class WorldEvents {
         if (kinds.contains(SoulEvents.EVENT_PRE_CREATURE_SPAWN)) {
             kinds.add(SoulEvents.EVENT_ENTITY_SPAWN);
         }
-        // AsyncChatCommandDecorateEvent decorates the console's chat commands too, before events 1.55.
-        if (!NativeProps.hasEvents55() && kinds.contains(SoulEvents.EVENT_PLAYER_COMMAND)) {
-            kinds.add(SoulEvents.EVENT_SERVER_COMMAND);
-        }
         // PlayerPickupArrowEvent shares the handler list of PlayerPickupItemEvent (the item kind).
         if (kinds.contains(SoulEvents.EVENT_ENTITY_PICKUP_ITEM)) {
             kinds.add(SoulEvents.EVENT_PLAYER_PICKUP_ARROW);
@@ -387,6 +383,15 @@ final class WorldEvents {
             return states;
         }
 
+        /** Another plugin that takes the cancelling back allows what {@code setBuild(false)} forbade. */
+        @Override
+        void adopt(boolean cancelled) {
+            super.adopt(cancelled);
+            if (!cancelled) {
+                ((BlockPlaceEvent) event).setBuild(true);
+            }
+        }
+
         @Override
         void after() {
             if (!((BlockPlaceEvent) event).canBuild()) {
@@ -567,7 +572,7 @@ final class WorldEvents {
     static final class Explode extends Cancellable {
         private final List<Block> list;
         private final List<Block> original;
-        /** The blocks this event took out ({@link Events.State#keep}). */
+        /** The blocks this event took out ({@link Followed#keep}). */
         private final boolean[] taken;
 
         Explode(MemorySegment e, Event event, List<Block> list) {
@@ -585,13 +590,15 @@ final class WorldEvents {
             return Math.min(original.size(), count(header, SoulEvents.ExplodeEvent.destroy));
         }
 
-        /** Blocks another plugin of the server keeps are not in the event's list. */
+        /** Blocks another plugin of the server keeps are not in the event's list, those it gives back are again. */
         @Override
         void stage(EventPriority p) {
             MemorySegment destroy = destroy();
             Set<Block> kept = null;
             for (int i = 0, n = flags(); i < n; i++) {
-                if (destroy.get(JAVA_BYTE, i) == 0 && !taken[i]) {
+                if (Followed.restored(destroy, i, taken)) {
+                    list.add(original.get(i));
+                } else if (destroy.get(JAVA_BYTE, i) == 0 && !taken[i]) {
                     if (kept == null) kept = new HashSet<>();
                     kept.add(original.get(i));
                 }
@@ -674,7 +681,7 @@ final class WorldEvents {
             Set<Block> left = whole ? null : new HashSet<>(list);
             MemorySegment destroy = destroy();
             for (int i = 0, n = flags(); i < n; i++) {
-                keep(destroy, i, whole || left.contains(original.get(i)), taken);
+                Followed.keep(destroy, i, whole || left.contains(original.get(i)), taken);
             }
         }
 
@@ -840,34 +847,24 @@ final class WorldEvents {
             Entity damager = direct != null ? direct : attacker;
             EntityDamageEvent.DamageCause cause = damager == null ? kind.cause : kind.causeOf(damager);
             DamageSource built = source.build();
-            EntityDamageEvent byBlock =
-                    damager != null ? null : ProtectionEvents.byBlock(victim, typeKey, cause, built, amount);
+            // with the server's own reductions as modifiers: getFinalDamage is what it takes
+            DamageModifiers.Modifiers m = victim instanceof LivingEntity living
+                    ? DamageModifiers.reported(e, living, kind.type, kind.tags, amount)
+                    : null;
             EntityDamageEvent event;
-            if (victim instanceof LivingEntity living && byBlock == null) {
-                // with the server's own reductions as modifiers: getFinalDamage is what it takes
-                float protection =
-                        NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.protection) : 0f;
-                DamageModifiers.Modifiers m = NativeProps.hasEvents41()
-                        ? DamageModifiers.of(
-                                kind.tags,
-                                amount,
-                                protection,
-                                e.get(JAVA_INT, SoulEvents.EntityDamageEvent.helmet) != 0,
-                                e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.armor),
-                                e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.toughness),
-                                e.get(JAVA_INT, SoulEvents.EntityDamageEvent.resistance),
-                                e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.absorption))
-                        : DamageModifiers.of(living, type, amount, protection);
-                m = DamageModifiers.withCooldown(m, DamageModifiers.cooldownReduction(living, kind.tags));
+            if (damager != null) {
                 boolean critical = direct instanceof AbstractArrow arrow && arrow.isCritical();
-                event = damager != null
+                event = m != null
                         ? new EntityDamageByEntityEvent(
                                 damager, victim, cause, built, m.values(), m.functions(), critical)
-                        : new EntityDamageEvent(victim, cause, built, m.values(), m.functions());
+                        : new EntityDamageByEntityEvent(damager, victim, cause, built, amount);
             } else {
-                event = damager != null
-                        ? new EntityDamageByEntityEvent(damager, victim, cause, built, amount)
-                        : byBlock != null ? byBlock : new EntityDamageEvent(victim, cause, built, amount);
+                event = ProtectionEvents.byBlock(victim, typeKey, cause, built, amount, m);
+                if (event == null) {
+                    event = m != null
+                            ? new EntityDamageEvent(victim, cause, built, m.values(), m.functions())
+                            : new EntityDamageEvent(victim, cause, built, amount);
+                }
             }
             return new Damage(e, event);
         }
@@ -1231,12 +1228,14 @@ final class WorldEvents {
     private static final class Target extends Cancellable {
         private final int world;
         private final UUID mob;
+        private final Entity target;
         private final UUID original;
 
         Target(MemorySegment e, EntityTargetEvent event, int world, UUID mob) {
             super(e, event);
             this.world = world;
             this.mob = mob;
+            this.target = event.getTarget();
             this.original = targetId(event);
         }
 
@@ -1261,6 +1260,15 @@ final class WorldEvents {
         private static UUID targetId(EntityTargetEvent event) {
             Entity t = event.getTarget();
             return t == null ? NIL : t.getUniqueId();
+        }
+
+        /** Another plugin that takes the cancelling of a new target back lets the mob take the server's. */
+        @Override
+        void adopt(boolean cancelled) {
+            super.adopt(cancelled);
+            if (!cancelled) {
+                ((EntityTargetEvent) event).setTarget(target);
+            }
         }
 
         private boolean retargeted() {

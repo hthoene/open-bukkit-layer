@@ -11,6 +11,7 @@ import static org.openbukkit.Events.world;
 
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import net.kyori.adventure.text.Component;
@@ -109,19 +110,61 @@ final class DyingEvents {
                 player,
                 WorldEvents.key(e, SoulEvents.PlayerDeathEvent.damage_type),
                 WorldEvents.entity(w, uuid(e, SoulEvents.PlayerDeathEvent.killer), null));
+        return player(e, player, source, WorldEvents.stacks(e, PLAYER.drops));
+    }
+
+    /** The death of {@code player}, which drops {@code drops} by the server. */
+    static Events.State player(MemorySegment e, Player player, DamageSource source, List<ItemStack> drops) {
         boolean shown = !str(e, SoulEvents.PlayerDeathEvent.message).isEmpty();
         boolean keep = e.get(JAVA_INT, SoulEvents.PlayerDeathEvent.keep_inventory) != 0;
+        int fate = e.get(JAVA_INT, SoulEvents.PlayerDeathEvent.level_fate);
+        int exp = e.get(JAVA_INT, PLAYER.experience);
+        // Another plugin of the server may have decided against the server's keep_inventory already:
+        // of a kept inventory nothing drops, and one that is not kept drops.
+        if (keep) {
+            drops = new ArrayList<>();
+        } else if (drops.isEmpty()) {
+            drops = inventory(player);
+            exp = exp == 0 ? reward(player) : exp;
+        }
         var event = new PlayerDeathEvent(
                 player,
                 source,
-                WorldEvents.stacks(e, PLAYER.drops),
-                e.get(JAVA_INT, PLAYER.experience),
+                drops,
+                keep ? 0 : exp,
                 0,
                 Events.fromJson(str(e, SoulEvents.PlayerDeathEvent.full_message)),
                 shown);
         event.setKeepInventory(keep);
-        event.setKeepLevel(keep);
-        return new PlayerState(e, event, shown, keep);
+        event.setKeepLevel(fate == SoulEvents.LEVEL_FATE_WITH_INVENTORY ? keep : fate == SoulEvents.LEVEL_FATE_KEEP);
+        event.setNewLevel(e.get(JAVA_INT, SoulEvents.PlayerDeathEvent.new_level));
+        event.setNewTotalExp(e.get(JAVA_INT, SoulEvents.PlayerDeathEvent.new_total_experience));
+        event.setNewExp(e.get(JAVA_INT, SoulEvents.PlayerDeathEvent.new_experience));
+        return new PlayerState(e, event, shown, keep, exp > 0 ? exp : reward(player));
+    }
+
+    /** What {@code dropAllDeathLoot} drops: the inventory without Curse of Vanishing. */
+    static List<ItemStack> inventory(Player player) {
+        List<ItemStack> drops = new ArrayList<>();
+        for (ItemStack stack : player.getInventory().getContents()) {
+            if (stack != null && !stack.isEmpty() && !vanishes(stack)) {
+                drops.add(stack.clone());
+            }
+        }
+        return drops;
+    }
+
+    private static boolean vanishes(ItemStack stack) {
+        try {
+            return stack.containsEnchantment(org.bukkit.enchantments.Enchantment.VANISHING_CURSE);
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    /** {@code getBaseExperienceReward} of a player that loses its level. */
+    static int reward(Player player) {
+        return Math.min(player.getLevel() * 7, 100);
     }
 
     /**
@@ -153,10 +196,10 @@ final class DyingEvents {
         final E event;
         private final Fields at;
         /** The sound the server's event holds. */
-        private final Sound sound;
+        private Sound sound;
 
         /** What drops when nothing is written. */
-        final List<ItemStack> original;
+        List<ItemStack> original;
 
         State(MemorySegment e, Fields at, E event) {
             super(e);
@@ -171,6 +214,16 @@ final class DyingEvents {
             event.setShouldPlayDeathSound(e.get(JAVA_INT, at.plays) != 0 && !ApiEvents.killing(event.getEntity()));
             event.setReviveHealth(e.get(JAVA_DOUBLE, at.revive));
             event.setCancelled(cancelled());
+            follow(e, JAVA_INT, at.experience, v -> experience((int) v));
+            follow(e, JAVA_DOUBLE, at.revive, event::setReviveHealth);
+            follow(e, JAVA_INT, at.plays, v -> event.setShouldPlayDeathSound(v != 0));
+            follow(e, JAVA_INT, at.sound, v -> {
+                sound = BlockFacts.sound((int) v);
+                event.setDeathSound(sound);
+            });
+            follow(e, JAVA_INT, at.category, v -> event.setDeathSoundCategory(category((int) v)));
+            follow(e, JAVA_FLOAT, at.volume, v -> event.setDeathSoundVolume((float) v));
+            follow(e, JAVA_FLOAT, at.pitch, v -> event.setDeathSoundPitch((float) v));
         }
 
         @Override
@@ -181,6 +234,11 @@ final class DyingEvents {
         /** The experience that drops. */
         int experience() {
             return event.getDroppedExp();
+        }
+
+        /** Another plugin of the server set it. */
+        void experience(int amount) {
+            event.setDroppedExp(Math.max(0, amount));
         }
 
         /** What other plugins of the server read between the priorities. */
@@ -234,14 +292,66 @@ final class DyingEvents {
     /** A player's death: also its message, the inventory and the level. */
     private static final class PlayerState extends State<PlayerDeathEvent> {
         private final boolean shown;
-        private final boolean ruled;
         private final Component message;
+        /** Whether the player keeps its inventory by the server or another plugin of it. */
+        private boolean ruled;
+        /** The experience that drops when the level goes. */
+        private int lostExp;
 
-        PlayerState(MemorySegment e, PlayerDeathEvent event, boolean shown, boolean ruled) {
+        PlayerState(MemorySegment e, PlayerDeathEvent event, boolean shown, boolean ruled, int lostExp) {
             super(e, PLAYER, event);
             this.shown = shown;
             this.ruled = ruled;
+            this.lostExp = lostExp;
             message = event.deathMessage();
+            follow(e, JAVA_INT, SoulEvents.PlayerDeathEvent.keep_inventory, v -> kept(v != 0));
+            follow(e, JAVA_INT, SoulEvents.PlayerDeathEvent.level_fate, v -> level((int) v));
+            follow(e, JAVA_INT, SoulEvents.PlayerDeathEvent.new_level, v -> event.setNewLevel((int) v));
+            follow(e, JAVA_INT, SoulEvents.PlayerDeathEvent.new_total_experience, v -> event.setNewTotalExp((int) v));
+            follow(e, JAVA_INT, SoulEvents.PlayerDeathEvent.new_experience, v -> event.setNewExp((int) v));
+        }
+
+        /**
+         * Another plugin of the server decided whether the player keeps its inventory and
+         * experience. As the server does then, nothing drops of what is kept (items that drop
+         * and stay would exist twice), and what the player has now drops when it is not.
+         */
+        private void kept(boolean keep) {
+            List<ItemStack> drops = event.getDrops();
+            event.setKeepInventory(keep);
+            event.getItemsToKeep().clear();
+            event.setKeepLevel(keep);
+            ruled = keep;
+            if (keep) {
+                drops.clear();
+                lostExp = event.getDroppedExp() == 0 ? lostExp : event.getDroppedExp();
+                event.setDroppedExp(0);
+                return;
+            }
+            // What a listener added to the drops of a kept inventory stays, nothing the player has is lost.
+            original = inventory(event.getEntity());
+            for (ItemStack stack : original) {
+                if (Collections.frequency(drops, stack) < Collections.frequency(original, stack)) {
+                    drops.add(stack.clone());
+                }
+            }
+            dropExp();
+        }
+
+        private void level(int fate) {
+            boolean keep = fate == SoulEvents.LEVEL_FATE_WITH_INVENTORY
+                    ? event.getKeepInventory()
+                    : fate == SoulEvents.LEVEL_FATE_KEEP;
+            event.setKeepLevel(keep);
+            if (!keep) {
+                dropExp();
+            }
+        }
+
+        private void dropExp() {
+            if (event.getDroppedExp() == 0) {
+                event.setDroppedExp(lostExp);
+            }
         }
 
         @Override
@@ -259,13 +369,22 @@ final class DyingEvents {
             super.write();
             boolean keep = event.getKeepInventory() || keepsSome();
             header.set(JAVA_INT, SoulEvents.PlayerDeathEvent.keep_inventory, keep ? 1 : 0);
+            // Until a listener parts them the level goes with the inventory, so another plugin's
+            // decision about the inventory still holds for both.
+            if (header.get(JAVA_INT, SoulEvents.PlayerDeathEvent.level_fate) != SoulEvents.LEVEL_FATE_WITH_INVENTORY
+                    || event.getKeepLevel() != keep) {
+                writeLevel();
+            }
+            header.set(JAVA_INT, SoulEvents.PlayerDeathEvent.new_level, event.getNewLevel());
+            header.set(JAVA_INT, SoulEvents.PlayerDeathEvent.new_total_experience, event.getNewTotalExp());
+            header.set(JAVA_INT, SoulEvents.PlayerDeathEvent.new_experience, event.getNewExp());
+        }
+
+        private void writeLevel() {
             header.set(
                     JAVA_INT,
                     SoulEvents.PlayerDeathEvent.level_fate,
                     event.getKeepLevel() ? SoulEvents.LEVEL_FATE_KEEP : SoulEvents.LEVEL_FATE_RESET);
-            header.set(JAVA_INT, SoulEvents.PlayerDeathEvent.new_level, event.getNewLevel());
-            header.set(JAVA_INT, SoulEvents.PlayerDeathEvent.new_total_experience, event.getNewTotalExp());
-            header.set(JAVA_INT, SoulEvents.PlayerDeathEvent.new_experience, event.getNewExp());
         }
 
         @Override
@@ -274,6 +393,7 @@ final class DyingEvents {
             if (event.isCancelled()) {
                 return;
             }
+            writeLevel();
             boolean show = event.getShowDeathMessages();
             Component now = show ? event.deathMessage() : null;
             if (!Objects.equals(now, shown ? message : null)) {

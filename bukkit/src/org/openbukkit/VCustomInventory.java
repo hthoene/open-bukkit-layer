@@ -34,12 +34,71 @@ public abstract class VCustomInventory extends VInventory {
     private long seen;
     /** The block this is the storage of once it is gone. */
     VirtualStorage.Block block;
+    /** The inventory whose crafter menu this is the top of, with the menu's result as slot 9; null for any other. */
+    private VCustomInventory of;
+
+    private CrafterResult menu;
 
     protected VCustomInventory(InventoryType type, int size, InventoryHolder holder, Component title) {
         this.type = type;
         this.holder = holder;
-        this.title = title == null ? type.defaultTitle() : title;
+        this.title = title == null ? defaultTitle() : title;
         this.items = new VItemStack[size];
+    }
+
+    /**
+     * Whether Paper makes this inventory as the block's container (its {@code CraftInventoryCreator}):
+     * its menu is the block's own one. With a holder it is a plain inventory.
+     */
+    private boolean likeBlock() {
+        return holder == null
+                && switch (type) {
+                    case DISPENSER, DROPPER, FURNACE, BLAST_FURNACE, SMOKER, BREWING, HOPPER, CRAFTER -> true;
+                    default -> false;
+                };
+    }
+
+    private Component defaultTitle() {
+        return likeBlock() ? MenuLocks.containerName(type) : type.defaultTitle();
+    }
+
+    /** The inventory as the top of a player's menu: a crafter's has its result as well, as on Paper. */
+    VCustomInventory shownTo(VPlayer player) {
+        if (type != InventoryType.CRAFTER || menu != null || !likeBlock()) return this;
+        VCustomInventory shown = create(type, items.length, null, title);
+        shown.of = this;
+        shown.menu = new CrafterResult(player);
+        return shown;
+    }
+
+    /** The inventory that holds the items: this one, for a menu's top the one it shows. */
+    VCustomInventory store() {
+        return of != null ? of : this;
+    }
+
+    private boolean result(int index) {
+        return menu != null && index == items.length;
+    }
+
+    @Override
+    CrafterResult crafterResult() {
+        return menu;
+    }
+
+    @Override
+    int contentsSize() {
+        return items.length;
+    }
+
+    /** As on Paper, a menu's top equals the inventory it shows. */
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof VCustomInventory other && other.store() == store();
+    }
+
+    @Override
+    public int hashCode() {
+        return System.identityHashCode(store());
     }
 
     /**
@@ -47,7 +106,7 @@ public abstract class VCustomInventory extends VInventory {
      * adapters: CraftBukkit plugins set it in the field of the inventory's container (Duels).
      */
     public void retitle(Component title) {
-        this.title = title == null ? type.defaultTitle() : title;
+        this.title = title == null ? defaultTitle() : title;
     }
 
     /** The title the next viewer sees (CraftBukkit's menus of this inventory show it). */
@@ -154,18 +213,17 @@ public abstract class VCustomInventory extends VInventory {
     }
 
     private void write(int index, VItemStack stack) {
-        String snbt = stack == null || stack.isEmpty() ? "" : stack.toSnbt();
-        long handle = Api.inventoryStack(snbt);
-        try {
+        try (StackHandles handles = new StackHandles(1, Api::inventoryStack)) {
             MenuStates.checkInventory(
-                    SoulInventories.set_container_slot(Native.plugin, container, index, handle), "Inventory.setItem");
-        } finally {
-            Api.release(handle);
+                    SoulInventories.set_container_slot(Native.plugin, container, index, handles.of(stack)),
+                    "Inventory.setItem");
         }
     }
 
     @Override
     synchronized VItemStack slot(int index) {
+        if (result(index)) return menu.slot(this, index);
+        if (of != null) return of.slot(index);
         if (container != 0) {
             refresh();
         }
@@ -176,6 +234,7 @@ public abstract class VCustomInventory extends VInventory {
     /** The slots hold the stacks themselves: a mirror writes through while it is still in its slot. */
     @Override
     public synchronized String writeBack(int index, VItemStack stack, String before) {
+        if (of != null) return super.writeBack(index, stack, before);
         if (slot(index) != stack) {
             return null;
         }
@@ -185,6 +244,14 @@ public abstract class VCustomInventory extends VInventory {
 
     @Override
     synchronized void put(int index, VItemStack stack) {
+        if (result(index)) {
+            menu.put(this, stack);
+            return;
+        }
+        if (of != null) {
+            of.put(index, stack);
+            return;
+        }
         if (container != 0) {
             refresh();
             write(index, stack);
@@ -199,6 +266,10 @@ public abstract class VCustomInventory extends VInventory {
 
     @Override
     synchronized void putAll(int first, VItemStack[] stacks) {
+        if (of != null) {
+            of.putAll(first, stacks);
+            return;
+        }
         if (container != 0) {
             refresh();
             withHandles(
@@ -217,12 +288,12 @@ public abstract class VCustomInventory extends VInventory {
 
     @Override
     public int getSize() {
-        return items.length;
+        return menu != null ? items.length + 1 : items.length;
     }
 
     @Override
     public List<HumanEntity> getViewers() {
-        return new ArrayList<>(viewers);
+        return new ArrayList<>(store().viewers);
     }
 
     @Override

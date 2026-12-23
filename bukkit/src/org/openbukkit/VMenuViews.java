@@ -713,6 +713,8 @@ final class VMenuViews {
     public abstract static class PreparedCrafting extends VMenuInventory implements InventorySlots.Crafting {
         Recipe recipe;
         ItemStack result;
+        /** The top of the menu while it is built, which has the grid until the server has the menu; else null. */
+        VInventory built;
 
         protected PreparedCrafting(VPlayer player, String menuType) {
             super(player, menuType);
@@ -723,13 +725,15 @@ final class VMenuViews {
             if (index == 0) {
                 return result == null || result.isEmpty() ? null : VItemStack.of(result);
             }
-            return super.slot(gridSlot(index));
+            return built != null ? built.slot(gridSlot(index)) : super.slot(gridSlot(index));
         }
 
         @Override
         void put(int index, VItemStack stack) {
             if (index == 0) {
                 result = stack;
+            } else if (built != null) {
+                built.put(gridSlot(index), stack);
             } else {
                 super.put(gridSlot(index), stack);
             }

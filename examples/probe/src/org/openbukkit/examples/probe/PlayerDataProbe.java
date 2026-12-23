@@ -11,11 +11,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
+import org.bukkit.Statistic;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -171,7 +175,6 @@ final class PlayerDataProbe {
             }
         }
 
-        /** Not the statistics and advancements, which the layer cannot read after a quit yet (#2121). */
         private static Map<String, Object> everything(Player player) {
             Map<String, Object> out = new LinkedHashMap<>();
             read(out, "data", () -> PlayerDataProbe.read(player));
@@ -186,7 +189,7 @@ final class PlayerDataProbe {
                             .map(player::getAttribute)
                             .filter(Objects::nonNull)
                             .map(a -> a.getAttribute().getKey() + " " + a.getBaseValue() + " "
-                                    + (a.getModifiers() != null))
+                                    + a.getModifiers().size())
                             .sorted()
                             .toList());
             read(
@@ -195,6 +198,28 @@ final class PlayerDataProbe {
                     () -> player.getActivePotionEffects().stream()
                             .map(e -> e.getType().getKey() + " " + e.getAmplifier())
                             .sorted()
+                            .toList());
+            read(
+                    out,
+                    "statistics",
+                    () -> player.getStatistic(Statistic.LEAVE_GAME) + " " + player.getStatistic(Statistic.DEATHS)
+                            + " " + player.getStatistic(Statistic.MINE_BLOCK, Material.STONE)
+                            + " " + player.getStatistic(Statistic.KILL_ENTITY, EntityType.PIG)
+                            + " " + (player.getStatistic(Statistic.PLAY_ONE_MINUTE) > 0));
+            read(
+                    out,
+                    "advancements",
+                    () -> Stream.of("story/root", "story/mine_stone", "nether/all_effects")
+                            .map(id -> {
+                                var a = Bukkit.getAdvancement(NamespacedKey.minecraft(id));
+                                var p = player.getAdvancementProgress(a);
+                                return id + " " + p.isDone() + " "
+                                        + p.getAwardedCriteria().stream()
+                                                .sorted()
+                                                .map(c -> c + "/" + (p.getDateAwarded(c) != null))
+                                                .toList()
+                                        + " " + p.getRemainingCriteria().size();
+                            })
                             .toList());
             // It still grows after the maximum health of the steps.
             read(out, "health", () -> player.getHealth() > 20 && !player.isHealthScaled());

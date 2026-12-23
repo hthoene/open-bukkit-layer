@@ -376,6 +376,11 @@ SCENARIOS = [
         "rcon texts one ssrcon texts", "rcon who one ssrcon who", "rcon who_again one ssrcon who",
         "rcon who_other two ssrcon who",
         "rcon pass_vanilla one ssrcon pass seed", "rcon pass_plugin one ssrcon pass balance pt00001",
+        # A command a plugin dispatches in its own command runs after it (#2150).
+        "rcon around_vanilla one ssrcon around seed", "rcon around_plugin one ssrcon around ssrcon who",
+        "rcon around_nested one ssrcon around ssrcon around ssrcon who",
+        "rcon around_unknown one ssrcon around nosuchcommand",
+        "rcon listen one ssrcon listen", "rcon unknown one nosuchcommand a", "rcon unknown_who one ssrcon unknown",
         "rcon execute one execute run ssrcon who",
         "rcon execute_as one execute as pt00000 run ssrcon who",
         "rcon usage one ssrcon", "rcon throw one ssrcon throw",
@@ -1938,10 +1943,14 @@ FLOWS = [
         "probe watch player_data_watch pt00001",
         "con give pt00001 diamond 5", "con item replace entity pt00001 enderchest.0 with emerald 3",
         "con xp add pt00001 7 levels", "con effect give pt00001 minecraft:speed 600 1",
-        "con attribute pt00001 minecraft:max_health base set 30", "wait 2",
+        "con attribute pt00001 minecraft:max_health base set 30",
+        "con advancement grant pt00001 only minecraft:story/mine_stone", "wait 2",
         # The save of the world makes HuskSync save the players online on its own thread.
         "con save-all", "wait 3",
+        # Creative mode's reach is an attribute modifier (#2121).
+        "con gamemode creative pt00001", "wait 1",
         "con execute in minecraft:the_nether run tp pt00001 0.5 200 0.5", "wait 2",
+        "con gamemode survival pt00001", "wait 1",
         "con execute in minecraft:overworld run tp pt00001 3.5 200 0.5", "wait 2",
         "rejoin", "wait 8", "probe seen player_data_seen pt00001", "probe synced player_data pt00001", "probe state player pt00001",
         "rejoin", "wait 8", "probe again player_data pt00001", "chat sync",

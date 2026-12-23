@@ -76,6 +76,11 @@ final class CookEvents {
         return key == null ? null : Layer.server.getRecipe(key);
     }
 
+    /** The recipe of an item that finished cooking; null without one. */
+    static CookingRecipe<?> cooking(MemorySegment e) {
+        return recipe(str(e, SoulEvents.SmeltEvent.recipe)) instanceof CookingRecipe<?> r ? r : null;
+    }
+
     /** The ticks it takes can be changed; a furnace or campfire whose recipe is unknown fires nothing. */
     private static Events.State start(int kind, MemorySegment e) {
         VWorld w = world(e, SoulEvents.CookStartEvent.world);
@@ -120,7 +125,8 @@ final class CookEvents {
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.SmeltEvent.pos));
         ItemStack result = WorldEvents.stack(e, SoulEvents.SmeltEvent.result);
-        BlockCookEvent event = new BlockCookEvent(block, WorldEvents.stack(e, SoulEvents.SmeltEvent.input), result);
+        BlockCookEvent event =
+                new BlockCookEvent(block, WorldEvents.stack(e, SoulEvents.SmeltEvent.input), result, cooking(e));
         return EventStates.Fire.of(
                 e, event, ContainerEvents.stackBack(e, SoulEvents.SmeltEvent.result, event::getResult, result));
     }

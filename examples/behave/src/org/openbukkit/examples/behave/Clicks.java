@@ -39,7 +39,9 @@ final class Clicks {
         // What the click placed is at the block, above it or on the side the player sees.
         List<String> blocks = new ArrayList<>();
         for (int[] at : new int[][] {{X, Y, Z}, {X, Y + 1, Z}, {X - 1, Y, Z}, {X, Y, Z - 1}}) {
-            blocks.add(world.getBlockAt(at[0], at[1], at[2]).getBlockData().getAsString());
+            String block = world.getBlockAt(at[0], at[1], at[2]).getBlockData().getAsString();
+            // Whether the lava of a bucket has flowed on already is timing.
+            blocks.add(block.startsWith("minecraft:lava") && !block.endsWith("[level=0]") ? "minecraft:air" : block);
         }
         out.put("blocks", blocks);
         out.put("open", player.getOpenInventory().getType().toString());
@@ -58,6 +60,16 @@ final class Clicks {
             }
         }
         world.getBlockAt(X, Y, Z - 1).setType(Material.AIR, false);
+        // Before the lava of a bucket flows on: how far it comes is timing.
+        for (int x = X - 5; x <= X + 5; x++) {
+            for (int z = Z - 5; z <= Z + 5; z++) {
+                for (int y = Y - 1; y <= Y + 2; y++) {
+                    if (world.getBlockAt(x, y, z).getType() == Material.LAVA) {
+                        world.getBlockAt(x, y, z).setType(Material.AIR, false);
+                    }
+                }
+            }
+        }
         if (block.endsWith("_door")) {
             world.getBlockAt(X, Y, Z)
                     .setBlockData(Bukkit.createBlockData("minecraft:" + block + "[half=lower]"), false);

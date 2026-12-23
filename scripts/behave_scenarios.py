@@ -146,7 +146,7 @@ def uses(block, item):
     policies = [f"use:{b}:{i}" for b in RESULTS for i in RESULTS]
     some = ["use:DENY:DEFAULT", "use:ALLOW:DENY", "cancel"]
     return {"name": f"click-{block}-{item}", "events": USE_EVENTS, "steps": [
-        survival(), "bh call playerA setFoodLevel 10", *sum((use(block, item, p) for p in [*policies, "cancel"]), []),
+        survival(), "con effect give pt00000 fire_resistance infinite 0 true", "bh call playerA setFoodLevel 10", *sum((use(block, item, p) for p in [*policies, "cancel"]), []),
         *sum((use(block, item, p, look="") for p in some), []), *sum((use(block, item, p, hand="off") for p in some), []),
         "a !sneak", *sum((use(block, item, p) for p in some), []), "a !unsneak", "clients swing"]}
 

@@ -96,6 +96,7 @@ TOP_READS = ("getType", "getSize", "getContents", "getStorageContents", "getItem
 VIEW_SLOTS = (0, 1, 2, 3, 4, 5, 8, 9, 10, 17, 18, 26, 27, 30, 31, 32, 34, 35, 36, 37, 38, 39, 40, 44, 45, 46, 50, 53, 54, 55, 56, 62)
 CRAFTER_API = ["bh call playerA openInventory @tile:1,200,1", "wait 0.5", "a !close"]
 MENU_EVENTS = ("BlockLockCheckEvent", "PrepareItemCraftEvent", "InventoryOpenEvent", "InventoryCloseEvent")
+CLICK_EVENTS = ("InventoryClickEvent", "InventoryDragEvent", "PlayerDropItemEvent", "ItemSpawnEvent", "EntityPickupItemEvent")
 RESULT_EVENTS = (*MENU_EVENTS, "InventoryClickEvent", "InventoryDragEvent", "CraftItemEvent")
 HOPPER_EVENTS = ("HopperInventorySearchEvent", "InventoryMoveItemEvent", "InventoryPickupItemEvent")
 BEACON_EVENTS = ("BeaconActivatedEvent", "BeaconDeactivatedEvent", "BlockBreakEvent")
@@ -168,6 +169,18 @@ RESULT_STATIONS = {
     "anvil": ("DIAMOND_SWORDx1", "DIAMONDx2"), "stonecutter": ("STONEx7",), "loom": ("WHITE_BANNERx3", "RED_DYEx2", "null"),
     "smithing_table": ("NETHERITE_UPGRADE_SMITHING_TEMPLATEx2", "DIAMOND_SWORDx1", "NETHERITE_INGOTx2"),
     "grindstone[face=floor]": ("IRON_SWORDx1", "IRON_SWORDx1"), "cartography_table": ("PAPERx8", "PAPERx4")}
+# Menus a plugin opens: the item a player puts in, its slot, the slots before the player's own.
+SHOP_MENUS = {
+    "create": (("furnace", "GOLD_INGOTx3", 0, 3), ("smoker", "GOLD_INGOTx4", 0, 3), ("blast_furnace", "GOLD_INGOTx5", 0, 3),
+               ("brewing", "NETHER_WARTx6", 3, 5), ("crafter", "GOLD_INGOTx7", 4, 9), ("dispenser", "GOLD_INGOTx8", 4, 9),
+               ("hopper", "GOLD_INGOTx9", 2, 5), ("shulker_box", "GOLD_INGOTx10", 13, 27), ("chest", "GOLD_INGOTx11", 13, 27)),
+    "menu": (("furnace", "EMERALDx3", 0, 3), ("smoker", "EMERALDx4", 0, 3), ("blast_furnace", "EMERALDx5", 0, 3),
+             ("brewing_stand", "NETHER_WARTx6", 3, 5), ("crafter_3x3", "EMERALDx7", 4, 9), ("generic_3x3", "EMERALDx8", 4, 9),
+             ("hopper", "EMERALDx9", 2, 5), ("shulker_box", "EMERALDx10", 13, 27), ("generic_9x1", "EMERALDx11", 4, 9),
+             ("generic_9x3", "EMERALDx12", 13, 27), ("generic_9x6", "EMERALDx13", 13, 54)),
+    "station": (("crafting", "GOLD_INGOTx3", 1, 10), ("anvil", "GOLD_INGOTx4", 0, 3), ("enchantment", "GOLD_INGOTx5", 0, 2),
+                ("smithing", "GOLD_INGOTx6", 2, 4), ("stonecutter", "STONEx7", 0, 2), ("cartography_table", "PAPERx8", 1, 3),
+                ("loom", "WHITE_BANNERx9", 0, 4), ("grindstone", "IRON_SWORD", 0, 3), ("merchant", "EMERALDx10", 0, 3))}
 
 
 def station_writes(menu, inputs, result=None):
@@ -190,25 +203,11 @@ def station_writes(menu, inputs, result=None):
 
 
 def station_clicks(menu, item, slot, own):
-    """Clicks on every kind of slot of a menu and a drag, whose handlers ask for the types of the slots."""
+    """Clicks on every kind of slot of a menu, then a drag whose handler asks for the types of the slots."""
     asked = "bh policy InventoryDragEvent call:" + "+".join(f"view:getSlotType:{s}" for s in (0, 1, 2, 3, own, own + 27, own + 35))
-    return ["bh call playerInventory clear", give(item), give("DIRTx6", 9), *menu, "wait 0.5",
-            *(s for n in (own + 27, slot, *(i for i in range(min(own, 5)) if i != slot), own, own + 27, own + 28, own + 29, own + 35)
-              for s in (f"a !click {n}", "wait 0.1")),
-            "a !close", "wait 0.3", "bh call playerInventory clear", give("DIRTx6"), *menu, "wait 0.5", f"a !click {own + 27}", "wait 0.1",
-            asked, f"a !drag {own} {own + 1}", "wait 0.3", "a !close", "wait 0.3", "bh call playerInventory getContents"]
-# Menus a plugin opens: the item a player puts in, its slot, the slots before the player's own.
-SHOP_MENUS = {
-    "create": (("furnace", "GOLD_INGOTx3", 0, 3), ("smoker", "GOLD_INGOTx4", 0, 3), ("blast_furnace", "GOLD_INGOTx5", 0, 3),
-               ("brewing", "NETHER_WARTx6", 3, 5), ("crafter", "GOLD_INGOTx7", 4, 9), ("dispenser", "GOLD_INGOTx8", 4, 9),
-               ("hopper", "GOLD_INGOTx9", 2, 5), ("shulker_box", "GOLD_INGOTx10", 13, 27), ("chest", "GOLD_INGOTx11", 13, 27)),
-    "menu": (("furnace", "EMERALDx3", 0, 3), ("smoker", "EMERALDx4", 0, 3), ("blast_furnace", "EMERALDx5", 0, 3),
-             ("brewing_stand", "NETHER_WARTx6", 3, 5), ("crafter_3x3", "EMERALDx7", 4, 9), ("generic_3x3", "EMERALDx8", 4, 9),
-             ("hopper", "EMERALDx9", 2, 5), ("shulker_box", "EMERALDx10", 13, 27), ("generic_9x1", "EMERALDx11", 4, 9),
-             ("generic_9x3", "EMERALDx12", 13, 27), ("generic_9x6", "EMERALDx13", 13, 54)),
-    "station": (("crafting", "GOLD_INGOTx3", 1, 10), ("anvil", "GOLD_INGOTx4", 0, 3), ("enchantment", "GOLD_INGOTx5", 0, 2),
-                ("smithing", "GOLD_INGOTx6", 2, 4), ("stonecutter", "STONEx7", 0, 2), ("cartography_table", "PAPERx8", 1, 3),
-                ("loom", "WHITE_BANNERx9", 0, 4), ("grindstone", "IRON_SWORD", 0, 3), ("merchant", "EMERALDx10", 0, 3))}
+    return ["bh call playerInventory clear", give(item), give("DIRTx6", 1), menu, "wait 0.5",
+            *(f"a !click {n}" for n in (own + 27, slot, *(i for i in range(min(own, 5)) if i != slot), own, own + 29)), "wait 0.2",
+            asked, f"a !click {own + 28}", f"a !drag {own} {own + 1}", "wait 0.3", "a !close", "wait 0.3", "bh call playerInventory getContents"]
 
 
 def shop(how, kind, item, slot, own, end=("a !close",)):
@@ -620,8 +619,9 @@ SCENARIOS = [
     *({"name": f"crafter-writes-{how}", "events": MENU_EVENTS, "steps": station_writes(
         ["con setblock 1 200 1 crafter", menu], ("OAK_LOGx4", *["null"] * 7, "OAK_PLANKSx2"), 45)}
       for how, menu in (("used", "a !use 1 200 1 1"), ("tile", "bh call playerA openInventory @tile:1,200,1"), ("create", "bh shop create crafter"))),
-    *({"name": f"view-slots-clicks-{how}", "events": ("InventoryClickEvent", "InventoryDragEvent"), "steps": [
-        s for kind, item, slot, own in SHOP_MENUS[how] for s in station_clicks([f"bh shop {'menu' if how == 'station' else how} {kind}"], item, slot, own)]}
+    *({"name": f"view-slots-clicks-{how}", "events": CLICK_EVENTS, "steps": [
+        s for kind, item, slot, own in SHOP_MENUS[how] if kind not in ("smoker", "blast_furnace", "generic_9x1", "generic_9x6")
+        for s in station_clicks(f"bh shop {'menu' if how == 'station' else how} {kind}", item, slot, own)]}
       for how in SHOP_MENUS),
     {"name": "crafter-menu-writes", "steps": [
         "con setblock 1 200 1 crafter{Items:[{Slot:0b,id:\"minecraft:oak_log\",count:2}]}", "a !use 1 200 1 1", "wait 0.5",

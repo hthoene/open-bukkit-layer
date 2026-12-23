@@ -894,7 +894,10 @@ public abstract class VEntityCommon extends VEntityBase {
         return b.toString();
     }
 
-    /** Vanilla's name of an entity without a custom one: its type's, a dropped item's that of its stack, a command minecart's "@". */
+    /**
+     * Vanilla's name of an entity without a custom one: its type's, a dropped item's that of its stack, a command
+     * minecart's "@", a villager's its profession, a falling block's with its block.
+     */
     private net.kyori.adventure.text.Component typeName() {
         if (this instanceof org.bukkit.entity.Item item) {
             return net.kyori.adventure.text.Component.translatable(
@@ -903,6 +906,16 @@ public abstract class VEntityCommon extends VEntityBase {
         // a command minecart answers with the name of its command block, "@" without one
         if (this instanceof org.bukkit.entity.minecart.CommandMinecart) {
             return net.kyori.adventure.text.Component.text("@");
+        }
+        if (this instanceof org.bukkit.entity.Villager villager) {
+            return net.kyori.adventure.text.Component.translatable(
+                    villager.getProfession().translationKey());
+        }
+        if (this instanceof org.bukkit.entity.FallingBlock falling) {
+            return net.kyori.adventure.text.Component.translatable(
+                    "entity.minecraft.falling_block_type",
+                    net.kyori.adventure.text.Component.translatable(
+                            falling.getBlockData().getMaterial().translationKey()));
         }
         EntityType type = getType();
         return type == EntityType.UNKNOWN

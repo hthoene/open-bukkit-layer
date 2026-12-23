@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.58, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.59, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -853,19 +853,30 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     /** Record PotionSplashEvent: layout, size and field offsets. */
     public static final class PotionSplashEvent {
         private PotionSplashEvent() {}
-        public static final long SIZE = 80;
+        public static final long SIZE = 136;
         public static final long header = 0;
         public static final long potion = 16;
         public static final long shooter = 32;
         public static final long entities = 48;
         public static final long intensities = 64;
+        public static final long hit = 80;
+        public static final long pos = 96;
+        public static final long state = 108;
+        public static final long face = 112;
+        public static final long water = 120;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("potion"),
             SoulCore.Uuid.LAYOUT.withName("shooter"),
             SoulCore.Items.LAYOUT.withName("entities"),
-            SoulCore.Items.LAYOUT.withName("intensities")).withName("PotionSplashEvent");
+            SoulCore.Items.LAYOUT.withName("intensities"),
+            SoulCore.Uuid.LAYOUT.withName("hit"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            JAVA_INT.withName("face"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Items.LAYOUT.withName("water")).withName("PotionSplashEvent");
     }
 
     /** Record EquipmentChange: layout, size and field offsets. */

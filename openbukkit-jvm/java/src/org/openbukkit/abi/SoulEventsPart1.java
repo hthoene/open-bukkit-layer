@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.58, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.59, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -127,6 +127,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_PROJECTILE_HIT = 770;
     public static final int EVENT_POTION_SPLASH = 771;
     public static final int EVENT_AREA_EFFECT_CLOUD_APPLY = 772;
+    public static final int EVENT_POTION_WATER_SPLASH = 773;
     public static final int EVENT_VEHICLE_ENTER = 1025;
     public static final int EVENT_VEHICLE_EXIT = 1026;
     public static final int EVENT_VEHICLE_CREATE = 1027;
@@ -357,6 +358,10 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int LEVEL_FATE_WITH_INVENTORY = 0;
     public static final int LEVEL_FATE_KEEP = 1;
     public static final int LEVEL_FATE_RESET = 2;
+
+    // Constants potion_water.
+    public static final int POTION_WATER_EXTINGUISH = 1;
+    public static final int POTION_WATER_REHYDRATE = 2;
 
     // Constants spawn_reason.
     public static final int SPAWN_REASON_DEFAULT = 0;

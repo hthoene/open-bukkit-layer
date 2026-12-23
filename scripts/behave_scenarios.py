@@ -154,6 +154,18 @@ QUIET_ARROW_KILL = ["con gamerule send_command_feedback false", "con kill @e[typ
 GONE_ZOMBIE = ('con summon zombie 3.5 200 5.5 {Tags:["bgone"],NoAI:1b,Silent:1b,PersistenceRequired:1b,'
                'DeathLootTable:"minecraft:empty"}')
 KILL_EVENTS = ("EntityRemoveEvent", "VehicleDestroyEvent", "EntityDeathEvent", "ItemSpawnEvent")
+GONE_BLAZE = 'con summon blaze 4.5 200 5.5 {Tags:["bgone"],NoAI:1b,Silent:1b,PersistenceRequired:1b}'
+POTION_EVENTS = ("PotionSplashEvent", "WaterBottleSplashEvent", "LingeringPotionSplashEvent", "ExpBottleEvent", "ProjectileHitEvent",
+                 "EntityPotionEffectEvent", "EntityDamageEvent", "EntitySpawnEvent", "EntityChangeBlockEvent", "EntityRemoveEvent")
+
+# How much experience a bottle holds is random.
+NO_EXPERIENCE = "bh policy ExpBottleEvent set:setExperience:1"
+
+
+def potion(name):
+    return ',components:{"minecraft:potion_contents":{potion:"minecraft:' + name + '"}}'
+
+
 KILL_DATA = {"item": '{Tags:["bkill"],Item:{id:"minecraft:stone",count:1}}', "item_frame": '{Tags:["bkill"],Fixed:1b}',
              "falling_block": '{Tags:["bkill"],BlockState:{Name:"minecraft:sand"},NoGravity:1b}',
              "chest_minecart": '{Tags:["bkill"],Items:[{Slot:0b,id:"minecraft:stone",count:2}]}',
@@ -733,6 +745,37 @@ SCENARIOS = [
         ("vehicle-damage", "VehicleDamageEvent", ("a !attack {eid:cart}",)),
         ("vehicle-destroy", "VehicleDestroyEvent", ("a !attack {eid:cart}",)),
       )],
+    # Potions of every contents break: the events, the block or entity hit, what the water and a cancelled event do.
+    *[{"name": f"potion-break-{name}", "events": POTION_EVENTS, "steps": [
+        "con kill @e[type=item]", *before, f"con summon {kind} 3.5 203 5.5 {{Item:{{id:\"minecraft:{kind}\",count:1{contents}}},Motion:[0.0d,-1.0d,0.0d]}}",
+        "wait 1.5", "con execute if block 3 200 5 fire run say it burns", "con execute if entity @e[type=area_effect_cloud] run say a cloud", "con kill @e[tag=bgone]",
+        "con kill @e[type=area_effect_cloud]", "con setblock 3 200 5 air"]}
+      for name, kind, contents, before in (
+        ("empty", "splash_potion", "", ()),
+        ("empty-entity", "splash_potion", "", (GONE_ZOMBIE,)),
+        ("empty-cancel", "splash_potion", "", ("bh policy PotionSplashEvent cancel",)),
+        ("effect", "splash_potion", potion("swiftness"), (GONE_ZOMBIE,)),
+        ("effect-cancel", "splash_potion", potion("swiftness"), (GONE_ZOMBIE, "bh policy PotionSplashEvent cancel")),
+        ("water", "splash_potion", potion("water"), ("con setblock 3 200 5 fire", GONE_BLAZE)),
+        ("water-cancel", "splash_potion", potion("water"), (
+            "con setblock 3 200 5 fire", GONE_BLAZE, "bh policy WaterBottleSplashEvent cancel", "bh policy PotionSplashEvent cancel")),
+        ("water-axolotl", "splash_potion", potion("water"), ('con summon axolotl 4.5 200 5.5 {Tags:["bgone"],NoAI:1b,Air:100s}',)),
+        ("lingering-empty", "lingering_potion", "", ()),
+        ("lingering-kept", "lingering_potion", "", ("bh policy LingeringPotionSplashEvent set:allowsEmptyCreation:0",)),
+        ("lingering-water", "lingering_potion", potion("water"), ("con setblock 3 200 5 fire",)),
+        ("lingering-effect", "lingering_potion", potion("swiftness"), ()),
+        ("lingering-entity", "lingering_potion", potion("swiftness"), (GONE_ZOMBIE,)),
+        ("lingering-cancel", "lingering_potion", potion("swiftness"), ("bh policy LingeringPotionSplashEvent cancel",)),
+        ("bottle", "experience_bottle", "", (NO_EXPERIENCE,)),
+        ("bottle-entity", "experience_bottle", "", (GONE_ZOMBIE, NO_EXPERIENCE)))],
+    # The names of the entities whose type's name says more: a falling block its block, a villager its profession.
+    {"name": "type-names", "steps": [survival(),
+        'con summon falling_block 5 203 5 {UUID:[I;1,2,3,4],Tags:["bkill"],BlockState:{Name:"minecraft:sand"},NoGravity:1b,Time:1}',
+        "bh call @tag:bkill getName", "bh call @tag:bkill name", "con say @e[tag=bkill]",
+        "con damage pt00000 100 minecraft:falling_anvil by @e[tag=bkill,limit=1]", "con kill @e[tag=bkill]", "wait 2",
+        'con summon villager 5 200 5 {UUID:[I;1,2,3,5],Tags:["bkill"],NoAI:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"}}',
+        "bh call @tag:bkill getName", "bh call @tag:bkill name", "con say @e[tag=bkill]",
+        "con damage pt00000 100 minecraft:mob_attack by @e[tag=bkill,limit=1]", "con kill @e[tag=bkill]", "wait 2"]},
     # Every search of a hopper and of a hopper minecart: how often depends on the harness, so only the different ones count.
     {"name": "hopper-search", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
         "con setblock 0 201 -5 chest", "con setblock 0 202 -5 hopper[facing=down]",

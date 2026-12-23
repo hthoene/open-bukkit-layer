@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.blocks 1.15: its constants, records and functions. */
+/** Interface soulshale.blocks 1.16: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulBlocks {
     private SoulBlocks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 15;
+    public static final int VERSION_MINOR = 16;
 
     // Constants set_mode.
     public static final int SET_MODE_UPDATE = 0;
@@ -43,6 +43,9 @@ public final class SoulBlocks {
     public static final int BLOCK_PROP_CLEAR_NOTE_BLOCK_SOUND = 13;
     public static final int BLOCK_PROP_CLEAR_EXIT_PORTAL = 14;
     public static final int BLOCK_PROP_CLEAR_FLOWER = 15;
+    public static final int BLOCK_PROP_LOOT_SEED = 16;
+    public static final int BLOCK_PROP_LOOT_LAST_FILLED = 17;
+    public static final int BLOCK_PROP_LOOT_NEXT_REFILL = 18;
 
     // Constants block_action.
     public static final int BLOCK_ACTION_JUKEBOX_START = 1;
@@ -164,7 +167,7 @@ public final class SoulBlocks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.blocks";
     public static final int MAJOR = 1;
-    public static final int MINOR = 15;
+    public static final int MINOR = 16;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

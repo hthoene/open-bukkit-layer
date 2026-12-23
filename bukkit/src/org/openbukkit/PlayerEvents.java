@@ -156,8 +156,7 @@ final class PlayerEvents {
                 net.kyori.adventure.text.format.NamedTextColor.YELLOW,
                 Component.text(p.getName()));
         if (!Events.listens(PlayerKickEvent.class)) {
-            p.kickLeaveMessage = leave;
-            p.kicked = true;
+            kicked(p, leave);
             return null;
         }
         Component reason = Events.fromJson(str(e, SoulEvents.KickEvent.reason));
@@ -172,10 +171,18 @@ final class PlayerEvents {
                 })
                 .then(() -> {
                     if (!event.isCancelled()) {
-                        p.kickLeaveMessage = event.leaveMessage();
-                        p.kicked = true;
+                        kicked(p, event.leaveMessage());
                     }
                 });
+    }
+
+    /** As on Paper: an open menu of a kicked player closes first, so that the stack on the cursor goes to the inventory. */
+    private static void kicked(VPlayer p, Component leave) {
+        p.kickLeaveMessage = leave;
+        p.kicked = true;
+        if (p.openView != null || NmsMode.running() && NmsMode.pluginMenuView(p.getUniqueId()) != null) {
+            p.closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason.CANT_USE);
+        }
     }
 
     private static Events.State statistic(MemorySegment e) {

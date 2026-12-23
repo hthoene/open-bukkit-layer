@@ -889,13 +889,17 @@ public final class NmsMode {
     }
 
     /** Closes the menu a plugin runs that a player sees, with its close event; false when there is none. */
-    static boolean closePluginMenu(UUID player) {
-        return NmsBridge.closePluginMenu(player);
+    static boolean closePluginMenu(UUID player, org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
+        return NmsBridge.closePluginMenu(player, reason);
     }
 
-    /** The server opens a menu of its own for a player: a plugin's menu the player sees ends. */
-    static void dropPluginMenu(UUID player) {
-        NmsBridge.dropPluginMenu(player);
+    /**
+     * The server opens a menu of its own for a player, or the player leaves: a plugin's menu the
+     * player sees ends, {@code quiet} without its close event.
+     */
+    static void dropPluginMenu(
+            UUID player, org.bukkit.event.inventory.InventoryCloseEvent.Reason reason, boolean quiet) {
+        NmsBridge.dropPluginMenu(player, reason, quiet);
     }
 
     /** Sends a player's open menu again under a new title ({@code CraftInventoryView.sendInventoryTitleChange}). */

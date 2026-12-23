@@ -171,6 +171,7 @@ public final class BehavePlugin extends JavaPlugin {
             }
             case "genworld" -> GenWorlds.run(a);
             case "shop" -> shops.run(a);
+            case "model" -> model();
             case "large" -> LargeItems.run(a[0], fixture.a(), fixture.world());
             case "death" -> DeathItems.run(a, fixture.a(), fixture.world(), fixture);
             default -> Map.of("error", "unknown command " + cmd);
@@ -182,7 +183,9 @@ public final class BehavePlugin extends JavaPlugin {
 
     /**
      * {@code call <target> <method> [args]}: one call with arguments parsed from the words. In an
-     * event's handler {@code event} is the event and {@code shot} the projectile of a bow's.
+     * event's handler {@code event} is the event, {@code shot} the projectile of a bow's and
+     * {@code eitem} the item of an enchantment or a hopper's move; {@code enchants clear} and
+     * {@code enchants <name> <level>} change the enchantments the event adds.
      */
     Object call(String[] a) {
         // "@tag=" where ":" separates the words (a policy's calls)
@@ -196,6 +199,22 @@ public final class BehavePlugin extends JavaPlugin {
         } else if (a[0].equals("shot") && current instanceof org.bukkit.event.entity.EntityShootBowEvent shoot) {
             target = shoot.getProjectile();
             api = org.bukkit.entity.Entity.class;
+        } else if (a[0].equals("eitem")) {
+            target = current instanceof org.bukkit.event.enchantment.EnchantItemEvent enchant
+                    ? enchant.getItem()
+                    : ((org.bukkit.event.inventory.InventoryMoveItemEvent) current).getItem();
+            api = ItemStack.class;
+        } else if (a[0].equals("enchants")
+                && current instanceof org.bukkit.event.enchantment.EnchantItemEvent enchant) {
+            var adds = enchant.getEnchantsToAdd();
+            if (a[1].equals("clear")) {
+                adds.clear();
+            } else {
+                adds.put(
+                        org.bukkit.Registry.ENCHANTMENT.getOrThrow(NamespacedKey.minecraft(a[1])),
+                        Integer.parseInt(a[2]));
+            }
+            return Map.of("enchants", adds.size());
         }
         if (api == null) {
             return Map.of("error", "unknown target " + a[0]);
@@ -293,6 +312,29 @@ public final class BehavePlugin extends JavaPlugin {
             return NO;
         }
         return NO;
+    }
+
+    /** The model data of the item in the player's hand as its meta gives it, and through a copy of the meta. */
+    private Map<String, Object> model() {
+        ItemStack held = fixture.a().getInventory().getItemInMainHand();
+        ItemStack copy = held.clone();
+        copy.setItemMeta(copy.getItemMeta());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("copy", held.isSimilar(copy));
+        var meta = held.getItemMeta();
+        out.put("saved", held.isSimilar(ItemStack.deserialize(held.serialize())));
+        out.put("has", meta.hasCustomModelData() + " " + meta.hasCustomModelDataComponent());
+        if (meta.hasCustomModelData()) {
+            out.put("data", meta.getCustomModelData());
+        }
+        var model = meta.getCustomModelDataComponent();
+        out.put("component", model.getFloats() + " " + model.getFlags() + " " + model.getStrings());
+        ItemStack plain = new ItemStack(held.getType());
+        var one = plain.getItemMeta();
+        one.setCustomModelData(1);
+        plain.setItemMeta(one);
+        out.put("like one", held.isSimilar(plain));
+        return out;
     }
 
     private Map<String, Object> coverage() {

@@ -139,6 +139,27 @@ def living(calls, slot, open_step=None):
             f"a !click {slot}", "wait 0.3", f"a !drag {slot + 1} {slot + 2}", "wait 0.3", "a !close", "wait 0.5"]
 
 
+# An enchanting table with a sword and lapis lazuli in it, its first offer taken, everything back in the inventory.
+def enchant(*handler):
+    return ["con setblock 1 200 1 enchanting_table", survival(), "bh call playerInventory clear", "bh call playerA setLevel 30",
+            "bh call playerA setEnchantmentSeed 42", give("DIAMOND_SWORD"), give("LAPIS_LAZULIx10", 1), *handler, "wait 0.3",
+            "a !use 1 200 1 1", "wait 0.5", "a !shift 29", "wait 0.3", "a !shift 30", "wait 0.5", "a !button 0", "wait 0.5",
+            "a !close", "wait 0.5", "bh call playerInventory getContents", "bh call playerA getLevel"]
+
+
+def held(pos, *stacks):
+    """Says which of the stacks (`slot item count`) a container holds."""
+    return [f"con execute if items block {pos} container.{slot} {item}[count={count}] run say {slot} {item} {count}"
+            for slot, item, count in stacks]
+
+
+# A stack of 10 on the cursor over a chest, dragged over `slots`, then closed.
+def dragged(slots, *handler):
+    return [survival(), "bh call playerInventory clear", give("DIRTx10"), give("DIRTx62", 2), *handler, "wait 0.3",
+            "a !use 2 200 2 1", "wait 0.5", "a !click 54", "wait 0.3", f"a !drag {slots}", "wait 0.5", "a !close", "wait 0.5",
+            "bh call playerInventory getContents"]
+
+
 STATIONS = ("crafting_table", "furnace", "brewing_stand", "shulker_box", "enchanting_table", "anvil", "loom", "stonecutter",
             "smithing_table", "grindstone[face=floor]", "cartography_table", "dispenser", "beacon")
 # Menus a plugin opens: the item a player puts in, its slot, the slots before the player's own.
@@ -373,6 +394,48 @@ SCENARIOS = [
         "wait 0.5", "bh death count", "con kill @e[type=item]", "bh call playerInventory clear"]}
       for menu, use in (("menu", ("a !use 1 200 1 1", "wait 0.5", "a !click 54")), ("own", ("a !click 36",)))
       for how, leave in (("leave", ("rejoin",)), ("kick", ("bh call playerA kickPlayer bye", "wait 0.5", "rejoin")))),
+    *({"name": f"enchant-{name}", "events": ("EnchantItemEvent",), "steps": enchant(
+        *([inside("EnchantItemEvent", *calls)] if calls else ()))} for name, calls in (
+        ("plain", ()), ("adds", ("enchants sharpness 3",)), ("replaces", ("enchants clear", "enchants knockback 2")),
+        ("none", ("enchants clear",)), ("cost-high", ("event setExpLevelCost 40",)), ("cost-low", ("event setExpLevelCost 1",)),
+        ("item", ("event setItem IRON_SWORD",)), ("item-cancel", ("event setItem IRON_SWORD", "cancel")),
+        ("item-type", ("eitem setType GOLDEN_SWORD",)), ("item-type-cancel", ("eitem setType GOLDEN_SWORD", "cancel")))),
+    # A plugin gives a hopper or a dropper another stack to move.
+    *({"name": f"move-hopper-{name}", "events": ("InventoryMoveItemEvent",), "steps": [
+        "con setblock 0 200 -5 stone", inside("InventoryMoveItemEvent", *calls), "con setblock 0 201 -5 hopper[facing=down]",
+        'con setblock 0 202 -5 chest{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}', "wait 2.5",
+        *held("0 201 -5", (0, "diamond", 2), (0, "stone", 2), (1, "stone", 2), (0, "stone", 3), (0, "stone", 5)),
+        *held("0 202 -5", *((0, "stone", n) for n in (1, 2, 3)))]}
+      for name, calls in (("item", ("event setItem DIAMONDx2",)), ("amount", ("event setItem STONEx3",)),
+                          ("empty", ("event setItem AIR",)))),
+    *({"name": f"move-dropper-{name}", "events": ("InventoryMoveItemEvent",), "steps": [
+        "con setblock 0 201 -5 barrel", 'con setblock 0 200 -5 dropper[facing=up]{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}',
+        inside("InventoryMoveItemEvent", *calls), "con setblock 1 200 -5 redstone_block", "wait 1",
+        *held("0 201 -5", (0, "diamond", 2), (0, "stone", 1)), *held("0 200 -5", *((0, "stone", n) for n in (1, 2, 3)))]}
+      for name, calls in (("item", ("event setItem DIAMONDx2",)), ("plain", ("event getItem",)))),
+    *({"name": f"drag-{name}", "events": MENU_ACTIONS, "steps": dragged(slots, *(
+        [inside("InventoryDragEvent", *calls)] if calls else ()))} for name, slots, calls in (
+        ("reads", "55 57 58", ("event getCursor", "event getOldCursor", "event getNewItems", "playerA getItemOnCursor")),
+        ("filled", "55 56", ()), ("one-slot", "55", ()), ("cursor", "55 57 58", ("event setCursor GOLD_INGOTx2",)),
+        ("cursor-empty", "55 57 58", ("event setCursor null",)),
+        ("cursor-cancel", "55 57 58", ("event setCursor GOLD_INGOTx2", "cancel")),
+        ("player-cursor", "55 57 58", ("playerA setItemOnCursor EMERALDx7", "playerA getItemOnCursor")))),
+    # A menu closed or replaced inside a click: the clicks the client sent with it no longer meet the old menu.
+    *({"name": f"click-then-{name}", "events": MENU_ACTIONS, "steps": [
+        survival(), "bh call playerInventory clear", give("STONEx5"), give("DIRTx7", 1), inside("InventoryClickEvent", call), "wait 0.3",
+        "a !use 2 200 2 1", "wait 0.5", "a !clicks 54 55 56 57", "wait 1", "a !close", "wait 0.5",
+        "bh call playerInventory getContents"]} for name, call in (("close", "playerA closeInventory"), ("open", OPEN_MENU))),
+    # The item a plugin puts into the drop event drops, also for Player.dropItem.
+    *({"name": f"drop-changed-{name}", "events": ("PlayerDropItemEvent",), "steps": [
+        "con kill @e[type=item]", survival(), "bh call playerInventory clear", give("STONEx10"),
+        inside("PlayerDropItemEvent", "drop setItemStack OAK_LOGx3"), step, "wait 0.5", "bh call playerInventory getItem 0", *(
+            f'con execute if entity @e[type=item,nbt={{Item:{{id:"minecraft:{item}",count:{count}}}}}] run say {item} {count}'
+            for item, count in (("oak_log", 3), ("stone", 1), ("stone", 10))), "con kill @e[type=item]"]}
+      for name, step in (("key", "a !drop"), ("api", "bh call playerA dropItem true"), ("api-one", "bh call playerA dropItem false"))),
+    *({"name": f"model-data-{name}", "steps": [
+        f"con item replace entity pt00000 weapon.mainhand with stick[custom_model_data={{{data}}}]", "wait 0.3", "bh model"]}
+      for name, data in (("one", "floats:[1f]"), ("floats", "floats:[1f,2f]"), ("strings", 'strings:["a"]'),
+                         ("all", 'floats:[1f],flags:[true],strings:["a"],colors:[255]'), ("empty", ""))),
     {"name": "menus-close-next", "events": MENU_EVENTS, "steps": [
         "con setblock 1 200 1 barrel", "a !use 1 200 1 1", "wait 0.5", "a !use 2 200 2 1", "wait 0.5",
         "bh call playerA openWorkbench null true", "wait 0.5", "a !use 1 200 1 1", "wait 0.5",

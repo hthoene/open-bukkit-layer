@@ -932,6 +932,11 @@ final class Events {
         private Quit(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
+            if (NmsMode.running()) {
+                // Paper: the menu closes before the quit event.
+                NmsMode.dropPluginMenu(
+                        player.getUniqueId(), org.bukkit.event.inventory.InventoryCloseEvent.Reason.CANT_USE, false);
+            }
             message = fromJson(str(e, SoulEvents.PlayerJoinEvent.message));
             event = player.kicked
                     ? new PlayerQuitEvent(player, player.kickLeaveMessage, PlayerQuitEvent.QuitReason.KICKED)

@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.52, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.53, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
@@ -553,7 +553,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record DragEvent: layout, size and field offsets. */
     public static final class DragEvent {
         private DragEvent() {}
-        public static final long SIZE = 88;
+        public static final long SIZE = 112;
         public static final long header = 0;
         public static final long player = 16;
         public static final long menu_type = 32;
@@ -561,6 +561,8 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
         public static final long drag = 64;
         public static final long cursor = 72;
         public static final long flags = 80;
+        public static final long results = 88;
+        public static final long rest = 104;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -571,7 +573,9 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             MemoryLayout.paddingLayout(4),
             JAVA_LONG.withName("cursor"),
             JAVA_INT.withName("flags"),
-            MemoryLayout.paddingLayout(4)).withName("DragEvent");
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Items.LAYOUT.withName("results"),
+            JAVA_LONG.withName("rest")).withName("DragEvent");
     }
 
     /** Record CraftPrepareEvent: layout, size and field offsets. */
@@ -716,13 +720,15 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record EnchantEvent: layout, size and field offsets. */
     public static final class EnchantEvent {
         private EnchantEvent() {}
-        public static final long SIZE = 80;
+        public static final long SIZE = 96;
         public static final long header = 0;
         public static final long player = 16;
         public static final long pos = 32;
         public static final long item = 48;
         public static final long cost = 56;
         public static final long enchantments = 64;
+        public static final long button = 80;
+        public static final long enchantments_out = 88;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -732,7 +738,10 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             JAVA_LONG.withName("item"),
             JAVA_INT.withName("cost"),
             MemoryLayout.paddingLayout(4),
-            SoulCore.Str.LAYOUT.withName("enchantments")).withName("EnchantEvent");
+            SoulCore.Str.LAYOUT.withName("enchantments"),
+            JAVA_INT.withName("button"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("enchantments_out")).withName("EnchantEvent");
     }
 
     /** Record BrewEvent: layout, size and field offsets. */

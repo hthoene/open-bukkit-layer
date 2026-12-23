@@ -608,6 +608,15 @@ SCENARIOS = [
     {"name": "remove-container-api", "events": KILL_EVENTS, "steps": [s for kind in ("chest_minecart", "hopper_minecart", "oak_chest_boat") for s in (
         f"con summon {kind} 5 201 5 " + KILL_DATA["chest_minecart"], "bh call @tag:bkill remove", "con kill @e[type=item]")]},
     {"name": "open-furnace-api", "steps": ["bh call playerA openInventory @tile:7,200,-7", "wait 0.5", "a !close"]},
+    # A listener removes the lying item a hopper or a hopper minecart is about to take, without cancelling the event:
+    # it is in the hopper then, once.
+    *[{"name": f"hopper-pickup-removed-{name}", "distinct": True, "events": ("InventoryPickupItemEvent", "EntityRemoveEvent"), "steps": [
+        "con kill @e[type=item]", hopper, "bh policy InventoryPickupItemEvent call:@tag=bdrop:remove",
+        "con summon item 0.5 201 -4.5 {Tags:[\"bdrop\"],Item:{id:\"minecraft:stone\",count:3},Motion:[0.0,0.0,0.0]}",
+        "wait 2", f"bh call playerA openInventory {holder}", "wait 0.5", "bh call top getContents", "a !close"]}
+      for name, hopper, holder in (
+        ("block", "con setblock 0 200 -5 hopper", "@tile:0,200,-5"),
+        ("cart", "con summon hopper_minecart 0.5 200 -4.5 {Tags:[\"bhop\"],NoGravity:1b}", "@tag:bhop"))],
     # Every search of a hopper and of a hopper minecart: how often depends on the harness, so only the different ones count.
     {"name": "hopper-search", "distinct": True, "events": HOPPER_EVENTS, "steps": ["con kill @e[type=item]",
         "con setblock 0 201 -5 chest", "con setblock 0 202 -5 hopper[facing=down]",

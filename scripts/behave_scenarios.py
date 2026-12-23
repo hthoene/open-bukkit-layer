@@ -155,6 +155,14 @@ TOP_READS = ("getType", "getSize", "getContents", "getStorageContents", "getItem
 VIEW_SLOTS = (0, 1, 2, 3, 4, 5, 8, 9, 10, 17, 18, 26, 27, 30, 31, 32, 34, 35, 36, 37, 38, 39, 40, 44, 45, 46, 50, 53, 54, 55, 56, 62)
 CRAFTER_API = ["bh call playerA openInventory @tile:1,200,1", "wait 0.5", "a !close"]
 MENU_EVENTS = ("BlockLockCheckEvent", "PrepareItemCraftEvent", "InventoryOpenEvent", "InventoryCloseEvent")
+# A player that may not pick up items, three stones at its feet and what is left of them and of its inventory.
+PICKUP_EVENTS = ("PlayerAttemptPickupItemEvent", "PlayerPickupItemEvent", "EntityPickupItemEvent", "PlayerPickupArrowEvent",
+                 "PlayerPickupExperienceEvent", "PlayerExpChangeEvent")
+NO_PICKUP = [survival(), "con kill @e[type=item]", "bh call playerA setCanPickupItems false"]
+AT_FEET = ('con execute at pt00000 run summon item ~ ~ ~ {Tags:["bpick"],Item:{id:"minecraft:stone",count:3},Motion:[0.0,0.0,0.0]}', "wait 1")
+PICKUP_LEFT = ("con execute if entity @e[tag=bpick] run say lies there", 'con execute as @e[tag=bpick] run data get entity @s Item',
+               "con execute as @e[tag=bpick] run data get entity @s PickupDelay",
+               "bh call playerA getCanPickupItems", "bh call playerInventory getContents")
 CLICK_EVENTS = ("InventoryClickEvent", "InventoryDragEvent", "PlayerDropItemEvent", "ItemSpawnEvent", "EntityPickupItemEvent")
 RESULT_EVENTS = (*MENU_EVENTS, "InventoryClickEvent", "InventoryDragEvent", "CraftItemEvent")
 HOPPER_EVENTS = ("HopperInventorySearchEvent", "InventoryMoveItemEvent", "InventoryPickupItemEvent")
@@ -1569,6 +1577,44 @@ SCENARIOS = [
     {"name": "item-pickup-cancel", "steps": [survival(), "bh policy EntityPickupItemEvent cancel",
                                              "bh call item setPickupDelay 0", "bh call playerA teleport 5.5,200,5.5",
                                              "wait 2"]},
+    # Player.setCanPickupItems(false): the item stays as it is, its events start cancelled and a listener may allow them.
+    *[{"name": f"no-pickup-{name}", "distinct": True, "events": PICKUP_EVENTS, "steps": [
+        *NO_PICKUP, *before, *AT_FEET, *PICKUP_LEFT, "bh policy clear", "bh call playerA setCanPickupItems true", "wait 1", *PICKUP_LEFT]}
+      for name, before in (
+        ("item", ()),
+        ("creative", ("bh call playerA setGameMode CREATIVE",)),
+        ("full", ("con item replace entity pt00000 container.0 with stone 62", "con give pt00000 dirt 2240")),
+        ("attempt-cancel", ("bh policy PlayerAttemptPickupItemEvent cancel",)),
+        ("allow-player-event", ("bh policy PlayerPickupItemEvent uncancel",)),
+        ("allow-entity-event", ("bh policy EntityPickupItemEvent uncancel",)),
+        ("allow-both", ("bh policy PlayerPickupItemEvent uncancel", "bh policy EntityPickupItemEvent uncancel")),
+        ("allow-inside", (inside("PlayerAttemptPickupItemEvent", "playerA setCanPickupItems true"),)),
+        *((f"block-inside-{which}", ("bh call playerA setCanPickupItems true",
+                                     inside(event, "playerA setCanPickupItems false")))
+          for which, event in (("attempt", "PlayerAttemptPickupItemEvent"), ("player-event", "PlayerPickupItemEvent"))))],
+    # The other player still picks up; arrows, tridents and orbs do not ask.
+    {"name": "no-pickup-other-player", "distinct": True, "events": PICKUP_EVENTS, "steps": [
+        *NO_PICKUP, survival("playerB"), *AT_FEET, *PICKUP_LEFT, "con tp pt00001 pt00000", "wait 1", *PICKUP_LEFT,
+        "bh call playerB getCanPickupItems", "con clear pt00001 stone"]},
+    *[{"name": f"no-pickup-{kind}", "distinct": True, "events": PICKUP_EVENTS, "steps": [
+        *NO_PICKUP, "bh call playerB setGameMode SPECTATOR", f"con summon {kind} 5.5 201 5.5 {data}", "wait 1.5",
+        "con tp pt00000 5.5 200 5.5", "wait 1.5",
+        f"con execute if entity @e[type={kind}] run say lies there", "bh call playerInventory getContents",
+        "bh call playerA getTotalExperience", f"con kill @e[type={kind}]"]}
+      for kind, data in (("arrow", "{pickup:1b}"), ("trident", "{pickup:1b}"), ("experience_orb", "{Value:5s}"))],
+    # What a player keeps: another game mode, another world, its saved data and a death, not a new join.
+    {"name": "no-pickup-kept", "distinct": True, "events": PICKUP_EVENTS, "steps": [
+        *NO_PICKUP, *(s for step in (
+            ("bh call playerA setGameMode ADVENTURE",), ("bh call playerA saveData", "bh call playerA loadData"),
+            ("bh call playerA teleport 0.5,200,0.5,world_nether", "wait 1", "bh call playerA teleport 0.5,200,0.5,world", "wait 1"),
+            DIE, ("rejoin", "wait 1", survival())) for s in (*step, *AT_FEET, *PICKUP_LEFT, "con kill @e[type=item]"))]},
+    # The same call for a mob.
+    *[{"name": f"mob-pickup-{can}", "distinct": True, "events": PICKUP_EVENTS, "steps": [
+        "con kill @e[type=item]", f'con summon zombie 5.5 200 5.5 {{Tags:["bmob"],NoAI:1b,CanPickUpLoot:{had}}}',
+        "bh call @tag:bmob getCanPickupItems", f"bh call @tag:bmob setCanPickupItems {can}", "bh call @tag:bmob getCanPickupItems",
+        'con summon item 5.5 200 5.5 {Tags:["bpick"],Item:{id:"minecraft:iron_sword",count:1},Motion:[0.0,0.0,0.0]}', "wait 1",
+        "con execute if entity @e[tag=bpick] run say lies there", "con data get entity @e[tag=bmob,limit=1] equipment",
+        "con kill @e[tag=bmob]"]} for can, had in (("true", "0b"), ("false", "1b"))],
     {"name": "mount-api", "steps": ["bh call cart addPassenger @pig", "bh call cart eject", "bh call pig addPassenger @playerA",
                                     "wait 1", "bh call playerA leaveVehicle"]},
     {"name": "hanging", "steps": ["con setblock 1 200 -2 stone", give("ITEM_FRAME"), "a !use 1 200 -2 3", "wait 1"]},

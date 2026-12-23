@@ -509,6 +509,16 @@ final class WorldEvents {
                     : !Events.listens(BlockPistonRetractEvent.class)) {
                 return null;
             }
+            if (!extend && !moved.isEmpty()) {
+                // Paper names the way the pulled blocks go, else the piston's face.
+                dir = dir.getOppositeFace();
+            } else if (!extend
+                    && SoulEvents.hostMinor() >= 67 // older servers never name the pulled blocks
+                    && piston.getType() == org.bukkit.Material.STICKY_PISTON
+                    && !piston.getRelative(dir, 2).getType().isAir()) {
+                // Paper has no event for a sticky piston that leaves the block in front of it.
+                return null;
+            }
             return new Piston(
                     e,
                     extend
@@ -578,8 +588,12 @@ final class WorldEvents {
         /** The blocks this event took out ({@link Followed#keep}). */
         private final boolean[] taken;
 
-        Explode(MemorySegment e, Event event, List<Block> list) {
+        /** Whether a dragon flies through the blocks: they drop with the yield a plugin sets. */
+        private final boolean flight;
+
+        Explode(MemorySegment e, Event event, List<Block> list, boolean flight) {
             super(e, event);
+            this.flight = flight;
             this.list = list;
             this.original = List.copyOf(list);
             this.taken = new boolean[original.size()];
@@ -622,7 +636,11 @@ final class WorldEvents {
                             ? ExplosionResult.DESTROY
                             : ExplosionResult.KEEP;
             Entity source = entity(w, uuid(e, SoulEvents.ExplodeEvent.source), null);
-            float yield = result == ExplosionResult.DESTROY && radius > 0 && decays(w, source) ? 1.0f / radius : 1.0f;
+            // The blocks a dragon flies through come with a radius of 0: they drop nothing.
+            boolean flight = source instanceof org.bukkit.entity.EnderDragon && radius == 0;
+            float yield = flight
+                    ? 0
+                    : result == ExplosionResult.DESTROY && radius > 0 && decays(w, source) ? 1.0f / radius : 1.0f;
             Event event;
             if (source != null) {
                 if (!Events.listens(EntityExplodeEvent.class)) {
@@ -652,7 +670,7 @@ final class WorldEvents {
                 event = new BlockExplodeEvent(
                         block(w, p), VBlockState.create(w, p[0], p[1], p[2], Math.max(state, 0)), list, yield, result);
             }
-            return new Explode(e, event, list);
+            return new Explode(e, event, list, flight);
         }
 
         /**
@@ -676,6 +694,10 @@ final class WorldEvents {
          */
         @Override
         void after() {
+            if (flight) {
+                float yield = ((EntityExplodeEvent) event).getYield();
+                header.set(JAVA_FLOAT, SoulEvents.ExplodeEvent.radius, yield > 0 ? 1.0f / yield : 0);
+            }
             boolean whole = list.equals(original);
             if (whole && !changed) {
                 return;

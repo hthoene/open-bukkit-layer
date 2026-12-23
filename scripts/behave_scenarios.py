@@ -722,6 +722,40 @@ def blocks(*at):
     return [f"bh call @block:{p} getBlockData" for p in at]
 
 
+def retract(name, front, *then, wait="wait 1", piston="sticky_piston"):
+    """The event of a piston at 5 210 5 facing east that extends into the blocks and loses its power."""
+    return {"name": f"piston-retract-{name}", "events": ("BlockPistonRetractEvent",),
+            "steps": [f"con setblock 5 210 5 {piston}[facing=east]", *(f"con setblock {at} {block}" for at, block in front),
+                      "con setblock 5 210 4 redstone_block", wait, *then, "con setblock 5 210 4 air", "wait 1",
+                      *blocks("5,210,5", "6,210,5", "7,210,5"), "con fill 5 210 4 9 212 6 air", *QUIET_ITEM_KILL]}
+
+
+# What a retracting piston pulls, and where Paper has no event for it.
+RETRACTS = [
+    retract("pull", [("6 210 5", "stone")]),
+    retract("slime", [("6 210 5", "slime_block"), ("6 211 5", "stone"), ("6 210 6", "oak_planks")]),
+    retract("nothing", []),
+    retract("blocked", [], "con setblock 7 210 5 obsidian"),
+    retract("glazed", [], "con setblock 7 210 5 white_glazed_terracotta"),
+    retract("plain", [("6 210 5", "stone")], piston="piston"),
+]
+
+
+def dragon(name, *before):
+    """A gold block and a chest in a hovering ender dragon: the phase without attacks, a sitting one breathes on the fixtures."""
+    return {"name": f"dragon-blocks-{name}", "events": ("EntityExplodeEvent",),
+            "steps": ["con setblock 5 216 5 gold_block", 'con setblock 6 216 5 chest{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}',
+                      "con setblock 5 216 6 obsidian", *before, "con summon ender_dragon 5.5 215 5.5 {Tags:[bdragon]}", "wait 0.5",
+                      "bh policy clear", "con execute as @e[tag=bdragon] run data merge entity @s {NoAI:1b}",
+                      *blocks("5,216,5", "6,216,5", "5,216,6"),
+                      *(f'con execute if entity @e[type=item,nbt={{Item:{{id:"minecraft:{i}"}}}}] run say {i}' for i in ("gold_block", "chest", "stone")),
+                      "con tp @e[tag=bdragon] 5 -500 5", "con kill @e[tag=bdragon]", "con fill 5 216 5 6 216 6 air", *QUIET_ITEM_KILL]}
+
+
+# The blocks a dragon flies through: gone without drops, with the yield a plugin sets, or kept.
+DRAGON_BLOCKS = [dragon("pass"), dragon("yield", "bh policy EntityExplodeEvent set:setYield:1")]
+
+
 WIRES = ["con setblock 4 200 1 redstone_wire", "con setblock 5 200 1 redstone_wire", "con setblock 6 200 1 redstone_wire", "con setblock 7 200 1 redstone_lamp"]
 CANCEL_AT = "bh policy BlockPhysicsEvent at:{}:call:cancel"
 DROPPED = [f'con execute if entity @e[type=item,nbt={{Item:{{id:"minecraft:{i}",count:{n}}}}}] run say {i} {n}'
@@ -2758,6 +2792,8 @@ SCENARIOS = [
           ("entity", ("@tag=bent setHealth 3", "@tag=bent getHealth", "playerA setLevel 7", "playerA getLevel",
                       "playerInventory setItem 5 DIRTx2", "playerInventory getItem 5")))),
     *PHYSICS,
+    *RETRACTS,
+    *DRAGON_BLOCKS,
     *MOB_DETAILS,
     *({"name": f"loot-event-{kind}", "steps": [
         "bh call playerInventory setItem 3 STONEx5",

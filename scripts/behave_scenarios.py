@@ -673,6 +673,8 @@ GOT_ON_ARRIVAL = [f"playerA {m}" for m in (
 GONE, PICKED_GONE, DROP = "@tag=bgone remove", "eentity remove", "world dropItem 4.5,201,-3.5"
 HOPPERS = {"block": ("con setblock 0 200 -5 hopper{Items:[%s]}", "@tile:0,200,-5"),
            "cart": ('con summon hopper_minecart 0.5 200 -4.5 {Tags:["bhop"],NoGravity:1b,Items:[%s]}', "@taginv:bhop")}
+# The blocks around 1 200 1: with glass there only the fire above it burns it.
+BESIDE = ("0 200 1", "2 200 1", "1 200 0", "1 200 2")
 OWN_MORE = "@tile=0,200,-5 addItem EMERALDx6"
 ALMOST_FULL = ",".join(['{Slot:0b,id:"minecraft:emerald",count:61}', *('{Slot:%db,id:"minecraft:dirt",count:64}' % i for i in range(1, 5))])
 NAMED = ',components:{"minecraft:custom_name":{text:"Kept",color:"red"},"minecraft:enchantments":{"minecraft:unbreaking":2}}'
@@ -1448,8 +1450,8 @@ SCENARIOS = [
          ("con setblock 1 200 -1 air", "wait 0.5", "con setblock 1 200 0 air")),
         ("physics", "BlockPhysicsEvent", 0, ("dug setType AIR", f"{DROP} TORCH"), ("con setblock 1 200 1 torch",),
          ("bh call @state:1,199,1 setType AIR", "bh call @last update true", "wait 0.5"), ("con setblock 1 199 1 stone",)),
-        ("burn", "BlockBurnEvent", 0, ("dug setType AIR", f"{DROP} OAK_LEAVES"), ("con setblock 1 200 1 oak_leaves[persistent=true]",),
-         ("con setblock 1 201 1 fire", "con tick sprint 1200", "wait 5"), ("con setblock 1 201 1 air",)),
+        ("burn", "BlockBurnEvent", 0, ("dug setType AIR", f"{DROP} OAK_LEAVES"), (*(f"con setblock {p} glass" for p in BESIDE), "con setblock 1 200 1 oak_leaves[persistent=true]"),
+         ("con setblock 1 201 1 fire", "con tick sprint 1200", "wait 5"), ("con setblock 1 201 1 air", *(f"con setblock {p} air" for p in BESIDE))),
         ("cart-slot", "VehicleDestroyEvent", 0, ("@taginv=bgone setItem 0 AIR", f"{DROP} STONEx3"),
          ('con summon chest_minecart 5 201 5 {Tags:["bgone"],Items:[{Slot:0b,id:"minecraft:stone",count:3}]}',),
          ("con damage @e[tag=bgone,limit=1] 50 minecraft:generic",), ()),

@@ -133,6 +133,7 @@ public final class BehavePlugin extends JavaPlugin {
             }
             case "reset" -> {
                 recorder.policy.clear();
+                recorder.traced.clear();
                 fixture.reset();
                 yield "ok";
             }
@@ -147,6 +148,10 @@ public final class BehavePlugin extends JavaPlugin {
                 } else {
                     recorder.policy.put(a[0], a[1]);
                 }
+                yield "ok";
+            }
+            case "trace" -> {
+                recorder.traced.add(a[0]);
                 yield "ok";
             }
             case "call" -> call(a);
@@ -204,7 +209,8 @@ public final class BehavePlugin extends JavaPlugin {
      * <item>} sets a result of a finished brew.
      * {@code @state:x,y,z} is a new copy of the block's state, {@code @live:x,y,z} the state that
      * writes through, {@code @last} the one of these before and {@code @copy} its snapshot
-     * inventory. {@code @tile:x,y,z} is a block's live inventory, {@code @taginv:tag} an entity's.
+     * inventory. {@code @tile:x,y,z} is a block's live inventory, {@code @taginv:tag} an entity's,
+     * {@code @block:x,y,z} the block.
      */
     Object call(String[] a) {
         // "@tag=" where ":" separates the words (a policy's calls)
@@ -263,6 +269,10 @@ public final class BehavePlugin extends JavaPlugin {
         if (a[0].startsWith("@tile:") || a[0].startsWith("@tile=")) {
             target = fixture.container(a[0].substring(6));
             api = org.bukkit.inventory.Inventory.class;
+        } else if (a[0].startsWith("@block:") || a[0].startsWith("@block=")) {
+            String[] p = a[0].substring(7).split(",");
+            target = fixture.world().getBlockAt(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+            api = org.bukkit.block.Block.class;
         } else if (a[0].startsWith("@taginv")) {
             target = fixture.tagged(a[0].substring(8), org.bukkit.inventory.Inventory.class);
             api = org.bukkit.inventory.Inventory.class;

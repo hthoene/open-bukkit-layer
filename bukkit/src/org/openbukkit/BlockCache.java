@@ -116,6 +116,43 @@ final class BlockCache {
         }
     }
 
+    /**
+     * The block an event is about and the state the server handed out with it: reads of it need no
+     * host call while none was made since ({@link Native#epoch}). Only the thread that runs the
+     * callback writes and reads it.
+     */
+    private static Thread shownThread;
+
+    private static long shownEpoch = -1;
+    private static int shownWorld;
+    private static int shownX;
+    private static int shownY;
+    private static int shownZ;
+    private static int shownState;
+
+    /** The current callback is about the block at a position, which has {@code state} now. */
+    static void shown(VWorld w, int x, int y, int z, int state) {
+        shownThread = Thread.currentThread();
+        shownWorld = w.id;
+        shownX = x;
+        shownY = y;
+        shownZ = z;
+        shownState = state;
+        shownEpoch = Native.epoch;
+    }
+
+    /** The state {@link #shown} gave for a position, or -1. */
+    static int shown(VWorld w, int x, int y, int z) {
+        return shownEpoch == Native.epoch
+                        && shownX == x
+                        && shownY == y
+                        && shownZ == z
+                        && shownWorld == w.id
+                        && shownThread == Thread.currentThread()
+                ? shownState
+                : -1;
+    }
+
     BlockCache(Source source) {
         this.source = source;
         Arrays.fill(keys, EMPTY);

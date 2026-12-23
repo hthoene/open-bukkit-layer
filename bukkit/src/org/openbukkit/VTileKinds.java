@@ -182,7 +182,12 @@ final class VTileKinds {
 
     /** The state of a block with a block entity: the kind of its block entity type, with its data as the snapshot. */
     static VTileState create(VWorld world, int x, int y, int z, int state) {
-        return of(world, x, y, z, state, NativeAccess.readTile(world, x, y, z));
+        Map<String, Object> data = NativeAccess.tileOrEmpty(world, x, y, z);
+        if (data.isEmpty()) {
+            // A moving piston in its own physics event: its block entity comes right after the block.
+            data.put("id", blockEntityId(Materials.of(state), Map.of()));
+        }
+        return of(world, x, y, z, state, data);
     }
 
     /** The state of a block whose block entity data is {@code nbt} (with its {@code id}). */
@@ -260,7 +265,11 @@ final class VTileKinds {
         } else if (n.endsWith("command_block")) {
             return "minecraft:command_block";
         }
-        return n.equals("spawner") ? "minecraft:mob_spawner" : "minecraft:" + n;
+        return switch (n) {
+            case "spawner" -> "minecraft:mob_spawner";
+            case "moving_piston" -> "minecraft:piston";
+            default -> "minecraft:" + n;
+        };
     }
 
     /** The block state an item would place, from its components; null for an item without a block entity. */

@@ -499,7 +499,7 @@ final class NativeBatch {
         return status;
     }
 
-    /** The block entity's data at a position from binary NBT; null when the server has no such call. */
+    /** The block entity's data at a position from binary NBT, empty without one; null when the server has no such call. */
     static Map<String, Object> blockEntity(World world, int x, int y, int z) {
         if (!Has.BLOCKS) {
             return null;
@@ -508,7 +508,9 @@ final class NativeBatch {
         MemorySegment sink = Native.sink(s);
         int status = SoulBlocks.entity_nbt_bytes(
                 Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), sink);
-        Ctx.check(status, "Block entity NBT");
+        if (!Ctx.found(status, "Block entity NBT")) {
+            return new java.util.LinkedHashMap<>();
+        }
         return BinaryNbt.read(Native.sunkBytes());
     }
 

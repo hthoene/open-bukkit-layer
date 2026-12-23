@@ -271,6 +271,9 @@ final class ActionEventsMore {
         // it in its world); not one unloaded or moved to another world, which lives on (Paper's
         // entity object moves with it).
         VEntity kept = Facades.removing(a.entity().getUniqueId());
+        if (a.entity().getType() != org.bukkit.entity.EntityType.PLAYER) {
+            VPlayerViews.removed(a.entity().getUniqueId());
+        }
         if (a.cause() == SoulEvents.REMOVE_CAUSE_UNLOAD) {
             kept = null;
         }

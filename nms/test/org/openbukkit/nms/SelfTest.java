@@ -116,6 +116,8 @@ public final class SelfTest {
         check(sent.size() == 5, "5 packets on the player's connection, got " + ids);
         check(ids.get(0).equals(ids.get(3)), "bundle delimiters " + ids);
 
+        SelfTestChunkViews.boxes((ShadowLevel) level, host.chunks);
+        SelfTestChunkViews.viewers(host, player);
         valuesAndPaperMembers();
         // Method handles: reflection would resolve every method's types, also getBukkitEntity()'s CraftBukkit ones.
         var lookup = java.lang.invoke.MethodHandles.publicLookup();
@@ -1183,6 +1185,18 @@ public final class SelfTest {
 
     /** A host with three worlds and one player at (1.5, 70, 1.5); records sent packets. */
     static final class FakeHost implements NmsHost {
+        final SelfTestChunkViews.Host chunks = new SelfTestChunkViews.Host();
+
+        @Override
+        public ChunkHost chunks() {
+            return chunks;
+        }
+
+        @Override
+        public boolean chunkLoaded(String dimension, int chunkX, int chunkZ) {
+            return chunks.running;
+        }
+
         private int nextId = 1_000_000;
         volatile UUID creative;
 
@@ -1389,6 +1403,9 @@ public final class SelfTest {
 
         @Override
         public int blockState(String dimension, int x, int y, int z) {
+            if (chunks.running) {
+                return Block.getId(SelfTestChunkViews.Host.block(x, y, z));
+            }
             return 1;
         }
 
@@ -1459,9 +1476,12 @@ public final class SelfTest {
             return java.util.List.of();
         }
 
+        /** The Bukkit player of every mirror while a test sets it. */
+        volatile org.bukkit.entity.Player viewer;
+
         @Override
         public Object bukkitEntity(Object entity) {
-            return null;
+            return viewer;
         }
 
         @Override

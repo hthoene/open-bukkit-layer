@@ -292,11 +292,6 @@ final class ScenarioProbe implements CommandExecutor {
             case "locate_mode" -> LocateProbe.mode(a);
             case "locate_seen" -> LocateProbe.seen();
             case "locate" -> LocateProbe.locate(a);
-            case "edits" -> edits().edits(Bukkit.getPlayerExact(a[0]));
-            case "refuse_mobs" -> edits().mobs(Bukkit.getPlayerExact(a[0]));
-            case "refuse" -> edits().refuse();
-            case "refused" -> edits().refused();
-            case "refused_left" -> edits().left(a[0]);
             case "arrows_mode" -> ArrowProbe.mode(a);
             case "arrows_seen" -> ArrowProbe.seen();
             case "removal_data" ->
@@ -345,6 +340,11 @@ final class ScenarioProbe implements CommandExecutor {
 
     private Object otherQuery(String kind, String[] a) throws ReflectiveOperationException {
         return switch (kind) {
+            case "edits" -> edits().edits(Bukkit.getPlayerExact(a[0]));
+            case "refuse_mobs" -> edits().mobs(Bukkit.getPlayerExact(a[0]));
+            case "refuse" -> edits().refuse();
+            case "refused" -> edits().refused();
+            case "refused_left" -> edits().left(a[0]);
             case "fail_move" -> listen(new FailMoveProbe());
             case "fail_moves" -> FailMoveProbe.take();
             case "allow_flight" -> {

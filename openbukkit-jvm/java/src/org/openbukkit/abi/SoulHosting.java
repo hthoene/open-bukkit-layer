@@ -331,12 +331,14 @@ public final class SoulHosting {
     }
     /** hosting.close_identity [host] (normal). */
     public static int close_identity(int plugin, int identity) {
+        if (Native.CHECKS) WaitGuard.enter("hosting.close_identity");
         Native.bump();
         try {
             return (int) H_close_identity.H.invokeExact(plugin, identity);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

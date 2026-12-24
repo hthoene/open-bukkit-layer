@@ -123,7 +123,7 @@ paper_refusals_scan() {
 
 # Size limits: only the files whose content has not passed this SizeCheck.java.
 size_check() {
-    mapfile -t files < <(find bukkit nms openbukkit-jvm/java compat examples scripts embedding/java/src -name '*.java')
+    mapfile -t files < <(find bukkit nms openbukkit-jvm/java plugin-apis compat examples scripts embedding/java/src -name '*.java')
     unchecked_files size "$(cat scripts/SizeCheck.java "$JAVA_HOME/release" | sha256sum | cut -c1-16)" "${files[@]}"
     if ((${#UNCHECKED[@]} > 0)); then
         "$JAVA" -Xmx256m scripts/SizeCheck.java "${UNCHECKED[@]}"
@@ -155,9 +155,11 @@ step nms "" compile nms "$CLASSPATH_LIBS:$CLASSPATH_MC" nms/src nms/test
 # Paper's additions to Mojang's classes: NMS mode builds each one or lists it as open, and every
 # member it adds resolves (Paper's signature, existing targets).
 step paper-additions "nms" "$JAVA" scripts/PaperAdditions.java "$PAPER_SERVER_JAR" "$MC_SERVER_JAR" "${CLASSES[nms]}" nms/paper-additions.txt
-BUKKIT_CP="${CLASSES[jvm]}:${CLASSES[nms]}:$CLASSPATH_LIBS:$CLASSPATH_MC"
+classes plugin-apis
+step plugin-apis "" compile plugin-apis "$CLASSPATH_LIBS" plugin-apis/src
+BUKKIT_CP="${CLASSES[jvm]}:${CLASSES[nms]}:${CLASSES[plugin-apis]}:$CLASSPATH_LIBS:$CLASSPATH_MC"
 classes bukkit
-step bukkit "jvm nms" compile bukkit "$BUKKIT_CP" bukkit/src bukkit/test
+step bukkit "jvm nms plugin-apis" compile bukkit "$BUKKIT_CP" bukkit/src bukkit/test
 # Signatures (full descriptors): the layer serves the API's, and every older API member that
 # changed is adapted or listed as removed.
 step api-coverage "bukkit" bash scripts/api-coverage.sh --check "${CLASSES[bukkit]}"
@@ -189,6 +191,8 @@ EXAMPLES="examples/hello/src examples/bench/src examples/writeload/src examples/
 classes examples
 # shellcheck disable=SC2086
 step examples "" compile examples "$CLASSPATH_LIBS" $EXAMPLES
+classes examples-pluginapis
+step examples-pluginapis "plugin-apis" compile examples-pluginapis "$CLASSPATH_LIBS:${CLASSES[plugin-apis]}" examples/pluginapis/src
 classes examples-internals
 step examples-internals "bukkit" compile examples-internals "$CLASSPATH_LIBS:$CLASSPATH_MC:${CLASSES[bukkit]}" examples/internals/src \
     examples/internals/stubs

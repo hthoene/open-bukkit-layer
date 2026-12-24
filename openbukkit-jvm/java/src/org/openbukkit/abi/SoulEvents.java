@@ -166,12 +166,14 @@ public final class SoulEvents extends SoulEventsPart1 {
     }
     /** events.publish [host] -> Bool (normal). */
     public static int publish(int plugin, MemorySegment ctx, int identity, int kind, MemorySegment data, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("events.publish");
         Native.bump();
         try {
             return (int) H_publish.H.invokeExact(plugin, ctx, identity, kind, data, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

@@ -403,6 +403,7 @@ final class VEntityObjects {
 
         @Override
         default void setSmall(boolean small) {
+            if (!small && Ctx.offMain() && isSmall()) ((VEntityCommon) (Object) this).growing(2);
             merge(this, "Small", b(small));
         }
 

@@ -306,10 +306,7 @@ final class ActionEventsMore {
         if (!again) {
             VEntityBody.removed(a.entity(), a.cause());
         }
-        List<Event> events = new ArrayList<>();
-        if (!again && Events.listens(EntityRemoveFromWorldEvent.class)) {
-            events.add(new EntityRemoveFromWorldEvent(a.entity(), a.entity().getWorld()));
-        }
+        List<Event> events = new ArrayList<>(2);
         // Paper's ArmorStand.kill removes the stand without a cause: no EntityRemoveEvent.
         boolean standKilled =
                 a.cause() == SoulEvents.REMOVE_CAUSE_DEATH && a.entity() instanceof org.bukkit.entity.ArmorStand;
@@ -339,14 +336,28 @@ final class ActionEventsMore {
             };
             events.add(new EntityRemoveEvent(a.entity(), cause));
         }
+        // As Paper: after the removal event, and the entity is in no world while it runs.
+        boolean leaves = !again && Events.listens(EntityRemoveFromWorldEvent.class);
+        if (leaves) {
+            events.add(new EntityRemoveFromWorldEvent(a.entity(), a.entity().getWorld()));
+        }
         if (events.isEmpty()) {
             if (kept != null && a.held()) keep(kept, a.cause());
             return null;
         }
-        var fire = new EventStates.Fire(a.e(), events, null);
+        var fire = new EventStates.Fire(a.e(), events, null).inTurn();
         VEntity last = kept;
         int cause = a.cause();
-        return last == null ? fire : fire.then(() -> keep(last, cause));
+        if (!leaves || !(a.entity() instanceof VEntityBase leaving)) {
+            return last == null ? fire : fire.then(() -> keep(last, cause));
+        }
+        // A single event has no beginning.
+        leaving.outside = events.size() == 1;
+        return fire.beginning(event -> leaving.outside = event instanceof EntityRemoveFromWorldEvent)
+                .then(() -> {
+                    leaving.outside = false;
+                    if (last != null) keep(last, cause);
+                });
     }
 
     private static Events.State dragon(ActionEvents.A a) {

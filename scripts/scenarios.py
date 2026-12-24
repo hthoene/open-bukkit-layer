@@ -1674,6 +1674,16 @@ synchronization:
 """
 
 FLOWS = [
+    # A listener reads back what it just changed on an entity, itself and in a thread it waits for;
+    # and what calls off the main thread that Paper refuses answer. What is left after a refusal
+    # differs on purpose (scripts/flows-known.txt): the layer refuses before it changes anything.
+    {"name": "Flow: Listener edits and async refusals", "plugins": [], "steps": [
+        "con gamerule spawn_mobs false", "probe edits edits pt00000",
+        "probe ready refuse_mobs pt00000", "wait 2", "probe before refused_left mobs", "probe started refuse", "await 15 refused ~ chest",
+        "probe refused refused", "wait 1",
+        "probe left_mobs refused_left mobs", "probe left_items refused_left items",
+        "probe left_blocks refused_left blocks", "probe spawn_at refused_left spawn_at",
+    ]},
     # spark's API as Paper bundles it, without the spark plugin: FakePlayerPlugin reads it when it
     # enables, then an admin spawns a bot.
     {"name": "Flow: FakePlayerPlugin bots", "plugins": ["FakePlayerPlugin"], "mask": NUMBERS, "steps": [

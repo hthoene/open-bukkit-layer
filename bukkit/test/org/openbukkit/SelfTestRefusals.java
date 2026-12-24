@@ -95,6 +95,10 @@ final class SelfTestRefusals {
         check(
                 refusal(() -> PaperRefusals.blockPlace(1, () -> 0)) == null,
                 "a block set with physics on the main thread is not refused");
+        check(
+                "Cannot move entity off-main".equals(offMain(() -> refusal(PaperRefusals.ENTITY_MOVE::check)))
+                        && refusal(PaperRefusals.ENTITY_MOVE::check) == null,
+                "an entity moved without an event off the main thread refused with Paper's reason");
         java.util.Map<String, Runnable> firing = new java.util.LinkedHashMap<>();
         firing.put("TimeSkipEvent", () -> world.setFullTime(1000));
         firing.put("PaperWorldGameRuleChangeEvent", () -> world.setPVP(true));

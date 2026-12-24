@@ -641,29 +641,49 @@ public abstract class VEntityCommon extends VEntityBase {
             if (queuedSpawn() == null) throw e;
         }
         Object[] data = before;
-        ApiEvents.removing(
-                this,
-                () -> {
-                    // The server announces no removal of an item that never joined the world.
-                    if (unadded && this instanceof org.bukkit.entity.Item) ApiEvents.removedByCall(this);
-                    Ctx.check(
-                            SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove");
-                },
-                () -> {
-                    if (data != null) keepAtRemoval(data);
-                });
+        if (data != null) LEAVING.put(uuid, new Leaving(this, data));
+        try {
+            ApiEvents.removing(
+                    this,
+                    () -> {
+                        // The server announces no removal of an item that never joined the world.
+                        if (unadded && this instanceof org.bukkit.entity.Item) ApiEvents.removedByCall(this);
+                        Ctx.check(
+                                SoulEntities.remove(
+                                        Ctx.current(), Native.scratch().uuid(uuid)),
+                                "Entity.remove");
+                    },
+                    () -> {
+                        if (data != null) keepAtRemoval(data);
+                    });
+        } finally {
+            LEAVING.remove(uuid);
+        }
         if (Ctx.mine()) removedIn = Ctx.outermost;
         if (data == null) spawned(null, null);
         NmsMode.removed(uuid);
     }
 
-    /** {@link #keepData}, and the health as it was at the removal (a converted entity's left with it before). */
+    /** An entity a plugin's {@link #remove} takes out of the world now, with its state before ({@link #dataNow}). */
+    private record Leaving(VEntityCommon entity, Object[] data) {}
+
+    /**
+     * The entities {@link #remove} runs for, by UUID: a thread whose read finds the entity gone
+     * before the removing thread kept its state keeps it itself ({@link #adoptRemoved}).
+     */
+    private static final java.util.Map<UUID, Leaving> LEAVING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** {@link #keepData}, and the health as it was at the removal (a converted entity's left with it before); once for the same {@code data}. */
     private void keepAtRemoval(Object[] data) {
-        keepData(data);
-        if (kept(KEPT_CONVERTED, 0) == 0
-                && data[0] instanceof java.util.Map<?, ?> nbt
-                && nbt.get("Health") instanceof Number n) {
-            keep(SoulEntities.PROP_HEALTH, n.doubleValue());
+        synchronized (data) {
+            if (data[0] == null) return; // another thread's read found it gone and kept it
+            if (kept(KEPT_CONVERTED, 0) == 0
+                    && data[0] instanceof java.util.Map<?, ?> nbt
+                    && nbt.get("Health") instanceof Number n) {
+                keep(SoulEntities.PROP_HEALTH, n.doubleValue());
+            }
+            keepData(data);
+            data[0] = null;
         }
     }
 
@@ -709,53 +729,6 @@ public abstract class VEntityCommon extends VEntityBase {
         return data == null ? null : new LaterNbt(data);
     }
 
-    /** Binary NBT as a map that is parsed at its first use; guarded by the synchronized map around it. */
-    private static final class LaterNbt extends java.util.AbstractMap<String, Object> {
-        private byte[] data;
-        private java.util.Map<String, Object> parsed;
-
-        LaterNbt(byte[] data) {
-            this.data = data;
-        }
-
-        private java.util.Map<String, Object> parsed() {
-            if (parsed == null) {
-                try {
-                    parsed = BinaryNbt.readRoot(data);
-                } catch (java.io.IOException e) {
-                    throw new IllegalStateException("Unreadable entity data", e);
-                }
-                data = null;
-            }
-            return parsed;
-        }
-
-        @Override
-        public Object get(Object key) {
-            return parsed().get(key);
-        }
-
-        @Override
-        public boolean containsKey(Object key) {
-            return parsed().containsKey(key);
-        }
-
-        @Override
-        public Object put(String key, Object value) {
-            return parsed().put(key, value);
-        }
-
-        @Override
-        public Object remove(Object key) {
-            return parsed().remove(key);
-        }
-
-        @Override
-        public java.util.Set<java.util.Map.Entry<String, Object>> entrySet() {
-            return parsed().entrySet();
-        }
-    }
-
     /**
      * The server is about to remove the entity (its removal event, {@link Facades}): this facade
      * keeps the entity's state and answers from it from now on, as Paper's removed entity keeps
@@ -777,8 +750,8 @@ public abstract class VEntityCommon extends VEntityBase {
             if (now == null) return;
             boolean lives = health && this instanceof org.bukkit.entity.LivingEntity;
             double points = lives ? prop(SoulEntities.PROP_HEALTH, 0) : 0;
-            keepData(now, unloaded);
             if (lives) keep(SoulEntities.PROP_HEALTH, points);
+            keepData(now, unloaded);
         } catch (IllegalStateException e) {
             // gone before its event ended: it answers as an entity the layer never read
         }
@@ -799,9 +772,9 @@ public abstract class VEntityCommon extends VEntityBase {
     /** Keeps the data read before a call ({@link #dataNow}) when the entity is gone after it (an armor stand's kill), as Paper's detached entity keeps its fields. */
     final void keepIfGone(Object[] now) {
         if (now != null && removedData == null && goneNow()) {
-            keepData(now);
             // an armor stand a hit breaks answers no health
             if (this instanceof org.bukkit.entity.LivingEntity) keep(SoulEntities.PROP_HEALTH, 0);
+            keepData(now);
         }
     }
 
@@ -829,6 +802,7 @@ public abstract class VEntityCommon extends VEntityBase {
             keep(SoulEntities.PROP_POSE, (Double) data[5]);
         }
         removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
+        // last: other threads answer from the kept state from here on
         removedData = java.util.Collections.synchronizedMap(before);
         share(unloaded);
     }
@@ -881,6 +855,11 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         if (this instanceof org.bukkit.entity.Player) {
             return false;
+        }
+        Leaving leaving = LEAVING.get(uuid);
+        if (leaving != null && goneNow()) {
+            leaving.entity.keepAtRemoval(leaving.data);
+            if (removedData != null) return true;
         }
         VEntityCommon from = REMOVED.get(uuid);
         if (from == null || from == this || from.removedData == null || !sameLife(from)) {

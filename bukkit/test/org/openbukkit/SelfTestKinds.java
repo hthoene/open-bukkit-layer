@@ -328,9 +328,13 @@ final class SelfTestKinds {
         VEntity remover = (VEntity) VEntity.create(world, id, org.bukkit.entity.EntityType.ARMOR_STAND);
         VEntity held = (VEntity) VEntity.create(world, id, org.bukkit.entity.EntityType.ARMOR_STAND);
         VEntity other = (VEntity) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ARMOR_STAND);
-        remover.keepData(
-                new Object[] {new java.util.HashMap<String, Object>(), 0.08, 0.0, 0.5, 1.975, -1.0, 20.0, 0.0, 0.0});
+        java.util.Map<String, Object> data = new java.util.HashMap<>();
+        data.put("Tags", new java.util.ArrayList<>(java.util.List.of("kept")));
+        remover.keepData(new Object[] {data, 0.08, 0.0, 0.5, 1.975, -1.0, 20.0, 0.0, 0.0});
         VEntity.gone(held, new IllegalStateException("not loaded or not found"));
+        check(
+                held.getScoreboardTags().equals(java.util.Set.of("kept")),
+                "a facade that finds its entity gone reads the kept data: " + held.getScoreboardTags());
         boolean otherThrows = false;
         try {
             VEntity.gone(other, new IllegalStateException("not loaded or not found"));

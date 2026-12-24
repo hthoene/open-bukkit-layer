@@ -60,6 +60,33 @@ final class WorldNames {
     }
 
     /**
+     * The name of the world {@code key} no {@code WorldCreator} of this run named (another
+     * plugin's, the configuration's): {@link VWorld#defaultName}, for an extra world whose name
+     * another world of {@code listed} has (minecraft:world_nether next to the Nether) the
+     * {@linkplain #legacyName former name}, and the key when that is taken too. No two worlds
+     * share a name: plugins keep their data under it.
+     */
+    static String unique(String key, boolean extra, Iterable<VWorld> listed) {
+        String name = VWorld.defaultName(key, extra);
+        if (!extra || !taken(key, name, listed)) {
+            return name;
+        }
+        String legacy = legacyName(key);
+        return taken(key, legacy, listed) ? key : legacy;
+    }
+
+    private static boolean taken(String key, String name, Iterable<VWorld> listed) {
+        for (VWorld w : listed) {
+            if (w != null
+                    && w.getName().equalsIgnoreCase(name)
+                    && !w.dimensionKey().equals(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Moves the settings of the world {@code key} from its former name {@code legacy} to
      * {@code name} in bukkit.yml ({@code worlds.<name>}) and spigot.yml ({@code
      * world-settings.<name>}) of {@code dir}. Each file is replaced at once (a crash leaves it

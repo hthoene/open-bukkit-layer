@@ -60,6 +60,9 @@ final class PaperEvents {
     static final int MENU_PLAYER_LEFT = 16;
     static final int MENU_UNUSABLE = 32;
 
+    /** A handler of the event may open and close menus at once ({@code menu_flag.CHANGES} of events 1.76). */
+    static final int MENU_CHANGES = 64;
+
     /** The items whose use throws a projectile ({@code PLAYER_LAUNCH_PROJECTILE}). */
     private static final Set<Material> THROWN = Set.of(
             Material.SNOWBALL,

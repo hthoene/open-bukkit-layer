@@ -185,6 +185,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
                 props,
                 slots,
                 null,
+                VModList.EMPTY,
                 null,
                 new org.bukkit.Location(overworld, 0, 0, 0, yaw, 0),
                 changes.data,
@@ -258,7 +259,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         if (changes == null || f == null) return;
         String nbt = changes.nbt(f.location.getYaw());
         ended = new Final(
-                f.info, f.props, f.slots, f.brand, f.virtualHost, f.location, f.data, nbt, f.attributes, f.records);
+                f.info, f.props, f.slots, f.brand, f.mods, f.virtualHost, f.location, f.data, nbt, f.attributes, f.records);
     }
 
     /** Whether the session ended and this handle answers from its final state. */

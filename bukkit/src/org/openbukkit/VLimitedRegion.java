@@ -415,10 +415,16 @@ public abstract class VLimitedRegion implements LimitedRegion {
     @SuppressWarnings("overloads")
     public boolean generateTree(
             Location at, java.util.Random random, org.bukkit.TreeType type, Consumer<? super BlockState> consumer) {
-        return generateTree(at, random, type, state -> {
-            consumer.accept(state);
-            return true;
-        });
+        return generateTree(
+                at,
+                random,
+                type,
+                consumer == null
+                        ? null
+                        : state -> {
+                            consumer.accept(state);
+                            return true;
+                        });
     }
 
     @Override
@@ -430,10 +436,14 @@ public abstract class VLimitedRegion implements LimitedRegion {
             java.util.function.Predicate<? super BlockState> predicate) {
         int cx = at.getBlockX() >> 4;
         int cz = at.getBlockZ() >> 4;
-        // As on Paper no error: a tree finds no ground outside the area.
-        if (!isInRegion(at)) return false;
+        if (!isInRegion(at)) {
+            throw new IllegalArgumentException("Coordinates " + at.getBlockX() + ", " + at.getBlockY() + ", "
+                    + at.getBlockZ() + " are not in the region");
+        }
         List<Trees.Placed> changes;
-        if (cx == chunkX && cz == chunkZ) {
+        if (type == org.bukkit.TreeType.CHORUS_PLANT) {
+            changes = ChorusTree.plan(at, random, this::stateAt);
+        } else if (cx == chunkX && cz == chunkZ) {
             changes = Trees.plan(null, at, random, type, true, blocks, originX(), minY, originZ());
         } else {
             try (Arena arena = Arena.ofConfined()) {

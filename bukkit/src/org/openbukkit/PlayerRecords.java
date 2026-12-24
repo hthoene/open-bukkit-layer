@@ -35,8 +35,21 @@ final class PlayerRecords {
     /** The obtained criteria of each advancement, with when they were obtained (epoch milliseconds). */
     private final Map<String, Map<String, Long>> advancements = new HashMap<>();
 
+    /** The values of statistics it does not have. */
+    private final java.util.function.ToIntFunction<String> others;
+
     PlayerRecords(String text) {
+        this(text, criteria -> 0);
+    }
+
+    private PlayerRecords(String text, java.util.function.ToIntFunction<String> others) {
         this.text = text;
+        this.others = others;
+    }
+
+    /** The saved statistics of a player that is in no world; they stay as they are in its file. */
+    static PlayerRecords saved(UUID player) {
+        return new PlayerRecords(null, criteria -> VOfflinePlayer.savedStatistic(player, criteria));
     }
 
     /** Looks whether a plugin's class file names one of the methods. */
@@ -99,7 +112,7 @@ final class PlayerRecords {
     /** A statistic by its criteria name ({@link VStatistics}). */
     synchronized int statistic(String criteria) {
         read();
-        return statistics.getOrDefault(criteria, 0);
+        return statistics.computeIfAbsent(criteria, others::applyAsInt);
     }
 
     synchronized void statistic(String criteria, int value) {

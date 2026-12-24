@@ -34,6 +34,7 @@ import org.bukkit.entity.Warden;
 import org.bukkit.entity.minecart.ExplosiveMinecart;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.abi.SoulEvents;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -156,6 +157,7 @@ final class VEntityTraits {
         if (kept != null) {
             return kept;
         }
+        if (v.draft != null) return Api.number(VEntityGameActs.value(e, prop, what));
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Value.SIZE);
         VEntityBase.checkLiveHandle(v);
@@ -332,7 +334,7 @@ final class VEntityTraits {
             return sitting(this, () -> {
                 var state = VWorldGaps.Unspawned.state(this);
                 Double kept = state != null
-                        ? Double.valueOf(state.property(SoulEntities.PROP_SITTING, 0))
+                        ? Double.valueOf(state.property(this, SoulEntities.PROP_SITTING, 0))
                         : VEntityBase.removedKept(this, SoulEntities.PROP_SITTING);
                 return kept != null && kept != 0;
             });
@@ -826,7 +828,10 @@ final class VEntityTraits {
     // ----- Entity-wide reads (VEntity and VEntityLiving call these)
 
     static org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason spawnReason(Entity e) {
-        return WorldEvents.reason((int) number(e, SPAWN_REASON, "Entity.getEntitySpawnReason"));
+        int reason = (int) number(e, SPAWN_REASON, "Entity.getEntitySpawnReason");
+        // as Paper: a mob its chunk started with got no reason and reads NATURAL
+        return WorldEvents.reason(
+                reason == SoulEvents.SPAWN_REASON_CHUNK_GENERATION ? SoulEvents.SPAWN_REASON_NATURAL : reason);
     }
 
     static Location origin(Entity e) {

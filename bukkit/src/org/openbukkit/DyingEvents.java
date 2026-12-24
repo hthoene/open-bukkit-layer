@@ -205,6 +205,7 @@ final class DyingEvents {
             super(e);
             this.at = at;
             this.event = event;
+            dying(true);
             original = WorldEvents.copies(event.getDrops());
             sound = BlockFacts.sound(e.get(JAVA_INT, at.sound));
             event.setDeathSound(sound);
@@ -229,6 +230,11 @@ final class DyingEvents {
         @Override
         void adopt(boolean cancelled) {
             event.setCancelled(cancelled);
+        }
+
+        /** Paper's victim is dead for every thread while its death event runs. */
+        final void dying(boolean now) {
+            if (event.getEntity() instanceof VEntityBase victim) victim.dying = now;
         }
 
         /** The experience that drops. */
@@ -271,12 +277,18 @@ final class DyingEvents {
 
         @Override
         final void stage(EventPriority p) {
-            Layer.server.pluginManager.call(event, p);
-            write();
+            try {
+                Layer.server.pluginManager.call(event, p);
+                write();
+            } catch (Throwable failure) {
+                dying(false);
+                throw failure;
+            }
         }
 
         @Override
         void done() {
+            dying(false);
             cancel(event.isCancelled());
             if (event.isCancelled()) {
                 return;
@@ -389,6 +401,7 @@ final class DyingEvents {
 
         @Override
         void done() {
+            dying(false);
             cancel(event.isCancelled());
             if (event.isCancelled()) {
                 return;

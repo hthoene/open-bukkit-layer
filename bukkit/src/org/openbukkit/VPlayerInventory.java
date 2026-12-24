@@ -63,7 +63,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
             return VPlayerInventory.kept(last);
         }
         String[] snbt = new String[1];
-        int status = player.isValid() ? EntityApi.slot(player.getUniqueId(), slot, snbt) : SoulCore.STATUS_NOT_FOUND;
+        int status = player.there() ? EntityApi.slot(player.getUniqueId(), slot, snbt) : SoulCore.STATUS_NOT_FOUND;
         if (status == SoulCore.STATUS_NOT_FOUND) {
             // the read waited for the world while the player quit
             last = player.finalSlot(slot);

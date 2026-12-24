@@ -109,7 +109,7 @@ public final class VMobGoals implements MobGoals {
             return null;
         }
         if (state.goals == null) {
-            state.goals = new Draft(mob, state.handle());
+            state.goals = state.withMob(mob, prepared -> new Draft(mob, prepared));
         }
         return state.goals;
     }

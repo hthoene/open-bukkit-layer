@@ -962,6 +962,7 @@ final class Events {
                     ? new PlayerQuitEvent(player, player.kickLeaveMessage, PlayerQuitEvent.QuitReason.KICKED)
                     : new PlayerQuitEvent(player, message, PlayerQuitEvent.QuitReason.DISCONNECTED);
             player.beginQuit();
+            player.quitCalled = true;
             player.leaving = true;
         }
 
@@ -990,6 +991,7 @@ final class Events {
 
         @Override
         void done() {
+            player.quitCalled = false;
             if (player.isOnline()) {
                 try {
                     ScopedValue.where(QUITTING, player).run(() -> {

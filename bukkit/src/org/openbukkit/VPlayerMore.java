@@ -339,7 +339,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (((VPlayer) this).answersKept()) {
             return ((VPlayer) this).finalBrand();
         }
-        if (!isValid()) {
+        if (!VEntityBase.there(this)) {
             return null;
         }
         var s = Native.scratch();

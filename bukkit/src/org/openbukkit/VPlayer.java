@@ -319,14 +319,24 @@ public abstract class VPlayer extends VPlayerDisplay
     }
 
     @Override
-    public boolean isValid() {
+    protected boolean there() {
         return (!leaving || Events.quitting(this)) && isOnline();
+    }
+
+    /** As Paper on every thread: the quit listeners' player is still there, one on its death screen is not. */
+    @Override
+    public boolean isValid() {
+        if (leavingWorld() || leaving && !quitCalled || !isOnline()) return false;
+        if (Ctx.mine()) return healthy();
+        // No other thread waits for the world here: the server publishes it with every tick.
+        Double last = finalProp(SoulEntities.PROP_HEALTH);
+        return last != null ? last > 0 : publishedAlive();
     }
 
     /** As Paper: also while it waits on its death screen, and not while it is new in the login events. */
     @Override
     public boolean isDead() {
-        return !isValid() && !loggingIn() || getHealth() <= 0;
+        return loggingIn() ? getHealth() <= 0 : !isValid();
     }
 
     @Override
@@ -632,7 +642,7 @@ public abstract class VPlayer extends VPlayerDisplay
             return false;
         }
         var s = Native.scratch();
-        if (!isValid()) {
+        if (!there()) {
             MemorySegment out = s.alloc(4);
             Ctx.check(
                     SoulServer.access_get(
@@ -645,7 +655,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setOp(boolean value) {
-        if (!isValid() && Layer.server.joining(uuid) != this) {
+        if (!there() && Layer.server.joining(uuid) != this) {
             throw new IllegalStateException("Player session is no longer active");
         }
         if (value != isOp()) {
@@ -1041,6 +1051,7 @@ public abstract class VPlayer extends VPlayerDisplay
     public void setHealth(double health) {
         if (health != 0) {
             set(SoulEntities.PROP_HEALTH, health);
+            revived();
             return;
         }
         if (!isDead()) PaperRefusals.syncEvent("PlayerDeathEvent");
@@ -1200,7 +1211,7 @@ public abstract class VPlayer extends VPlayerDisplay
             to.checkFinite();
         }
         if (!(to.getWorld() instanceof VWorld destination)
-                || !isValid()
+                || !there()
                 || currentWorld() != from
                 || Layer.server.world(destination.id) != destination) {
             return false;
@@ -1214,7 +1225,7 @@ public abstract class VPlayer extends VPlayerDisplay
             if (!from.isChunkLoaded(x, z) && !NativeAccess.loadChunk(from.id, x, z)) {
                 return false;
             }
-            if (!isValid() || currentWorld() != from || !from.isChunkLoaded(x, z)) {
+            if (!there() || currentWorld() != from || !from.isChunkLoaded(x, z)) {
                 return false;
             }
         }
@@ -1270,7 +1281,7 @@ public abstract class VPlayer extends VPlayerDisplay
                     return;
                 }
                 pendingTransfer = null;
-                if (isValid() && !teleport(target, cause, flags, false, false)) {
+                if (there() && !teleport(target, cause, flags, false, false)) {
                     Layer.server
                             .getLogger()
                             .warning("The world change of " + getName() + " to "

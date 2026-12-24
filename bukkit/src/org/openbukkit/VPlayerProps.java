@@ -339,6 +339,17 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         return !Ctx.mine() && lastPublishedLocation(into, eye);
     }
 
+    /** Whether the player lived at the end of its world's last tick; asks no world. */
+    final boolean publishedAlive() {
+        if (SoulPlayers.hostMinor() < 9) return get(SoulEntities.PROP_HEALTH) > 0;
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SoulPlayers.PlayerPosition.SIZE);
+        out.set(JAVA_INT, SoulPlayers.PlayerPosition.size, (int) SoulPlayers.PlayerPosition.SIZE);
+        // One that is in no world yet, or between two, has not died there.
+        return SoulPlayers.position(Native.plugin, s.uuid(uuid), out) != SoulCore.STATUS_OK
+                || (out.get(JAVA_INT, SoulPlayers.PlayerPosition.flags) & SoulPlayers.POSITION_FLAG_ALIVE) != 0;
+    }
+
     /** {@link #publishedLocation} on any thread and in any phase of a callback: it asks no world. */
     final boolean lastPublishedLocation(org.bukkit.Location into, boolean eye) {
         if (SoulPlayers.hostMinor() < 9) return false;
@@ -424,7 +435,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     }
 
     void requireSession() {
-        if (!isValid()) {
+        if (!there()) {
             throw new IllegalStateException("Player session is no longer active");
         }
     }
@@ -530,6 +541,9 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     /** The connection has ended, but the world keeps the player until the quit handlers return. */
     volatile boolean leaving;
+
+    /** The quit listeners run: every thread still finds the player, as on Paper. */
+    volatile boolean quitCalled;
 
     /** A PlayerKickEvent went through for this player: its quit is KICKED, with the kick's leave message. */
     volatile boolean kicked;

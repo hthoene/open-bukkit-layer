@@ -101,7 +101,7 @@ public enum PaperRefusals {
      */
     static void visibility(org.bukkit.entity.Player viewer, org.bukkit.entity.Entity entity, boolean hide) {
         if (!Ctx.offMain()) return;
-        if (entity.isValid() && viewer.getWorld().equals(entity.getWorld())) {
+        if (VEntityBase.there(entity) && viewer.getWorld().equals(entity.getWorld())) {
             (hide ? TRACKER_CLEAR : TRACKER_UPDATE).check();
         }
         syncEvent(hide ? "PlayerHideEntityEvent" : "PlayerShowEntityEvent");

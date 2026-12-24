@@ -269,14 +269,12 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean isInWorld() {
-        return isValid();
+        return there();
     }
 
     @Override
     public org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason getEntitySpawnReason() {
-        return VWorldGaps.Unspawned.isUnspawned(this)
-                ? org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.DEFAULT
-                : VEntityTraits.spawnReason(this);
+        return VWorldGaps.Unspawned.isUnspawned(this) ? null : VEntityTraits.spawnReason(this);
     }
 
     /** Paper's: spawned by a monster spawner (trial spawners are not). */
@@ -383,7 +381,7 @@ public abstract class VEntityCommon extends VEntityBase {
     @Override
     public boolean isTicking() {
         // As Paper: whether entities tick where it is or last was, in the world or not
-        Location at = isValid() ? getLocation() : lastSeen();
+        Location at = there() ? getLocation() : lastSeen();
         if (at == null || !(at.getWorld() instanceof VWorld world)) return false;
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
@@ -476,7 +474,7 @@ public abstract class VEntityCommon extends VEntityBase {
         if (to.getWorld() == null) {
             to.setWorld(getWorld());
         }
-        if (Ctx.offMain() && isValid()) PaperRefusals.syncEvent("EntityTeleportEvent");
+        if (Ctx.offMain() && there()) PaperRefusals.syncEvent("EntityTeleportEvent");
         // as Paper: an entity that left its world stays out, without an event
         if (!awaitsSpawn() && queuedSpawn() == null && !present()) return false;
         // Paper's EntityTeleportEvent of a plugin's teleport; a listener that moves the
@@ -514,14 +512,14 @@ public abstract class VEntityCommon extends VEntityBase {
             Location to = location.clone();
             to.checkFinite();
             var options = flags.clone();
-            if (!player.isValid() || !(to.getWorld() instanceof VWorld target)) {
+            if (!player.there() || !(to.getWorld() instanceof VWorld target)) {
                 return java.util.concurrent.CompletableFuture.completedFuture(false);
             }
             int x = to.getBlockX() >> 4;
             int z = to.getBlockZ() >> 4;
             var loaded = new java.util.concurrent.CompletableFuture<org.bukkit.Chunk>();
             // Register before enqueueing so even a fast load runs the teleport on the global owner.
-            var move = loaded.thenApply(chunk -> player.isValid()
+            var move = loaded.thenApply(chunk -> player.there()
                     && Layer.server.world(target.id) == target
                     && target.isChunkLoaded(x, z)
                     && player.teleport(to, cause, options));
@@ -606,7 +604,7 @@ public abstract class VEntityCommon extends VEntityBase {
             state.discard();
             return;
         }
-        if (VEntityBody.standKilledQuietly(this) && !isValid()) {
+        if (VEntityBody.standKilledQuietly(this) && !there()) {
             ApiEvents.removedOutsideWorld(this);
             return;
         }
@@ -1035,7 +1033,7 @@ public abstract class VEntityCommon extends VEntityBase {
             return true;
         }
         checkSession();
-        if (isValid() && equals(passenger.getVehicle())) {
+        if (there() && equals(passenger.getVehicle())) {
             passenger.leaveVehicle();
         }
         // as Paper: true also when it did not ride this entity
@@ -1333,7 +1331,8 @@ public abstract class VEntityCommon extends VEntityBase {
 
     /** The server's tame flag; an owner where the server keeps none (layer-only entities). */
     public boolean isTamed() {
-        return VEntityKinds.detached(this) != null ? getOwnerUniqueId() != null : prop(SoulEntities.PROP_TAMED, 0) != 0;
+        if (VEntityKinds.detached(this) != null && getOwnerUniqueId() != null) return true;
+        return prop(SoulEntities.PROP_TAMED, 0) != 0;
     }
 
     public UUID getOwnerUniqueId() {
@@ -1476,8 +1475,16 @@ public abstract class VEntityCommon extends VEntityBase {
         setProp(SoulEntities.PROP_AGE, age, "Ageable.setAge");
     }
 
+    /** Paper's: removed, or a living entity without health (its death animation plays). */
     public boolean isDead() {
-        return removed();
+        if (dying || outside) return true;
+        if (staying && !Ctx.mine()) return false;
+        if (removed()) return true;
+        return this instanceof org.bukkit.entity.LivingEntity
+                && !unadded
+                && !awaitsSpawn()
+                && VEntityKinds.detached(this) == null
+                && !healthy();
     }
 
     /** Merges into the entity's data; a removed or dead entity keeps it as Paper's detached entity keeps its fields. */

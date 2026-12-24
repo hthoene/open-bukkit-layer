@@ -172,11 +172,23 @@ final class ApiEvents {
         Entity outer = ANNOUNCING.get();
         ANNOUNCING.set(entity);
         try {
-            if (!(entity instanceof VEntity v && v.unadded) && Events.listens(EntityRemoveFromWorldEvent.class)) {
-                call(new EntityRemoveFromWorldEvent(entity, entity.getWorld()));
-            }
             if (Events.listens(EntityRemoveEvent.class)) {
-                call(new EntityRemoveEvent(entity, EntityRemoveEvent.Cause.PLUGIN));
+                boolean valid = entity instanceof VEntity v && v.isValid();
+                if (valid) ((VEntity) entity).staying = true;
+                try {
+                    call(new EntityRemoveEvent(entity, EntityRemoveEvent.Cause.PLUGIN));
+                } finally {
+                    if (valid) ((VEntity) entity).staying = false;
+                }
+            }
+            if (entity instanceof VEntity v && !v.unadded && Events.listens(EntityRemoveFromWorldEvent.class)) {
+                // as Paper: the entity is in no world while it runs
+                v.outside = true;
+                try {
+                    call(new EntityRemoveFromWorldEvent(entity, entity.getWorld()));
+                } finally {
+                    v.outside = false;
+                }
             }
         } finally {
             ANNOUNCING.set(outer);
@@ -233,7 +245,7 @@ final class ApiEvents {
     /** A plugin starts or stops an entity's swimming (only a change fires); false when cancelled. */
     static boolean swim(LivingEntity entity, boolean before, boolean swimming) {
         return before == swimming
-                || !entity.isValid()
+                || !VEntityBase.there(entity)
                 || !Events.listens(org.bukkit.event.entity.EntityToggleSwimEvent.class)
                 || call(new org.bukkit.event.entity.EntityToggleSwimEvent(entity, swimming));
     }

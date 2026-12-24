@@ -138,6 +138,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         }
         if (health == 0 && Ctx.offMain() && isValid()) PaperRefusals.syncEvent("EntityDeathEvent");
         setProp(SoulEntities.PROP_HEALTH, health, "Damageable.setHealth");
+        if (health > 0) revived();
     }
 
     /** The base of the {@code max_health} attribute; the health is capped to it. */
@@ -179,6 +180,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             // as on a live entity: no more than its max_absorption attribute (0 unless set)
             keep(SoulEntities.PROP_ABSORPTION, Math.min(amount, removedBase("minecraft:max_absorption")));
             return;
+        }
+        if (undrafted() != null) {
+            amount = Math.min(amount, attribute(org.bukkit.attribute.Attribute.MAX_ABSORPTION)[1]);
         }
         setProp(SoulEntities.PROP_ABSORPTION, amount, "LivingEntity.setAbsorptionAmount");
     }
@@ -278,12 +282,12 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     /** {@code soulshale.entities} 1.6 {@code LEASH}: false for an entity that takes no lead or a dead holder. */
     static boolean leash(org.bukkit.entity.Entity e, org.bukkit.entity.Entity holder) {
-        if (e instanceof VEntity v && v.removedData != null) {
-            // Paper's removed mob takes a lead like a live one (no wither)
+        if (e instanceof VEntity v && (v.removedData != null || v.draft != null)) {
+            // Paper's removed mob takes a lead like a live one (no wither), and so does one not added yet
             if (!(e instanceof org.bukkit.entity.Mob) || e instanceof org.bukkit.entity.Wither) {
                 return false;
             }
-            return editRemoved(e, d -> {
+            return VEntityKinds.changedHere(e, d -> {
                 if (holder == null) {
                     d.remove("leash");
                 } else {
@@ -737,7 +741,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     /** The entry of an attribute in saved entity data ({@code attributes}), null without one. */
-    private static Object savedAttribute(java.util.Map<String, Object> data, String attribute) {
+    static Object savedAttribute(java.util.Map<String, Object> data, String attribute) {
         if (data.get("attributes") instanceof List<?> list) {
             for (Object o : list) {
                 if (o instanceof java.util.Map<?, ?> m && attribute.equals(m.get("id"))) return m;
@@ -1011,6 +1015,8 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     // ----- Target of mobs (Mob.getTarget/setTarget: ai.target/ai.set_target)
 
     public org.bukkit.entity.LivingEntity getTarget() {
+        var outside = draft;
+        if (outside != null) return DraftProps.target(outside);
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         int status = SoulAi.target(Ctx.current(), s.uuid(uuid), out);
@@ -1026,6 +1032,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     public void setTarget(org.bukkit.entity.LivingEntity target) {
         if (removedData != null) {
             // as Paper's removed mob: it targets nothing (getTarget stays null)
+            return;
+        }
+        var outside = draft;
+        if (outside != null) {
+            outside.target = target;
             return;
         }
         UUID to = target == null ? new UUID(0, 0) : target.getUniqueId();

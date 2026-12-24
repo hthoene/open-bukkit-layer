@@ -41,6 +41,7 @@ final class NativeBatch {
         static final boolean MAX_STACK = on(SoulInventories.NAME, SoulInventories.MAJOR, 7);
         static final boolean CONTENTS = on(SoulInventories.NAME, SoulInventories.MAJOR, 8);
         static final boolean ROLLED = on(SoulInventories.NAME, SoulInventories.MAJOR, 10);
+        static final boolean OWN_MENU = on(SoulInventories.NAME, SoulInventories.MAJOR, 14);
         static final boolean BLOCKS = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 10);
         static final boolean WORLDS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 17);
         static final boolean PLAYERS = on(SoulPlayers.NAME, SoulPlayers.MAJOR, 15);
@@ -49,6 +50,11 @@ final class NativeBatch {
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
         }
+    }
+
+    /** Whether {@link Holder#ownMenu} names a player's own menu (inventories 1.14). */
+    static boolean ownMenus() {
+        return Has.OWN_MENU;
     }
 
     /** Whether entity queries can write into a buffer ({@code entities 1.21}). */
@@ -76,6 +82,11 @@ final class NativeBatch {
         /** The menu a player has open. */
         static Holder menu(UUID player) {
             return new Holder(SoulInventories.HOLDER_MENU, player, null, 0, 0, 0);
+        }
+
+        /** The player's own inventory menu, also under another one. */
+        static Holder ownMenu(UUID player) {
+            return new Holder(SoulInventories.HOLDER_OWN_MENU, player, null, 0, 0, 0);
         }
 
         MemorySegment record(Native.Scratch s) {

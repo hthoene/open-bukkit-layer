@@ -379,7 +379,11 @@ public final class PluginCalls {
         return ok(number);
     }
 
-    /** Calls a function at once; the value is its answer, a {@code byte[]}. */
+    /**
+     * Calls a function at once; the value is its answer, a {@code byte[]}. Off the main thread the
+     * call waits for no plugin, on the whole way: the main thread may be waiting for this one, which
+     * the server does not see. {@code INTEROP_STATUS_BUSY} then, and the function did not run.
+     */
     public static Object[] call(Plugin plugin, long function, byte[] request) {
         Offer mainOnly = Ctx.mine() ? null : MAIN_ONLY.get(function);
         if (mainOnly != null && Ctx.primary()) {
@@ -400,6 +404,7 @@ public final class PluginCalls {
         MemorySegment ctx = Ctx.callback();
         var s = Native.scratch();
         MemorySegment record = request(s, identity, function, request);
+        record.set(JAVA_INT, SoulInterop.CallRequest.flags, Ctx.mine() ? 0 : SoulInterop.CALL_FLAG_NO_WAIT);
         MemorySegment sink = s.alloc(SoulCore.ByteSink.SIZE);
         sink.set(JAVA_INT, SoulCore.ByteSink.size, (int) SoulCore.ByteSink.SIZE);
         sink.set(ADDRESS, SoulCore.ByteSink.state, MemorySegment.NULL);
@@ -459,6 +464,7 @@ public final class PluginCalls {
         record.set(JAVA_INT, SoulInterop.CallRequest.size, (int) SoulInterop.CallRequest.SIZE);
         record.set(JAVA_INT, SoulInterop.CallRequest.identity, identity.number);
         record.set(JAVA_LONG, SoulInterop.CallRequest.function, function);
+        record.set(JAVA_INT, SoulInterop.CallRequest.flags, 0);
         record.asSlice(SoulInterop.CallRequest.data, SoulCore.Bytes.SIZE).copyFrom(data);
         return record;
     }

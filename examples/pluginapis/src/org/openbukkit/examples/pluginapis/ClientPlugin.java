@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -25,6 +26,8 @@ public final class ClientPlugin extends JavaPlugin {
     private final List<String> heard = new ArrayList<>();
     /** The answer the shop still owes when it is disabled. */
     private CompletableFuture<Data> owed;
+    /** How often the shop's {@code count} ran since it was loaded. */
+    private int counts;
 
     private void check(boolean ok, String what) {
         if (ok) {
@@ -89,6 +92,7 @@ public final class ClientPlugin extends JavaPlugin {
                         return true;
                     }
                     none();
+                    plainCircle();
                 }
             }
         } catch (RuntimeException e) {
@@ -103,6 +107,32 @@ public final class ClientPlugin extends JavaPlugin {
         check(!shop.has("price") && PluginApis.list().isEmpty(), "without the server's part nothing is found");
         check(code(() -> shop.call("price", DIAMOND)) == Code.NOT_AVAILABLE, "without it a call says so");
         check(!apis.publish("apisclient:sold", DIAMOND), "without it publishing does nothing");
+    }
+
+    /**
+     * The same circle without this library: the main thread waits for a thread that waits for a task of
+     * the main thread. The task cannot run before the main thread goes on, as on Paper.
+     */
+    private void plainCircle() {
+        CompletableFuture<Boolean> task = CompletableFuture.supplyAsync(() -> {
+            try {
+                return Bukkit.getScheduler()
+                        .callSyncMethod(this, Bukkit::isPrimaryThread)
+                        .get(20, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        boolean hangs = false;
+        try {
+            task.get(2, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            hangs = true;
+        } catch (Exception e) {
+            getLogger().warning("the circle of callSyncMethod: " + e);
+        }
+        check(hangs, "callSyncMethod does not run while the main thread waits for its caller");
+        task.whenComplete((main, e) -> check(e == null && main, "callSyncMethod runs once the main thread goes on"));
     }
 
     private void prices(String when) {
@@ -195,13 +225,20 @@ public final class ClientPlugin extends JavaPlugin {
         CompletableFuture<String> codes = CompletableFuture.supplyAsync(() -> code(() -> shop.call("price", DIAMOND))
                 + " " + code(() -> apis.publish("apisclient:sold", DIAMOND))
                 + " " + shop.call("stock", new Data()).bool("main")
-                + " " + bridge.call("echo", DIAMOND).text("item"));
+                + " " + bridge.call("echo", DIAMOND).text("item")
+                + " " + code(() -> bridge.call("count", DIAMOND))
+                + " " + code(() -> bridge.call("publish", DIAMOND)));
         try {
+            heard.clear();
             String got = codes.get(20, TimeUnit.SECONDS);
-            check(got.equals("BUSY BUSY false diamond"), "a thread the main thread waits for: " + got);
+            check(
+                    got.equals("BUSY BUSY false diamond BUSY BUSY") && heard.isEmpty(),
+                    "a thread the main thread waits for: " + got + " " + heard);
         } catch (Exception e) {
             check(false, "a thread the main thread waits for: " + e);
         }
+        check(bridge.call("count", DIAMOND).integer("count") == ++counts, "a refused call did not run");
+        plainCircle();
         CompletableFuture<Data> slow = shop.callLater("slow", DIAMOND);
         try {
             slow.join();

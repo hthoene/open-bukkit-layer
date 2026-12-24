@@ -12,6 +12,8 @@ import org.openbukkit.apis.PluginApis;
 /** Offers functions: asking for a price is open, giving money is restricted. */
 public final class ShopPlugin extends JavaPlugin {
     private PluginApis apis;
+    /** How often {@code count} ran. */
+    private int counted;
 
     @Override
     public void onEnable() {
@@ -33,6 +35,7 @@ public final class ShopPlugin extends JavaPlugin {
                                                         .getType()
                                                 == Material.BEDROCK)
                                 .with("main", Bukkit.isPrimaryThread()))
+                .open("count", call -> new Data().with("count", ++counted))
                 .open("sell", call -> new Data().with("cancelled", apis.publish("apisshop:sold", call.request())))
                 .openLater(
                         "slow",

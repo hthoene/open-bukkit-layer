@@ -83,7 +83,10 @@ public final class PluginApi {
     /**
      * Calls a function now, on this thread, and gives its answer. On the main thread it may use the
      * world as you do. A function of a Paper plugin runs on the main thread only, unless its author says
-     * otherwise: from another thread it answers {@link Code#BUSY}, use {@link #callLater} there.
+     * otherwise: from another thread it answers {@link Code#BUSY}, use {@link #callLater} there. From
+     * another thread the call never waits for a plugin that is at work, also not further on when the
+     * function calls others: it answers {@link Code#BUSY} instead, because the main thread may be
+     * waiting for your thread.
      *
      * @throws PluginCallException when it failed; never call again after {@link Code#UNCLEAR}
      */

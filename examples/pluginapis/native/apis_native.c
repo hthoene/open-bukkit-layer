@@ -15,8 +15,8 @@ static const SoulInterop *interop;
 static const SoulEvents *events;
 
 /* The functions this plugin offers; the first ones call the shop's function of that name. */
-enum { PRICE, GIVE_MONEY, BOOM, ECHO, THREAD, LATER, PUBLISH, FUNCTIONS };
-static const char *const names[FUNCTIONS] = {"price", "give_money", "boom", "echo", "thread", "later", "publish"};
+enum { PRICE, GIVE_MONEY, BOOM, COUNT, ECHO, THREAD, LATER, PUBLISH, FUNCTIONS };
+static const char *const names[FUNCTIONS] = {"price", "give_money", "boom", "count", "echo", "thread", "later", "publish"};
 
 /* A request that is kept for a thread. */
 struct Kept {
@@ -41,7 +41,7 @@ static SoulStatus shop(SoulContext *ctx, const char *function, SoulBytes data, c
     if (status != SOUL_STATUS_OK) {
         return status;
     }
-    SoulCallRequest request = {sizeof request, 0, number, data};
+    SoulCallRequest request = {sizeof request, 0, number, data, 0};
     return interop->call(self, ctx, &request, answer);
 }
 
@@ -94,7 +94,7 @@ static SoulStatus run(void *user, SoulContext *ctx, const SoulFunctionCall *call
         if (status != SOUL_STATUS_OK) {
             return status;
         }
-        SoulCallRequest request = {sizeof request, 0, number, call->data};
+        SoulCallRequest request = {sizeof request, 0, number, call->data, 0};
         SoulReplySpec reply;
         memset(&reply, 0, sizeof reply);
         reply.size = sizeof reply;

@@ -60,22 +60,14 @@ public final class Packets {
 
     // ----- Entities
 
-    /** The entity with a network id in a world; null when there is none. */
+    /** The entity with a network id in a world; null when there is none. From any thread, as ProtocolLib's. */
     public static Entity entity(World world, int id) {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getEntityId() == id) {
                 return p;
             }
         }
-        if (world == null) {
-            return null;
-        }
-        for (Entity e : world.getEntities()) {
-            if (e.getEntityId() == id) {
-                return e;
-            }
-        }
-        return null;
+        return world == null ? null : org.openbukkit.NativeAccess.entity(world, id);
     }
 
     // ----- Listeners

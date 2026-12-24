@@ -580,6 +580,8 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         "--enable-native-access=ALL-UNNAMED".to_owned(),
         // To stop the threads an unloaded Java plugin left running (`soulshale plugins reload`).
         "--add-opens=java.base/java.lang=ALL-UNNAMED".to_owned(),
+        // The files of File.deleteOnExit, deleted at the stop.
+        "--add-opens=java.base/java.io=ALL-UNNAMED".to_owned(),
         "--add-opens=java.base/java.util=ALL-UNNAMED".to_owned(),
         "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED".to_owned(),
         "--add-opens=java.sql/java.sql=ALL-UNNAMED".to_owned(),

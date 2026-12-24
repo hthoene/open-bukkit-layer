@@ -195,6 +195,7 @@ public abstract class VServer extends VServerWorlds {
             p.resourcePackStatus = packs;
         }
         VPlayer before = players.put(id, p);
+        leavers.remove(id);
         if (before != null) {
             joinOrder.remove(before);
             connectOrder.remove(before);
@@ -209,7 +210,8 @@ public abstract class VServer extends VServerWorlds {
         offline.put(id, VOfflinePlayer.create(id, name));
         NmsMode.joined(id);
         // The operator defaults with the level the player joined with, and again whenever it
-        // changes (the server has no event for /op and /deop: a cheap check every few ticks).
+        // changes: at PERMISSIONS_CHANGED, and for servers without it for /op and /deop (events
+        // before 1.72) by a cheap check every few ticks.
         p.recalculatePermissions();
         if (!opWatch) {
             opWatch = true;
@@ -245,7 +247,26 @@ public abstract class VServer extends VServerWorlds {
         return player != null && player.getUniqueId().equals(id) ? player : null;
     }
 
+    /** The players who left last, the latest few: what they shot still names them ({@link #shooter}). */
+    private final Map<UUID, VPlayer> leavers = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<UUID, VPlayer> eldest) {
+            return size() > 256;
+        }
+    });
+
+    /**
+     * The player {@code id} as a projectile's shooter: online, or the object of one who left since,
+     * which Paper's projectile keeps. Null for one who was not here since the server started.
+     */
+    VPlayer shooter(UUID id) {
+        VPlayer online = players.get(id);
+        return online != null ? online : leavers.get(id);
+    }
+
     void left(VPlayer player) {
+        leavers.remove(player.getUniqueId());
+        leavers.put(player.getUniqueId(), player);
         LEFT.set(new java.lang.ref.WeakReference<>(player));
         players.remove(player.getUniqueId(), player);
         joinOrder.remove(player);

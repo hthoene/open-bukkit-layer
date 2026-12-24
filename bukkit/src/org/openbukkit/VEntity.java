@@ -145,7 +145,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         }
         if (removedData != null) {
             // Paper's removed entity keeps its attributes and health as fields
-            keep(SoulEntities.PROP_MAX_HEALTH, health);
+            if (undrafted() != null) {
+                setAttributeBase(org.bukkit.attribute.Attribute.MAX_HEALTH, health);
+            } else {
+                keep(SoulEntities.PROP_MAX_HEALTH, health);
+            }
             if (getHealth() > health) keep(SoulEntities.PROP_HEALTH, health);
             return;
         }
@@ -576,6 +580,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             return kept(attribute) == null ? null : VAttribute.create(this, attribute);
         }
         if (status == SoulCore.STATUS_INVALID_ARGUMENT) return null;
+        if (status == SoulCore.STATUS_NOT_FOUND && adoptRemoved() && undrafted() != null) {
+            return attribute(attribute, touch);
+        }
         Ctx.check(status, "Attributable.getAttribute");
         if (touch && draft == null && !inSpawnEvent) {
             touchAttribute(key);
@@ -656,10 +663,15 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     /**
-     * The data of an entity made outside the world that the server keeps no draft of (an armor
-     * stand of {@code createEntity}) while its type's default attributes are known; else null.
+     * The data of an entity the server does not have while its type's default attributes are known:
+     * a removed one, or one made outside the world that the server keeps no draft of (an armor
+     * stand of {@code createEntity}); else null.
      */
     private java.util.Map<String, Object> undrafted() {
+        var removed = removedData;
+        if (removed != null) {
+            return this instanceof org.bukkit.entity.LivingEntity && EntityDefaults.known(getType()) ? removed : null;
+        }
         var state = draft;
         return state != null && state.handle() == 0 && EntityDefaults.known(getType()) ? state.nbt : null;
     }
@@ -688,7 +700,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (unspawned != null) {
             Double base = unspawnedBase(unspawned, attribute);
             if (base == null) throw new IllegalStateException("AttributeInstance.getValue: no such attribute");
-            return new double[] {base, base};
+            return new double[] {base, removedValue(attribute.getKey().toString(), base)};
         }
         if (kept(attribute) instanceof VPlayerProps.KeptAttribute last)
             return last.values().clone();
@@ -707,15 +719,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         var unspawned = undrafted();
         if (unspawned != null) {
             // kept in its data: the server reads the base when it adds the entity
-            String id = attribute.getKey().toString();
-            List<Object> list =
-                    unspawned.get("attributes") instanceof List<?> l ? new ArrayList<>(l) : new ArrayList<>();
-            list.removeIf(o -> o instanceof java.util.Map<?, ?> m && id.equals(m.get("id")));
-            java.util.Map<String, Object> entry = new java.util.LinkedHashMap<>();
-            entry.put("id", id);
-            entry.put("base", value);
-            list.add(entry);
-            unspawned.put("attributes", list);
+            editAttribute(unspawned, attribute, entry -> entry.put("base", value));
             return;
         }
         if (this instanceof VPlayerProps p && p.keepLoginBase(attribute.getKey().toString(), value)) return;
@@ -733,12 +737,58 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
                 "AttributeInstance.setBaseValue");
     }
 
+    /** Changes the entry of an attribute in the data of an entity the server does not have ({@link #undrafted}). */
+    private void editAttribute(
+            java.util.Map<String, Object> data,
+            org.bukkit.attribute.Attribute attribute,
+            java.util.function.Consumer<java.util.Map<String, Object>> edit) {
+        String id = attribute.getKey().toString();
+        synchronized (data) {
+            java.util.Map<String, Object> entry = new java.util.LinkedHashMap<>();
+            entry.put("id", id);
+            entry.put("base", unspawnedBase(data, attribute));
+            if (savedAttribute(data, id) instanceof java.util.Map<?, ?> m) {
+                m.forEach((k, v) -> entry.put((String) k, v));
+            }
+            edit.accept(entry);
+            List<Object> list = data.get("attributes") instanceof List<?> l ? new ArrayList<>(l) : new ArrayList<>();
+            list.removeIf(o -> o instanceof java.util.Map<?, ?> m && id.equals(m.get("id")));
+            list.add(entry);
+            data.put("attributes", list);
+        }
+        if (removedData != null && attribute == org.bukkit.attribute.Attribute.MAX_HEALTH) {
+            keep(SoulEntities.PROP_MAX_HEALTH, attribute(attribute)[1]);
+        }
+    }
+
+    /** The names of {@link SoulEntities} {@code attribute_op} in saved data. */
+    private static final List<String> OPERATIONS = List.of("add_value", "add_multiplied_base", "add_multiplied_total");
+
+    /** The saved modifiers of an attribute of an entity the server does not have. */
+    private static List<Modifier> savedModifiers(java.util.Map<?, ?> entry) {
+        List<Modifier> out = new ArrayList<>();
+        for (Object o : entry.get("modifiers") instanceof List<?> l ? l : List.of()) {
+            if (o instanceof java.util.Map<?, ?> m && m.get("amount") instanceof Number amount) {
+                out.add(new Modifier(
+                        String.valueOf(m.get("id")),
+                        amount.doubleValue(),
+                        OPERATIONS.indexOf(String.valueOf(m.get("operation")))));
+            }
+        }
+        return out;
+    }
+
     /** An attribute modifier as the server reports it: id, amount and {@code attribute_op}. */
     record Modifier(String id, double amount, int operation) {}
 
     /** The modifiers of an attribute: its own, then for a player those of its equipment. */
     List<Modifier> attributeModifiers(org.bukkit.attribute.Attribute attribute) {
-        if (undrafted() != null) return List.of(); // a new entity has none until it is added
+        var unspawned = undrafted();
+        if (unspawned != null) {
+            return savedAttribute(unspawned, attribute.getKey().toString()) instanceof java.util.Map<?, ?> m
+                    ? savedModifiers(m)
+                    : List.of();
+        }
         if (kept(attribute) instanceof VPlayerProps.KeptAttribute last) return last.modifiers();
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getModifiers");
         var s = Native.scratch();
@@ -768,6 +818,19 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (this instanceof VPlayerProps p
                 && p.keepLoginModifier(
                         attribute.getKey().toString(), name, add ? new Modifier(name, amount, operation) : null)) {
+            return;
+        }
+        var unspawned = undrafted();
+        if (unspawned != null) {
+            editAttribute(unspawned, attribute, entry -> {
+                List<Object> all = entry.get("modifiers") instanceof List<?> l ? new ArrayList<>(l) : new ArrayList<>();
+                boolean had = all.removeIf(o -> o instanceof java.util.Map<?, ?> m && name.equals(m.get("id")));
+                if (add) {
+                    if (had) throw new IllegalArgumentException("Modifier is already applied on this attribute!");
+                    all.add(java.util.Map.of("id", name, "amount", amount, "operation", OPERATIONS.get(operation)));
+                }
+                entry.put("modifiers", all);
+            });
             return;
         }
         write(

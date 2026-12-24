@@ -322,6 +322,31 @@ public final class Leftovers {
         }
     }
 
+    /**
+     * Deletes the files of {@code File.deleteOnExit}, the last registered first, which the JVM's own
+     * shutdown would do after the hooks. Files registered later wait for the next call.
+     */
+    public static void deleteExitFiles() {
+        List<String> files;
+        try {
+            Class<?> hook = Class.forName("java.io.DeleteOnExitHook");
+            Field f = field(hook, "files");
+            synchronized (hook) {
+                if (f == null || !(f.get(null) instanceof java.util.Collection<?> registered)) {
+                    return;
+                }
+                files = new ArrayList<>();
+                registered.forEach(file -> files.add((String) file));
+                registered.clear();
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return;
+        }
+        for (String file : files.reversed()) {
+            new java.io.File(file).delete();
+        }
+    }
+
     /** Whether a shutdown hook is the old plugin's. */
     private static boolean old(Thread hook, ClassLoader root, Map<ClassLoader, Boolean> seen) {
         return old(hook.getContextClassLoader(), root, seen)

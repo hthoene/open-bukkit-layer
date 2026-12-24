@@ -605,10 +605,19 @@ public abstract class VPlayer extends VPlayerDisplay
         Commands.permissionsChanged(uuid);
     }
 
-    /** Recalculates the permissions when the operator state changed (op, deop), as Paper does. */
+    /**
+     * Recalculates the permissions when the operator state changed (op, deop), as Paper does.
+     * The server's own plugins hear of it here only from a server that does not tell them itself.
+     */
     void checkOp() {
-        if ((isOp() ? 1 : 0) != calculatedOp) {
-            recalculatePermissions();
+        int op = isOp() ? 1 : 0;
+        if (op == calculatedOp) {
+            return;
+        }
+        calculatedOp = op;
+        perm.recalculatePermissions();
+        if (!Commands.serverAnnouncesOperators()) {
+            Commands.permissionsChanged(uuid);
         }
     }
 

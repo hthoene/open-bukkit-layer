@@ -9,6 +9,7 @@ import com.sk89q.worldguard.domains.Association;
 import com.sk89q.worldguard.domains.DefaultDomain;
 import com.sk89q.worldguard.protection.association.RegionAssociable;
 import com.sk89q.worldguard.protection.flags.Flags;
+import com.sk89q.worldguard.protection.flags.StateFlag;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import com.sk89q.worldguard.protection.regions.RegionQuery;
 import java.util.List;
@@ -56,6 +57,9 @@ public final class WorldGuardBridge {
         Player online = Bukkit.getPlayer(player);
         if (online != null) {
             LocalPlayer who = WorldGuardPlugin.inst().wrapPlayer(online);
+            if (action == SoulServices.PROTECTION_ACTION_DAMAGE && target != null && Bukkit.getPlayer(target) != null) {
+                return target.equals(player) || allowsPvp(query, at, who, online) ? ABSTAIN : DENY;
+            }
             return platform.getSessionManager().hasBypass(who, BukkitAdapter.adapt(world))
                             || allows(query, at, who, action, target)
                     ? ABSTAIN
@@ -68,6 +72,17 @@ public final class WorldGuardBridge {
                         && allows(query, at, new OfflineAssociation(who, offline.getName(), true), action, target)
                 ? ABSTAIN
                 : DENY;
+    }
+
+    /**
+     * Whether WorldGuard lets a player hit another one at {@code at}, as its listener decides it: the
+     * flag has no default, so the build answer counts where it is not set, it must not be denied where
+     * the attacker stands either, and the bypass permission does not count.
+     */
+    private static boolean allowsPvp(
+            RegionQuery query, com.sk89q.worldedit.util.Location at, LocalPlayer who, Player attacker) {
+        var from = BukkitAdapter.adapt(NativeServices.location(attacker));
+        return query.testBuild(at, who, Flags.PVP) && query.queryState(from, who, Flags.PVP) != StateFlag.State.DENY;
     }
 
     private static boolean allows(

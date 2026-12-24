@@ -504,8 +504,7 @@ public final class Nms {
     /** Mojang's command tree; built on first use. */
     static synchronized Commands commands() {
         if (commands == null) {
-            commands =
-                    Commands.createVanilla(Commands.CommandSelection.DEDICATED, CommandBuildContext.simple(features));
+            commands = UpstreamCommands.create(CommandBuildContext.simple(features));
         }
         return commands;
     }

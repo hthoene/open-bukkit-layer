@@ -755,6 +755,11 @@ final class NmsBridge extends NmsWorldHost {
     }
 
     @Override
+    public void registerCommand(Object node) {
+        PaperCommands.registerUpstream(node);
+    }
+
+    @Override
     public boolean addRecipe(Object holder) {
         var h = (net.minecraft.world.item.crafting.RecipeHolder<?>) holder;
         if (!(h.value() instanceof net.minecraft.world.item.crafting.SmithingTransformRecipe r)) {

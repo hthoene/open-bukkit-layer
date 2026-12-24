@@ -1,11 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.openbukkit.nms;
 
+import com.mojang.brigadier.CommandDispatcher;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+
 /** The layer's classes before and once NMS mode runs, as plugins meet them while the server starts (#2356). */
 final class LayerStartSelfTest {
     private LayerStartSelfTest() {}
 
+    /** The commands plugins added to Mojang's tree. */
+    private static final List<Object> COMMANDS = new CopyOnWriteArrayList<>();
+
+    /** The part of the test's host that takes them. */
+    interface CommandHost extends NmsHost {
+        @Override
+        default void registerCommand(Object node) {
+            COMMANDS.add(node);
+        }
+    }
+
     static void run() throws Exception {
+        upstreamCommands();
         Class<?> mode = Class.forName("org.openbukkit.NmsMode");
         var attached = mode.getDeclaredField("attached");
         var running = mode.getDeclaredField("running");
@@ -32,5 +50,20 @@ final class LayerStartSelfTest {
             running.set(null, false);
             attached.set(null, false);
         }
+    }
+
+    /** A command in {@code Commands.upstreamDispatcher}, as CustomCrafting registers its own. */
+    @SuppressWarnings("unchecked")
+    private static void upstreamCommands() throws Exception {
+        var dispatcher = (CommandDispatcher<CommandSourceStack>)
+                Commands.class.getField("upstreamDispatcher").get(Nms.server().getCommands());
+        boolean none = COMMANDS.isEmpty();
+        var node = dispatcher.register(Commands.literal("customcrafting").executes(c -> 7));
+        SelfTest.check(
+                none
+                        && COMMANDS.equals(List.of(node))
+                        && dispatcher.getRoot().getChild("give") != null
+                        && dispatcher.execute("customcrafting", Nms.server().createCommandSourceStack()) == 7,
+                "Commands.upstreamDispatcher has Vanilla's commands and hands a plugin's on (CustomCrafting)");
     }
 }

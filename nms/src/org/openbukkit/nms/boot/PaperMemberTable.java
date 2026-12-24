@@ -1030,6 +1030,14 @@ final class PaperMemberTable {
                                 "itemStacks",
                                 "()Ljava/util/Set;",
                                 "itemStacks")),
+                // Vanilla's commands and those plugins register (CustomCrafting): set by UpstreamCommands.
+                Map.entry(
+                        "net/minecraft/commands/Commands",
+                        new Addition(
+                                List.of(),
+                                List.of(new Field("upstreamDispatcher", "Lcom/mojang/brigadier/CommandDispatcher;")),
+                                List.of(),
+                                List.of())),
                 // Recipes plugins add reach Soulshale at once (RecipeManager.addRecipe): nothing to finish.
                 add(
                         "net/minecraft/world/item/crafting/RecipeManager",

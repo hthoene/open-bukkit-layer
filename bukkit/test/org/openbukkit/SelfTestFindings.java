@@ -35,6 +35,7 @@ final class SelfTestFindings {
         boatAndTypes(world);
         playerAnswers(world);
         legacyTexts();
+        oldItemTexts();
     }
 
     /** What CraftBukkit's {@code CraftChatMessage} makes of legacy strings (measured on Paper 26.4.1). */
@@ -71,6 +72,68 @@ final class SelfTestFindings {
         var menu = VCustomInventory.create(org.bukkit.event.inventory.InventoryType.CHEST, 9, null, null)
                 .titled("§l§aMenu§r");
         check(menu.legacy(menu.title).equals("§l§aMenu§r"), "a plugin menu's title string comes back unchanged");
+    }
+
+    private static VItemMeta stored(String components) {
+        // a kind that asks no server
+        return VItemMeta.fromComponents(org.bukkit.Material.ARMOR_STAND, Snbt.compound("{" + components + "}"));
+    }
+
+    private static VItemMeta named(String name, String... lore) {
+        VItemMeta out = VItemMeta.create(org.bukkit.Material.ARMOR_STAND);
+        out.setDisplayName(name);
+        out.setLore(java.util.List.of(lore));
+        return out;
+    }
+
+    private static boolean alike(VItemMeta a, VItemMeta b) {
+        return a.equals(b) && b.equals(a) && a.hashCode() == b.hashCode();
+    }
+
+    /** Items named by layer 0.1.52, in the form it stored them, are the ones plugins make now. */
+    private static void oldItemTexts() {
+        String colors = "\"minecraft:custom_name\":{bold:true,color:\"gold\",text:\"Crate Key\"}";
+        String lore = ",\"minecraft:lore\":[{color:\"gray\",text:\"Use at"
+            + " \",extra:[{italic:true,text:\"spawn\"}]},\"\",\"plain\",{extra:[{color:\"red\",text:\"A\"},{color:\"#12AB3C\",text:\"B\"},\""
+            + " c\"],text:\"\"},{color:\"aqua\",text:\"shop.example.org\"}]";
+        VItemMeta old = stored(colors + lore);
+        VItemMeta now =
+                named("§6§lCrate Key", "§7Use at §ospawn", "", "plain", "§cA§x§1§2§a§b§3§cB§r c", "§bshop.example.org");
+        check(alike(old, now), "an item named by an older layer is the same one named now");
+        check(
+                old.getLore().equals(now.getLore())
+                        && old.getDisplayName().equals("§6§lCrate Key")
+                        && old.toComponents().equals(Snbt.compound("{" + colors + lore + "}"))
+                        && VItemMetaReading.configText(old.serialize().get("display-name"))
+                                .equals(old.displayName()),
+                "its name and lore read as the same strings; it is kept as stored, also through YAML");
+        check(
+                !old.exactly(now)
+                        && old.exactly(old.clone())
+                        && OldItemTexts.toFill(old, now) == now
+                        && OldItemTexts.toFill(now, old) == now,
+                "the server is told of the other form, and a filled stack takes today's");
+        check(
+                alike(stored("\"minecraft:custom_name\":\"Key\",\"minecraft:lore\":[\"x\"]"), named("Key", "x"))
+                        && !stored("\"minecraft:custom_name\":\"Key\"").equals(named("Key")),
+                "a plain name alone, as an anvil gives it, makes no plugin's item");
+        String box = "\"minecraft:container\":[{slot:3,item:{id:\"minecraft:paper\",count:2,components:";
+        String bundle = "\"minecraft:bundle_contents\":[{id:\"minecraft:paper\",count:1,components:";
+        String today = Snbt.write(now.toComponents());
+        String before = "{" + colors + lore + "}";
+        check(
+                alike(stored(box + before + "}}]"), stored(box + today + "}}]"))
+                        && alike(stored(bundle + before + "}]"), stored(bundle + today + "}]"))
+                        && !stored(box + "{" + colors + "}}}]").equals(stored(box + today + "}}]")),
+                "items inside containers and bundles too");
+        check(
+                !old.equals(named("§6§lCrate Kez", "§7Use at §ospawn"))
+                        && !stored(colors).equals(named("§e§lCrate Key"))
+                        && !stored(colors)
+                                .equals(stored(
+                                        "\"minecraft:custom_name\":{bold:true,color:\"gold\",italic:false,text:\"Crate"
+                                                + " Key\"}")),
+                "another text, colour or component stays another item");
     }
 
     /** Paper's keys and selectors of goals (measured on Paper 26.4.1). */

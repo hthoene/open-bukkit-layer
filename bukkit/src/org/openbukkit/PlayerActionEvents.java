@@ -106,7 +106,7 @@ final class PlayerActionEvents {
         ItemStack[] written = {result.clone()};
         return EventStates.Fire.of(e, event, () -> {
             ItemStack now = event.getItemStack();
-            if (now != null && !now.equals(written[0])) {
+            if (now != null && !VItemStack.unchanged(now, written[0])) {
                 written[0] = now.clone();
                 e.set(
                         JAVA_LONG,

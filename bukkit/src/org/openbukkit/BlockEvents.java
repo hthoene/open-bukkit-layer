@@ -208,7 +208,7 @@ final class BlockEvents {
         boolean moves = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.DispenseEvent.SIZE;
         BlockDispenseEvent event = new BlockDispenseEvent(block, item, moves ? velocity(e) : new Vector());
         EventStates.Fire fire = EventStates.Fire.of(e, event, () -> {
-            if (!event.getItem().equals(written[0])) {
+            if (!VItemStack.unchanged(event.getItem(), written[0])) {
                 written[0] = event.getItem().clone();
                 e.set(JAVA_LONG, SoulEvents.DispenseEvent.item, Api.stack(VItemStack.snbt(written[0])));
             }

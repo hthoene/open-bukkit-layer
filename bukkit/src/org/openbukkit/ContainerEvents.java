@@ -97,7 +97,7 @@ final class ContainerEvents {
         return () -> {
             ItemStack s = now.get();
             ItemStack v = s == null ? ItemStack.empty() : s;
-            if (!v.equals(written[0])) {
+            if (!VItemStack.unchanged(v, written[0])) {
                 written[0] = v.clone();
                 e.set(JAVA_LONG, offset, v.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : Api.stack(VItemStack.snbt(v)));
             }
@@ -191,7 +191,7 @@ final class ContainerEvents {
         BrewerInventory inventory = stand.getInventory();
         BrewEvent event = new BrewEvent(block, inventory, results, stand.getFuelLevel());
         return EventStates.Fire.of(e, event, () -> {
-            if (!event.getResults().equals(before)) {
+            if (!VItemStack.unchanged(event.getResults(), before)) {
                 WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BrewEvent.results_out), event.getResults(), true);
                 before.clear();
                 event.getResults().forEach(r -> before.add(r == null ? null : r.clone()));
@@ -351,7 +351,7 @@ final class ContainerEvents {
             case LEFT, RIGHT ->
                 cursor.isEmpty()
                         ? MenuClicks.action(input, button, 0, result, cursor)
-                        : cursor.isSimilar(result)
+                        : VItemStack.stacks(cursor, result)
                                         && result.getAmount() + cursor.getAmount() <= cursor.getMaxStackSize()
                                 ? InventoryAction.PICKUP_ALL
                                 : InventoryAction.NOTHING;

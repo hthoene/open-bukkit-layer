@@ -446,7 +446,9 @@ public abstract class VPlayer extends VPlayerDisplay
         PaperRefusals.PLAYER_KICK.check();
         var s = Native.scratch();
         SoulPlayers.kick(
-                Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(reason == null ? "" : reason)));
+                Native.plugin,
+                s.uuid(uuid),
+                EntityApi.json(s, Texts.json(Texts.fromText(reason == null ? "" : reason))));
     }
 
     @Override

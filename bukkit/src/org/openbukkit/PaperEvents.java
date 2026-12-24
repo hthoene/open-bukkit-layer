@@ -138,7 +138,8 @@ final class PaperEvents {
                 if (!event.isCancelled()) {
                     for (Item item : event.getItems()) now.add(item.getItemStack());
                 }
-                boolean modified = event.isCancelled() || !event.getItems().equals(before) || !now.equals(stacks);
+                boolean modified =
+                        event.isCancelled() || !event.getItems().equals(before) || !VItemStack.unchanged(now, stacks);
                 if (changed || modified) {
                     WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BlockDropEvent.drops_out), now);
                 }

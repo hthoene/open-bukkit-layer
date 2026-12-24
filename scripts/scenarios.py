@@ -889,7 +889,10 @@ SCENARIOS = [
         # A plugin's merchant: the player pays in the menu, takes the result, the plugin sees the use.
         "con give pt00001 emerald 3", "wait 1", "con ct merchant pt00001", "wait 2", "chat merchant",
         "b !click 30", "b !click 0", "wait 1", "b !click 2", "b !click 31", "wait 1",
-        "run uses_open ct uses", "b !close", "wait 1", "probe traded player pt00001", "run uses_closed ct uses",
+        "run uses_open ct uses",
+        # Used in a listener while a thread of the plugin waits for the same merchant: both get their answer.
+        "run step ct merchantstep", "wait 1", "run thread ct merchantthread",
+        "b !close", "wait 1", "probe traded player pt00001", "run uses_closed ct uses",
         "con clear pt00001",
         # A plugin's own chest whose click and close listeners rewrite every slot unchanged (an empty
         # slot emptied, the contents set to themselves): the clicks still run and close returns the

@@ -108,15 +108,35 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         return loadPlugins(files.toArray(File[]::new));
     }
 
+    /**
+     * One load at a time. Not the manager's own lock, which every lookup of a plugin takes: a
+     * plugin loaded on a thread of its own may wait for a world, whose listeners look plugins up.
+     */
+    private final Object loads = new Object();
+
     @Override
-    public synchronized Plugin[] loadPlugins(File[] files) {
-        return RuntimeLoads.load(List.of(files)).toArray(Plugin[]::new);
+    public Plugin[] loadPlugins(File[] files) {
+        synchronized (loads) {
+            return RuntimeLoads.load(List.of(files)).toArray(Plugin[]::new);
+        }
     }
 
     @Override
-    public synchronized Plugin loadPlugin(File file)
+    public Plugin loadPlugin(File file)
             throws org.bukkit.plugin.InvalidPluginException, org.bukkit.plugin.UnknownDependencyException {
-        return RuntimeLoads.loadOne(file);
+        synchronized (loads) {
+            return RuntimeLoads.loadOne(file);
+        }
+    }
+
+    /** Lists a created plugin. */
+    synchronized void loaded(Plugin plugin) {
+        instances.loadPlugin(plugin);
+    }
+
+    /** Takes a plugin out of the list. */
+    synchronized void forget(Plugin plugin) {
+        instances.forget(plugin);
     }
 
     @Override

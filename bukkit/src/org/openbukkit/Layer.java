@@ -800,7 +800,7 @@ public final class Layer implements JvmPlugin {
                 packsOnly.add(c);
             }
             registering = true;
-            server.pluginManager.instances.loadPlugin(plugin);
+            server.pluginManager.loaded(plugin);
             if (c.paper) {
                 server.pluginManager.paperPlugins.add(description.getName());
             }
@@ -937,7 +937,7 @@ public final class Layer implements JvmPlugin {
         String name = plugin.getDescription().getName();
         int index = plugins.indexOf(plugin);
         plugins.remove(plugin);
-        server.pluginManager.instances.forget(plugin);
+        server.pluginManager.forget(plugin);
         server.pluginManager.paperPlugins.remove(name);
         for (Permission p : plugin.getDescription().getPermissions()) {
             server.pluginManager.removePermission(p);

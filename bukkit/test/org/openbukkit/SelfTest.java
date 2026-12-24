@@ -467,6 +467,7 @@ public final class SelfTest {
         SelfTestLoginAddress.run();
         SelfTestTracking.run((VWorld) world);
         SelfTestInTurn.run();
+        SelfTestServerState.run();
         SelfTestForeign.run();
         SelfTestForeign.nbt();
         SelfTestCommandOrder.run();

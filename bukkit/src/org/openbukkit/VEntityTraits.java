@@ -840,7 +840,8 @@ final class VEntityTraits {
     /** The server's reason, or {@link #HUT_MOB}; what a removed entity keeps. */
     static double spawnReasonCode(Entity e) {
         double reason = number(e, SPAWN_REASON, "Entity.getEntitySpawnReason");
-        if (reason != SoulEvents.SPAWN_REASON_STRUCTURE
+        // once saved and loaded, the server knows a structure's mob only as 0, DEFAULT
+        if (reason != SoulEvents.SPAWN_REASON_STRUCTURE && reason != 0
                 || e.getType() != org.bukkit.entity.EntityType.WITCH
                         && e.getType() != org.bukkit.entity.EntityType.CAT) {
             return reason;

@@ -67,7 +67,7 @@ final class TabCompletes {
             return;
         }
         var event = new AsyncTabCompleteEvent(player, "/" + command, true, null);
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         if (event.isCancelled()) {
             e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
             return;

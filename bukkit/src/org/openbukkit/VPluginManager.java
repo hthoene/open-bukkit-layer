@@ -459,8 +459,21 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         }
     };
 
+    /** As Paper: a synchronous event only on the main thread (or while the server stops), an asynchronous one only off it. */
     @Override
     public void callEvent(Event event) {
+        if (event.isAsynchronous()) {
+            if (!Ctx.offMain()) {
+                throw new IllegalStateException(event.getEventName() + " may only be triggered asynchronously.");
+            }
+        } else if (!Layer.server.isStopping()) {
+            PaperRefusals.syncEvent(event.getEventName());
+        }
+        fire(event);
+    }
+
+    /** Calls the listeners of an event the server fires, on the thread it fires it on. */
+    void fire(Event event) {
         call(event, null);
     }
 

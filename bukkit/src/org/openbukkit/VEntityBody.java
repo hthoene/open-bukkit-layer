@@ -395,6 +395,10 @@ final class VEntityBody {
                 v.keep(SoulEntities.PROP_HEALTH, 0);
                 return;
             }
+            if (Ctx.offMain() && isValid()) {
+                PaperRefusals.syncEvent(
+                        this instanceof org.bukkit.entity.Player ? "PlayerDeathEvent" : "EntityDeathEvent");
+            }
             Object[] before = this instanceof VEntity v ? v.dataNow() : null;
             // as Paper: a kill is no hit, the no-damage ticks and the last damage stay
             int noDamage = getNoDamageTicks();
@@ -511,8 +515,9 @@ final class VEntityBody {
         default java.util.Collection<org.bukkit.entity.EnderPearl> getEnderPearls() {
             java.util.List<org.bukkit.entity.EnderPearl> out = new java.util.ArrayList<>();
             for (org.bukkit.World w : Bukkit.getWorlds()) {
-                for (org.bukkit.entity.EnderPearl pearl : w.getEntitiesByClass(org.bukkit.entity.EnderPearl.class)) {
-                    if (pearl.getShooter() instanceof Player p
+                for (Entity e : ((VWorld) w).allEntities()) {
+                    if (e instanceof org.bukkit.entity.EnderPearl pearl
+                            && pearl.getShooter() instanceof Player p
                             && p.getUniqueId().equals(getUniqueId())) {
                         out.add(pearl);
                     }

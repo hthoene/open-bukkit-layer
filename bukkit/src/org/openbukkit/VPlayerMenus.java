@@ -112,6 +112,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     @Override
     public org.bukkit.inventory.InventoryView openInventory(org.bukkit.inventory.Inventory inventory) {
+        PaperRefusals.syncEvent("InventoryOpenEvent");
         if (NmsMode.running() && inventory instanceof VMojangInventory mojang) {
             return NmsMode.openMenu((VPlayer) this, mojang);
         }
@@ -224,6 +225,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         if (!equals(view.getPlayer())) {
             throw new IllegalArgumentException("InventoryView must belong to the opening player");
         }
+        PaperRefusals.syncEvent("InventoryOpenEvent");
         org.bukkit.event.inventory.InventoryType top = view.getTopInventory().getType();
         if (top == org.bukkit.event.inventory.InventoryType.CRAFTING
                 || top == org.bukkit.event.inventory.InventoryType.CREATIVE) {
@@ -315,7 +317,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             eventTop = view.top;
             eventView = view;
             try {
-                Layer.server.pluginManager.callEvent(opening);
+                Layer.server.pluginManager.fire(opening);
             } finally {
                 eventTop = before;
                 eventView = beforeView;
@@ -372,7 +374,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         // It closes right after the running world step: its event comes now.
         if (closeAnnounced != old) {
             closeAnnounced = old;
-            Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
+            Layer.server.pluginManager.fire(new org.bukkit.event.inventory.InventoryCloseEvent(
                     MenuStates.closingView((VPlayer) this, old),
                     org.bukkit.event.inventory.InventoryCloseEvent.Reason.OPEN_NEW));
         }
@@ -577,6 +579,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     @Override
     public void closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
+        PaperRefusals.syncEvent("InventoryCloseEvent");
         VInventoryView requested = openView;
         long session = requested == null ? 0 : requested.session;
         // A menu the running event opened and closes again never shows.
@@ -623,7 +626,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             // Where the core's close event re-entered this plugin call it was dropped: fire it here.
             // With no menu open, Paper closes the player's own inventory view, with its event.
             if (!closeFired && (view == null || view != closeAnnounced)) {
-                Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
+                Layer.server.pluginManager.fire(new org.bukkit.event.inventory.InventoryCloseEvent(
                         view != null ? MenuStates.closingView((VPlayer) this, view) : getOpenInventory(), reason));
             }
             if (openView == view) {
@@ -635,7 +638,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             // The server closes a menu of another world's slots after the running step: its event comes now, as on
             // Paper, while a player that leaves still has the inventory shown.
             closeAnnounced = requested;
-            Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(requested, reason));
+            Layer.server.pluginManager.fire(new org.bukkit.event.inventory.InventoryCloseEvent(requested, reason));
         }
         if (Events.inMenuEvent || elsewhere) {
             Layer.server.scheduler.onMain(close);

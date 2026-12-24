@@ -83,6 +83,7 @@ public interface VPlayerStations extends Player {
     @Override
     default InventoryView openMerchant(org.bukkit.inventory.Merchant merchant, boolean force) {
         VEntityKinds.notNull(merchant, "merchant");
+        PaperRefusals.syncEvent("InventoryOpenEvent");
         if (merchant.isTrading()) {
             if (!force) {
                 return null;

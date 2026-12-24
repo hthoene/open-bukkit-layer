@@ -217,6 +217,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     default void setRespawnLocation(Location location, boolean force) {
         VPlayer player = (VPlayer) this;
         player.requireSession();
+        PaperRefusals.syncEvent("PlayerSpawnChangeEvent");
         if (location == null) {
             setRespawn(Map.of());
             return;
@@ -531,6 +532,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default void setWhitelisted(boolean value) {
+        PaperRefusals.syncEvent("WhitelistStateUpdateEvent");
         VOfflinePlayer.setOnList(SoulServer.ACCESS_LIST_WHITELIST, getUniqueId(), getName(), value, "");
     }
 
@@ -720,6 +722,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default Item dropItem(EquipmentSlot slot, int amount, boolean throwRandomly, Consumer<Item> function) {
+        if (Ctx.offMain() && !getInventory().getItem(slot).isEmpty()) PaperRefusals.syncEvent("PlayerDropItemEvent");
         int index = slot == EquipmentSlot.HAND ? getInventory().getHeldItemSlot() : VHumanInventory.index(slot);
         return dropItem(index, amount, throwRandomly, function);
     }

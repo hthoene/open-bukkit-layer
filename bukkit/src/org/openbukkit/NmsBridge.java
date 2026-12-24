@@ -354,7 +354,7 @@ final class NmsBridge extends NmsWorldHost {
 
     @Override
     public void initialConfigure(Object connection) {
-        Layer.server.pluginManager.callEvent(
+        Layer.server.pluginManager.fire(
                 new io.papermc.paper.event.connection.configuration.PlayerConnectionInitialConfigureEvent(
                         (io.papermc.paper.connection.PlayerConfigurationConnection) connection));
     }
@@ -371,7 +371,7 @@ final class NmsBridge extends NmsWorldHost {
     public String validateConfiguration(Object connection) {
         var event = new io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent(
                 (io.papermc.paper.connection.PlayerConnection) connection, null);
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         if (event.isAllowed()) {
             return null;
         }
@@ -1299,7 +1299,7 @@ final class NmsBridge extends NmsWorldHost {
         var event = type == org.bukkit.event.inventory.ClickType.NUMBER_KEY
                 ? new org.bukkit.event.inventory.InventoryClickEvent(view, slotType, slot, type, action, button)
                 : new org.bukkit.event.inventory.InventoryClickEvent(view, slotType, slot, type, action);
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         return event.getResult() != org.bukkit.event.Event.Result.DENY;
     }
 
@@ -1319,7 +1319,7 @@ final class NmsBridge extends NmsWorldHost {
                 toBukkit(((net.minecraft.world.inventory.AbstractContainerMenu) menu).getCarried(), false),
                 single,
                 slots);
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         if (event.getResult() == org.bukkit.event.Event.Result.DENY) {
             return null;
         }
@@ -1334,7 +1334,7 @@ final class NmsBridge extends NmsWorldHost {
     public void menuClose(Object player, Object menu, String reason) {
         org.bukkit.inventory.InventoryView view = view(menu);
         if (view != null) {
-            Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
+            Layer.server.pluginManager.fire(new org.bukkit.event.inventory.InventoryCloseEvent(
                     view, org.bukkit.event.inventory.InventoryCloseEvent.Reason.valueOf(reason)));
         }
     }

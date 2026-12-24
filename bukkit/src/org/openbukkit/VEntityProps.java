@@ -142,6 +142,9 @@ final class VEntityProps {
         VEntityBase.checkLiveHandle(target);
         VEntityBase.checkLiveHandle(causing);
         VEntityBase.checkLiveHandle(direct);
+        if (Ctx.offMain() && target.isValid()) {
+            PaperRefusals.syncEvent(direct == null ? "EntityDamageEvent" : "EntityDamageByEntityEvent");
+        }
         UUID uuid = target.getUniqueId();
         UUID cause = causing != null ? causing.getUniqueId() : null;
         UUID hit = direct != null ? direct.getUniqueId() : null;

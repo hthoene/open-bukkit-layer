@@ -471,7 +471,7 @@ public abstract class VPlayer extends VPlayerDisplay
             Commands.logged(this, message);
             var event = new org.bukkit.event.player.PlayerCommandPreprocessEvent(
                     this, message, new java.util.HashSet<>(Layer.server.players.values()));
-            Layer.server.pluginManager.callEvent(event);
+            Layer.server.pluginManager.fire(event);
             if (!event.isCancelled()) {
                 String line = event.getMessage();
                 performCommand(line.startsWith("/") ? line.substring(1) : line);
@@ -986,6 +986,7 @@ public abstract class VPlayer extends VPlayerDisplay
             s.setGameMode(mode);
             return;
         }
+        if (Ctx.offMain() && mode != getGameMode()) PaperRefusals.syncEvent("PlayerGameModeChangeEvent");
         PlayerEvents.GAME_MODE_CAUSE.set(cause);
         try {
             set(
@@ -1042,6 +1043,7 @@ public abstract class VPlayer extends VPlayerDisplay
             set(SoulEntities.PROP_HEALTH, health);
             return;
         }
+        if (!isDead()) PaperRefusals.syncEvent("PlayerDeathEvent");
         // The death this causes comes without a hurt: Paper plays no death sound for it.
         Boolean before = SET_HEALTH_DEATH.get();
         SET_HEALTH_DEATH.set(Boolean.TRUE);
@@ -1175,11 +1177,8 @@ public abstract class VPlayer extends VPlayerDisplay
         if (loggingIn() || isDead() || !(location.getWorld() instanceof VWorld target) || teleportId() == null) {
             return false;
         }
-        if (fireEvent) {
-            PaperRefusals.syncEvent("PlayerTeleportEvent");
-        } else {
-            PaperRefusals.TELEPORT.check();
-        }
+        // Without the event it only turns the player, which Paper does on any thread.
+        if (fireEvent) PaperRefusals.syncEvent("PlayerTeleportEvent");
         VWorld from = currentWorld();
         // as Paper: a player something rides stays in its world
         if (from != target && (SoulPlayers.hostMinor() < 18 || !getPassengers().isEmpty())) {

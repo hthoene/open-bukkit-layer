@@ -122,6 +122,7 @@ interface VWorldPaper extends World {
 
     @Override
     default Location findLightningTarget(Location location) {
+        PaperRefusals.POI.check();
         return lightning(location, false, "World.findLightningTarget");
     }
 

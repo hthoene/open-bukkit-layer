@@ -561,6 +561,17 @@ public abstract class VWorldActions extends VWorldRules {
             double maxDistance,
             double raySize,
             java.util.function.Predicate<? super Entity> filter) {
+        PaperRefusals.NEARBY_ENTITIES.check();
+        return hitEntity(start, direction, maxDistance, raySize, filter);
+    }
+
+    /** {@link #rayTraceEntities} for an entity's line of sight, which Paper searches on any thread. */
+    org.bukkit.util.RayTraceResult hitEntity(
+            io.papermc.paper.math.Position start,
+            org.bukkit.util.Vector direction,
+            double maxDistance,
+            double raySize,
+            java.util.function.Predicate<? super Entity> filter) {
         if (maxDistance < 0 || direction.lengthSquared() == 0) {
             return null;
         }
@@ -571,7 +582,7 @@ public abstract class VWorldActions extends VWorldRules {
                 .expand(raySize);
         org.bukkit.util.RayTraceResult best = null;
         double bestDistance = Double.MAX_VALUE;
-        for (Entity e : getNearbyEntities(area)) {
+        for (Entity e : ((VWorld) this).entitiesIn(area, null)) {
             if ((filter != null && !filter.test(e))
                     || (e instanceof Player p && p.getGameMode() == org.bukkit.GameMode.SPECTATOR)) {
                 continue;

@@ -148,14 +148,14 @@ final class RespawnEvents {
         void done() {
             // Paper: the new player entity starts without arrows in its body, then the respawn is done.
             if (Events.listens(ArrowBodyCountChangeEvent.class)) {
-                Layer.server.pluginManager.callEvent(new ArrowBodyCountChangeEvent(player, 0, 0, true));
+                Layer.server.pluginManager.fire(new ArrowBodyCountChangeEvent(player, 0, 0, true));
             }
             if (ASKED && died != null && died != player.world && Events.listens(PlayerChangedWorldEvent.class)) {
-                Layer.server.pluginManager.callEvent(new PlayerChangedWorldEvent(player, died));
+                Layer.server.pluginManager.fire(new PlayerChangedWorldEvent(player, died));
             }
             if (Events.listens(PlayerPostRespawnEvent.class)) {
                 Choice c = choice == null ? new Choice(false, false, false, RespawnReason.DEATH, at) : choice;
-                Layer.server.pluginManager.callEvent(
+                Layer.server.pluginManager.fire(
                         new PlayerPostRespawnEvent(player, c.place.clone(), c.bed, c.anchor, c.missing, c.reason));
             }
         }

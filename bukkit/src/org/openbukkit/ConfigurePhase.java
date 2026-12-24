@@ -160,7 +160,7 @@ final class ConfigurePhase {
     private static void run(VConfigConnection view) {
         try {
             if (Events.listens(AsyncPlayerConnectionConfigureEvent.class) && view.packs.awaitServer()) {
-                Layer.server.pluginManager.callEvent(new AsyncPlayerConnectionConfigureEvent(view));
+                Layer.server.pluginManager.fire(new AsyncPlayerConnectionConfigureEvent(view));
             }
         } catch (Throwable t) {
             Native.log(SoulCore.LOG_LEVEL_ERROR, "The configuration event failed: " + Native.trace(t));
@@ -203,7 +203,7 @@ final class ConfigurePhase {
                     || !Events.listens(PlayerCustomClickEvent.class)) {
                 return;
             }
-            Layer.server.pluginManager.callEvent(new PaperPlayerCustomClickEvent(
+            Layer.server.pluginManager.fire(new PaperPlayerCustomClickEvent(
                     Key.key(c.id),
                     view,
                     c.payload.isEmpty() ? null : BinaryTagHolder.binaryTagHolder(c.payload),
@@ -364,7 +364,7 @@ final class ConfigurePhase {
             try {
                 if (Events.listens(PlayerConnectionCloseEvent.class)) {
                     PlayerProfile profile = view.getProfile();
-                    Layer.server.pluginManager.callEvent(new PlayerConnectionCloseEvent(
+                    Layer.server.pluginManager.fire(new PlayerConnectionCloseEvent(
                             profile.getId(),
                             profile.getName(),
                             new InetSocketAddress(view.getClientAddress().getAddress(), 0),

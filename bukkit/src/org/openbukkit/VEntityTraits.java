@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.openbukkit.VEntityKinds.merge;
@@ -828,10 +829,58 @@ final class VEntityTraits {
     // ----- Entity-wide reads (VEntity and VEntityLiving call these)
 
     static org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason spawnReason(Entity e) {
-        int reason = (int) number(e, SPAWN_REASON, "Entity.getEntitySpawnReason");
+        int reason = (int) spawnReasonCode(e);
         // as Paper: a mob its chunk started with got no reason and reads NATURAL
-        return WorldEvents.reason(
-                reason == SoulEvents.SPAWN_REASON_CHUNK_GENERATION ? SoulEvents.SPAWN_REASON_NATURAL : reason);
+        return reason == HUT_MOB
+                ? org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.CHUNK_GEN
+                : WorldEvents.reason(
+                        reason == SoulEvents.SPAWN_REASON_CHUNK_GENERATION ? SoulEvents.SPAWN_REASON_NATURAL : reason);
+    }
+
+    /** The server's reason, or {@link #HUT_MOB}; what a removed entity keeps. */
+    static double spawnReasonCode(Entity e) {
+        double reason = number(e, SPAWN_REASON, "Entity.getEntitySpawnReason");
+        if (reason != SoulEvents.SPAWN_REASON_STRUCTURE
+                || e.getType() != org.bukkit.entity.EntityType.WITCH
+                        && e.getType() != org.bukkit.entity.EntityType.CAT) {
+            return reason;
+        }
+        MemorySegment at = read(e.getUniqueId(), ORIGIN);
+        return at != null
+                        && at.get(JAVA_INT, SoulCore.Value.tag) == SoulCore.VALUE_TAG_VEC3
+                        && hutMob(
+                                e.getType(),
+                                at.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
+                                at.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z))
+                ? HUT_MOB
+                : reason;
+    }
+
+    /** The reason of a swamp hut's mobs ({@link #hutMob}), which is none of the server's. */
+    private static final int HUT_MOB = -1;
+
+    /**
+     * Whether a mob a structure placed at x and z is the witch or the cat of a swamp hut: Paper gives only
+     * these two the reason CHUNK_GEN, all others DEFAULT. The hut puts them in the middle of a block, where
+     * no cat of a village's templates is.
+     */
+    static boolean hutMob(org.bukkit.entity.EntityType type, double x, double z) {
+        return (type == org.bukkit.entity.EntityType.WITCH || type == org.bukkit.entity.EntityType.CAT)
+                && x - Math.floor(x) == 0.5
+                && z - Math.floor(z) == 0.5;
+    }
+
+    /** Whether the server added this entity as one of the mobs a new chunk starts with. */
+    static boolean ofNewChunk(UUID entity) {
+        MemorySegment reason = read(entity, SPAWN_REASON);
+        return reason != null && Api.number(reason) == SoulEvents.SPAWN_REASON_CHUNK_GENERATION;
+    }
+
+    /** A property's value in the scratch memory, null when the server does not answer. */
+    private static MemorySegment read(UUID entity, int prop) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        return SoulEntities.get(Ctx.current(), s.uuid(entity), prop, out) == SoulCore.STATUS_OK ? out : null;
     }
 
     static Location origin(Entity e) {

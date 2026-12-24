@@ -505,6 +505,40 @@ final class Commands {
                     "Another plugin provides permissions (" + status
                             + "): server commands do not see Bukkit permissions");
         }
+        if (serverAnnouncesOperators()) {
+            Api.subscribe(
+                    SoulEvents.EVENT_PERMISSIONS_CHANGED,
+                    SoulCore.PRIORITY_LOWEST,
+                    0,
+                    Native.upcall(Commands.class, "operatorChanged", SoulEvents.Fn.EventFn),
+                    MemorySegment.NULL);
+        }
+    }
+
+    /** Whether the server fires PERMISSIONS_CHANGED for changed operators itself (events 1.72). */
+    static boolean serverAnnouncesOperators() {
+        return SoulEvents.hostMinor() >= 72;
+    }
+
+    /**
+     * PERMISSIONS_CHANGED, before the server's own plugins handle it: what they ask then is
+     * already answered with the player's new operator state.
+     */
+    @SuppressWarnings("unused")
+    private static int operatorChanged(MemorySegment user, MemorySegment ctx, MemorySegment header) {
+        MemorySegment previous = Ctx.callback();
+        Ctx.set(ctx);
+        try {
+            MemorySegment event = header.reinterpret(SoulEvents.PermissionsEvent.SIZE);
+            if (Layer.server.getPlayer(Events.uuid(event, SoulEvents.PermissionsEvent.player)) instanceof VPlayer p) {
+                p.checkOp();
+            }
+        } catch (Throwable t) {
+            RepeatedErrors.log(SoulCore.LOG_LEVEL_ERROR, "A changed operator's permissions failed", t);
+        } finally {
+            Ctx.set(previous);
+        }
+        return SoulCore.STATUS_OK;
     }
 
     /**

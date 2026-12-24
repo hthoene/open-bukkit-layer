@@ -134,6 +134,9 @@ interface VWorldGaps extends World {
             String mojangData;
             private Entity fresh;
             volatile long prepared;
+            /** Its goals once a plugin asked for them, null before ({@link VMobGoals}). */
+            VMobGoals.Draft goals;
+
             private java.lang.ref.Cleaner.Cleanable cleanup;
 
             long handle() {
@@ -412,6 +415,7 @@ interface VWorldGaps extends World {
                 v.spawned(target, data);
                 state.afterSpawn.forEach((p, value) -> v.setProp(p, value, "Entity property " + p));
                 v.addUnsavedModifiers();
+                if (state.goals != null) state.goals.spawned((org.bukkit.entity.Mob) v);
                 return e;
             } finally {
                 if (state.prepared != 0) state.discard();

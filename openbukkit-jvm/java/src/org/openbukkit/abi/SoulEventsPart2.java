@@ -5,10 +5,32 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.73, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.74, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
+
+    /** Record RespawnLocationEvent: layout, size and field offsets. */
+    public static final class RespawnLocationEvent {
+        private RespawnLocationEvent() {}
+        public static final long SIZE = 88;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long reason = 32;
+        public static final long bed = 36;
+        public static final long anchor = 40;
+        public static final long missing = 44;
+        public static final long location = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("reason"),
+            JAVA_INT.withName("bed"),
+            JAVA_INT.withName("anchor"),
+            JAVA_INT.withName("missing"),
+            SoulCore.Location.LAYOUT.withName("location")).withName("RespawnLocationEvent");
+    }
 
     /** Record GameModeEvent: layout, size and field offsets. */
     public static final class GameModeEvent {
@@ -1365,24 +1387,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             SoulCore.Uuid.LAYOUT.withName("player"),
             JAVA_INT.withName("has_source"),
             SoulCore.BlockPos.LAYOUT.withName("source")).withName("IgniteEvent");
-    }
-
-    /** Record StructureGrowEvent: layout, size and field offsets. */
-    public static final class StructureGrowEvent {
-        private StructureGrowEvent() {}
-        public static final long SIZE = 56;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long pos = 20;
-        public static final long state = 32;
-        public static final long player = 40;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("state"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player")).withName("StructureGrowEvent");
     }
 
 }

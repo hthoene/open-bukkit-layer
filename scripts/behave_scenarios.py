@@ -1782,6 +1782,9 @@ SCENARIOS = [
         "bh spawncopy count", "bh spawncopy toss 200", "bh spawncopy drop 40", "wait 0.5", "bh spawncopy count", survival(),
         "con effect give pt00000 haste infinite 100 true", "con setblock 1 200 3 dirt", "bh spawncopy toss 200", "a !dig 1 200 3",
         "wait 0.3", "a !finish 1 200 3", "wait 0.5", "bh spawncopy count"]},
+    # MobGoals: the keys of every mob's Vanilla goals, asking and removing them, goals of a plugin.
+    *[{"name": f"mob-goals-{what}", "events": (), "steps": [f"bh goals {what}", *more, "wait 0.2"]}
+      for what, more in (("kinds", ()), ("keys", ()), ("spawn", ()), ("own", ("wait 0.5", "bh goals ran")))],
     # An entity that is not saved has no snapshot, but copies.
     {"name": "snapshot-unsaved", "events": ("PlayerRespawnEvent",), "steps": [GONE_ZOMBIE, "bh call @tag:bgone createSnapshot",
         "bh call @tag:bgone setPersistent false", "bh call @tag:bgone createSnapshot", "bh call @tag:bgone copy", "con kill @e[tag=bgone]"]},

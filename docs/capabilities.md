@@ -687,16 +687,17 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 |---|---|---|
 | `add_context_goal` | 0 | MobGoals.addGoal |
 | `attack` | 1 | LivingEntity.attack, Player.attack |
-| `clear_goals` | 1 | MobGoals.removeAllGoals |
 | `find_path` | 0 | Pathfinder.findPath |
-| `goals` | 1 | MobGoals.getAllGoals, MobGoals.getAllGoalsWithout, MobGoals.getGoal, MobGoals.getGoals, MobGoals.getRunningGoals, MobGoals.getRunningGoalsWithout, MobGoals.hasGoal, MobGoals.list and 1 more |
+| `goals` | 1 | MobGoals.addGoal, MobGoals.getAllGoals, MobGoals.getAllGoalsWithout, MobGoals.getGoal, MobGoals.getGoals, MobGoals.getRunningGoals, MobGoals.getRunningGoalsWithout, MobGoals.hasGoal and 5 more |
 | `look_at` | 0 | Pathfinder.lookAt |
 | `move_to` | 0 |  |
 | `nav_flags` | 0 | Pathfinder.canFloat, Pathfinder.canOpenDoors, Pathfinder.canPassDoors, Pathfinder.navFlags, Pathfinder.setCanFloat, Pathfinder.setCanOpenDoors, Pathfinder.setCanPassDoors, Pathfinder.setNavFlag |
 | `navigate` | 1 | Pathfinder.moveTo, Pathfinder.stopPathfinding |
 | `path` | 0 | Pathfinder.getCurrentPath, Pathfinder.hasPath |
-| `remove_goal` | 1 | MobGoals.removeAdded, MobGoals.removeAllGoals, MobGoals.removeGoal, MobGoals.removeKey |
-| `remove_vanilla_goals` | 1 | MobGoals.removeAllGoals, MobGoals.removeGoal, MobGoals.removeKey |
+| `prepared_goals` | 0 |  |
+| `remove_goal` | 1 | MobGoals.remove, MobGoals.removeAllGoals, MobGoals.removeGoal, MobGoals.removeVanilla |
+| `remove_vanilla_goal` | 1 | MobGoals.remove, MobGoals.removeAllGoals, MobGoals.removeGoal, MobGoals.removeVanilla |
+| `remove_vanilla_goals` | 1 | MobGoals.remove, MobGoals.removeAllGoals, MobGoals.removeGoal, MobGoals.removeVanilla |
 | `set_nav_flags` | 0 | Pathfinder.setCanFloat, Pathfinder.setCanOpenDoors, Pathfinder.setCanPassDoors, Pathfinder.setNavFlag |
 | `set_npc_profile` | 0 |  |
 | `set_target` | 2 | AbstractArrow.setTarget, AbstractCow.setTarget, AbstractCubeMob.setTarget, AbstractHorse.setTarget, AbstractNautilus.setTarget, AbstractSkeleton.setTarget, AbstractVillager.setTarget, AbstractWindCharge.setTarget and 38 more |

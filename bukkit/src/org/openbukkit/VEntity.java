@@ -29,6 +29,8 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
      */
     volatile Object shadow;
 
+    /** Its Vanilla goals as plugins got them, by the server's key ({@link VMobGoals}); null for none. */
+    java.util.Map<Integer, List<com.destroystokyo.paper.entity.ai.Goal<?>>> vanillaGoals;
     /** The item of its durability event that runs now, null for none. */
     volatile WornItem worn;
     /** What a handler made of the item that breaks now ({@link WornItem#settle}); null when it breaks as it was. */

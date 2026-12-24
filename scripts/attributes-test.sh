@@ -6,7 +6,7 @@
 # for the test server):
 #   EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/attributes-test.sh [--port <n>] [--no-build]
 #   EULA=true LOADBOT_BIN=<loadbot> scripts/attributes-test.sh --paper   the same on Paper
-# Exits 1 when a check fails. The server's logs are build/attributes-test/server/server.log and
+# Exits 1 when a check fails. The server's logs are build/attributes-test/server/first.log and
 # second.log (with --paper in build/attributes-test-paper), so both can run at the same time.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"

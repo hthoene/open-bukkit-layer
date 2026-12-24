@@ -396,7 +396,8 @@ final class VEntityBody {
                 return;
             }
             if (Ctx.offMain() && isValid()) {
-                PaperRefusals.syncEvent(this instanceof org.bukkit.entity.Player ? "PlayerDeathEvent" : "EntityDeathEvent");
+                PaperRefusals.syncEvent(
+                        this instanceof org.bukkit.entity.Player ? "PlayerDeathEvent" : "EntityDeathEvent");
             }
             Object[] before = this instanceof VEntity v ? v.dataNow() : null;
             // as Paper: a kill is no hit, the no-damage ticks and the last damage stay

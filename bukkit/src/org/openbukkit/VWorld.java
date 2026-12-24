@@ -259,7 +259,8 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public org.bukkit.Chunk getChunkAt(int x, int z) {
         org.bukkit.Chunk chunk = VChunk.create(this, x, z);
         // Paper loads it from any thread, unlike `loadChunk`.
-        if (!chunk.isLoaded() && !(NativeAccess.loadChunk(id, x, z) && chunk.isLoaded())) throw new IllegalStateException("Cannot load chunk " + x + ", " + z);
+        if (!chunk.isLoaded() && !(NativeAccess.loadChunk(id, x, z) && chunk.isLoaded()))
+            throw new IllegalStateException("Cannot load chunk " + x + ", " + z);
         return chunk;
     }
 

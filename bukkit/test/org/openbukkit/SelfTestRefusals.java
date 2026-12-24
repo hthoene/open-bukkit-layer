@@ -101,12 +101,14 @@ final class SelfTestRefusals {
         firing.put("InventoryOpenEvent", () -> player.openWorkbench(null, true));
         firing.put("InventoryCloseEvent", player::closeInventory);
         firing.put("WhitelistStateUpdateEvent", () -> player.setWhitelisted(true));
-        firing.put("ServerCommandEvent", () -> Bukkit.getPluginManager()
-                .callEvent(new org.bukkit.event.server.ServerCommandEvent(Bukkit.getConsoleSender(), "say hi")));
+        firing.put(
+                "ServerCommandEvent",
+                () -> Bukkit.getPluginManager()
+                        .callEvent(
+                                new org.bukkit.event.server.ServerCommandEvent(Bukkit.getConsoleSender(), "say hi")));
         for (var e : firing.entrySet()) {
             check(
-                    (e.getKey() + " may only be triggered synchronously.")
-                            .equals(offMain(() -> refusal(e.getValue()))),
+                    (e.getKey() + " may only be triggered synchronously.").equals(offMain(() -> refusal(e.getValue()))),
                     "a call that fires " + e.getKey() + " off the main thread refused as on Paper");
         }
         var async = new org.bukkit.event.player.AsyncPlayerPreLoginEvent(

@@ -2114,6 +2114,14 @@ SCENARIOS = [
     {"name": "menu-slots-given-anvil", "steps": [
         *FILLED, inside("PlayerInteractEvent", *GIVEN, "playerA openAnvil null true"), "a !swing", "wait 0.5", "a !close",
         "wait 0.5"]},
+    # Of a player's inventory only removeItemAnySlot and getContents reach the armour and the off hand.
+    {"name": "player-storage-slots", "steps": [
+        "bh call playerInventory clear", give("SHIELD", 40), give("IRON_BOOTS", 36), "wait 0.3",
+        *(f"bh call playerInventory {c}" for c in (
+            "contains SHIELD", "contains SHIELD 1", "containsAtLeast SHIELD 1", "first SHIELD", "first IRON_BOOTS", "all SHIELD",
+            "removeItem SHIELDx1", "remove IRON_BOOTS", "getContents")),
+        give("SHIELD", 5), "wait 0.3",
+        *(f"bh call playerInventory {c}" for c in ("first SHIELD", "all SHIELD", "removeItem SHIELDx2", "getContents", "removeItemAnySlot SHIELDx1", "getContents"))]},
     # Changes while a menu shows and with its close.
     {"name": "menu-slots-changed", "steps": [
         *FILLED, f"bh call {OPEN_MENU}", "wait 0.5", give("BREADx2", 4), "wait 0.5", give("IRON_LEGGINGS", 37), "wait 0.5",

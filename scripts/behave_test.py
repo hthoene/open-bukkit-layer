@@ -357,7 +357,7 @@ def run_steps(side, steps, results, label):
             side.bots.send(f"say @{st.BOTS[bot]} {text}")
             side.wait(0.25)
         elif word in st.BOTS:
-            rest = re.sub(r"\{eid:(\w+)\}", lambda m: str(side.eid(m.group(1))), rest)
+            rest = re.sub(r"\{eid:([@:\w]+)\}", lambda m: str(side.eid(m.group(1))), rest)
             st.step(side, f"{word} {rest}", [])
         else:
             st.step(side, s, [])

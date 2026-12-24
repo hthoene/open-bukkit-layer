@@ -471,6 +471,7 @@ final class WorldEvents {
                 case SoulEvents.IGNITE_CAUSE_FIREBALL -> BlockIgniteEvent.IgniteCause.FIREBALL;
                 case SoulEvents.IGNITE_CAUSE_EXPLOSION -> BlockIgniteEvent.IgniteCause.EXPLOSION;
                 case SoulEvents.IGNITE_CAUSE_ARROW -> BlockIgniteEvent.IgniteCause.ARROW;
+                case SoulEvents.IGNITE_CAUSE_ENDER_CRYSTAL -> BlockIgniteEvent.IgniteCause.ENDER_CRYSTAL;
                 default -> BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL;
             };
             UUID who = uuid(e, SoulEvents.IgniteEvent.player);
@@ -650,7 +651,7 @@ final class WorldEvents {
             case "campfire" -> "CAMPFIRE";
             case "drown" -> "DROWNING";
             case "starve" -> "STARVATION";
-            case "cactus", "sweet_berry_bush", "stalagmite" -> "CONTACT";
+            case "cactus", "sweet_berry_bush", "stalagmite", "sulfur_cube_hot" -> "CONTACT";
             case "in_wall" -> "SUFFOCATION";
             case "cramming" -> "CRAMMING";
             case "out_of_world" -> "VOID";
@@ -705,10 +706,20 @@ final class WorldEvents {
             };
         }
 
-        /** The cause of a hit by {@code damager}: as on Paper, primed TNT is a block's explosion. */
+        /**
+         * The cause of a hit by {@code damager} as on Paper: primed TNT is a block's explosion, a
+         * projectile is one whatever its damage, and damage without a cause of its own an attack.
+         */
         EntityDamageEvent.DamageCause causeOf(Entity damager) {
             if (!explosion) {
-                return cause;
+                if (damager instanceof org.bukkit.entity.Projectile) {
+                    return damager instanceof org.bukkit.entity.ThrownPotion
+                            ? EntityDamageEvent.DamageCause.MAGIC
+                            : EntityDamageEvent.DamageCause.PROJECTILE;
+                }
+                return cause == EntityDamageEvent.DamageCause.CUSTOM
+                        ? EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                        : cause;
             }
             return damager instanceof org.bukkit.entity.TNTPrimed
                     ? EntityDamageEvent.DamageCause.BLOCK_EXPLOSION

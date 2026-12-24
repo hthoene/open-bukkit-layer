@@ -29,23 +29,37 @@ public abstract class VServerWorlds extends VServerAccess {
     void discoverWorlds() {
         List<VWorld> next = new ArrayList<>();
         long[] handles = Api.readWorlds();
-        for (long handle : handles) {
-            if (handle == -1) continue;
-            WorldApi.Info info = WorldApi.infoOf(handle);
-            if ((info.flags() & SoulWorlds.WORLD_FLAG_LOADED) == 0) continue;
-            int id = Native.index(handle);
-            while (next.size() <= id) next.add(null);
-            String key = info.dimension();
-            boolean extra = (info.flags() & SoulWorlds.WORLD_FLAG_EXTRA) != 0;
-            try {
-                next.set(id, (VWorld) VWorld.NEW.invokeExact(handle, key, WorldNames.unique(key, extra, next)));
-            } catch (Throwable t) {
-                throw Native.rethrow(t);
+        // The default world's dimensions first: their names are fixed, no extra world takes one.
+        for (boolean extra : new boolean[] {false, true}) {
+            for (long handle : handles) {
+                if (handle == -1) continue;
+                WorldApi.Info info = WorldApi.infoOf(handle);
+                if ((info.flags() & SoulWorlds.WORLD_FLAG_LOADED) == 0
+                        || extra != ((info.flags() & SoulWorlds.WORLD_FLAG_EXTRA) != 0)) {
+                    continue;
+                }
+                int id = Native.index(handle);
+                while (next.size() <= id) next.add(null);
+                next.set(id, found(handle, info, next));
             }
         }
         Api.publishWorlds(handles);
         worlds = next;
         discovered = true;
+    }
+
+    /** The world of {@code handle} no {@code WorldCreator} of this run named, next to {@code listed}. */
+    private static VWorld found(long handle, WorldApi.Info info, List<VWorld> listed) {
+        String key = info.dimension();
+        boolean extra = (info.flags() & SoulWorlds.WORLD_FLAG_EXTRA) != 0;
+        VWorld world;
+        try {
+            world = (VWorld) VWorld.NEW.invokeExact(handle, key, WorldNames.unique(key, extra, listed));
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+        WorldNames.keep(world, info);
+        return world;
     }
 
     /**
@@ -60,13 +74,7 @@ public abstract class VServerWorlds extends VServerAccess {
         if (!discovered || (listed != null && listed.handle == handle)) {
             return;
         }
-        boolean extra = (WorldApi.infoOf(handle).flags() & SoulWorlds.WORLD_FLAG_EXTRA) != 0;
-        VWorld world;
-        try {
-            world = (VWorld) VWorld.NEW.invokeExact(handle, key, WorldNames.unique(key, extra, current()));
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
-        }
+        VWorld world = found(handle, WorldApi.infoOf(handle), current());
         Api.refreshWorlds();
         list(id, world);
         Generators.created(world);
@@ -163,11 +171,17 @@ public abstract class VServerWorlds extends VServerAccess {
         String name = creator.name();
         World existing = getWorld(name);
         if (existing != null && !keyed) {
-            return existing;
+            // Two extra worlds of this name: the creator's own, which has another one here
+            KeptWorldNames kept = WorldNames.kept();
+            if (kept.of(key) == null || kept.of(((VWorld) existing).dimensionKey()) == null) {
+                return existing;
+            }
+            World own = getWorld(net.kyori.adventure.key.Key.key(key));
+            if (own != null) {
+                return own;
+            }
         }
-        if (keyed) {
-            name = WorldNames.paperName(key, name, existing);
-        }
+        name = WorldNames.created(key, name, current());
         PaperRefusals.syncEvent("WorldInitEvent");
         if (creator.environment() == World.Environment.CUSTOM) {
             throw new IllegalArgumentException("Illegal dimension (" + creator.environment() + ")");
@@ -296,6 +310,7 @@ public abstract class VServerWorlds extends VServerAccess {
         if (world.handle != handle)
             throw new IllegalStateException("Server.createWorld: world changed during initialization");
         list(id, world);
+        WorldNames.keep(world, info);
         if (initialized == null) {
             pluginManager.callEvent(new org.bukkit.event.world.WorldInitEvent(world));
         }

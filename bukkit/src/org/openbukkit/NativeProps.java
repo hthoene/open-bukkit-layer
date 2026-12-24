@@ -40,6 +40,7 @@ final class NativeProps {
         static final boolean SERVER = on(SoulServer.NAME, SoulServer.MAJOR, 4);
         static final boolean RECIPES = on(SoulRecipes.NAME, SoulRecipes.MAJOR, 2);
         static final boolean INVENTORIES_11 = on(SoulInventories.NAME, SoulInventories.MAJOR, 11);
+        static final boolean INVENTORIES_12 = on(SoulInventories.NAME, SoulInventories.MAJOR, 12);
         static final boolean DIFFICULTY = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 11);
         static final boolean WEATHER_FLAGS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 12);
         static final boolean TNT_LIMIT = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 13);
@@ -111,6 +112,11 @@ final class NativeProps {
     /** Whether the server keeps a stack limit of a plugin's container (inventories 1.11). */
     static boolean hasContainerLimits() {
         return Has.INVENTORIES_11;
+    }
+
+    /** Whether the server opens a grindstone or loom that works without its block (inventories 1.12). */
+    static boolean hasPlacelessMenus() {
+        return Has.INVENTORIES_12;
     }
 
     /** Whether the server has the world difficulty property (worlds 1.11). */

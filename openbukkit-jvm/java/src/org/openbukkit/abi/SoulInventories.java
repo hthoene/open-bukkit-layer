@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.inventories 1.11: its constants, records and functions. */
+/** Interface soulshale.inventories 1.12: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulInventories {
     private SoulInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 11;
+    public static final int VERSION_MINOR = 12;
 
     // Constants holder.
     public static final int HOLDER_ENTITY = 1;
@@ -101,7 +101,7 @@ public final class SoulInventories {
     /** Record MenuSpec: layout, size and field offsets. */
     public static final class MenuSpec {
         private MenuSpec() {}
-        public static final long SIZE = 104;
+        public static final long SIZE = 112;
         public static final long size = 0;
         public static final long menu_type = 8;
         public static final long title = 24;
@@ -110,6 +110,7 @@ public final class SoulInventories {
         public static final long bound = 72;
         public static final long block = 76;
         public static final long offers = 88;
+        public static final long placeless = 104;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -119,7 +120,9 @@ public final class SoulInventories {
             JAVA_LONG.withName("container"),
             JAVA_INT.withName("bound"),
             SoulCore.BlockPos.LAYOUT.withName("block"),
-            SoulCore.Str.LAYOUT.withName("offers")).withName("MenuSpec");
+            SoulCore.Str.LAYOUT.withName("offers"),
+            JAVA_INT.withName("placeless"),
+            MemoryLayout.paddingLayout(4)).withName("MenuSpec");
     }
 
     /** Record MerchantMenuInfo: layout, size and field offsets. */
@@ -155,7 +158,7 @@ public final class SoulInventories {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.inventories";
     public static final int MAJOR = 1;
-    public static final int MINOR = 11;
+    public static final int MINOR = 12;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

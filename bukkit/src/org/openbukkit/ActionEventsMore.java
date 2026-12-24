@@ -318,7 +318,9 @@ final class ActionEventsMore {
         boolean player = a.entity() instanceof org.bukkit.entity.Player
                 || a.entity().getType() == org.bukkit.entity.EntityType.PLAYER;
         // So does a move to another world.
-        if (!standKilled && !player && !moves && Events.listens(EntityRemoveEvent.class)) {
+        // Nor does it name a cause where an entity makes way for something else (a copper golem for its statue).
+        boolean discarded = a.cause() == SoulEvents.REMOVE_CAUSE_DISCARD;
+        if (!standKilled && !discarded && !player && !moves && Events.listens(EntityRemoveEvent.class)) {
             EntityRemoveEvent.Cause cause = switch (a.cause()) {
                 case SoulEvents.REMOVE_CAUSE_DEATH -> EntityRemoveEvent.Cause.DEATH;
                 case SoulEvents.REMOVE_CAUSE_DESPAWN -> EntityRemoveEvent.Cause.DESPAWN;

@@ -68,6 +68,15 @@ public abstract class VCustomInventory extends VInventory {
                 || VMenuTypes.workstation(menuType().substring("minecraft:".length())) != null;
     }
 
+    /**
+     * Whether this inventory's menu computes results: as on Paper, a grindstone's and a loom's have slots of their
+     * own, which start empty, and neither show nor change this inventory's items. What a player leaves in them
+     * comes back to the player (Paper loses it).
+     */
+    final boolean placeless() {
+        return (type == InventoryType.GRINDSTONE || type == InventoryType.LOOM) && NativeProps.hasPlacelessMenus();
+    }
+
     private Component defaultTitle() {
         return likeBlock() ? MenuLocks.containerName(type) : type.defaultTitle();
     }

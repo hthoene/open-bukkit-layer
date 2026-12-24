@@ -105,6 +105,7 @@ HONEY = tuple((slot, "honey_bottle", 2) for slot in (0, 1, 3, 4))
 
 IN_FRONT = ("setblock 1 200 0 barrel",)
 DROPPER_DOWN = 'setblock 1 200 1 dropper[facing=down]{Items:[{Slot:0b,id:"minecraft:stone",count:2}]}'
+COMPOSTED = "setblock 1 200 1 composter[level=8]"
 DROPS_ONE = ("con setblock 1 201 1 redstone_block",)
 
 
@@ -136,6 +137,10 @@ PULSE = ["con setblock 0 200 1 redstone_block", "wait 0.5"]
 PULSE_AFTER = ["con setblock 0 200 1 air", "con setblock 1 200 1 air", "con kill @e[type=item]"]
 RAIL, RAIL_AFTER = ("con setblock 1 200 2 rail[shape=north_south]",), ("con setblock 1 200 2 air",)
 POOL, POOL_AFTER = ("con setblock 1 200 2 water",), ("con setblock 1 200 2 air", "con fill -4 200 -4 8 200 4 air replace water")
+
+
+def hopper_of(*stacks):
+    return "{Items:[" + ",".join(f'{{Slot:{i}b,id:"minecraft:{item}",count:{count}}}' for i, (item, count) in enumerate(stacks)) + "]}"
 
 
 def emptied(slots):
@@ -515,6 +520,32 @@ def created(kind):
             f"a !shift {own + 28}", "wait 0.3", *(("bh call top getContents",) if reads else ()), f"a !shift {slot}", "wait 0.3",
             "a !button 0", "wait 0.3", *(("bh call top getContents",) if reads else ()), "a !close", "wait 0.5",
             *(("bh call playerInventory getContents", "bh shop sold") if reads else ())]
+
+
+# What a grindstone or loom of a plugin's inventory works out, taken in every way (the inputs in the hotbar's first slots).
+def works():
+    sharp = "iron_sword[enchantments={sharpness:3}]"
+    held = "bh call playerA getItemOnCursor"
+
+    def put(own, count):
+        return [s for i in range(count) for s in (f"a !click {own + 27 + i}", f"a !click {i}")] + ["wait 0.3"]
+    grind, loom = put(3, 2), put(4, 3)
+    swords, banner = ("IRON_SWORD", "IRON_SWORD"), ("WHITE_BANNERx3", "RED_DYEx2", "CREEPER_BANNER_PATTERN")
+    take = ["a !click 2", "wait 0.3", held, "a !click 35", "wait 0.2"]
+    yield "grind-take", "grindstone", "", swords, (), [*grind, *take, *(f"a !click {i}" for i in (0,)), held]
+    yield "grind-one", "grindstone", "", (sharp,), (), [*put(3, 1), *take]
+    yield "grind-shift", "grindstone", "", swords, (), [*grind, "a !shift 2", "wait 0.3", "a !click 0", held]
+    yield "grind-key", "grindstone", "", swords, (), [*grind, "a !number 2 5", "wait 0.3", "a !click 0", held]
+    yield "grind-none", "grindstone", "", ("DIRTx3", "STONEx2"), (), [*grind, "a !click 2", held, "a !click 0", held, "a !click 35", "a !click 1", "a !click 34"]
+    yield "grind-left", "grindstone", "", swords, (), [*grind, "bh call view getItem 0", "bh call view getItem 2", "bh call top getContents"]
+    yield "grind-filled", "grindstone", " IRON_SWORD", (), (), ["bh call view getItem 0", "a !click 0", "wait 0.3", held, "a !click 35"]
+    yield "grind-write", "grindstone", "", swords, (), ["bh seq top setItem 0 IRON_SWORD;top setItem 1 IRON_SWORD", "wait 0.3", "a !click 2", "wait 0.3", held, "a !click 35"]
+    yield "grind-event", "grindstone", "", swords, (inside("PrepareGrindstoneEvent", "event getInventory", "event getResult", "event setResult DIAMOND"),), [*grind, *take]
+    yield "grind-cancel", "grindstone", "", swords, (), [*grind, "bh policy InventoryClickEvent cancel", *take]
+    yield "loom-pattern", "loom", "", banner, (), [*loom, "a !click 3", "wait 0.3", held, "a !click 36", "a !click 0", held, "a !click 35", "a !click 1", held, "a !click 34", "a !click 2", held]
+    yield "loom-shift", "loom", "", banner, (), [*loom, "a !shift 3", "wait 0.3", "a !click 0", held]
+    yield "loom-button", "loom", "", banner[:2], (), [*put(4, 2), "a !button 0", "wait 0.3", "a !click 3", "wait 0.3", held]
+    yield "loom-left", "loom", "", banner, (), [*loom, "bh call top getContents", "bh call view getItem 3"]
 
 
 # The buttons of a lectern's menu a plugin opens over a book of its own: the next page, then the book.
@@ -1037,6 +1068,10 @@ REMOVED = (
     ("lost-leash_knot", "leash_knot 8.5 230 8.5", 6), ("lost-painting", "painting 8.5 230 8.5 {facing:0b}", 6),
     ("lost-item_frame", "item_frame 8.5 230 8.5 {Facing:3b}", 6),
     ("spit-in-water", "llama_spit 6.5 200.5 6.5", 1),
+    *((f"{kind}-in-water", f"{kind} 6.5 200.5 6.5 {data}", 1) for kind, data in (
+        ("fireball", ""), ("small_fireball", ""), ("dragon_fireball", ""), ("wither_skull", ""), ("wind_charge", ""), ("shulker_bullet", ""), ("eye_of_ender", ""))),
+    ("spit-in-stone", "llama_spit 6.5 199.5 6.5", 1),
+    ("ominous-spawner", "ominous_item_spawner 8.5 204 8.5 {spawn_item_after_ticks:3l,item:{id:stone}}", 1),
 )
 PEACEFUL = ("zombie", "skeleton", "slime", "ghast", "shulker", "shulker_bullet", "wither", "piglin", "hoglin", "warden", "creeper", "vex",
             "zombie_villager", "evoker", "phantom", "pig")
@@ -1057,6 +1092,12 @@ MOB_DETAILS = [
         "bh call playerA setGameMode CREATIVE", "bh call playerA setSaturation 20", "bh call playerB setSaturation 20", "con difficulty normal",
         f'con summon {kind} 8.5 204 8.5 {{Tags:["bold"],NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b}}', "wait 0.3", "con difficulty peaceful", "wait 0.5",
         "con execute if entity @e[tag=bold] run say still there", "con kill @e[tag=bold]", "con difficulty normal", *QUIET_ITEM_KILL]} for kind in PEACEFUL],
+    # One of them turns into a statue and stands in the way of the others.
+    {"name": "removed-by-statue", "distinct": True, "events": ("EntityRemoveEvent", "EntityRemoveFromWorldEvent", "EntityChangeBlockEvent"), "steps": [
+        "bh call playerA setGameMode CREATIVE", *(['con summon copper_golem 8.5 204 8.5 {Tags:["bold"],NoAI:1b,NoGravity:1b,Silent:1b,'
+                                                   'weather_state:"oxidized",next_weather_age:0L}'] * 40),
+        "wait 2.5", "con execute if block 8 204 8 oxidized_copper_golem_statue run say a statue",
+        "con kill @e[tag=bold]", "con setblock 8 204 8 air", *QUIET_ITEM_KILL]},
     *[{"name": f"vex-life-{i}-{how}", "events": ("EntityRemoveEvent", "EntityDamageEvent"), "steps": [
         "bh call playerA setGameMode CREATIVE", f'con summon vex 8.5 204 8.5 {{Tags:["bvex"],NoAI:1b,Silent:1b{data}}}', "wait 0.2",
         "bh seq " + ";".join(f"@tag:bvex {c}" for c in ("hasLimitedLifetime", *(x for call in calls for x in (call, *LIFE)))), "wait 0.3",
@@ -1295,6 +1336,12 @@ SCENARIOS = [
         ("closes", "type", (inside("EnchantItemEvent", "playerA closeInventory"),), {"reads": False}),
         ("replaces", "type", (inside("EnchantItemEvent", "enchants clear", "enchants knockback 2"),), {}))),
     *({"name": f"station-create-{kind}", "events": MENU_EVENTS, "steps": created(kind)} for kind in CREATED),
+    *({"name": f"station-works-{name}", "events": (*MENU_EVENTS, "PrepareGrindstoneEvent", "PrepareResultEvent", "InventoryClickEvent", "PlayerLoomPatternSelectEvent",
+                                                "BlockExpEvent", "PlayerExpChangeEvent"), "steps": [
+        "bh call playerA setGameMode SURVIVAL", "bh call playerInventory clear", "bh call playerA setLevel 0", *(f"bh call playerInventory setItem {i} {item}" for i, item in enumerate(items)), *before,
+        f"bh shop make {kind}{first}", "wait 0.5", *steps, "bh policy PrepareGrindstoneEvent none", "bh policy InventoryClickEvent none", "a !close", "wait 0.5",
+        "bh call playerA getTotalExperience", "bh call lying station-works", *QUIET_ITEM_KILL]}
+      for name, kind, first, items, before, steps in works()),
     *({"name": f"lectern-menu-{how}{end}", "events": (*LECTERN_EVENTS, "InventoryCloseEvent"), "steps": lectern_menu(how, *handler)}
       for how in ("create", "menu") for end, handler in (
         ("", ()), ("-cancel", ("bh policy PlayerTakeLecternBookEvent cancel",)),
@@ -1892,6 +1939,30 @@ SCENARIOS = [
         ("dropper-cart", ("setblock 1 199 1 air", 'summon chest_minecart 1.5 199 1.5 {Tags:["bgone"],NoGravity:1b}', DROPPER_DOWN), (), DROPS_ONE),
         ("hopper-dropper", (DROPPER_DOWN,), (), ("con setblock 1 199 1 hopper",)),
         ("hopper-hopper", ("setblock 1 200 0 hopper",), (), ('con setblock 1 200 1 hopper[facing=north]{Items:[{Slot:0b,id:"minecraft:stone",count:2}]}',)))],
+    # A hopper (or hopper minecart) takes the bone meal out of a composter, or puts items into one.
+    *[{"name": f"composter-{name}", "distinct": True, "events": ("InventoryMoveItemEvent", "PrepareHopperTransferEvent", "CompostItemEvent"), "steps": [
+        "con gamemode spectator @a", "con kill @e[type=item]", *("con " + c for c in blocks), *([inside(event, *calls)] if calls else []), "con " + step, "wait 1.5",
+        *(f"bh call lying composter-{name} {at}" for at in ("1,200,1", "1,199,1")),
+        *(f"con execute if block 1 {199 if name.startswith('in') else 200} 1 composter[level={n}] run say level {n}" for n in range(9)),
+        *(["con data get entity @e[tag=bgone,limit=1] Items"] if "cart" in name else ()), "con kill @e[tag=bgone]",
+        *(f"con data merge block 1 {y} 1 {{Items:[]}}" for y in (199, 200)), "con setblock 1 200 1 air", "con setblock 1 199 1 stone", "con kill @e[type=item]"]}
+      for name, blocks, event, calls, step in (
+        *((f"out{how}", (COMPOSTED,), event, calls, f"setblock 1 199 1 hopper{more}") for how, event, calls, more in (
+            ("", "InventoryMoveItemEvent", ("@block=1,200,1 getBlockData", "event getSource", "event getItem"), ""),
+            ("-cancel", "InventoryMoveItemEvent", ("cancel",), ""), ("-item", "InventoryMoveItemEvent", ("event setItem DIAMONDx2",), ""),
+            ("-amount", "InventoryMoveItemEvent", ("event setItem BONE_MEALx3",), ""), ("-empty", "InventoryMoveItemEvent", ("event setItem AIR",), ""),
+            ("-item-cancel", "InventoryMoveItemEvent", ("event setItem DIAMONDx2", "cancel"), ""),
+            ("-gone", "InventoryMoveItemEvent", ("@block=1,200,1 setType AIR",), ""),
+            ("-prepare", "PrepareHopperTransferEvent", ("event getSource", "event getDestination"), ""),
+            ("-refused", "PrepareHopperTransferEvent", ("event setSlotAllowed 0 false",), ""),
+            ("-full", "InventoryMoveItemEvent", (), hopper_of(*(("dirt", 1),) * 5)),
+            ("-part", "InventoryMoveItemEvent", ("event setItem BONE_MEALx3",), hopper_of(*(("dirt", 1),) * 4, ("bone_meal", 63))),
+            ("-item-full", "InventoryMoveItemEvent", ("event setItem DIAMONDx2",), hopper_of(*(("dirt", 1),) * 4, ("bone_meal", 5))))),
+        ("out-cart", (COMPOSTED, "setblock 1 199 1 rail"), "InventoryMoveItemEvent", (), 'summon hopper_minecart 1.5 199.06 1.5 {Tags:["bgone"]}'),
+        ("out-cart-cancel", (COMPOSTED, "setblock 1 199 1 rail"), "InventoryMoveItemEvent", ("cancel",), 'summon hopper_minecart 1.5 199.06 1.5 {Tags:["bgone"]}'),
+        *((f"in{how}", ("setblock 1 199 1 composter",), "InventoryMoveItemEvent", calls, "setblock 1 200 1 hopper[facing=down]" + hopper_of(("pumpkin_pie", 3)))
+          for how, calls in (("", ()), ("-cancel", ("cancel",)), ("-item", ("event setItem DIAMONDx2",)), ("-amount", ("event setItem PUMPKIN_PIEx2",)),
+                             ("-many", ("event setItem PUMPKIN_PIEx5",)), ("-empty", ("event setItem AIR",)), ("-gone", ("@block=1,199,1 setType AIR",)))))],
     # A listener takes the ingredients of what a player takes out of a crafting table or stonecutter and drops them.
     *[{"name": f"taken-{kind}-{how}{first}", "events": ("CraftItemEvent", "InventoryClickEvent"), "steps": [
         "con kill @e[type=item]", survival(), "bh call playerInventory clear", f"con setblock 1 200 1 {block}", "a !use 1 200 1 1", "wait 0.5",

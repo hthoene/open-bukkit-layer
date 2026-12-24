@@ -378,12 +378,18 @@ public abstract class VServerWorlds extends VServerAccess {
 
     @Override
     public World getWorld(String name) {
+        VWorld named = null;
         for (VWorld w : worlds) {
-            if (w != null
-                    && (w.getName().equalsIgnoreCase(name) || w.dimensionKey().equals(name))) {
-                return w;
+            if (w == null) continue;
+            if (w.dimensionKey().equals(name)) return w;
+            // A world whose own key has the name comes before the default world's dimension of
+            // that name (world_nether), as in the server's lookup.
+            if (w.getName().equalsIgnoreCase(name)
+                    && (named == null || w.dimensionKey().endsWith(":" + w.getName()))) {
+                named = w;
             }
         }
+        if (named != null) return named;
         WorldNames.missed(name, worlds);
         return null;
     }

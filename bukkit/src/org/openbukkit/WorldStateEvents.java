@@ -86,13 +86,20 @@ final class WorldStateEvents {
             if (Events.listens(ChunkLoadEvent.class)) {
                 events.add(new ChunkLoadEvent(chunk, generated));
             }
-            // A new chunk is complete with its features when it loads: populated now.
-            if (generated && Events.listens(org.bukkit.event.world.ChunkPopulateEvent.class)) {
-                events.add(new org.bukkit.event.world.ChunkPopulateEvent(chunk));
-            }
             // The chunk's entities load with it (where the server has no event of its own).
             if (!ServerStateEvents.NATIVE && Events.listens(org.bukkit.event.world.EntitiesLoadEvent.class)) {
                 events.add(new org.bukkit.event.world.EntitiesLoadEvent(chunk, List.of(chunk.getEntities())));
+            }
+            // A new chunk is complete with its features when it loads: populated now, after the
+            // event of its entities, which the server fires right after this one.
+            if (generated && Events.listens(org.bukkit.event.world.ChunkPopulateEvent.class)) {
+                if (ServerStateEvents.NATIVE
+                        && Events.listens(org.bukkit.event.world.EntitiesLoadEvent.class)
+                        && chunk.isEntitiesLoaded()) {
+                    w.populating.add(VWorld.packChunk(chunk.getX(), chunk.getZ()));
+                } else {
+                    events.add(new org.bukkit.event.world.ChunkPopulateEvent(chunk));
+                }
             }
         } else {
             if (!ServerStateEvents.NATIVE && Events.listens(org.bukkit.event.world.EntitiesUnloadEvent.class)) {

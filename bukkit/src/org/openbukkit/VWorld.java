@@ -40,6 +40,9 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     static final long NO_CHUNK = Long.MIN_VALUE;
 
+    /** The new chunks whose populate event follows their entities' load event ({@link #packChunk}). */
+    final java.util.Set<Long> populating = new java.util.HashSet<>();
+
     static long packChunk(int x, int z) {
         return ((long) x << 32) | (z & 0xffffffffL);
     }

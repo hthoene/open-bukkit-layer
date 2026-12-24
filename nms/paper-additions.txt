@@ -67,7 +67,6 @@ class net/minecraft/world/phys/shapes/VoxelShape$1
 field net/minecraft/commands/CommandBox nodeConverter:Lnet/minecraft/commands/CommandBox$NodeConverter;
 field net/minecraft/commands/CommandSourceStack bypassSelectorPermissions:Z
 field net/minecraft/commands/Commands COMMAND_SENDING_POOL:Ljava/util/concurrent/ExecutorService;
-field net/minecraft/commands/Commands upstreamDispatcher:Lcom/mojang/brigadier/CommandDispatcher;
 field net/minecraft/core/registries/BuiltInRegistries STATIC_ACCESS_CONVERSIONS:Lio/papermc/paper/registry/data/util/Conversions;
 field net/minecraft/network/Connection PACKET_LIMIT_LOCK:Ljava/lang/Object;
 field net/minecraft/network/Connection allPacketCounts:Lio/papermc/paper/util/IntervalledCounter;

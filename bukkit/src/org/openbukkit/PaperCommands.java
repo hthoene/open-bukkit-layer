@@ -459,6 +459,32 @@ public final class PaperCommands {
         return Set.copyOf(names);
     }
 
+    private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+
+    /**
+     * Registers a command added to Mojang's tree ({@code Commands.upstreamDispatcher}, NMS mode) for
+     * the plugin whose code adds it. Its nodes take Mojang's source, which {@link Source#of} gives then.
+     */
+    @SuppressWarnings("unchecked")
+    static void registerUpstream(Object node) {
+        VPluginClassLoader loader =
+                WALKER.walk(frames -> frames.map(f -> f.getDeclaringClass().getClassLoader())
+                        .filter(VPluginClassLoader.class::isInstance)
+                        .map(VPluginClassLoader.class::cast)
+                        .findFirst()
+                        .orElse(null));
+        Plugin plugin = loader == null ? null : loader.getPlugin();
+        if (plugin != null) {
+            registerWithFlags(
+                    plugin,
+                    plugin.getPluginMeta(),
+                    (LiteralCommandNode<CommandSourceStack>) node,
+                    null,
+                    List.of(),
+                    Set.of());
+        }
+    }
+
     /** Registers a {@link BasicCommand} of {@code plugin} as a Bukkit command of the command map. */
     public static Set<String> register(
             Plugin plugin,

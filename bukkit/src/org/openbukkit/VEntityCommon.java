@@ -706,9 +706,7 @@ public abstract class VEntityCommon extends VEntityBase {
             prop(SoulEntities.PROP_POSE, -1),
             living ? prop(SoulEntities.PROP_MAX_HEALTH, 20) : 0.0,
             living ? prop(SoulEntities.PROP_ABSORPTION, 0) : 0.0,
-            VEntityTraits.on()
-                    ? VEntityTraits.spawnReasonCode(this)
-                    : 0.0
+            VEntityTraits.on() ? VEntityTraits.spawnReasonCode(this) : 0.0
         };
     }
 

@@ -187,7 +187,7 @@ for compat in compat/*/; do
     classes "compat-$name"
     step "compat-$name" "$needs" compile "compat-$name" "$cp" "$compat/src"
 done
-EXAMPLES="examples/hello/src examples/bench/src examples/writeload/src examples/probe/src examples/behave/src examples/registries/src examples/containers/src examples/clientviews/src examples/connectpacks/src examples/servercommands/src examples/worldguard/src examples/attributes/src"
+EXAMPLES="examples/hello/src examples/bench/src examples/writeload/src examples/probe/src examples/behave/src examples/registries/src examples/containers/src examples/clientviews/src examples/connectpacks/src examples/servercommands/src examples/worldguard/src examples/otherworlds/src examples/attributes/src"
 classes examples
 # shellcheck disable=SC2086
 step examples "" compile examples "$CLASSPATH_LIBS" $EXAMPLES

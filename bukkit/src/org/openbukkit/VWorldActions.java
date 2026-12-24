@@ -259,6 +259,17 @@ public abstract class VWorldActions extends VWorldRules {
 
     private boolean explode(
             double x, double y, double z, float power, boolean fire, boolean breakBlocks, Entity source) {
+        // Paper: a source other than TNT takes blocks as a mob does.
+        boolean breaks = breakBlocks
+                && (source == null
+                        || source instanceof org.bukkit.entity.TNTPrimed
+                        || source instanceof org.bukkit.entity.minecart.ExplosiveMinecart
+                        || !Boolean.FALSE.equals(getGameRuleValue(org.bukkit.GameRules.MOB_GRIEFING)));
+        return ExplodeEvents.uncancelled(() -> explodeNow(x, y, z, power, fire, breaks, source));
+    }
+
+    private boolean explodeNow(
+            double x, double y, double z, float power, boolean fire, boolean breakBlocks, Entity source) {
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SoulWorlds.ExplosionSpec.SIZE);
         spec.set(JAVA_INT, SoulWorlds.ExplosionSpec.size, (int) SoulWorlds.ExplosionSpec.SIZE);

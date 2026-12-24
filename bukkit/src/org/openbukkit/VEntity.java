@@ -634,13 +634,49 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     /** The attributes whose instance {@link #touchAttribute} made, null before the first. */
     private java.util.Set<Integer> touchedAttributes;
 
+    /** An attribute instance another thread's {@code getAttribute} makes at the next tick's start. */
+    private record LateTouch(UUID entity, int key) {}
+
+    private static final java.util.Queue<LateTouch> LATE_TOUCHES = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /** Whether a task that makes {@link #LATE_TOUCHES} is on its way. */
+    private static final java.util.concurrent.atomic.AtomicBoolean LATE_TOUCHES_DUE =
+            new java.util.concurrent.atomic.AtomicBoolean();
+
+    private static void touchLate() {
+        LATE_TOUCHES_DUE.set(false);
+        for (LateTouch t = LATE_TOUCHES.poll(); t != null; t = LATE_TOUCHES.poll()) {
+            // An entity that is gone by now keeps no instances, and an older server none at all.
+            try {
+                SoulEntities.touch_attribute(Ctx.current(), Native.scratch().uuid(t.entity()), t.key());
+            } catch (UnsupportedOperationException e) {
+                LATE_TOUCHES.clear();
+            }
+        }
+    }
+
     /**
      * Paper's {@code getAttribute} creates the entity's attribute instance ({@code AttributeMap.getInstance}), which
      * its save lists from then on: once per attribute, again later when the server cannot write now.
+     * Off the callback's thread it is made at the next tick's start.
      */
     private void touchAttribute(int key) {
         java.util.Set<Integer> touched = touchedAttributes;
         if (touched != null && touched.contains(key)) {
+            return;
+        }
+        if (!Ctx.mine()) {
+            // Another thread's read never waits for the world: the callback that owns it may wait
+            // for this thread (for a monitor it holds).
+            if (touched == null) {
+                touched = java.util.concurrent.ConcurrentHashMap.newKeySet();
+                touchedAttributes = touched;
+            }
+            touched.add(key);
+            LATE_TOUCHES.add(new LateTouch(uuid, key));
+            if (LATE_TOUCHES_DUE.compareAndSet(false, true)) {
+                Layer.server.scheduler.onMain(VEntity::touchLate);
+            }
             return;
         }
         int status;

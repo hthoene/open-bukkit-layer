@@ -48,6 +48,17 @@ final class WorldApi {
         return listed != null && listed.handle == handle;
     }
 
+    /** Whether the world of this handle is loaded; false once the server has unloaded it. */
+    static boolean loaded(long handle) {
+        var s = Native.scratch();
+        boolean[] loaded = {false};
+        int status = Native.forEach(
+                sink -> SoulWorlds.info(Native.plugin, s.world(handle), sink),
+                item -> loaded[0] =
+                        (item.get(JAVA_INT, SoulWorlds.WorldInfo.flags) & SoulWorlds.WORLD_FLAG_LOADED) != 0);
+        return status == SoulCore.STATUS_OK ? loaded[0] : status != SoulCore.STATUS_NOT_FOUND;
+    }
+
     /** The handle of the world of a dimension key. */
     static long find(String dimension) {
         var s = Native.scratch();

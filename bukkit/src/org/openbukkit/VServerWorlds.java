@@ -17,6 +17,12 @@ public abstract class VServerWorlds extends VServerAccess {
 
     volatile List<VWorld> worlds = List.of();
 
+    /** Worlds whose {@code WORLD_UNLOAD} ran: still listed, until the server has unloaded them. */
+    private volatile List<VWorld> leaving = List.of();
+
+    /** Whether {@link #discoverWorlds} ran: worlds loaded before are found there. */
+    private boolean discovered;
+
     VPluginManager pluginManager;
 
     /** Reads the worlds from the host (once the worlds exist). */
@@ -32,17 +38,91 @@ public abstract class VServerWorlds extends VServerAccess {
             String key = info.dimension();
             boolean extra = (info.flags() & SoulWorlds.WORLD_FLAG_EXTRA) != 0;
             try {
-                next.set(id, (VWorld) VWorld.NEW.invokeExact(handle, key, VWorld.defaultName(key, extra)));
+                next.set(id, (VWorld) VWorld.NEW.invokeExact(handle, key, WorldNames.unique(key, extra, next)));
             } catch (Throwable t) {
                 throw Native.rethrow(t);
             }
         }
         Api.publishWorlds(handles);
         worlds = next;
+        discovered = true;
+    }
+
+    /**
+     * The server loaded a world ({@code WORLD_LOAD}). One another plugin of the server created
+     * (native or WebAssembly) is listed now, with the events Paper fires for a loaded world; one of
+     * {@link #createWorld} is listed already. Not at its {@code WORLD_INIT}: until it is loaded, the
+     * server answers no calls for it on other threads, and it may still fail.
+     */
+    void loaded(long handle, String key) {
+        int id = Native.index(handle);
+        VWorld listed = world(id);
+        if (!discovered || (listed != null && listed.handle == handle)) {
+            return;
+        }
+        boolean extra = (WorldApi.infoOf(handle).flags() & SoulWorlds.WORLD_FLAG_EXTRA) != 0;
+        VWorld world;
+        try {
+            world = (VWorld) VWorld.NEW.invokeExact(handle, key, WorldNames.unique(key, extra, current()));
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+        Api.refreshWorlds();
+        list(id, world);
+        Generators.created(world);
+        pluginManager.callEvent(new org.bukkit.event.world.WorldInitEvent(world));
+        if (world(id) == world) {
+            pluginManager.callEvent(new org.bukkit.event.world.WorldLoadEvent(world));
+        }
+    }
+
+    /**
+     * The server is about to unload a world ({@code WORLD_UNLOAD}), whoever asked for it. A
+     * listener may still cancel it and saving may fail, and no event tells how it ended: the
+     * world leaves the list with the first question after it is gone, at the latest in the next tick.
+     */
+    void unloading(long handle) {
+        VWorld world = world(Native.index(handle));
+        if (world == null || world.handle != handle) {
+            return;
+        }
+        synchronized (this) {
+            List<VWorld> next = new ArrayList<>(leaving);
+            next.add(world);
+            leaving = next;
+        }
+        ((VServer) this).scheduler.onMain(() -> {
+            current();
+            synchronized (this) {
+                List<VWorld> next = new ArrayList<>(leaving);
+                next.remove(world);
+                leaving = next;
+            }
+        });
+    }
+
+    /** {@link #worlds} without those the server unloaded meanwhile. */
+    private List<VWorld> current() {
+        for (VWorld w : leaving) {
+            if (!WorldApi.loaded(w.handle)) {
+                forget(w);
+            }
+        }
+        return worlds;
+    }
+
+    /** Takes an unloaded world off the list, unless its place has a newer one. */
+    private void forget(VWorld world) {
+        Api.forgetWorld(world.handle);
+        synchronized (this) {
+            if (world(world.id) == world) {
+                list(world.id, null);
+            }
+        }
     }
 
     /** Sets the world listed at index {@code id} (null: none). */
-    private void list(int id, VWorld world) {
+    private synchronized void list(int id, VWorld world) {
         List<VWorld> next = new ArrayList<>(worlds);
         while (next.size() <= id) next.add(null);
         next.set(id, world);
@@ -58,8 +138,9 @@ public abstract class VServerWorlds extends VServerAccess {
 
     @Override
     public List<World> getWorlds() {
-        List<World> out = new ArrayList<>(worlds.size());
-        for (VWorld w : worlds) {
+        List<VWorld> current = current();
+        List<World> out = new ArrayList<>(current.size());
+        for (VWorld w : current) {
             if (w != null) {
                 out.add(w);
             }
@@ -363,10 +444,7 @@ public abstract class VServerWorlds extends VServerAccess {
         if (loaded.id != 0 && loaded.getPlayers().isEmpty()) PaperRefusals.syncEvent("WorldUnloadEvent");
         int status = SoulWorlds.unload_now(Ctx.current(), Native.scratch().world(loaded.handle), save ? 1 : 0);
         if (status != SoulCore.STATUS_OK) return false;
-        Api.forgetWorld(loaded.handle);
-        List<VWorld> next = new ArrayList<>(worlds);
-        next.set(loaded.id, null);
-        worlds = next;
+        forget(loaded);
         return true;
     }
 
@@ -378,25 +456,20 @@ public abstract class VServerWorlds extends VServerAccess {
 
     @Override
     public World getWorld(String name) {
-        VWorld named = null;
-        for (VWorld w : worlds) {
-            if (w == null) continue;
-            if (w.dimensionKey().equals(name)) return w;
-            // A world whose own key has the name comes before the default world's dimension of
-            // that name (world_nether), as in the server's lookup.
-            if (w.getName().equalsIgnoreCase(name)
-                    && (named == null || w.dimensionKey().endsWith(":" + w.getName()))) {
-                named = w;
+        List<VWorld> current = current();
+        for (VWorld w : current) {
+            if (w != null
+                    && (w.getName().equalsIgnoreCase(name) || w.dimensionKey().equals(name))) {
+                return w;
             }
         }
-        if (named != null) return named;
-        WorldNames.missed(name, worlds);
+        WorldNames.missed(name, current);
         return null;
     }
 
     @Override
     public World getWorld(UUID uid) {
-        for (VWorld w : worlds) {
+        for (VWorld w : current()) {
             if (w != null && w.getUID().equals(uid)) {
                 return w;
             }
@@ -406,7 +479,7 @@ public abstract class VServerWorlds extends VServerAccess {
 
     @Override
     public World getWorld(net.kyori.adventure.key.Key key) {
-        for (VWorld w : worlds) {
+        for (VWorld w : current()) {
             if (w != null && w.dimensionKey().equals(key.asString())) {
                 return w;
             }

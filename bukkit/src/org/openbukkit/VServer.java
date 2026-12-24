@@ -277,10 +277,11 @@ public abstract class VServer extends VServerWorlds {
 
     /**
      * The server's name towards plugins ({@code Bukkit.getName()}, the build info's brand name). It contains "paper"
-     * for plugins that look for a known server name, and only letters, digits, spaces, dots, underscores and hyphens,
-     * so tools that accept only such names (VoxelBench's report) show it.
+     * for plugins that look for a known server name, and only letters, digits, dots, underscores and hyphens, so
+     * tools that accept only such names (VoxelBench's report) show it, and no blank, as no known server's name has
+     * one: plugins put it into addresses as it is (JustTPA's update check).
      */
-    static final String NAME = ServerGame.get().brand() + " - Paper-compatible";
+    static final String NAME = ServerGame.get().brand() + "-Paper-compatible";
 
     @Override
     public String getName() {

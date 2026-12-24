@@ -476,6 +476,7 @@ public final class SelfTest {
                                         .size()
                                 == 1,
                 "Paper's Ingredient.ofStacks (CustomCrafting)");
+        LayerStartSelfTest.run();
         ArmorStand seat = new ArmorStand(EntityTypes.ARMOR_STAND, level);
         seat.setPos(2, 70, 2);
         var lookup = PaperMembers.entityLookup(level);

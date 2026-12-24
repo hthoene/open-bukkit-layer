@@ -635,10 +635,16 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (items == null) throw new IllegalArgumentException("items cannot be null");
         for (ItemStack item : items) {
             if (item == null) throw new IllegalArgumentException("ItemStack cannot be null");
-            if (item.isEmpty()) {
-                continue;
+            if (item.isEmpty()) throw new IllegalArgumentException("ItemStack cannot be empty");
+            if (item.getAmount() > item.getMaxStackSize()) {
+                throw new IllegalArgumentException("ItemStack amount cannot be greater than its max stack size");
             }
+        }
+        PaperRefusals.give((VPlayer) this, items, dropIfFull);
+        for (ItemStack item : items) {
             for (ItemStack rest : getInventory().addItem(item.clone()).values()) {
+                // Vanilla's Inventory.add uses up what does not fit for a player with infinite materials
+                if (getGameMode() == org.bukkit.GameMode.CREATIVE) continue;
                 leftovers.add(rest);
                 if (dropIfFull) {
                     UUID self = getUniqueId();

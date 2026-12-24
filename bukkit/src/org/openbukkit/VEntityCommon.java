@@ -333,8 +333,51 @@ public abstract class VEntityCommon extends VEntityBase {
         java.util.Objects.requireNonNull(location, "Location");
         java.util.Objects.requireNonNull(reason, "Spawn reason");
         java.util.Objects.requireNonNull(location.getWorld(), "Location has no world");
+        if (removed()) PaperRefusals.ENTITY_ADD.check();
+        if (inWorld() && !(this instanceof VPlayer)) {
+            place(location);
+            return false;
+        }
         return VWorldGaps.Unspawned.isUnspawned(this)
                 && VWorldGaps.Unspawned.spawn(this, location, location.getWorld()) != null;
+    }
+
+    /** Whether a world has the entity on Paper too: not before the end of its spawn event, nor once it left. */
+    final boolean inWorld() {
+        return removedData == null && !VWorldGaps.Unspawned.isUnspawned(this) && !hidden(uuid) && !removed();
+    }
+
+    /** As Paper's {@code spawnAt} of an entity a world has: it is there now, without a teleport event. */
+    private void place(Location to) {
+        Location from = getLocation();
+        if (!to.getWorld().equals(from.getWorld()) || to.equals(from)) return;
+        if (to.toVector().equals(from.toVector())) {
+            setRotation(to.getYaw(), to.getPitch());
+            return;
+        }
+        PaperRefusals.ENTITY_MOVE.check();
+        var s = Native.scratch();
+        int keep = SoulEntities.TELEPORT_FLAG_VELOCITY_X
+                | SoulEntities.TELEPORT_FLAG_VELOCITY_Y
+                | SoulEntities.TELEPORT_FLAG_VELOCITY_Z;
+        MemorySegment at = EntityApi.location(s, to, ((VWorld) from.getWorld()).id);
+        Ctx.check(Teleports.within(s, (VEntity) this, at, keep), "Entity.spawnAt");
+    }
+
+    /**
+     * Called before a change that makes the entity up to {@code factor} times as wide. Vanilla
+     * grows one that ticked before around its middle: one with nothing right under it moves down,
+     * which Paper refuses off its main thread once the change is made; here the entity stays as it
+     * was. Paper also refuses it for one that a wall or a ceiling pushes away. The server moves
+     * none there, so the layer lets that pass.
+     */
+    final void growing(double factor) {
+        if (!Ctx.offMain() || !inWorld() || getTicksLived() == 0 || hasNoPhysics()) return;
+        Location at = getLocation();
+        double half = getWidth() * factor / 2;
+        var under = new org.bukkit.util.BoundingBox(
+                at.getX() - half, at.getY() - 2e-6, at.getZ() - half, at.getX() + half, at.getY(), at.getZ() + half);
+        if (!((VEntity) this).wouldCollideUsing(under)) PaperRefusals.ENTITY_MOVE.check();
     }
 
     @Override
@@ -543,6 +586,11 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         if (this instanceof org.bukkit.entity.ArmorStand) {
             setProp(SoulEntities.PROP_BODY_YAW, y, "Entity.setRotation");
+        }
+        if (awaitsSpawn()) {
+            // its location reads answer from here until the server adds it
+            lastYaw = y;
+            lastPitch = Location.normalizePitch(pitch);
         }
     }
 
@@ -1368,12 +1416,22 @@ public abstract class VEntityCommon extends VEntityBase {
         return LAST_DAMAGE.containsKey(id);
     }
 
+    /** No adult is more times as wide as its baby (the happy ghast: 4.2). */
+    private static final double GROWN_WIDTH = 4.5;
+
     public int getAge() {
-        if (this instanceof org.bukkit.entity.Zombie) {
-            // a zombie has no age (as Paper): -1 for a baby, 0 for an adult
+        if (ageless()) {
+            // as Paper: -1 for a baby, 0 for an adult
             return isBaby() ? -1 : 0;
         }
         return (int) prop(SoulEntities.PROP_AGE, 0);
+    }
+
+    /** Zombies, piglins and zoglins are babies or not: they have no age. */
+    private boolean ageless() {
+        return this instanceof org.bukkit.entity.Zombie
+                || this instanceof org.bukkit.entity.Piglin
+                || this instanceof org.bukkit.entity.Zoglin;
     }
 
     public boolean isAdult() {
@@ -1390,12 +1448,10 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     public void setBaby(boolean baby) {
-        // Zombies, piglins and zoglins keep IsBaby; a prepared mob's data leaves it out, so the
-        // flag is written even where it is not seen (Vanilla makes a spawned zombie a baby at random)
-        if (this instanceof org.bukkit.entity.Zombie
-                || this instanceof org.bukkit.entity.Piglin
-                || this instanceof org.bukkit.entity.Zoglin
-                || nbt().containsKey("IsBaby")) {
+        if (!baby && Ctx.offMain() && isBaby()) growing(GROWN_WIDTH);
+        // The ageless keep IsBaby; a prepared mob's data leaves it out, so the flag is written
+        // even where it is not seen (Vanilla makes a spawned zombie a baby at random)
+        if (ageless() || nbt().containsKey("IsBaby")) {
             mergeNbt("{IsBaby:" + baby + "}");
         } else if (baby != isBaby()) {
             setProp(SoulEntities.PROP_AGE, baby ? -24000 : 0, "Ageable.setAge");
@@ -1411,11 +1467,12 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     public void setAge(int age) {
-        if (this instanceof org.bukkit.entity.Zombie) {
-            // as Paper: a negative age makes a baby zombie, any other an adult
+        if (ageless()) {
+            // as Paper: a negative age makes a baby, any other an adult
             setBaby(age < 0);
             return;
         }
+        if (age >= 0 && Ctx.offMain() && isBaby()) growing(GROWN_WIDTH);
         setProp(SoulEntities.PROP_AGE, age, "Ageable.setAge");
     }
 

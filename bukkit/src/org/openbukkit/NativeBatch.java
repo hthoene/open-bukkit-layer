@@ -222,6 +222,22 @@ final class NativeBatch {
         }
     }
 
+    /** What giving {@code stacks} to a player would do ({@code GIVE_EFFECT} bits); nothing is given. */
+    static int giveOutcome(java.util.UUID player, ItemStack[] stacks) {
+        try (StackHandles made = new StackHandles(stacks.length, Api::stack)) {
+            long[] handles = new long[stacks.length];
+            for (int i = 0; i < stacks.length; i++) handles[i] = made.of(VItemStack.view(stacks[i]));
+            var s = Native.scratch();
+            MemorySegment data = s.alloc(8L * handles.length);
+            MemorySegment.copy(handles, 0, data, JAVA_LONG, 0, handles.length);
+            MemorySegment out = s.alloc(JAVA_INT.byteSize());
+            int status =
+                    SoulInventories.give_outcome(Ctx.current(), s.uuid(player), s.items(data, handles.length), out);
+            Ctx.check(status, "Player.give");
+            return out.get(JAVA_INT, 0);
+        }
+    }
+
     /** {@link #setSlots} with a stack without components as its item and count, without SNBT. */
     private static int setContents(Holder holder, int first, ItemStack[] stacks) {
         int n = stacks.length;

@@ -5,10 +5,28 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.73, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.74, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record StructureGrowEvent: layout, size and field offsets. */
+    public static final class StructureGrowEvent {
+        private StructureGrowEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long state = 32;
+        public static final long player = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player")).withName("StructureGrowEvent");
+    }
 
     /** Record PistonEvent: layout, size and field offsets. */
     public static final class PistonEvent {
@@ -1371,22 +1389,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             MemoryLayout.paddingLayout(4),
             JAVA_DOUBLE.withName("damage"),
             SoulCore.Uuid.LAYOUT.withName("direct")).withName("VehicleDamageEvent");
-    }
-
-    /** Record VehicleMoveEvent: layout, size and field offsets. */
-    public static final class VehicleMoveEvent {
-        private VehicleMoveEvent() {}
-        public static final long SIZE = 112;
-        public static final long header = 0;
-        public static final long vehicle = 16;
-        public static final long from = 32;
-        public static final long to = 72;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("vehicle"),
-            SoulCore.Location.LAYOUT.withName("from"),
-            SoulCore.Location.LAYOUT.withName("to")).withName("VehicleMoveEvent");
     }
 
 }

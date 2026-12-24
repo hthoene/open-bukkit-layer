@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.74, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.75, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -738,13 +738,15 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     /** Record TransformEvent: layout, size and field offsets. */
     public static final class TransformEvent {
         private TransformEvent() {}
-        public static final long SIZE = 64;
+        public static final long SIZE = 96;
         public static final long header = 0;
         public static final long entity = 16;
         public static final long kind = 32;
         public static final long new_entity = 40;
         public static final long new_kind = 56;
         public static final long reason = 60;
+        public static final long lightning = 64;
+        public static final long thrower = 80;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -753,7 +755,9 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("new_entity"),
             JAVA_INT.withName("new_kind"),
-            JAVA_INT.withName("reason")).withName("TransformEvent");
+            JAVA_INT.withName("reason"),
+            SoulCore.Uuid.LAYOUT.withName("lightning"),
+            SoulCore.Uuid.LAYOUT.withName("thrower")).withName("TransformEvent");
     }
 
     /** Record EntityEvent: layout, size and field offsets. */

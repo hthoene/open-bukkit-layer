@@ -438,6 +438,7 @@ final class WorldEvents {
             super(e, event);
         }
 
+        /** A fluid that flows, or (events 1.75) a dragon egg about to teleport to {@code pos}. */
         static Simple flow(MemorySegment e) {
             VWorld w = world(e, SoulEvents.FluidFlowEvent.world);
             if (w == null || !RestingEvents.heard(SoulEvents.EVENT_BLOCK_FLUID_FLOW)) {
@@ -446,7 +447,12 @@ final class WorldEvents {
             Block source = block(w, pos(e, SoulEvents.FluidFlowEvent.from));
             Block to = block(w, pos(e, SoulEvents.FluidFlowEvent.pos));
             // A flow to a neighbour names its face (Paper's events of fluids), else SELF with the target.
-            org.bukkit.block.BlockFace face = source.getFace(to);
+            // A dragon egg always names its target.
+            boolean egg = NativeProps.hasEvents75()
+                    && VBlockData.of(e.get(JAVA_INT, SoulEvents.FluidFlowEvent.new_state))
+                                    .getMaterial()
+                            == org.bukkit.Material.DRAGON_EGG;
+            org.bukkit.block.BlockFace face = egg ? null : source.getFace(to);
             return new Simple(
                     e,
                     face != null && face != org.bukkit.block.BlockFace.SELF

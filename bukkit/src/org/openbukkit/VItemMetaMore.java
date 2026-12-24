@@ -84,9 +84,7 @@ public interface VItemMetaMore extends BlockDataMeta {
 
     default net.md_5.bungee.api.chat.BaseComponent[] getDisplayNameComponent() {
         Component name = meta().displayName();
-        return name == null
-                ? new net.md_5.bungee.api.chat.BaseComponent[0]
-                : net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(name));
+        return name == null ? new net.md_5.bungee.api.chat.BaseComponent[0] : Texts.toBungee(name);
     }
 
     default void setDisplayNameComponent(net.md_5.bungee.api.chat.BaseComponent[] component) {
@@ -99,7 +97,7 @@ public interface VItemMetaMore extends BlockDataMeta {
             return null;
         }
         List<net.md_5.bungee.api.chat.BaseComponent[]> out = new ArrayList<>();
-        lore.forEach(line -> out.add(net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(line))));
+        lore.forEach(line -> out.add(Texts.toBungee(line)));
         return out;
     }
 

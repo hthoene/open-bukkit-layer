@@ -20,6 +20,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.ServerCommands;
 
 /** Runs once on the sender's world owner, preserving the sender's permissions. */
 final class VanillaDispatch {
@@ -27,16 +28,19 @@ final class VanillaDispatch {
 
     private static final Logger LOG = Logger.getLogger("Open Bukkit Layer");
 
+    /** Runs a line of the layer itself as the console, always the server's own command ({@link ServerCommands}). */
     static boolean execute(String line) {
-        return run(Layer.server.getConsoleSender(), line, true);
+        return run(Layer.server.getConsoleSender(), ServerCommands.line(line), true);
     }
 
     static void apply(String line, String what) {
         apply(0, line, what);
     }
 
+    /** {@link #execute} on a world; fails when the command does. */
     static void apply(int world, String line, String what) {
-        if (!dispatch(world, SoulCommands.SENDER_CONSOLE, null, 0, 0, 0, 0, line, true)) {
+        String own = ServerCommands.line(line);
+        if (!dispatch(world, SoulCommands.SENDER_CONSOLE, null, 0, 0, 0, 0, own, true)) {
             throw new IllegalStateException(what + " could not be applied");
         }
     }

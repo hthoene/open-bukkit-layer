@@ -357,7 +357,7 @@ final class PluginAdmin {
                 NamedTextColor.YELLOW,
                 "Loading " + c.description().getName() + " " + c.description().getVersion()
                         + ": the Java plugin layer started without plugins and loads anew with it");
-        if (!Layer.server.dispatchCommand(who, "soulshale plugins reload")) {
+        if (!Layer.server.dispatchCommand(who, "soulshale:soulshale plugins reload")) {
             tell(
                     who,
                     NamedTextColor.RED,

@@ -579,9 +579,17 @@ final class BlockSystemEvents {
         ItemStack item = WorldEvents.stack(e, SoulEvents.DispenseEntityEvent.item);
         Entity entity = WorldEvents.entity(w, uuid(e, SoulEvents.DispenseEntityEvent.entity), null);
         if (armor) {
-            return entity instanceof LivingEntity l
-                    ? EventStates.Fire.of(e, new BlockDispenseArmorEvent(block, item, l))
-                    : null;
+            if (!(entity instanceof LivingEntity l)) {
+                return null;
+            }
+            ItemStack[] written = {item.clone()};
+            var event = new BlockDispenseArmorEvent(block, item, l);
+            return EventStates.Fire.of(e, event, () -> {
+                if (!event.getItem().equals(written[0])) {
+                    written[0] = event.getItem().clone();
+                    e.set(JAVA_LONG, SoulEvents.DispenseEntityEvent.item, Api.stack(VItemStack.snbt(written[0])));
+                }
+            });
         }
         return entity == null
                 ? null
@@ -713,12 +721,18 @@ final class BlockSystemEvents {
             return null;
         }
         Block block = block(w, pos(e, SoulEvents.PlayerBlockEvent.pos));
-        Event event = switch (kind) {
-            case SoulEvents.EVENT_BEACON_ACTIVATE -> new BeaconActivatedEvent(block);
-            case SoulEvents.EVENT_BEACON_DEACTIVATE -> new BeaconDeactivatedEvent(block);
-            default -> new BlockFailedDispenseEvent(block);
+        return switch (kind) {
+            case SoulEvents.EVENT_BEACON_ACTIVATE -> EventStates.Fire.of(e, new BeaconActivatedEvent(block));
+            case SoulEvents.EVENT_BEACON_DEACTIVATE -> EventStates.Fire.of(e, new BeaconDeactivatedEvent(block));
+            default -> failedDispense(e, new BlockFailedDispenseEvent(block));
         };
-        return EventStates.Fire.of(e, event);
+    }
+
+    /** Cancelled for the server: the effect does not play. */
+    private static Events.State failedDispense(MemorySegment e, BlockFailedDispenseEvent event) {
+        long cancelled = SoulCore.EventHeader.cancelled;
+        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, cancelled, event.shouldPlayEffect() ? 0 : 1))
+                .followsFlag(cancelled, on -> event.shouldPlayEffect(!on));
     }
 
     private static Events.State beacon(MemorySegment e) {

@@ -553,9 +553,10 @@ final class WorldEvents {
             Entity source = entity(w, uuid(e, SoulEvents.ExplodeEvent.source), null);
             // The blocks a dragon flies through come with a radius of 0: they drop nothing.
             boolean flight = source instanceof org.bukkit.entity.EnderDragon && radius == 0;
-            float yield = flight
-                    ? 0
-                    : result == ExplosionResult.DESTROY && radius > 0 && decays(w, source) ? 1.0f / radius : 1.0f;
+            if (!flight && result == ExplosionResult.DESTROY && radius > 0 && decays(w, source)) {
+                result = ExplosionResult.DESTROY_WITH_DECAY;
+            }
+            float yield = flight ? 0 : result == ExplosionResult.DESTROY_WITH_DECAY ? 1.0f / radius : 1.0f;
             Event event;
             if (source != null) {
                 if (!Events.listens(EntityExplodeEvent.class)) {

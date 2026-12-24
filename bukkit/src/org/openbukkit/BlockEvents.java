@@ -2,6 +2,7 @@
 package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.openbukkit.Events.uuid;
@@ -195,12 +196,35 @@ final class BlockEvents {
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.DispenseEvent.pos));
         ItemStack item = WorldEvents.stack(e, SoulEvents.DispenseEvent.item);
         ItemStack[] written = {item.clone()};
-        BlockDispenseEvent event = new BlockDispenseEvent(block, item, new Vector());
-        return EventStates.Fire.of(e, event, () -> {
+        // Servers before events 1.67 say no velocity.
+        boolean moves = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.DispenseEvent.SIZE;
+        BlockDispenseEvent event = new BlockDispenseEvent(block, item, moves ? velocity(e) : new Vector());
+        EventStates.Fire fire = EventStates.Fire.of(e, event, () -> {
             if (!event.getItem().equals(written[0])) {
                 written[0] = event.getItem().clone();
                 e.set(JAVA_LONG, SoulEvents.DispenseEvent.item, Api.stack(VItemStack.snbt(written[0])));
             }
+            if (moves) {
+                Vector now = event.getVelocity();
+                e.set(JAVA_DOUBLE, VELOCITY + SoulCore.Vec3.x, now.getX());
+                e.set(JAVA_DOUBLE, VELOCITY + SoulCore.Vec3.y, now.getY());
+                e.set(JAVA_DOUBLE, VELOCITY + SoulCore.Vec3.z, now.getZ());
+            }
         });
+        if (moves) {
+            for (long at : new long[] {SoulCore.Vec3.x, SoulCore.Vec3.y, SoulCore.Vec3.z}) {
+                fire.follows(JAVA_DOUBLE, VELOCITY + at, v -> event.setVelocity(velocity(e)));
+            }
+        }
+        return fire;
+    }
+
+    private static final long VELOCITY = SoulEvents.DispenseEvent.velocity;
+
+    private static Vector velocity(MemorySegment e) {
+        return new Vector(
+                e.get(JAVA_DOUBLE, VELOCITY + SoulCore.Vec3.x),
+                e.get(JAVA_DOUBLE, VELOCITY + SoulCore.Vec3.y),
+                e.get(JAVA_DOUBLE, VELOCITY + SoulCore.Vec3.z));
     }
 }

@@ -619,11 +619,14 @@ public abstract class VEntityCommon extends VEntityBase {
         }
     }
 
-    /** The data, default gravity, no-damage ticks, size and max health of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
+    /** The data, default gravity, no-damage ticks, size, max health and absorption of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
     final Object[] dataNow() {
         if (removedData != null || this instanceof org.bukkit.entity.Player) return null;
-        var before = nbt();
-        VMobInventory.keepSlots(this, before);
+        var before = readLater();
+        if (before == null) {
+            before = nbt();
+            VMobInventory.keepSlots(this, before);
+        }
         double gravity = getDefaultGravity();
         boolean living = this instanceof org.bukkit.entity.LivingEntity;
         return new Object[] {
@@ -633,8 +636,73 @@ public abstract class VEntityCommon extends VEntityBase {
             prop(SoulEntities.PROP_WIDTH, 0),
             prop(SoulEntities.PROP_HEIGHT, 0),
             prop(SoulEntities.PROP_POSE, -1),
-            living ? prop(SoulEntities.PROP_MAX_HEALTH, 20) : 0.0
+            living ? prop(SoulEntities.PROP_MAX_HEALTH, 20) : 0.0,
+            living ? prop(SoulEntities.PROP_ABSORPTION, 0) : 0.0
         };
+    }
+
+    /**
+     * The entity's data, parsed only when something reads it: most entities that leave the world are
+     * never asked again. Null where {@link #nbt} answers otherwise.
+     */
+    private java.util.Map<String, Object> readLater() {
+        if (!NmsEntityData.available()
+                || this instanceof org.bukkit.inventory.InventoryHolder
+                || ((VEntity) this).shadow != null
+                || VEntityKinds.detached(this) != null
+                || queuedSpawn() != null) {
+            return null;
+        }
+        checkReadable();
+        byte[] data = NmsEntityData.read(uuid);
+        return data == null ? null : new LaterNbt(data);
+    }
+
+    /** Binary NBT as a map that is parsed at its first use; guarded by the synchronized map around it. */
+    private static final class LaterNbt extends java.util.AbstractMap<String, Object> {
+        private byte[] data;
+        private java.util.Map<String, Object> parsed;
+
+        LaterNbt(byte[] data) {
+            this.data = data;
+        }
+
+        private java.util.Map<String, Object> parsed() {
+            if (parsed == null) {
+                try {
+                    parsed = BinaryNbt.readRoot(data);
+                } catch (java.io.IOException e) {
+                    throw new IllegalStateException("Unreadable entity data", e);
+                }
+                data = null;
+            }
+            return parsed;
+        }
+
+        @Override
+        public Object get(Object key) {
+            return parsed().get(key);
+        }
+
+        @Override
+        public boolean containsKey(Object key) {
+            return parsed().containsKey(key);
+        }
+
+        @Override
+        public Object put(String key, Object value) {
+            return parsed().put(key, value);
+        }
+
+        @Override
+        public Object remove(Object key) {
+            return parsed().remove(key);
+        }
+
+        @Override
+        public java.util.Set<java.util.Map.Entry<String, Object>> entrySet() {
+            return parsed().entrySet();
+        }
     }
 
     /**
@@ -643,11 +711,23 @@ public abstract class VEntityCommon extends VEntityBase {
      * its fields. Nothing when it answers as removed already or the entity cannot be read.
      */
     final void keepRemoved() {
+        keepRemoved(false, false);
+    }
+
+    /**
+     * {@link #keepRemoved()}; {@code unloaded}: with its chunk, so that it may load again (as another
+     * object); {@code health}: its health too (not of one that died, which has none).
+     */
+    final void keepRemoved(boolean unloaded, boolean health) {
         if (removedData != null || VWorldGaps.Unspawned.isUnspawned(this)) return;
         try {
             getLocation();
             Object[] now = dataNow();
-            if (now != null) keepData(now);
+            if (now == null) return;
+            boolean lives = health && this instanceof org.bukkit.entity.LivingEntity;
+            double points = lives ? prop(SoulEntities.PROP_HEALTH, 0) : 0;
+            keepData(now, unloaded);
+            if (lives) keep(SoulEntities.PROP_HEALTH, points);
         } catch (IllegalStateException e) {
             // gone before its event ended: it answers as an entity the layer never read
         }
@@ -674,15 +754,20 @@ public abstract class VEntityCommon extends VEntityBase {
         }
     }
 
-    @SuppressWarnings("unchecked")
     void keepData(Object[] data) {
+        keepData(data, false);
+    }
+
+    /** {@link #keepData(Object[])}; {@code unloaded}: the entity is saved with its chunk and may come back as another object. */
+    @SuppressWarnings("unchecked")
+    private void keepData(Object[] data, boolean unloaded) {
         var before = (java.util.Map<String, Object>) data[0];
         keep(KEPT_DEFAULT_GRAVITY, (Double) data[1]);
         if (this instanceof org.bukkit.entity.LivingEntity) {
             // Paper's removed entity keeps its no-damage ticks and attributes
             keep(SoulEntities.PROP_NO_DAMAGE_TICKS, (Double) data[2]);
             keep(SoulEntities.PROP_MAX_HEALTH, (Double) data[6]);
-            if (before.get("AbsorptionAmount") instanceof Number n) keep(SoulEntities.PROP_ABSORPTION, n.doubleValue());
+            keep(SoulEntities.PROP_ABSORPTION, (Double) data[7]);
         }
         // and its size (its eyes, its box)
         keep(SoulEntities.PROP_WIDTH, (Double) data[3]);
@@ -693,7 +778,31 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
         removedData = java.util.Collections.synchronizedMap(before);
+        share(unloaded);
+    }
+
+    /** Shares the kept state with the entity's other facades ({@link #adoptRemoved}). */
+    private void share(boolean unloaded) {
+        if (unloaded) {
+            unloadedAt = System.nanoTime();
+            life = ++lives;
+        }
         REMOVED.put(uuid, this);
+    }
+
+    /** Counts the unloads of entities whose state is kept: an entity unloaded may load again, a removed one does not. */
+    private static volatile int lives;
+
+    /** Of a facade that keeps an unloaded entity's state: its number in {@link #lives} (0: removed for good) and when. */
+    private int life;
+
+    private long unloadedAt;
+    /** {@link #lives} when this facade was made. */
+    private final int madeIn = lives;
+
+    /** Whether the state {@code from} keeps is of this facade's entity, not of the same one before it loaded again. */
+    private boolean sameLife(VEntityCommon from) {
+        return from.life == 0 || madeIn < from.life || System.nanoTime() - from.unloadedAt < 1_000_000_000L;
     }
 
     /**
@@ -722,12 +831,21 @@ public abstract class VEntityCommon extends VEntityBase {
             return false;
         }
         VEntityCommon from = REMOVED.get(uuid);
-        if (from == null || from == this || from.removedData == null) {
+        if (from == null || from == this || from.removedData == null || !sameLife(from)) {
             return false;
         }
         shareGone(from);
         removedData = from.removedData;
         return true;
+    }
+
+    /** {@link #adoptRemoved} for a read that has not asked the server yet: an unloaded entity may be loaded again. */
+    final boolean removedNow() {
+        if (removedData != null) {
+            return true;
+        }
+        VEntityCommon from = REMOVED.get(uuid);
+        return from != null && (from.life == 0 || goneNow()) && adoptRemoved();
     }
 
     /**
@@ -743,7 +861,7 @@ public abstract class VEntityCommon extends VEntityBase {
         remember(at.getWorld(), at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
         removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
         removedData = java.util.Collections.synchronizedMap(new java.util.HashMap<>());
-        REMOVED.put(uuid, this);
+        share(true);
     }
 
     /**

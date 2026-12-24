@@ -209,7 +209,8 @@ public abstract class VServer extends VServerWorlds {
         offline.put(id, VOfflinePlayer.create(id, name));
         NmsMode.joined(id);
         // The operator defaults with the level the player joined with, and again whenever it
-        // changes (the server has no event for /op and /deop: a cheap check every few ticks).
+        // changes: at PERMISSIONS_CHANGED, and for servers without it for /op and /deop (events
+        // before 1.72) by a cheap check every few ticks.
         p.recalculatePermissions();
         if (!opWatch) {
             opWatch = true;

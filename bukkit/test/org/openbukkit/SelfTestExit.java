@@ -66,5 +66,13 @@ final class SelfTestExit {
         ran.setAccessible(true);
         check(ran.getBoolean(null) && !hook.isAlive(), "exit: a plugin's shutdown hook runs at the stop");
         check(Runtime.getRuntime().removeShutdownHook(layers), "exit: other shutdown hooks stay registered");
+        java.io.File folder = java.nio.file.Files.createTempDirectory("exit").toFile();
+        java.io.File file = new java.io.File(folder, "pack.zip");
+        folder.deleteOnExit();
+        check(file.createNewFile(), "exit: a file for the stop");
+        file.deleteOnExit();
+        Leftovers.deleteExitFiles();
+        check(!file.exists() && !folder.exists(), "exit: files of deleteOnExit are deleted at the stop");
+        file.deleteOnExit();
     }
 }

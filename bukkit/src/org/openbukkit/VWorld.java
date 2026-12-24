@@ -627,7 +627,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     }
 
     /** The world's entities without Paper's off-main refusal, for the calls Paper answers from any thread. */
-    private List<Entity> allEntities() {
+    List<Entity> allEntities() {
         if (NativeBatch.entityQueries()) {
             // one call for the world's entities (entities 1.21)
             List<Found> all = foundInto(
@@ -824,6 +824,8 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         // The positions hold for the read epoch after the call (it read them as the call ended):
         // the entities' getLocation and isValid answer from them until the epoch moves on.
         boolean mine = Ctx.mine();
+        // Few entities: plugins keep some of them. Of many, those they read more of are watched then.
+        boolean watch = found.size() <= 32;
         for (Found f : found) {
             if (VEntityBase.hidden(f.uuid)) continue;
             VPlayer player = Layer.server.players.get(f.uuid);
@@ -833,6 +835,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             if (mine && e instanceof VEntityBase v) {
                 v.remember(this, f.x, f.y, f.z, f.yaw, f.pitch);
             }
+            if (watch) Facades.watch(e);
             sink.accept(e);
         }
     }
@@ -992,7 +995,30 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         Ctx.check(SoulEntities.kind(Ctx.current(), entity, kind), "World.getEntity type");
         String name = Api.keyName(kind.get(JAVA_INT, 0));
         if (name == null) throw new IllegalStateException("World.getEntity: unknown entity type");
-        return VEntity.create(this, uuid, VEntity.typeOf(name));
+        return Facades.watch(VEntity.create(this, uuid, VEntity.typeOf(name)));
+    }
+
+    /**
+     * The entity with this network id, null if this world has none: from any thread, as Paper's
+     * lookup ({@code EntityLookup.get(int)}) answers a packet listener on a network thread.
+     */
+    Entity known(int networkId) {
+        for (VPlayer player : Layer.server.players.values()) {
+            if (player.getEntityId() == networkId) return player.getWorld() == this ? player : null;
+        }
+        if (SoulEntities.hostMinor() < 31) {
+            for (Entity e : allEntities()) {
+                if (e.getEntityId() == networkId) return e;
+            }
+            return null;
+        }
+        var s = Native.scratch();
+        MemorySegment uuid = s.alloc(SoulCore.Uuid.SIZE);
+        int status = SoulEntities.by_network_id(Ctx.current(), s.world(handle), networkId, uuid);
+        if (status == SoulCore.STATUS_NOT_FOUND) return null;
+        Ctx.check(status, "World.getEntity network id");
+        UUID id = Native.uuid(uuid);
+        return VEntityBase.hidden(id) ? null : known(id);
     }
 
     /** The entity with this UUID among this world's entities, null if it has none. */

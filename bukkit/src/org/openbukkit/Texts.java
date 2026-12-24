@@ -66,16 +66,29 @@ public final class Texts {
         }
     }
 
+    /**
+     * BungeeCord's serializer of the format since 1.21.5, as Paper's {@code CraftChatMessage}: plugins that
+     * bring their own component classes (WorldEdit) make this one know them, not the default (1.16).
+     */
+    private static final class Bungee {
+        static final net.md_5.bungee.chat.VersionedComponentSerializer SERIALIZER =
+                net.md_5.bungee.chat.VersionedComponentSerializer.forVersion(net.md_5.bungee.chat.ChatVersion.V1_21_5);
+    }
+
+    /** A component as BungeeCord chat components. */
+    static net.md_5.bungee.api.chat.BaseComponent[] toBungee(Component c) {
+        return Bungee.SERIALIZER.parse(json(c));
+    }
+
     /** BungeeCord chat components (Spigot's {@code spigot().sendMessage}) as one component. */
     public static Component bungee(net.md_5.bungee.api.chat.BaseComponent... components) {
         if (components == null || components.length == 0) {
             return Component.empty();
         }
         try {
-            return GsonComponentSerializer.gson()
-                    .deserialize(net.md_5.bungee.chat.ComponentSerializer.toString(components));
+            return GsonComponentSerializer.gson().deserialize(Bungee.SERIALIZER.toString(components));
         } catch (RuntimeException e) {
-            // JSON Adventure cannot read (FAWE's messages carry a "style" object): the text with its colours.
+            // JSON Adventure cannot read (a plugin's own component class): the text with its colours.
             return LegacyComponentSerializer.legacySection()
                     .deserialize(net.md_5.bungee.api.chat.BaseComponent.toLegacyText(components));
         }

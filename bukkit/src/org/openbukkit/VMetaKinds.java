@@ -380,7 +380,7 @@ public final class VMetaKinds {
             return new BookMeta.Spigot() {
                 @Override
                 public net.md_5.bungee.api.chat.BaseComponent[] getPage(int page) {
-                    return net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(page(page)));
+                    return Texts.toBungee(page(page));
                 }
 
                 @Override
@@ -391,7 +391,7 @@ public final class VMetaKinds {
                 @Override
                 public List<net.md_5.bungee.api.chat.BaseComponent[]> getPages() {
                     List<net.md_5.bungee.api.chat.BaseComponent[]> out = new ArrayList<>();
-                    pages().forEach(p -> out.add(net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(p))));
+                    pages().forEach(p -> out.add(Texts.toBungee(p)));
                     return out;
                 }
 

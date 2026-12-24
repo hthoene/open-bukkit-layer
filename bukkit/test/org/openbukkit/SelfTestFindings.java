@@ -34,6 +34,43 @@ final class SelfTestFindings {
         senders();
         boatAndTypes(world);
         playerAnswers(world);
+        legacyTexts();
+    }
+
+    /** What CraftBukkit's {@code CraftChatMessage} makes of legacy strings (measured on Paper 26.4.1). */
+    private static void legacyTexts() {
+        String[][] read = {
+            {"§aGreen §lb", "§aGreen §a§lb"},
+            {"Plain", "Plain"},
+            {"§l§aMenu§r", "§aMenu"},
+            {"§aA§r b", "§aA§r b"},
+            {"§x§1§2§3§A§b§cHex§lb", "§x§1§2§3§A§B§CHex§x§1§2§3§A§B§C§lb"},
+            {"§a", "§a"},
+            {"§zodd §", "§zodd §"},
+            {"see example.org, §bnow", "see example.org, §bnow"},
+            {"§aexample.org", "§aexample.org§a"},
+            {"§aa§lb§cc§od", "§aa§a§lb§cc§c§od"},
+            {"two\nlines", "two\nlines"},
+            {"", ""}
+        };
+        for (String[] r : read) {
+            check(Texts.toLegacy(Texts.fromText(r[0])).equals(r[1]), "a text set as '" + r[0] + "' reads as Paper's");
+        }
+        check(
+                com.google.gson.JsonParser.parseString(Texts.json(Texts.fromString("§aA§r see example.org\nmore")))
+                        .equals(com.google.gson.JsonParser.parseString(
+                                "{text:'',extra:[{text:'A',color:green,bold:false,italic:false,underlined:false,"
+                                        + "strikethrough:false,obfuscated:false},{text:' see ',italic:false},"
+                                        + "{text:'example.org',italic:false,"
+                                        + "click_event:{action:open_url,url:'http://example.org'}}]}")),
+                "a name is stored as Paper stores it: its first line, colours not italic, links to click");
+        var green = net.kyori.adventure.text.Component.text("G ", net.kyori.adventure.text.format.NamedTextColor.GREEN);
+        var nested = green.append(net.kyori.adventure.text.Component.text("b")
+                .decorate(net.kyori.adventure.text.format.TextDecoration.BOLD));
+        check(Texts.toLegacy(nested).equals("§aG §r§lb"), "a part without a colour of its own resets the string");
+        var menu = VCustomInventory.create(org.bukkit.event.inventory.InventoryType.CHEST, 9, null, null)
+                .titled("§l§aMenu§r");
+        check(menu.legacy(menu.title).equals("§l§aMenu§r"), "a plugin menu's title string comes back unchanged");
     }
 
     /** Paper's keys and selectors of goals (measured on Paper 26.4.1). */

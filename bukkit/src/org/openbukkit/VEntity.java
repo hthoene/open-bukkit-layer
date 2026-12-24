@@ -1043,7 +1043,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         write(
                 () -> {
                     var s = Native.scratch();
-                    return SoulAi.set_target(Ctx.current(), s.uuid(uuid), s.uuid(to));
+                    int status = SoulAi.set_target(Ctx.current(), s.uuid(uuid), s.uuid(to));
+                    // as Paper: a target the mob may not attack (a creative player, a dead mob) leaves it without one
+                    return status == SoulCore.STATUS_INVALID_ARGUMENT
+                            ? SoulAi.set_target(Ctx.current(), s.uuid(uuid), s.uuid(new UUID(0, 0)))
+                            : status;
                 },
                 "Mob.setTarget");
     }

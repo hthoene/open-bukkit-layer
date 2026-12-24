@@ -331,6 +331,11 @@ fn java_feature(home: &Path) -> Option<u32> {
     version.split(['.', '_', '-', '+']).next()?.parse().ok()
 }
 
+/// A JVM option as an error may show it, without its value, which can be a password.
+fn name(option: &str) -> &str {
+    option.split_once('=').map_or(option, |(name, _)| name)
+}
+
 /// Options for what newer Java releases warn about or refuse, for the runtime's feature release
 /// (`None`: unknown, only options every supported release takes). Plugins and their libraries
 /// still use `sun.misc.Unsafe` memory access and mutate final fields by reflection (Java 26+
@@ -614,7 +619,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
                     log(
                         plugin,
                         abi::log_level::WARN,
-                        &format!("jvm.gc = {other:?} unknown, using \"auto\""),
+                        "jvm.gc is none of auto, g1, parallel, serial and z: using \"auto\"",
                     );
                 }
                 auto_gc(
@@ -689,7 +694,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     }
     let strings = options
         .iter()
-        .map(|o| CString::new(o.as_str()).map_err(|_| format!("bad JVM option {o:?}")))
+        .map(|o| CString::new(o.as_str()).map_err(|_| format!("bad JVM option {:?}", name(o))))
         .collect::<Result<Vec<_>, _>>()?;
     let mut raw = strings
         .iter()
@@ -723,10 +728,11 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     #[cfg(unix)]
     signals::after_jvm(&saved);
     if rc != JNI_OK {
+        let options: Vec<&str> = options.iter().map(|o| name(o)).collect();
         return Err(format!(
             "JNI_CreateJavaVM failed ({rc}): the JVM did not accept an option; the line above \
-             names it. Check `options` under [jvm] in plugins/openbukkit/config.toml (now {user:?}). \
-             All options: {options:?}"
+             names it. Check `options` under [jvm] in plugins/openbukkit/config.toml. \
+             All options, without their values: {options:?}"
         ));
     }
     VM.store(vm, Ordering::Release);

@@ -20,8 +20,8 @@ import org.openbukkit.jvm.Native;
 final class Trees {
     private Trees() {}
 
-    /** The configured feature a tree type grows. */
-    static String feature(TreeType type) {
+    /** The configured feature a tree type grows; in a generating region the wild huge fungi. */
+    private static String feature(TreeType type, boolean live) {
         return switch (type) {
             case TREE -> "minecraft:oak";
             case BIG_TREE -> "minecraft:fancy_oak";
@@ -40,9 +40,9 @@ final class Trees {
             case MEGA_REDWOOD -> "minecraft:mega_spruce";
             case MEGA_PINE -> "minecraft:mega_pine";
             case TALL_BIRCH -> "minecraft:super_birch_bees_0002";
-            case CHORUS_PLANT -> "minecraft:chorus_plant";
-            case CRIMSON_FUNGUS -> "minecraft:crimson_fungus_planted";
-            case WARPED_FUNGUS -> "minecraft:warped_fungus_planted";
+            case CHORUS_PLANT -> throw new IllegalArgumentException("a chorus plant is no feature here: ChorusTree");
+            case CRIMSON_FUNGUS -> live ? "minecraft:crimson_fungus_planted" : "minecraft:crimson_fungus";
+            case WARPED_FUNGUS -> live ? "minecraft:warped_fungus_planted" : "minecraft:warped_fungus";
             case AZALEA -> "minecraft:azalea_tree";
             case MANGROVE -> "minecraft:mangrove";
             case TALL_MANGROVE -> "minecraft:tall_mangrove";
@@ -58,12 +58,26 @@ final class Trees {
     /** A block the feature set: its position and numeric state. */
     record Placed(int x, int y, int z, int state) {}
 
+    /** {@code World.generateTree}: whether the tree of {@code type} grew at {@code at}. */
+    static boolean grow(VWorld world, Location at, java.util.Random random, TreeType type) {
+        if (type == TreeType.CHORUS_PLANT) {
+            ChorusTree.grow(at, random, (x, y, z) -> NativeAccess.state(world, x, y, z), (x, y, z, state) -> {
+                if (y >= world.getMinHeight() && y < world.getMaxHeight()) {
+                    NativeAccess.setBlock(world, x, y, z, state, ChorusTree.UPDATE_FLAGS);
+                }
+            });
+            return true;
+        }
+        return !place(world, at, random, type, false).isEmpty();
+    }
+
     /**
      * Places (or with {@code capture} only plans) the tree of {@code type} at {@code at}: the
      * blocks it set, each once with its state after; empty when it did not grow there. The
      * random is the world's without {@code random}, else seeded from it.
      */
-    static List<Placed> place(VWorld world, Location at, java.util.Random random, TreeType type, boolean capture) {
+    private static List<Placed> place(
+            VWorld world, Location at, java.util.Random random, TreeType type, boolean capture) {
         return plan(world, at, random, type, capture, null, 0, 0, 0);
     }
 
@@ -81,7 +95,8 @@ final class Trees {
         MemorySegment spec = s.alloc(SoulWorlds.FeatureSpec.SIZE);
         spec.fill((byte) 0);
         spec.set(JAVA_INT, SoulWorlds.FeatureSpec.size, (int) SoulWorlds.FeatureSpec.SIZE);
-        MemorySegment.copy(s.str(feature(type)), 0, spec, SoulWorlds.FeatureSpec.feature, SoulCore.Str.SIZE);
+        MemorySegment.copy(
+                s.str(feature(type, blocks == null)), 0, spec, SoulWorlds.FeatureSpec.feature, SoulCore.Str.SIZE);
         spec.set(JAVA_INT, SoulWorlds.FeatureSpec.origin + SoulCore.BlockPos.x, at.getBlockX());
         spec.set(JAVA_INT, SoulWorlds.FeatureSpec.origin + SoulCore.BlockPos.y, at.getBlockY());
         spec.set(JAVA_INT, SoulWorlds.FeatureSpec.origin + SoulCore.BlockPos.z, at.getBlockZ());
@@ -109,11 +124,18 @@ final class Trees {
         return out;
     }
 
+    private static List<Placed> planned(VWorld world, Location at, java.util.Random random, TreeType type) {
+        return type == TreeType.CHORUS_PLANT
+                ? ChorusTree.plan(at, random, (x, y, z) -> NativeAccess.state(world, x, y, z))
+                : place(world, at, random, type, true);
+    }
+
     /** {@code World.generateTree} with a {@code BlockChangeDelegate}: the delegate sets the blocks. */
     static boolean place(VWorld world, Location at, TreeType type, org.bukkit.BlockChangeDelegate delegate) {
-        List<Placed> blocks = place(world, at, null, type, true);
+        List<Placed> blocks = planned(world, at, null, type);
         for (Placed p : blocks) {
-            if (!delegate.setBlockData(p.x(), p.y(), p.z(), VBlockData.of(p.state()))) return false;
+            // Paper ignores the delegate's answer.
+            delegate.setBlockData(p.x(), p.y(), p.z(), VBlockData.of(p.state()));
         }
         return !blocks.isEmpty();
     }
@@ -129,7 +151,7 @@ final class Trees {
             TreeType type,
             java.util.function.Consumer<? super BlockState> consumer,
             java.util.function.Predicate<? super BlockState> predicate) {
-        List<Placed> blocks = place(world, at, random, type, true);
+        List<Placed> blocks = planned(world, at, random, type);
         for (Placed p : blocks) {
             BlockState state =
                     VBlock.withState(world, p.x(), p.y(), p.z(), p.state()).getState();
@@ -137,7 +159,7 @@ final class Trees {
                 consumer.accept(state);
             }
             if (predicate == null || predicate.test(state)) {
-                if (!state.update(true, true)) return false;
+                state.update(true, true);
             }
         }
         return !blocks.isEmpty();

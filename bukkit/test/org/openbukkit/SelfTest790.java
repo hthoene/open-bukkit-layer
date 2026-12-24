@@ -133,9 +133,14 @@ final class SelfTest790 {
             }
         }
         var outside = new org.bukkit.Location(world, 40, 70, 0);
-        check(
-                !region.generateTree(outside, new java.util.Random(0), org.bukkit.TreeType.TREE),
-                "no tree and no error outside the area");
+        try {
+            region.generateTree(outside, new java.util.Random(0), org.bukkit.TreeType.TREE);
+            check(false, "a tree outside the area");
+        } catch (IllegalArgumentException e) {
+            check(
+                    e.getMessage().equals("Coordinates 40, 70, 0 are not in the region"),
+                    "Paper's refusal of a tree outside the area: " + e.getMessage());
+        }
     }
 
     private static void existingTiles(VWorld world, int chest) {

@@ -1037,6 +1037,9 @@ SCENARIOS = [
                                              "bh genworld desert 914 4", "bh genworld nether 914 2",
                                              "bh genworld netherflat 914 2", "bh genworld endflat 914 2"]},
     # ---------------------------------------------------------------- blocks
+    # Enclosed: a chorus plant replaces its first block and answers true, another tree does not grow.
+    {"name": "generate-tree", "steps": ["con fill 4 200 4 6 203 6 stone", "bh call world generateTree 5.5,201,5.5 CHORUS_PLANT",
+                                        "bh call world generateTree 5.5,202,5.5 TREE"]},
     {"name": "place", "steps": [give("STONEx16"), "a !slot 0", "a !use 1 199 1 1", "a !use 1 200 1 1"]},
     {"name": "place-cancel", "steps": [give("STONEx16"), "bh policy BlockPlaceEvent cancel", "a !use 1 199 1 1"]},
     {"name": "place-survival", "steps": [survival(), give("OAK_LOGx4"), "a !use 1 199 1 1", "a !use -1 199 1 2"]},

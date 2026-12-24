@@ -219,7 +219,22 @@ final class ContainerEvents {
         return minecart instanceof InventoryHolder h ? h.getInventory() : null;
     }
 
-    /** The composter an item goes into, with one empty slot as on Paper; what a plugin puts there stays out of the block. */
+    /**
+     * The inventory a hopper's move names: a composter's (which is a container only while an item goes in or
+     * out) before the carts and boats there, else {@link #inventoryAt}'s.
+     */
+    private static Inventory movedAt(VWorld w, MemorySegment e, long offset, Entity minecart, ItemStack holds) {
+        if (minecart == null || !at(minecart, e, offset)) {
+            Inventory composter = Composter.at(w, e, offset, holds);
+            if (composter != null) return composter;
+        }
+        return inventoryAt(w, e, offset, minecart);
+    }
+
+    /**
+     * The composter an item goes into or comes out of, with one slot as on Paper: empty, or holding the bone meal.
+     * What a plugin puts there stays out of the block.
+     */
     private static final class Composter implements BlockInventoryHolder {
         private final Block block;
         private final Inventory inventory = VCustomInventory.create(InventoryType.COMPOSTER, 1, this, null);
@@ -229,12 +244,15 @@ final class ContainerEvents {
             inventory.setMaxStackSize(1);
         }
 
-        static Inventory at(VWorld w, MemorySegment e) {
+        static Inventory at(VWorld w, MemorySegment e, long offset, ItemStack holds) {
             Block b = w.getBlockAt(
-                    (int) Math.floor(e.get(JAVA_DOUBLE, SoulEvents.ItemMoveEvent.to + SoulCore.Vec3.x)),
-                    (int) Math.floor(e.get(JAVA_DOUBLE, SoulEvents.ItemMoveEvent.to + SoulCore.Vec3.y)),
-                    (int) Math.floor(e.get(JAVA_DOUBLE, SoulEvents.ItemMoveEvent.to + SoulCore.Vec3.z)));
-            return b.getType() == org.bukkit.Material.COMPOSTER ? new Composter(b).inventory : null;
+                    (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.x)),
+                    (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.y)),
+                    (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.z)));
+            if (b.getType() != org.bukkit.Material.COMPOSTER) return null;
+            Inventory inventory = new Composter(b).inventory;
+            if (holds != null) inventory.setItem(0, holds);
+            return inventory;
         }
 
         @Override
@@ -269,11 +287,9 @@ final class ContainerEvents {
         }
         UUID cart = uuid(e, SoulEvents.ItemMoveEvent.minecart);
         Entity minecart = cart.equals(WorldEvents.NIL) ? null : WorldEvents.entity(w, cart, null);
-        Inventory from = inventoryAt(w, e, SoulEvents.ItemMoveEvent.from, minecart);
-        Inventory to = inventoryAt(w, e, SoulEvents.ItemMoveEvent.to, minecart);
-        if (to == null) {
-            to = Composter.at(w, e);
-        }
+        ItemStack item = WorldEvents.stack(e, SoulEvents.ItemMoveEvent.item);
+        Inventory from = movedAt(w, e, SoulEvents.ItemMoveEvent.from, minecart, item);
+        Inventory to = movedAt(w, e, SoulEvents.ItemMoveEvent.to, minecart, null);
         if (from == null || to == null) {
             return null;
         }
@@ -282,7 +298,6 @@ final class ContainerEvents {
         boolean sourceMoves = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.ItemMoveEvent.SIZE
                 ? e.get(JAVA_INT, SoulEvents.ItemMoveEvent.pushed) != 0
                 : ejects || from.getType() == InventoryType.HOPPER && to.getType() != InventoryType.HOPPER;
-        ItemStack item = WorldEvents.stack(e, SoulEvents.ItemMoveEvent.item);
         if (prepare && !(ejects && sourceMoves)) {
             PrepareHopperTransferEvent pre = new PrepareHopperTransferEvent(from, to, sourceMoves);
             Layer.server.pluginManager.fire(pre);

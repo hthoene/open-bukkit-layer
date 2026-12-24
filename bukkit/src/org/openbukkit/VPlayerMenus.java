@@ -452,8 +452,9 @@ public abstract class VPlayerMenus extends VPlayerProps {
             return;
         }
         String title = Texts.json(view.title);
-        long container = custom != null ? custom.container() : 0;
-        if (custom != null && container == 0) {
+        boolean placeless = custom != null && custom.placeless();
+        long container = custom != null && !placeless ? custom.container() : 0;
+        if (custom != null && !placeless && container == 0) {
             Native.log(SoulCore.LOG_LEVEL_WARN, "Could not make the menu's container for " + name);
             return;
         }
@@ -474,6 +475,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
                 SoulInventories.MenuSpec.items,
                 SoulCore.Items.SIZE);
         spec.set(JAVA_LONG, SoulInventories.MenuSpec.container, container);
+        spec.set(JAVA_INT, SoulInventories.MenuSpec.placeless, placeless ? 1 : 0);
         org.bukkit.Location at = switch (view.top) {
             case VMenuInventory m -> m.bound;
             case VContainerState.VDoubleChest chest -> chest.getLeftSide().getLocation();

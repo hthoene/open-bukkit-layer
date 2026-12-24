@@ -1728,6 +1728,10 @@ SCENARIOS = [
         ("vehicle-damage", "VehicleDamageEvent", ("a !attack {eid:cart}",)),
         ("vehicle-destroy", "VehicleDestroyEvent", ("a !attack {eid:cart}",)),
       ) if not (then and event == "ItemSpawnEvent")],
+    # A removed mob keeps the reason it spawned for.
+    {"name": "removed-spawn-reason", "events": ("EntityDamageEvent",), "steps": [
+        inside("EntityDamageEvent", "eentity getEntitySpawnReason", "eentity remove", "eentity getEntitySpawnReason", "eentity fromMobSpawner"),
+        GONE_ZOMBIE, "con damage @e[tag=bgone,limit=1] 2 minecraft:generic", "wait 1", "con kill @e[tag=bgone]"]},
     # What the listener drops after the removal is what the entity was: it stays where the game made nothing of the entity (a landing
     # the listener cancels, an arrow that hit). Of a block that landed and a vehicle that broke it is dropped (behave-known.txt).
     *[{"name": f"removed-copy-{first}in-{name}", "distinct": True, "events": (event, "EntityRemoveEvent"), "steps": [

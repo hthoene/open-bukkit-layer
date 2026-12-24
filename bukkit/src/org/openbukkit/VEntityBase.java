@@ -481,7 +481,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             // the read waited for the world while the player quit
             return copy(at, into);
         }
-        if (status == SoulCore.STATUS_NOT_FOUND && queuedSpawn() != null && lastSeen() instanceof Location at) {
+        if (status == SoulCore.STATUS_NOT_FOUND
+                && (leftDuringRead() || queuedSpawn() != null)
+                && lastSeen() instanceof Location at) {
             return copy(at, into);
         }
         Ctx.check(status, "Entity.getLocation");
@@ -752,6 +754,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 && p.finalProp(prop) instanceof Double last) {
             return last; // the read waited for the world while the player quit
         }
+        if (status[0] == SoulCore.STATUS_NOT_FOUND && leftDuringRead()) return prop(prop, fallback);
         if (status[0] == SoulCore.STATUS_INVALID_ARGUMENT && localPlayerProperty(prop)) return kept(prop, fallback);
         if (status[0] == SoulCore.STATUS_NOT_FOUND && queuedSpawn() instanceof java.util.Map<String, Object> data) {
             // A new mob has its type's full health unless its data gives one.
@@ -764,6 +767,14 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
         Ctx.check(status[0], "Entity property " + prop);
         return value;
+    }
+
+    /**
+     * Whether the server has no such entity because it left its world while this thread's read waited
+     * for it: its kept state answers from now on, as the fields of Paper's removed entity.
+     */
+    final boolean leftDuringRead() {
+        return this instanceof VEntity v && v.adoptRemoved();
     }
 
     private boolean localPlayerProperty(int prop) {

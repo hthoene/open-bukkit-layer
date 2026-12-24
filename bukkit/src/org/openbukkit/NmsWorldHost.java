@@ -13,7 +13,7 @@ abstract class NmsWorldHost extends NmsFakeHost {
         return chunks;
     }
 
-    private final EntityHost entityData = NmsEntityData.available() ? new NmsEntityData() : null;
+    private final EntityHost entityData = EntityBytes.available() ? new NmsEntityData() : null;
 
     @Override
     public EntityHost entityData() {

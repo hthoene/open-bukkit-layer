@@ -118,11 +118,13 @@ shop.callLater("history", new Data().with("item", "diamond"))
 ```
 
 - Call from `onEnable` on. The other plugin may come later or be reloaded: `shop` finds it again by itself.
-- **On another thread** use `callLater`. `call` answers `BUSY` there when the other plugin is a Java
-  plugin, because its functions run on the main thread. You may wait for the answer with `get()`, but never
-  on the main thread: there it throws an exception instead of stopping the server.
-- Do not let the main thread wait for a thread of yours that calls other plugins. A native plugin may need
-  the main thread for its answer.
+- **On another thread** use `callLater`. `call` never waits for another plugin there: it answers `BUSY`
+  when the other plugin is a Java plugin, because its functions run on the main thread, and when a plugin it
+  needs is at work. The function did not run then. So the server does not hang when the main thread waits
+  for your thread.
+- You may wait for the answer of `callLater` with `get()`, but never on the main thread: there it throws an
+  exception instead of stopping the server. Do not let the main thread wait for a thread that does it
+  either: the answer comes on the main thread.
 - `PluginApis.list()` lists everything the plugins of the server offer.
 
 ### When a call fails

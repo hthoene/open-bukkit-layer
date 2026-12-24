@@ -103,6 +103,11 @@ LIGHTER = ((0, "iron_ingot", 1), (1, "flint", 1))
 HONEY = tuple((slot, "honey_bottle", 2) for slot in (0, 1, 3, 4))
 
 
+IN_FRONT = ("setblock 1 200 0 barrel",)
+DROPPER_DOWN = 'setblock 1 200 1 dropper[facing=down]{Items:[{Slot:0b,id:"minecraft:stone",count:2}]}'
+DROPS_ONE = ("con setblock 1 201 1 redstone_block",)
+
+
 # A lectern at 1 200 1 with a book of three pages, and what is where afterwards.
 LECTERN_EVENTS = ("PlayerTakeLecternBookEvent", "PlayerInsertLecternBookEvent", "PlayerLecternPageChangeEvent")
 PAGES = '"minecraft:writable_book",components:{"minecraft:writable_book_content":{pages:["a","b","c"]}}'
@@ -172,7 +177,7 @@ MORTAL = [survival(), "bh call playerA setFoodLevel 10", give("STONEx5"), give("
 LIVES = ["wait 1", "bh death look", "bh death count", "bh death off", "con kill @e[type=item]", "con kill @e[type=experience_orb]"]
 DEATH_EVENTS = ("PlayerDeathEvent", "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerLevelChangeEvent",
                 "PlayerExpChangeEvent")
-FIREPROOF = [survival(), "con effect give pt00000 fire_resistance 60"]
+FIREPROOF = [survival(), "con effect give pt00000 fire_resistance 300"]
 # The fire goes first: the player still stands in it.
 AFTER_BOLT = ["con gamerule send_command_feedback false", "con fill -4 200 -4 4 202 4 air replace fire",
               "con gamerule send_command_feedback true", "bh call playerA setFireTicks 0", "con effect clear pt00000",
@@ -188,15 +193,15 @@ def ticks(at, call="randomTick", times=5):
     return [f"bh seq {';'.join([f'@block={at} {call}'] * 40)}"] * times
 
 
-def grows(name, *built, at="16,230,-10", steps=(), event="BlockSpreadEvent"):
+def grows(name, *built, at="16,230,-10", steps=(), event="BlockSpreadEvent", times=5):
     """Random ticks of a block that has only one place to spread to: the event is the same each time."""
     return {"name": f"source-{name}", "events": () if steps else (event,), "distinct": True, "steps": [
-        *APART, *(f"con {b}" for b in built), f"bh trace {event}", *steps, *ticks(at), *APART_AFTER]}
+        *APART, *(f"con {b}" for b in built), f"bh trace {event}", *steps, *ticks(at, times=times), *APART_AFTER]}
 
 
-def hurts(name, block, *before, mob="cow", y="230", still=",NoAI:1b", wait=2.5):
+def hurts(name, block, *before, mob="cow", y="230", still=",NoAI:1b", wait=2.5, events=("EntityDamageEvent", "EntityDamageByBlockEvent")):
     """A mob in or on a block that hurts it, until it was hurt."""
-    return {"name": f"hurts-{name}", "events": ("EntityDamageEvent", "EntityDamageByBlockEvent"), "distinct": True, "steps": [
+    return {"name": f"hurts-{name}", "events": events, "distinct": True, "steps": [
         *APART, *(f"con {b}" for b in before), *([f"con setblock 16 {block}"] if block else []),
         f'con summon {mob} 16.5 {y} -9.5 {{Tags:["bbolt"],Silent:1b{still},DeathLootTable:"minecraft:empty"}}', f"wait {wait}",
         *QUIET_BOLT_KILL, *APART_AFTER]}
@@ -205,6 +210,37 @@ def hurts(name, block, *before, mob="cow", y="230", still=",NoAI:1b", wait=2.5):
 # What a bolt hit, if it still lives, and its drops.
 QUIET_BOLT_KILL = ["con gamerule send_command_feedback false", "con kill @e[tag=bbolt]", "con kill @e[type=item]",
                    "con gamerule send_command_feedback true"]
+
+
+# The events of an explosion and of what it hurts.
+BLASTS = ("EntityExplodeEvent", "BlockExplodeEvent", "EntityDamageEvent", "EntityDamageByEntityEvent", "EntityDamageByBlockEvent",
+          "VehicleDamageEvent")
+# On obsidian, so that nothing but the dirt and the chest goes, whatever the explosion's random says.
+BLAST_PLACE = [*APART, "con fill 12 229 -14 20 229 -6 obsidian", "con setblock 18 230 -10 dirt",
+               'con setblock 14 230 -10 chest{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}',
+               'con summon cow 16.5 230 -7.5 {Tags:["bbolt"],NoAI:1b,Silent:1b,Health:200f,attributes:[{id:"minecraft:max_health",base:200d}],'
+               'DeathLootTable:"minecraft:empty"}', "wait 0.3"]
+IN_BLAST = "summon {} 16.5 230.1 -9.5 {{Tags:[\"bboom\"]{}}}"
+
+
+def blast(name, *steps, before=(), wait=1, events=BLASTS):
+    """An explosion beside a cow, some dirt and a chest, and what is left of them."""
+    return {"name": f"blast-{name}", "events": events, "distinct": True, "steps": [
+        *BLAST_PLACE, *before, *steps, f"wait {wait}", "bh policy clear", "con gamerule send_command_feedback false",
+        "con fill 12 230 -14 20 234 -6 air replace fire", "con gamerule send_command_feedback true", *blocks("18,230,-10", "14,230,-10"),
+        *(f'con execute if entity @e[type=item,nbt={{Item:{{id:"minecraft:{i}"}}}}] run say {i}' for i in ("dirt", "chest", "stone")),
+        "con kill @e[tag=bboom]", *QUIET_BOLT_KILL, *APART_AFTER]}
+
+
+def fertilized(name, block, *before, below="farmland", policy=(), read=("16,230,-10", "16,231,-10")):
+    """A player's bone meal on a plant whose growth is the same each time."""
+    return {"name": f"fertilized-{name}", "events": ("BlockGrowEvent", "BlockSpreadEvent"), "steps": [
+        *APART, f"con setblock 16 229 -10 {below}", *(f"con {b}" for b in before), f"con setblock 16 230 -10 {block}",
+        "bh call playerA setFlying true", "con tp pt00000 16.5 230 -12.5", "wait 0.5", give("BONE_MEALx5"),
+        "bh trace BlockGrowEvent", "bh trace BlockSpreadEvent", *policy, "a !use 16 230 -10 1", "wait 0.5", "bh policy clear", *blocks(*read), "bh call playerInventory getItem 0",
+        "con tp pt00000 0.5 200 0.5", *APART_AFTER, "wait 0.5"]}
+
+
 DAMAGED = ("EntityDamageEvent", "EntityDamageByEntityEvent", "VehicleDamageEvent")
 # Without the totem's effects, whose order is random on Paper.
 TOTEM_EVENTS = ("EntityDamageEvent", "EntityResurrectEvent", "PlayerDeathEvent", "PlayerStatisticIncrementEvent")
@@ -1795,6 +1831,46 @@ SCENARIOS = [
         ("kept-moved", "air", LOGS, ("dugItems setItem 0 AIR", "dugItems setItem 4 OAK_LOGx2")),
         ("kept-added", "air", HONEY, ("dugItems setItem 8 DIRTx2",)),
         ("kept-rest", "barrel", HONEY, ("dugItems getItem 0",)))],
+    # What a crafter puts into the container in front, once per stack (result, then each remainder), and what a listener makes of it.
+    # out-gone-*: it takes the ingredients meanwhile, Paper ejects the result all the same (behave-known.txt).
+    *[{"name": f"crafter-out-{name}", "distinct": True, "events": ("CrafterCraftEvent", "InventoryMoveItemEvent"), "steps": [
+        "con gamemode spectator @a", "con kill @e[type=item]", *("con " + c for c in front), "con setblock 1 200 1 crafter[orientation=" + (
+            "down_east" if below else "north_up") + "]{Items:[" + ",".join(f'{{Slot:{i}b,id:"minecraft:{item}",count:{n}}}' for i, item, n in slots) + "]}",
+        *([inside(event, *calls)] if calls else []), "con setblock 1 201 1 redstone_block", "wait 1",
+        *(f"bh call lying crafter-out-{name} {at}" for at in ("1,200,1", "1,199,1" if below else "1,200,0")), "con setblock 1 201 1 air",
+        "con data merge block 1 200 1 {Items:[]}", "con setblock 1 200 1 air", "con setblock 1 200 0 air", "con setblock 1 199 1 stone",
+        "con kill @e[tag=bgone]", "con kill @e[type=item]"]}
+      for name, front, below, slots, event, calls in (
+        ("plain", IN_FRONT, 0, LOGS, "", ()), ("rest", IN_FRONT, 0, HONEY, "", ()),
+        ("hopper", ("setblock 1 200 0 hopper",), 0, LOGS, "", ()), ("crafter", ("setblock 1 200 0 crafter",), 0, LOGS, "", ()),
+        ("double", ("setblock 1 200 0 chest[type=left]", "setblock 2 200 0 chest[type=right]"), 0, LOGS, "", ()),
+        ("cart", ('summon chest_minecart 1.5 200 0.5 {Tags:["bgone"],NoGravity:1b}',), 0, LOGS, "", ()),
+        ("composter", ("setblock 1 199 1 composter",), 1, ((0, "hay_block", 2),), "", ()),
+        ("full", ('setblock 1 200 0 dropper{Items:[' + ",".join(f'{{Slot:{i}b,id:"minecraft:oak_planks",count:{62 if i == 4 else 64}}}' for i in range(9)) + "]}",), 0, LOGS, "", ()),
+        *((f"{name}", IN_FRONT, 0, slots, "InventoryMoveItemEvent", calls) for name, slots, calls in (
+            ("cancel", LOGS, ("cancel",)), ("item", LOGS, ("event setItem DIAMONDx2",)), ("empty", LOGS, ("event setItem AIR",)),
+            ("item-cancel", LOGS, ("event setItem DIAMONDx2", "cancel")), ("cancel-rest", HONEY, ("cancel",)),
+            ("reads", LOGS, ("dugItems getItem 0", "event getItem", "event getInitiator")),
+            ("no-container", LOGS, ("@block=1,200,0 setType AIR",)),
+            ("gone", LOGS, ("dugItems setItem 0 AIR", f"{DROP} OAK_LOGx2")), ("gone-first", LOGS, (f"{DROP} OAK_LOGx2", "dugItems setItem 0 AIR")),
+            ("gone-cancel", LOGS, ("dugItems setItem 0 AIR", f"{DROP} OAK_LOGx2", "cancel")),
+            ("gone-part", HONEY, ("dugItems setItem 4 AIR", f"{DROP} HONEY_BOTTLEx2")),
+            ("kept-fewer", LOGS, ("dugItems setItem 0 OAK_LOG", f"{DROP} OAK_LOG")))),
+        ("spawn-reads", ("setblock 1 200 0 air",), 0, LOGS, "ItemSpawnEvent", ("dugItems getItem 0",)))],
+    # Who moves the item, and into or out of what: droppers, hoppers and carts.
+    *[{"name": f"move-by-{name}", "distinct": True, "events": ("InventoryMoveItemEvent",), "steps": [
+        "con gamemode spectator @a", "con kill @e[type=item]", *("con " + c for c in blocks),
+        *([inside("InventoryMoveItemEvent", *calls)] if calls else []), *step, "wait 1", *(f"bh call lying move-by-{name} {at}" for at in ("1,200,1", "1,199,1", "1,200,0")),
+        "con setblock 1 201 1 air", "con kill @e[tag=bgone]", *(f"con data merge block 1 {y} 1 {{Items:[]}}" for y in (199, 200)),
+        "con setblock 1 200 1 air", "con setblock 1 200 0 air", "con setblock 1 199 1 stone", "con kill @e[type=item]"]}
+      for name, blocks, calls, step in (
+        ("dropper", ("setblock 1 199 1 barrel", DROPPER_DOWN), (), DROPS_ONE),
+        ("dropper-cancel", ("setblock 1 199 1 barrel", DROPPER_DOWN), ("cancel",), DROPS_ONE),
+        ("dropper-gone", ("setblock 1 199 1 barrel", DROPPER_DOWN), ("dugItems setItem 0 AIR", f"{DROP} STONEx2"), DROPS_ONE),
+        ("dropper-hopper", ("setblock 1 200 0 hopper", DROPPER_DOWN.replace("down", "north")), (), DROPS_ONE),
+        ("dropper-cart", ("setblock 1 199 1 air", 'summon chest_minecart 1.5 199 1.5 {Tags:["bgone"],NoGravity:1b}', DROPPER_DOWN), (), DROPS_ONE),
+        ("hopper-dropper", (DROPPER_DOWN,), (), ("con setblock 1 199 1 hopper",)),
+        ("hopper-hopper", ("setblock 1 200 0 hopper",), (), ('con setblock 1 200 1 hopper[facing=north]{Items:[{Slot:0b,id:"minecraft:stone",count:2}]}',)))],
     # A listener takes the ingredients of what a player takes out of a crafting table or stonecutter and drops them.
     *[{"name": f"taken-{kind}-{how}{first}", "events": ("CraftItemEvent", "InventoryClickEvent"), "steps": [
         "con kill @e[type=item]", survival(), "bh call playerInventory clear", f"con setblock 1 200 1 {block}", "a !use 1 200 1 1", "wait 0.5",
@@ -2755,8 +2831,90 @@ SCENARIOS = [
     {"name": "hurts-anchor", "events": ("EntityDamageEvent", "EntityDamageByBlockEvent", "BlockExplodeEvent"), "distinct": True, "steps": [
         *APART, "con setblock 16 230 -10 respawn_anchor[charges=1]",
         'con summon cow 18.5 230 -9.5 {Tags:["bbolt"],NoAI:1b,Silent:1b,DeathLootTable:"minecraft:empty"}',
-        "bh call playerA setFlying true", "con tp pt00000 16.5 230 -12.5", "wait 1", give("AIR"), "a !use 16 230 -10 2", "wait 0.5",
+        "bh call playerA setFlying true", "con tp pt00000 16.5 230 -12.5", "wait 1", give("AIR"), "a !use 16 230 -10 2", "wait 0.2",  # before the drops can be picked up
         "con tp pt00000 0.5 200 0.5", *QUIET_BOLT_KILL, *APART_AFTER, "wait 1"]},
+    # Explosions: the damage comes first, then the event, only where blocks are touched.
+    blast("tnt", "con " + IN_BLAST.format("tnt", ",fuse:1")),
+    blast("tnt-inside", inside("EntityExplodeEvent", "@tag:bbolt getHealth", "event getYield"), "con " + IN_BLAST.format("tnt", ",fuse:1")),
+    blast("tnt-cancel", "con " + IN_BLAST.format("tnt", ",fuse:1"), before=("bh policy EntityExplodeEvent cancel",)),
+    blast("tnt-yield", "con " + IN_BLAST.format("tnt", ",fuse:1"), before=("bh policy EntityExplodeEvent set:setYield:1",)),
+    blast("creeper", "con " + IN_BLAST.format("creeper", ",ignited:1b,Fuse:1s"), wait=2),
+    blast("creeper-no-griefing", "con gamerule mob_griefing false", "con " + IN_BLAST.format("creeper", ",ignited:1b,Fuse:1s"), "wait 2",
+          "con gamerule mob_griefing true"),
+    blast("fireball", "con " + IN_BLAST.format("fireball", ",Motion:[0d,-0.5d,0d],ExplosionPower:3b"),
+          # Its fire is random.
+          events=("EntityExplodeEvent", "EntityDamageByEntityEvent")),
+    blast("wither-skull", "con " + IN_BLAST.format("wither_skull", ",Motion:[0d,-0.5d,0d]")),
+    blast("wind-charge", "con " + IN_BLAST.format("wind_charge", ",Motion:[0d,-0.5d,0d]")),
+    blast("tnt-cart", "con " + IN_BLAST.format("tnt_minecart", ",fuse:1")),
+    blast("crystal", "con " + IN_BLAST.format("end_crystal", ""), "wait 0.2", "con damage @e[tag=bboom,limit=1] 1"),
+    blast("api", "bh call world createExplosion 16.5,230,-9.5 3 false true"),
+    blast("api-cancel", "bh call world createExplosion 16.5,230,-9.5 3 false true", before=("bh policy BlockExplodeEvent cancel",)),
+    blast("api-harmless", "bh call world createExplosion 16.5,230,-9.5 3 false false"),
+    blast("api-source", "bh call world createExplosion 16.5,230,-9.5 3 false true @playerB"),
+    blast("api-source-harmless", "bh call world createExplosion 16.5,230,-9.5 3 false false @playerB"),
+    # Damage of a block to what is no living thing.
+    *(hurts(f"{block}-{what}", at, *before, mob=mob, still=still, events=BLASTS,
+              # What falls onto a cactus touches it, what is pushed out of one does by chance.
+              y="231.5" if block == "cactus" else "230") for what, mob, still in (
+        ("item", "item", ',Item:{id:"minecraft:stone",count:1}'), ("orb", "experience_orb", ",Value:1"), ("cart", "minecart", ""))
+      for block, at, before in (("cactus", "230 -10 cactus", ("setblock 16 228 -10 stone", "setblock 16 229 -10 sand")), ("fire", "230 -10 fire", ("setblock 16 229 -10 netherrack",)),
+                                ("lava", "230 -10 lava", ("fill 15 230 -11 17 230 -9 stone",)))),
+    {"name": "hurts-anchor-things", "events": BLASTS, "distinct": True, "steps": [
+        *APART, "con setblock 16 230 -10 respawn_anchor[charges=1]",
+        'con summon item 18.5 230 -9.5 {Tags:["bbolt"],Item:{id:"minecraft:stone",count:1}}',
+        'con summon minecart 16.5 230 -7.5 {Tags:["bbolt"]}', "bh call playerA setFlying true", "con tp pt00000 16.5 230 -12.5", "wait 1",
+        give("AIR"), "a !use 16 230 -10 2", "wait 0.2",  # before the drops can be picked up
+        "con tp pt00000 0.5 200 0.5", *QUIET_BOLT_KILL, *APART_AFTER, "wait 1"]},
+    *({"name": f"skeleton-trap{how}", "events": ("LightningStrikeEvent",), "distinct": True, "steps": [
+        *APART, "bh call playerA setFlying true", "con tp pt00000 14.5 230 -12.5", "wait 0.5",
+        *policy, 'con summon skeleton_horse 17.5 230 -8.5 {Tags:["btrap"],SkeletonTrap:1b,Tame:1b}', "wait 0.7",
+        "con execute if entity @e[type=lightning_bolt] run say bolt", "con execute if entity @e[type=skeleton] run say skeletons",
+        "bh policy clear", "con tp pt00000 0.5 200 0.5", "con gamerule send_command_feedback false", "con kill @e[type=skeleton]",
+        "con kill @e[type=skeleton_horse]", "con gamerule send_command_feedback true", *APART_AFTER]}
+      for how, policy in (("", ()), ("-cancel", ("bh policy LightningStrikeEvent cancel",)))),
+    # Bone meal: what grows by an event and what does not.
+    fertilized("wheat", "wheat[age=5]"),
+    fertilized("wheat-cancel", "wheat[age=5]", policy=(survival(), "bh policy BlockGrowEvent cancel")),
+    fertilized("potatoes", "potatoes[age=5]"),
+    fertilized("torchflower", "torchflower_crop[age=0]"),
+    fertilized("stem", "melon_stem[age=5]"),
+    fertilized("cocoa", "cocoa[age=0,facing=south]", "setblock 16 230 -9 jungle_log"),
+    fertilized("pitcher", "pitcher_crop[age=2,half=lower]", "setblock 16 232 -10 light"),
+    fertilized("berries", "sweet_berry_bush[age=1]", below="dirt"),
+    fertilized("cave-vines", "cave_vines[age=0]", "setblock 16 231 -10 stone"),
+    fertilized("kelp", "kelp[age=0]", "fill 15 230 -11 17 232 -9 glass", "fill 16 230 -10 16 231 -10 water", below="stone"),
+    # Paper leaves the sapling below the new bamboo; here it becomes bamboo, as Vanilla's does.
+    fertilized("bamboo-sapling", "bamboo_sapling", below="dirt", read=("16,231,-10",)),
+    # What else spreads or grows at random ticks.
+    *(grows(name, *built, at=at, steps=(inside(event, "event getBlock", *(["event getSource"] if event == "BlockSpreadEvent" else [])),),
+            event=event, times=times) for name, event, at, times, built in (
+        ("cave-vines", "BlockSpreadEvent", "16,232,-10", 5,
+         ("setblock 16 233 -10 stone", "setblock 16 232 -10 cave_vines[age=0]", "setblock 16 230 -10 stone")),
+        ("mushroom", "BlockSpreadEvent", "16,230,-10", 60,
+         ("fill 14 230 -12 18 232 -8 stone", "setblock 17 230 -10 air", "setblock 16 230 -10 brown_mushroom")),
+        ("chorus", "BlockSpreadEvent", "16,230,-10", 1, ("setblock 16 229 -10 end_stone", "setblock 16 230 -10 chorus_flower[age=0]")),
+        ("chorus-dead", "BlockGrowEvent", "16,230,-10", 1,
+         ("setblock 16 229 -10 end_stone", "setblock 16 230 -10 chorus_flower[age=4]", "setblock 17 231 -10 stone")),
+        ("dripstone", "BlockSpreadEvent", "16,232,-10", 40,
+         ("fill 15 230 -11 17 234 -9 stone", "setblock 16 234 -10 water", "setblock 16 233 -10 dripstone_block", "setblock 16 231 -10 air",
+          "setblock 16 230 -10 water", "setblock 16 232 -10 pointed_dripstone[vertical_direction=down,thickness=tip]")),
+        ("clay", "BlockFormEvent", "16,232,-10", 5,
+         ("setblock 16 234 -10 mud", "setblock 16 233 -10 dripstone_block", "setblock 16 232 -10 pointed_dripstone[vertical_direction=down,thickness=tip]")),
+        ("sapling", "BlockGrowEvent", "16,230,-10", 5,
+         ("setblock 16 229 -10 dirt", "setblock 16 232 -10 stone", "setblock 17 231 -10 glowstone", "setblock 16 230 -10 oak_sapling")),
+        ("propagule", "BlockGrowEvent", "16,230,-10", 1,
+         ("setblock 16 231 -10 mangrove_leaves[persistent=true]", "setblock 16 230 -10 mangrove_propagule[hanging=true,age=0]")))),
+    # A cancelled bamboo leaves the leaves below as they are.
+    {"name": "source-bamboo-cancel", "events": (), "steps": [
+        *APART, "con setblock 16 229 -10 dirt", "con setblock 16 230 -10 bamboo", "con setblock 16 231 -10 bamboo[leaves=small]",
+        "con setblock 16 232 -10 bamboo[leaves=large]", "con setblock 16 233 -10 bamboo[leaves=large]", "con setblock 17 234 -10 glowstone",
+        "bh policy BlockSpreadEvent cancel", *ticks("16,233,-10", times=2), "bh policy clear",
+        *blocks("16,230,-10", "16,231,-10", "16,232,-10", "16,233,-10", "16,234,-10"), *APART_AFTER]},
+    {"name": "source-sculk", "events": ("SculkBloomEvent",), "steps": [
+        *APART, "con setblock 16 230 -10 sculk_catalyst", inside("BlockSpreadEvent", "event getBlock", "event getSource", "event getNewState"),
+        'con summon zombie 18.5 230 -9.5 {Tags:["bbolt"],NoAI:1b,Silent:1b,IsBaby:0b,DeathLootTable:"minecraft:empty"}', "wait 0.2",
+        "con kill @e[tag=bbolt]", "wait 2", *APART_AFTER]},
     {"name": "lightning-event", "events": (), "steps": [
         inside("LightningStrikeEvent", "lightning getCausingPlayer", "lightning setCausingPlayer @playerA", "lightning getCausingPlayer",
                "lightning getCausingEntity", "lightning isEffect", "lightning setFlashes 2", "lightning getFlashes",

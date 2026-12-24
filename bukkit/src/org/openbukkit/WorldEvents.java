@@ -2,7 +2,6 @@
 package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
@@ -16,12 +15,9 @@ import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -37,7 +33,6 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.BlockBurnEvent;
-import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPistonEvent;
@@ -48,7 +43,6 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
@@ -60,7 +54,7 @@ import org.openbukkit.jvm.Native;
 
 /**
  * Native world, entity and menu events → Bukkit events: block place, interact, damage,
- * explosions, pistons, fluid flow, spawns, moves, fire, and the inventory events of menus.
+ * pistons, fluid flow, spawns, moves, fire, and the inventory events of menus.
  */
 final class WorldEvents {
     private WorldEvents() {}
@@ -83,8 +77,8 @@ final class WorldEvents {
         m.put("org/bukkit/event/entity/EntityDamageByEntityEvent", SoulEvents.EVENT_ENTITY_DAMAGE);
         m.put("org/bukkit/event/entity/PlayerDeathEvent", SoulEvents.EVENT_PLAYER_DEATH);
         m.put("org/bukkit/event/entity/EntityDeathEvent", DyingEvents.kind());
-        m.put("org/bukkit/event/entity/EntityExplodeEvent", SoulEvents.EVENT_ENTITY_EXPLODE);
-        m.put("org/bukkit/event/block/BlockExplodeEvent", SoulEvents.EVENT_ENTITY_EXPLODE);
+        m.put("org/bukkit/event/entity/EntityExplodeEvent", ExplodeEvents.kind());
+        m.put("org/bukkit/event/block/BlockExplodeEvent", ExplodeEvents.kind());
         m.put("org/bukkit/event/block/BlockPistonExtendEvent", SoulEvents.EVENT_BLOCK_PISTON);
         m.put("org/bukkit/event/block/BlockPistonRetractEvent", SoulEvents.EVENT_BLOCK_PISTON);
         m.put("org/bukkit/event/block/BlockFromToEvent", SoulEvents.EVENT_BLOCK_FLUID_FLOW);
@@ -162,7 +156,9 @@ final class WorldEvents {
                         : PlayerDeath.of(header.reinterpret(SoulEvents.PlayerDeathEvent.level_fate));
             case SoulEvents.EVENT_ENTITY_DYING -> DyingEvents.mob(header.reinterpret(SoulEvents.EntityDyingEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_DROPS -> Drops.of(header.reinterpret(SoulEvents.EntityDropsEvent.SIZE));
-            case SoulEvents.EVENT_ENTITY_EXPLODE -> Explode.of(header.reinterpret(SoulEvents.ExplodeEvent.SIZE));
+            case SoulEvents.EVENT_ENTITY_EXPLODE -> ExplodeEvents.of(header.reinterpret(SoulEvents.ExplodeEvent.SIZE));
+            case SoulEvents.EVENT_EXPLOSION_BLOCKS ->
+                ExplodeEvents.blast(header.reinterpret(SoulEvents.ExplosionBlocksEvent.SIZE));
             case SoulEvents.EVENT_BLOCK_PISTON -> Piston.of(header.reinterpret(SoulEvents.PistonEvent.SIZE));
             case SoulEvents.EVENT_BLOCK_FLUID_FLOW -> Simple.flow(header.reinterpret(SoulEvents.FluidFlowEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_SPAWN -> Spawn.of(header.reinterpret(SoulEvents.EntitySpawnEvent.SIZE));
@@ -495,142 +491,6 @@ final class WorldEvents {
         }
     }
 
-    // ----- Explosions
-
-    static final class Explode extends Cancellable {
-        private final List<Block> list;
-        private final List<Block> original;
-        /** The blocks this event took out ({@link Followed#keep}). */
-        private final boolean[] taken;
-
-        /** Whether a dragon flies through the blocks: they drop with the yield a plugin sets. */
-        private final boolean flight;
-
-        Explode(MemorySegment e, Event event, List<Block> list, boolean flight) {
-            super(e, event);
-            this.flight = flight;
-            this.list = list;
-            this.original = List.copyOf(list);
-            this.taken = new boolean[original.size()];
-        }
-
-        private MemorySegment destroy() {
-            return items(header, SoulEvents.ExplodeEvent.destroy, 1);
-        }
-
-        private int flags() {
-            return Math.min(original.size(), count(header, SoulEvents.ExplodeEvent.destroy));
-        }
-
-        /** Blocks another plugin of the server keeps are not in the event's list, those it gives back are again. */
-        @Override
-        void stage(EventPriority p) {
-            MemorySegment destroy = destroy();
-            Set<Block> kept = null;
-            for (int i = 0, n = flags(); i < n; i++) {
-                if (Followed.restored(destroy, i, taken)) {
-                    list.add(original.get(i));
-                } else if (destroy.get(JAVA_BYTE, i) == 0 && !taken[i]) {
-                    if (kept == null) kept = new HashSet<>();
-                    kept.add(original.get(i));
-                }
-            }
-            if (kept != null) list.removeIf(kept::contains);
-            super.stage(p);
-        }
-
-        static Explode of(MemorySegment e) {
-            VWorld w = world(e, SoulEvents.ExplodeEvent.world);
-            if (w == null) {
-                return null;
-            }
-            float radius = e.get(JAVA_FLOAT, SoulEvents.ExplodeEvent.radius);
-            List<Block> list = blocks(w, e, SoulEvents.ExplodeEvent.blocks);
-            ExplosionResult result =
-                    (e.get(JAVA_INT, SoulEvents.ExplodeEvent.flags) & SoulWorlds.EXPLODE_FLAG_BREAK_BLOCKS) != 0
-                            ? ExplosionResult.DESTROY
-                            : ExplosionResult.KEEP;
-            Entity source = entity(w, uuid(e, SoulEvents.ExplodeEvent.source), null);
-            // The blocks a dragon flies through come with a radius of 0: they drop nothing.
-            boolean flight = source instanceof org.bukkit.entity.EnderDragon && radius == 0;
-            if (!flight && result == ExplosionResult.DESTROY && radius > 0 && decays(w, source)) {
-                result = ExplosionResult.DESTROY_WITH_DECAY;
-            }
-            float yield = flight ? 0 : result == ExplosionResult.DESTROY_WITH_DECAY ? 1.0f / radius : 1.0f;
-            Event event;
-            if (source != null) {
-                if (!Events.listens(EntityExplodeEvent.class)) {
-                    return null;
-                }
-                long c = SoulEvents.ExplodeEvent.center;
-                Location center = new Location(
-                        w,
-                        e.get(JAVA_DOUBLE, c + SoulCore.Vec3.x),
-                        e.get(JAVA_DOUBLE, c + SoulCore.Vec3.y),
-                        e.get(JAVA_DOUBLE, c + SoulCore.Vec3.z));
-                if (source instanceof org.bukkit.entity.TNTPrimed) {
-                    // primed TNT explodes a sixteenth of its height above its feet; the event has its location
-                    try {
-                        center.subtract(0, source.getHeight() * 0.0625, 0);
-                    } catch (RuntimeException ex) {
-                        // its size is not readable any more: the explosion's centre
-                    }
-                }
-                event = new EntityExplodeEvent(source, center, list, yield, result);
-            } else {
-                // Paper asks only about an explosion that takes blocks.
-                if (result == ExplosionResult.KEEP || !Events.listens(BlockExplodeEvent.class)) {
-                    return null;
-                }
-                int[] p = pos(e, SoulEvents.ExplodeEvent.source_pos);
-                int state = e.get(JAVA_INT, SoulEvents.ExplodeEvent.source_state);
-                event = new BlockExplodeEvent(
-                        block(w, p), VBlockState.create(w, p[0], p[1], p[2], Math.max(state, 0)), list, yield, result);
-            }
-            return new Explode(e, event, list, flight);
-        }
-
-        /**
-         * Whether the blocks of an explosion drop only by chance (yield {@code 1 / radius}): the
-         * game rule of its kind, TNT's, a mob's or a block's (beds, anchors, end crystals).
-         */
-        static boolean decays(VWorld w, Entity source) {
-            org.bukkit.GameRule<Boolean> rule = source instanceof org.bukkit.entity.TNTPrimed
-                            || source instanceof org.bukkit.entity.minecart.ExplosiveMinecart
-                    ? org.bukkit.GameRules.TNT_EXPLOSION_DROP_DECAY
-                    : source == null || source instanceof org.bukkit.entity.EnderCrystal
-                            ? org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY
-                            : org.bukkit.GameRules.MOB_EXPLOSION_DROP_DECAY;
-            Boolean on = w.getGameRuleValue(rule);
-            return on == null ? rule != org.bukkit.GameRules.TNT_EXPLOSION_DROP_DECAY : on;
-        }
-
-        /**
-         * Blocks plugins removed from the list are kept: their entries of {@code destroy} become 0
-         * (the native explosion only takes away; blocks plugins add are not blown up).
-         */
-        @Override
-        void after() {
-            if (flight) {
-                float yield = ((EntityExplodeEvent) event).getYield();
-                header.set(JAVA_FLOAT, SoulEvents.ExplodeEvent.radius, yield > 0 ? 1.0f / yield : 0);
-            }
-            boolean whole = list.equals(original);
-            if (whole && !changed) {
-                return;
-            }
-            changed = true;
-            Set<Block> left = whole ? null : new HashSet<>(list);
-            MemorySegment destroy = destroy();
-            for (int i = 0, n = flags(); i < n; i++) {
-                Followed.keep(destroy, i, whole || left.contains(original.get(i)), taken);
-            }
-        }
-
-        /** Whether listeners changed the list before. */
-        private boolean changed;
-    }
-
     // ----- Entities
 
     private static EntityDamageEvent.DamageCause cause(String damageType) {
@@ -784,8 +644,12 @@ final class WorldEvents {
             double amount = e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.amount);
             UUID attackerId = uuid(e, SoulEvents.EntityDamageEvent.attacker);
             UUID directId = uuid(e, SoulEvents.EntityDamageEvent.direct);
-            Entity attacker = entity(w, attackerId, null);
-            Entity direct = directId.equals(attackerId) ? attacker : entity(w, directId, null);
+            // An older server does not name its type: then it is asked of the world, where an end crystal is gone.
+            String directKey = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.EntityDamageEvent.SIZE
+                    ? key(e, SoulEvents.EntityDamageEvent.direct_kind)
+                    : null;
+            Entity direct = entity(w, directId, directKey);
+            Entity attacker = attackerId.equals(directId) ? direct : entity(w, attackerId, null);
             DamageType type = kind.type;
             DamageSource.Builder source = DamageSource.builder(type != null ? type : DamageType.GENERIC);
             if (attacker != null) {
@@ -797,7 +661,10 @@ final class WorldEvents {
             // As Paper: the entity that hit (the projectile, the TNT); who is behind it is the
             // source's causing entity and the projectile's shooter. Without one in the world any more, who caused it.
             Entity damager = direct != null ? direct : attacker;
-            EntityDamageEvent.DamageCause cause = damager == null ? kind.cause : kind.causeOf(damager);
+            // An explosion nobody made has no cause of its own, as on Paper.
+            EntityDamageEvent.DamageCause cause = damager != null
+                    ? kind.causeOf(damager)
+                    : kind.explosion ? EntityDamageEvent.DamageCause.CUSTOM : kind.cause;
             DamageSource built = source.build();
             // with the server's own reductions as modifiers: getFinalDamage is what it takes
             DamageModifiers.Modifiers m = victim instanceof LivingEntity living
@@ -860,7 +727,8 @@ final class WorldEvents {
         if (VEntity.hasLastDamage(victim.getUniqueId())) {
             return;
         }
-        EntityDamageEvent.DamageCause cause = cause(typeKey);
+        EntityDamageEvent.DamageCause cause =
+                killer == null && DamageKind.explosion(typeKey) ? EntityDamageEvent.DamageCause.CUSTOM : cause(typeKey);
         DamageSource source = source(typeKey, killer);
         VEntity.rememberDamage(
                 victim.getUniqueId(),
@@ -1074,22 +942,10 @@ final class WorldEvents {
             return event instanceof org.bukkit.event.vehicle.VehicleCreateEvent v ? v.getVehicle() : null;
         }
 
-        /**
-         * A mob the world tries to spawn again and again while listeners cancel it: the data of
-         * such a one is not read for listeners that may keep it.
-         */
-        private boolean frequent() {
-            return event instanceof CreatureSpawnEvent spawn
-                    && switch (spawn.getSpawnReason()) {
-                        case NATURAL, SPAWNER, CHUNK_GEN -> true;
-                        default -> false;
-                    };
-        }
-
         @Override
         void done() {
             if (entity() instanceof VEntity v) {
-                if (cancelled() && !frequent()) v.keepRemoved();
+                if (cancelled()) v.keepRemoved(false, true);
                 v.inSpawnEvent = false;
                 v.announced(false);
             }

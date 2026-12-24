@@ -1,4 +1,4 @@
-abi 1.70
+abi 1.73
 type EventFn = unsafeextern"C"fn(user:*mutc_void,ctx:Ctx,event:*mutEventHeader)->Status
 type ChatRenderFn = unsafeextern"C"fn(user:*mutc_void,ctx:Ctx,request:*constChatRenderRequest,out:*constTextOut,)->Status
 type ChatRendererSetFn = unsafeextern"C"fn(state:*mutc_void,ctx:Ctx,render:Option<ChatRenderFn>,user:*mutc_void,)
@@ -115,6 +115,7 @@ const event::SLIME_PATHFIND: u32 = 554
 const event::PLAYER_NATURAL_SPAWN: u32 = 555
 const event::ENTITY_DYING: u32 = 556
 const event::ENTITY_LOAD_CROSSBOW: u32 = 557
+const event::EXPLOSION_BLOCKS: u32 = 558
 const event::PROJECTILE_LAUNCH: u32 = 769
 const event::PROJECTILE_HIT: u32 = 770
 const event::POTION_SPLASH: u32 = 771
@@ -179,6 +180,7 @@ const event::TARGET_HIT: u32 = 1327
 const event::BLOCK_DESTROY: u32 = 1328
 const event::COMPOST_ITEM: u32 = 1329
 const event::BLOCK_PHYSICS_BATCH: u32 = 1330
+const event::GROWTH_BLOCKS: u32 = 1331
 const event::INVENTORY_OPEN: u32 = 1537
 const event::INVENTORY_CLICK: u32 = 1538
 const event::INVENTORY_DRAG: u32 = 1539
@@ -402,6 +404,9 @@ const regain_reason::CUSTOM: u32 = 8
 const combust_cause::OTHER: u32 = 0
 const combust_cause::ENTITY: u32 = 1
 const combust_cause::BLOCK: u32 = 2
+const explosion_effect::DESTROY: u32 = 0
+const explosion_effect::DESTROY_WITH_DECAY: u32 = 1
+const explosion_effect::TRIGGER: u32 = 2
 const exhaustion_reason::UNKNOWN: u32 = 0
 const exhaustion_reason::BLOCK_MINED: u32 = 1
 const exhaustion_reason::HUNGER_EFFECT: u32 = 2
@@ -560,6 +565,10 @@ const ignite_cause::FIREBALL: u32 = 5
 const ignite_cause::EXPLOSION: u32 = 6
 const ignite_cause::ARROW: u32 = 7
 const ignite_cause::ENDER_CRYSTAL: u32 = 8
+const grow_cause::RANDOM_TICK: u32 = 0
+const grow_cause::PLAYER: u32 = 1
+const grow_cause::DISPENSER: u32 = 2
+const grow_cause::PLUGIN: u32 = 3
 const tnt_cause::FIRE: u32 = 0
 const tnt_cause::REDSTONE: u32 = 1
 const tnt_cause::PLAYER: u32 = 2
@@ -990,7 +999,7 @@ struct PickItemEvent size=96 align=8
   include_data: Bool @80
   target_slot: i32 @84
   source_slot: i32 @88
-struct EntityDamageEvent size=136 align=8
+struct EntityDamageEvent size=144 align=8
   header: EventHeader @0
   world: WorldHandle @12
   entity: Uuid @24
@@ -1009,6 +1018,7 @@ struct EntityDamageEvent size=136 align=8
   has_source: Bool @116
   source: BlockPos @120
   source_state: BlockState @132
+  direct_kind: Key @136
 struct EntityDeathEvent size=64 align=8
   header: EventHeader @0
   world: WorldHandle @12
@@ -1065,6 +1075,18 @@ struct ExplodeEvent size=120 align=8
   flags: u32 @84
   blocks: Items<BlockPos> @88
   destroy: ItemsMut<u8> @104
+struct ExplosionBlocksEvent size=128 align=8
+  header: EventHeader @0
+  world: WorldHandle @12
+  source: Uuid @24
+  source_kind: Key @40
+  source_pos: BlockPos @44
+  source_state: BlockState @56
+  center: Vec3 @64
+  effect: u32 @88
+  drop_chance: f32 @92
+  blocks: Items<BlockPos> @96
+  destroy: ItemsMut<Bool> @112
 struct PickupEvent size=64 align=8
   header: EventHeader @0
   entity: Uuid @16
@@ -1469,11 +1491,12 @@ struct EntityBlockFormEvent size=56 align=8
   old_state: BlockState @32
   new_state: BlockState @36
   entity: Uuid @40
-struct SculkBloomEvent size=36 align=4
+struct SculkBloomEvent size=48 align=4
   header: EventHeader @0
   world: WorldHandle @12
   pos: BlockPos @20
   charge: i32 @32
+  start: BlockPos @36
 struct BlockItemEvent size=48 align=8
   header: EventHeader @0
   world: WorldHandle @12
@@ -1550,6 +1573,17 @@ struct CompostEvent size=64 align=8
   item: ItemStack @48
   raise: Bool @56
   levels: i32 @60
+struct GrowthBlocksEvent size=128 align=8
+  header: EventHeader @0
+  world: WorldHandle @12
+  pos: BlockPos @20
+  state: BlockState @32
+  player: Uuid @40
+  cause: u32 @56
+  feature: Str @64
+  blocks: Items<BlockPos> @80
+  states: ItemsMut<BlockState> @96
+  keep: ItemsMut<Bool> @112
 struct BlockGameEvent size=56 align=8
   header: EventHeader @0
   world: WorldHandle @12
@@ -1640,13 +1674,14 @@ struct BlockExpEvent size=56 align=8
   pos: BlockPos @20
   player: Uuid @32
   experience: i32 @48
-struct ItemMoveEvent size=96 align=8
+struct ItemMoveEvent size=104 align=8
   header: EventHeader @0
   world: WorldHandle @12
   from: Vec3 @24
   to: Vec3 @48
   minecart: Uuid @72
   item: ItemStack @88
+  pushed: Bool @96
 struct EnchantEvent size=96 align=8
   header: EventHeader @0
   player: Uuid @16

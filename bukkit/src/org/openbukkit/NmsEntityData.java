@@ -13,10 +13,6 @@ import org.openbukkit.nms.EntityHost;
 
 /** Whole entity data, places and riding for the mirrors, through {@code soulshale.entities} 1.25. */
 final class NmsEntityData extends NmsEdits implements EntityHost {
-    static boolean available() {
-        return SoulEntities.hostMinor() >= 25;
-    }
-
     @Override
     public UUID vehicle(UUID entity) {
         var s = Native.scratch();
@@ -38,16 +34,7 @@ final class NmsEntityData extends NmsEdits implements EntityHost {
 
     @Override
     public byte[] data(UUID entity) {
-        return read(entity);
-    }
-
-    /** The entity's whole data as binary NBT, read at once; null when no loaded world has it. */
-    static byte[] read(UUID entity) {
-        var s = Native.scratch();
-        MemorySegment sink = Native.sink(s);
-        return known(SoulEntities.nbt_bytes(Ctx.current(), s.uuid(entity), sink), "Entity.saveWithoutId")
-                ? Native.sunkBytes()
-                : null;
+        return EntityBytes.read(entity);
     }
 
     @Override

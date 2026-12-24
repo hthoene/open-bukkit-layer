@@ -108,8 +108,13 @@ EULA=true SERVER_CMD=<host> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh
 scripts/internals-scan.sh   # Paper internals the ~500 most used plugins use that the layer misses
                             # (build/internals/report.md; --write renews scripts/internals-refs.txt;
                             # docs/plugin-index.md: the pinned plugin list and its weekly update)
-EULA=true SOULSHALE_BIN=<soulshale> scripts/plugin-apis-test.sh
-                            # Java and native plugins call each other (plugin-apis/, docs/plugin-apis.md)
+EULA=true SOULSHALE_BIN=<soulshale> SOULSHALE_WASM=<soulshale-wasm> scripts/plugin-apis-test.sh
+                            # Java, native and WebAssembly plugins call each other (plugin-apis/,
+                            # docs/plugin-apis.md); without SOULSHALE_WASM only Java and native ones
+EULA=true SOULSHALE_BIN=<soulshale> scripts/other-worlds-test.sh
+                            # Java plugins find the worlds native plugins and the configuration create
+EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/attributes-test.sh
+                            # which attribute modifiers of a plugin entities keep, compared with Paper
 scripts/capabilities.sh     # capability matrix (docs/capabilities.md)
 scripts/embedding.sh        # bindings of other languages, runs each example host
 python3 scripts/provenance.py headers   # no foreign licence headers or Minecraft files

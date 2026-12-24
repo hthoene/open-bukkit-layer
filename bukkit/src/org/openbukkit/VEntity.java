@@ -29,6 +29,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
      */
     volatile Object shadow;
 
+    /** The item of its durability event that runs now, null for none. */
+    volatile WornItem worn;
+    /** What a handler made of the item that breaks now ({@link WornItem#settle}); null when it breaks as it was. */
+    volatile VItemStack breaking;
+
     boolean inSpawnEvent;
     /** A plugin removed the entity in its spawn event: Paper leaves it out of the world. */
     boolean removedInSpawnEvent;
@@ -140,7 +145,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         }
         if (removedData != null) {
             // Paper's removed entity keeps its attributes and health as fields
-            keep(SoulEntities.PROP_MAX_HEALTH, health);
+            if (undrafted() != null) {
+                setAttributeBase(org.bukkit.attribute.Attribute.MAX_HEALTH, health);
+            } else {
+                keep(SoulEntities.PROP_MAX_HEALTH, health);
+            }
             if (getHealth() > health) keep(SoulEntities.PROP_HEALTH, health);
             return;
         }
@@ -571,6 +580,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             return kept(attribute) == null ? null : VAttribute.create(this, attribute);
         }
         if (status == SoulCore.STATUS_INVALID_ARGUMENT) return null;
+        if (status == SoulCore.STATUS_NOT_FOUND && adoptRemoved() && undrafted() != null) {
+            return attribute(attribute, touch);
+        }
         Ctx.check(status, "Attributable.getAttribute");
         if (touch && draft == null && !inSpawnEvent) {
             touchAttribute(key);
@@ -622,13 +634,49 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     /** The attributes whose instance {@link #touchAttribute} made, null before the first. */
     private java.util.Set<Integer> touchedAttributes;
 
+    /** An attribute instance another thread's {@code getAttribute} makes at the next tick's start. */
+    private record LateTouch(UUID entity, int key) {}
+
+    private static final java.util.Queue<LateTouch> LATE_TOUCHES = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /** Whether a task that makes {@link #LATE_TOUCHES} is on its way. */
+    private static final java.util.concurrent.atomic.AtomicBoolean LATE_TOUCHES_DUE =
+            new java.util.concurrent.atomic.AtomicBoolean();
+
+    private static void touchLate() {
+        LATE_TOUCHES_DUE.set(false);
+        for (LateTouch t = LATE_TOUCHES.poll(); t != null; t = LATE_TOUCHES.poll()) {
+            // An entity that is gone by now keeps no instances, and an older server none at all.
+            try {
+                SoulEntities.touch_attribute(Ctx.current(), Native.scratch().uuid(t.entity()), t.key());
+            } catch (UnsupportedOperationException e) {
+                LATE_TOUCHES.clear();
+            }
+        }
+    }
+
     /**
      * Paper's {@code getAttribute} creates the entity's attribute instance ({@code AttributeMap.getInstance}), which
      * its save lists from then on: once per attribute, again later when the server cannot write now.
+     * Off the callback's thread it is made at the next tick's start.
      */
     private void touchAttribute(int key) {
         java.util.Set<Integer> touched = touchedAttributes;
         if (touched != null && touched.contains(key)) {
+            return;
+        }
+        if (!Ctx.mine()) {
+            // Another thread's read never waits for the world: the callback that owns it may wait
+            // for this thread (for a monitor it holds).
+            if (touched == null) {
+                touched = java.util.concurrent.ConcurrentHashMap.newKeySet();
+                touchedAttributes = touched;
+            }
+            touched.add(key);
+            LATE_TOUCHES.add(new LateTouch(uuid, key));
+            if (LATE_TOUCHES_DUE.compareAndSet(false, true)) {
+                Layer.server.scheduler.onMain(VEntity::touchLate);
+            }
             return;
         }
         int status;
@@ -651,10 +699,15 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     /**
-     * The data of an entity made outside the world that the server keeps no draft of (an armor
-     * stand of {@code createEntity}) while its type's default attributes are known; else null.
+     * The data of an entity the server does not have while its type's default attributes are known:
+     * a removed one, or one made outside the world that the server keeps no draft of (an armor
+     * stand of {@code createEntity}); else null.
      */
     private java.util.Map<String, Object> undrafted() {
+        var removed = removedData;
+        if (removed != null) {
+            return this instanceof org.bukkit.entity.LivingEntity && EntityDefaults.known(getType()) ? removed : null;
+        }
         var state = draft;
         return state != null && state.handle() == 0 && EntityDefaults.known(getType()) ? state.nbt : null;
     }
@@ -683,7 +736,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (unspawned != null) {
             Double base = unspawnedBase(unspawned, attribute);
             if (base == null) throw new IllegalStateException("AttributeInstance.getValue: no such attribute");
-            return new double[] {base, base};
+            return new double[] {
+                base, VEntityCore.attributeValue(attribute.getKey().toString(), base, attributeModifiers(attribute))
+            };
         }
         if (kept(attribute) instanceof VPlayerProps.KeptAttribute last)
             return last.values().clone();
@@ -702,15 +757,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         var unspawned = undrafted();
         if (unspawned != null) {
             // kept in its data: the server reads the base when it adds the entity
-            String id = attribute.getKey().toString();
-            List<Object> list =
-                    unspawned.get("attributes") instanceof List<?> l ? new ArrayList<>(l) : new ArrayList<>();
-            list.removeIf(o -> o instanceof java.util.Map<?, ?> m && id.equals(m.get("id")));
-            java.util.Map<String, Object> entry = new java.util.LinkedHashMap<>();
-            entry.put("id", id);
-            entry.put("base", value);
-            list.add(entry);
-            unspawned.put("attributes", list);
+            editAttribute(unspawned, attribute, entry -> entry.put("base", value));
             return;
         }
         if (this instanceof VPlayerProps p && p.keepLoginBase(attribute.getKey().toString(), value)) return;
@@ -728,18 +775,78 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
                 "AttributeInstance.setBaseValue");
     }
 
-    /** An attribute modifier as the server reports it: id, amount and {@code attribute_op}. */
-    record Modifier(String id, double amount, int operation) {}
+    /** Changes the entry of an attribute in the data of an entity the server does not have ({@link #undrafted}). */
+    private void editAttribute(
+            java.util.Map<String, Object> data,
+            org.bukkit.attribute.Attribute attribute,
+            java.util.function.Consumer<java.util.Map<String, Object>> edit) {
+        String id = attribute.getKey().toString();
+        synchronized (data) {
+            java.util.Map<String, Object> entry = new java.util.LinkedHashMap<>();
+            entry.put("id", id);
+            entry.put("base", unspawnedBase(data, attribute));
+            if (savedAttribute(data, id) instanceof java.util.Map<?, ?> m) {
+                m.forEach((k, v) -> entry.put((String) k, v));
+            }
+            edit.accept(entry);
+            List<Object> list = data.get("attributes") instanceof List<?> l ? new ArrayList<>(l) : new ArrayList<>();
+            list.removeIf(o -> o instanceof java.util.Map<?, ?> m && id.equals(m.get("id")));
+            list.add(entry);
+            data.put("attributes", list);
+        }
+        if (removedData != null && attribute == org.bukkit.attribute.Attribute.MAX_HEALTH) {
+            keep(SoulEntities.PROP_MAX_HEALTH, attribute(attribute)[1]);
+        }
+    }
+
+    /** The names of {@link SoulEntities} {@code attribute_op} in saved data. */
+    private static final List<String> OPERATIONS = List.of("add_value", "add_multiplied_base", "add_multiplied_total");
+
+    /** The saved modifiers of an attribute of an entity the server does not have. */
+    private static List<Modifier> savedModifiers(java.util.Map<?, ?> entry) {
+        List<Modifier> out = new ArrayList<>();
+        for (Object o : entry.get("modifiers") instanceof List<?> l ? l : List.of()) {
+            if (o instanceof java.util.Map<?, ?> m && m.get("amount") instanceof Number amount) {
+                out.add(new Modifier(
+                        String.valueOf(m.get("id")),
+                        amount.doubleValue(),
+                        OPERATIONS.indexOf(String.valueOf(m.get("operation")))));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * An attribute modifier: id, amount and {@code attribute_op}, and for one a plugin adds whether it is
+     * a transient one (the server does not tell which of its modifiers are).
+     */
+    record Modifier(String id, double amount, int operation, boolean unsaved) {
+        Modifier(String id, double amount, int operation) {
+            this(id, amount, operation, false);
+        }
+    }
 
     /** The modifiers of an attribute: its own, then for a player those of its equipment. */
     List<Modifier> attributeModifiers(org.bukkit.attribute.Attribute attribute) {
-        if (undrafted() != null) return List.of(); // a new entity has none until it is added
+        var unspawned = undrafted();
+        if (unspawned != null) {
+            List<Modifier> all =
+                    savedAttribute(unspawned, attribute.getKey().toString()) instanceof java.util.Map<?, ?> m
+                            ? savedModifiers(m)
+                            : new ArrayList<>();
+            if (unsavedModifiers != null) all.addAll(unsaved(attribute));
+            return all;
+        }
         if (kept(attribute) instanceof VPlayerProps.KeptAttribute last) return last.modifiers();
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getModifiers");
         var s = Native.scratch();
         List<Modifier> out = new ArrayList<>();
+        var state = draft;
+        boolean prepared = state != null && state.handle() != 0 && SoulEntities.hostMinor() >= 32;
         int status = Native.forEach(
-                sink -> SoulEntities.modifiers(Ctx.current(), s.uuid(uuid), key, sink),
+                sink -> prepared
+                        ? SoulEntities.prepared_modifiers(Native.plugin, state.prepared, key, sink)
+                        : SoulEntities.modifiers(Ctx.current(), s.uuid(uuid), key, sink),
                 m -> out.add(new Modifier(
                         Native.string(m.asSlice(SoulEntities.AttributeModifier.id, SoulCore.Str.SIZE)),
                         m.get(JAVA_DOUBLE, SoulEntities.AttributeModifier.amount),
@@ -751,35 +858,134 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         return out;
     }
 
-    void attributeModifier(
-            org.bukkit.attribute.Attribute attribute,
-            org.bukkit.NamespacedKey id,
-            double amount,
-            int operation,
-            boolean add) {
-        String what = add ? "AttributeInstance.addModifier" : "AttributeInstance.removeModifier";
+    void addAttributeModifier(org.bukkit.attribute.Attribute attribute, Modifier m) {
+        String what = "AttributeInstance.addModifier";
         int key = EntityApi.key(attribute.getKey().toString(), what);
-        String name = id.toString();
+        if (this instanceof VPlayerProps p
+                && p.keepLoginModifier(attribute.getKey().toString(), m.id(), m)) {
+            return;
+        }
+        var unspawned = undrafted();
+        if (unspawned != null) {
+            if (attributeModifiers(attribute).stream().anyMatch(o -> o.id().equals(m.id()))) throw applied();
+            if (m.unsaved()) {
+                unsaved(attribute).add(m);
+                return;
+            }
+            editAttribute(unspawned, attribute, entry -> {
+                List<Object> all = entry.get("modifiers") instanceof List<?> l ? new ArrayList<>(l) : new ArrayList<>();
+                all.add(java.util.Map.of(
+                        "id", m.id(), "amount", m.amount(), "operation", OPERATIONS.get(m.operation())));
+                entry.put("modifiers", all);
+            });
+            return;
+        }
+        var state = draft;
+        if (state != null && state.handle() != 0 && SoulEntities.hostMinor() >= 32) {
+            Native.scratch();
+            checkAdded(
+                    SoulEntities.add_prepared_modifier(
+                            Native.plugin, state.prepared, key, modifier(m), m.unsaved() ? 0 : 1),
+                    what);
+            return;
+        }
+        // an older server has only saved ones
+        boolean unsaved = m.unsaved() && SoulEntities.hostMinor() >= 32;
+        write(
+                () -> {
+                    MemorySegment entity = Native.scratch().uuid(uuid);
+                    int status = unsaved
+                            ? SoulEntities.add_transient_modifier(Ctx.current(), entity, key, modifier(m))
+                            : SoulEntities.add_modifier(Ctx.current(), entity, key, modifier(m));
+                    checkAdded(status, what);
+                    return status;
+                },
+                what);
+        if (unsaved) unsaved(attribute).add(m);
+    }
+
+    /** As Paper refuses a modifier whose id the attribute has. */
+    private static IllegalArgumentException applied() {
+        return new IllegalArgumentException("Modifier is already applied on this attribute!");
+    }
+
+    private static void checkAdded(int status, String what) {
+        if (status == SoulCore.STATUS_INVALID_ARGUMENT) throw applied();
+        Ctx.check(status, what);
+    }
+
+    /** The server's record of a modifier, beside what the scratch memory holds already. */
+    private static MemorySegment modifier(Modifier m) {
+        var s = Native.scratchKept();
+        MemorySegment modifier = s.alloc(SoulEntities.AttributeModifier.SIZE);
+        modifier.fill((byte) 0);
+        modifier.asSlice(SoulEntities.AttributeModifier.id, SoulCore.Str.SIZE).copyFrom(s.str(m.id()));
+        modifier.set(JAVA_DOUBLE, SoulEntities.AttributeModifier.amount, m.amount());
+        modifier.set(JAVA_INT, SoulEntities.AttributeModifier.operation, m.operation());
+        return modifier;
+    }
+
+    void removeAttributeModifier(org.bukkit.attribute.Attribute attribute, String id) {
+        String what = "AttributeInstance.removeModifier";
+        int key = EntityApi.key(attribute.getKey().toString(), what);
+        if (this instanceof VPlayerProps p
+                && p.keepLoginModifier(attribute.getKey().toString(), id, null)) {
+            return;
+        }
+        if (unsavedModifiers != null) unsaved(attribute).removeIf(m -> m.id().equals(id));
+        var unspawned = undrafted();
+        if (unspawned != null) {
+            editAttribute(unspawned, attribute, entry -> {
+                List<Object> all = entry.get("modifiers") instanceof List<?> l ? new ArrayList<>(l) : new ArrayList<>();
+                all.removeIf(o -> o instanceof java.util.Map<?, ?> m && id.equals(m.get("id")));
+                entry.put("modifiers", all);
+            });
+            return;
+        }
+        var state = draft;
+        if (state != null && state.handle() != 0 && SoulEntities.hostMinor() >= 32) {
+            int status = SoulEntities.remove_prepared_modifier(
+                    Native.plugin, state.prepared, key, Native.scratch().str(id));
+            if (status != SoulCore.STATUS_NOT_FOUND) Ctx.check(status, what);
+            return;
+        }
         write(
                 () -> {
                     var s = Native.scratch();
-                    if (!add) {
-                        int status = SoulEntities.remove_modifier(Ctx.current(), s.uuid(uuid), key, s.str(name));
-                        if (status == SoulCore.STATUS_NOT_FOUND) {
-                            requirePresent();
-                            return SoulCore.STATUS_OK;
-                        }
-                        return status;
+                    int status = SoulEntities.remove_modifier(Ctx.current(), s.uuid(uuid), key, s.str(id));
+                    if (status == SoulCore.STATUS_NOT_FOUND) {
+                        requirePresent();
+                        return SoulCore.STATUS_OK;
                     }
-                    MemorySegment modifier = s.alloc(SoulEntities.AttributeModifier.SIZE);
-                    modifier.fill((byte) 0);
-                    modifier.asSlice(SoulEntities.AttributeModifier.id, SoulCore.Str.SIZE)
-                            .copyFrom(s.str(name));
-                    modifier.set(JAVA_DOUBLE, SoulEntities.AttributeModifier.amount, amount);
-                    modifier.set(JAVA_INT, SoulEntities.AttributeModifier.operation, operation);
-                    return SoulEntities.add_modifier(Ctx.current(), s.uuid(uuid), key, modifier);
+                    return status;
                 },
                 what);
+    }
+
+    /**
+     * The transient modifiers plugins gave this entity, by attribute: its saved data has none of
+     * them, which answers for it while the server does not have it ({@link #undrafted}). Null
+     * without one.
+     */
+    private volatile java.util.Map<org.bukkit.attribute.Attribute, List<Modifier>> unsavedModifiers;
+
+    private List<Modifier> unsaved(org.bukkit.attribute.Attribute attribute) {
+        var all = unsavedModifiers;
+        if (all == null) {
+            synchronized (this) {
+                all = unsavedModifiers;
+                if (all == null) unsavedModifiers = all = new java.util.concurrent.ConcurrentHashMap<>();
+            }
+        }
+        return all.computeIfAbsent(attribute, k -> new java.util.concurrent.CopyOnWriteArrayList<>());
+    }
+
+    /** The server has the entity now: it takes the transient modifiers its spawn data could not name. */
+    final void addUnsavedModifiers() {
+        var all = unsavedModifiers;
+        if (all == null) return;
+        unsavedModifiers = null;
+        all.forEach((attribute, list) -> list.forEach(m -> addAttributeModifier(attribute, m)));
     }
 
     // ----- Target of mobs (Mob.getTarget/setTarget: ai.target/ai.set_target)

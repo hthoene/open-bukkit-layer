@@ -205,10 +205,17 @@ interface VWorldGaps extends World {
             private final Map<Integer, Double> afterSpawn = new java.util.concurrent.ConcurrentHashMap<>();
 
             private static boolean afterSpawn(int property) {
-                // (a panda's sitting is in no save)
+                return property == SoulEntities.PROP_INVISIBLE || key(property) == null;
+            }
+
+            /** Whether {@code property} has its fallback on every new entity (a panda's sitting is in no save). */
+            private static boolean startsAtFallback(int property) {
                 return property == SoulEntities.PROP_VISIBLE_BY_DEFAULT
                         || property == SoulEntities.PROP_INVISIBLE
-                        || property == SoulEntities.PROP_SITTING;
+                        || property == SoulEntities.PROP_SITTING
+                        || property == SoulEntities.PROP_COLLIDABLE
+                        || property == SoulEntities.PROP_TICKS_LIVED
+                        || property == SoulEntities.PROP_NO_DAMAGE_TICKS;
             }
 
             private static String key(int property) {
@@ -239,7 +246,9 @@ interface VWorldGaps extends World {
                             SoulEntities.prepared_property(Native.plugin, prepared, property, out), "Entity property");
                     return out.get(JAVA_DOUBLE, 0);
                 }
-                if (afterSpawn(property)) return afterSpawn.getOrDefault(property, fallback);
+                Double set = afterSpawn.get(property);
+                if (set != null) return set;
+                if (startsAtFallback(property)) return fallback;
                 String name = key(property);
                 if (name != null && nbt.get(name) instanceof Number n) return n.doubleValue();
                 // Paper's entity has its id from its creation; the server gives one when it is added
@@ -273,9 +282,6 @@ interface VWorldGaps extends World {
                     afterSpawn.put(property, value);
                     return;
                 }
-                String name = key(property);
-                if (name == null)
-                    throw new UnsupportedOperationException("Property unavailable before spawn: " + property);
                 Object field = switch (property) {
                     case SoulEntities.PROP_FIRE_TICKS, SoulEntities.PROP_AIR -> (short) value;
                     case SoulEntities.PROP_AGE, SoulEntities.PROP_FREEZE_TICKS, SoulEntities.PROP_PORTAL_COOLDOWN ->
@@ -284,7 +290,7 @@ interface VWorldGaps extends World {
                     case SoulEntities.PROP_FALL_DISTANCE -> value;
                     default -> (byte) (value == 0 ? 0 : 1);
                 };
-                nbt.put(name, field);
+                nbt.put(key(property), field);
             }
 
             State(Map<String, Object> nbt) {
@@ -405,6 +411,7 @@ interface VWorldGaps extends World {
                 v.draft = null;
                 v.spawned(target, data);
                 state.afterSpawn.forEach((p, value) -> v.setProp(p, value, "Entity property " + p));
+                v.addUnsavedModifiers();
                 return e;
             } finally {
                 if (state.prepared != 0) state.discard();

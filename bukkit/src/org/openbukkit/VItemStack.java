@@ -136,6 +136,15 @@ public class VItemStack extends ItemStack {
         return this;
     }
 
+    /** The slots whose stack this one mirrors, null for a copy. */
+    Slots owner() {
+        return owner;
+    }
+
+    int ownerSlot() {
+        return ownerSlot;
+    }
+
     /** A mirror: notes the slot's stack before a change (this stack as it was read or last written). */
     private void beforeChange() {
         if (owner != null && before == null) {

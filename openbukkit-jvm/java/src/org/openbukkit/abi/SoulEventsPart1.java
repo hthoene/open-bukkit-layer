@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.70, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.73, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -123,6 +123,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_PLAYER_NATURAL_SPAWN = 555;
     public static final int EVENT_ENTITY_DYING = 556;
     public static final int EVENT_ENTITY_LOAD_CROSSBOW = 557;
+    public static final int EVENT_EXPLOSION_BLOCKS = 558;
     public static final int EVENT_PROJECTILE_LAUNCH = 769;
     public static final int EVENT_PROJECTILE_HIT = 770;
     public static final int EVENT_POTION_SPLASH = 771;
@@ -187,6 +188,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_BLOCK_DESTROY = 1328;
     public static final int EVENT_COMPOST_ITEM = 1329;
     public static final int EVENT_BLOCK_PHYSICS_BATCH = 1330;
+    public static final int EVENT_GROWTH_BLOCKS = 1331;
     public static final int EVENT_INVENTORY_OPEN = 1537;
     public static final int EVENT_INVENTORY_CLICK = 1538;
     public static final int EVENT_INVENTORY_DRAG = 1539;
@@ -455,6 +457,11 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int COMBUST_CAUSE_ENTITY = 1;
     public static final int COMBUST_CAUSE_BLOCK = 2;
 
+    // Constants explosion_effect.
+    public static final int EXPLOSION_EFFECT_DESTROY = 0;
+    public static final int EXPLOSION_EFFECT_DESTROY_WITH_DECAY = 1;
+    public static final int EXPLOSION_EFFECT_TRIGGER = 2;
+
     // Constants exhaustion_reason.
     public static final int EXHAUSTION_REASON_UNKNOWN = 0;
     public static final int EXHAUSTION_REASON_BLOCK_MINED = 1;
@@ -638,6 +645,12 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int IGNITE_CAUSE_EXPLOSION = 6;
     public static final int IGNITE_CAUSE_ARROW = 7;
     public static final int IGNITE_CAUSE_ENDER_CRYSTAL = 8;
+
+    // Constants grow_cause.
+    public static final int GROW_CAUSE_RANDOM_TICK = 0;
+    public static final int GROW_CAUSE_PLAYER = 1;
+    public static final int GROW_CAUSE_DISPENSER = 2;
+    public static final int GROW_CAUSE_PLUGIN = 3;
 
     // Constants tnt_cause.
     public static final int TNT_CAUSE_FIRE = 0;
@@ -1376,22 +1389,6 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             JAVA_INT.withName("anchor"),
             JAVA_INT.withName("missing"),
             SoulCore.Location.LAYOUT.withName("location")).withName("RespawnLocationEvent");
-    }
-
-    /** Record GameModeEvent: layout, size and field offsets. */
-    public static final class GameModeEvent {
-        private GameModeEvent() {}
-        public static final long SIZE = 40;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long from = 32;
-        public static final long to = 36;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("from"),
-            JAVA_INT.withName("to")).withName("GameModeEvent");
     }
 
 }

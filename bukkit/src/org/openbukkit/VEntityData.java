@@ -42,15 +42,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     @Override
     public <P, C> void set(NamespacedKey key, PersistentDataType<P, C> type, C value) {
         Object p = VPersistentData.primitiveOf(key, type, value, this);
-        Map<String, Object> login = login();
-        if (login != null) {
-            login.put(key.toString(), scalar(p) != null ? kept(p) : nested(key, type, value));
-            return;
-        }
-        entity.checkSession();
-        Stored v = scalar(p);
-        Stored stored = v != null ? v : nbtValue(nested(key, type, value));
-        entity.write(() -> store(key.toString(), stored), "PersistentDataContainer.set");
+        setNbt(key.toString(), scalar(p) != null ? p : nested(key, type, value));
     }
 
     /** The values of the player of the login events ({@link LoginPlayer}); null for every other entity. */
@@ -105,12 +97,47 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     /** Sets a value as NBT (a primitive, a compound or a list) as {@link #set} stores it. */
     void setNbt(String name, Object nbt) {
         Stored stored = nbtValue(nbt);
+        write(
+                name,
+                nbt instanceof Map<?, ?> || nbt instanceof java.util.List<?> ? nbt : kept(nbt),
+                () -> store(name, stored),
+                "PersistentDataContainer.set");
+    }
+
+    /** Writes a value ({@code nbt}, null removes it) with {@code call}, or here for an entity the server does not have. */
+    private void write(String name, Object nbt, java.util.function.IntSupplier call, String what) {
+        if (writtenHere(name, nbt)) return;
+        try {
+            entity.write(call, what);
+        } catch (IllegalStateException e) {
+            // the server removed the entity and another facade keeps its state
+            if (!entity.adoptRemoved() || !writtenHere(name, nbt)) throw e;
+        }
+    }
+
+    /**
+     * Writes to the values of a player that logs in or of a removed entity, which keeps them as
+     * Paper's removed entity its container; false for every other entity.
+     */
+    private boolean writtenHere(String name, Object nbt) {
         Map<String, Object> login = login();
         if (login != null) {
-            login.put(name, nbt);
-            return;
+            put(login, name, nbt);
+            return true;
         }
-        entity.write(() -> store(name, stored), "PersistentDataContainer.set");
+        return VEntity.editRemoved(entity, data -> {
+            Map<String, Object> values = new java.util.LinkedHashMap<>(removedValues(data));
+            put(values, name, nbt);
+            data.put("BukkitValues", values);
+        });
+    }
+
+    private static void put(Map<String, Object> values, String name, Object nbt) {
+        if (nbt == null) {
+            values.remove(name);
+        } else {
+            values.put(name, nbt);
+        }
     }
 
     @Override
@@ -170,7 +197,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         if (gone() == null && !Ctx.mine() && SoulEntities.hostMinor() >= 17) {
             // Another thread asks for the world with every call: one call gives all values as they are together.
             entity.checkReadable();
-            byte[] nbt = NmsEntityData.read(entity.getUniqueId());
+            byte[] nbt = EntityBytes.read(entity.getUniqueId());
             if (nbt != null) {
                 try {
                     return new java.util.LinkedHashMap<>(removedValues(BinaryNbt.readRoot(nbt)));
@@ -274,6 +301,12 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         return entity instanceof VPlayerProps p ? p.finalData() : null;
     }
 
+    /** {@link #gone} once the server refused a read: another facade may keep the state of the removed entity. */
+    private Map<String, Object> goneSince() {
+        entity.adoptRemoved();
+        return gone();
+    }
+
     private static Object kept(Object value) {
         return switch (value) {
             case byte[] a -> a.clone();
@@ -306,8 +339,8 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
                                     .toArray(JAVA_BYTE);
                 });
         if (status == SoulCore.STATUS_NOT_FOUND) {
-            // the read may have waited for the world while the player quit
-            gone = gone();
+            // the read may have waited for the world while the player quit or the entity left
+            gone = goneSince();
             if (gone != null) return kept(gone.get(name));
             if (!names().contains(name)) return null;
         }
@@ -388,12 +421,9 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     }
 
     private void remove(String name) {
-        Map<String, Object> login = login();
-        if (login != null) {
-            login.remove(name);
-            return;
-        }
-        entity.write(
+        write(
+                name,
+                null,
                 () -> {
                     var s = Native.scratch();
                     return SoulEntities.remove_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(name));
@@ -419,8 +449,8 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
                 sink -> SoulEntities.data_keys(Ctx.current(), s.uuid(entity.getUniqueId()), sink),
                 item -> names.add(Native.string(item)));
         if (status == SoulCore.STATUS_NOT_FOUND) {
-            // the read waited for the world while the player quit
-            gone = gone();
+            // the read may have waited for the world while the player quit or the entity left
+            gone = goneSince();
             if (gone != null) return new java.util.ArrayList<>(gone.keySet());
         }
         Ctx.check(status, "PersistentDataContainer.getKeys");

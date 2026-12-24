@@ -104,18 +104,27 @@ public abstract class VAttribute implements AttributeInstance {
 
     @Override
     public void addModifier(AttributeModifier modifier) {
-        entity.attributeModifier(
-                attribute, modifier.getKey(), modifier.getAmount(), operation(modifier.getOperation()), true);
+        add(modifier, false);
     }
 
     @Override
     public void addTransientModifier(AttributeModifier modifier) {
-        addModifier(modifier);
+        add(modifier, true);
+    }
+
+    private void add(AttributeModifier modifier, boolean unsaved) {
+        entity.addAttributeModifier(
+                attribute,
+                new VEntity.Modifier(
+                        modifier.getKey().toString(),
+                        modifier.getAmount(),
+                        operation(modifier.getOperation()),
+                        unsaved));
     }
 
     @Override
     public void removeModifier(AttributeModifier modifier) {
-        entity.attributeModifier(attribute, modifier.getKey(), 0, 0, false);
+        entity.removeAttributeModifier(attribute, modifier.getKey().toString());
     }
 
     /** Paper's key of a modifier known by UUID (the old API): {@code minecraft:<uuid>}. */
@@ -141,6 +150,6 @@ public abstract class VAttribute implements AttributeInstance {
         if (key == null) {
             throw new IllegalArgumentException("Key cannot be null");
         }
-        entity.attributeModifier(attribute, new org.bukkit.NamespacedKey(key.namespace(), key.value()), 0, 0, false);
+        entity.removeAttributeModifier(attribute, key.asString());
     }
 }

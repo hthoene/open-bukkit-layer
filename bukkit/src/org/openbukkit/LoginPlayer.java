@@ -4,6 +4,7 @@ package org.openbukkit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -13,17 +14,28 @@ import org.openbukkit.abi.SoulEntities;
  * What plugins change of the player of the login events ({@code PlayerLoginEvent}, {@code
  * PlayerSpawnLocationEvent}) before the server has it. Paper hands out Mojang's new player there
  * and reads the saved one over it when it enters the world: the changes stay only on a player
- * without saved data, and the persistent values the saved ones do not name on every player.
+ * without saved data, and on every player the persistent values, attribute modifiers and
+ * attributes the saved ones do not name and the statistics.
  */
 final class LoginPlayer {
     private final Map<Integer, Double> props = new ConcurrentHashMap<>();
     private final Map<String, String> slots = new ConcurrentHashMap<>();
     private final Map<String, Double> bases = new ConcurrentHashMap<>();
+    private final Map<String, List<VEntity.Modifier>> modifiers = new ConcurrentHashMap<>();
+    /** The saved statistics, which Paper's player has here already, with the changes of plugins. */
+    final PlayerRecords statistics;
+    /** How much plugins changed each statistic by. */
+    private final Map<String, Long> counted = new ConcurrentHashMap<>();
+
     final Map<PotionEffectType, PotionEffect> effects = new ConcurrentHashMap<>();
     /** The velocity a plugin gave it; null for none. */
     volatile org.bukkit.util.Vector velocity;
 
     final Map<String, Object> data = new ConcurrentHashMap<>();
+
+    LoginPlayer(java.util.UUID player) {
+        statistics = PlayerRecords.saved(player);
+    }
 
     /** The changes of a player of the login events; null for every other entity. */
     static LoginPlayer of(Object entity) {
@@ -63,6 +75,15 @@ final class LoginPlayer {
         bases.put(attribute, value);
     }
 
+    void modifiers(String attribute, List<VEntity.Modifier> all) {
+        modifiers.put(attribute, all);
+    }
+
+    void statistic(String criteria, int value) {
+        counted.merge(criteria, (long) value - statistics.statistic(criteria), Long::sum);
+        statistics.statistic(criteria, value);
+    }
+
     /** What Vanilla saves of a new player at {@code yaw}, with the effects it got here (SNBT). */
     String nbt(float yaw) {
         Map<String, Object> out = new java.util.LinkedHashMap<>();
@@ -95,6 +116,21 @@ final class LoginPlayer {
         return Snbt.write(out);
     }
 
+    private static org.bukkit.attribute.Attribute attribute(String name) {
+        return org.bukkit.Registry.ATTRIBUTE.get(org.bukkit.NamespacedKey.fromString(name));
+    }
+
+    /** The attributes the player's data names. */
+    private static Set<String> savedAttributes(VPlayer player) {
+        Set<String> names = new java.util.HashSet<>();
+        if (player.savedPlayer().get("attributes") instanceof List<?> list) {
+            for (Object o : list) {
+                if (o instanceof Map<?, ?> m && m.get("id") instanceof String id) names.add(id);
+            }
+        }
+        return names;
+    }
+
     /** The player is in the world: it takes what stays of the changes (class comment). */
     void apply(VPlayer player) {
         var saved = VEntityData.of(player);
@@ -104,11 +140,24 @@ final class LoginPlayer {
                 if (!names.contains(name)) saved.setNbt(name, value);
             });
         }
-        if (player.hasPlayedBefore()) return;
+        counted.forEach(player::count);
+        boolean known = player.hasPlayedBefore();
+        Set<String> named = known && !bases.isEmpty() ? savedAttributes(player) : Set.of();
         bases.forEach((name, value) -> {
-            var attribute = org.bukkit.Registry.ATTRIBUTE.get(org.bukkit.NamespacedKey.fromString(name));
-            if (attribute != null) ((VEntity) player).setAttributeBase(attribute, value);
+            var attribute = attribute(name);
+            if (attribute != null && !named.contains(name)) ((VEntity) player).setAttributeBase(attribute, value);
         });
+        modifiers.forEach((name, all) -> {
+            var attribute = attribute(name);
+            if (attribute == null) return;
+            var there = ((VEntity) player).attributeModifiers(attribute);
+            for (VEntity.Modifier m : all) {
+                if (there.stream().noneMatch(t -> t.id().equals(m.id()))) {
+                    ((VEntity) player).addAttributeModifier(attribute, m);
+                }
+            }
+        });
+        if (known) return;
         props.forEach((prop, value) -> {
             // Vanilla gives a new player the server's mode when it enters the world
             if (prop != SoulEntities.PROP_PLAYER_GAME_MODE) player.set(prop, value, true);

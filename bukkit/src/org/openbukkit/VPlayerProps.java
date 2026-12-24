@@ -177,7 +177,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             Double base = EntityDefaults.base(org.bukkit.entity.EntityType.PLAYER, name);
             if (base != null) attributes.put(name, new KeptAttribute(new double[] {base, base}, java.util.List.of()));
         }
-        var changes = new LoginPlayer();
+        var changes = new LoginPlayer(uuid);
         login = changes;
         ((VEntityBase) this).remember(overworld, 0, 0, 0, yaw, 0);
         ended = new Final(
@@ -247,9 +247,54 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         Final fresh = ended;
         if (changes == null || fresh == null) return false;
         changes.base(attribute, value);
-        fresh.attributes.put(attribute, new KeptAttribute(new double[] {value, value}, java.util.List.of()));
-        if (attribute.equals("minecraft:max_health")) fresh.props.put(SoulEntities.PROP_MAX_HEALTH, value);
+        KeptAttribute now = fresh.attributes.get(attribute);
+        loginAttribute(fresh, attribute, value, now == null ? java.util.List.of() : now.modifiers);
         return true;
+    }
+
+    /** Whether the login has this modifier of an attribute, set ({@code m}) or taken away (null); false outside the login. */
+    final boolean keepLoginModifier(String attribute, String id, VEntity.Modifier m) {
+        LoginPlayer changes = login;
+        Final fresh = ended;
+        if (changes == null || fresh == null) return false;
+        KeptAttribute now = fresh.attributes.get(attribute);
+        if (now == null) return true;
+        var all = new java.util.ArrayList<>(now.modifiers);
+        boolean there = all.removeIf(o -> o.id().equals(id));
+        if (m != null) {
+            if (there) {
+                throw new IllegalArgumentException("Modifier is already applied on this attribute!");
+            }
+            all.add(m);
+        }
+        var kept = java.util.List.copyOf(all);
+        changes.modifiers(attribute, kept);
+        loginAttribute(fresh, attribute, now.values[0], kept);
+        return true;
+    }
+
+    /** An attribute of the login's player, and what follows from it: its health is at most its maximum. */
+    private static void loginAttribute(
+            Final fresh, String attribute, double base, java.util.List<VEntity.Modifier> modifiers) {
+        double value = VEntityCore.attributeValue(attribute, base, modifiers);
+        fresh.attributes.put(attribute, new KeptAttribute(new double[] {base, value}, modifiers));
+        if (attribute.equals("minecraft:max_health")) {
+            fresh.props.put(SoulEntities.PROP_MAX_HEALTH, value);
+            fresh.props.computeIfPresent(SoulEntities.PROP_HEALTH, (k, health) -> Math.min(health, value));
+        }
+    }
+
+    /** The statistics this handle answers from while the server has none of them: the login's or the final ones; null otherwise. */
+    private PlayerRecords keptStatistics() {
+        LoginPlayer changes = login;
+        return changes != null ? changes.statistics : finalRecords();
+    }
+
+    /** Adds a change of the login events to a statistic of the player in the world. */
+    final void count(String criteria, long amount) {
+        if (amount != 0) {
+            statistic(criteria, Math.clamp(statistic(criteria) + amount, 0, Integer.MAX_VALUE));
+        }
     }
 
     /** What the login's data (SNBT) says changed: its effects or its velocity. */
@@ -291,7 +336,12 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
      * host without it or for a player in no world: the caller reads through the owner.
      */
     final boolean publishedLocation(org.bukkit.Location into, boolean eye) {
-        if (Ctx.mine() || SoulPlayers.hostMinor() < 9) return false;
+        return !Ctx.mine() && lastPublishedLocation(into, eye);
+    }
+
+    /** {@link #publishedLocation} on any thread and in any phase of a callback: it asks no world. */
+    final boolean lastPublishedLocation(org.bukkit.Location into, boolean eye) {
+        if (SoulPlayers.hostMinor() < 9) return false;
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulPlayers.PlayerPosition.SIZE);
         out.set(JAVA_INT, SoulPlayers.PlayerPosition.size, (int) SoulPlayers.PlayerPosition.SIZE);
@@ -555,7 +605,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     private int statistic(String criteria) {
         PlayerRecords.asked();
-        PlayerRecords last = finalRecords();
+        PlayerRecords last = keptStatistics();
         if (last != null) {
             return last.statistic(criteria);
         }
@@ -573,7 +623,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     /** A read and write of the statistics: of the final state once the session ended, as {@link #keepFinal}. */
     private void changeStatistics(Runnable action) {
-        if (ended() && finalRecords() != null) {
+        if (ended() && keptStatistics() != null) {
             action.run();
         } else {
             change(action);
@@ -583,6 +633,11 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     private void statistic(String criteria, int value) {
         if (value < 0) {
             throw new IllegalArgumentException("Value must be greater than or equal to 0");
+        }
+        LoginPlayer changes = login;
+        if (changes != null) {
+            changes.statistic(criteria, value);
+            return;
         }
         if (ended() && finalRecords() instanceof PlayerRecords last) {
             last.statistic(criteria, value);

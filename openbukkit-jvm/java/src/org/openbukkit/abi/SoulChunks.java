@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.chunks 1.7: its constants, records and functions. */
+/** Interface soulshale.chunks 1.8: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulChunks {
     private SoulChunks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 7;
+    public static final int VERSION_MINOR = 8;
 
     // Constants chunk_state.
     public static final int CHUNK_STATE_UNLOADED = 0;
@@ -30,9 +30,11 @@ public final class SoulChunks {
 
     // Constants chunk_limits.
     public static final int CHUNK_LIMITS_MAX_CAPTURE_BATCH = 4096;
+    public static final int CHUNK_LIMITS_MAX_HOLDS = 512;
 
     // Constants chunk_request_flag.
     public static final int CHUNK_REQUEST_FLAG_GENERATE = 1;
+    public static final int CHUNK_REQUEST_FLAG_HOLD = 2;
 
     /** Record ChunkSection: layout, size and field offsets. */
     public static final class ChunkSection {
@@ -112,7 +114,7 @@ public final class SoulChunks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.chunks";
     public static final int MAJOR = 1;
-    public static final int MINOR = 7;
+    public static final int MINOR = 8;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -503,6 +505,21 @@ public final class SoulChunks {
         Native.bump();
         try {
             return (int) H_capture_read.H.invokeExact(plugin, capture, data);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_release {
+        static final MethodHandle H = Native.link(T.TABLE, "chunks.release", 192, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT), false);
+    }
+    /** chunks.release [host] (normal). */
+    public static int release(int plugin, long request, int unload) {
+        Native.bump();
+        try {
+            return (int) H_release.H.invokeExact(plugin, request, unload);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

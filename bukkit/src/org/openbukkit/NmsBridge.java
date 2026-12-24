@@ -729,19 +729,15 @@ final class NmsBridge extends NmsWorldHost {
 
     @Override
     public Object entity(String dimension, int id) {
-        for (org.bukkit.entity.Entity entity : world(dimension).getEntities()) {
-            if (entity.getEntityId() == id) {
-                return handle((VEntity) entity);
-            }
-        }
-        return null;
+        org.bukkit.entity.Entity entity = world(dimension).known(id);
+        return entity == null ? null : handle((VEntity) entity);
     }
 
     @Override
     public List<Object> entities(String dimension, double[] box) {
         VWorld w = world(dimension);
         java.util.Collection<org.bukkit.entity.Entity> all = box == null
-                ? w.getEntities()
+                ? w.allEntities()
                 : w.entitiesIn(new org.bukkit.util.BoundingBox(box[0], box[1], box[2], box[3], box[4], box[5]), null);
         List<Object> out = new ArrayList<>(all.size());
         for (org.bukkit.entity.Entity e : all) {

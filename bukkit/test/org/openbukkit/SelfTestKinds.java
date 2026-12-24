@@ -131,6 +131,12 @@ final class SelfTestKinds {
                 new org.bukkit.Location(world, 1, 2, 3),
                 java.util.Map.of());
         same &= VEntity.create(world, draft.getUniqueId(), org.bukkit.entity.EntityType.ZOMBIE) != draft;
+        // what no save holds stays with the entity until it is added, as Paper's keeps its fields
+        var mob = (org.bukkit.entity.Zombie) draft;
+        same &= mob.getTicksLived() == 0 && mob.getNoDamageTicks() == 0;
+        mob.setTicksLived(7);
+        mob.setNoDamageTicks(8);
+        same &= mob.getTicksLived() == 7 && mob.getNoDamageTicks() == 8;
         VWorldGaps.Unspawned.release(draft);
         java.util.Map<String, Object> helmet = new java.util.HashMap<>();
         helmet.put("id", "minecraft:iron_helmet");
@@ -139,12 +145,12 @@ final class SelfTestKinds {
         equipment.put("head", helmet);
         java.util.Map<String, Object> data = new java.util.HashMap<>();
         data.put("equipment", equipment);
-        zombie.keepData(new Object[] {data, 0.08, 0.0, 0.6, 1.95, -1.0, 20.0});
+        zombie.keepData(new Object[] {data, 0.08, 0.0, 0.6, 1.95, -1.0, 20.0, 0.0});
         // without a server: a write that reached one would throw
         ((org.bukkit.entity.LivingEntity) zombie).getEquipment().setHelmet(null);
         // as Vanilla's canUseSlot, a removed pig's saddle slot is closed, its other slots stay open
         VEntity pig = (VEntity) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.PIG);
-        pig.keepData(new Object[] {new java.util.HashMap<String, Object>(), 0.08, 0.0, 0.9, 0.9, -1.0, 10.0});
+        pig.keepData(new Object[] {new java.util.HashMap<String, Object>(), 0.08, 0.0, 0.9, 0.9, -1.0, 10.0, 0.0});
         org.bukkit.entity.LivingEntity gone = (org.bukkit.entity.LivingEntity) pig;
         boolean slots = !gone.canUseEquipmentSlot(org.bukkit.inventory.EquipmentSlot.SADDLE)
                 && gone.canUseEquipmentSlot(org.bukkit.inventory.EquipmentSlot.HEAD);
@@ -322,7 +328,8 @@ final class SelfTestKinds {
         VEntity remover = (VEntity) VEntity.create(world, id, org.bukkit.entity.EntityType.ARMOR_STAND);
         VEntity held = (VEntity) VEntity.create(world, id, org.bukkit.entity.EntityType.ARMOR_STAND);
         VEntity other = (VEntity) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ARMOR_STAND);
-        remover.keepData(new Object[] {new java.util.HashMap<String, Object>(), 0.08, 0.0, 0.5, 1.975, -1.0, 20.0});
+        remover.keepData(
+                new Object[] {new java.util.HashMap<String, Object>(), 0.08, 0.0, 0.5, 1.975, -1.0, 20.0, 0.0});
         VEntity.gone(held, new IllegalStateException("not loaded or not found"));
         boolean otherThrows = false;
         try {

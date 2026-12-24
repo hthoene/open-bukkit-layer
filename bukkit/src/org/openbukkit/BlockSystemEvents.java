@@ -656,8 +656,11 @@ final class BlockSystemEvents {
         if (w == null || !Events.listens(SculkBloomEvent.class)) {
             return null;
         }
-        var event = new SculkBloomEvent(
-                block(w, pos(e, SoulEvents.SculkBloomEvent.pos)), e.get(JAVA_INT, SoulEvents.SculkBloomEvent.charge));
+        // Paper names the block where the charge starts; servers before events 1.73 give the catalyst's only.
+        long start = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.SculkBloomEvent.SIZE
+                ? SoulEvents.SculkBloomEvent.start
+                : SoulEvents.SculkBloomEvent.pos;
+        var event = new SculkBloomEvent(block(w, pos(e, start)), e.get(JAVA_INT, SoulEvents.SculkBloomEvent.charge));
         return EventStates.Fire.of(
                         e, event, () -> e.set(JAVA_INT, SoulEvents.SculkBloomEvent.charge, event.getCharge()))
                 .follows(JAVA_INT, SoulEvents.SculkBloomEvent.charge, v -> event.setCharge((int) v));

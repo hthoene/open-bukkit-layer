@@ -96,16 +96,14 @@ final class SelfTestRefusals {
                 refusal(() -> PaperRefusals.blockPlace(1, () -> 0)) == null,
                 "a block set with physics on the main thread is not refused");
         java.util.Map<String, Runnable> firing = new java.util.LinkedHashMap<>();
-        firing.put("TimeSkipEvent", () -> world.setTime(1000));
+        firing.put("TimeSkipEvent", () -> world.setFullTime(1000));
         firing.put("PaperWorldGameRuleChangeEvent", () -> world.setPVP(true));
-        firing.put("InventoryOpenEvent", () -> player.openWorkbench(null, true));
+        firing.put("InventoryOpenEvent", () -> player.openInventory(Bukkit.createInventory(null, 9)));
         firing.put("InventoryCloseEvent", player::closeInventory);
         firing.put("WhitelistStateUpdateEvent", () -> player.setWhitelisted(true));
         firing.put(
-                "ServerCommandEvent",
-                () -> Bukkit.getPluginManager()
-                        .callEvent(
-                                new org.bukkit.event.server.ServerCommandEvent(Bukkit.getConsoleSender(), "say hi")));
+                "WorldSaveEvent",
+                () -> Bukkit.getPluginManager().callEvent(new org.bukkit.event.world.WorldSaveEvent(world)));
         for (var e : firing.entrySet()) {
             check(
                     (e.getKey() + " may only be triggered synchronously.").equals(offMain(() -> refusal(e.getValue()))),

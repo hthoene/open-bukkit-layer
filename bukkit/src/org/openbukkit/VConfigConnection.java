@@ -151,6 +151,11 @@ final class VConfigConnection implements PlayerConfigurationConnection {
     }
 
     @Override
+    public io.papermc.paper.mods.ModList getModList() {
+        return VModList.ofConnection(configuring != 0 ? configuring : reconfiguring);
+    }
+
+    @Override
     public void storeCookie(NamespacedKey key, byte[] value) {
         throw new UnsupportedOperationException("Open Bukkit Layer: cookies during the login are not supported yet");
     }

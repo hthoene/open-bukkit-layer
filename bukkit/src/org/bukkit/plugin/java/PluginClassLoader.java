@@ -4,6 +4,8 @@ package org.bukkit.plugin.java;
 import io.papermc.paper.plugin.provider.entrypoint.DependencyContext;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.jar.JarFile;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.openbukkit.VPluginClassLoader;
@@ -41,7 +43,21 @@ public final class PluginClassLoader extends VPluginClassLoader {
             JarFile jarFile,
             DependencyContext dependencyContext)
             throws IOException, org.bukkit.plugin.InvalidPluginException, java.net.MalformedURLException {
-        super(file, description, dataFolder, pluginLogger(description), parent, libraryLoader);
+        this(parent, description, dataFolder, file, libraryLoader, jarFile, dependencyContext, List.of());
+    }
+
+    /** Also searches {@code pluginClasspath}, the jars the plugin's loader added, after the plugin's. */
+    public PluginClassLoader(
+            ClassLoader parent,
+            PluginDescriptionFile description,
+            File dataFolder,
+            File file,
+            ClassLoader libraryLoader,
+            JarFile jarFile,
+            DependencyContext dependencyContext,
+            List<Path> pluginClasspath)
+            throws IOException, org.bukkit.plugin.InvalidPluginException, java.net.MalformedURLException {
+        super(file, description, dataFolder, pluginLogger(description), parent, libraryLoader, pluginClasspath);
         this.description = description;
         this.file = file;
         this.jar = jarFile;

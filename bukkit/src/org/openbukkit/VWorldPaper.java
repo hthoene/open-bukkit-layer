@@ -156,16 +156,10 @@ interface VWorldPaper extends World {
 
     // ----- Chunks
 
-    /** Paper's {@code isChunkInUse}: a player of the world has the chunk on its client. */
+    /** As Paper's: whether the chunk is loaded. */
     @Override
     default boolean isChunkInUse(int x, int z) {
-        long key = org.bukkit.Chunk.getChunkKey(x, z);
-        for (Player p : getPlayers()) {
-            if (VPlayerPaper.sentChunks(p).contains(key)) {
-                return true;
-            }
-        }
-        return false;
+        return isChunkLoaded(x, z);
     }
 
     /** A snapshot of an empty chunk (air, full sky light) with the world's biomes there when asked for. */

@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Behaviour comparison: what the Bukkit/Paper API delivers on Soulshale against real Paper (the
 build of nms/paper.txt). A side whose server does not start or whose bots do not join makes the
-run fail (exit 1).
+run fail (exit 1). When a server stops or leaves a command unanswered, both sides stop at once and
+the run fails without a comparison: it names the command, how far each side came, and Paper's thread
+dump is in its server.log.
 
 Started by scripts/behave-test.sh. A Paper and a Soulshale server (profile paper) run side by side,
 each with the measurement plugin OpenBukkitBehave (examples/behave) and two bots. Phases:
@@ -35,6 +37,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import sys
 import threading
 import time
@@ -232,6 +235,13 @@ def log(*a):
     print(*a, file=sys.stderr, flush=True)
 
 
+OTHER_DEAD = "stopped because the other server answers no more"
+
+
+class Aborted(Exception):
+    """One side's server answers no more: neither side goes on."""
+
+
 class Side(st.Side):
     """One server of the comparison; answers of ssbehave instead of ssprobe."""
 
@@ -243,6 +253,8 @@ class Side(st.Side):
         self.answers = {}
         self.eids = {}
         self.dead = None
+        self.last = False
+        self.ran = 0
         self.errors = []
         self.kicks = []
         self.log_findings = {}
@@ -271,8 +283,9 @@ class Side(st.Side):
         return True
 
     def behave(self, command, timeout=120):
-        # A server that left one command unanswered (hung, or stuck stopping) answers none.
-        if self.dead:
+        if self.args.aborted.is_set():
+            raise Aborted(self.dead or OTHER_DEAD)
+        if self.dead:  # in the last scenario only, see abort
             return {"error": self.dead}
         self.seq += 1
         qid = f"q{self.seq}"
@@ -295,10 +308,23 @@ class Side(st.Side):
             if qid in self.answers:
                 return self.answers.pop(qid)
             if self.server.proc.poll() is not None:
-                return {"error": "server stopped"}
+                return self.abort(f"server stopped (exit {self.server.proc.returncode}) at: {command[:80]}")
+            if self.args.aborted.is_set():
+                raise Aborted(OTHER_DEAD)
             time.sleep(0.2)
-        self.dead = f"no answer since: {command[:80]}"
-        return {"error": "no answer"}
+        return self.abort(f"no answer within {timeout} s to: {command[:80]}")
+
+    def abort(self, why):
+        """Ends the run on both sides. The last scenario is over by then: Paper leaves its commands
+        unanswered after the kick, which compare() knows."""
+        self.dead = why
+        if self.last:
+            return {"error": "no answer"}
+        self.args.aborted.set()
+        if self.kind == "paper" and self.server.proc.poll() is None:
+            self.server.proc.send_signal(signal.SIGQUIT)  # a JVM writes its thread dump and runs on
+            time.sleep(2)
+        raise Aborted(why)
 
     def wait(self, seconds):
         """Waits as many ticks as a server at 20 a second makes in that time, and at least the time
@@ -433,9 +459,12 @@ def run_side(side, args, scenarios, stories=()):
             for sc in scenarios:
                 try:
                     scenario(side, sc, side.results)
+                except Aborted:
+                    raise
                 except Exception as e:  # noqa: BLE001 - a broken scenario is reported, the others go on
                     side.results[sc["name"] + "/error"] = str(e)
                 check_kick(side, sc["name"])
+                side.ran += 1
                 log(f"  {side.kind}: {sc['name']}")
         if not args.only_fuzz:
             if not args.only:
@@ -454,18 +483,24 @@ def run_side(side, args, scenarios, stories=()):
             for sc in stories:
                 try:
                     scenario(side, sc, side.results)
+                except Aborted:
+                    raise
                 except Exception as e:  # noqa: BLE001 - a broken story is reported, the others go on
                     side.results[sc["name"] + "/error"] = str(e)
                 check_kick(side, sc["name"])
+                side.ran += 1
                 log(f"  {side.kind}: {sc['name']}")
             side.results["_coverage_stories"] = side.behave("coverage")
         if not args.only and not args.only_fuzz:
             take_probe(side)
             if args.restart:
                 restart(side)
+            side.last = True
             scenario(side, bs.LAST, side.results)
         else:
             take_probe(side)
+    except Aborted as e:
+        side.error = str(e)
     except Exception as e:  # noqa: BLE001
         side.error = f"harness: {e}"
     finally:
@@ -540,7 +575,7 @@ def restart(side):
     side.stop()
     disable_probe(side)
     os.replace(side.server.logpath, side.server.logpath + ".1")
-    side.answers, side.eids, side.dead = {}, {}, None
+    side.answers, side.eids = {}, {}
     # The test's server settings again: random calls (setMaxPlayers ...) are saved into them on Paper.
     with open(os.path.join(side.work, "server.properties"), "w") as fh:
         fh.write(st.pt.PROPERTIES.format(port=side.port) + "gamemode=survival\nwhite-list=false\nenforce-whitelist=false\n")
@@ -1167,6 +1202,10 @@ def main():
         args.stories = 0 if args.only or args.only_fuzz or args.no_scenarios else 6
     stories = bs.stories(args.seed, args.stories, args.story_length)
     STORY_PARTS.update({sc["name"]: sc["parts"] for sc in stories})
+    args.aborted = threading.Event()
+    for name in ("report.md", "report.json", "covered-before.txt", "covered.txt"):
+        if os.path.exists(os.path.join(args.out, name)):
+            os.remove(os.path.join(args.out, name))
     paper = Side("paper", args, args.port)
     soul = Side("soulshale", args, args.port + 1)
     threads = [threading.Thread(target=run_side, args=(s, args, scenarios, stories)) for s in (paper, soul)]
@@ -1174,6 +1213,11 @@ def main():
         t.start()
     for t in threads:
         t.join()
+    if args.aborted.is_set():
+        total = len(scenarios) * (not args.only_fuzz and not args.no_scenarios) + len(stories) * (not args.only_fuzz)
+        sys.exit("FAILED: aborted, nothing compared: " + "; ".join(
+            f"{name} ran {side.ran} of {total} scenarios, {side.error or 'finished'}"
+            for name, side in (("Paper", paper), ("Soulshale", soul))))
     diffs = compare(paper, soul)
     # Log guard: owner rejections and throwing listeners only Soulshale's log has.
     log_only = thread_guard.unregistered(soul.log_findings, paper.log_findings, [])

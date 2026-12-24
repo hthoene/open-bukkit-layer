@@ -7,9 +7,13 @@ import io.papermc.paper.plugin.provider.classloader.PluginClassLoaderGroup;
 import java.io.File;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -33,6 +37,9 @@ public abstract class VPluginClassLoader extends URLClassLoader implements Confi
     private final File dataFolder;
     private final Logger logger;
     private final ClassLoader libraries;
+    /** The paths of the jars the plugin's loader added ({@code addToPluginClasspath}). */
+    private final Set<String> added;
+
     private JavaPlugin plugin;
     /** Adapts the classes of a plugin built against an older API; null when it needs nothing. */
     private LegacyApi legacy;
@@ -43,15 +50,22 @@ public abstract class VPluginClassLoader extends URLClassLoader implements Confi
 
     /** A class of this plugin as the layer loads it: rewritten for the current API ({@code UnsafeValues.processClass}). */
     byte[] process(String name, byte[] bytes) {
+        return process(name, bytes, true);
+    }
+
+    /** With {@code adapt} also for a plugin built for an older API, which the jars its loader added are not. */
+    private byte[] process(String name, byte[] bytes, boolean adapt) {
         PlayerRecords.scan(bytes);
-        if (legacyMaterials) {
+        if (adapt && legacyMaterials) {
             bytes = LegacyMaterialCalls.rewrite(bytes, this);
         }
-        bytes = LegacyNames.rewrite(bytes, getParent(), this);
+        if (adapt) {
+            bytes = LegacyNames.rewrite(bytes, getParent(), this);
+        }
         bytes = Detached.rewrite(bytes);
         bytes = ListenerCalls.rewrite(bytes, this);
         bytes = PluginExit.rewrite(bytes, this);
-        if (legacy != null) {
+        if (adapt && legacy != null) {
             bytes = legacy.rewrite(name, bytes);
         }
         return bytes;
@@ -66,15 +80,26 @@ public abstract class VPluginClassLoader extends URLClassLoader implements Confi
             File dataFolder,
             Logger logger,
             ClassLoader parent,
-            ClassLoader libraries)
+            ClassLoader libraries,
+            List<Path> pluginClasspath)
             throws java.net.MalformedURLException {
-        super(description.getName(), new URL[] {file.toURI().toURL()}, parent);
+        super(description.getName(), urls(file, pluginClasspath), parent);
+        this.added = Arrays.stream(getURLs()).skip(1).map(URL::getPath).collect(Collectors.toUnmodifiableSet());
         this.file = file;
         this.description = description;
         this.dataFolder = dataFolder;
         this.logger = logger;
         this.libraries = libraries;
         ALL.add(this);
+    }
+
+    private static URL[] urls(File file, List<Path> pluginClasspath) throws java.net.MalformedURLException {
+        URL[] urls = new URL[pluginClasspath.size() + 1];
+        urls[0] = file.toURI().toURL();
+        for (int i = 1; i < urls.length; i++) {
+            urls[i] = pluginClasspath.get(i - 1).toUri().toURL();
+        }
+        return urls;
     }
 
     /** The logger of a plugin, under its prefix as on Paper. */
@@ -140,7 +165,7 @@ public abstract class VPluginClassLoader extends URLClassLoader implements Confi
                     // defined concurrently
                 }
             }
-            bytes = process(name, bytes);
+            bytes = process(name, bytes, !added.contains(source.getPath()));
             return defineClass(name, bytes, 0, bytes.length, new java.security.CodeSource(source, signers));
         } catch (java.io.IOException e) {
             throw new ClassNotFoundException(name, e);

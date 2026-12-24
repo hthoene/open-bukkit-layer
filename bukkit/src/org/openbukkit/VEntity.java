@@ -369,6 +369,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public void removePotionEffect(org.bukkit.potion.PotionEffectType type) {
+        if (type == null) throw new IllegalArgumentException("type cannot be null");
         int key = Api.key(type.getKey().toString());
         if (LoginPlayer.of(this) instanceof LoginPlayer login) {
             if (login.effects.remove(type) != null) ((VPlayerProps) this).loginChanged();

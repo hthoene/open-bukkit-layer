@@ -233,6 +233,7 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
 
     @Override
     public BlockState copy(Location location) {
+        if (location == null) return copy();
         return copyTo((VWorld) location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
     }
 

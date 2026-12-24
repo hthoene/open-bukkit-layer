@@ -447,6 +447,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
 
         @Override
         public void setDisplayName(String s) {
+            if (s == null) throw new IllegalArgumentException("Display name cannot be null");
             modify("displayName", Texts.legacyJson(s == null ? "" : s));
         }
 

@@ -353,15 +353,10 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     @Override
     default Set<Long> getSentChunkKeys() {
         PaperRefusals.SENT_CHUNKS.check();
-        return sentChunks(this);
-    }
-
-    /** {@link #getSentChunkKeys} for a world's own search, which Paper answers on any thread. */
-    static Set<Long> sentChunks(Player player) {
         NativeProps.players("Player.getSentChunkKeys");
         Set<Long> keys = new HashSet<>();
         var s = Native.scratch();
-        MemorySegment id = s.uuid(player.getUniqueId());
+        MemorySegment id = s.uuid(getUniqueId());
         Ctx.check(
                 Native.forEach(
                         sink -> SoulPlayers.sent_chunks(Ctx.current(), id, sink),

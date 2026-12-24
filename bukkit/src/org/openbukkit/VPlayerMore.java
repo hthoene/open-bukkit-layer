@@ -223,7 +223,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
             return;
         }
         if (location.getWorld() == null) {
-            throw new IllegalArgumentException("Location has no world");
+            throw new NullPointerException("Location has no world"); // as Paper, which reads its world
         }
         location = ApiEvents.respawn(this, location, force);
         if (location == null || !(location.getWorld() instanceof VWorld world)) {
@@ -351,6 +351,14 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         Ctx.check(status, "Player.getClientBrandName");
         ((VPlayer) this).requireSession();
         return b == null || b.isEmpty() ? null : b;
+    }
+
+    @Override
+    default io.papermc.paper.mods.ModList getModList() {
+        if (((VPlayer) this).answersKept()) {
+            return ((VPlayer) this).finalMods();
+        }
+        return VModList.ofPlayer(getUniqueId());
     }
 
     /** The player's own view distance (Paper's {@code setViewDistance}), else its world's. */
@@ -624,8 +632,10 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     default io.papermc.paper.entity.PlayerGiveResult give(Collection<ItemStack> items, boolean dropIfFull) {
         List<ItemStack> leftovers = new ArrayList<>();
         List<Item> drops = new ArrayList<>();
+        if (items == null) throw new IllegalArgumentException("items cannot be null");
         for (ItemStack item : items) {
-            if (item == null || item.isEmpty()) {
+            if (item == null) throw new IllegalArgumentException("ItemStack cannot be null");
+            if (item.isEmpty()) {
                 continue;
             }
             for (ItemStack rest : getInventory().addItem(item.clone()).values()) {

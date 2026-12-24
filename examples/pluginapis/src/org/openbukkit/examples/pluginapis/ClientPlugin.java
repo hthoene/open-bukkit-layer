@@ -23,6 +23,7 @@ public final class ClientPlugin extends JavaPlugin {
     private PluginApis apis;
     private PluginApi shop;
     private PluginApi bridge;
+    private Kinds kinds;
     private final List<String> heard = new ArrayList<>();
     /** The answer the shop still owes when it is disabled. */
     private CompletableFuture<Data> owed;
@@ -66,10 +67,13 @@ public final class ClientPlugin extends JavaPlugin {
         shop = apis.find("apisshop", 1);
         bridge = apis.find("apis-native", 1);
         apis.offer("apisclient", 1, 0).openLater("never", (call, answer) -> {}).register();
-        for (String event : List.of("apisshop:sold", "apis-native:sold")) {
+        kinds = new Kinds(this, apis, heard, this::check);
+        for (String event : List.of("apisshop:sold", "apis-native:sold", "apis-rust:sold", "apis-wasm:sold")) {
             apis.on(event, e -> {
                 heard.add(e.name() + " " + e.data().text("item"));
-                e.setCancelled(e.data().text("item").equals("bedrock"));
+                if (e.data().text("item").equals("bedrock")) {
+                    e.setCancelled(true);
+                }
             });
         }
     }
@@ -85,6 +89,19 @@ public final class ClientPlugin extends JavaPlugin {
                     check(
                             !bridge.has("echo") && code(() -> bridge.call("echo", DIAMOND)) == Code.NOT_FOUND,
                             "a native plugin that went is not found");
+                case "locked" -> {
+                    kinds.prices("at first");
+                    kinds.money(false);
+                }
+                case "kinds" -> {
+                    kinds.money(true);
+                    kinds.run();
+                }
+                case "crash" -> kinds.crash();
+                case "all" -> kinds.prices("after a plugin came back");
+                case "off" -> kinds.off(args[1]);
+                case "storm" -> kinds.storm();
+                case "bench" -> kinds.bench();
                 default -> {
                     if (PluginApis.available()) {
                         run();

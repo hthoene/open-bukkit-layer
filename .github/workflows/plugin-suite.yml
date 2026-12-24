@@ -36,6 +36,11 @@ jobs:
           repository: hthoene/soulshale
           ref: dev
           path: soulshale
+      # The layer that runs WebAssembly plugins, for the step "Plugin APIs".
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hthoene/soulshale-wasm
+          path: soulshale-wasm
       # The JDK pinned by version and SHA-256 (Eclipse Temurin), as in release.yml. PlotSquared's
       # build from source uses the runner's JDK 21 (JAVA_HOME_21_X64) as its toolchain.
       - name: Pinned JDK
@@ -55,11 +60,13 @@ jobs:
       - run: |
           rustup toolchain install --profile minimal
           (cd soulshale && rustup toolchain install --profile minimal)
+          (cd soulshale-wasm && rustup toolchain install --profile minimal)
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             . -> target
             soulshale -> target
+            soulshale-wasm -> target
       # Pinned plugin jars (by their hash), Paper, Minecraft and the layer's libraries.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -91,12 +98,13 @@ jobs:
           SOULSHALE_EULA: "true"
           SOULSHALE_BIN: soulshale/target/release-fast/soulshale
         run: scripts/startup-bench.sh --no-build
-      # Functions and events between plugins (docs/plugin-apis.md): two Java plugins and a native one.
+      # Functions and events between plugins (docs/plugin-apis.md): Java, native and WebAssembly ones.
       - name: Plugin APIs
         if: success() || failure()
         env:
           EULA: "true"
           SOULSHALE_BIN: soulshale/target/release-fast/soulshale
+          SOULSHALE_WASM: soulshale-wasm
         run: scripts/plugin-apis-test.sh --no-build
       # The plugins of the set that use only the Bukkit/Paper API, on a simulated host of an older
       # Minecraft version (docs/hosting.md, Minecraft versions): its version, registry entries and

@@ -18,6 +18,7 @@ import org.bukkit.potion.PotionData;
 import org.bukkit.potion.PotionType;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulData;
+import org.openbukkit.abi.SoulEntities;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -93,6 +94,13 @@ final class VEntityCore {
         if (cached != null) {
             return cached;
         }
+        double value = attributeInfo(name).get(JAVA_DOUBLE, SoulData.AttributeInfo.default_value);
+        ATTRIBUTE_DEFAULTS.put(name, value);
+        return value;
+    }
+
+    /** What the server says of an attribute, valid until the next native call. */
+    private static MemorySegment attributeInfo(String name) {
         int key = Api.key(name);
         var s = Native.scratch();
         MemorySegment info = s.alloc(SoulData.AttributeInfo.SIZE);
@@ -100,9 +108,27 @@ final class VEntityCore {
         Ctx.check(
                 key == 0 ? SoulCore.STATUS_NOT_FOUND : SoulData.attribute(Native.plugin, key, info),
                 "Attribute " + name);
-        double value = info.get(JAVA_DOUBLE, SoulData.AttributeInfo.default_value);
-        ATTRIBUTE_DEFAULTS.put(name, value);
-        return value;
+        return info;
+    }
+
+    /** The value of an attribute with this base and these modifiers ({@code AttributeInstance.calculateValue}). */
+    static double attributeValue(String attribute, double base, java.util.List<VEntity.Modifier> modifiers) {
+        double value = base;
+        for (var m : modifiers) {
+            if (m.operation() == SoulEntities.ATTRIBUTE_OP_ADD_VALUE) value += m.amount();
+        }
+        double sum = value;
+        for (var m : modifiers) {
+            if (m.operation() == SoulEntities.ATTRIBUTE_OP_ADD_MULTIPLIED_BASE) value += sum * m.amount();
+        }
+        for (var m : modifiers) {
+            if (m.operation() == SoulEntities.ATTRIBUTE_OP_ADD_MULTIPLIED_TOTAL) value *= 1 + m.amount();
+        }
+        MemorySegment info = attributeInfo(attribute);
+        return Math.clamp(
+                value,
+                info.get(JAVA_DOUBLE, SoulData.AttributeInfo.min),
+                info.get(JAVA_DOUBLE, SoulData.AttributeInfo.max));
     }
 
     /** The server's {@code EntityFactory}. */

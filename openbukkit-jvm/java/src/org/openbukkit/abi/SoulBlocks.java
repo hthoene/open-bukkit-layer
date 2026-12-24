@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.blocks 1.17: its constants, records and functions. */
+/** Interface soulshale.blocks 1.18: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulBlocks {
     private SoulBlocks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 17;
+    public static final int VERSION_MINOR = 18;
 
     // Constants set_mode.
     public static final int SET_MODE_UPDATE = 0;
@@ -167,7 +167,7 @@ public final class SoulBlocks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.blocks";
     public static final int MAJOR = 1;
-    public static final int MINOR = 17;
+    public static final int MINOR = 18;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -883,6 +883,21 @@ public final class SoulBlocks {
         Native.bump();
         try {
             return (int) H_transform_states.H.invokeExact(plugin, states, rotation, mirror, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_upgrade_state {
+        static final MethodHandle H = Native.link(T.TABLE, "blocks.upgrade_state", 344, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.upgrade_state [global] -> BlockState (normal). */
+    public static int upgrade_state(int plugin, int data_version, MemorySegment text, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_upgrade_state.H.invokeExact(plugin, data_version, text, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

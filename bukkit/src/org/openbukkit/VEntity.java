@@ -244,6 +244,13 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public void setRemainingAir(int ticks) {
+        // Paper makes its event only for a listener, and for a change of an entity in a world
+        if (Ctx.offMain()
+                && Events.listens(org.bukkit.event.entity.EntityAirChangeEvent.class)
+                && ticks != getRemainingAir()
+                && inWorld()) {
+            PaperRefusals.syncEvent("EntityAirChangeEvent");
+        }
         setProp(SoulEntities.PROP_AIR, ticks, "LivingEntity.setRemainingAir");
     }
 
@@ -1042,7 +1049,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public void setSize(int size) {
-        String snbt = nbt().containsKey("size")
+        boolean phantom = nbt().containsKey("size");
+        // (Vanilla moves none that is higher or wider than 4 blocks)
+        if (Ctx.offMain() && size > getSize() && size < (phantom ? 23 : 8))
+            growing((size + 1.0) / Math.max(1, getSize()));
+        String snbt = phantom
                 ? "{size:" + Math.max(0, Math.min(64, size)) + "}"
                 : "{Size:" + Math.max(0, Math.min(126, size - 1)) + "}";
         mergeNbt(snbt);

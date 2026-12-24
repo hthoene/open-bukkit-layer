@@ -33,7 +33,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * of its own: {@code chunkevents start} fills three chunks, {@code unload} lets them go, {@code
  * load} gets them back (each with a save in its load event), {@code flush} too with a save that waits for the disk, {@code raise <x>} makes a chunk that
  * is only a neighbour's border full and reads it at once, {@code moved} has a pig load one in its
- * own tick, {@code said} answers what was seen since the last answer, {@code end} drops the world.
+ * own tick, {@code said} answers what was seen since the last answer, {@code reopen} saves and drops the world and opens
+ * it from its files, {@code open} does that after a restart, {@code end} drops the world.
  */
 final class ChunkEvents implements Listener {
     private static final int[] CHUNKS = {10, 20, 30};
@@ -52,11 +53,9 @@ final class ChunkEvents implements Listener {
     }
 
     static Object run(String[] a) {
-        if (a[0].equals("start")) {
-            World world = Bukkit.createWorld(new WorldCreator("bh_chunkevents").generator(new ChunkGenerator() {}));
-            active = new ChunkEvents(world);
-            Bukkit.getPluginManager().registerEvents(active, active.plugin);
-            active.fill();
+        if (a[0].equals("start") || a[0].equals("open")) {
+            open();
+            if (a[0].equals("start")) active.fill();
             return "ok";
         }
         ChunkEvents now = active;
@@ -66,12 +65,11 @@ final class ChunkEvents implements Listener {
             case "flush" -> now.load(true);
             case "raise" -> now.raise(Integer.parseInt(a[1]));
             case "moved" -> now.moved = true;
-            case "end" -> {
-                HandlerList.unregisterAll(now);
-                now.world.removePluginChunkTickets(now.plugin);
-                Bukkit.unloadWorld(now.world, false);
-                active = null;
+            case "reopen" -> {
+                now.close(true);
+                open();
             }
+            case "end" -> now.close(false);
             default -> {
                 Map<String, Object> out = new TreeMap<>(now.seen);
                 now.seen.clear();
@@ -80,6 +78,19 @@ final class ChunkEvents implements Listener {
             }
         }
         return "ok";
+    }
+
+    private static void open() {
+        active = new ChunkEvents(
+                Bukkit.createWorld(new WorldCreator("bh_chunkevents").generator(new ChunkGenerator() {})));
+        Bukkit.getPluginManager().registerEvents(active, active.plugin);
+    }
+
+    private void close(boolean save) {
+        HandlerList.unregisterAll(this);
+        world.removePluginChunkTickets(plugin);
+        if (!Bukkit.unloadWorld(world, save)) throw new IllegalStateException("the world stayed");
+        active = null;
     }
 
     private void fill() {
@@ -117,8 +128,13 @@ final class ChunkEvents implements Listener {
         seen.computeIfAbsent("chunk " + x, k -> new ArrayList<>()).add(what);
     }
 
-    private static String names(Collection<? extends Entity> entities) {
-        return entities.stream().map(e -> String.valueOf(e.getCustomName())).sorted().toList().toString();
+    /** Their names, with a + for what a listener wrote into the data on the way out. */
+    private String names(Collection<? extends Entity> entities) {
+        return entities.stream()
+                .map(e -> name(e) + (e.getPersistentDataContainer().has(key) ? "+" : ""))
+                .sorted()
+                .toList()
+                .toString();
     }
 
     /** What the chunk, the world and the server know of the chunk in its event. */
@@ -133,9 +149,14 @@ final class ChunkEvents implements Listener {
                 + names(world.getNearbyEntities(new Location(world, c.getX() * 16 + 8, 100, 8), 8, 8, 8));
     }
 
+    private static String name(Entity e) {
+        return e.getCustomName() == null ? e.getType().name() : e.getCustomName();
+    }
+
     private static String state(Entity e) {
-        return e.getCustomName() + " valid " + e.isValid() + " dead " + e.isDead() + " in world " + e.isInWorld()
-                + " found " + (Bukkit.getEntity(e.getUniqueId()) != null) + " at " + e.getLocation().getBlockX();
+        return name(e) + " valid " + e.isValid() + " dead " + e.isDead() + " in world " + e.isInWorld() + " found "
+                + (Bukkit.getEntity(e.getUniqueId()) != null) + " at "
+                + e.getLocation().getBlockX();
     }
 
     @EventHandler
@@ -166,14 +187,14 @@ final class ChunkEvents implements Listener {
         int x = e.getChunk().getX();
         note(x, "EntitiesUnload " + names(e.getEntities()) + " " + state(e.getChunk()));
         for (Entity entity : e.getEntities().stream()
-                .sorted(java.util.Comparator.comparing(s -> String.valueOf(s.getCustomName())))
+                .sorted(java.util.Comparator.comparing(ChunkEvents::name))
                 .toList()) {
             note(x, state(entity));
             // What a listener writes on the way out is what comes back.
             if (x == 20) {
-                if (entity.getCustomName().equals("a")) entity.remove();
-                if (entity.getCustomName().equals("b")) entity.setCustomName("b2");
-                if (entity.getCustomName().equals("c"))
+                if (name(entity).equals("a")) entity.remove();
+                if (name(entity).equals("b")) entity.setCustomName("b2");
+                if (name(entity).equals("c"))
                     entity.getPersistentDataContainer().set(key, PersistentDataType.STRING, "kept");
                 note(x, "then " + state(entity));
             }
@@ -199,7 +220,11 @@ final class ChunkEvents implements Listener {
     void on(io.papermc.paper.event.entity.EntityMoveEvent e) {
         if (!moved || !(e.getEntity() instanceof Pig)) return;
         moved = false;
-        Chunk chunk = world.getChunkAt(30, 0);
-        note(30, "in a tick " + names(Arrays.asList(chunk.getEntities())) + " " + chunk.isEntitiesLoaded());
+        try {
+            Chunk chunk = world.getChunkAt(30, 0);
+            note(30, "in a tick " + names(Arrays.asList(chunk.getEntities())) + " " + chunk.isEntitiesLoaded());
+        } catch (RuntimeException t) {
+            note(30, "refused " + t.getClass().getSimpleName());
+        }
     }
 }

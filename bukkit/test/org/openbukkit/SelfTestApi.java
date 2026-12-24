@@ -83,6 +83,14 @@ final class SelfTestApi {
                         && report.startsWith("Could not load bukkit.yml: it is no valid YAML (line 4, column ")
                         && report.contains("no world generators"),
                 "broken bukkit.yml reported: " + report);
+        try {
+            new org.bukkit.configuration.file.YamlConfiguration().loadFromString("a: 1\nsecret: *hunter2\n");
+        } catch (org.bukkit.configuration.InvalidConfigurationException e) {
+            report = ConfigFiles.message("spigot.yml", e);
+        }
+        check(
+                report.contains("(line 2, column ") && !report.contains("hunter2"),
+                "a broken value is not shown: " + report);
         check(
                 ConfigFiles.load(new File("no-such-dir/bukkit.yml"))
                         .getKeys(false)

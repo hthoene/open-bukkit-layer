@@ -96,7 +96,7 @@ final class StructureEvents {
                     e.get(JAVA_INT, max + SoulCore.BlockPos.z) + 1);
             if (Events.listens(AsyncStructureSpawnEvent.class)) {
                 AsyncStructureSpawnEvent spawn = new AsyncStructureSpawnEvent(world, structure, box.clone(), cx, cz);
-                Layer.server.pluginManager.callEvent(spawn);
+                Layer.server.pluginManager.fire(spawn);
                 if (spawn.isCancelled()) {
                     e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
                     return SoulCore.STATUS_OK;
@@ -111,7 +111,7 @@ final class StructureEvents {
                         box.clone(),
                         cx,
                         cz);
-                Layer.server.pluginManager.callEvent(generate);
+                Layer.server.pluginManager.fire(generate);
                 List<BlockTransformer> blocks =
                         new ArrayList<>(generate.getBlockTransformers().values());
                 List<EntityTransformer> entities =

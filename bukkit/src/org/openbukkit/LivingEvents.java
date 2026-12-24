@@ -43,7 +43,6 @@ import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
-import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.openbukkit.abi.SoulCore;
@@ -243,8 +242,7 @@ final class LivingEvents {
         EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.LoadCrossbowEvent.hand) == SoulCore.HAND_OFF
                 ? EquipmentSlot.OFF_HAND
                 : EquipmentSlot.HAND;
-        EntityEquipment held = who.getEquipment();
-        ItemStack crossbow = held == null ? null : held.getItem(hand);
+        ItemStack crossbow = who.getEquipment() == null ? null : VEquipment.live(who, hand);
         if (crossbow == null || crossbow.getType() != Material.CROSSBOW) {
             crossbow = WorldEvents.stack(e, SoulEvents.LoadCrossbowEvent.crossbow);
         }
@@ -266,7 +264,7 @@ final class LivingEvents {
         VPlayer p = Layer.server.players.get(id);
         Entity who = p != null ? p : WorldEvents.entity(w, id, WorldEvents.key(e, SoulEvents.ChangeBlockEvent.kind));
         if (who == null) {
-            return null;
+            return null; // a dispenser with honeycomb, for which Paper has no event but the dispense
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.ChangeBlockEvent.pos));
         return EventStates.Fire.of(

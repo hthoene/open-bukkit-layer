@@ -85,6 +85,7 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
 
     @Override
     public void setStorm(boolean storm) {
+        if (storm != hasStorm()) PaperRefusals.syncEvent("WeatherChangeEvent");
         boolean thunder = isThundering();
         if (storm != hasStorm()
                 && Events.listens(org.bukkit.event.weather.WeatherChangeEvent.class)
@@ -112,6 +113,7 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
     /** Thunder off leaves the rain, as on Paper; thunder on rains (the host's thunder is a thunderstorm). */
     @Override
     public void setThundering(boolean thundering) {
+        if (thundering != isThundering()) PaperRefusals.syncEvent("ThunderChangeEvent");
         if (thundering != isThundering()
                 && Events.listens(org.bukkit.event.weather.ThunderChangeEvent.class)
                 && !new org.bukkit.event.weather.ThunderChangeEvent(
@@ -202,6 +204,7 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
         if (rule instanceof LegacyGameRule<?, T> legacy) {
             return setGameRuleValue(ruleName(legacy.modern), String.valueOf(legacy.toModern(value)));
         }
+        PaperRefusals.syncEvent("PaperWorldGameRuleChangeEvent");
         return setRule(rule, ruleName(rule), String.valueOf(value));
     }
 

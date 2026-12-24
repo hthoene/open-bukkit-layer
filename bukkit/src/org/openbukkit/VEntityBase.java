@@ -481,7 +481,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             // the read waited for the world while the player quit
             return copy(at, into);
         }
-        if (status == SoulCore.STATUS_NOT_FOUND && queuedSpawn() != null && lastSeen() instanceof Location at) {
+        if (status == SoulCore.STATUS_NOT_FOUND
+                && (leftDuringRead() || queuedSpawn() != null)
+                && lastSeen() instanceof Location at) {
             return copy(at, into);
         }
         Ctx.check(status, "Entity.getLocation");
@@ -597,8 +599,8 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         java.util.Set<org.bukkit.entity.Player> result = new java.util.HashSet<>();
         for (UUID id : ids) {
             VPlayer player = Layer.server.players.get(id);
-            if (player == null) throw new IllegalStateException("Tracked player is unavailable");
-            if (player != this) {
+            // One that is leaving: Paper's tracker has let go of it.
+            if (player != null && player != this) {
                 result.add(player);
             }
         }
@@ -610,14 +612,72 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return getPassengers().isEmpty();
     }
 
+    /** The entity's death event runs: every thread finds it dead, as on Paper, without asking the world. */
+    volatile boolean dying;
+
+    /** A listener of its death event gave it health: Paper's entity lives again from then on. */
+    protected final void revived() {
+        if (dying) dying = false;
+    }
+
+    /** Its {@code EntityRemoveFromWorldEvent} runs: Paper's entity is in no world then. */
+    volatile boolean outside;
+
+    /**
+     * A plugin's {@code remove()} of it, valid until then, runs its {@code EntityRemoveEvent}: other
+     * threads find it so without waiting for the thread that removes it.
+     */
+    volatile boolean staying;
+
+    /** Whether one of the events runs in which Paper's entity is not valid ({@link #dying}, {@link #outside}). */
+    protected final boolean leavingWorld() {
+        return dying || outside;
+    }
+
+    /** {@link Native#epoch} in which the entity was last found alive ({@link #healthy}). */
+    private long healthyEpoch = -1;
+
+    /** Paper's: in its world and alive. A mob whose death animation plays is in its world, but not valid. */
     @Override
     public boolean isValid() {
-        if (unadded
+        if (leavingWorld()) return false;
+        if (staying && !Ctx.mine()) return true;
+        if (!(this instanceof org.bukkit.entity.LivingEntity)) return there();
+        if (Ctx.mine()) return there() && healthy();
+        // Another thread's read may wait for the world: one read answers both.
+        return !inNoWorld() && healthy();
+    }
+
+    /** Whether a living entity the server has is alive: health above 0. False when the server does not have it. */
+    protected final boolean healthy() {
+        boolean mine = Ctx.mine();
+        if (mine && healthyEpoch == Native.epoch) return true;
+        Native.scratch();
+        int[] status = new int[1];
+        double health = Api.prop(uuid, SoulEntities.PROP_HEALTH, status);
+        if (status[0] == SoulCore.STATUS_NOT_FOUND) return queuedSpawn() != null;
+        if (status[0] == SoulCore.STATUS_OK && !(health > 0)) return false;
+        if (status[0] != SoulCore.STATUS_INVALID_ARGUMENT) Ctx.check(status[0], "Entity.isValid");
+        if (mine) healthyEpoch = Native.epoch;
+        return true;
+    }
+
+    /** {@link #there()} of any entity. */
+    static boolean there(Entity e) {
+        return e instanceof VEntityBase b ? b.there() : e.isValid();
+    }
+
+    /** Whether the entity is known to be in no world without asking the server. */
+    private boolean inNoWorld() {
+        return unadded
                 || awaitsSpawn()
                 || VWorldGaps.Unspawned.isUnspawned(this)
-                || this instanceof VEntity v && v.removedData != null) {
-            return false;
-        }
+                || this instanceof VEntity v && v.removedData != null;
+    }
+
+    /** Whether the entity is in its world, dead or alive. */
+    protected boolean there() {
+        if (inNoWorld()) return false;
         // Paper: false once the entity left its world (removed, died, exploded, unloaded).
         boolean mine = Ctx.mine();
         if (mine && lastEpoch == Native.epoch && lastWorld != null) {
@@ -645,7 +705,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     /** Whether the server has the entity: also one it adds only after the running event. */
     final boolean present() {
-        return unadded ? !(this instanceof VEntity v && v.removedData != null) : isValid();
+        return unadded ? !(this instanceof VEntity v && v.removedData != null) : there();
     }
 
     /**
@@ -659,7 +719,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             if (state != null) return state.removed;
             if (VEntityKinds.detached(v) != null) return false;
         }
-        return !unadded && !awaitsSpawn() && !isValid();
+        return !unadded && !awaitsSpawn() && !there();
     }
 
     boolean awaitsSpawn() {
@@ -741,7 +801,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return VWorldGaps.Unspawned.State.spawnProperty(data, prop, fallback);
         }
         var state = VWorldGaps.Unspawned.state(this);
-        if (state != null) return state.property(prop, fallback);
+        if (state != null) return state.property(this, prop, fallback);
         if (freshUntilSpawn()) return fallback;
         checkReadable();
         Native.scratch();
@@ -752,6 +812,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 && p.finalProp(prop) instanceof Double last) {
             return last; // the read waited for the world while the player quit
         }
+        if (status[0] == SoulCore.STATUS_NOT_FOUND && leftDuringRead()) return prop(prop, fallback);
         if (status[0] == SoulCore.STATUS_INVALID_ARGUMENT && localPlayerProperty(prop)) return kept(prop, fallback);
         if (status[0] == SoulCore.STATUS_NOT_FOUND && queuedSpawn() instanceof java.util.Map<String, Object> data) {
             // A new mob has its type's full health unless its data gives one.
@@ -764,6 +825,14 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
         Ctx.check(status[0], "Entity property " + prop);
         return value;
+    }
+
+    /**
+     * Whether the server has no such entity because it left its world while this thread's read waited
+     * for it: its kept state answers from now on, as the fields of Paper's removed entity.
+     */
+    final boolean leftDuringRead() {
+        return this instanceof VEntity v && v.removedNow();
     }
 
     private boolean localPlayerProperty(int prop) {
@@ -884,7 +953,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     public static void gone(Object self, IllegalStateException e) {
         if (!(self instanceof VEntity v)
                 || e.getClass() == IllegalStateException.class && ANSWERS.contains(e.getMessage())
-                || !v.adoptRemoved()) {
+                || !v.removedNow()) {
             throw e;
         }
     }
@@ -1118,7 +1187,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             keep(prop, value);
             return;
         }
-        if (status == SoulCore.STATUS_NOT_FOUND && this instanceof VEntity v && v.adoptRemoved()) {
+        if (status == SoulCore.STATUS_NOT_FOUND && this instanceof VEntity v && v.removedNow()) {
             keep(prop, value);
             return;
         }

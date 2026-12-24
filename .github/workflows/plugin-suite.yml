@@ -134,6 +134,14 @@ jobs:
           SOULSHALE_BIN: soulshale/target/release-fast/soulshale
           LOADBOT_BIN: soulshale/target/release-fast/loadbot
         run: scripts/worldguard-test.sh --no-build
+      # Which attribute modifiers of a plugin a player and mobs keep, as measured on Paper.
+      - name: Attribute modifiers
+        if: success() || failure()
+        env:
+          EULA: "true"
+          SOULSHALE_BIN: soulshale/target/release-fast/soulshale
+          LOADBOT_BIN: soulshale/target/release-fast/loadbot
+        run: scripts/attributes-test.sh --no-build
       # Paper's internals (CraftBukkit, Paper's non-API classes) that the ~500 most downloaded
       # plugins on Hangar, Modrinth and SpigotMC use (pinned in scripts/internals-plugins.lock.json):
       # fails when the layer misses one that is not a known gap with its reason
@@ -171,6 +179,7 @@ jobs:
             build/scenario-test-older-1.21.11/run/*/*/logs/latest.log
             build/server-commands-test/*/server.log
             build/worldguard-test/server/server.log
+            build/attributes-test/server/*.log
             build/internals/report.md
             build/internals/refs.txt
             build/internals/api-*.tsv

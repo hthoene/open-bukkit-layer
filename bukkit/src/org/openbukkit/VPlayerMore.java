@@ -217,12 +217,13 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     default void setRespawnLocation(Location location, boolean force) {
         VPlayer player = (VPlayer) this;
         player.requireSession();
+        PaperRefusals.syncEvent("PlayerSpawnChangeEvent");
         if (location == null) {
             setRespawn(Map.of());
             return;
         }
         if (location.getWorld() == null) {
-            throw new IllegalArgumentException("Location has no world");
+            throw new NullPointerException("Location has no world"); // as Paper, which reads its world
         }
         location = ApiEvents.respawn(this, location, force);
         if (location == null || !(location.getWorld() instanceof VWorld world)) {
@@ -338,7 +339,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (((VPlayer) this).answersKept()) {
             return ((VPlayer) this).finalBrand();
         }
-        if (!isValid()) {
+        if (!VEntityBase.there(this)) {
             return null;
         }
         var s = Native.scratch();
@@ -350,6 +351,14 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         Ctx.check(status, "Player.getClientBrandName");
         ((VPlayer) this).requireSession();
         return b == null || b.isEmpty() ? null : b;
+    }
+
+    @Override
+    default io.papermc.paper.mods.ModList getModList() {
+        if (((VPlayer) this).answersKept()) {
+            return ((VPlayer) this).finalMods();
+        }
+        return VModList.ofPlayer(getUniqueId());
     }
 
     /** The player's own view distance (Paper's {@code setViewDistance}), else its world's. */
@@ -523,13 +532,14 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default void setWhitelisted(boolean value) {
+        PaperRefusals.syncEvent("WhitelistStateUpdateEvent");
         VOfflinePlayer.setOnList(SoulServer.ACCESS_LIST_WHITELIST, getUniqueId(), getName(), value, "");
     }
 
     @Override
     default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
             String reason, java.util.Date expires, String source) {
-        return VOfflinePlayer.ban(this, reason, expires, source);
+        return ban(reason, expires, source, true);
     }
 
     @Override
@@ -553,7 +563,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     @SuppressWarnings("deprecation")
     default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
             String reason, java.util.Date expires, String source, boolean kickPlayer) {
-        E entry = ban(reason, expires, source);
+        E entry = VOfflinePlayer.ban(this, reason, expires, source);
         if (kickPlayer) {
             kickPlayer(reason);
         }
@@ -622,11 +632,19 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     default io.papermc.paper.entity.PlayerGiveResult give(Collection<ItemStack> items, boolean dropIfFull) {
         List<ItemStack> leftovers = new ArrayList<>();
         List<Item> drops = new ArrayList<>();
+        if (items == null) throw new IllegalArgumentException("items cannot be null");
         for (ItemStack item : items) {
-            if (item == null || item.isEmpty()) {
-                continue;
+            if (item == null) throw new IllegalArgumentException("ItemStack cannot be null");
+            if (item.isEmpty()) throw new IllegalArgumentException("ItemStack cannot be empty");
+            if (item.getAmount() > item.getMaxStackSize()) {
+                throw new IllegalArgumentException("ItemStack amount cannot be greater than its max stack size");
             }
+        }
+        PaperRefusals.give((VPlayer) this, items, dropIfFull);
+        for (ItemStack item : items) {
             for (ItemStack rest : getInventory().addItem(item.clone()).values()) {
+                // Vanilla's Inventory.add uses up what does not fit for a player with infinite materials
+                if (getGameMode() == org.bukkit.GameMode.CREATIVE) continue;
                 leftovers.add(rest);
                 if (dropIfFull) {
                     UUID self = getUniqueId();
@@ -710,6 +728,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default Item dropItem(EquipmentSlot slot, int amount, boolean throwRandomly, Consumer<Item> function) {
+        if (Ctx.offMain() && !getInventory().getItem(slot).isEmpty()) PaperRefusals.syncEvent("PlayerDropItemEvent");
         int index = slot == EquipmentSlot.HAND ? getInventory().getHeldItemSlot() : VHumanInventory.index(slot);
         return dropItem(index, amount, throwRandomly, function);
     }

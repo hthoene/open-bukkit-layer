@@ -126,8 +126,15 @@ final class ServerStateEvents {
                 list.add(entity);
             }
         }
-        Event event = unload ? new EntitiesUnloadEvent(chunk, list) : new EntitiesLoadEvent(chunk, list);
-        return EventStates.Fire.of(e, event, null);
+        if (unload) {
+            return EventStates.Fire.of(e, new EntitiesUnloadEvent(chunk, list), null);
+        }
+        List<Event> events = new ArrayList<>(2);
+        events.add(new EntitiesLoadEvent(chunk, list));
+        if (w.populating.remove(VWorld.packChunk(chunk.getX(), chunk.getZ()))) {
+            events.add(new org.bukkit.event.world.ChunkPopulateEvent(chunk));
+        }
+        return new EventStates.Fire(e, events, null).inTurn();
     }
 
     private static Events.State editBook(MemorySegment e) {
@@ -174,7 +181,7 @@ final class ServerStateEvents {
                 e.get(JAVA_INT, SoulEvents.HarvestBlockEvent.hand) == 0 ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
         var event = new PlayerHarvestBlockEvent(player, block, hand, drops);
         return EventStates.Fire.of(e, event, () -> {
-            if (!event.getItemsHarvested().equals(before)) {
+            if (!VItemStack.unchanged(event.getItemsHarvested(), before)) {
                 WorldEvents.setStacks(
                         e.get(ADDRESS, SoulEvents.HarvestBlockEvent.drops_out), event.getItemsHarvested());
             }
@@ -199,7 +206,7 @@ final class ServerStateEvents {
         ItemStack before = item.clone();
         var event = new PlayerItemFrameChangeEvent(player, frame, item, action);
         return EventStates.Fire.of(e, event, () -> {
-            if (!event.getItemStack().equals(before)) {
+            if (!VItemStack.unchanged(event.getItemStack(), before)) {
                 WorldEvents.setStacks(
                         e.get(ADDRESS, SoulEvents.ItemFrameChangeEvent.item_out), List.of(event.getItemStack()));
             }

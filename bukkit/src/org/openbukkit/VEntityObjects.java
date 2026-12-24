@@ -17,7 +17,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -403,6 +402,7 @@ final class VEntityObjects {
 
         @Override
         default void setSmall(boolean small) {
+            if (!small && Ctx.offMain() && isSmall()) ((VEntityCommon) (Object) this).growing(2);
             merge(this, "Small", b(small));
         }
 
@@ -699,12 +699,12 @@ final class VEntityObjects {
 
         @Override
         default String getText() {
-            return LegacyComponentSerializer.legacySection().serialize(text());
+            return Texts.toLegacy(text());
         }
 
         @Override
         default void setText(String text) {
-            text(text == null ? Component.empty() : Texts.legacy(text));
+            text(text == null ? Component.empty() : Texts.fromText(text));
         }
 
         @Override

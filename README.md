@@ -37,6 +37,9 @@ layer. Servers for older versions can run plugins that use only the API, see
 ### A plugin does not work?
 
 - Look at the [list of tested plugins](https://openbukkit.org/plugins).
+- **The server does not start and lists missing libraries:** the layer downloads the libraries it needs once,
+  at the first start, and the server stops when that fails, as it would run without any plugin. Check the
+  internet connection, or put the files at the paths the console names.
 - Something the layer cannot do yet fails with a message that names the missing method.
 - Report it [here](https://github.com/hthoene/open-bukkit-layer/issues), not to the author of the plugin. Some
   plugins run with an adapter of ours (`openbukkit-compat-<plugin>.jar`).
@@ -113,6 +116,8 @@ EULA=true SOULSHALE_BIN=<soulshale> SOULSHALE_WASM=<soulshale-wasm> scripts/plug
                             # docs/plugin-apis.md); without SOULSHALE_WASM only Java and native ones
 EULA=true SOULSHALE_BIN=<soulshale> scripts/other-worlds-test.sh
                             # Java plugins find the worlds native plugins and the configuration create
+EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/attributes-test.sh
+                            # which attribute modifiers of a plugin entities keep, compared with Paper
 scripts/capabilities.sh     # capability matrix (docs/capabilities.md)
 scripts/embedding.sh        # bindings of other languages, runs each example host
 python3 scripts/provenance.py headers   # no foreign licence headers or Minecraft files

@@ -189,7 +189,7 @@ final class SelfTestChunkViews {
     }
 
     /** The players who have a chunk, and of them those at the border of what they have. */
-    static void viewers(SelfTest.FakeHost host, ServerPlayer player) {
+    static void viewers(FakeHost host, ServerPlayer player) {
         var map = player.level().getChunkSource().chunkMap;
         Set<Long> sent = new HashSet<>();
         for (int x = -2; x <= 2; x++) {

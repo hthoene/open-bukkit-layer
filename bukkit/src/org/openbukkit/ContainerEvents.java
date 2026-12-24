@@ -97,7 +97,7 @@ final class ContainerEvents {
         return () -> {
             ItemStack s = now.get();
             ItemStack v = s == null ? ItemStack.empty() : s;
-            if (!v.equals(written[0])) {
+            if (!VItemStack.unchanged(v, written[0])) {
                 written[0] = v.clone();
                 e.set(JAVA_LONG, offset, v.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : Api.stack(VItemStack.snbt(v)));
             }
@@ -191,7 +191,7 @@ final class ContainerEvents {
         BrewerInventory inventory = stand.getInventory();
         BrewEvent event = new BrewEvent(block, inventory, results, stand.getFuelLevel());
         return EventStates.Fire.of(e, event, () -> {
-            if (!event.getResults().equals(before)) {
+            if (!VItemStack.unchanged(event.getResults(), before)) {
                 WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BrewEvent.results_out), event.getResults(), true);
                 before.clear();
                 event.getResults().forEach(r -> before.add(r == null ? null : r.clone()));
@@ -219,7 +219,22 @@ final class ContainerEvents {
         return minecart instanceof InventoryHolder h ? h.getInventory() : null;
     }
 
-    /** The composter an item goes into, with one empty slot as on Paper; what a plugin puts there stays out of the block. */
+    /**
+     * The inventory a hopper's move names: a composter's (which is a container only while an item goes in or
+     * out) before the carts and boats there, else {@link #inventoryAt}'s.
+     */
+    private static Inventory movedAt(VWorld w, MemorySegment e, long offset, Entity minecart, ItemStack holds) {
+        if (minecart == null || !at(minecart, e, offset)) {
+            Inventory composter = Composter.at(w, e, offset, holds);
+            if (composter != null) return composter;
+        }
+        return inventoryAt(w, e, offset, minecart);
+    }
+
+    /**
+     * The composter an item goes into or comes out of, with one slot as on Paper: empty, or holding the bone meal.
+     * What a plugin puts there stays out of the block.
+     */
     private static final class Composter implements BlockInventoryHolder {
         private final Block block;
         private final Inventory inventory = VCustomInventory.create(InventoryType.COMPOSTER, 1, this, null);
@@ -229,12 +244,15 @@ final class ContainerEvents {
             inventory.setMaxStackSize(1);
         }
 
-        static Inventory at(VWorld w, MemorySegment e) {
+        static Inventory at(VWorld w, MemorySegment e, long offset, ItemStack holds) {
             Block b = w.getBlockAt(
-                    (int) Math.floor(e.get(JAVA_DOUBLE, SoulEvents.ItemMoveEvent.to + SoulCore.Vec3.x)),
-                    (int) Math.floor(e.get(JAVA_DOUBLE, SoulEvents.ItemMoveEvent.to + SoulCore.Vec3.y)),
-                    (int) Math.floor(e.get(JAVA_DOUBLE, SoulEvents.ItemMoveEvent.to + SoulCore.Vec3.z)));
-            return b.getType() == org.bukkit.Material.COMPOSTER ? new Composter(b).inventory : null;
+                    (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.x)),
+                    (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.y)),
+                    (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.z)));
+            if (b.getType() != org.bukkit.Material.COMPOSTER) return null;
+            Inventory inventory = new Composter(b).inventory;
+            if (holds != null) inventory.setItem(0, holds);
+            return inventory;
         }
 
         @Override
@@ -267,25 +285,26 @@ final class ContainerEvents {
         if (w == null || !prepare && !Events.listens(InventoryMoveItemEvent.class)) {
             return null;
         }
+        if (NativeProps.hasEvents75()
+                && !uuid(e, SoulEvents.ItemMoveEvent.entity).equals(WorldEvents.NIL)) {
+            return null; // Paper has no event for what a copper golem carries
+        }
         UUID cart = uuid(e, SoulEvents.ItemMoveEvent.minecart);
         Entity minecart = cart.equals(WorldEvents.NIL) ? null : WorldEvents.entity(w, cart, null);
-        Inventory from = inventoryAt(w, e, SoulEvents.ItemMoveEvent.from, minecart);
-        Inventory to = inventoryAt(w, e, SoulEvents.ItemMoveEvent.to, minecart);
-        if (to == null) {
-            to = Composter.at(w, e);
-        }
+        ItemStack item = WorldEvents.stack(e, SoulEvents.ItemMoveEvent.item);
+        Inventory from = movedAt(w, e, SoulEvents.ItemMoveEvent.from, minecart, item);
+        Inventory to = movedAt(w, e, SoulEvents.ItemMoveEvent.to, minecart, null);
         if (from == null || to == null) {
             return null;
         }
         // A dropper or crafter pushes into the container in front (no hopper transfer to prepare).
         boolean ejects = from.getType() == InventoryType.DROPPER || from.getType() == InventoryType.CRAFTER;
-        boolean sourceMoves = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.ItemMoveEvent.SIZE
+        boolean sourceMoves = e.get(JAVA_INT, SoulCore.EventHeader.size) > SoulEvents.ItemMoveEvent.pushed
                 ? e.get(JAVA_INT, SoulEvents.ItemMoveEvent.pushed) != 0
                 : ejects || from.getType() == InventoryType.HOPPER && to.getType() != InventoryType.HOPPER;
-        ItemStack item = WorldEvents.stack(e, SoulEvents.ItemMoveEvent.item);
         if (prepare && !(ejects && sourceMoves)) {
             PrepareHopperTransferEvent pre = new PrepareHopperTransferEvent(from, to, sourceMoves);
-            Layer.server.pluginManager.callEvent(pre);
+            Layer.server.pluginManager.fire(pre);
             int slot = firstSlot(from, item);
             if (slot >= 0 && !pre.isSlotAllowed(slot)) {
                 e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
@@ -336,7 +355,7 @@ final class ContainerEvents {
             case LEFT, RIGHT ->
                 cursor.isEmpty()
                         ? MenuClicks.action(input, button, 0, result, cursor)
-                        : cursor.isSimilar(result)
+                        : VItemStack.stacks(cursor, result)
                                         && result.getAmount() + cursor.getAmount() <= cursor.getMaxStackSize()
                                 ? InventoryAction.PICKUP_ALL
                                 : InventoryAction.NOTHING;
@@ -374,7 +393,7 @@ final class ContainerEvents {
         if (crafted && !result.isEmpty()) {
             fire.then(() -> {
                 if (!fire.cancelled()) {
-                    Layer.server.pluginManager.callEvent(new ItemCraftedEvent(p, result.clone()));
+                    Layer.server.pluginManager.fire(new ItemCraftedEvent(p, result.clone()));
                 }
             });
         }

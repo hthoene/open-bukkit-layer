@@ -8,19 +8,19 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 1.31: its constants, records and functions. */
+/** Interface soulshale.entities 1.33: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities extends SoulEntitiesPart1 {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 31;
+    public static final int VERSION_MINOR = 33;
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 31;
+    public static final int MINOR = 33;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1023,6 +1023,68 @@ public final class SoulEntities extends SoulEntitiesPart1 {
             throw Native.rethrow(t);
         } finally {
             if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_add_transient_modifier {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.add_transient_modifier", 488, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** entities.add_transient_modifier [write(entity)] (normal). */
+    public static int add_transient_modifier(MemorySegment ctx, MemorySegment entity, int attribute, MemorySegment modifier) {
+        if (Native.CHECKS) WaitGuard.enter("entities.add_transient_modifier");
+        Native.bump();
+        try {
+            return (int) H_add_transient_modifier.H.invokeExact(ctx, entity, attribute, modifier);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_prepared_modifiers {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.prepared_modifiers", 496, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, ADDRESS), false);
+    }
+    /** entities.prepared_modifiers [global] -> Each<AttributeModifier> (normal). */
+    public static int prepared_modifiers(int plugin, long draft, int attribute, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_prepared_modifiers.H.invokeExact(plugin, draft, attribute, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_add_prepared_modifier {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.add_prepared_modifier", 504, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, ADDRESS, JAVA_INT), false);
+    }
+    /** entities.add_prepared_modifier [global] (normal). */
+    public static int add_prepared_modifier(int plugin, long draft, int attribute, MemorySegment modifier, int saved) {
+        Native.bump();
+        try {
+            return (int) H_add_prepared_modifier.H.invokeExact(plugin, draft, attribute, modifier, saved);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_remove_prepared_modifier {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.remove_prepared_modifier", 512, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, SoulCore.Str.LAYOUT), false);
+    }
+    /** entities.remove_prepared_modifier [global] (normal). */
+    public static int remove_prepared_modifier(int plugin, long draft, int attribute, MemorySegment id) {
+        Native.bump();
+        try {
+            return (int) H_remove_prepared_modifier.H.invokeExact(plugin, draft, attribute, id);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
             Native.bump();
         }
     }

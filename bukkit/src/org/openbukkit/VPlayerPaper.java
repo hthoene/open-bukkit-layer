@@ -107,6 +107,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     /** {@code startAutoSpinAttack(duration, damage, item)}: a riptide spin as with the trident. */
     @Override
     default void startRiptideAttack(int duration, float attackStrength, ItemStack attackItem) {
+        PaperRefusals.ENTITY_ADD.check();
         if (duration <= 0) {
             throw new IllegalArgumentException("Duration must be greater than 0");
         }
@@ -386,7 +387,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         if (((VPlayer) this).answersKept()) {
             return ((VPlayer) this).finalVirtualHost();
         }
-        if (!isValid() || !NativeProps.hasPlayers()) {
+        if (!VEntityBase.there(this) || !NativeProps.hasPlayers()) {
             return null;
         }
         var s = Native.scratch();

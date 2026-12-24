@@ -26,6 +26,9 @@ public abstract class VCustomInventory extends VInventory {
     final InventoryType type;
     final InventoryHolder holder;
     volatile Component title;
+    /** {@link #title} as the plugin gave it, null for a component. */
+    private volatile String text;
+
     private final VItemStack[] items;
     final List<HumanEntity> viewers = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** The server's container while players look at it (0: none) and the version of it {@link #items} holds. */
@@ -68,8 +71,40 @@ public abstract class VCustomInventory extends VInventory {
                 || VMenuTypes.workstation(menuType().substring("minecraft:".length())) != null;
     }
 
+    /**
+     * Whether this inventory's menu computes results: as on Paper, a grindstone's and a loom's have slots of their
+     * own, which start empty, and neither show nor change this inventory's items. What a player leaves in them
+     * comes back to the player (Paper loses it).
+     */
+    final boolean placeless() {
+        return (type == InventoryType.GRINDSTONE || type == InventoryType.LOOM) && NativeProps.hasPlacelessMenus();
+    }
+
     private Component defaultTitle() {
         return likeBlock() ? MenuLocks.containerName(type) : type.defaultTitle();
+    }
+
+    /** Takes a title given as a string, which the views of a plain inventory return unchanged. */
+    final VCustomInventory titled(String title) {
+        if (likeBlock()) {
+            retitle(title.isEmpty() ? null : Texts.fromString(title));
+        } else {
+            retitle(Texts.legacy(title));
+            text = title;
+        }
+        return this;
+    }
+
+    /** The legacy string of the title a view of this inventory opened with. */
+    final String legacy(Component shown) {
+        if (likeBlock()) {
+            return Texts.toLegacy(shown);
+        }
+        String given = text;
+        return given != null && shown == title
+                ? given
+                : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+                        .serialize(shown);
     }
 
     /** The inventory as the top of a player's menu: a crafter's has its result as well, as on Paper. */
@@ -116,6 +151,7 @@ public abstract class VCustomInventory extends VInventory {
      * adapters: CraftBukkit plugins set it in the field of the inventory's container (Duels).
      */
     public void retitle(Component title) {
+        text = null;
         this.title = title == null ? defaultTitle() : title;
     }
 

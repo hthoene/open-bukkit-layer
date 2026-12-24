@@ -191,11 +191,11 @@ public interface VPlayerViews extends Player {
     }
 
     private boolean listed(Player other, boolean listed) {
-        if (!isValid() || !other.isValid()) {
+        if (!VEntityBase.there(this) || !VEntityBase.there(other)) {
             return false;
         }
         return ((VPlayer) this).live(() -> {
-            if (!other.isValid()) {
+            if (!VEntityBase.there(other)) {
                 return false;
             }
             if (!canSee(other)) {

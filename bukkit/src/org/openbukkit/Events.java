@@ -113,7 +113,7 @@ final class Events {
         }
     }
 
-    /** True while Bukkit listeners of a menu event run: menu changes they make wait for the next tick. */
+    /** True while listeners of an event run whose menu the server holds: their menu changes wait a tick. */
     static boolean inMenuEvent;
 
     /** How many native events are being dispatched right now (nested events count each). */
@@ -482,7 +482,7 @@ final class Events {
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         long previous = Ctx.callbackAddress();
         int kind = ALL.get(JAVA_INT, header.address() + SoulCore.EventHeader.kind);
-        Ctx.set(lentByCaller(previous, kind) ? previous : ctx.address());
+        Ctx.set(lentByCaller(previous, kind, header) ? previous : ctx.address());
         int stage = (int) user.address();
         boolean sole = stage == SOLE_STAGE;
         EventPriority priority = PRIORITIES[sole ? 0 : stage];
@@ -550,10 +550,14 @@ final class Events {
      * A kick a plugin asked for ({@code Player.kickPlayer} in a task or listener) fires its
      * {@code PlayerKickEvent} inside that call, without a world: its listeners read the world
      * through the caller's context, which still owns it (Paper fires it on the main thread,
-     * where they may).
+     * where they may). The kick of a command a plugin runs brings the world itself: the command holds it.
      */
-    private static boolean lentByCaller(long previous, int kind) {
-        return kind == SoulEvents.EVENT_PLAYER_KICK && previous != 0;
+    private static boolean lentByCaller(long previous, int kind, MemorySegment header) {
+        return kind == SoulEvents.EVENT_PLAYER_KICK
+                && previous != 0
+                && (SoulEvents.hostMinor() < 74
+                        || header.reinterpret(SoulEvents.KickEvent.SIZE).get(JAVA_INT, SoulEvents.KickEvent.cause)
+                                == SoulEvents.KICK_CAUSE_PLUGIN);
     }
 
     private static State create(MemorySegment header) {
@@ -773,7 +777,7 @@ final class Events {
                 } else {
                     // Paper's configuration phase comes after the login, before the join
                     VConfigConnection connection = new VConfigConnection(profile, inet);
-                    Layer.server.pluginManager.callEvent(
+                    Layer.server.pluginManager.fire(
                             new io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent(
                                     connection));
                     if (connection.kick != null) {
@@ -958,6 +962,7 @@ final class Events {
                     ? new PlayerQuitEvent(player, player.kickLeaveMessage, PlayerQuitEvent.QuitReason.KICKED)
                     : new PlayerQuitEvent(player, message, PlayerQuitEvent.QuitReason.DISCONNECTED);
             player.beginQuit();
+            player.quitCalled = true;
             player.leaving = true;
         }
 
@@ -986,11 +991,12 @@ final class Events {
 
         @Override
         void done() {
+            player.quitCalled = false;
             if (player.isOnline()) {
                 try {
+                    // Paper: after the quit event.
                     ScopedValue.where(QUITTING, player).run(() -> {
-                        // Paper: after the quit event.
-                        ((VPlayerInventory) player.getInventory()).closeViews();
+                        player.closeLeft();
                         player.endSession();
                     });
                 } finally {
@@ -1042,7 +1048,7 @@ final class Events {
             if (listens(io.papermc.paper.event.player.AsyncChatDecorateEvent.class) && API.get() == null) {
                 // Paper decorates the message first; a cancelled decoration leaves it as it is.
                 var decorate = new io.papermc.paper.event.player.AsyncChatDecorateEvent(player, message);
-                Layer.server.pluginManager.callEvent(decorate);
+                Layer.server.pluginManager.fire(decorate);
                 if (!decorate.isCancelled()) {
                     message = decorate.result();
                 }
@@ -1059,7 +1065,7 @@ final class Events {
                 if (asyncLegacy) {
                     AsyncPlayerChatEvent legacy = new AsyncPlayerChatEvent(async, player, line, recipients);
                     legacy.setCancelled(refused);
-                    Layer.server.pluginManager.callEvent(legacy);
+                    Layer.server.pluginManager.fire(legacy);
                     refused = legacy.isCancelled();
                     format = legacy.getFormat();
                     line = legacy.getMessage();
@@ -1070,7 +1076,7 @@ final class Events {
                     @SuppressWarnings("deprecation")
                     var sync = new org.bukkit.event.player.PlayerChatEvent(player, line, format, recipients);
                     sync.setCancelled(refused);
-                    Layer.server.pluginManager.callEvent(sync);
+                    Layer.server.pluginManager.fire(sync);
                     refused = sync.isCancelled();
                     format = sync.getFormat();
                     line = sync.getMessage();
@@ -1148,7 +1154,7 @@ final class Events {
                     event.originalMessage(),
                     event.signedMessage());
             chat.setCancelled(event.isCancelled());
-            Layer.server.pluginManager.callEvent(chat);
+            Layer.server.pluginManager.fire(chat);
             event.renderer(chat.renderer());
             event.message(chat.message());
             event.setCancelled(chat.isCancelled());
@@ -1326,7 +1332,7 @@ final class Events {
         }
         String text = args.substring(at);
         var event = new io.papermc.paper.event.player.AsyncChatCommandDecorateEvent(player, Component.text(text));
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         if (event.isCancelled()) {
             return null;
         }

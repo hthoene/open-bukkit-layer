@@ -1,4 +1,4 @@
-abi 1.72
+abi 1.76
 type EventFn = unsafeextern"C"fn(user:*mutc_void,ctx:Ctx,event:*mutEventHeader)->Status
 type ChatRenderFn = unsafeextern"C"fn(user:*mutc_void,ctx:Ctx,request:*constChatRenderRequest,out:*constTextOut,)->Status
 type ChatRendererSetFn = unsafeextern"C"fn(state:*mutc_void,ctx:Ctx,render:Option<ChatRenderFn>,user:*mutc_void,)
@@ -115,6 +115,7 @@ const event::SLIME_PATHFIND: u32 = 554
 const event::PLAYER_NATURAL_SPAWN: u32 = 555
 const event::ENTITY_DYING: u32 = 556
 const event::ENTITY_LOAD_CROSSBOW: u32 = 557
+const event::EXPLOSION_BLOCKS: u32 = 558
 const event::PROJECTILE_LAUNCH: u32 = 769
 const event::PROJECTILE_HIT: u32 = 770
 const event::POTION_SPLASH: u32 = 771
@@ -276,6 +277,7 @@ const event::RESOURCES_RELOADED: u32 = 2571
 const event::PLUGIN_API_ADDED: u32 = 2572
 const event::PLUGIN_API_REMOVED: u32 = 2573
 const event::HANDLERS_CHANGED: u32 = 2574
+const event::WHITELIST_TOGGLE: u32 = 2575
 const event::FIRST_CUSTOM: u32 = 65536
 const subscribe_flag::IGNORE_CANCELLED: u32 = 1
 const subscribe_flag::NESTED: u32 = 2
@@ -288,6 +290,15 @@ const subscribe_flag::BATCH_STOPS: u32 = 128
 const subscribe_flag::GENUINE: u32 = 256
 const subscribe_flag::RESTED: u32 = 512
 const subscribe_flag::BATCH_OWN: u32 = 1024
+const kick_cause::OTHER: u32 = 0
+const kick_cause::PLUGIN: u32 = 1
+const kick_cause::COMMAND: u32 = 2
+const kick_cause::WHITELIST: u32 = 3
+const kick_cause::BANNED: u32 = 4
+const kick_cause::IP_BANNED: u32 = 5
+const kick_cause::IDLING: u32 = 6
+const kick_cause::FLYING: u32 = 7
+const kick_cause::SPAM: u32 = 8
 const item_frame_action::PLACE: u32 = 0
 const item_frame_action::REMOVE: u32 = 1
 const item_frame_action::ROTATE: u32 = 2
@@ -403,6 +414,9 @@ const regain_reason::CUSTOM: u32 = 8
 const combust_cause::OTHER: u32 = 0
 const combust_cause::ENTITY: u32 = 1
 const combust_cause::BLOCK: u32 = 2
+const explosion_effect::DESTROY: u32 = 0
+const explosion_effect::DESTROY_WITH_DECAY: u32 = 1
+const explosion_effect::TRIGGER: u32 = 2
 const exhaustion_reason::UNKNOWN: u32 = 0
 const exhaustion_reason::BLOCK_MINED: u32 = 1
 const exhaustion_reason::HUNGER_EFFECT: u32 = 2
@@ -572,6 +586,7 @@ const tnt_cause::EXPLOSION: u32 = 3
 const tnt_cause::PROJECTILE: u32 = 4
 const tnt_cause::BLOCK_BREAK: u32 = 5
 const tnt_cause::DISPENSER: u32 = 6
+const tnt_cause::PLUGIN: u32 = 7
 const cauldron_reason::UNKNOWN: u32 = 0
 const cauldron_reason::BUCKET_FILL: u32 = 1
 const cauldron_reason::BUCKET_EMPTY: u32 = 2
@@ -623,6 +638,7 @@ const menu_flag::REPLACED: u32 = 4
 const menu_flag::WORLD_LEFT: u32 = 8
 const menu_flag::PLAYER_LEFT: u32 = 16
 const menu_flag::UNUSABLE: u32 = 32
+const menu_flag::CHANGES: u32 = 64
 const recipe_book::CRAFTING: u32 = 0
 const recipe_book::FURNACE: u32 = 1
 const recipe_book::BLAST_FURNACE: u32 = 2
@@ -784,11 +800,12 @@ struct ItemHeldEvent size=40 align=8
   player: Uuid @16
   slot: u32 @32
   previous: u32 @36
-struct KickEvent size=56 align=8
+struct KickEvent size=64 align=8
   header: EventHeader @0
   player: Uuid @16
   reason: Str @32
   reason_out: *constTextOut @48
+  cause: u32 @56
 struct StatisticEvent size=56 align=8
   header: EventHeader @0
   player: Uuid @16
@@ -995,7 +1012,7 @@ struct PickItemEvent size=96 align=8
   include_data: Bool @80
   target_slot: i32 @84
   source_slot: i32 @88
-struct EntityDamageEvent size=136 align=8
+struct EntityDamageEvent size=144 align=8
   header: EventHeader @0
   world: WorldHandle @12
   entity: Uuid @24
@@ -1014,6 +1031,7 @@ struct EntityDamageEvent size=136 align=8
   has_source: Bool @116
   source: BlockPos @120
   source_state: BlockState @132
+  direct_kind: Key @136
 struct EntityDeathEvent size=64 align=8
   header: EventHeader @0
   world: WorldHandle @12
@@ -1070,6 +1088,18 @@ struct ExplodeEvent size=120 align=8
   flags: u32 @84
   blocks: Items<BlockPos> @88
   destroy: ItemsMut<u8> @104
+struct ExplosionBlocksEvent size=128 align=8
+  header: EventHeader @0
+  world: WorldHandle @12
+  source: Uuid @24
+  source_kind: Key @40
+  source_pos: BlockPos @44
+  source_state: BlockState @56
+  center: Vec3 @64
+  effect: u32 @88
+  drop_chance: f32 @92
+  blocks: Items<BlockPos> @96
+  destroy: ItemsMut<Bool> @112
 struct PickupEvent size=64 align=8
   header: EventHeader @0
   entity: Uuid @16
@@ -1101,13 +1131,15 @@ struct PortalEvent size=120 align=8
   portal: u32 @32
   from: Location @40
   to: Location @80
-struct TransformEvent size=64 align=8
+struct TransformEvent size=96 align=8
   header: EventHeader @0
   entity: Uuid @16
   kind: Key @32
   new_entity: Uuid @40
   new_kind: Key @56
   reason: u32 @60
+  lightning: Uuid @64
+  thrower: Uuid @80
 struct EntityEvent size=40 align=8
   header: EventHeader @0
   entity: Uuid @16
@@ -1382,7 +1414,7 @@ struct BellResonateEvent size=64 align=8
   pos: BlockPos @20
   raiders: Items<Uuid> @32
   reveal: ItemsMut<Bool> @48
-struct TntPrimeEvent size=72 align=8
+struct TntPrimeEvent size=112 align=8
   header: EventHeader @0
   world: WorldHandle @12
   pos: BlockPos @20
@@ -1390,6 +1422,9 @@ struct TntPrimeEvent size=72 align=8
   entity: Uuid @40
   has_source: Bool @56
   source: BlockPos @60
+  direct: Uuid @72
+  cube: Uuid @88
+  fuse: i32 @104
 struct SpongeAbsorbEvent size=64 align=8
   header: EventHeader @0
   world: WorldHandle @12
@@ -1474,11 +1509,12 @@ struct EntityBlockFormEvent size=56 align=8
   old_state: BlockState @32
   new_state: BlockState @36
   entity: Uuid @40
-struct SculkBloomEvent size=36 align=4
+struct SculkBloomEvent size=48 align=4
   header: EventHeader @0
   world: WorldHandle @12
   pos: BlockPos @20
   charge: i32 @32
+  start: BlockPos @36
 struct BlockItemEvent size=48 align=8
   header: EventHeader @0
   world: WorldHandle @12
@@ -1656,7 +1692,7 @@ struct BlockExpEvent size=56 align=8
   pos: BlockPos @20
   player: Uuid @32
   experience: i32 @48
-struct ItemMoveEvent size=104 align=8
+struct ItemMoveEvent size=120 align=8
   header: EventHeader @0
   world: WorldHandle @12
   from: Vec3 @24
@@ -1664,6 +1700,7 @@ struct ItemMoveEvent size=104 align=8
   minecart: Uuid @72
   item: ItemStack @88
   pushed: Bool @96
+  entity: Uuid @104
 struct EnchantEvent size=96 align=8
   header: EventHeader @0
   player: Uuid @16
@@ -2077,6 +2114,9 @@ struct HandlersEvent size=40 align=8
   kind: u32 @12
   handled: Bool @16
   name: Str @24
+struct WhitelistToggleEvent size=16 align=4
+  header: EventHeader @0
+  on: Bool @12
 struct ReloadEvent size=16 align=4
   header: EventHeader @0
   cause: u32 @12

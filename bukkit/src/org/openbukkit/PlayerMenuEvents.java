@@ -209,8 +209,7 @@ final class PlayerMenuEvents {
             int raw = view.topSlots() + n;
             ItemStack stack = told[(n + 9) % MAIN_SLOTS];
             if (!stack.isEmpty()) {
-                Layer.server.pluginManager.callEvent(
-                        new SlotChange(player, view, raw, VItemStack.empty(), stack.clone()));
+                Layer.server.pluginManager.fire(new SlotChange(player, view, raw, VItemStack.empty(), stack.clone()));
             }
         }
     }
@@ -248,7 +247,7 @@ final class PlayerMenuEvents {
         if (main && p.toldSlots != null) {
             int index = slot % MAIN_SLOTS;
             before = p.toldSlots[index];
-            if (now.equals(before)) {
+            if (VItemStack.unchanged(now, before)) {
                 return null;
             }
             p.toldSlots[index] = now.clone();

@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.72, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.76, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -123,6 +123,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_PLAYER_NATURAL_SPAWN = 555;
     public static final int EVENT_ENTITY_DYING = 556;
     public static final int EVENT_ENTITY_LOAD_CROSSBOW = 557;
+    public static final int EVENT_EXPLOSION_BLOCKS = 558;
     public static final int EVENT_PROJECTILE_LAUNCH = 769;
     public static final int EVENT_PROJECTILE_HIT = 770;
     public static final int EVENT_POTION_SPLASH = 771;
@@ -284,6 +285,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_PLUGIN_API_ADDED = 2572;
     public static final int EVENT_PLUGIN_API_REMOVED = 2573;
     public static final int EVENT_HANDLERS_CHANGED = 2574;
+    public static final int EVENT_WHITELIST_TOGGLE = 2575;
     public static final int EVENT_FIRST_CUSTOM = 65536;
 
     // Constants subscribe_flag.
@@ -298,6 +300,17 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int SUBSCRIBE_FLAG_GENUINE = 256;
     public static final int SUBSCRIBE_FLAG_RESTED = 512;
     public static final int SUBSCRIBE_FLAG_BATCH_OWN = 1024;
+
+    // Constants kick_cause.
+    public static final int KICK_CAUSE_OTHER = 0;
+    public static final int KICK_CAUSE_PLUGIN = 1;
+    public static final int KICK_CAUSE_COMMAND = 2;
+    public static final int KICK_CAUSE_WHITELIST = 3;
+    public static final int KICK_CAUSE_BANNED = 4;
+    public static final int KICK_CAUSE_IP_BANNED = 5;
+    public static final int KICK_CAUSE_IDLING = 6;
+    public static final int KICK_CAUSE_FLYING = 7;
+    public static final int KICK_CAUSE_SPAM = 8;
 
     // Constants item_frame_action.
     public static final int ITEM_FRAME_ACTION_PLACE = 0;
@@ -455,6 +468,11 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int COMBUST_CAUSE_OTHER = 0;
     public static final int COMBUST_CAUSE_ENTITY = 1;
     public static final int COMBUST_CAUSE_BLOCK = 2;
+
+    // Constants explosion_effect.
+    public static final int EXPLOSION_EFFECT_DESTROY = 0;
+    public static final int EXPLOSION_EFFECT_DESTROY_WITH_DECAY = 1;
+    public static final int EXPLOSION_EFFECT_TRIGGER = 2;
 
     // Constants exhaustion_reason.
     public static final int EXHAUSTION_REASON_UNKNOWN = 0;
@@ -654,6 +672,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int TNT_CAUSE_PROJECTILE = 4;
     public static final int TNT_CAUSE_BLOCK_BREAK = 5;
     public static final int TNT_CAUSE_DISPENSER = 6;
+    public static final int TNT_CAUSE_PLUGIN = 7;
 
     // Constants cauldron_reason.
     public static final int CAULDRON_REASON_UNKNOWN = 0;
@@ -715,6 +734,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int MENU_FLAG_WORLD_LEFT = 8;
     public static final int MENU_FLAG_PLAYER_LEFT = 16;
     public static final int MENU_FLAG_UNUSABLE = 32;
+    public static final int MENU_FLAG_CHANGES = 64;
 
     // Constants recipe_book.
     public static final int RECIPE_BOOK_CRAFTING = 0;
@@ -1142,17 +1162,20 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     /** Record KickEvent: layout, size and field offsets. */
     public static final class KickEvent {
         private KickEvent() {}
-        public static final long SIZE = 56;
+        public static final long SIZE = 64;
         public static final long header = 0;
         public static final long player = 16;
         public static final long reason = 32;
         public static final long reason_out = 48;
+        public static final long cause = 56;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("player"),
             SoulCore.Str.LAYOUT.withName("reason"),
-            ADDRESS.withName("reason_out")).withName("KickEvent");
+            ADDRESS.withName("reason_out"),
+            JAVA_INT.withName("cause"),
+            MemoryLayout.paddingLayout(4)).withName("KickEvent");
     }
 
     /** Record StatisticEvent: layout, size and field offsets. */
@@ -1361,28 +1384,6 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             SoulCore.Uuid.LAYOUT.withName("player"),
             SoulCore.WorldHandle.LAYOUT.withName("from"),
             SoulCore.Location.LAYOUT.withName("to")).withName("PlayerWorldEvent");
-    }
-
-    /** Record RespawnLocationEvent: layout, size and field offsets. */
-    public static final class RespawnLocationEvent {
-        private RespawnLocationEvent() {}
-        public static final long SIZE = 88;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long reason = 32;
-        public static final long bed = 36;
-        public static final long anchor = 40;
-        public static final long missing = 44;
-        public static final long location = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("reason"),
-            JAVA_INT.withName("bed"),
-            JAVA_INT.withName("anchor"),
-            JAVA_INT.withName("missing"),
-            SoulCore.Location.LAYOUT.withName("location")).withName("RespawnLocationEvent");
     }
 
 }

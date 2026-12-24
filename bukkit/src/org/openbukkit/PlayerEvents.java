@@ -145,6 +145,23 @@ final class PlayerEvents {
                         hand(e.get(JAVA_INT, SoulEvents.PlayerItemEvent.hand))));
     }
 
+    private static PlayerKickEvent.Cause kickCause(MemorySegment e) {
+        if (SoulEvents.hostMinor() < 74) {
+            return PlayerKickEvent.Cause.PLUGIN;
+        }
+        return switch (e.get(JAVA_INT, SoulEvents.KickEvent.cause)) {
+            case SoulEvents.KICK_CAUSE_PLUGIN -> PlayerKickEvent.Cause.PLUGIN;
+            case SoulEvents.KICK_CAUSE_COMMAND -> PlayerKickEvent.Cause.KICK_COMMAND;
+            case SoulEvents.KICK_CAUSE_WHITELIST -> PlayerKickEvent.Cause.WHITELIST;
+            case SoulEvents.KICK_CAUSE_BANNED -> PlayerKickEvent.Cause.BANNED;
+            case SoulEvents.KICK_CAUSE_IP_BANNED -> PlayerKickEvent.Cause.IP_BANNED;
+            case SoulEvents.KICK_CAUSE_IDLING -> PlayerKickEvent.Cause.IDLING;
+            case SoulEvents.KICK_CAUSE_FLYING -> PlayerKickEvent.Cause.FLYING_PLAYER;
+            case SoulEvents.KICK_CAUSE_SPAM -> PlayerKickEvent.Cause.SPAM;
+            default -> PlayerKickEvent.Cause.UNKNOWN;
+        };
+    }
+
     private static Events.State kick(MemorySegment e) {
         VPlayer p = player(e, SoulEvents.KickEvent.player);
         if (p == null) {
@@ -160,7 +177,7 @@ final class PlayerEvents {
             return null;
         }
         Component reason = Events.fromJson(str(e, SoulEvents.KickEvent.reason));
-        PlayerKickEvent event = new PlayerKickEvent(p, reason, leave, PlayerKickEvent.Cause.PLUGIN);
+        PlayerKickEvent event = new PlayerKickEvent(p, reason, leave, kickCause(e));
         return EventStates.Fire.of(e, event, () -> {
                     if (!event.reason().equals(reason)) {
                         Events.setText(

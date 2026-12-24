@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.inventories 1.11: its constants, records and functions. */
+/** Interface soulshale.inventories 1.14: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulInventories {
     private SoulInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 11;
+    public static final int VERSION_MINOR = 14;
 
     // Constants holder.
     public static final int HOLDER_ENTITY = 1;
@@ -23,6 +23,11 @@ public final class SoulInventories {
     public static final int HOLDER_BLOCK_ENTITY = 3;
     public static final int HOLDER_CONTAINER = 4;
     public static final int HOLDER_MENU = 5;
+    public static final int HOLDER_OWN_MENU = 6;
+
+    // Constants give_effect.
+    public static final int GIVE_EFFECT_LEFT_OVER = 1;
+    public static final int GIVE_EFFECT_ADVANCES = 2;
 
     /** Record Holder: layout, size and field offsets. */
     public static final class Holder {
@@ -101,7 +106,7 @@ public final class SoulInventories {
     /** Record MenuSpec: layout, size and field offsets. */
     public static final class MenuSpec {
         private MenuSpec() {}
-        public static final long SIZE = 104;
+        public static final long SIZE = 112;
         public static final long size = 0;
         public static final long menu_type = 8;
         public static final long title = 24;
@@ -110,6 +115,7 @@ public final class SoulInventories {
         public static final long bound = 72;
         public static final long block = 76;
         public static final long offers = 88;
+        public static final long placeless = 104;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -119,7 +125,9 @@ public final class SoulInventories {
             JAVA_LONG.withName("container"),
             JAVA_INT.withName("bound"),
             SoulCore.BlockPos.LAYOUT.withName("block"),
-            SoulCore.Str.LAYOUT.withName("offers")).withName("MenuSpec");
+            SoulCore.Str.LAYOUT.withName("offers"),
+            JAVA_INT.withName("placeless"),
+            MemoryLayout.paddingLayout(4)).withName("MenuSpec");
     }
 
     /** Record MerchantMenuInfo: layout, size and field offsets. */
@@ -155,7 +163,7 @@ public final class SoulInventories {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.inventories";
     public static final int MAJOR = 1;
-    public static final int MINOR = 11;
+    public static final int MINOR = 14;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -836,6 +844,23 @@ public final class SoulInventories {
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_give_outcome {
+        static final MethodHandle H = Native.link(T.TABLE, "inventories.give_outcome", 328, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Items.LAYOUT, ADDRESS), false);
+    }
+    /** inventories.give_outcome [read(player)] -> u32 (normal). */
+    public static int give_outcome(MemorySegment ctx, MemorySegment player, MemorySegment stacks, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("inventories.give_outcome");
+        Native.bump();
+        try {
+            return (int) H_give_outcome.H.invokeExact(ctx, player, stacks, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

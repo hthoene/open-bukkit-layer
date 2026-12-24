@@ -149,11 +149,12 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         Vector dir = eye.getDirection();
         UUID self = getUniqueId();
         Vector from = eye.toVector();
-        RayTraceResult hit = getWorld()
-                .rayTraceEntities(
+        RayTraceResult hit = ((VWorld) getWorld())
+                .hitEntity(
                         eye,
                         dir,
                         maxDistance,
+                        0,
                         e -> !e.getUniqueId().equals(self)
                                 && pickable(e)
                                 && !e.getBoundingBox().contains(from));
@@ -279,6 +280,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Swimming until the next tick ends it out of water, as in Vanilla. */
     @Override
     default void setSwimming(boolean swimming) {
+        if (swimming != isSwimming()) PaperRefusals.syncEvent("EntityToggleSwimEvent");
         if (!ApiEvents.swim(this, isSwimming(), swimming)) {
             return;
         }
@@ -562,6 +564,13 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         if (this instanceof VEntity v && v.removedNow()) {
             return removedCanUse(this, slot);
         }
+        if (VWorldGaps.Unspawned.isUnspawned(this)) {
+            // alive, so an adult may use its saddle or body slot too, a horse or nautilus once it is tame
+            return removedCanUse(this, slot)
+                    || !(this instanceof org.bukkit.entity.ArmorStand)
+                            && !(this instanceof org.bukkit.entity.Ageable a && !a.isAdult())
+                            && !(this instanceof org.bukkit.entity.Tameable t && !t.isTamed());
+        }
         return VEntityTraits.actFlag(
                 this, VEntityTraits.CAN_USE_SLOT, id, null, null, "LivingEntity.canUseEquipmentSlot");
     }
@@ -631,10 +640,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         waypoint(style == null ? "style reset" : "style set " + style.asString());
     }
 
-    /** The locator bar icon of an entity a plugin removed: kept in its data as Paper's removed entity keeps it. */
+    /** The locator bar icon of an entity the server does not have (removed, or not added yet): kept in its data. */
     @SuppressWarnings("unchecked")
     private boolean removedIcon(String key, Object value) {
-        return VEntity.editRemoved(this, d -> {
+        return VEntityKinds.changedHere(this, d -> {
             Map<String, Object> icon = d.get("locator_bar_icon") instanceof Map<?, ?> m
                     ? new java.util.LinkedHashMap<>((Map<String, Object>) m)
                     : new java.util.LinkedHashMap<>();
@@ -720,8 +729,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             p.set(SoulEntities.PROP_LAST_DAMAGE, damage);
             return;
         }
-        Native.scratch();
-        Ctx.check(Api.setProp(getUniqueId(), SoulEntities.PROP_LAST_DAMAGE, damage), "LivingEntity.setLastDamage");
+        VEntityGameActs.setNumber(this, SoulEntities.PROP_LAST_DAMAGE, damage, "LivingEntity.setLastDamage");
     }
 
     /** Vanilla's {@code yBodyRot}; a player's client turns its own body. */
@@ -770,6 +778,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         if (push.lengthSquared() < 1e-14) {
             return;
         }
+        PaperRefusals.syncEvent("EntityKnockbackEvent");
         push.normalize().multiply(strength);
         push = ApiEvents.knockback(this, strength, push);
         if (push == null) {
@@ -786,6 +795,11 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     default void attack(Entity target) {
         if (target == null || !target.getWorld().equals(getWorld())) {
             throw new IllegalArgumentException("The target must be in the entity's world");
+        }
+        if (this instanceof Player) {
+            PaperRefusals.syncEvent("PrePlayerAttackEntityEvent");
+        } else if (getAttribute(org.bukkit.attribute.Attribute.ATTACK_DAMAGE) != null) {
+            PaperRefusals.syncEvent("EntityDamageByEntityEvent");
         }
         if (this instanceof Player player) {
             // `Player.attack`: the player's melee attack with its main hand, as a click does

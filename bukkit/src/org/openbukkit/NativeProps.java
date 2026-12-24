@@ -40,6 +40,7 @@ final class NativeProps {
         static final boolean SERVER = on(SoulServer.NAME, SoulServer.MAJOR, 4);
         static final boolean RECIPES = on(SoulRecipes.NAME, SoulRecipes.MAJOR, 2);
         static final boolean INVENTORIES_11 = on(SoulInventories.NAME, SoulInventories.MAJOR, 11);
+        static final boolean INVENTORIES_12 = on(SoulInventories.NAME, SoulInventories.MAJOR, 12);
         static final boolean DIFFICULTY = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 11);
         static final boolean WEATHER_FLAGS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 12);
         static final boolean TNT_LIMIT = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 13);
@@ -68,6 +69,7 @@ final class NativeProps {
         static final boolean EVENTS_59 = on(SoulEvents.NAME, SoulEvents.MAJOR, 59);
         static final boolean EVENTS_63 = on(SoulEvents.NAME, SoulEvents.MAJOR, 63);
         static final boolean EVENTS_65 = on(SoulEvents.NAME, SoulEvents.MAJOR, 65);
+        static final boolean EVENTS_75 = on(SoulEvents.NAME, SoulEvents.MAJOR, 75);
         static final boolean ENTITIES_27 = on(SoulEntities.NAME, SoulEntities.MAJOR, 27);
         static final boolean ENTITIES_28 = on(SoulEntities.NAME, SoulEntities.MAJOR, 28);
         static final boolean BLOCKS_16 = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 16);
@@ -111,6 +113,11 @@ final class NativeProps {
     /** Whether the server keeps a stack limit of a plugin's container (inventories 1.11). */
     static boolean hasContainerLimits() {
         return Has.INVENTORIES_11;
+    }
+
+    /** Whether the server opens a grindstone or loom that works without its block (inventories 1.12). */
+    static boolean hasPlacelessMenus() {
+        return Has.INVENTORIES_12;
     }
 
     /** Whether the server has the world difficulty property (worlds 1.11). */
@@ -270,6 +277,14 @@ final class NativeProps {
     /** Events 1.65: the experience of furnaces and grindstones without a {@code FURNACE_EXTRACT} has its event. */
     static boolean hasEvents65() {
         return Has.EVENTS_65;
+    }
+
+    /**
+     * Events 1.75: the push of an explosion or a mace, what set off TNT itself, the bolt of a
+     * transformation, breeding with an egg, and what the layer must not report (a golem's items).
+     */
+    static boolean hasEvents75() {
+        return Has.EVENTS_75;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

@@ -458,9 +458,8 @@ public final class ServerPackets {
                         .<io.papermc.paper.command.brigadier.CommandSourceStack>literal(c)
                         .build());
             }
-            Bukkit.getPluginManager()
-                    .callEvent(new com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent<>(
-                            player, root, false));
+            Layer.server.pluginManager.fire(
+                    new com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent<>(player, root, false));
             Set<String> kept = new java.util.HashSet<>();
             root.getChildren().forEach(n -> kept.add(n.getName()));
             commands.retainAll(kept);

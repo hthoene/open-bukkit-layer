@@ -62,6 +62,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             java.util.Map<Integer, Double> props,
             java.util.Map<String, String> slots,
             String brand,
+            io.papermc.paper.mods.ModList mods,
             java.net.InetSocketAddress virtualHost,
             org.bukkit.Location location,
             java.util.Map<String, Object> data,
@@ -138,12 +139,13 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
                 slots.put(slot, snbt[0]);
             }
         }
-        // Paper keeps the client brand and the handshake host on the player object.
+        // Paper keeps the client brand, the mods and the handshake host on the player object.
         return new Final(
                 info,
                 props,
                 java.util.Map.copyOf(slots),
                 getClientBrandName(),
+                VModList.ofPlayer(uuid),
                 getVirtualHost(),
                 getLocation(),
                 VEntityData.of((VPlayer) this).snapshot(),
@@ -183,6 +185,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
                 props,
                 slots,
                 null,
+                VModList.EMPTY,
                 null,
                 new org.bukkit.Location(overworld, 0, 0, 0, yaw, 0),
                 changes.data,
@@ -301,7 +304,17 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         if (changes == null || f == null) return;
         String nbt = changes.nbt(f.location.getYaw());
         ended = new Final(
-                f.info, f.props, f.slots, f.brand, f.virtualHost, f.location, f.data, nbt, f.attributes, f.records);
+                f.info,
+                f.props,
+                f.slots,
+                f.brand,
+                f.mods,
+                f.virtualHost,
+                f.location,
+                f.data,
+                nbt,
+                f.attributes,
+                f.records);
     }
 
     /** Whether the session ended and this handle answers from its final state. */
@@ -324,6 +337,17 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
      */
     final boolean publishedLocation(org.bukkit.Location into, boolean eye) {
         return !Ctx.mine() && lastPublishedLocation(into, eye);
+    }
+
+    /** Whether the player lived at the end of its world's last tick; asks no world. */
+    final boolean publishedAlive() {
+        if (SoulPlayers.hostMinor() < 9) return get(SoulEntities.PROP_HEALTH) > 0;
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SoulPlayers.PlayerPosition.SIZE);
+        out.set(JAVA_INT, SoulPlayers.PlayerPosition.size, (int) SoulPlayers.PlayerPosition.SIZE);
+        // One that is in no world yet, or between two, has not died there.
+        return SoulPlayers.position(Native.plugin, s.uuid(uuid), out) != SoulCore.STATUS_OK
+                || (out.get(JAVA_INT, SoulPlayers.PlayerPosition.flags) & SoulPlayers.POSITION_FLAG_ALIVE) != 0;
     }
 
     /** {@link #publishedLocation} on any thread and in any phase of a callback: it asks no world. */
@@ -392,6 +416,12 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         return last == null ? null : last.brand;
     }
 
+    /** The client's mods in an ended session, as Paper keeps them; null while it runs. */
+    final io.papermc.paper.mods.ModList finalMods() {
+        Final last = view();
+        return last == null ? null : last.mods;
+    }
+
     /** The handshake host of an ended session, as Paper keeps it; null while it runs. */
     final java.net.InetSocketAddress finalVirtualHost() {
         Final last = view();
@@ -405,7 +435,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     }
 
     void requireSession() {
-        if (!isValid()) {
+        if (!there()) {
             throw new IllegalStateException("Player session is no longer active");
         }
     }
@@ -511,6 +541,9 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     /** The connection has ended, but the world keeps the player until the quit handlers return. */
     volatile boolean leaving;
+
+    /** The quit listeners run: every thread still finds the player, as on Paper. */
+    volatile boolean quitCalled;
 
     /** A PlayerKickEvent went through for this player: its quit is KICKED, with the kick's leave message. */
     volatile boolean kicked;
@@ -787,7 +820,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     /** Vanilla's giveExperiencePoints: level and progress, and the death screen score grows by the points. */
     @Override
     public void giveExp(int amount, boolean applyMending) {
-        change(() -> givePoints(amount));
+        change(() -> givePoints(applyMending ? applyMending(amount) : amount));
     }
 
     private void givePoints(int amount) {

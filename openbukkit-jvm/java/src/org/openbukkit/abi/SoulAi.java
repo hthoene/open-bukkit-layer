@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.ai 1.1: its constants, records and functions. */
+/** Interface soulshale.ai 1.2: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulAi {
     private SoulAi() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 2;
 
     // Constants goal_flag.
     public static final int GOAL_FLAG_MOVE = 1;
@@ -234,7 +234,7 @@ public final class SoulAi {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.ai";
     public static final int MAJOR = 1;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -553,6 +553,38 @@ public final class SoulAi {
             throw Native.rethrow(t);
         } finally {
             if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_remove_vanilla_goal {
+        static final MethodHandle H = Native.link(T.TABLE, "ai.remove_vanilla_goal", 152, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
+    }
+    /** ai.remove_vanilla_goal [write(mob)] (normal). */
+    public static int remove_vanilla_goal(MemorySegment ctx, MemorySegment mob, int key) {
+        if (Native.CHECKS) WaitGuard.enter("ai.remove_vanilla_goal");
+        Native.bump();
+        try {
+            return (int) H_remove_vanilla_goal.H.invokeExact(ctx, mob, key);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_prepared_goals {
+        static final MethodHandle H = Native.link(T.TABLE, "ai.prepared_goals", 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
+    }
+    /** ai.prepared_goals [global] -> Each<GoalInfo> (normal). */
+    public static int prepared_goals(int plugin, long draft, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_prepared_goals.H.invokeExact(plugin, draft, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
             Native.bump();
         }
     }

@@ -353,7 +353,7 @@ final class ClientEvents {
                 var connection = new VConfigConnection(VProfile.create(id, name), loginAddress(id));
                 var async = new AsyncPlayerSpawnLocationEvent(
                         connection, at, flag(e, SoulEvents.SpawnLocationEvent.new_player));
-                Layer.server.pluginManager.callEvent(async);
+                Layer.server.pluginManager.fire(async);
                 if (async.getSpawnLocation() != null && async.getSpawnLocation().getWorld() != null) {
                     at = async.getSpawnLocation();
                 }
@@ -655,7 +655,7 @@ final class ClientEvents {
         }
         @SuppressWarnings("deprecation")
         PlayerPreLoginEvent pre = new PlayerPreLoginEvent(name, address, id);
-        Layer.server.pluginManager.callEvent(pre);
+        Layer.server.pluginManager.fire(pre);
         if (pre.getResult() != PlayerPreLoginEvent.Result.ALLOWED) {
             refuse(login, pre.kickMessage());
         }
@@ -681,7 +681,7 @@ final class ClientEvents {
         boolean op = profile.getId() != null
                 && Layer.server.getOfflinePlayer(profile.getId()).isOp();
         var event = new ProfileWhitelistVerifyEvent(profile, Layer.server.hasWhitelist(), !refused, op, message);
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         if (event.isWhitelisted() == refused) {
             if (event.isWhitelisted()) {
                 login.cancel(false);
@@ -709,7 +709,7 @@ final class ClientEvents {
                 ? fromJson(str(e, SoulEvents.LoginEvent.message))
                 : Component.translatable("multiplayer.disconnect.server_full");
         var event = new PlayerServerFullCheckEvent(profile, message, full);
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         if (event.isAllowed()) {
             if (full) {
                 login.cancel(false);
@@ -732,7 +732,7 @@ final class ClientEvents {
         Component message = login.cancelled() ? fromJson(str(e, SoulEvents.LoginEvent.message)) : null;
         VLoginConnection connection = new VLoginConnection(profile, address, PreLogin.hostname(e), open);
         var event = new PlayerConnectionValidateLoginEvent(connection, message);
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         if (connection.kick() != null) {
             refuse(login, connection.kick());
         } else if (event.isAllowed()) {
@@ -765,7 +765,7 @@ final class ClientEvents {
                 VProfile.create(uuid, online.getName()),
                 NmsMode.listLogin(uuid, ServerPackets.address(address)).getAddress());
         var event = new PlayerConnectionValidateLoginEvent(view, null);
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         Component kick = view.kick != null
                 ? view.kick
                 : event.isAllowed()
@@ -805,7 +805,7 @@ final class ClientEvents {
                     true,
                     Layer.server.getOfflinePlayer(id).isOp(),
                     message);
-            Layer.server.pluginManager.callEvent(event);
+            Layer.server.pluginManager.fire(event);
             if (!event.isWhitelisted()) {
                 return event.kickMessage() == null ? message : event.kickMessage();
             }
@@ -813,7 +813,7 @@ final class ClientEvents {
         if (full) {
             var event = new PlayerServerFullCheckEvent(
                     profile, Component.translatable("multiplayer.disconnect.server_full"), false);
-            Layer.server.pluginManager.callEvent(event);
+            Layer.server.pluginManager.fire(event);
             if (!event.isAllowed()) {
                 return event.kickMessage();
             }
@@ -822,7 +822,7 @@ final class ClientEvents {
             // the address its login connection had: plugins tell the login's connections apart by it
             VConfigConnection connection = new VConfigConnection(profile, loginAddress(id));
             var event = new PlayerConnectionValidateLoginEvent(connection, null);
-            Layer.server.pluginManager.callEvent(event);
+            Layer.server.pluginManager.fire(event);
             if (!event.isAllowed()) {
                 return event.getKickMessage() == null
                         ? Component.translatable("multiplayer.disconnect.generic")
@@ -846,7 +846,7 @@ final class ClientEvents {
         // with the network tap, the connection's configuration fires it with its Mojang listener
         if ((!NmsMode.attached() || !NmsBridge.tapping)
                 && Events.listens(PlayerConnectionInitialConfigureEvent.class)) {
-            Layer.server.pluginManager.callEvent(
+            Layer.server.pluginManager.fire(
                     new PlayerConnectionInitialConfigureEvent(new VConfigConnection(profile, address)));
         }
     }
@@ -864,9 +864,9 @@ final class ClientEvents {
     /** Bukkit's {@code PlayerHideEntityEvent} and {@code PlayerShowEntityEvent} after a plugin changed what a player sees. */
     static void visibility(Player player, Entity entity, boolean hidden) {
         if (hidden && Events.listens(PlayerHideEntityEvent.class)) {
-            Layer.server.pluginManager.callEvent(new PlayerHideEntityEvent(player, entity));
+            Layer.server.pluginManager.fire(new PlayerHideEntityEvent(player, entity));
         } else if (!hidden && Events.listens(PlayerShowEntityEvent.class)) {
-            Layer.server.pluginManager.callEvent(new PlayerShowEntityEvent(player, entity));
+            Layer.server.pluginManager.fire(new PlayerShowEntityEvent(player, entity));
         }
     }
 }

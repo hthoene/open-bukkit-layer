@@ -95,6 +95,32 @@ final class SelfTestRefusals {
         check(
                 refusal(() -> PaperRefusals.blockPlace(1, () -> 0)) == null,
                 "a block set with physics on the main thread is not refused");
+        check(
+                "Cannot move entity off-main".equals(offMain(() -> refusal(PaperRefusals.ENTITY_MOVE::check)))
+                        && refusal(PaperRefusals.ENTITY_MOVE::check) == null,
+                "an entity moved without an event off the main thread refused with Paper's reason");
+        java.util.Map<String, Runnable> firing = new java.util.LinkedHashMap<>();
+        firing.put("TimeSkipEvent", () -> world.setFullTime(1000));
+        firing.put("PaperWorldGameRuleChangeEvent", () -> world.setPVP(true));
+        firing.put("InventoryOpenEvent", () -> player.openInventory(Bukkit.createInventory(null, 9)));
+        firing.put("InventoryCloseEvent", player::closeInventory);
+        firing.put("WhitelistStateUpdateEvent", () -> player.setWhitelisted(true));
+        firing.put("WhitelistToggleEvent", () -> Bukkit.setWhitelist(true));
+        firing.put(
+                "WorldSaveEvent",
+                () -> Bukkit.getPluginManager().callEvent(new org.bukkit.event.world.WorldSaveEvent(world)));
+        for (var e : firing.entrySet()) {
+            check(
+                    (e.getKey() + " may only be triggered synchronously.").equals(offMain(() -> refusal(e.getValue()))),
+                    "a call that fires " + e.getKey() + " off the main thread refused as on Paper");
+        }
+        var async = new org.bukkit.event.player.AsyncPlayerPreLoginEvent(
+                "Other", java.net.InetAddress.getLoopbackAddress(), java.util.UUID.randomUUID());
+        check(
+                "AsyncPlayerPreLoginEvent may only be triggered asynchronously."
+                                .equals(refusal(() -> Bukkit.getPluginManager().callEvent(async)))
+                        && offMain(() -> refusal(() -> Bukkit.getPluginManager().callEvent(async))) == null,
+                "an asynchronous event called on the main thread refused as on Paper, off it not");
         var pig = net.kyori.adventure.key.Key.key("entity.pig.ambient");
         var unseeded = net.kyori.adventure.sound.Sound.sound(pig, net.kyori.adventure.sound.Sound.Source.MASTER, 1, 1);
         var seeded = net.kyori.adventure.sound.Sound.sound().type(pig).seed(7L).build();

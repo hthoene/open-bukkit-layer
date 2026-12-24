@@ -206,7 +206,7 @@ SCENARIOS = [
         'head:{id:"minecraft:iron_helmet"}},drop_chances:{mainhand:0f,head:0f}}',
         "con kill @e[type=zombie]", "wait 5", "probe reads gone_equipment_result",
     ], "expect": {"reads": [
-        r'"answers": \["IRON_SWORD/IRON_HELMET"\]', r'"same": true', r'"threw": \[\]',
+        r'"answers": \["IRON_SWORD x1/IRON_HELMET x1"\]', r'"same": true', r'"threw": \[\]',
         r'"validAtEnd": false', r'"written": "DIAMOND_SWORD"',
     ]}},
     # The inventories of mobs from their spawn until they are gone (Prism reads them in the death event), and
@@ -491,6 +491,26 @@ SCENARIOS = [
         "a //sphere stone 2", "wait 1", "probe sphere blocks world 8 198 -2 12 202 2",
         "a //wand", "wait 1", "probe wand player pt00000", "chat sphere",
     ]},
+    # Selections and moves that read blocks above and below the build height: air there, as WorldEdit
+    # reads them on Paper, and the part inside the world is edited.
+    {"name": "WorldEdit beyond the build height", "plugins": ["WorldEdit"],
+     "deviations": {"chat:biome": {
+         "why": "WorldEdit 7.4.6 fails on Paper 26.4.1 at every biome read (NoSuchMethodError)",
+         "expect": ["72 blocks affected", "72 biomes affected"]}},
+     "steps": [
+        "a /ascend", "wait 1", "chat ascend", "probe standing player pt00000",
+        "con fill 0 317 5 2 319 7 stone", "con fill 0 -64 5 2 -62 7 stone",
+        "a //pos1 0,317,5", "a //pos2 2,324,7", "a //count stone", "a //count air", "a //distr", "wait 1", "chat count",
+        "a //copy", "con tp pt00000 10.5 200 0.5", "a //paste", "wait 1",
+        "probe above blocks world 10 317 5 12 319 7", "chat copy_above",
+        "a //replace stone oak_planks", "wait 1", "probe replaced blocks world 0 317 5 2 319 7",
+        "a //undo", "wait 1", "probe undone blocks world 0 317 5 2 319 7", "chat replace",
+        "a //set glass", "wait 1", "probe set blocks world 0 317 5 2 319 7", "chat set",
+        "a //copy -b", "wait 1", "chat biome",
+        "con tp pt00000 0.5 200 0.5", "a //pos1 0,-70,5", "a //pos2 2,-62,7", "a //copy",
+        "con tp pt00000 10.5 200 0.5", "a //paste", "wait 1",
+        "probe below blocks world 10 -64 5 12 -62 7", "chat copy_below",
+    ]},
     # A chest with its items copied and pasted (block entity data read and written).
     {"name": "WorldEdit chest copy", "plugins": ["WorldEdit"],
      "reference_gap": "WorldEdit 7.4.6 fails on Paper 26.4.1 at //copy of a block entity (NoSuchMethodError): nothing is pasted",
@@ -507,13 +527,16 @@ SCENARIOS = [
     {"name": "FastAsyncWorldEdit", "plugins": ["FastAsyncWorldEdit"], "drop": [r"[\d.]+s elapsed"],
      "no_reference": "FastAsyncWorldEdit 2.16.3 (up to 26.3) stops Paper 26.4.1 at its start: its 1.21.11 adapter fails"
                      " in initializeRegistries, then its command help throws NoCapablePlatformException",
-     "expect": {"set": ['^\\{"minecraft:stone": 27\\}$'], "replace": ['^\\{"minecraft:oak_planks": 27\\}$'],
+     "expect": {"chat:ascend": ["No free spot above you found"],
+                "set": ['^\\{"minecraft:stone": 27\\}$'], "replace": ['^\\{"minecraft:oak_planks": 27\\}$'],
                 "undo": ['^\\{"minecraft:stone": 27\\}$'], "paste": ['"minecraft:stone": 27'],
                 "biome": ["gold_block"], "cut": ["minecraft:air"],
                 "console:copied": ["Slot: 4b", "minecraft:diamond", "count: 9"],
                 "console:restored": ["Slot: 4b", "minecraft:diamond", "count: 9"],
                 "console:clipboard": ["Slot: 4b", "minecraft:diamond", "count: 9"],
                 "console:helmet": ["minecraft:diamond_helmet"]}, "steps": [
+        # looks for a free spot up to the top of the world and beyond
+        "a /ascend", "wait 1", "chat ascend",
         "a //pos1 0,205,5", "a //pos2 2,207,7", "a //set stone", "wait 6",
         "probe set blocks world 0 205 5 2 207 7",
         "a //replace stone oak_planks", "wait 6", "probe replace blocks world 0 205 5 2 207 7",
@@ -1583,7 +1606,8 @@ SCENARIOS += axiom_scenarios.SCENARIOS
 SUITE = [
     "Axiom", "Axiom blocks", "Axiom entities and world", "Axiom limits", "Player interaction actions",
     "Block break statistics", "Interaction drops", "Inventory session",
-    "Baseline (no plugins)", "Player.loadData", "WorldEdit", "WorldEdit chest copy", "PlotSquared", "PlotSquared world creation (NMS mode)", "Multiverse-Core",
+    "Baseline (no plugins)", "Player.loadData", "WorldEdit", "WorldEdit beyond the build height", "WorldEdit chest copy", "PlotSquared",
+    "PlotSquared world creation (NMS mode)", "Multiverse-Core",
     "LuckPerms",
     "EssentialsX", "Remote console", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
@@ -1650,6 +1674,16 @@ synchronization:
 """
 
 FLOWS = [
+    # A listener reads back what it just changed on an entity, itself and in a thread it waits for;
+    # and what calls off the main thread that Paper refuses answer. What is left after a refusal
+    # differs on purpose (scripts/flows-known.txt): the layer refuses before it changes anything.
+    {"name": "Flow: Listener edits and async refusals", "plugins": [], "steps": [
+        "con gamerule spawn_mobs false", "probe edits edits pt00000",
+        "probe ready refuse_mobs pt00000", "wait 2", "probe before refused_left mobs", "probe started refuse", "await 15 refused ~ chest",
+        "probe refused refused", "wait 1",
+        "probe left_mobs refused_left mobs", "probe left_items refused_left items",
+        "probe left_blocks refused_left blocks", "probe spawn_at refused_left spawn_at",
+    ]},
     # spark's API as Paper bundles it, without the spark plugin: FakePlayerPlugin reads it when it
     # enables, then an admin spawns a bot.
     {"name": "Flow: FakePlayerPlugin bots", "plugins": ["FakePlayerPlugin"], "mask": NUMBERS, "steps": [

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Behaviour comparison: what the Bukkit/Paper API delivers on Soulshale against real Paper (the
-build of nms/paper.txt). A side whose server does not start or whose bots do not join makes the
-run fail (exit 1).
+build of nms/paper.txt). When a server does not start, its bots do not join, it stops or leaves a
+command unanswered, all servers stop at once and the run fails (exit 1) without a comparison: it
+names the command, how far each side came, and Paper's thread dump is in its server.log.
 
 Started by scripts/behave-test.sh. A Paper and a Soulshale server (profile paper) run side by side,
 each with the measurement plugin OpenBukkitBehave (examples/behave) and two bots. Phases:
@@ -31,16 +32,19 @@ numbering, the world generator) are listed in IGNORE with the reason.
 import argparse
 import collections
 import difflib
+import fnmatch
 import json
 import os
 import re
 import shutil
+import signal
 import sys
 import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import behave_scenarios as bs  # noqa: E402
+import hand_items  # noqa: E402
 from snbt import PAPER_KEYS, parse_snbt  # noqa: E402
 import scenario_test as st  # noqa: E402
 import thread_guard  # noqa: E402
@@ -232,20 +236,41 @@ def log(*a):
     print(*a, file=sys.stderr, flush=True)
 
 
+OTHER_DEAD = "stopped because another server does not start or answers no more"
+
+
+class Aborted(Exception):
+    """One side's server answers no more: neither side goes on."""
+
+
 class Side(st.Side):
     """One server of the comparison; answers of ssbehave instead of ssprobe."""
 
-    def __init__(self, kind, args, port):
-        scenario = {"name": "behave", "plugins": [], "bots": 2}
+    def __init__(self, kind, args, port, part=0):
+        scenario = {"name": f"behave-{part}" if part else "behave", "plugins": [], "bots": 2}
         super().__init__(kind, args, scenario, [], port)
         self.out_path = os.path.join(self.work, "plugins", "OpenBukkitBehave", "out.jsonl")
         self.read_pos = 0
         self.answers = {}
         self.eids = {}
         self.dead = None
+        self.last = False
+        self.ran = 0
         self.errors = []
         self.kicks = []
         self.log_findings = {}
+
+    def come_up(self):
+        """Starts the server and lets the bots join, one pair of servers at a time: all at once they take longer
+        than their timeouts. A server that does not get there ends the run on all."""
+        with self.args.starting:
+            if self.args.aborted.is_set():
+                raise Aborted(OTHER_DEAD)
+            self.start()
+            if self.ready():
+                return
+        self.args.aborted.set()
+        raise Aborted(self.error)
 
     def ready(self):
         """The bots join one after the other, the second once the first is in the world and its
@@ -271,8 +296,9 @@ class Side(st.Side):
         return True
 
     def behave(self, command, timeout=120):
-        # A server that left one command unanswered (hung, or stuck stopping) answers none.
-        if self.dead:
+        if self.args.aborted.is_set():
+            raise Aborted(self.dead or OTHER_DEAD)
+        if self.dead:  # in the last scenario only, see abort
             return {"error": self.dead}
         self.seq += 1
         qid = f"q{self.seq}"
@@ -295,10 +321,23 @@ class Side(st.Side):
             if qid in self.answers:
                 return self.answers.pop(qid)
             if self.server.proc.poll() is not None:
-                return {"error": "server stopped"}
+                return self.abort(f"server stopped (exit {self.server.proc.returncode}) at: {command[:80]}")
+            if self.args.aborted.is_set():
+                raise Aborted(OTHER_DEAD)
             time.sleep(0.2)
-        self.dead = f"no answer since: {command[:80]}"
-        return {"error": "no answer"}
+        return self.abort(f"no answer within {timeout} s to: {command[:80]}")
+
+    def abort(self, why):
+        """Ends the run on both sides. The last scenario is over by then: Paper leaves its commands
+        unanswered after the kick, which compare() knows."""
+        self.dead = why
+        if self.last:
+            return {"error": "no answer"}
+        self.args.aborted.set()
+        if self.kind == "paper" and self.server.proc.poll() is None:
+            self.server.proc.send_signal(signal.SIGQUIT)  # a JVM writes its thread dump and runs on
+            time.sleep(2)
+        raise Aborted(why)
 
     def wait(self, seconds):
         """Waits as many ticks as a server at 20 a second makes in that time, and at least the time
@@ -335,9 +374,9 @@ def run_steps(side, steps, results, label):
         word, _, rest = s.partition(" ")
         if word == "bh":
             r = side.behave(rest)
-            if rest.startswith(("call ", "genworld ", "shop ", "model")):
+            if rest.startswith(("call ", "genworld ", "shop ", "model", "hand count ", "valid said", "chunkspawns said")):
                 results.setdefault(label + "/calls", []).append(r)
-            elif rest.startswith(("chain ", "seq ")):
+            elif rest.startswith(("chain ", "seq ", "draft ")):
                 results.setdefault(label + "/calls", []).extend(r if isinstance(r, list) else [r])
             elif rest.startswith("click set "):
                 clicked = rest.split(" ", 2)[2]
@@ -419,11 +458,73 @@ def check_kick(side, name):
     side.behave("reset")
 
 
-def run_side(side, args, scenarios, stories=()):
+def split(scenarios, jobs):
+    """The scenarios in order, cut into parts that take about equally long; the last part also runs the API battery,
+    the random calls, the stories and the restart, so it gets fewer."""
+    if jobs < 2:
+        return [scenarios]
+    costs = [SCENARIO_SECONDS + sum(step_seconds(s) for s in sc["steps"]) for sc in scenarios]
+    share = (sum(costs) + REST_SECONDS) / jobs
+    parts, spent = [[] for _ in range(jobs)], 0
+    for sc, cost in zip(scenarios, costs):
+        parts[min(int(spent / share), jobs - 1)].append(sc)
+        spent += cost
+    return [p for p in parts[:-1] if p] + [parts[-1]]
+
+
+# About how long the parts of a run take on servers that keep 20 ticks a second.
+SCENARIO_SECONDS, REST_SECONDS = 4.5, 600
+
+
+def step_seconds(step):
+    word, _, rest = step.partition(" ")
+    if word == "wait":
+        return float(rest) + 0.1
+    return {"bh": 0.5, "quick": 0.35, "con": st.STEP_PAUSE + 0.2, "rejoin": 10}.get(word, st.STEP_PAUSE)
+
+
+class Joined:
+    """What the servers of one kind recorded in all parts, as compare() and report() read one server's."""
+
+    def __init__(self, sides):
+        self.results = {}
+        for side in sides:
+            for label, value in side.results.items():
+                if label == "_probe":
+                    add_probe(self.results.setdefault(label, {}), value)
+                elif label.startswith("_coverage"):
+                    self.results[label] = join_coverage(self.results.get(label), value)
+                else:
+                    self.results[label] = value  # _startup: the last part's; every other label is in one part only
+        if "_coverage_stories" in self.results:
+            self.results["_coverage_stories"] = join_coverage(self.results["_coverage_stories"], self.results.get("_coverage"))
+        self.error = "; ".join(s.error for s in sides if s.error) or None
+        self.kicks = [k for s in sides for k in s.kicks]
+        self.errors = [e for s in sides for e in s.errors][:30]
+        self.log_findings = {k: v for s in reversed(sides) for k, v in s.log_findings.items()}
+        self.ran = sum(s.ran for s in sides)
+
+
+def join_coverage(a, b):
+    """Two servers' answers to "coverage": what either saw; of the counts the battery's server has the most."""
+    if not isinstance(a, dict) or not isinstance(b, dict) or "keys" not in a or "keys" not in b:
+        return a if isinstance(a, dict) and "keys" in a else b
+    out = {}
+    for k in a.keys() | b.keys():
+        x, y = a.get(k), b.get(k)
+        if k == "uncovered":
+            out[k] = sorted(set(x or []) & set(y or []))
+        elif isinstance(x, list) or isinstance(y, list):
+            out[k] = sorted(set(x or []) | set(y or []))
+        else:
+            out[k] = max(x or 0, y or 0)
+    return out
+
+
+def run_side(side, args, scenarios, stories=(), rest=True):
+    """"rest": this server also runs what follows the scenarios (API battery, random calls, stories, restart)."""
     try:
-        side.start()
-        if not side.ready():
-            return
+        side.come_up()
         # The events of the start: plugins, worlds, the bots joining.
         time.sleep(2)
         side.results["_startup/events"] = side.behave("end")
@@ -433,10 +534,17 @@ def run_side(side, args, scenarios, stories=()):
             for sc in scenarios:
                 try:
                     scenario(side, sc, side.results)
+                except Aborted:
+                    raise
                 except Exception as e:  # noqa: BLE001 - a broken scenario is reported, the others go on
                     side.results[sc["name"] + "/error"] = str(e)
                 check_kick(side, sc["name"])
+                side.ran += 1
                 log(f"  {side.kind}: {sc['name']}")
+        if not rest:
+            side.results["_coverage"] = side.behave("coverage")
+            take_probe(side)
+            return
         if not args.only_fuzz:
             if not args.only:
                 for target in TARGETS:
@@ -454,18 +562,24 @@ def run_side(side, args, scenarios, stories=()):
             for sc in stories:
                 try:
                     scenario(side, sc, side.results)
+                except Aborted:
+                    raise
                 except Exception as e:  # noqa: BLE001 - a broken story is reported, the others go on
                     side.results[sc["name"] + "/error"] = str(e)
                 check_kick(side, sc["name"])
+                side.ran += 1
                 log(f"  {side.kind}: {sc['name']}")
             side.results["_coverage_stories"] = side.behave("coverage")
         if not args.only and not args.only_fuzz:
             take_probe(side)
             if args.restart:
                 restart(side)
+            side.last = True
             scenario(side, bs.LAST, side.results)
         else:
             take_probe(side)
+    except Aborted as e:
+        side.error = str(e)
     except Exception as e:  # noqa: BLE001
         side.error = f"harness: {e}"
     finally:
@@ -481,13 +595,17 @@ def take_probe(side):
     if not isinstance(r, dict) or "failures" not in r:
         side.results.setdefault("_probe", {}).setdefault("_errors", []).append(r)
         return
-    acc = side.results.setdefault("_probe", {})
-    failures, probed = acc.setdefault("failures", {}), acc.setdefault("probed", {})
-    for k, v in r["failures"].items():
-        prev = failures.setdefault(k, {"n": 0, "at": v.get("at", "")})
-        prev["n"] += v.get("n", 0)
+    add_probe(side.results.setdefault("_probe", {}), r)
+
+
+def add_probe(acc, r):
+    """Adds the answer to a "probe", or what add_probe summed up of several, to acc."""
+    for k, v in r.get("failures", {}).items():
+        acc.setdefault("failures", {}).setdefault(k, {"n": 0, "at": v.get("at", "")})["n"] += v.get("n", 0)
     for k, n in r.get("probed", {}).items():
-        probed[k] = probed.get(k, 0) + n
+        acc.setdefault("probed", {})[k] = acc.setdefault("probed", {}).get(k, 0) + n
+    if r.get("_errors"):
+        acc.setdefault("_errors", []).extend(r["_errors"])
 
 
 def disable_probe(side):
@@ -499,11 +617,7 @@ def disable_probe(side):
         os.remove(path)
     except (OSError, ValueError):
         return
-    acc = side.results.setdefault("_probe", {})
-    for k, v in r.get("failures", {}).items():
-        acc.setdefault("failures", {}).setdefault(k, {"n": 0, "at": v.get("at", "")})["n"] += v.get("n", 0)
-    for k, n in r.get("probed", {}).items():
-        acc.setdefault("probed", {})[k] = acc.setdefault("probed", {}).get(k, 0) + n
+    add_probe(side.results.setdefault("_probe", {}), r)
 
 
 def guarded_log(side):
@@ -540,14 +654,11 @@ def restart(side):
     side.stop()
     disable_probe(side)
     os.replace(side.server.logpath, side.server.logpath + ".1")
-    side.answers, side.eids, side.dead = {}, {}, None
+    side.answers, side.eids = {}, {}
     # The test's server settings again: random calls (setMaxPlayers ...) are saved into them on Paper.
     with open(os.path.join(side.work, "server.properties"), "w") as fh:
         fh.write(st.pt.PROPERTIES.format(port=side.port) + "gamemode=survival\nwhite-list=false\nenforce-whitelist=false\n")
-    side.start()
-    if not side.ready():
-        side.error = f"restart: {side.error}"
-        return
+    side.come_up()
     time.sleep(2)
     side.behave("end")
     side.results["_restart/state"] = side.behave("state")
@@ -1128,7 +1239,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache", required=True)
     ap.add_argument("--port", type=int, default=30880)
-    ap.add_argument("--only", default="", help="comma separated scenario names (no API battery, no random calls)")
+    ap.add_argument("--only", default="", help="comma separated scenario names, * for any part (no API battery, no random calls)")
     ap.add_argument("--only-fuzz", default="", help="only this random seed")
     ap.add_argument("--no-scenarios", action="store_true", help="only the API battery and the random calls")
     ap.add_argument("--seed", type=int, default=1)
@@ -1136,6 +1247,8 @@ def main():
     ap.add_argument("--calls", type=int, default=400)
     ap.add_argument("--stories", type=int, help="seeded connected scenarios (story-<seed>-<n>), 0: none (default: 6, "
                                                 "with --only, --only-fuzz and --no-scenarios none)")
+    ap.add_argument("--jobs", type=int, default=1, help="pairs of servers that share the scenarios (two ports and "
+                                                        "about 2 GiB of memory each)")
     ap.add_argument("--story-length", type=int, default=6, help="links of each story")
     ap.add_argument("--no-restart", dest="restart", action="store_false",
                     help="no save, stop and start again before the last scenario")
@@ -1148,10 +1261,10 @@ def main():
     st.pt.run_gate()
     st.pt.CACHE_DIR = args.cache
     os.makedirs(args.out, exist_ok=True)
-    scenarios = bs.SCENARIOS
+    scenarios = bs.SCENARIOS + hand_items.DAILY
     if args.only:
-        wanted = set(args.only.split(","))
-        scenarios = [s for s in scenarios if s["name"] in wanted]
+        wanted = args.only.split(",")
+        scenarios = [s for s in bs.SCENARIOS + hand_items.ALL if any(fnmatch.fnmatchcase(s["name"], w) for w in wanted)]
     args.paper_template = st.paper_template(args)
     args.soulshale_template = st.soulshale_template(args)
     if args.mojang:
@@ -1167,13 +1280,28 @@ def main():
         args.stories = 0 if args.only or args.only_fuzz or args.no_scenarios else 6
     stories = bs.stories(args.seed, args.stories, args.story_length)
     STORY_PARTS.update({sc["name"]: sc["parts"] for sc in stories})
-    paper = Side("paper", args, args.port)
-    soul = Side("soulshale", args, args.port + 1)
-    threads = [threading.Thread(target=run_side, args=(s, args, scenarios, stories)) for s in (paper, soul)]
+    args.aborted, args.starting = threading.Event(), threading.Semaphore(2)
+    for name in ("report.md", "report.json", "covered-before.txt", "covered.txt"):
+        if os.path.exists(os.path.join(args.out, name)):
+            os.remove(os.path.join(args.out, name))
+    parts = [[]] if args.only_fuzz or args.no_scenarios else split(scenarios, args.jobs)
+    sides = {"paper": [], "soulshale": []}
+    threads = []
+    for n, part in enumerate(parts):
+        rest = n == len(parts) - 1
+        for offset, (kind, of_kind) in enumerate(sides.items()):
+            of_kind.append(Side(kind, args, args.port + 2 * n + offset, n))
+            threads.append(threading.Thread(target=run_side, args=(of_kind[-1], args, part, stories if rest else (), rest)))
     for t in threads:
         t.start()
     for t in threads:
         t.join()
+    paper, soul = Joined(sides["paper"]), Joined(sides["soulshale"])
+    if args.aborted.is_set():
+        total = len(scenarios) * (not args.only_fuzz and not args.no_scenarios) + len(stories) * (not args.only_fuzz)
+        sys.exit("FAILED: aborted, nothing compared: " + "; ".join(
+            f"{name} ran {side.ran} of {total} scenarios, {side.error or 'finished'}"
+            for name, side in (("Paper", paper), ("Soulshale", soul))))
     diffs = compare(paper, soul)
     # Log guard: owner rejections and throwing listeners only Soulshale's log has.
     log_only = thread_guard.unregistered(soul.log_findings, paper.log_findings, [])

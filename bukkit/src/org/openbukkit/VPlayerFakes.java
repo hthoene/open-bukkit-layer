@@ -161,8 +161,8 @@ public interface VPlayerFakes extends Player {
 
     @Override
     default void sendEquipmentChange(LivingEntity entity, Map<EquipmentSlot, ItemStack> items) {
-        Objects.requireNonNull(entity, "Entity cannot be null");
-        Objects.requireNonNull(items, "items cannot be null");
+        if (entity == null) throw new IllegalArgumentException("Entity cannot be null");
+        if (items == null) throw new IllegalArgumentException("items cannot be null");
         if (items.isEmpty()) {
             throw new IllegalArgumentException("items cannot be empty");
         }
@@ -244,6 +244,7 @@ public interface VPlayerFakes extends Player {
         if (ticks < 0) {
             throw new IllegalArgumentException("Cannot have negative cooldown");
         }
+        PaperRefusals.syncEvent(material != null ? "PlayerItemCooldownEvent" : "PlayerItemGroupCooldownEvent");
         VPlayer player = (VPlayer) this;
         player.change(() -> {
             int set = ApiEvents.cooldown(this, material, group, ticks);

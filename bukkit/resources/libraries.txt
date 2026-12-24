@@ -1,4 +1,4 @@
-io.papermc.paper:paper-api:26.4.1.build.73-alpha a2b6579e2b028194c5e8e2b84f48bf48de64dccbed00ad7bc304f3f15bf12db2
+io.papermc.paper:paper-api:26.4.1.build.88-beta b64b6f89a0ef997a89e35b1584774f460d035c9a9685803969d96dc908575564
 com.google.guava:guava:33.8.0-jre 97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161
 com.google.guava:failureaccess:1.0.3 cbfc3906b19b8f55dd7cfd6dfe0aa4532e834250d7f080bd8d211a3e246b59cb
 com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99

@@ -61,7 +61,7 @@ final class MenuLocks {
         BlockLockCheckEvent event =
                 Events.listens(BlockLockCheckEvent.class) ? event(view.player, at.getBlock()) : null;
         if (event == null) return true;
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         view.unlocked = event.getResult() == Event.Result.ALLOW;
         if (event.getResult() != Event.Result.DENY) return true;
         tell(event);
@@ -72,7 +72,7 @@ final class MenuLocks {
     static boolean opens(VPlayer player, Block block) {
         BlockLockCheckEvent event = Events.listens(BlockLockCheckEvent.class) ? event(player, block) : null;
         if (event == null) return true;
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         if (event.getResult() != Event.Result.DENY) return true;
         tell(event);
         return false;

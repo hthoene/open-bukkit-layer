@@ -302,7 +302,9 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default Entity copy(Location to) {
-        return copied().createEntity(to);
+        var copy = copied();
+        PaperRefusals.ENTITY_ADD.check();
+        return copy.createEntity(to);
     }
 
     @Override

@@ -45,7 +45,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     private String displayName;
     private Component displayComponent;
-    private String listName;
+    private Component listName;
     private final long joined = System.currentTimeMillis();
     /** Counts the arrivals of players in their worlds ({@link #arrival}). */
     private static final java.util.concurrent.atomic.AtomicLong ARRIVALS = new java.util.concurrent.atomic.AtomicLong();
@@ -234,13 +234,12 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public String getPlayerListName() {
-        return listName != null ? listName : name;
+        return listName != null ? Texts.toLegacy(listName) : name;
     }
 
     @Override
     public void setPlayerListName(String name) {
-        listName = name;
-        sendListName(name == null ? null : Texts.legacyJson(name));
+        playerListName(name == null || name.isEmpty() || name.equals(this.name) ? null : Texts.fromString(name));
     }
 
     /** {@code players.set_list_name}: everyone's player list shows it (null: the name). */
@@ -293,13 +292,12 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public Component playerListName() {
-        return LegacyComponentSerializer.legacySection().deserialize(getPlayerListName());
+        return listName != null ? listName : Component.text(name);
     }
 
     @Override
     public void playerListName(Component name) {
-        listName =
-                name == null ? null : LegacyComponentSerializer.legacySection().serialize(name);
+        listName = name;
         sendListName(name == null ? null : Texts.json(name));
     }
 
@@ -319,14 +317,24 @@ public abstract class VPlayer extends VPlayerDisplay
     }
 
     @Override
-    public boolean isValid() {
+    protected boolean there() {
         return (!leaving || Events.quitting(this)) && isOnline();
+    }
+
+    /** As Paper on every thread: the quit listeners' player is still there, one on its death screen is not. */
+    @Override
+    public boolean isValid() {
+        if (leavingWorld() || leaving && !quitCalled || !isOnline()) return false;
+        if (Ctx.mine()) return healthy();
+        // No other thread waits for the world here: the server publishes it with every tick.
+        Double last = finalProp(SoulEntities.PROP_HEALTH);
+        return last != null ? last > 0 : publishedAlive();
     }
 
     /** As Paper: also while it waits on its death screen, and not while it is new in the login events. */
     @Override
     public boolean isDead() {
-        return !isValid() && !loggingIn() || getHealth() <= 0;
+        return loggingIn() ? getHealth() <= 0 : !isValid();
     }
 
     @Override
@@ -438,7 +446,9 @@ public abstract class VPlayer extends VPlayerDisplay
         PaperRefusals.PLAYER_KICK.check();
         var s = Native.scratch();
         SoulPlayers.kick(
-                Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(reason == null ? "" : reason)));
+                Native.plugin,
+                s.uuid(uuid),
+                EntityApi.json(s, Texts.json(Texts.fromText(reason == null ? "" : reason))));
     }
 
     @Override
@@ -471,7 +481,7 @@ public abstract class VPlayer extends VPlayerDisplay
             Commands.logged(this, message);
             var event = new org.bukkit.event.player.PlayerCommandPreprocessEvent(
                     this, message, new java.util.HashSet<>(Layer.server.players.values()));
-            Layer.server.pluginManager.callEvent(event);
+            Layer.server.pluginManager.fire(event);
             if (!event.isCancelled()) {
                 String line = event.getMessage();
                 performCommand(line.startsWith("/") ? line.substring(1) : line);
@@ -632,7 +642,7 @@ public abstract class VPlayer extends VPlayerDisplay
             return false;
         }
         var s = Native.scratch();
-        if (!isValid()) {
+        if (!there()) {
             MemorySegment out = s.alloc(4);
             Ctx.check(
                     SoulServer.access_get(
@@ -645,7 +655,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setOp(boolean value) {
-        if (!isValid() && Layer.server.joining(uuid) != this) {
+        if (!there() && Layer.server.joining(uuid) != this) {
             throw new IllegalStateException("Player session is no longer active");
         }
         if (value != isOp()) {
@@ -986,6 +996,7 @@ public abstract class VPlayer extends VPlayerDisplay
             s.setGameMode(mode);
             return;
         }
+        if (Ctx.offMain() && mode != getGameMode()) PaperRefusals.syncEvent("PlayerGameModeChangeEvent");
         PlayerEvents.GAME_MODE_CAUSE.set(cause);
         try {
             set(
@@ -1040,8 +1051,10 @@ public abstract class VPlayer extends VPlayerDisplay
     public void setHealth(double health) {
         if (health != 0) {
             set(SoulEntities.PROP_HEALTH, health);
+            revived();
             return;
         }
+        if (!isDead()) PaperRefusals.syncEvent("PlayerDeathEvent");
         // The death this causes comes without a hurt: Paper plays no death sound for it.
         Boolean before = SET_HEALTH_DEATH.get();
         SET_HEALTH_DEATH.set(Boolean.TRUE);
@@ -1175,11 +1188,8 @@ public abstract class VPlayer extends VPlayerDisplay
         if (loggingIn() || isDead() || !(location.getWorld() instanceof VWorld target) || teleportId() == null) {
             return false;
         }
-        if (fireEvent) {
-            PaperRefusals.syncEvent("PlayerTeleportEvent");
-        } else {
-            PaperRefusals.TELEPORT.check();
-        }
+        // Without the event it only turns the player, which Paper does on any thread.
+        if (fireEvent) PaperRefusals.syncEvent("PlayerTeleportEvent");
         VWorld from = currentWorld();
         // as Paper: a player something rides stays in its world
         if (from != target && (SoulPlayers.hostMinor() < 18 || !getPassengers().isEmpty())) {
@@ -1201,7 +1211,7 @@ public abstract class VPlayer extends VPlayerDisplay
             to.checkFinite();
         }
         if (!(to.getWorld() instanceof VWorld destination)
-                || !isValid()
+                || !there()
                 || currentWorld() != from
                 || Layer.server.world(destination.id) != destination) {
             return false;
@@ -1215,7 +1225,7 @@ public abstract class VPlayer extends VPlayerDisplay
             if (!from.isChunkLoaded(x, z) && !NativeAccess.loadChunk(from.id, x, z)) {
                 return false;
             }
-            if (!isValid() || currentWorld() != from || !from.isChunkLoaded(x, z)) {
+            if (!there() || currentWorld() != from || !from.isChunkLoaded(x, z)) {
                 return false;
             }
         }
@@ -1271,7 +1281,7 @@ public abstract class VPlayer extends VPlayerDisplay
                     return;
                 }
                 pendingTransfer = null;
-                if (isValid() && !teleport(target, cause, flags, false, false)) {
+                if (there() && !teleport(target, cause, flags, false, false)) {
                     Layer.server
                             .getLogger()
                             .warning("The world change of " + getName() + " to "

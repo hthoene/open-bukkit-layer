@@ -90,6 +90,10 @@ final class MenuEvents {
         VMenuInventory top = VMenuInventory.create(p, menuType);
         VInventoryView opening = MenuStates.opening(p);
         VInventoryView open = opening != null ? opening : p.openView;
+        if (open != null && open.top instanceof VCustomInventory custom && custom.placeless()) {
+            // The results are those of the menu's own slots, not of the plugin's inventory.
+            return unseen(p, top);
+        }
         Class<? extends VInventoryView> typed = VMenuViews.viewClass(menuType);
         if (open != null && open.top.getType() == top.getType() && (typed == null || typed.isInstance(open))) {
             return open;
@@ -223,7 +227,7 @@ final class MenuEvents {
         }
         for (Event event : events) {
             if (Events.listens(event.getClass())) {
-                Layer.server.pluginManager.callEvent(event);
+                Layer.server.pluginManager.fire(event);
             }
         }
     }
@@ -237,7 +241,11 @@ final class MenuEvents {
     /** The player's crafter menu; while it is built, one without a title or viewers, as on Paper. */
     private static VInventoryView crafterView(VPlayer p, boolean building) {
         if (!building) return view(p, "minecraft:crafter_3x3");
-        VMenuInventory top = VMenuInventory.create(p, "minecraft:crafter_3x3");
+        return unseen(p, VMenuInventory.create(p, "minecraft:crafter_3x3"));
+    }
+
+    /** A view without a title of a menu nobody views, as Paper names one the player does not have open itself. */
+    private static VInventoryView unseen(VPlayer p, VMenuInventory top) {
         top.building = true;
         return VInventoryView.create(p, top, Component.empty());
     }
@@ -301,7 +309,7 @@ final class MenuEvents {
         VMenuViews.PreparedCrafting grid = prepared(p, "minecraft:crafter_3x3", recipe, result);
         grid.built = top;
         menu.stage(top, result);
-        Layer.server.pluginManager.callEvent(new PrepareItemCraftEvent(
+        Layer.server.pluginManager.fire(new PrepareItemCraftEvent(
                 grid,
                 VInventoryView.create(p, top, Component.empty()),
                 recipe != null && recipe.toString().equals(REPAIR)));

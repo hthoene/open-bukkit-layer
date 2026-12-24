@@ -13,12 +13,13 @@
 # Needs a Soulshale server binary, its load bot (tools/loadbot) and SOULSHALE_EULA=true (you agree
 # to the Minecraft EULA for the test servers):
 #   SOULSHALE_EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/behave-test.sh [options]
-# Options: --only <scenario,...> (only these scenarios), --only-fuzz <seed> (only this random seed),
+# Options: --only <scenario,...> (only these, * for any part: hand-* is every case of scripts/hand_items.py), --only-fuzz <seed> (only this random seed),
 # --no-scenarios (only the API battery and the random calls),
 # --seed <first seed> (default 1), --seeds <count> (default 6), --calls <per seed> (default 400),
 # --stories <count> (default 6, seeded by --seed), --story-length <links> (default 6),
 # --no-restart, --known <registry file>,
-# --port <first port> (default 30880, uses two), --no-build.
+# --jobs <n> (default 1: this many pairs of servers share the scenarios; about 2 GiB of memory each),
+# --port <first port> (default 30880, uses two per job), --no-build.
 # Exits 1 when a server of either side does not start or its bots do not join, or when a
 # difference is not registered.
 # Paper is the build of nms/paper.txt (the Minecraft version the load bot speaks; its API may be

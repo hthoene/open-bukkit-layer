@@ -113,6 +113,8 @@ EULA=true SOULSHALE_BIN=<soulshale> SOULSHALE_WASM=<soulshale-wasm> scripts/plug
                             # docs/plugin-apis.md); without SOULSHALE_WASM only Java and native ones
 EULA=true SOULSHALE_BIN=<soulshale> scripts/other-worlds-test.sh
                             # Java plugins find the worlds native plugins and the configuration create
+EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/attributes-test.sh
+                            # which attribute modifiers of a plugin entities keep, compared with Paper
 scripts/capabilities.sh     # capability matrix (docs/capabilities.md)
 scripts/embedding.sh        # bindings of other languages, runs each example host
 python3 scripts/provenance.py headers   # no foreign licence headers or Minecraft files

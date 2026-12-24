@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.network 1.6: its constants, records and functions. */
+/** Interface soulshale.network 1.7: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulNetwork {
     private SoulNetwork() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 6;
+    public static final int VERSION_MINOR = 7;
 
     // Constants packet_state.
     public static final int PACKET_STATE_HANDSHAKE = 0;
@@ -228,7 +228,7 @@ public final class SoulNetwork {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.network";
     public static final int MAJOR = 1;
-    public static final int MINOR = 6;
+    public static final int MINOR = 7;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -598,6 +598,21 @@ public final class SoulNetwork {
         Native.bump();
         try {
             return (int) H_http_close.H.invokeExact(plugin, connection);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_connection_mods {
+        static final MethodHandle H = Native.link(T.TABLE, "network.connection_mods", 200, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
+    }
+    /** network.connection_mods [global] -> Each<ClientMod> (normal). */
+    public static int connection_mods(int plugin, long connection, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_connection_mods.H.invokeExact(plugin, connection, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

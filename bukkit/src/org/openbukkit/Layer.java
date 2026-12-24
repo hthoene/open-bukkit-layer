@@ -726,11 +726,16 @@ public final class Layer implements JvmPlugin {
 
     /** The loader of a Bukkit plugin, with its jar open as Paper's loader has it. */
     private static VPluginClassLoader bukkitLoader(
-            File file, PluginDescriptionFile description, File data, ClassLoader libraries) throws Exception {
+            File file,
+            PluginDescriptionFile description,
+            File data,
+            ClassLoader libraries,
+            List<java.nio.file.Path> jars)
+            throws Exception {
         java.util.jar.JarFile jar = new java.util.jar.JarFile(file);
         try {
             return new org.bukkit.plugin.java.PluginClassLoader(
-                    Layer.class.getClassLoader(), description, data, file, libraries, jar, null);
+                    Layer.class.getClassLoader(), description, data, file, libraries, jar, null, jars);
         } catch (Exception | Error e) {
             jar.close();
             throw e;
@@ -745,9 +750,16 @@ public final class Layer implements JvmPlugin {
         NmsMode.beforeLoad(c.file);
         ClassLoader libraries = null;
         boolean ownLibraries = true;
+        List<java.nio.file.Path> jars = List.of();
         File data = new File(c.file.getParentFile(), description.getName());
         if (c.loader != null) {
-            libraries = PaperBootstrap.libraries(c.file, description, data, c.loader);
+            PaperBootstrap.Classpath classpath = PaperBootstrap.classpath(c.file, description, data, c.loader);
+            libraries = classpath.libraries();
+            jars = classpath.jars();
+            for (java.nio.file.Path jar : jars) {
+                scan(jar.toFile());
+                NmsMode.beforeLoad(jar.toFile());
+            }
         } else if (!description.getLibraries().isEmpty()) {
             if (libraryLoader == null) {
                 libraryLoader = new LibraryLoader(logger("LibraryLoader"));
@@ -764,8 +776,9 @@ public final class Layer implements JvmPlugin {
                         data,
                         VPluginClassLoader.pluginLogger(description),
                         Layer.class.getClassLoader(),
-                        PaperBootstrap.libraryLoader(description.getName(), libraries))
-                : bukkitLoader(c.file, description, data, libraries);
+                        PaperBootstrap.libraryLoader(description.getName(), libraries),
+                        jars)
+                : bukkitLoader(c.file, description, data, libraries, jars);
         Thread thread = Thread.currentThread();
         ClassLoader previous = thread.getContextClassLoader();
         boolean registering = false;

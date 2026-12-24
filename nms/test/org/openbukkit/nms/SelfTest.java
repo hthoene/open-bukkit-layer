@@ -1186,6 +1186,11 @@ public final class SelfTest {
 
     /** A host with three worlds and one player at (1.5, 70, 1.5); records sent packets. */
     static final class FakeHost implements NmsHost {
+        @Override
+        public io.papermc.paper.mods.ModList connectionMods(long connection) {
+            throw new UnsupportedOperationException();
+        }
+
         final SelfTestChunkViews.Host chunks = new SelfTestChunkViews.Host();
 
         @Override

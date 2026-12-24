@@ -3,6 +3,8 @@ package io.papermc.paper.plugin.entrypoint.classloader;
 
 import java.io.File;
 import java.net.URLClassLoader;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.logging.Logger;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -32,9 +34,10 @@ public class PaperPluginClassLoader extends VPluginClassLoader {
             File dataFolder,
             Logger logger,
             ClassLoader parent,
-            URLClassLoader libraryLoader)
+            URLClassLoader libraryLoader,
+            List<Path> pluginClasspath)
             throws java.net.MalformedURLException {
-        super(file, description, dataFolder, logger, parent, libraryLoader);
+        super(file, description, dataFolder, logger, parent, libraryLoader, pluginClasspath);
         this.libraryLoader = libraryLoader;
     }
 

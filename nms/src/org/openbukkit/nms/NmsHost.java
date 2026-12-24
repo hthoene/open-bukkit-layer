@@ -102,6 +102,9 @@ public interface NmsHost {
     /** Lets a connection held by {@link #holdConfiguration} finish its configuration. */
     default void releaseConfiguration(long connection) {}
 
+    /** The mods the client of a connection says it has. */
+    io.papermc.paper.mods.ModList connectionMods(long connection);
+
     /**
      * Whether a connection is still open; true when the server cannot tell. Must not be asked
      * once the connection may be in configuration (it releases this plugin's hold on it).

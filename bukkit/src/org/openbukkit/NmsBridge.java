@@ -333,6 +333,11 @@ final class NmsBridge extends NmsWorldHost {
     }
 
     @Override
+    public io.papermc.paper.mods.ModList connectionMods(long connection) {
+        return VModList.ofConnection(connection);
+    }
+
+    @Override
     public boolean connectionOpen(long connection) {
         // Releasing a hold the layer does not have changes nothing; it tells a closed one.
         return !connections()

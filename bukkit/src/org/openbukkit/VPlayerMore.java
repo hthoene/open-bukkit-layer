@@ -353,6 +353,14 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         return b == null || b.isEmpty() ? null : b;
     }
 
+    @Override
+    default io.papermc.paper.mods.ModList getModList() {
+        if (((VPlayer) this).answersKept()) {
+            return ((VPlayer) this).finalMods();
+        }
+        return VModList.ofPlayer(getUniqueId());
+    }
+
     /** The player's own view distance (Paper's {@code setViewDistance}), else its world's. */
     @Override
     default int getViewDistance() {

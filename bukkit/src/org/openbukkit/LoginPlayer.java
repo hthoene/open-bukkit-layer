@@ -153,13 +153,7 @@ final class LoginPlayer {
             var there = ((VEntity) player).attributeModifiers(attribute);
             for (VEntity.Modifier m : all) {
                 if (there.stream().noneMatch(t -> t.id().equals(m.id()))) {
-                    ((VEntity) player)
-                            .attributeModifier(
-                                    attribute,
-                                    org.bukkit.NamespacedKey.fromString(m.id()),
-                                    m.amount(),
-                                    m.operation(),
-                                    true);
+                    ((VEntity) player).addAttributeModifier(attribute, m);
                 }
             }
         });

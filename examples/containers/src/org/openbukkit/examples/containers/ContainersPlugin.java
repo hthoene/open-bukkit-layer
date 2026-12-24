@@ -31,6 +31,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -69,6 +70,9 @@ import org.bukkit.structure.Structure;
  *   <li>{@code pdc x y z key value}, {@code pdcget x y z}: a block's persistent data.
  *   <li>{@code top x z}: {@code getHighestBlockYAt} with every height map.
  *   <li>{@code merchant player}, {@code uses}: a plugin's merchant opened for a player.
+ *   <li>{@code merchantstep}: a spawn listener uses that merchant while a thread of the plugin
+ *       already waits for it (the thread needs the world the listener runs in); {@code
+ *       merchantthread}: what the thread got.
  *   <li>{@code villager x y z}, {@code vrecipes}: a villager's offers.
  *   <li>{@code effects}: particles and a sound for the world's players.
  *   <li>{@code offline}: the players the server knows.
@@ -85,10 +89,28 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
     private List<String> viewing;
     private Merchant merchant;
     private Villager villager;
+    private boolean inStep;
+    private String stepAnswer;
+    private volatile String threadAnswer;
 
     @Override
     public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
+    }
+
+    /** The world cannot answer the thread before this listener returned, and the listener must not wait for the thread. */
+    @EventHandler
+    public void onItemSpawn(ItemSpawnEvent event) throws InterruptedException {
+        if (!inStep) {
+            return;
+        }
+        inStep = false;
+        Thread thread = new Thread(() -> threadAnswer = describe(merchant.getRecipes()));
+        thread.setDaemon(true);
+        thread.start();
+        thread.join(300);
+        merchant.setRecipes(merchant.getRecipes());
+        stepAnswer = describe(merchant.getRecipes());
     }
 
     @Override
@@ -230,6 +252,14 @@ public final class ContainersPlugin extends JavaPlugin implements Listener {
                 yield p.getOpenInventory().getTopInventory().getType() + " " + merchant.getRecipeCount();
             }
             case "uses" -> describe(merchant.getRecipes());
+            case "merchantstep" -> {
+                stepAnswer = null;
+                inStep = true;
+                world().dropItem(new Location(world(), 0.5, 201, 0.5), new ItemStack(Material.STICK))
+                        .remove();
+                yield stepAnswer;
+            }
+            case "merchantthread" -> String.valueOf(threadAnswer);
             case "villager" -> {
                 Location at = block(a, 0).getLocation().add(0.5, 0, 0.5);
                 villager = (Villager) world().spawnEntity(at, EntityType.VILLAGER);

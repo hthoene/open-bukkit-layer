@@ -136,16 +136,40 @@ interface VWorldGaps extends World {
             volatile long prepared;
             private java.lang.ref.Cleaner.Cleanable cleanup;
 
-            synchronized long handle() {
-                if (fresh != null && !removed) {
-                    prepare(fresh, fresh.getLocation());
-                    if (prepared != 0) fresh = null;
+            long handle() {
+                Entity mob;
+                synchronized (this) {
+                    if (fresh == null || removed) return prepared;
+                    mob = fresh;
                 }
+                // Without the lock: the world makes the mob.
+                long made = make(mob, mob.getLocation());
+                if (made == 0) return prepared;
+                synchronized (this) {
+                    if (fresh != null && !removed) {
+                        fresh = null;
+                        keep(made);
+                        return made;
+                    }
+                }
+                // Another thread was first, or the entity is in the world or gone.
+                SoulEntities.discard_prepared(Native.plugin, made);
                 return prepared;
             }
 
             void prepare(Entity entity, Location at) {
-                if (!(entity instanceof org.bukkit.entity.Mob) || SoulEntities.hostMinor() < 20) return;
+                long made = make(entity, at);
+                if (made != 0) keep(made);
+            }
+
+            private synchronized void keep(long made) {
+                prepared = made;
+                cleanup = ClientApi.CLEANER.register(this, () -> SoulEntities.discard_prepared(Native.plugin, made));
+            }
+
+            /** The server's mob for {@code entity}, 0 when it makes none ahead. */
+            private static long make(Entity entity, Location at) {
+                if (!(entity instanceof org.bukkit.entity.Mob) || SoulEntities.hostMinor() < 20) return 0;
                 int kind = Api.key(entity.getType().getKey().toString());
                 var s = Native.scratchKept();
                 MemorySegment out = s.alloc(Long.BYTES);
@@ -156,9 +180,7 @@ interface VWorldGaps extends World {
                         s.vec3(at.getX(), at.getY(), at.getZ()),
                         out);
                 Ctx.check(status, "World.createEntity");
-                long handle = out.get(JAVA_LONG, 0);
-                prepared = handle;
-                cleanup = ClientApi.CLEANER.register(this, () -> SoulEntities.discard_prepared(Native.plugin, handle));
+                return out.get(JAVA_LONG, 0);
             }
 
             synchronized void discard() {

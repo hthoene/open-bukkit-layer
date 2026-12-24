@@ -292,7 +292,7 @@ final class PluginAdmin {
                 }
             } else {
                 layer().plugins.remove(p);
-                manager().instances.forget(p);
+                manager().forget(p);
             }
             jars.put(p.getName(), jar);
         }

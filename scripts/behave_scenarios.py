@@ -97,6 +97,12 @@ SMELTER = ["con setblock 1 200 1 furnace", "wait 0.2",
 IN_BLOCK = ("dug getType", "dug getBlockData", "dug getState", "dugItems getItem 0", "dugItems getItem 1")
 
 
+# What a crafter holds: slot, item and count.
+LOGS = ((0, "oak_log", 2),)
+LIGHTER = ((0, "iron_ingot", 1), (1, "flint", 1))
+HONEY = tuple((slot, "honey_bottle", 2) for slot in (0, 1, 3, 4))
+
+
 # A lectern at 1 200 1 with a book of three pages, and what is where afterwards.
 LECTERN_EVENTS = ("PlayerTakeLecternBookEvent", "PlayerInsertLecternBookEvent", "PlayerLecternPageChangeEvent")
 PAGES = '"minecraft:writable_book",components:{"minecraft:writable_book_content":{pages:["a","b","c"]}}'
@@ -1741,6 +1747,33 @@ SCENARIOS = [
          (*NEAR_NPC, give("STONEx3"), "con data merge entity @e[type=villager,limit=1] " + STONE_TRADE, "a !interact {eid:villager}", "wait 1", "a !click 30",
           "a !click 0", "wait 0.3"), ("a !click 2", "wait 0.5", "a !close"),
          ('con data merge entity @e[type=villager,limit=1] {VillagerData:{profession:"minecraft:none",level:1},Offers:{Recipes:[]}}',)))],
+    # A listener changes what a crafter crafts from. gone-*: an ingredient is missing afterwards, Paper crafts all the same (behave-known.txt).
+    # kept-*: the ingredients are still there, also fewer, moved, equal or with something beside them.
+    *[{"name": f"crafter-{name}", "events": ("CrafterCraftEvent",), "steps": [
+        "con gamemode spectator @a", "con kill @e[type=item]", "con setblock 1 200 0 " + front,
+        "con setblock 1 200 1 crafter{Items:[" + ",".join(f'{{Slot:{i}b,id:"minecraft:{item}",count:{n}}}' for i, item, n in slots) + "]}",
+        inside("CrafterCraftEvent", *calls), "con setblock 1 201 1 redstone_block", "wait 1",
+        *(f"bh call lying crafter-{name} {at}" for at in ("1,200,1", "1,200,0")[:1 + (front == "barrel")]), "con setblock 1 201 1 air",
+        "con data merge block 1 200 1 {Items:[]}", "con setblock 1 200 1 air", "con setblock 1 200 0 air", "con kill @e[type=item]"]}
+      for name, front, slots, calls in (
+        ("gone-part", "air", LIGHTER, ("dugItems setItem 1 AIR", f"{DROP} FLINT")),
+        ("gone-part-first", "air", LIGHTER, (f"{DROP} FLINT", "dugItems setItem 1 AIR")),
+        ("gone-chest", "barrel", LOGS, ("dugItems setItem 0 AIR", f"{DROP} OAK_LOGx2")),
+        ("gone-listeners", "air", LOGS, ("dugItems setItem 0 OAK_LOG", f"{DROP} OAK_LOG", "dugItems setItem 0 AIR", f"{DROP} OAK_LOG")),
+        ("gone-swapped", "air", LOGS, ("dugItems setItem 0 STONEx2", f"{DROP} OAK_LOGx2")),
+        ("kept-fewer", "barrel", LOGS, ("dugItems setItem 0 OAK_LOG", f"{DROP} OAK_LOG")),
+        ("kept-moved", "air", LOGS, ("dugItems setItem 0 AIR", "dugItems setItem 4 OAK_LOGx2")),
+        ("kept-added", "air", HONEY, ("dugItems setItem 8 DIRTx2",)),
+        ("kept-rest", "barrel", HONEY, ("dugItems getItem 0",)))],
+    # A listener takes the ingredients of what a player takes out of a crafting table or stonecutter and drops them.
+    *[{"name": f"taken-{kind}-{how}{first}", "events": ("CraftItemEvent", "InventoryClickEvent"), "steps": [
+        "con kill @e[type=item]", survival(), "bh call playerInventory clear", f"con setblock 1 200 1 {block}", "a !use 1 200 1 1", "wait 0.5",
+        f"bh call view setItem {slot} {item}x2", "wait 0.3", *pick, inside(event, *order((f"view setItem {slot} AIR", f"{DROP} {item}x2"))), f"a !{how} {result}", "wait 0.5",
+        "bh call view getItem 0", "bh call view getItem 1", "bh call playerA getItemOnCursor", "a !close", "wait 0.5",
+        "bh call playerInventory getContents", f"bh call lying taken-{kind}-{how}{first}", "con setblock 1 200 1 air", "con kill @e[type=item]"]}
+      for first, order in (("", tuple), ("-first", removal_last)) for how in ("click", "shift") for kind, block, slot, item, pick, event, result in (
+        ("craft", "crafting_table", 1, "OAK_LOG", (), "CraftItemEvent", 0),
+        ("cut", "stonecutter", 0, "STONE", ("a !button 0", "wait 0.3"), "InventoryClickEvent", 1))],
     # Potions of every contents break: the events, the block or entity hit, what the water and a cancelled event do.
     *[{"name": f"potion-break-{name}", "events": POTION_EVENTS, "steps": [
         "con kill @e[type=item]", *before, f"con summon {kind} 3.5 203 5.5 {{Item:{{id:\"minecraft:{kind}\",count:1{contents}}},Motion:[0.0d,-1.0d,0.0d]}}",

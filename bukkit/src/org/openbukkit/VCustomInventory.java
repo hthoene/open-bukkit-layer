@@ -242,26 +242,31 @@ public abstract class VCustomInventory extends VInventory {
     }
 
     @Override
-    synchronized VItemStack slot(int index) {
+    VItemStack slot(int index) {
+        // Without the lock: the menu's result slot is the world's.
         if (result(index)) return menu.slot(this, index);
         if (of != null) return of.slot(index);
-        if (container != 0) {
-            refresh();
+        synchronized (this) {
+            if (container != 0) {
+                refresh();
+            }
+            VItemStack v = items[index];
+            return v == null ? null : v.mirror(this, index);
         }
-        VItemStack v = items[index];
-        return v == null ? null : v.mirror(this, index);
     }
 
     /** The slots hold the stacks themselves: a mirror writes through while it is still in its slot. */
     @Override
-    public synchronized String writeBack(int index, VItemStack stack, String before) {
+    public String writeBack(int index, VItemStack stack, String before) {
         if (of != null) return super.writeBack(index, stack, before);
-        if (slot(index) != stack) {
-            return null;
+        synchronized (this) {
+            if (slot(index) != stack) {
+                return null;
+            }
+            // As on Paper, a change of the stack itself is not cut to the limit.
+            store(index, stack.isEmpty() ? null : stack);
+            return "";
         }
-        // As on Paper, a change of the stack itself is not cut to the limit.
-        store(index, stack.isEmpty() ? null : stack);
-        return "";
     }
 
     @Override
@@ -305,15 +310,17 @@ public abstract class VCustomInventory extends VInventory {
         store(index, result(index) || of != null ? stack : limited(stack));
     }
 
-    private synchronized void store(int index, VItemStack stack) {
+    private void store(int index, VItemStack stack) {
         if (result(index)) {
             menu.put(this, stack);
-            return;
-        }
-        if (of != null) {
+        } else if (of != null) {
             of.put(index, stack);
-            return;
+        } else {
+            storeHere(index, stack);
         }
+    }
+
+    private synchronized void storeHere(int index, VItemStack stack) {
         if (container != 0) {
             refresh();
             write(index, stack);
@@ -327,11 +334,12 @@ public abstract class VCustomInventory extends VInventory {
     }
 
     @Override
-    synchronized void putAll(int first, VItemStack[] stacks) {
-        if (of != null) {
-            of.putAll(first, stacks);
-            return;
-        }
+    void putAll(int first, VItemStack[] stacks) {
+        if (of != null) of.putAll(first, stacks);
+        else putAllHere(first, stacks);
+    }
+
+    private synchronized void putAllHere(int first, VItemStack[] stacks) {
         for (int i = 0; i < stacks.length; i++) stacks[i] = limited(stacks[i]);
         if (container != 0) {
             refresh();

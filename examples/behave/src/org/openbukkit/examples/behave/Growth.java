@@ -16,6 +16,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Chest;
+import org.bukkit.block.Container;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
@@ -37,8 +38,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * swap} puts another state of the place into the list, {@code chest} one with items, {@code more} adds
  * the block five below, {@code late} takes the logs out in the second event. {@code growth apply <x>
  * <y> <z>} uses bone meal as a plugin until something grows, {@code growth tick} random ticks, {@code
- * growth tree <x> <y> <z> <type>} is {@code generateTree}, {@code growth told} what was heard and what
- * is there.
+ * growth tree <x> <y> <z> <type>} is {@code generateTree}, {@code growth left <x> <y> <z>} how much a
+ * dispenser has, {@code growth told} what was heard and what is there.
  */
 final class Growth implements Listener {
     private static Growth active;
@@ -88,6 +89,11 @@ final class Growth implements Listener {
             }
             default -> {
                 Block block = world.getBlockAt(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
+                if (a[0].equals("left")) {
+                    ItemStack left =
+                            ((Container) block.getState()).getInventory().getItem(0);
+                    return left == null ? 0 : left.getAmount();
+                }
                 if (a[0].equals("tree")) {
                     return block.getWorld().generateTree(block.getLocation(), TreeType.valueOf(a[4]));
                 }

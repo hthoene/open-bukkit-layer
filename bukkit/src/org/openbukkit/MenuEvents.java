@@ -223,7 +223,7 @@ final class MenuEvents {
         }
         for (Event event : events) {
             if (Events.listens(event.getClass())) {
-                Layer.server.pluginManager.callEvent(event);
+                Layer.server.pluginManager.fire(event);
             }
         }
     }
@@ -301,7 +301,7 @@ final class MenuEvents {
         VMenuViews.PreparedCrafting grid = prepared(p, "minecraft:crafter_3x3", recipe, result);
         grid.built = top;
         menu.stage(top, result);
-        Layer.server.pluginManager.callEvent(new PrepareItemCraftEvent(
+        Layer.server.pluginManager.fire(new PrepareItemCraftEvent(
                 grid,
                 VInventoryView.create(p, top, Component.empty()),
                 recipe != null && recipe.toString().equals(REPAIR)));

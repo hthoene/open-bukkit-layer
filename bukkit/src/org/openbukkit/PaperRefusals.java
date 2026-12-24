@@ -61,8 +61,6 @@ public enum PaperRefusals {
     DISPATCH_COMMAND(true, "Command Dispatched Async: {}"),
     /** {@code Player.chat} of a line that is no command, by a player who sees chat. */
     PLAYER_CHAT(true, "Asynchronous player chat is not allowed here"),
-    /** {@code Player.teleport} without its event (with it, the event refuses first). */
-    TELEPORT(true, "teleport"),
     /** Setting a block with physics whose placement reaches the check ({@link #blockPlace}). */
     BLOCK_PLACE(true, "block onPlace"),
     /** {@code World.locateNearestPoi} and the other searches of points of interest. */
@@ -326,7 +324,11 @@ public enum PaperRefusals {
             {level + ".moonrise$removePlayerTickingRequest", "Cannot remove ticking request async", INTERNAL},
             {level + ".tickNonPassenger", "Cannot tick an entity off-main", INTERNAL},
             {packets + ".chat", "Asynchronous player chat is not allowed here", PLAYER_CHAT.name()},
-            {packets + ".internalTeleport", "teleport", TELEPORT.name()},
+            {
+                packets + ".internalTeleport",
+                "teleport",
+                "Player.teleport refuses with its PlayerTeleportEvent first (syncEvent)"
+            },
             {"net.minecraft.world.entity.Entity.move", "Cannot move an entity off-main", INTERNAL},
             {poi + ".get", "Accessing poi chunk off-main", POI.name()},
             {poi + ".getOrCreate", "Accessing poi chunk off-main", POI.name()},

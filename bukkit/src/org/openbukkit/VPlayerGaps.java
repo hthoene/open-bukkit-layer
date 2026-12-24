@@ -321,6 +321,7 @@ public interface VPlayerGaps extends Player {
 
     @Override
     default void setExpCooldown(int ticks) {
+        PaperRefusals.syncEvent("PlayerExpCooldownChangeEvent");
         ticks = ApiEvents.expCooldown(this, ticks);
         VEntityTraits.set(this, VEntityTraits.PLAYER_EXP_COOLDOWN, ticks, "Player.setExpCooldown");
     }
@@ -414,7 +415,7 @@ public interface VPlayerGaps extends Player {
         if (block.getType().isAir()) {
             // Paper asks the break event for air too, which then breaks nothing.
             if (this instanceof org.bukkit.entity.Player p)
-                Layer.server.pluginManager.callEvent(new org.bukkit.event.block.BlockBreakEvent(block, p));
+                Layer.server.pluginManager.fire(new org.bukkit.event.block.BlockBreakEvent(block, p));
             return false;
         }
         return NativeBatch.breakBlock(
@@ -440,6 +441,7 @@ public interface VPlayerGaps extends Player {
     /** Paper's: a rocket of the item (an empty one: a plain rocket) boosts the player as when it is used while gliding. */
     @Override
     default org.bukkit.entity.Firework fireworkBoost(org.bukkit.inventory.ItemStack fireworkItemStack) {
+        PaperRefusals.ENTITY_ADD.check();
         Objects.requireNonNull(fireworkItemStack, "fireworkItemStack must not be null");
         VEntityTraits.need("HumanEntity.fireworkBoost");
         Map<String, Object> nbt = new java.util.LinkedHashMap<>();
@@ -476,11 +478,13 @@ public interface VPlayerGaps extends Player {
     }
 
     private void setShoulder(int side, org.bukkit.entity.Entity entity, String what) {
+        if (entity != null) PaperRefusals.syncEvent("EntityRemoveEvent");
         VEntityTraits.act(
                 this, VEntityTraits.SET_SHOULDER, side, entity == null ? null : entity.getUniqueId(), null, what);
     }
 
     private org.bukkit.entity.Entity release(int side, String what) {
+        PaperRefusals.ENTITY_ADD.check();
         UUID id = VEntityTraits.actUuid(this, VEntityTraits.RELEASE_SHOULDER, side, null, null, what);
         return id == null ? null : VEntityKinds.entity(id);
     }

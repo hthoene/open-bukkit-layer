@@ -475,7 +475,7 @@ final class Commands {
 
     private static List<String> completeLine(CommandSender who, String line, Location at) {
         var async = new com.destroystokyo.paper.event.server.AsyncTabCompleteEvent(who, "/" + line, true, null);
-        Layer.server.pluginManager.callEvent(async);
+        Layer.server.pluginManager.fire(async);
         if (async.isCancelled()) {
             return List.of();
         }
@@ -485,7 +485,7 @@ final class Commands {
         List<String> found = Layer.server.commandMap.tabComplete(who, line, at == null ? null : at.clone());
         var event = new org.bukkit.event.server.TabCompleteEvent(
                 who, "/" + line, found == null ? new ArrayList<>() : new ArrayList<>(found), true, at);
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         return event.isCancelled() ? List.of() : event.getCompletions();
     }
 

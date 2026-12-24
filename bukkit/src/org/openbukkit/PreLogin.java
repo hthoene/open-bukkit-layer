@@ -156,7 +156,7 @@ final class PreLogin {
         VLoginConnection connection = new VLoginConnection(profile, inet, hostname);
         AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(
                 name, inet, new java.net.InetSocketAddress(inet, 0), id, false, profile, hostname, connection);
-        Layer.server.pluginManager.callEvent(pre);
+        Layer.server.pluginManager.fire(pre);
         after[0] = pre.getPlayerProfile();
         if (pre.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
             return pre.kickMessage();
@@ -179,7 +179,7 @@ final class PreLogin {
         int colon = hostname.lastIndexOf(':');
         String host = colon > 0 ? hostname.substring(0, colon) : hostname;
         var event = new com.destroystokyo.paper.event.player.PlayerHandshakeEvent(host, address, true);
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         if (event.isCancelled()) {
             return null;
         }
@@ -245,7 +245,7 @@ final class PreLogin {
             return null;
         }
         PlayerPreLoginEvent pre = new PlayerPreLoginEvent(name, inet, id);
-        Layer.server.pluginManager.callEvent(pre);
+        Layer.server.pluginManager.fire(pre);
         if (pre.getResult() != PlayerPreLoginEvent.Result.ALLOWED) {
             return pre.kickMessage() == null
                     ? Component.translatable("multiplayer.disconnect.generic")

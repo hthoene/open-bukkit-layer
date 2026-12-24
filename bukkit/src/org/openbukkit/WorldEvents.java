@@ -1018,7 +1018,7 @@ final class WorldEvents {
                 return false;
             }
             var pre = new com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent(at, type, reason);
-            Layer.server.pluginManager.callEvent(pre);
+            Layer.server.pluginManager.fire(pre);
             return pre.isCancelled() || pre.shouldAbortSpawn();
         }
     }

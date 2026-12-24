@@ -313,6 +313,7 @@ public abstract class VEntityCommon extends VEntityBase {
     @Override
     public void setPose(org.bukkit.entity.Pose pose, boolean fixed) {
         VEntityKinds.notNull(pose, "Pose");
+        if (pose != getPose()) PaperRefusals.syncEvent("EntityPoseChangeEvent");
         ApiEvents.pose(this, getPose(), pose);
         if (removedData != null) {
             // as Paper's removed entity: the pose reads back what was set
@@ -932,6 +933,8 @@ public abstract class VEntityCommon extends VEntityBase {
         if (!isInsideVehicle()) {
             return false;
         }
+        PaperRefusals.syncEvent(
+                getVehicle() instanceof org.bukkit.entity.Vehicle ? "VehicleExitEvent" : "EntityDismountEvent");
         var s = Native.scratch();
         return SoulEntities.dismount(Ctx.current(), s.uuid(uuid)) == SoulCore.STATUS_OK;
     }
@@ -964,6 +967,7 @@ public abstract class VEntityCommon extends VEntityBase {
         if (VWorldGaps.Unspawned.isUnspawned(this)
                 || VWorldGaps.Unspawned.isUnspawned(passenger)
                 || passenger instanceof VEntity v && v.removedData != null) return false;
+        PaperRefusals.syncEvent("EntityMountEvent");
         MemorySegment rider = s.uuid(passenger.getUniqueId());
         int status = SoulEntities.mount(Ctx.current(), rider, s.uuid(uuid));
         return status == SoulCore.STATUS_OK;

@@ -122,6 +122,7 @@ interface VWorldPaper extends World {
 
     @Override
     default Location findLightningTarget(Location location) {
+        PaperRefusals.POI.check();
         return lightning(location, false, "World.findLightningTarget");
     }
 
@@ -160,7 +161,7 @@ interface VWorldPaper extends World {
     default boolean isChunkInUse(int x, int z) {
         long key = org.bukkit.Chunk.getChunkKey(x, z);
         for (Player p : getPlayers()) {
-            if (p.isChunkSent(key)) {
+            if (VPlayerPaper.sentChunks(p).contains(key)) {
                 return true;
             }
         }

@@ -149,11 +149,12 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         Vector dir = eye.getDirection();
         UUID self = getUniqueId();
         Vector from = eye.toVector();
-        RayTraceResult hit = getWorld()
-                .rayTraceEntities(
+        RayTraceResult hit = ((VWorld) getWorld())
+                .hitEntity(
                         eye,
                         dir,
                         maxDistance,
+                        0,
                         e -> !e.getUniqueId().equals(self)
                                 && pickable(e)
                                 && !e.getBoundingBox().contains(from));
@@ -279,6 +280,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Swimming until the next tick ends it out of water, as in Vanilla. */
     @Override
     default void setSwimming(boolean swimming) {
+        if (swimming != isSwimming()) PaperRefusals.syncEvent("EntityToggleSwimEvent");
         if (!ApiEvents.swim(this, isSwimming(), swimming)) {
             return;
         }
@@ -770,6 +772,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         if (push.lengthSquared() < 1e-14) {
             return;
         }
+        PaperRefusals.syncEvent("EntityKnockbackEvent");
         push.normalize().multiply(strength);
         push = ApiEvents.knockback(this, strength, push);
         if (push == null) {
@@ -786,6 +789,11 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     default void attack(Entity target) {
         if (target == null || !target.getWorld().equals(getWorld())) {
             throw new IllegalArgumentException("The target must be in the entity's world");
+        }
+        if (this instanceof Player) {
+            PaperRefusals.syncEvent("PrePlayerAttackEntityEvent");
+        } else if (getAttribute(org.bukkit.attribute.Attribute.ATTACK_DAMAGE) != null) {
+            PaperRefusals.syncEvent("EntityDamageByEntityEvent");
         }
         if (this instanceof Player player) {
             // `Player.attack`: the player's melee attack with its main hand, as a click does

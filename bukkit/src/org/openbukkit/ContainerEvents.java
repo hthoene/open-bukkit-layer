@@ -285,7 +285,7 @@ final class ContainerEvents {
         ItemStack item = WorldEvents.stack(e, SoulEvents.ItemMoveEvent.item);
         if (prepare && !(ejects && sourceMoves)) {
             PrepareHopperTransferEvent pre = new PrepareHopperTransferEvent(from, to, sourceMoves);
-            Layer.server.pluginManager.callEvent(pre);
+            Layer.server.pluginManager.fire(pre);
             int slot = firstSlot(from, item);
             if (slot >= 0 && !pre.isSlotAllowed(slot)) {
                 e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
@@ -374,7 +374,7 @@ final class ContainerEvents {
         if (crafted && !result.isEmpty()) {
             fire.then(() -> {
                 if (!fire.cancelled()) {
-                    Layer.server.pluginManager.callEvent(new ItemCraftedEvent(p, result.clone()));
+                    Layer.server.pluginManager.fire(new ItemCraftedEvent(p, result.clone()));
                 }
             });
         }

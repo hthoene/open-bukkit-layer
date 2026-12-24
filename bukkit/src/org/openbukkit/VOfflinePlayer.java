@@ -94,6 +94,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
 
     @Override
     public void setWhitelisted(boolean value) {
+        PaperRefusals.syncEvent("WhitelistStateUpdateEvent");
         setOnList(SoulServer.ACCESS_LIST_WHITELIST, uuid, getName(), value, "");
     }
 

@@ -258,7 +258,8 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     @Override
     public org.bukkit.Chunk getChunkAt(int x, int z) {
         org.bukkit.Chunk chunk = VChunk.create(this, x, z);
-        if (!chunk.isLoaded() && !chunk.load()) throw new IllegalStateException("Cannot load chunk " + x + ", " + z);
+        // Paper loads it from any thread, unlike `loadChunk`.
+        if (!chunk.isLoaded() && !(NativeAccess.loadChunk(id, x, z) && chunk.isLoaded())) throw new IllegalStateException("Cannot load chunk " + x + ", " + z);
         return chunk;
     }
 
@@ -585,6 +586,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public void setFullTime(long time) {
+        PaperRefusals.syncEvent("TimeSkipEvent");
         if (Events.listens(org.bukkit.event.world.TimeSkipEvent.class)) {
             // Paper: a plugin's time change is a time skip (CUSTOM) listeners may change or cancel.
             long now = getFullTime();
@@ -890,6 +892,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     @Override
     public void setDifficulty(org.bukkit.Difficulty value) {
         requireDifficulty();
+        PaperRefusals.syncEvent("WorldDifficultyChangeEvent");
         NativeProps.setWorld(this, DIFFICULTY, () -> NativeProps.integer(value.ordinal()), "World.setDifficulty");
     }
 
@@ -935,6 +938,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public void setPVP(boolean pvp) {
+        PaperRefusals.syncEvent("PaperWorldGameRuleChangeEvent");
         String value = Boolean.toString(pvp);
         // As Paper: the change of the pvp rule fires its event (without a sender).
         org.bukkit.GameRule<?> rule = Events.listens(io.papermc.paper.event.world.WorldGameRuleChangeEvent.class)

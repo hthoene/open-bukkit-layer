@@ -244,6 +244,7 @@ public interface VPlayerFakes extends Player {
         if (ticks < 0) {
             throw new IllegalArgumentException("Cannot have negative cooldown");
         }
+        PaperRefusals.syncEvent(material != null ? "PlayerItemCooldownEvent" : "PlayerItemGroupCooldownEvent");
         VPlayer player = (VPlayer) this;
         player.change(() -> {
             int set = ApiEvents.cooldown(this, material, group, ticks);

@@ -134,6 +134,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (health < 0 || health > getMaxHealth() || Double.isNaN(health)) {
             throw new IllegalArgumentException("Health value (" + health + ") must be between 0 and " + getMaxHealth());
         }
+        if (health == 0 && Ctx.offMain() && isValid()) PaperRefusals.syncEvent("EntityDeathEvent");
         setProp(SoulEntities.PROP_HEALTH, health, "Damageable.setHealth");
     }
 
@@ -287,6 +288,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (holder != null && (holder.isDead() || !holder.getWorld().equals(e.getWorld()))) {
             return false;
         }
+        if (holder != null && e instanceof io.papermc.paper.entity.Leashable) PaperRefusals.ENTITIES.check();
         MemorySegment out = org.openbukkit.jvm.Native.scratch().alloc(SoulCore.Value.SIZE);
         int status = VEntityActions.act(
                 e, SoulEntities.ENTITY_ACTION_LEASH, 0, holder == null ? null : holder.getUniqueId(), null, out);
@@ -372,6 +374,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             if (login.effects.remove(type) != null) ((VPlayerProps) this).loginChanged();
             return;
         }
+        if (Ctx.offMain() && getPotionEffect(type) != null) {
+            PaperRefusals.syncEvent("EntityPotionEffectEvent");
+        }
         if (key == 0 || !ApiEvents.potionRemoved(this, getPotionEffect(type))) {
             return;
         }
@@ -385,6 +390,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (active.isEmpty()) {
             return false;
         }
+        PaperRefusals.syncEvent("EntityPotionEffectEvent");
         List<org.bukkit.potion.PotionEffect> cleared = ApiEvents.potionsCleared(this, active);
         boolean changed = false;
         for (org.bukkit.potion.PotionEffect e : cleared) {
@@ -1135,6 +1141,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     public void setVisibleByDefault(boolean visible) {
         boolean changed = draft == null && isVisibleByDefault() != visible;
         if (changed && !visible) {
+            if (!org.bukkit.Bukkit.getOnlinePlayers().isEmpty()) PaperRefusals.TRACKER_CLEAR.check();
             ApiEvents.hiddenByDefault(this);
         }
         setProp(SoulEntities.PROP_VISIBLE_BY_DEFAULT, visible ? 1 : 0, "Entity.setVisibleByDefault");

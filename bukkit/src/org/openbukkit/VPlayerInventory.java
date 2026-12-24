@@ -190,7 +190,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
     void closeViews() {
         var why = org.bukkit.event.inventory.InventoryCloseEvent.Reason.UNLOADED;
         if (player.openView == null && Events.listens(org.bukkit.event.inventory.InventoryCloseEvent.class)) {
-            Layer.server.pluginManager.callEvent(
+            Layer.server.pluginManager.fire(
                     new org.bukkit.event.inventory.InventoryCloseEvent(player.getOpenInventory(), why));
         }
         for (VPlayer p : Layer.server.players.values()) {

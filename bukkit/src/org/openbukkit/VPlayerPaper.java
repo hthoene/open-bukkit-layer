@@ -107,6 +107,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     /** {@code startAutoSpinAttack(duration, damage, item)}: a riptide spin as with the trident. */
     @Override
     default void startRiptideAttack(int duration, float attackStrength, ItemStack attackItem) {
+        PaperRefusals.ENTITY_ADD.check();
         if (duration <= 0) {
             throw new IllegalArgumentException("Duration must be greater than 0");
         }
@@ -352,10 +353,15 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     @Override
     default Set<Long> getSentChunkKeys() {
         PaperRefusals.SENT_CHUNKS.check();
+        return sentChunks(this);
+    }
+
+    /** {@link #getSentChunkKeys} for a world's own search, which Paper answers on any thread. */
+    static Set<Long> sentChunks(Player player) {
         NativeProps.players("Player.getSentChunkKeys");
         Set<Long> keys = new HashSet<>();
         var s = Native.scratch();
-        MemorySegment id = s.uuid(getUniqueId());
+        MemorySegment id = s.uuid(player.getUniqueId());
         Ctx.check(
                 Native.forEach(
                         sink -> SoulPlayers.sent_chunks(Ctx.current(), id, sink),

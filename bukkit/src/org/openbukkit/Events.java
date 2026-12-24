@@ -773,7 +773,7 @@ final class Events {
                 } else {
                     // Paper's configuration phase comes after the login, before the join
                     VConfigConnection connection = new VConfigConnection(profile, inet);
-                    Layer.server.pluginManager.callEvent(
+                    Layer.server.pluginManager.fire(
                             new io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent(
                                     connection));
                     if (connection.kick != null) {
@@ -1042,7 +1042,7 @@ final class Events {
             if (listens(io.papermc.paper.event.player.AsyncChatDecorateEvent.class) && API.get() == null) {
                 // Paper decorates the message first; a cancelled decoration leaves it as it is.
                 var decorate = new io.papermc.paper.event.player.AsyncChatDecorateEvent(player, message);
-                Layer.server.pluginManager.callEvent(decorate);
+                Layer.server.pluginManager.fire(decorate);
                 if (!decorate.isCancelled()) {
                     message = decorate.result();
                 }
@@ -1059,7 +1059,7 @@ final class Events {
                 if (asyncLegacy) {
                     AsyncPlayerChatEvent legacy = new AsyncPlayerChatEvent(async, player, line, recipients);
                     legacy.setCancelled(refused);
-                    Layer.server.pluginManager.callEvent(legacy);
+                    Layer.server.pluginManager.fire(legacy);
                     refused = legacy.isCancelled();
                     format = legacy.getFormat();
                     line = legacy.getMessage();
@@ -1070,7 +1070,7 @@ final class Events {
                     @SuppressWarnings("deprecation")
                     var sync = new org.bukkit.event.player.PlayerChatEvent(player, line, format, recipients);
                     sync.setCancelled(refused);
-                    Layer.server.pluginManager.callEvent(sync);
+                    Layer.server.pluginManager.fire(sync);
                     refused = sync.isCancelled();
                     format = sync.getFormat();
                     line = sync.getMessage();
@@ -1148,7 +1148,7 @@ final class Events {
                     event.originalMessage(),
                     event.signedMessage());
             chat.setCancelled(event.isCancelled());
-            Layer.server.pluginManager.callEvent(chat);
+            Layer.server.pluginManager.fire(chat);
             event.renderer(chat.renderer());
             event.message(chat.message());
             event.setCancelled(chat.isCancelled());
@@ -1326,7 +1326,7 @@ final class Events {
         }
         String text = args.substring(at);
         var event = new io.papermc.paper.event.player.AsyncChatCommandDecorateEvent(player, Component.text(text));
-        Layer.server.pluginManager.callEvent(event);
+        Layer.server.pluginManager.fire(event);
         if (event.isCancelled()) {
             return null;
         }

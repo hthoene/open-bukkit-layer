@@ -33,16 +33,21 @@ elif [[ "${1:-}" != --no-compile ]]; then
     fetch_minecraft
     compile_java "$BUILD/coverage/jvm" "" openbukkit-jvm/java/src
     compile_java "$BUILD/coverage/nms" "$CLASSPATH_LIBS:$CLASSPATH_MC" nms/src
-    compile_java "$BUILD/coverage/bukkit" "$BUILD/coverage/jvm:$BUILD/coverage/nms:$CLASSPATH_LIBS:$CLASSPATH_MC" bukkit/src
+    compile_java "$BUILD/coverage/plugin-apis" "$CLASSPATH_LIBS" plugin-apis/src
+    compile_java "$BUILD/coverage/bukkit" "$BUILD/coverage/jvm:$BUILD/coverage/nms:$BUILD/coverage/plugin-apis:$CLASSPATH_LIBS:$CLASSPATH_MC" bukkit/src
 fi
 if [[ "${1:-}" == --audit ]]; then
     BEHAVE="${2:-$BUILD/behave-test}"
     # The self tests on their own (the layer's classes above are without them).
-    compile_java "$BUILD/coverage/selftest" "$BUILD/coverage/jvm:$BUILD/coverage/nms:$CLASSES:$CLASSPATH_LIBS:$CLASSPATH_MC" \
+    compile_java "$BUILD/coverage/selftest" "$BUILD/coverage/jvm:$BUILD/coverage/nms:$BUILD/coverage/plugin-apis:$CLASSES:$CLASSPATH_LIBS:$CLASSPATH_MC" \
         bukkit/test
     EXAMPLE_SRC=()
+    # Not the ones built against more than the API: internals (below), packets, pluginapis, voicemute.
     for d in examples/*/src; do
-        [[ "$d" == examples/internals/src || "$d" == examples/packets/src ]] || EXAMPLE_SRC+=("$d")
+        case "$d" in
+            examples/internals/src | examples/packets/src | examples/pluginapis/src | examples/voicemute/src) ;;
+            *) EXAMPLE_SRC+=("$d") ;;
+        esac
     done
     # The behave plugin's generated event list (scripts/behave-test.sh) is only class literals.
     mkdir -p "$BUILD/coverage/behave-gen/org/openbukkit/examples/behave"

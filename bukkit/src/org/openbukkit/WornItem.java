@@ -140,7 +140,7 @@ final class WornItem implements VItemStack.Slots {
     @Override
     public String writeBack(int index, VItemStack stack, String before) {
         find();
-        if (replaced || !(((LivingEntity) who).getEquipment().getItem(slot) instanceof ItemStack now)) {
+        if (replaced || !(VEquipment.live((LivingEntity) who, slot) instanceof ItemStack now)) {
             return null;
         }
         VItemStack live = VItemStack.view(now);

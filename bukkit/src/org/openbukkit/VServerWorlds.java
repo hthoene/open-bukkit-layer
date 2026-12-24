@@ -164,24 +164,11 @@ public abstract class VServerWorlds extends VServerAccess {
         boolean keyed = !creator.key().getNamespace().equals(org.bukkit.NamespacedKey.MINECRAFT);
         String key =
                 keyed ? creator.key().asString() : "minecraft:" + creator.name().toLowerCase(Locale.ROOT);
-        World byKey = keyed ? getWorld(creator.key()) : null;
-        if (byKey != null) {
-            return byKey;
+        World loaded = loadedFor(creator, key, keyed);
+        if (loaded != null) {
+            return loaded;
         }
-        String name = creator.name();
-        World existing = getWorld(name);
-        if (existing != null && !keyed) {
-            // Two extra worlds of this name: the creator's own, which has another one here
-            KeptWorldNames kept = WorldNames.kept();
-            if (kept.of(key) == null || kept.of(((VWorld) existing).dimensionKey()) == null) {
-                return existing;
-            }
-            World own = getWorld(net.kyori.adventure.key.Key.key(key));
-            if (own != null) {
-                return own;
-            }
-        }
-        name = WorldNames.created(key, name, current());
+        String name = WorldNames.created(key, creator.name(), current());
         PaperRefusals.syncEvent("WorldInitEvent");
         if (creator.environment() == World.Environment.CUSTOM) {
             throw new IllegalArgumentException("Illegal dimension (" + creator.environment() + ")");
@@ -323,6 +310,23 @@ public abstract class VServerWorlds extends VServerAccess {
         if (world(id) != world) return null;
         pluginManager.callEvent(new org.bukkit.event.world.WorldLoadEvent(world));
         return world(id) == world ? world : null;
+    }
+
+    /** The loaded world {@code creator} means, whose dimension is {@code key}; null when it is a new one. */
+    private World loadedFor(org.bukkit.WorldCreator creator, String key, boolean keyed) {
+        if (keyed) {
+            return getWorld(creator.key());
+        }
+        World existing = getWorld(creator.name());
+        if (existing == null) {
+            return null;
+        }
+        // Two extra worlds of this name: the creator's own, which has another one here
+        KeptWorldNames kept = WorldNames.kept();
+        if (kept.of(key) == null || kept.of(((VWorld) existing).dimensionKey()) == null) {
+            return existing;
+        }
+        return getWorld(net.kyori.adventure.key.Key.key(key));
     }
 
     /**

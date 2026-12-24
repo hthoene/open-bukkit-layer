@@ -773,5 +773,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
     @Override
     public void updateCommands() {
         SoulCommands.update(Native.plugin, Native.scratch().uuid(uuid));
+        // All a permission plugin with a permissible of its own (LuckPerms) calls after a change.
+        Commands.permissionsChanged(uuid);
     }
 }

@@ -5,10 +5,26 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.73, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.74, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record VehicleMoveEvent: layout, size and field offsets. */
+    public static final class VehicleMoveEvent {
+        private VehicleMoveEvent() {}
+        public static final long SIZE = 112;
+        public static final long header = 0;
+        public static final long vehicle = 16;
+        public static final long from = 32;
+        public static final long to = 72;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("vehicle"),
+            SoulCore.Location.LAYOUT.withName("from"),
+            SoulCore.Location.LAYOUT.withName("to")).withName("VehicleMoveEvent");
+    }
 
     /** Record VehicleBlockEvent: layout, size and field offsets. */
     public static final class VehicleBlockEvent {
@@ -797,6 +813,17 @@ public abstract class SoulEventsPart4 {
             JAVA_INT.withName("handled"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Str.LAYOUT.withName("name")).withName("HandlersEvent");
+    }
+
+    /** Record WhitelistToggleEvent: layout, size and field offsets. */
+    public static final class WhitelistToggleEvent {
+        private WhitelistToggleEvent() {}
+        public static final long SIZE = 16;
+        public static final long header = 0;
+        public static final long on = 12;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            JAVA_INT.withName("on")).withName("WhitelistToggleEvent");
     }
 
     /** Record ReloadEvent: layout, size and field offsets. */

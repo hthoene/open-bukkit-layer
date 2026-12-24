@@ -527,7 +527,7 @@ final class SelfTestApi {
                         && VCustomInventory.menuType("CHEST", 9).equals("minecraft:generic_9x1")
                         && VCustomInventory.menuType("BARREL", 27).equals("minecraft:generic_9x3")
                         && VCustomInventory.menuType("ENDER_CHEST", 27).equals("minecraft:generic_9x3")
-                        && VCustomInventory.menuType("PLAYER", 41).equals("minecraft:generic_9x5")
+                        && VCustomInventory.menuType("PLAYER", 43).equals("minecraft:generic_9x4")
                         && VCustomInventory.menuType("HOPPER", 5).equals("minecraft:hopper")
                         && VCustomInventory.menuType("DROPPER", 9).equals("minecraft:generic_3x3")
                         && VCustomInventory.menuType("SHULKER_BOX", 27).equals("minecraft:shulker_box"),

@@ -58,6 +58,16 @@ public abstract class VCustomInventory extends VInventory {
                 };
     }
 
+    /**
+     * Whether Paper opens this inventory as its own {@code CraftContainer}: the menu shows its slots and
+     * a plain view, and nothing of the block works.
+     */
+    final boolean onlyScreen() {
+        return type == InventoryType.BEACON
+                || type == InventoryType.LECTERN
+                || VMenuTypes.workstation(menuType().substring("minecraft:".length())) != null;
+    }
+
     private Component defaultTitle() {
         return likeBlock() ? MenuLocks.containerName(type) : type.defaultTitle();
     }
@@ -148,6 +158,16 @@ public abstract class VCustomInventory extends VInventory {
             case "CRAFTER" -> "minecraft:crafter_3x3";
             case "HOPPER" -> "minecraft:hopper";
             case "SHULKER_BOX" -> "minecraft:shulker_box";
+            case "WORKBENCH" -> "minecraft:crafting";
+            case "ENCHANTING" -> "minecraft:enchantment";
+            case "ANVIL" -> "minecraft:anvil";
+            case "SMITHING", "SMITHING_NEW" -> "minecraft:smithing";
+            case "BEACON" -> "minecraft:beacon";
+            case "LOOM" -> "minecraft:loom";
+            case "CARTOGRAPHY" -> "minecraft:cartography_table";
+            case "GRINDSTONE" -> "minecraft:grindstone";
+            case "STONECUTTER" -> "minecraft:stonecutter";
+            case "PLAYER" -> "minecraft:generic_9x4";
             default -> "minecraft:generic_9x" + Math.max(1, Math.min(6, (size + 8) / 9));
         };
     }

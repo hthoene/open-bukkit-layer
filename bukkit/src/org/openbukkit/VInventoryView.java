@@ -50,10 +50,22 @@ public abstract class VInventoryView implements InventoryView {
 
     /** Tests the validator every tick while the view is open; false closes it ({@code CANT_USE}). */
     void watchValidator() {
-        var test = validator;
-        if (test == null) {
+        // Paper's lectern menu closes once its book is gone.
+        boolean lectern = this instanceof VMenuViews.Lectern && backing != null;
+        if (validator == null && !lectern) {
             return;
         }
+        java.util.function.Predicate<VPlayer> test = p -> {
+            if (lectern) {
+                ItemStack book = top.getItem(0);
+                if (book == null
+                        || !book.hasData(io.papermc.paper.datacomponent.DataComponentTypes.WRITABLE_BOOK_CONTENT)
+                                && !book.hasData(
+                                        io.papermc.paper.datacomponent.DataComponentTypes.WRITTEN_BOOK_CONTENT))
+                    return false;
+            }
+            return validator == null || validator.test(p);
+        };
         VScheduler.Task[] task = new VScheduler.Task[1];
         task[0] = Layer.server.scheduler.sync(
                 null,
@@ -127,7 +139,9 @@ public abstract class VInventoryView implements InventoryView {
             Class<VInventoryView> typed = top instanceof VMenuInventory m
                     ? (Class<VInventoryView>) VMenuViews.viewClass(m.menuType)
                     : top instanceof VCustomInventory custom
-                            ? (Class<VInventoryView>) VMenuViews.viewClass(custom.menuType())
+                            ? custom.onlyScreen()
+                                    ? null
+                                    : (Class<VInventoryView>) VMenuViews.viewClass(custom.menuType())
                             : top instanceof VBlockInventory block && block.menuType() != null
                                     ? (Class<VInventoryView>) VMenuViews.viewClass(block.menuType())
                                     : null;

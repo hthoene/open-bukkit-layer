@@ -507,6 +507,19 @@ final class Commands {
         }
     }
 
+    /**
+     * Tells the server's own plugins that any permission of the player may have changed
+     * (PERMISSIONS_CHANGED), once per tick however often it is called. The command tree goes out
+     * only when a plugin calls {@code Player.updateCommands}, as on Paper. Servers before commands
+     * 1.12 have no such call; without the provider's place (another plugin has it) the server
+     * refuses it, as Bukkit's permissions do not count there.
+     */
+    static void permissionsChanged(UUID player) {
+        if (SoulCommands.hostMinor() >= 12) {
+            SoulCommands.permissions_changed(Native.plugin, Native.scratch().uuid(player), 0);
+        }
+    }
+
     private static int permission(MemorySegment user, MemorySegment uuid, MemorySegment node, MemorySegment out) {
         return permissionWithLocation(user, uuid, node, MemorySegment.NULL, out);
     }

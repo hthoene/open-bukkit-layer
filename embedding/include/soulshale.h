@@ -6517,6 +6517,16 @@ struct SoulItemMoveEvent {
      * Since 1.75. The copper golem that moves the items (`Uuid::NIL` for none).
      */
     SoulUuid entity;
+    /**
+     * Since 1.76. The entity the source container belongs to: a chest or hopper minecart
+     * or a chest boat (`Uuid::NIL` for a block).
+     */
+    SoulUuid from_entity;
+    /**
+     * Since 1.76. The entity the target container belongs to (`Uuid::NIL` for a block);
+     * for a hopper minecart that takes an item the same as `minecart`.
+     */
+    SoulUuid to_entity;
 };
 
 /**
@@ -16753,7 +16763,7 @@ struct SoulItems {
 /* Tier: common. */
 #define SOUL_INVENTORIES_NAME "soulshale.inventories"
 #define SOUL_INVENTORIES_MAJOR 1
-#define SOUL_INVENTORIES_MINOR 14
+#define SOUL_INVENTORIES_MINOR 15
 struct SoulInventories {
     uint32_t size;
     uint16_t major;
@@ -17000,6 +17010,13 @@ struct SoulInventories {
      * `ADVANCES`.
      */
     SoulStatus (*give_outcome)(SoulContext *ctx, SoulUuid player, SoulItems_ItemStack stacks, uint32_t *out);
+    /**
+     * Since 1.15. `set_slot` with the stack that lies there, only changed
+     * (Bukkit's `ItemStack.setAmount` of a stack in an inventory): an item use that runs
+     * eats, shoots with or wears the changed stack. `set_slot` puts another stack there,
+     * which such a use leaves alone.
+     */
+    SoulStatus (*change_slot)(SoulContext *ctx, SoulUuid holder, SoulStr slot, SoulItemStack stack);
 };
 
 /**

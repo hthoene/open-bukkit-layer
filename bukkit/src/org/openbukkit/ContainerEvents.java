@@ -20,6 +20,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.Container;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.BlockExpEvent;
@@ -34,6 +35,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
+import org.bukkit.inventory.BlockInventoryHolder;
 import org.bukkit.inventory.BrewerInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -197,7 +199,7 @@ final class ContainerEvents {
         });
     }
 
-    /** The inventory at a position: a container block's, else the hopper minecart's. */
+    /** The inventory at a position: a container block's, else that of the cart or boat there, else the hopper minecart's. */
     static Inventory inventoryAt(VWorld w, MemorySegment e, long offset, Entity minecart) {
         Block b = w.getBlockAt(
                 (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.x)),
@@ -206,7 +208,51 @@ final class ContainerEvents {
         if (b.getState() instanceof Container c) {
             return c.getInventory();
         }
+        if (minecart != null && at(minecart, e, offset)) {
+            return minecart instanceof InventoryHolder h ? h.getInventory() : null;
+        }
+        for (Entity there : w.getNearbyEntities(org.bukkit.util.BoundingBox.of(b))) {
+            if (there instanceof InventoryHolder h && !(there instanceof LivingEntity) && at(there, e, offset)) {
+                return h.getInventory();
+            }
+        }
         return minecart instanceof InventoryHolder h ? h.getInventory() : null;
+    }
+
+    /** The composter an item goes into, with one empty slot as on Paper; what a plugin puts there stays out of the block. */
+    private static final class Composter implements BlockInventoryHolder {
+        private final Block block;
+        private final Inventory inventory = VCustomInventory.create(InventoryType.COMPOSTER, 1, this, null);
+
+        private Composter(Block block) {
+            this.block = block;
+            inventory.setMaxStackSize(1);
+        }
+
+        static Inventory at(VWorld w, MemorySegment e) {
+            Block b = w.getBlockAt(
+                    (int) Math.floor(e.get(JAVA_DOUBLE, SoulEvents.ItemMoveEvent.to + SoulCore.Vec3.x)),
+                    (int) Math.floor(e.get(JAVA_DOUBLE, SoulEvents.ItemMoveEvent.to + SoulCore.Vec3.y)),
+                    (int) Math.floor(e.get(JAVA_DOUBLE, SoulEvents.ItemMoveEvent.to + SoulCore.Vec3.z)));
+            return b.getType() == org.bukkit.Material.COMPOSTER ? new Composter(b).inventory : null;
+        }
+
+        @Override
+        public Block getBlock() {
+            return block;
+        }
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+    }
+
+    /** Whether an entity stands exactly at a position of the event. */
+    private static boolean at(Entity entity, MemorySegment e, long offset) {
+        return entity.getX() == e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.x)
+                && entity.getY() == e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.y)
+                && entity.getZ() == e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.z);
     }
 
     /**
@@ -225,14 +271,19 @@ final class ContainerEvents {
         Entity minecart = cart.equals(WorldEvents.NIL) ? null : WorldEvents.entity(w, cart, null);
         Inventory from = inventoryAt(w, e, SoulEvents.ItemMoveEvent.from, minecart);
         Inventory to = inventoryAt(w, e, SoulEvents.ItemMoveEvent.to, minecart);
+        if (to == null) {
+            to = Composter.at(w, e);
+        }
         if (from == null || to == null) {
             return null;
         }
-        // A dropper pushes its item into the container in front (no hopper transfer to prepare).
-        boolean dropper = from.getType() == InventoryType.DROPPER;
-        boolean sourceMoves = dropper || from.getType() == InventoryType.HOPPER && to.getType() != InventoryType.HOPPER;
+        // A dropper or crafter pushes into the container in front (no hopper transfer to prepare).
+        boolean ejects = from.getType() == InventoryType.DROPPER || from.getType() == InventoryType.CRAFTER;
+        boolean sourceMoves = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.ItemMoveEvent.SIZE
+                ? e.get(JAVA_INT, SoulEvents.ItemMoveEvent.pushed) != 0
+                : ejects || from.getType() == InventoryType.HOPPER && to.getType() != InventoryType.HOPPER;
         ItemStack item = WorldEvents.stack(e, SoulEvents.ItemMoveEvent.item);
-        if (prepare && !dropper) {
+        if (prepare && !(ejects && sourceMoves)) {
             PrepareHopperTransferEvent pre = new PrepareHopperTransferEvent(from, to, sourceMoves);
             Layer.server.pluginManager.callEvent(pre);
             int slot = firstSlot(from, item);

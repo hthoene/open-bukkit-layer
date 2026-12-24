@@ -103,6 +103,11 @@ LIGHTER = ((0, "iron_ingot", 1), (1, "flint", 1))
 HONEY = tuple((slot, "honey_bottle", 2) for slot in (0, 1, 3, 4))
 
 
+IN_FRONT = ("setblock 1 200 0 barrel",)
+DROPPER_DOWN = 'setblock 1 200 1 dropper[facing=down]{Items:[{Slot:0b,id:"minecraft:stone",count:2}]}'
+DROPS_ONE = ("con setblock 1 201 1 redstone_block",)
+
+
 # A lectern at 1 200 1 with a book of three pages, and what is where afterwards.
 LECTERN_EVENTS = ("PlayerTakeLecternBookEvent", "PlayerInsertLecternBookEvent", "PlayerLecternPageChangeEvent")
 PAGES = '"minecraft:writable_book",components:{"minecraft:writable_book_content":{pages:["a","b","c"]}}'
@@ -1795,6 +1800,46 @@ SCENARIOS = [
         ("kept-moved", "air", LOGS, ("dugItems setItem 0 AIR", "dugItems setItem 4 OAK_LOGx2")),
         ("kept-added", "air", HONEY, ("dugItems setItem 8 DIRTx2",)),
         ("kept-rest", "barrel", HONEY, ("dugItems getItem 0",)))],
+    # What a crafter puts into the container in front, once per stack (result, then each remainder), and what a listener makes of it.
+    # out-gone-*: it takes the ingredients meanwhile, Paper ejects the result all the same (behave-known.txt).
+    *[{"name": f"crafter-out-{name}", "distinct": True, "events": ("CrafterCraftEvent", "InventoryMoveItemEvent"), "steps": [
+        "con gamemode spectator @a", "con kill @e[type=item]", *("con " + c for c in front), "con setblock 1 200 1 crafter[orientation=" + (
+            "down_east" if below else "north_up") + "]{Items:[" + ",".join(f'{{Slot:{i}b,id:"minecraft:{item}",count:{n}}}' for i, item, n in slots) + "]}",
+        *([inside(event, *calls)] if calls else []), "con setblock 1 201 1 redstone_block", "wait 1",
+        *(f"bh call lying crafter-out-{name} {at}" for at in ("1,200,1", "1,199,1" if below else "1,200,0")), "con setblock 1 201 1 air",
+        "con data merge block 1 200 1 {Items:[]}", "con setblock 1 200 1 air", "con setblock 1 200 0 air", "con setblock 1 199 1 stone",
+        "con kill @e[tag=bgone]", "con kill @e[type=item]"]}
+      for name, front, below, slots, event, calls in (
+        ("plain", IN_FRONT, 0, LOGS, "", ()), ("rest", IN_FRONT, 0, HONEY, "", ()),
+        ("hopper", ("setblock 1 200 0 hopper",), 0, LOGS, "", ()), ("crafter", ("setblock 1 200 0 crafter",), 0, LOGS, "", ()),
+        ("double", ("setblock 1 200 0 chest[type=left]", "setblock 2 200 0 chest[type=right]"), 0, LOGS, "", ()),
+        ("cart", ('summon chest_minecart 1.5 200 0.5 {Tags:["bgone"],NoGravity:1b}',), 0, LOGS, "", ()),
+        ("composter", ("setblock 1 199 1 composter",), 1, ((0, "hay_block", 2),), "", ()),
+        ("full", ('setblock 1 200 0 dropper{Items:[' + ",".join(f'{{Slot:{i}b,id:"minecraft:oak_planks",count:{62 if i == 4 else 64}}}' for i in range(9)) + "]}",), 0, LOGS, "", ()),
+        *((f"{name}", IN_FRONT, 0, slots, "InventoryMoveItemEvent", calls) for name, slots, calls in (
+            ("cancel", LOGS, ("cancel",)), ("item", LOGS, ("event setItem DIAMONDx2",)), ("empty", LOGS, ("event setItem AIR",)),
+            ("item-cancel", LOGS, ("event setItem DIAMONDx2", "cancel")), ("cancel-rest", HONEY, ("cancel",)),
+            ("reads", LOGS, ("dugItems getItem 0", "event getItem", "event getInitiator")),
+            ("no-container", LOGS, ("@block=1,200,0 setType AIR",)),
+            ("gone", LOGS, ("dugItems setItem 0 AIR", f"{DROP} OAK_LOGx2")), ("gone-first", LOGS, (f"{DROP} OAK_LOGx2", "dugItems setItem 0 AIR")),
+            ("gone-cancel", LOGS, ("dugItems setItem 0 AIR", f"{DROP} OAK_LOGx2", "cancel")),
+            ("gone-part", HONEY, ("dugItems setItem 4 AIR", f"{DROP} HONEY_BOTTLEx2")),
+            ("kept-fewer", LOGS, ("dugItems setItem 0 OAK_LOG", f"{DROP} OAK_LOG")))),
+        ("spawn-reads", ("setblock 1 200 0 air",), 0, LOGS, "ItemSpawnEvent", ("dugItems getItem 0",)))],
+    # Who moves the item, and into or out of what: droppers, hoppers and carts.
+    *[{"name": f"move-by-{name}", "distinct": True, "events": ("InventoryMoveItemEvent",), "steps": [
+        "con gamemode spectator @a", "con kill @e[type=item]", *("con " + c for c in blocks),
+        *([inside("InventoryMoveItemEvent", *calls)] if calls else []), *step, "wait 1", *(f"bh call lying move-by-{name} {at}" for at in ("1,200,1", "1,199,1", "1,200,0")),
+        "con setblock 1 201 1 air", "con kill @e[tag=bgone]", *(f"con data merge block 1 {y} 1 {{Items:[]}}" for y in (199, 200)),
+        "con setblock 1 200 1 air", "con setblock 1 200 0 air", "con setblock 1 199 1 stone", "con kill @e[type=item]"]}
+      for name, blocks, calls, step in (
+        ("dropper", ("setblock 1 199 1 barrel", DROPPER_DOWN), (), DROPS_ONE),
+        ("dropper-cancel", ("setblock 1 199 1 barrel", DROPPER_DOWN), ("cancel",), DROPS_ONE),
+        ("dropper-gone", ("setblock 1 199 1 barrel", DROPPER_DOWN), ("dugItems setItem 0 AIR", f"{DROP} STONEx2"), DROPS_ONE),
+        ("dropper-hopper", ("setblock 1 200 0 hopper", DROPPER_DOWN.replace("down", "north")), (), DROPS_ONE),
+        ("dropper-cart", ("setblock 1 199 1 air", 'summon chest_minecart 1.5 199 1.5 {Tags:["bgone"],NoGravity:1b}', DROPPER_DOWN), (), DROPS_ONE),
+        ("hopper-dropper", (DROPPER_DOWN,), (), ("con setblock 1 199 1 hopper",)),
+        ("hopper-hopper", ("setblock 1 200 0 hopper",), (), ('con setblock 1 200 1 hopper[facing=north]{Items:[{Slot:0b,id:"minecraft:stone",count:2}]}',)))],
     # A listener takes the ingredients of what a player takes out of a crafting table or stonecutter and drops them.
     *[{"name": f"taken-{kind}-{how}{first}", "events": ("CraftItemEvent", "InventoryClickEvent"), "steps": [
         "con kill @e[type=item]", survival(), "bh call playerInventory clear", f"con setblock 1 200 1 {block}", "a !use 1 200 1 1", "wait 0.5",

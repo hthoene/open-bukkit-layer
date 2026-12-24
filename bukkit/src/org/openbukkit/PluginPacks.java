@@ -61,7 +61,7 @@ final class PluginPacks {
     /** Before plugins are created: what they put into the folder from now on, Paper finds at the first reload. */
     static void beforePlugins() {
         try {
-            found = Native.loads > 1 || SoulData.hostMinor() < 9 ? null : names();
+            found = Native.loads > 1 || SoulData.hostMinor() < 10 ? null : names();
         } catch (java.io.UncheckedIOException e) {
             found = null; // no pack is told from another: the start loads them all
         }

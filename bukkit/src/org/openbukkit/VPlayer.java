@@ -45,7 +45,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     private String displayName;
     private Component displayComponent;
-    private String listName;
+    private Component listName;
     private final long joined = System.currentTimeMillis();
     /** Counts the arrivals of players in their worlds ({@link #arrival}). */
     private static final java.util.concurrent.atomic.AtomicLong ARRIVALS = new java.util.concurrent.atomic.AtomicLong();
@@ -234,13 +234,12 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public String getPlayerListName() {
-        return listName != null ? listName : name;
+        return listName != null ? Texts.toLegacy(listName) : name;
     }
 
     @Override
     public void setPlayerListName(String name) {
-        listName = name;
-        sendListName(name == null ? null : Texts.legacyJson(name));
+        playerListName(name == null || name.isEmpty() || name.equals(this.name) ? null : Texts.fromString(name));
     }
 
     /** {@code players.set_list_name}: everyone's player list shows it (null: the name). */
@@ -293,13 +292,12 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public Component playerListName() {
-        return LegacyComponentSerializer.legacySection().deserialize(getPlayerListName());
+        return listName != null ? listName : Component.text(name);
     }
 
     @Override
     public void playerListName(Component name) {
-        listName =
-                name == null ? null : LegacyComponentSerializer.legacySection().serialize(name);
+        listName = name;
         sendListName(name == null ? null : Texts.json(name));
     }
 
@@ -448,7 +446,9 @@ public abstract class VPlayer extends VPlayerDisplay
         PaperRefusals.PLAYER_KICK.check();
         var s = Native.scratch();
         SoulPlayers.kick(
-                Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(reason == null ? "" : reason)));
+                Native.plugin,
+                s.uuid(uuid),
+                EntityApi.json(s, Texts.json(Texts.fromText(reason == null ? "" : reason))));
     }
 
     @Override

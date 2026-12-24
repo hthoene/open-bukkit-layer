@@ -599,8 +599,8 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         java.util.Set<org.bukkit.entity.Player> result = new java.util.HashSet<>();
         for (UUID id : ids) {
             VPlayer player = Layer.server.players.get(id);
-            if (player == null) throw new IllegalStateException("Tracked player is unavailable");
-            if (player != this) {
+            // One that is leaving: Paper's tracker has let go of it.
+            if (player != null && player != this) {
                 result.add(player);
             }
         }

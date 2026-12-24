@@ -60,6 +60,9 @@ final class PaperEvents {
     static final int MENU_PLAYER_LEFT = 16;
     static final int MENU_UNUSABLE = 32;
 
+    /** A handler of the event may open and close menus at once ({@code menu_flag.CHANGES} of events 1.76). */
+    static final int MENU_CHANGES = 64;
+
     /** The items whose use throws a projectile ({@code PLAYER_LAUNCH_PROJECTILE}). */
     private static final Set<Material> THROWN = Set.of(
             Material.SNOWBALL,
@@ -138,7 +141,8 @@ final class PaperEvents {
                 if (!event.isCancelled()) {
                     for (Item item : event.getItems()) now.add(item.getItemStack());
                 }
-                boolean modified = event.isCancelled() || !event.getItems().equals(before) || !now.equals(stacks);
+                boolean modified =
+                        event.isCancelled() || !event.getItems().equals(before) || !VItemStack.unchanged(now, stacks);
                 if (changed || modified) {
                     WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BlockDropEvent.drops_out), now);
                 }

@@ -31,10 +31,10 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
         if (message == null) {
             return;
         }
-        if (message.indexOf('§') < 0) {
+        if (message.indexOf('§') < 0 && message.indexOf('.') < 0) {
             send(message, SoulCore.TEXT_FORMAT_PLAIN);
         } else {
-            send(Texts.legacyJson(message), SoulCore.TEXT_FORMAT_JSON);
+            send(Texts.json(Texts.fromText(message)), SoulCore.TEXT_FORMAT_JSON);
         }
     }
 
@@ -242,9 +242,11 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
         spec.fill((byte) 0);
         spec.set(JAVA_INT, SoulPlayers.TitleSpec.size, (int) SoulPlayers.TitleSpec.SIZE);
         spec.asSlice(SoulPlayers.TitleSpec.title, SoulCore.Text.SIZE)
-                .copyFrom(EntityApi.json(s, title == null || title.isEmpty() ? "" : Texts.legacyJson(title)));
+                .copyFrom(
+                        EntityApi.json(s, title == null || title.isEmpty() ? "" : Texts.json(Texts.fromString(title))));
         spec.asSlice(SoulPlayers.TitleSpec.subtitle, SoulCore.Text.SIZE)
-                .copyFrom(EntityApi.json(s, subtitle == null || subtitle.isEmpty() ? "" : Texts.legacyJson(subtitle)));
+                .copyFrom(EntityApi.json(
+                        s, subtitle == null || subtitle.isEmpty() ? "" : Texts.json(Texts.fromString(subtitle))));
         spec.set(JAVA_INT, SoulPlayers.TitleSpec.fade_in_ticks, fadeIn < 0 ? 10 : fadeIn);
         spec.set(JAVA_INT, SoulPlayers.TitleSpec.stay_ticks, stay < 0 ? 70 : stay);
         spec.set(JAVA_INT, SoulPlayers.TitleSpec.fade_out_ticks, fadeOut < 0 ? 20 : fadeOut);
@@ -254,9 +256,12 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
     @Override
     @SuppressWarnings("deprecation")
     public void sendActionBar(String message) {
+        if (message == null || message.isEmpty()) {
+            return;
+        }
         var s = Native.scratch();
         SoulPlayers.send_action_bar(
-                Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(message == null ? "" : message)));
+                Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.json(Texts.fromString(message))));
     }
 
     // ----- Adventure's boss bars (VBossBars sends them)

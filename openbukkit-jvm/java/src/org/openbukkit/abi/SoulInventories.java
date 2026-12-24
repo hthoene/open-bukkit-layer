@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.inventories 1.13: its constants, records and functions. */
+/** Interface soulshale.inventories 1.14: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulInventories {
     private SoulInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 13;
+    public static final int VERSION_MINOR = 14;
 
     // Constants holder.
     public static final int HOLDER_ENTITY = 1;
@@ -23,6 +23,7 @@ public final class SoulInventories {
     public static final int HOLDER_BLOCK_ENTITY = 3;
     public static final int HOLDER_CONTAINER = 4;
     public static final int HOLDER_MENU = 5;
+    public static final int HOLDER_OWN_MENU = 6;
 
     // Constants give_effect.
     public static final int GIVE_EFFECT_LEFT_OVER = 1;
@@ -162,7 +163,7 @@ public final class SoulInventories {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.inventories";
     public static final int MAJOR = 1;
-    public static final int MINOR = 13;
+    public static final int MINOR = 14;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

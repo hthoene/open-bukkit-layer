@@ -423,11 +423,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
     @Override
     @SuppressWarnings("deprecation")
     public org.bukkit.inventory.Merchant createMerchant(String title) {
-        return new VMerchant(
-                title == null
-                        ? null
-                        : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
-                                .deserialize(title));
+        return new VMerchant(title == null ? null : Texts.fromString(title));
     }
 
     // ----- Explorer maps

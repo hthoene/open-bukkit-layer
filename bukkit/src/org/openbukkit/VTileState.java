@@ -298,12 +298,17 @@ public abstract class VTileState
         Component c = customName();
         return c == null
                 ? null
-                : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
-                        .serialize(c);
+                : this instanceof org.bukkit.block.Banner
+                        ? net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+                                .serialize(c)
+                        : Texts.toLegacy(c);
     }
 
     public void setCustomName(String name) {
-        customName(name == null ? null : Texts.legacy(name));
+        customName(
+                name == null || name.isEmpty()
+                        ? null
+                        : this instanceof org.bukkit.block.Banner ? Texts.legacy(name) : Texts.fromString(name));
     }
 
     /** The lock: Vanilla's item predicate a key must match; an empty one is no lock. */

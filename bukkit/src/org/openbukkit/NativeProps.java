@@ -69,6 +69,7 @@ final class NativeProps {
         static final boolean EVENTS_59 = on(SoulEvents.NAME, SoulEvents.MAJOR, 59);
         static final boolean EVENTS_63 = on(SoulEvents.NAME, SoulEvents.MAJOR, 63);
         static final boolean EVENTS_65 = on(SoulEvents.NAME, SoulEvents.MAJOR, 65);
+        static final boolean EVENTS_75 = on(SoulEvents.NAME, SoulEvents.MAJOR, 75);
         static final boolean ENTITIES_27 = on(SoulEntities.NAME, SoulEntities.MAJOR, 27);
         static final boolean ENTITIES_28 = on(SoulEntities.NAME, SoulEntities.MAJOR, 28);
         static final boolean BLOCKS_16 = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 16);
@@ -276,6 +277,14 @@ final class NativeProps {
     /** Events 1.65: the experience of furnaces and grindstones without a {@code FURNACE_EXTRACT} has its event. */
     static boolean hasEvents65() {
         return Has.EVENTS_65;
+    }
+
+    /**
+     * Events 1.75: the push of an explosion or a mace, what set off TNT itself, the bolt of a
+     * transformation, breeding with an egg, and what the layer must not report (a golem's items).
+     */
+    static boolean hasEvents75() {
+        return Has.EVENTS_75;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

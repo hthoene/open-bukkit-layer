@@ -24,6 +24,7 @@ import io.papermc.paper.event.block.PlayerShearBlockEvent;
 import io.papermc.paper.event.block.TargetHitEvent;
 import io.papermc.paper.event.block.VaultChangeStateEvent;
 import io.papermc.paper.event.entity.EntityCompostItemEvent;
+import io.papermc.paper.event.entity.EntityIgniteEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -89,6 +90,7 @@ final class BlockSystemEvents {
         m.put(BellResonateEvent.class, SoulEvents.EVENT_BELL_RESONATE);
         m.put(BellRevealRaiderEvent.class, SoulEvents.EVENT_BELL_RESONATE);
         m.put(TNTPrimeEvent.class, SoulEvents.EVENT_TNT_PRIME);
+        m.put(EntityIgniteEvent.class, SoulEvents.EVENT_TNT_PRIME);
         m.put(com.destroystokyo.paper.event.block.TNTPrimeEvent.class, SoulEvents.EVENT_TNT_PRIME);
         m.put(SpongeAbsorbEvent.class, SoulEvents.EVENT_SPONGE_ABSORB);
         m.put(MoistureChangeEvent.class, SoulEvents.EVENT_MOISTURE_CHANGE);
@@ -304,18 +306,37 @@ final class BlockSystemEvents {
         return fire.apart();
     }
 
+    /** A sulfur cube whose swallowed TNT is about to be lit: no TNT event, as on Paper. */
+    private static Events.State ignite(MemorySegment e, VWorld w, UUID cube) {
+        if (!Events.listens(EntityIgniteEvent.class) || !(WorldEvents.entity(w, cube, null) instanceof Entity who)) {
+            return null;
+        }
+        int fuse = e.get(JAVA_INT, SoulEvents.TntPrimeEvent.fuse);
+        var event = new EntityIgniteEvent(who, fuse);
+        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.TntPrimeEvent.fuse, event.getFuseTime()))
+                .follows(JAVA_INT, SoulEvents.TntPrimeEvent.fuse, v -> event.setFuseTime(Math.max(1, (int) v)));
+    }
+
     private static Events.State tnt(MemorySegment e) {
         VWorld w = w(e, SoulEvents.TntPrimeEvent.world);
+        boolean named = NativeProps.hasEvents75();
+        if (w != null && named && !uuid(e, SoulEvents.TntPrimeEvent.cube).equals(WorldEvents.NIL)) {
+            return ignite(e, w, uuid(e, SoulEvents.TntPrimeEvent.cube));
+        }
         if (w == null
                 || !EventStates.listens(TNTPrimeEvent.class, com.destroystokyo.paper.event.block.TNTPrimeEvent.class)) {
             return null;
         }
         Block block = block(w, pos(e, SoulEvents.TntPrimeEvent.pos));
-        Entity entity = WorldEvents.entity(w, uuid(e, SoulEvents.TntPrimeEvent.entity), null);
+        int cause = e.get(JAVA_INT, SoulEvents.TntPrimeEvent.cause);
+        // Paper names the exploding entity or the projectile, not who is behind it.
+        boolean direct =
+                named && (cause == SoulEvents.TNT_CAUSE_EXPLOSION || cause == SoulEvents.TNT_CAUSE_PROJECTILE);
+        Entity entity = WorldEvents.entity(
+                w, uuid(e, direct ? SoulEvents.TntPrimeEvent.direct : SoulEvents.TntPrimeEvent.entity), null);
         Block source = e.get(JAVA_INT, SoulEvents.TntPrimeEvent.has_source) != 0
                 ? block(w, pos(e, SoulEvents.TntPrimeEvent.source))
                 : null;
-        int cause = e.get(JAVA_INT, SoulEvents.TntPrimeEvent.cause);
         TNTPrimeEvent.PrimeCause primeCause = switch (cause) {
             case SoulEvents.TNT_CAUSE_REDSTONE -> TNTPrimeEvent.PrimeCause.REDSTONE;
             case SoulEvents.TNT_CAUSE_PLAYER -> TNTPrimeEvent.PrimeCause.PLAYER;
@@ -329,17 +350,12 @@ final class BlockSystemEvents {
         if (Events.listens(TNTPrimeEvent.class)) {
             events.add(new TNTPrimeEvent(block, primeCause, entity, source));
         }
-        if (Events.listens(com.destroystokyo.paper.event.block.TNTPrimeEvent.class)) {
-            var reason = switch (cause) {
-                case SoulEvents.TNT_CAUSE_REDSTONE ->
-                    com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.REDSTONE;
-                case SoulEvents.TNT_CAUSE_EXPLOSION ->
-                    com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.EXPLOSION;
-                case SoulEvents.TNT_CAUSE_PROJECTILE ->
-                    com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.PROJECTILE;
-                case SoulEvents.TNT_CAUSE_PLAYER -> com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.ITEM;
-                default -> com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.FIRE;
-            };
+        // Paper's older event comes only for fire and for what a dragon flies through.
+        if ((cause == SoulEvents.TNT_CAUSE_FIRE || entity instanceof org.bukkit.entity.EnderDragon)
+                && Events.listens(com.destroystokyo.paper.event.block.TNTPrimeEvent.class)) {
+            var reason = cause == SoulEvents.TNT_CAUSE_FIRE
+                    ? com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.FIRE
+                    : com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.EXPLOSION;
             events.add(new com.destroystokyo.paper.event.block.TNTPrimeEvent(block, reason, entity));
         }
         return new EventStates.Fire(e, events, null);

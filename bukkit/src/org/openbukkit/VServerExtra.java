@@ -388,6 +388,9 @@ public abstract class VServerExtra implements Server, VServerPaper {
 
     @Override
     public void setWhitelistEnforced(boolean value) {
+        if (Api.setting(SoulServer.SERVER_SETTING_WHITELIST_ENFORCED, value ? 1 : 0, "Server.setWhitelistEnforced")) {
+            return;
+        }
         Ctx.check(SoulServer.set_whitelist_enforced(Native.plugin, value ? 1 : 0), "Server.setWhitelistEnforced");
     }
 

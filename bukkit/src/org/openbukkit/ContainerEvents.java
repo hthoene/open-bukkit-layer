@@ -285,7 +285,8 @@ final class ContainerEvents {
         if (w == null || !prepare && !Events.listens(InventoryMoveItemEvent.class)) {
             return null;
         }
-        if (NativeProps.hasEvents75() && !uuid(e, SoulEvents.ItemMoveEvent.entity).equals(WorldEvents.NIL)) {
+        if (NativeProps.hasEvents75()
+                && !uuid(e, SoulEvents.ItemMoveEvent.entity).equals(WorldEvents.NIL)) {
             return null; // Paper has no event for what a copper golem carries
         }
         UUID cart = uuid(e, SoulEvents.ItemMoveEvent.minecart);

@@ -330,8 +330,7 @@ final class BlockSystemEvents {
         Block block = block(w, pos(e, SoulEvents.TntPrimeEvent.pos));
         int cause = e.get(JAVA_INT, SoulEvents.TntPrimeEvent.cause);
         // Paper names the exploding entity or the projectile, not who is behind it.
-        boolean direct =
-                named && (cause == SoulEvents.TNT_CAUSE_EXPLOSION || cause == SoulEvents.TNT_CAUSE_PROJECTILE);
+        boolean direct = named && (cause == SoulEvents.TNT_CAUSE_EXPLOSION || cause == SoulEvents.TNT_CAUSE_PROJECTILE);
         Entity entity = WorldEvents.entity(
                 w, uuid(e, direct ? SoulEvents.TntPrimeEvent.direct : SoulEvents.TntPrimeEvent.entity), null);
         Block source = e.get(JAVA_INT, SoulEvents.TntPrimeEvent.has_source) != 0

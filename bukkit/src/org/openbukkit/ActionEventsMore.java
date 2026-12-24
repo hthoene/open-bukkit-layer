@@ -217,10 +217,7 @@ final class ActionEventsMore {
                 return null;
             }
             var event = new io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent(
-                    a.entity(),
-                    io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.PUSH,
-                    a.other(),
-                    push.clone());
+                    a.entity(), io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.PUSH, a.other(), push.clone());
             return EventStates.Fire.of(a.e(), event, () -> a.to(event.getKnockback()));
         }
         boolean explosion = a.cause() == SoulEvents.KNOCKBACK_CAUSE_EXPLOSION;

@@ -35,6 +35,7 @@ import org.bukkit.event.hanging.HangingEvent;
 import org.bukkit.event.player.PlayerEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.event.vehicle.VehicleEvent;
+import org.bukkit.event.world.ChunkEvent;
 
 /**
  * Records every event of the Paper API: at start it finds all event classes of the API jar that
@@ -113,7 +114,7 @@ final class Recorder implements Listener {
 
     final Set<String> registered = new TreeSet<>();
     final Set<String> seen = ConcurrentHashMap.newKeySet();
-    /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>", "cancel+set:<method>:<value>", "call:<target>:<method>[:<arg>...]", several joined by "+", "cancel" among them cancels the event, "result:<material>" for PrepareItemCraftEvent, "use:<block result>:<item result>" for PlayerInteractEvent); "at:<x>,<y>,<z>:" before it waits for the event of that block. */
+    /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>", "cancel+set:<method>:<value>", "call:<target>:<method>[:<arg>...]", several joined by "+", "cancel" among them cancels the event, "result:<material>" for PrepareItemCraftEvent, "use:<block result>:<item result>" for PlayerInteractEvent); "at:<x>,<y>,<z>:" before it waits for the event of that block or its chunk. */
     final Map<String, String> policy = new ConcurrentHashMap<>();
 
     Recorder(BehavePlugin plugin) {
@@ -200,6 +201,18 @@ final class Recorder implements Listener {
         return out;
     }
 
+    /** Whether an event is about the block {@code "x,y,z"}, or about its chunk. */
+    private static boolean about(Event e, String at) {
+        if (e instanceof BlockEvent b) {
+            return at.equals(b.getBlock().getX() + "," + b.getBlock().getY() + ","
+                    + b.getBlock().getZ());
+        }
+        String[] p = at.split(",");
+        return e instanceof ChunkEvent c
+                && c.getChunk().getX() == Integer.parseInt(p[0]) >> 4
+                && c.getChunk().getZ() == Integer.parseInt(p[2]) >> 4;
+    }
+
     private void mutate(Event e) {
         String name = Norm.eventName(e.getClass());
         String p = policy.get(name);
@@ -208,9 +221,7 @@ final class Recorder implements Listener {
         }
         if (p.startsWith("at:")) {
             String[] parts = p.split(":", 3);
-            if (!(e instanceof BlockEvent b)
-                    || !parts[1].equals(b.getBlock().getX() + "," + b.getBlock().getY() + ","
-                            + b.getBlock().getZ())) {
+            if (!about(e, parts[1])) {
                 return;
             }
             p = parts[2];

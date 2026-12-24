@@ -476,7 +476,11 @@ final class WorldEvents {
             };
             UUID who = uuid(e, SoulEvents.IgniteEvent.player);
             Entity igniter = entity(w, who.equals(NIL) ? uuid(e, SoulEvents.IgniteEvent.entity) : who, null);
-            return new Simple(e, new BlockIgniteEvent(block(w, pos(e, SoulEvents.IgniteEvent.pos)), cause, igniter));
+            boolean lit = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.IgniteEvent.SIZE
+                    && e.get(JAVA_INT, SoulEvents.IgniteEvent.has_source) != 0;
+            Block source = lit ? block(w, pos(e, SoulEvents.IgniteEvent.source)) : null;
+            return new Simple(
+                    e, new BlockIgniteEvent(block(w, pos(e, SoulEvents.IgniteEvent.pos)), cause, igniter, source));
         }
 
         static Simple burn(MemorySegment e) {
@@ -805,7 +809,7 @@ final class WorldEvents {
                                 damager, victim, cause, built, m.values(), m.functions(), critical)
                         : new EntityDamageByEntityEvent(damager, victim, cause, built, amount);
             } else {
-                event = ProtectionEvents.byBlock(victim, typeKey, cause, built, amount, m);
+                event = ProtectionEvents.byBlock(e, w, victim, typeKey, cause, built, amount, m);
                 if (event == null) {
                     event = m != null
                             ? new EntityDamageEvent(victim, cause, built, m.values(), m.functions())

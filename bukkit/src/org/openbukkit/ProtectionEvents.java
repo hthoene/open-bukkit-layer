@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import io.papermc.paper.event.player.PlayerOpenSignEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
@@ -34,6 +36,7 @@ import org.bukkit.event.player.PlayerBucketEntityEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.util.BoundingBox;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
 import org.openbukkit.jvm.Native;
 
@@ -221,12 +224,16 @@ final class ProtectionEvents {
 
     /**
      * Bukkit's {@code EntityDamageByBlockEvent} of damage a block deals (cactus, berry bush,
-     * magma, lava, fire, campfire, dripstone): the block of that kind the victim touches; null
-     * for other damage or when none is found. The void is Paper's block damage without a block.
-     * {@code m} are the modifiers of a living victim, null for another.
+     * magma, lava, fire, campfire, dripstone, conduit): the block the server names; null for other
+     * damage. As on Paper its state is only given for a bed or respawn anchor that exploded, which
+     * is gone. The void is Paper's block damage without a block. For a server that names no blocks
+     * it is the block of that kind the victim touches. {@code m} are the modifiers of a living
+     * victim, null for another.
      */
     @SuppressWarnings("removal")
     static EntityDamageEvent byBlock(
+            MemorySegment e,
+            VWorld w,
             Entity victim,
             String typeKey,
             EntityDamageEvent.DamageCause cause,
@@ -234,7 +241,18 @@ final class ProtectionEvents {
             double amount,
             DamageModifiers.Modifiers m) {
         if (typeKey.equals("minecraft:out_of_world")) {
-            return blockDamage(null, victim, cause, source, amount, m);
+            return blockDamage(null, null, victim, cause, source, amount, m);
+        }
+        if (e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.EntityDamageEvent.SIZE) {
+            if (e.get(JAVA_INT, SoulEvents.EntityDamageEvent.has_source) == 0) return null;
+            int[] p = WorldEvents.pos(e, SoulEvents.EntityDamageEvent.source);
+            if (typeKey.equals("minecraft:bad_respawn_point")) {
+                int was = e.get(JAVA_INT, SoulEvents.EntityDamageEvent.source_state);
+                BlockState gone = was < 0 ? null : VBlockState.create(w, p[0], p[1], p[2], was);
+                return blockDamage(null, gone, victim, cause, source, amount, m);
+            }
+            Block block = WorldEvents.block(w, p);
+            return blockDamage(block, null, victim, touch(typeKey, cause), source, amount, m);
         }
         java.util.Set<Material> blocks = switch (typeKey) {
             case "minecraft:cactus" -> java.util.Set.of(Material.CACTUS);
@@ -250,18 +268,25 @@ final class ProtectionEvents {
             return null;
         }
         Block block = touched(victim, blocks);
-        return block == null ? null : blockDamage(block, victim, cause, source, amount, m);
+        return block == null ? null : blockDamage(block, null, victim, touch(typeKey, cause), source, amount, m);
+    }
+
+    /** The cause of a hurting block's damage: on Paper a campfire and a magma block that hurt are a contact. */
+    private static EntityDamageEvent.DamageCause touch(String typeKey, EntityDamageEvent.DamageCause cause) {
+        return typeKey.equals("minecraft:campfire") || typeKey.equals("minecraft:hot_floor")
+                ? EntityDamageEvent.DamageCause.CONTACT
+                : cause;
     }
 
     @SuppressWarnings("removal")
     private static EntityDamageEvent blockDamage(
             Block block,
+            BlockState state,
             Entity victim,
             EntityDamageEvent.DamageCause cause,
             DamageSource source,
             double amount,
             DamageModifiers.Modifiers m) {
-        BlockState state = block == null ? null : block.getState();
         return m == null
                 ? new EntityDamageByBlockEvent(block, state, victim, cause, source, amount)
                 : new EntityDamageByBlockEvent(block, state, victim, cause, source, m.values(), m.functions());

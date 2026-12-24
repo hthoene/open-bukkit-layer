@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.68, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.70, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -372,7 +372,7 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     /** Record EntityDamageEvent: layout, size and field offsets. */
     public static final class EntityDamageEvent {
         private EntityDamageEvent() {}
-        public static final long SIZE = 120;
+        public static final long SIZE = 136;
         public static final long header = 0;
         public static final long world = 12;
         public static final long entity = 24;
@@ -388,6 +388,9 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
         public static final long absorption = 104;
         public static final long helmet = 108;
         public static final long last_hurt = 112;
+        public static final long has_source = 116;
+        public static final long source = 120;
+        public static final long source_state = 132;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -406,7 +409,9 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             JAVA_FLOAT.withName("absorption"),
             JAVA_INT.withName("helmet"),
             JAVA_FLOAT.withName("last_hurt"),
-            MemoryLayout.paddingLayout(4)).withName("EntityDamageEvent");
+            JAVA_INT.withName("has_source"),
+            SoulCore.BlockPos.LAYOUT.withName("source"),
+            JAVA_INT.withName("source_state")).withName("EntityDamageEvent");
     }
 
     /** Record EntityDeathEvent: layout, size and field offsets. */
@@ -1291,13 +1296,15 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     /** Record IgniteEvent: layout, size and field offsets. */
     public static final class IgniteEvent {
         private IgniteEvent() {}
-        public static final long SIZE = 72;
+        public static final long SIZE = 88;
         public static final long header = 0;
         public static final long world = 12;
         public static final long pos = 20;
         public static final long cause = 32;
         public static final long entity = 40;
         public static final long player = 56;
+        public static final long has_source = 72;
+        public static final long source = 76;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -1305,7 +1312,9 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             JAVA_INT.withName("cause"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("entity"),
-            SoulCore.Uuid.LAYOUT.withName("player")).withName("IgniteEvent");
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("has_source"),
+            SoulCore.BlockPos.LAYOUT.withName("source")).withName("IgniteEvent");
     }
 
     /** Record StructureGrowEvent: layout, size and field offsets. */
@@ -1370,26 +1379,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             JAVA_INT.withName("front"),
             SoulCore.Items.LAYOUT.withName("lines"),
             ADDRESS.withName("lines_out")).withName("SignChangeEvent");
-    }
-
-    /** Record DispenseEvent: layout, size and field offsets. */
-    public static final class DispenseEvent {
-        private DispenseEvent() {}
-        public static final long SIZE = 72;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long pos = 20;
-        public static final long state = 32;
-        public static final long item = 40;
-        public static final long velocity = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("state"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("item"),
-            SoulCore.Vec3.LAYOUT.withName("velocity")).withName("DispenseEvent");
     }
 
 }

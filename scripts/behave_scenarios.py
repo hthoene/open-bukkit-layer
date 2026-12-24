@@ -1844,7 +1844,7 @@ SCENARIOS = [
         "wait 0.3", "a !finish 1 200 3", "wait 0.5", "bh spawncopy count"]},
     # MobGoals: the keys of every mob's Vanilla goals, asking and removing them, goals of a plugin.
     *[{"name": f"mob-goals-{what}", "events": (), "steps": [f"bh goals {what}", *more, "wait 0.2"]}
-      for what, more in (("kinds", ()), ("keys", ()), ("spawn", ()), ("own", ("wait 0.5", "bh goals ran")))],
+      for what, more in (("kinds", ()), ("keys", ()), ("spawn", ()), ("back", ("wait 3", "bh goals returned")), ("weapon", ()), ("own", ("wait 0.5", "bh goals ran")))],
     # An entity that is not saved has no snapshot, but copies.
     {"name": "snapshot-unsaved", "events": ("PlayerRespawnEvent",), "steps": [GONE_ZOMBIE, "bh call @tag:bgone createSnapshot",
         "bh call @tag:bgone setPersistent false", "bh call @tag:bgone createSnapshot", "bh call @tag:bgone copy", "con kill @e[tag=bgone]"]},
@@ -3623,6 +3623,9 @@ SCENARIOS += [
              "bh settings file", "bh call server reloadWhitelist"),
     settings("whitelist-listed", ENFORCED, "bh call server setWhitelist true", "bh call playerB setWhitelisted true",
              "bh call playerB setWhitelisted false"),
+    settings("whitelist-refused", "bh call playerB setWhitelisted true", "bh call playerB setWhitelisted true", "bh settings refuse",
+             "bh call playerB setWhitelisted false", "con whitelist remove pt00001", "con whitelist add pt00000"),
+    settings("kick-cause", *(f"bh call playerB kick x {cause}" for cause in ("TIMEOUT", "FLYING_VEHICLE", "PLUGIN")), "bh call playerB kickPlayer x"),
     settings("whitelist-command", ENFORCED, *(f"con whitelist {how}" for how in ("on", "on", "add pt00001", "remove pt00001", "reload", "off", "off"))),
     settings("whitelist-plugin-command", ENFORCED, *(f"bh call server dispatchCommand @console whitelist_{how}" for how in ("on", "on", "reload", "off"))),
     settings("whitelist-player-command", ENFORCED, "a /whitelist on", "a /whitelist off"),

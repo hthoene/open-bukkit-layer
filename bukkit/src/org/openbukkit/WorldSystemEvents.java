@@ -14,6 +14,7 @@ import com.destroystokyo.paper.event.server.WhitelistToggleEvent;
 import io.papermc.paper.event.entity.EntityPortalReadyEvent;
 import io.papermc.paper.event.player.PlayerAdvancementCriterionRevokeEvent;
 import io.papermc.paper.event.player.PlayerAdvancementRevokeEvent;
+import io.papermc.paper.event.server.WhitelistStateUpdateEvent;
 import io.papermc.paper.event.world.WorldDifficultyChangeEvent;
 import io.papermc.paper.event.world.WorldGameRuleChangeEvent;
 import io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent;
@@ -71,6 +72,7 @@ final class WorldSystemEvents {
         m.put(WorldDifficultyChangeEvent.class, SoulEvents.EVENT_DIFFICULTY_CHANGE);
         m.put(WorldGameRuleChangeEvent.class, SoulEvents.EVENT_GAME_RULE_CHANGE);
         m.put(WhitelistToggleEvent.class, SoulEvents.EVENT_WHITELIST_TOGGLE);
+        m.put(WhitelistStateUpdateEvent.class, SoulEvents.EVENT_WHITELIST_CHANGE);
         m.put(WorldBorderBoundsChangeEvent.class, SoulEvents.EVENT_BORDER_SIZE_CHANGE);
         m.put(WorldBorderBoundsChangeFinishEvent.class, SoulEvents.EVENT_BORDER_SIZE_FINISH);
         m.put(WorldBorderCenterChangeEvent.class, SoulEvents.EVENT_BORDER_CENTER_CHANGE);
@@ -94,6 +96,7 @@ final class WorldSystemEvents {
             case SoulEvents.EVENT_DIFFICULTY_CHANGE -> difficulty(h.reinterpret(SoulEvents.DifficultyEvent.SIZE));
             case SoulEvents.EVENT_GAME_RULE_CHANGE -> gameRule(h.reinterpret(SoulEvents.GameRuleEvent.SIZE));
             case SoulEvents.EVENT_WHITELIST_TOGGLE -> whitelist(h.reinterpret(SoulEvents.WhitelistToggleEvent.SIZE));
+            case SoulEvents.EVENT_WHITELIST_CHANGE -> listed(h.reinterpret(SoulEvents.WhitelistChangeEvent.SIZE));
             case SoulEvents.EVENT_BORDER_SIZE_CHANGE,
                     SoulEvents.EVENT_BORDER_SIZE_FINISH,
                     SoulEvents.EVENT_BORDER_CENTER_CHANGE -> border(kind, h.reinterpret(SoulEvents.BorderEvent.SIZE));
@@ -236,6 +239,18 @@ final class WorldSystemEvents {
         return Events.listens(WhitelistToggleEvent.class)
                 ? EventStates.Fire.of(
                         e, new WhitelistToggleEvent(e.get(JAVA_INT, SoulEvents.WhitelistToggleEvent.on) != 0))
+                : null;
+    }
+
+    /** {@code /whitelist add|remove}, or another plugin; {@code setWhitelisted} fires its own. */
+    private static Events.State listed(MemorySegment e) {
+        return Events.listens(WhitelistStateUpdateEvent.class)
+                ? EventStates.Fire.of(
+                        e,
+                        VOfflinePlayer.whitelistEvent(
+                                Events.uuid(e, SoulEvents.WhitelistChangeEvent.player),
+                                Events.str(e, SoulEvents.WhitelistChangeEvent.name),
+                                e.get(JAVA_INT, SoulEvents.WhitelistChangeEvent.add) != 0))
                 : null;
     }
 

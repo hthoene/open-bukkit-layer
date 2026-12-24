@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.inventories 1.14: its constants, records and functions. */
+/** Interface soulshale.inventories 1.15: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulInventories {
     private SoulInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 14;
+    public static final int VERSION_MINOR = 15;
 
     // Constants holder.
     public static final int HOLDER_ENTITY = 1;
@@ -163,7 +163,7 @@ public final class SoulInventories {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.inventories";
     public static final int MAJOR = 1;
-    public static final int MINOR = 14;
+    public static final int MINOR = 15;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -857,6 +857,23 @@ public final class SoulInventories {
         Native.bump();
         try {
             return (int) H_give_outcome.H.invokeExact(ctx, player, stacks, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_change_slot {
+        static final MethodHandle H = Native.link(T.TABLE, "inventories.change_slot", 336, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_LONG), false);
+    }
+    /** inventories.change_slot [write(holder)] (normal). */
+    public static int change_slot(MemorySegment ctx, MemorySegment holder, MemorySegment slot, long stack) {
+        if (Native.CHECKS) WaitGuard.enter("inventories.change_slot");
+        Native.bump();
+        try {
+            return (int) H_change_slot.H.invokeExact(ctx, holder, slot, stack);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

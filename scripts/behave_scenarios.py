@@ -2636,6 +2636,10 @@ SCENARIOS = [
                               "wait 2.5", "a !release"]},
     {"name": "eat-cancel", "steps": [survival(), "bh call playerA setFoodLevel 10", give("BREADx3"),
                                      "bh policy PlayerItemConsumeEvent cancel", "a !useitem", "wait 2.5"]},
+    # A listener stops the use: nothing is eaten.
+    {"name": "eat-stop", "steps": [survival(), "bh call playerA setFoodLevel 10", give("BREADx3"),
+                                   inside("PlayerItemConsumeEvent", "playerA clearActiveItem"), "a !useitem", "wait 1.8",
+                                   "bh call playerInventory getItem 0", "bh call playerA getFoodLevel"]},
     {"name": "api-give", "steps": ["bh call playerInventory addItem #0", "bh call playerInventory addItem #2",
                                    "bh call playerA giveExp 100", "bh call playerA giveExpLevels 3"]},
     # ---------------------------------------------------------------- player

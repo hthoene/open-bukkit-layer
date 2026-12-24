@@ -128,6 +128,16 @@ public abstract class VPlayerInventory extends VHumanInventory {
 
     @Override
     void put(int index, VItemStack stack) {
+        put(index, stack, false);
+    }
+
+    /** As Paper: the player goes on eating or shooting with the changed stack. */
+    @Override
+    void change(int index, VItemStack stack) {
+        put(index, stack, true);
+    }
+
+    private void put(int index, VItemStack stack, boolean kept) {
         if (index >= SLOTS.length && index != MAIN_HAND) {
             // as Paper: reading past the end is empty, writing fails
             throw new ArrayIndexOutOfBoundsException(index);
@@ -136,7 +146,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
         player.requireSession();
         WornItem.replace(player, this, index);
         MenuStates.checkInventory(
-                EntityApi.setSlot(player.getUniqueId(), slotName(index), VItemStack.snbt(stack)),
+                EntityApi.setSlot(player.getUniqueId(), slotName(index), VItemStack.snbt(stack), kept),
                 "PlayerInventory.setItem");
     }
 

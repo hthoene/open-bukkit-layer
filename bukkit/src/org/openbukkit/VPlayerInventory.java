@@ -54,7 +54,6 @@ public abstract class VPlayerInventory extends VHumanInventory {
             // the contents when the session ended, as Paper's player object after the quit keeps them
             return VPlayerInventory.kept(last);
         }
-        if (Layer.server.loggingIn(player)) return null;
         String[] snbt = new String[1];
         int status = player.isValid() ? EntityApi.slot(player.getUniqueId(), slot, snbt) : SoulCore.STATUS_NOT_FOUND;
         if (status == SoulCore.STATUS_NOT_FOUND) {
@@ -125,6 +124,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
             // as Paper: reading past the end is empty, writing fails
             throw new ArrayIndexOutOfBoundsException(index);
         }
+        if (player.keepLoginSlot(name(index), VItemStack.snbt(stack))) return;
         player.requireSession();
         MenuStates.checkInventory(
                 EntityApi.setSlot(player.getUniqueId(), name(index), VItemStack.snbt(stack)),
@@ -133,6 +133,10 @@ public abstract class VPlayerInventory extends VHumanInventory {
 
     @Override
     void putAll(int first, VItemStack[] stacks) {
+        if (player.loggingIn()) {
+            for (int i = 0; i < stacks.length; i++) put(first + i, stacks[i]);
+            return;
+        }
         player.requireSession();
         withHandles(
                 stacks,
@@ -185,7 +189,6 @@ public abstract class VPlayerInventory extends VHumanInventory {
     @Override
     public int getHeldItemSlot() {
         if (player.answersKept()) return (int) player.get(SoulEntities.PROP_PLAYER_SELECTED_SLOT);
-        if (Layer.server.loggingIn(player)) return 0;
         player.requireSession();
         Native.scratch();
         int[] status = new int[1];
@@ -198,6 +201,11 @@ public abstract class VPlayerInventory extends VHumanInventory {
     public void setHeldItemSlot(int slot) {
         if (slot < 0 || slot > 8) {
             throw new IllegalArgumentException("Slot is not between 0 and 8 inclusive");
+        }
+        if (player.loggingIn()) {
+            player.keepFinal(SoulEntities.PROP_PLAYER_SELECTED_SLOT, slot);
+            // as Paper: the slot is set, then telling the client fails without a connection
+            throw new NullPointerException("The player has no connection yet");
         }
         player.requireSession();
         Native.scratch();

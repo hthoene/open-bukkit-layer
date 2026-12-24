@@ -232,6 +232,33 @@ KEPT_BY_DEATH = (("SaturatedRegenRate", "7", "10"), ("UnsaturatedRegenRate", "70
                  ("PortalCooldown", "40", "0"), ("FireTicks", "50", "-20"), ("FreezeTicks", "30", "0"))
 JOIN_EVENTS = ("PlayerJoinEvent", "PlayerInventorySlotChangeEvent", "PlayerArmorChangeEvent", "EntityEquipmentChangedEvent",
                "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerDeathEvent", "PlayerChangedWorldEvent")
+# What a listener reads and writes of a player in an event of its connection, and what is left of it.
+PLAYER_READS = tuple(f"eventPlayer {m}" for m in (
+    "isOnline", "isValid", "isDead", "getWorld", "getLocation", "getHealth", "getFoodLevel", "getSaturation", "getLevel",
+    "getGameMode", "getFireTicks", "hasPotionEffect #0", "getAllowFlight", "getMaxHealth", "getEyeLocation", "getItemOnCursor")) + (
+    "eventInventory getContents", "eventInventory getHeldItemSlot", "eventInventory getHelmet")
+PLAYER_WRITES = ("eventPlayer setFoodLevel 7", "eventPlayer setHealth 9", "eventPlayer setLevel 6", "eventPlayer setFireTicks 0",
+                 "eventInventory setItem 3 BREADx2", "eventInventory setItem 0 AIR", "eventInventory setHeldItemSlot 4")
+# Mojang's new player of the login events: turned at random, so its yaw does not count.
+LOGIN_READS = tuple(c for c in PLAYER_READS if not c.endswith("Location")) + tuple(f"eventPlayer {m}" for m in (
+    "getX", "getY", "getZ", "getPitch", "getEyeHeight", "getVelocity", "getRemainingAir", "getMaximumAir", "getNoDamageTicks",
+    "getMaximumNoDamageTicks", "isCollidable", "getWidth", "getHeight", "getWalkSpeed", "getFlySpeed", "getExhaustion",
+    "getTotalExperience", "getExp", "getSaturatedRegenRate", "getUnsaturatedRegenRate", "getStarvationRate", "getAffectsSpawning",
+    "getFallDistance", "isOnGround", "getPose", "isGlowing", "hasGravity", "isInvulnerable", "getCanPickupItems", "getPortalCooldown",
+    "getVehicle", "getPassengers", "isFlying", "isSleeping", "getAbsorptionAmount", "isSneaking", "isSprinting", "getFreezeTicks",
+    "getNearbyEntities 1 1 1", "getTrackedBy", "getScoreboardTags", "getArrowsInBody", "isVisibleByDefault", "isSilent"))
+LOGIN_WRITES = PLAYER_WRITES + ("eventPlayer setMaxHealth 30", "eventPlayer setHealth 25", "eventPlayer addPotionEffect #0",
+                                "eventPlayer setWalkSpeed 0.3", "eventPlayer setAllowFlight true", "eventPlayer setExp 0.5",
+                                "eventPlayer setGameMode ADVENTURE", "eventPlayer teleport 3.5,200,0.5", "eventPlayer setVelocity 0,0.4,0")
+SET_UP = ("bh call playerA setFoodLevel 11", "bh call playerA setHealth 15", "bh call playerA setLevel 4", "bh call playerA addPotionEffect #0")
+KEPT = [f"bh call playerA {m}" for m in ("getWorld", "getLocation", "getHealth", "getFoodLevel", "getLevel", "hasPotionEffect #0")] + [
+    "bh call playerInventory getContents", "bh call playerInventory getHeldItemSlot"]
+KEPT_OF_LOGIN = [c for c in KEPT if not c.endswith("getLocation")] + [
+    f"bh call playerA {m}" for m in ("getMaxHealth", "getWalkSpeed", "getAllowFlight", "getExp", "getGameMode")]
+# The first x and z of a chunk far from the players, which unloads alone.
+LONE = 3200
+UNLOAD_READS = (*(f"@block={LONE + i},200,{LONE} getBlockData" for i in range(3)), f"@block={LONE},200,{LONE} getLightFromSky",
+                f"@block={LONE},200,{LONE} getBiome", f"@tile={LONE + 1},200,{LONE} getContents")
 TOP_READS = ("getType", "getSize", "getContents", "getStorageContents", "getItem 0", "getLocation", "getViewers")
 VIEW_SLOTS = (0, 1, 2, 3, 4, 5, 8, 9, 10, 17, 18, 26, 27, 30, 31, 32, 34, 35, 36, 37, 38, 39, 40, 44, 45, 46, 50, 53, 54, 55, 56, 62)
 CRAFTER_API = ["bh call playerA openInventory @tile:1,200,1", "wait 0.5", "a !close"]
@@ -1905,6 +1932,37 @@ SCENARIOS = [
         *FILLED, *WORN, "wait 0.5", inside("PlayerJoinEvent", "playerInventory setItem 39 null", "playerInventory setItem 36 GOLDEN_BOOTS",
                                            "playerInventory setItem 3 BREADx2"), "rejoin", "wait 1"]},
     {"name": "join-empty", "events": JOIN_EVENTS, "steps": ["rejoin", "wait 1"]},
+    # What a listener reads of the player while it logs in, leaves and changes its world, and what becomes of its writes.
+    *({"name": f"player-in-{name}", "events": (event,), "steps": [
+        survival(), *FILLED, *WORN, *SET_UP, *before, "wait 0.5", inside(event, *PLAYER_READS), *does, "wait 0.5", *KEPT,
+        *SET_UP, "wait 0.5", inside(event, *PLAYER_WRITES, *moves, *PLAYER_READS), *does, "wait 0.5", *KEPT, *after]}
+      for name, event, before, does, moves, after in (
+        ("join", "PlayerJoinEvent", (), ("rejoin", "wait 1"), ("eventPlayer teleport 3.5,200,0.5",), ()),
+        ("quit", "PlayerQuitEvent", (), ("rejoin", "wait 1"), ("eventPlayer teleport 3.5,200,0.5",), ()),
+        ("world-change", "PlayerChangedWorldEvent", ("con advancement grant pt00000 only minecraft:story/enter_the_nether",),
+         ("bh call playerA teleport 0.5,200,0.5,world_nether", "wait 1", "bh call playerA teleport 0.5,200,0.5,world", "wait 1"),
+         ("eventPlayer teleport 3.5,200,0.5,world_nether",), ("bh call playerA teleport 0.5,200,0.5,world", "wait 1",
+                                                             "con advancement revoke pt00000 only minecraft:story/enter_the_nether")))),
+    *({"name": f"player-in-{name}{'-new' if new else ''}", "events": (event,), "steps": [
+        survival(), *FILLED, *WORN, *SET_UP, "wait 0.5", inside(event, *LOGIN_READS), rejoin, "wait 1.5", *KEPT_OF_LOGIN,
+        inside(event, *LOGIN_WRITES, *LOGIN_READS), rejoin, "wait 1.5", *KEPT_OF_LOGIN,
+        "bh call playerA setMaxHealth 20", "bh call playerA setWalkSpeed 0.2"]}
+      for name, event in (("login", "PlayerLoginEvent"), ("spawn-location", "PlayerSpawnLocationEvent"))
+      for new, rejoin in ((False, "rejoin"), (True, "rejoin new"))),
+    # What a listener reads of the blocks of a chunk that unloads and what becomes of its writes.
+    *({"name": f"chunk-unload-{name}", "steps": [
+        f"con forceload add {LONE} {LONE}", "wait 1", f"con setblock {LONE} 200 {LONE} oak_stairs[facing=east]",
+        f'con setblock {LONE + 1} 200 {LONE} chest{{Items:[{{Slot:0b,id:"minecraft:stone",count:5}}]}}', f"con setblock {LONE + 2} 200 {LONE} air",
+        "wait 0.5", inside("ChunkUnloadEvent", *calls, at=f"{LONE},200,{LONE}"), f"con forceload remove {LONE} {LONE}", "wait 14",
+        f"con execute if loaded {LONE} 200 {LONE} run say loaded", f"con forceload add {LONE} {LONE}", "wait 1.5",
+        *(f"bh call @block:{LONE + i},200,{LONE} getBlockData" for i in range(3)), f"bh call @tile:{LONE + 1},200,{LONE} getContents",
+        *(f"con setblock {LONE + i} 200 {LONE} air" for i in (1, 0, 2)), "con kill @e[type=item]", f"con forceload remove {LONE} {LONE}"]}
+      for name, calls in (
+        ("reads", ("eventChunk isLoaded", *UNLOAD_READS)),
+        ("writes", (f"@block={LONE},200,{LONE} setType GOLD_BLOCK", f"@tile={LONE + 1},200,{LONE} setItem 0 STONEx2",
+                    f"@tile={LONE + 1},200,{LONE} setItem 1 DIRTx3", f"@block={LONE + 2},200,{LONE} setType IRON_BLOCK",
+                    # not the light: when it follows a block set in the same tick is chance on Paper
+                    *(c for c in UNLOAD_READS if "Light" not in c))))),
     # The worn equipment after a respawn and in another world.
     {"name": "worn-respawn", "events": JOIN_EVENTS, "steps": [
         survival(), *FILLED, *WORN, "wait 0.5", "con kill pt00000", "con kill @e[type=item]", "wait 2"]},

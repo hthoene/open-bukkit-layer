@@ -65,6 +65,7 @@ public abstract class VEnderChest extends VInventory {
             // as Paper: writing past either end fails
             throw new ArrayIndexOutOfBoundsException(index);
         }
+        if (player.keepLoginSlot(slotName(index), stack == null ? "{}" : stack.toSnbt())) return;
         player.requireSession();
         MenuStates.checkInventory(
                 EntityApi.setSlot(player.getUniqueId(), slotName(index), stack == null ? "{}" : stack.toSnbt()),
@@ -73,6 +74,10 @@ public abstract class VEnderChest extends VInventory {
 
     @Override
     void putAll(int first, VItemStack[] stacks) {
+        if (player.loggingIn()) {
+            for (int i = 0; i < stacks.length; i++) put(first + i, stacks[i]);
+            return;
+        }
         player.requireSession();
         withHandles(
                 stacks,

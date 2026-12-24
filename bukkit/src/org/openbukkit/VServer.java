@@ -144,6 +144,7 @@ public abstract class VServer extends VServerWorlds {
 
     VPlayer pending(UUID id, String name) {
         VPlayer p = VPlayer.create(world(0), id, name);
+        p.beginLogin(world(0));
         long now = System.nanoTime();
         pending.values().removeIf(e -> now - e.since() > PENDING_NANOS);
         pending.put(id, new Pending(p, now));
@@ -154,6 +155,7 @@ public abstract class VServer extends VServerWorlds {
     void placing(UUID id, String name, org.bukkit.Location at) {
         VPlayer p = VPlayer.create((VWorld) at.getWorld(), id, name);
         p.placing = new FakeSpawn(at);
+        p.beginLogin((VWorld) at.getWorld());
         pending.put(id, new Pending(p, System.nanoTime()));
     }
 
@@ -173,12 +175,6 @@ public abstract class VServer extends VServerWorlds {
         }
         Pending e = pending.get(id);
         return e != null ? e.player() : null;
-    }
-
-    /** Whether the player is still logging in: it has no saved state yet, its inventory is empty. */
-    boolean loggingIn(VPlayer player) {
-        Pending e = pending.get(player.getUniqueId());
-        return e != null && e.player() == player && !player.isOnline();
     }
 
     void dropPending(UUID id) {
@@ -207,6 +203,7 @@ public abstract class VServer extends VServerWorlds {
         p.arrived();
         connectOrder.remove(p);
         connectOrder.add(p);
+        p.endLogin();
         offline.remove(id);
         offline.put(id, VOfflinePlayer.create(id, name));
         NmsMode.joined(id);

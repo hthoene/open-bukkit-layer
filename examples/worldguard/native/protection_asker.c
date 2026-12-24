@@ -2,9 +2,11 @@
  *
  * Asks the server's protection contract, as a native plugin does, and logs the answer
  * (scripts/worldguard-test.sh): /protectionask <key> <action> <x> <y> <z> <player> <target or 0>,
- * in the default world, the players' UUIDs as 32 hexadecimal digits.
+ * in the default world, the UUIDs as 32 hexadecimal digits. It also asks in the middle of the event of
+ * each hit by an entity, as if that were the player: event/<x>/<z>, the block the entity stands in.
  */
 #include <inttypes.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -13,6 +15,7 @@
 static const SoulHostRoot *root;
 static const SoulWorlds *worlds;
 static const SoulServices *services;
+static const SoulEntities *entities;
 static SoulPluginId self;
 
 static SoulStr str(const char *s) {
@@ -43,6 +46,29 @@ static SoulStatus execute(void *user, SoulContext *ctx, const SoulCommandInvocat
     return SOUL_STATUS_OK;
 }
 
+static SoulStatus damaged(void *user, SoulContext *ctx, SoulEventHeader *event) {
+    (void)user;
+    const SoulEntityDamageEvent *hit = (const SoulEntityDamageEvent *)event;
+    SoulLocation at;
+    char text[128];
+    if ((hit->attacker.hi == 0 && hit->attacker.lo == 0) ||
+        entities->location(ctx, hit->entity, &at) != SOUL_STATUS_OK) {
+        return SOUL_STATUS_OK;
+    }
+    SoulProtectionQuery query = {.size = sizeof query,
+                                 .action = SOUL_PROTECTION_ACTION_DAMAGE,
+                                 .player = hit->attacker,
+                                 .world = hit->world,
+                                 .pos = {(int32_t)floor(at.pos.x), (int32_t)floor(at.pos.y), (int32_t)floor(at.pos.z)},
+                                 .target = hit->entity};
+    SoulBool allowed = 0;
+    SoulStatus status = services->may(self, &query, &allowed);
+    snprintf(text, sizeof text, "bridge event/%d/%d %d", query.pos.x, query.pos.z,
+             status == SOUL_STATUS_OK ? (int)allowed : -(int)status);
+    root->log(self, SOUL_LOG_LEVEL_INFO, str(text));
+    return SOUL_STATUS_OK;
+}
+
 static SoulStatus load(const SoulHostRoot *host, SoulPluginId plugin) {
     root = host;
     self = plugin;
@@ -50,8 +76,16 @@ static SoulStatus load(const SoulHostRoot *host, SoulPluginId plugin) {
     const SoulCommands *commands = root->interface(plugin, str(SOUL_COMMANDS_NAME), SOUL_COMMANDS_MAJOR, 0, &minor);
     worlds = root->interface(plugin, str(SOUL_WORLDS_NAME), SOUL_WORLDS_MAJOR, 0, &minor);
     services = root->interface(plugin, str(SOUL_SERVICES_NAME), SOUL_SERVICES_MAJOR, 0, &minor);
-    if (commands == NULL || worlds == NULL || services == NULL) {
+    entities = root->interface(plugin, str(SOUL_ENTITIES_NAME), SOUL_ENTITIES_MAJOR, 0, &minor);
+    const SoulEvents *events = root->interface(plugin, str(SOUL_EVENTS_NAME), SOUL_EVENTS_MAJOR, 0, &minor);
+    if (commands == NULL || worlds == NULL || services == NULL || entities == NULL || events == NULL) {
         return SOUL_STATUS_UNSUPPORTED;
+    }
+    SoulSubscribeSpec hits = {.size = sizeof hits, .kind = SOUL_EVENT_ENTITY_DAMAGE, .run = damaged};
+    uint64_t handle = 0;
+    SoulStatus status = events->subscribe(plugin, &hits, &handle);
+    if (status != SOUL_STATUS_OK) {
+        return status;
     }
     SoulCommandNode nodes[2] = {
         {.parent = SOUL_NODE_INDEX_ROOT, .kind = SOUL_NODE_LITERAL, .name = str("protectionask"), .executes = 1},

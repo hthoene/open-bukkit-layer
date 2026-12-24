@@ -45,6 +45,11 @@ public final class Ctx {
         return MemorySegment.ofAddress(current);
     }
 
+    /** This thread's context outside every callback, also while it runs one. */
+    static MemorySegment outside() {
+        return THREAD.get();
+    }
+
     /**
      * The context of the callback this thread runs, for a host call that does not depend on
      * {@linkplain #defer deferred} writes; {@link MemorySegment#NULL} outside a callback.

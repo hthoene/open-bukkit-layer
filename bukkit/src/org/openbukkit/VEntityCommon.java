@@ -1178,6 +1178,10 @@ public abstract class VEntityCommon extends VEntityBase {
         if (owner == null || owner.getMostSignificantBits() == 0 && owner.getLeastSignificantBits() == 0) {
             return VBlockSources.shooter(getUniqueId());
         }
+        VPlayer player = Layer.server.shooter(owner);
+        if (player != null) {
+            return player;
+        }
         Entity e = WorldEvents.entity(world, owner, null);
         return e instanceof org.bukkit.projectiles.ProjectileSource ps ? ps : null;
     }

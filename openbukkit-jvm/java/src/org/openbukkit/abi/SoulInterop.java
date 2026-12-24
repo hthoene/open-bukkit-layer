@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.interop 1.0: its constants, records and functions. */
+/** Interface soulshale.interop 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulInterop {
     private SoulInterop() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     // Constants interop_status.
     public static final int INTEROP_STATUS_BUSY = 13;
@@ -33,6 +33,7 @@ public final class SoulInterop {
 
     // Constants call_flag.
     public static final int CALL_FLAG_LATER = 1;
+    public static final int CALL_FLAG_NO_WAIT = 2;
 
     // Constants plugin_kind.
     public static final int PLUGIN_KIND_NATIVE = 1;
@@ -115,16 +116,19 @@ public final class SoulInterop {
     /** Record CallRequest: layout, size and field offsets. */
     public static final class CallRequest {
         private CallRequest() {}
-        public static final long SIZE = 32;
+        public static final long SIZE = 40;
         public static final long size = 0;
         public static final long identity = 4;
         public static final long function = 8;
         public static final long data = 16;
+        public static final long flags = 32;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("identity"),
             JAVA_LONG.withName("function"),
-            SoulCore.Bytes.LAYOUT.withName("data")).withName("CallRequest");
+            SoulCore.Bytes.LAYOUT.withName("data"),
+            JAVA_INT.withName("flags"),
+            MemoryLayout.paddingLayout(4)).withName("CallRequest");
     }
 
     /** Record ReplySpec: layout, size and field offsets. */
@@ -209,7 +213,7 @@ public final class SoulInterop {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.interop";
     public static final int MAJOR = 1;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

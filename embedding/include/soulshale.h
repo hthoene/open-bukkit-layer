@@ -14369,7 +14369,7 @@ struct SoulCommands {
 /* Tier: core. */
 #define SOUL_PLAYERS_NAME "soulshale.players"
 #define SOUL_PLAYERS_MAJOR 1
-#define SOUL_PLAYERS_MINOR 28
+#define SOUL_PLAYERS_MINOR 29
 struct SoulPlayers {
     uint32_t size;
     uint16_t major;
@@ -14442,8 +14442,10 @@ struct SoulPlayers {
      * The saved data of a player (`players/data/<uuid>.dat`, or `.dat_old` when that is
      * missing or damaged), upgraded to this version's format, after the server's queued
      * writes of it: uncompressed NBT with a named root compound. For an online player it
-     * is the last save, not the live state. `status::NOT_FOUND` when the player has
-     * none. Reads the file on the calling thread.
+     * is the last save, not the live state. That save may still be on its way to the file,
+     * so a server killed now can start with the one before: `data_on_disk` tells (since
+     * 1.29). `status::NOT_FOUND` when the player has none. Reads the file on the calling
+     * thread.
      */
     SoulStatus (*saved_data)(SoulPluginId plugin, SoulUuid player, const SoulByteSink *out);
     /**
@@ -14795,6 +14797,18 @@ struct SoulPlayers {
      * that is not online.
      */
     SoulStatus (*client_mods)(SoulPluginId plugin, SoulUuid player, const SoulListSink_ClientMod *out);
+    /**
+     * Since 1.29. Whether the player's last save (its quit, `save_live`, `save_data`, an
+     * autosave) is on disk, so it survives a kill of the server: 0 while it waits for its
+     * write, also while a full disk refuses it. Answers at once and never waits. To
+     * confirm a change, read `saved_data` first and see the change in it, then ask this
+     * until it is 1: that state, or a newer one, is on disk then. Changes an online player
+     * made since its last save are in neither, and the save of a player that quits is
+     * queued before `online` stops listing it. It is about the player's data alone: chunks
+     * are saved on their own after `/save-off`. With a `player-data` store of a plugin, 1
+     * means that the store took the write.
+     */
+    SoulStatus (*data_on_disk)(SoulPluginId plugin, SoulUuid player, SoulBool *out);
 };
 
 /**
@@ -15179,7 +15193,7 @@ struct SoulServer {
 /* Tier: common. */
 #define SOUL_ENTITIES_NAME "soulshale.entities"
 #define SOUL_ENTITIES_MAJOR 1
-#define SOUL_ENTITIES_MINOR 31
+#define SOUL_ENTITIES_MINOR 32
 struct SoulEntities {
     uint32_t size;
     uint16_t major;
@@ -15266,7 +15280,8 @@ struct SoulEntities {
      */
     SoulStatus (*modifiers)(SoulContext *ctx, SoulUuid entity, SoulKey attribute, const SoulListSink_AttributeModifier *out);
     /**
-     * Adds an attribute modifier as `/attribute ... modifier add`.
+     * Adds an attribute modifier as `/attribute ... modifier add`. It is saved with the
+     * entity: give one that a plugin sets again each time with `add_transient_modifier`.
      */
     SoulStatus (*add_modifier)(SoulContext *ctx, SoulUuid entity, SoulKey attribute, const SoulAttributeModifier *modifier);
     /**
@@ -15515,6 +15530,27 @@ struct SoulEntities {
      * with; `status::NOT_FOUND` without one.
      */
     SoulStatus (*by_network_id)(SoulContext *ctx, SoulWorldHandle world, int32_t id, SoulUuid *out);
+    /**
+     * Since 1.32. `add_modifier` for one that is never saved (`addTransientModifier`): it is
+     * in no saved data and gone once the entity is loaded again (a player who joins again, a
+     * restart, an unloaded chunk) or a mob moved to another world. `modifiers` lists it and
+     * `remove_modifier` removes it like any other. `status::INVALID_ARGUMENT` when the
+     * attribute has a modifier with its id, saved or not.
+     */
+    SoulStatus (*add_transient_modifier)(SoulContext *ctx, SoulUuid entity, SoulKey attribute, const SoulAttributeModifier *modifier);
+    /**
+     * Since 1.32. `modifiers` of a prepared mob.
+     */
+    SoulStatus (*prepared_modifiers)(SoulPluginId plugin, uint64_t draft, SoulKey attribute, const SoulListSink_AttributeModifier *out);
+    /**
+     * Since 1.32. `add_modifier` of a prepared mob, or without `saved`
+     * `add_transient_modifier`.
+     */
+    SoulStatus (*add_prepared_modifier)(SoulPluginId plugin, uint64_t draft, SoulKey attribute, const SoulAttributeModifier *modifier, SoulBool saved);
+    /**
+     * Since 1.32. `remove_modifier` of a prepared mob.
+     */
+    SoulStatus (*remove_prepared_modifier)(SoulPluginId plugin, uint64_t draft, SoulKey attribute, SoulStr id);
 };
 
 /**

@@ -411,6 +411,7 @@ interface VWorldGaps extends World {
                 v.draft = null;
                 v.spawned(target, data);
                 state.afterSpawn.forEach((p, value) -> v.setProp(p, value, "Entity property " + p));
+                v.addUnsavedModifiers();
                 return e;
             } finally {
                 if (state.prepared != 0) state.discard();

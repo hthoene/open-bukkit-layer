@@ -374,7 +374,7 @@ def run_steps(side, steps, results, label):
         word, _, rest = s.partition(" ")
         if word == "bh":
             r = side.behave(rest)
-            if rest.startswith(("call ", "genworld ", "shop ", "model", "hand count ", "valid said", "chunkspawns said")):
+            if rest.startswith(("call ", "genworld ", "shop ", "model", "hand count ", "valid said", "chunkspawns said", "chunkevents said")):
                 results.setdefault(label + "/calls", []).append(r)
             elif rest.startswith(("chain ", "seq ", "draft ")):
                 results.setdefault(label + "/calls", []).extend(r if isinstance(r, list) else [r])

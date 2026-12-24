@@ -623,15 +623,18 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     /** Its {@code EntityRemoveFromWorldEvent} runs: Paper's entity is in no world then. */
     volatile boolean outside;
 
+    /** The {@code EntitiesUnloadEvent} of its chunk runs: not valid and not found, but still in its world, as on Paper. */
+    volatile boolean unloading;
+
     /**
      * A plugin's {@code remove()} of it, valid until then, runs its {@code EntityRemoveEvent}: other
      * threads find it so without waiting for the thread that removes it.
      */
     volatile boolean staying;
 
-    /** Whether one of the events runs in which Paper's entity is not valid ({@link #dying}, {@link #outside}). */
+    /** Whether one of the events runs in which Paper's entity is not valid ({@link #dying}, {@link #outside}, {@link #unloading}). */
     protected final boolean leavingWorld() {
-        return dying || outside;
+        return dying || outside || unloading;
     }
 
     /** {@link Native#epoch} in which the entity was last found alive ({@link #healthy}). */

@@ -285,6 +285,10 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
 
     /** The statistics file of the player in the main world's folder. */
     private java.nio.file.Path statsFile() {
+        return statsFile(uuid);
+    }
+
+    private static java.nio.file.Path statsFile(UUID uuid) {
         return Layer.server
                 .getLevelDirectory()
                 .resolve("players")
@@ -294,7 +298,11 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
 
     /** The file's {@code stats} object and the whole file. */
     private com.google.gson.JsonObject statsJson() {
-        java.nio.file.Path file = statsFile();
+        return statsJson(uuid);
+    }
+
+    private static com.google.gson.JsonObject statsJson(UUID uuid) {
+        java.nio.file.Path file = statsFile(uuid);
         if (!java.nio.file.Files.exists(file)) {
             return new com.google.gson.JsonObject();
         }
@@ -318,8 +326,13 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
     }
 
     private int offlineStat(String criteria) {
+        return savedStatistic(uuid, criteria);
+    }
+
+    /** A statistic in a player's file, 0 for one it does not name. */
+    static int savedStatistic(UUID uuid, String criteria) {
         String[] k = statKey(criteria);
-        com.google.gson.JsonObject root = statsJson();
+        com.google.gson.JsonObject root = statsJson(uuid);
         return root.get("stats") instanceof com.google.gson.JsonObject stats
                         && stats.get(k[0]) instanceof com.google.gson.JsonObject type
                         && type.get(k[1]) instanceof com.google.gson.JsonPrimitive v

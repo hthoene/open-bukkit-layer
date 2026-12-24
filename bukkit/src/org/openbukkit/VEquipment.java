@@ -141,12 +141,14 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
     public String writeBack(int slot, VItemStack stack, String before) {
         EquipmentSlot equipment = EquipmentSlot.values()[slot];
         String now = raw(equipment);
-        if (now == null || !now.equals(before) || write(equipment, stack) != SoulCore.STATUS_OK) return null;
-        return raw(equipment);
+        if (now == null || !now.equals(before)) return null;
+        return WornItem.change(
+                entity, equipment, () -> write(equipment, stack) == SoulCore.STATUS_OK ? raw(equipment) : null);
     }
 
     @Override
     public void setItem(EquipmentSlot slot, ItemStack item) {
+        WornItem.replace(entity, slot);
         Ctx.check(write(slot, item), "EntityEquipment.setItem");
     }
 

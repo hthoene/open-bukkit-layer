@@ -336,6 +336,8 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public boolean hasPlayedBefore() {
+        // as Paper: not known before the saved data is read, when the player enters the world
+        if (loggingIn()) return false;
         long[] t = VOfflinePlayer.playTimes(uuid);
         return t != null && t[0] != 0;
     }

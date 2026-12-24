@@ -46,9 +46,17 @@ public abstract class VPlayerInventory extends VHumanInventory {
         return index == MAIN_HAND ? "weapon.mainhand" : SLOTS[index];
     }
 
+    /**
+     * {@link #name}; while an item wears, the selected slot by its number under both names: a read
+     * of one finds the write to the other that waits for the end of the step.
+     */
+    private String slotName(int index) {
+        return index == MAIN_HAND && ((VEntity) player).worn != null ? SLOTS[getHeldItemSlot()] : name(index);
+    }
+
     /** The stack in a slot as a mirror of it ({@link #MAIN_HAND}: the selected one), null when empty. */
     private VItemStack read(int index) {
-        String slot = name(index);
+        String slot = slotName(index);
         String last = player.finalSlot(slot);
         if (last != null) {
             // the contents when the session ended, as Paper's player object after the quit keeps them
@@ -126,9 +134,15 @@ public abstract class VPlayerInventory extends VHumanInventory {
         }
         if (player.keepLoginSlot(name(index), VItemStack.snbt(stack))) return;
         player.requireSession();
+        WornItem.replace(player, this, index);
         MenuStates.checkInventory(
-                EntityApi.setSlot(player.getUniqueId(), name(index), VItemStack.snbt(stack)),
+                EntityApi.setSlot(player.getUniqueId(), slotName(index), VItemStack.snbt(stack)),
                 "PlayerInventory.setItem");
+    }
+
+    @Override
+    public String writeBack(int index, VItemStack stack, String before) {
+        return WornItem.change(player, this, index, () -> super.writeBack(index, stack, before));
     }
 
     @Override
@@ -138,6 +152,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
             return;
         }
         player.requireSession();
+        for (int i = 0; i < stacks.length; i++) WornItem.replace(player, this, first + i);
         withHandles(
                 stacks,
                 (i, handle) -> MenuStates.checkInventory(

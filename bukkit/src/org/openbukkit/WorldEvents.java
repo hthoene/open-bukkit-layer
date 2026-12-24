@@ -925,7 +925,11 @@ final class WorldEvents {
     }
 
     private static final class Spawn extends Cancellable {
-        /** Whether listeners cancelled the last spawn event of this thread (read by a plugin's own spawn). */
+        /**
+         * Whether listeners cancelled a spawn event of this thread since a plugin's own spawn started
+         * ({@link #spawnStarts}), which reads it. A spawn that went through does not take it back: one
+         * a listener made runs before the cancelled one answers.
+         */
         static final ThreadLocal<Boolean> CANCELLED = new ThreadLocal<>();
 
         Spawn(MemorySegment e, Event event) {
@@ -949,7 +953,7 @@ final class WorldEvents {
                 v.inSpawnEvent = false;
                 v.announced(false);
             }
-            CANCELLED.set(cancelled());
+            if (cancelled()) CANCELLED.set(true);
         }
 
         @Override
@@ -957,7 +961,7 @@ final class WorldEvents {
             if (entity() instanceof VEntity v && v.removedInSpawnEvent) {
                 cancel(true);
             }
-            CANCELLED.set(cancelled());
+            if (cancelled()) CANCELLED.set(true);
         }
 
         static Spawn of(MemorySegment e) {

@@ -43,7 +43,7 @@ compile_java "$OUT/classes" "$CLASSPATH_LIBS" examples/worldguard/src
 cp -r "$E/resources/." "$OUT/classes/"
 "$JAR" --create --file "$OUT/WorldGuardAnswers.jar" -C "$OUT/classes" .
 cc -std=c11 -Wall -Wextra -Werror -O1 -shared -fPIC -I"$ROOT/embedding/include" \
-    -DSOUL_TARGET="\"$(rustc -vV | sed -n 's/^host: //p')\"" -o "$OUT/native/libprotection_asker.so" "$E/native/protection_asker.c"
+    -DSOUL_TARGET="\"$(rustc -vV | sed -n 's/^host: //p')\"" -o "$OUT/native/libprotection_asker.so" "$E/native/protection_asker.c" -lm
 cp "$E/native/plugin.toml" "$OUT/native/"
 exec python3 "$ROOT/scripts/worldguard_test.py" --server "$SERVER" --loadbot "$LOADBOT_BIN" "${PLUGIN_JARS[@]/#/--jar=}" \
     --layer "$BUILD/dist/plugins/openbukkit" --out "$OUT" "${ARGS[@]}"

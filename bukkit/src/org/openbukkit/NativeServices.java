@@ -16,8 +16,11 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiFunction;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
 import org.openbukkit.abi.SoulServices;
 import org.openbukkit.jvm.Native;
 
@@ -621,6 +624,32 @@ public final class NativeServices {
     public static Location location(Player player) {
         Location at = new Location(null, 0, 0, 0);
         return player instanceof VPlayerProps p && p.lastPublishedLocation(at, false) ? at : player.getLocation();
+    }
+
+    /**
+     * The entity a protection question is about, for its type and what plugins noted on it; null when
+     * it is unknown or cannot be read now. The question may come in the middle of another plugin's
+     * callback, whose context reads nothing meanwhile: this thread's own context asks the server then.
+     */
+    public static Entity entity(World world, UUID id) {
+        Player player = Layer.server.players.get(id);
+        if (player != null) {
+            return player;
+        }
+        Entity npc = Npcs.facade(id);
+        if (npc != null) {
+            return npc;
+        }
+        var s = Native.scratch();
+        MemorySegment entity = s.uuid(id);
+        MemorySegment kind = s.alloc(4);
+        if (SoulEntities.kind(Ctx.current(), entity, kind) != SoulCore.STATUS_OK
+                && SoulEntities.kind(Ctx.outside(), entity, kind) != SoulCore.STATUS_OK) {
+            return null;
+        }
+        String name = Api.keyName(kind.get(JAVA_INT, 0));
+        EntityType type = name == null ? null : VEntity.typeOf(name);
+        return type == null ? null : VEntity.create((VWorld) world, id, type);
     }
 
     /** Withdraws the layer's protection. */

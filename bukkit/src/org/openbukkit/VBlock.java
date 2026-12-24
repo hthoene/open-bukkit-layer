@@ -53,11 +53,7 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
     }
 
     private MemorySegment pos(Native.Scratch s) {
-        MemorySegment pos = s.alloc(SoulCore.BlockPos.SIZE);
-        pos.set(JAVA_INT, SoulCore.BlockPos.x, x);
-        pos.set(JAVA_INT, SoulCore.BlockPos.y, y);
-        pos.set(JAVA_INT, SoulCore.BlockPos.z, z);
-        return pos;
+        return s.pos(x, y, z);
     }
 
     public int stateId() {

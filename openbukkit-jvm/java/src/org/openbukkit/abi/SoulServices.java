@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.services 1.1: its constants, records and functions. */
+/** Interface soulshale.services 1.2: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulServices {
     private SoulServices() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 2;
 
     // Constants service_priority.
     public static final int SERVICE_PRIORITY_LOWEST = 0;
@@ -65,11 +65,17 @@ public final class SoulServices {
     public static final int PROTECTION_ACTION_INTERACT = 3;
     public static final int PROTECTION_ACTION_DAMAGE = 4;
     public static final int PROTECTION_ACTION_ENTER = 5;
+    public static final int PROTECTION_ACTION_EDIT = 6;
 
     // Constants protection_answer.
     public static final int PROTECTION_ANSWER_ABSTAIN = 0;
     public static final int PROTECTION_ANSWER_ALLOW = 1;
     public static final int PROTECTION_ANSWER_DENY = 2;
+    public static final int PROTECTION_ANSWER_MIXED = 3;
+
+    // Constants protection_limits.
+    public static final int PROTECTION_LIMITS_MAX_MASK_VOLUME = 131072;
+    public static final int PROTECTION_LIMITS_MAX_CHECKED_VOLUME = 4096;
 
     /** Record PlaceholderSpec: layout, size and field offsets. */
     public static final class PlaceholderSpec {
@@ -203,6 +209,54 @@ public final class SoulServices {
             ADDRESS.withName("check")).withName("ProtectionSpec");
     }
 
+    /** Record ProtectionAreaQuery: layout, size and field offsets. */
+    public static final class ProtectionAreaQuery {
+        private ProtectionAreaQuery() {}
+        public static final long SIZE = 56;
+        public static final long size = 0;
+        public static final long action = 4;
+        public static final long player = 8;
+        public static final long world = 24;
+        public static final long area = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("action"),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockBox.LAYOUT.withName("area")).withName("ProtectionAreaQuery");
+    }
+
+    /** Record ProtectionAreaAnswer: layout, size and field offsets. */
+    public static final class ProtectionAreaAnswer {
+        private ProtectionAreaAnswer() {}
+        public static final long SIZE = 40;
+        public static final long size = 0;
+        public static final long answer = 4;
+        public static final long allow = 8;
+        public static final long deny = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("answer"),
+            SoulCore.Items.LAYOUT.withName("allow"),
+            SoulCore.Items.LAYOUT.withName("deny")).withName("ProtectionAreaAnswer");
+    }
+
+    /** Record ProtectionAreaSpec: layout, size and field offsets. */
+    public static final class ProtectionAreaSpec {
+        private ProtectionAreaSpec() {}
+        public static final long SIZE = 32;
+        public static final long size = 0;
+        public static final long user = 8;
+        public static final long drop = 16;
+        public static final long check = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("user"),
+            ADDRESS.withName("drop"),
+            ADDRESS.withName("check")).withName("ProtectionAreaSpec");
+    }
+
     /** Record ServiceProvider: layout, size and field offsets. */
     public static final class ServiceProvider {
         private ServiceProvider() {}
@@ -234,12 +288,13 @@ public final class SoulServices {
         public static final FunctionDescriptor GroupsValueFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS);
         public static final FunctionDescriptor GroupsChangedFn = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, SoulCore.Str.LAYOUT);
         public static final FunctionDescriptor ProtectionFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+        public static final FunctionDescriptor ProtectionAreaFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
     }
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.services";
     public static final int MAJOR = 1;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -579,6 +634,36 @@ public final class SoulServices {
         Native.bump();
         try {
             return (int) H_providers.H.invokeExact(plugin, contract, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_protection_area_register {
+        static final MethodHandle H = Native.link(T.TABLE, "services.protection_area_register", 184, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** services.protection_area_register [host] (normal). */
+    public static int protection_area_register(int plugin, MemorySegment spec) {
+        Native.bump();
+        try {
+            return (int) H_protection_area_register.H.invokeExact(plugin, spec);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_may_area {
+        static final MethodHandle H = Native.link(T.TABLE, "services.may_area", 192, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, SoulCore.Items.LAYOUT, ADDRESS), false);
+    }
+    /** services.may_area [host] -> u32 (normal). */
+    public static int may_area(int plugin, MemorySegment query, MemorySegment denied, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_may_area.H.invokeExact(plugin, query, denied, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

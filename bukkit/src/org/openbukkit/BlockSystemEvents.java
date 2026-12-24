@@ -438,19 +438,26 @@ final class BlockSystemEvents {
         long at = e.address();
         Block block = entryBlock(w, at + SoulEvents.PhysicsEvent.pos);
         // As on Paper the "changed type" is the block the event is about.
-        var data = VBlockData.of(Events.ALL.get(JAVA_INT, at + SoulEvents.PhysicsEvent.state));
+        int state = Events.ALL.get(JAVA_INT, at + SoulEvents.PhysicsEvent.state);
+        BlockCache.shown(w, block.getX(), block.getY(), block.getZ(), state);
+        var data = VBlockData.of(state);
         return EventStates.Fire.of(
                 e, new BlockPhysicsEvent(block, data, entryBlock(w, at + SoulEvents.PhysicsEvent.source)));
     }
 
+    /** Whether a batch may end with the event of the changed block itself (events 1.69). */
+    private static final boolean BATCH_OWN =
+            !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 69).equals(MemorySegment.NULL);
+
     /**
-     * The flag that lends the world writable to a batch and ends it after a listener's change
-     * (events 1.60), 0 on servers before: there such changes wait for the end of the batch.
+     * The flags that lend the world writable to a batch and end it after a listener's change
+     * (events 1.60, with {@link #BATCH_OWN} since 1.69), 0 on servers before: there such changes
+     * wait for the end of the batch.
      */
     static final int BATCH_STOPS =
             Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 60).equals(MemorySegment.NULL)
                     ? 0
-                    : SoulEvents.SUBSCRIBE_FLAG_BATCH_STOPS;
+                    : SoulEvents.SUBSCRIBE_FLAG_BATCH_STOPS | (BATCH_OWN ? SoulEvents.SUBSCRIBE_FLAG_BATCH_OWN : 0);
 
     /**
      * The entries of a {@code PhysicsBatchEvent} (events 1.29): each fires its
@@ -460,16 +467,22 @@ final class BlockSystemEvents {
      */
     static void physicsBatch(long header) {
         long count = Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.len);
+        if (!Events.listens(BlockPhysicsEvent.class)) {
+            RestingEvents.unheard(SoulEvents.EVENT_BLOCK_PHYSICS);
+            return;
+        }
         VWorld w;
-        if (count <= 0
-                || (w = w(Events.ALL, header + SoulEvents.PhysicsBatchEvent.world)) == null
-                || !Events.listens(BlockPhysicsEvent.class)) {
+        if (count <= 0 || (w = w(Events.ALL, header + SoulEvents.PhysicsBatchEvent.world)) == null) {
             return;
         }
         long entries = Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.ptr);
         long end = entries + count * SoulEvents.PhysicsEntry.SIZE;
         long changed = BATCH_STOPS != 0 ? Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.changed) : 0;
+        long own = BATCH_OWN ? Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.own) : 0;
         for (long at = entries; at < end; at += SoulEvents.PhysicsEntry.SIZE) {
+            if (own != 0 && at + SoulEvents.PhysicsEntry.SIZE == end) {
+                Events.ALL.set(JAVA_INT, own, 1);
+            }
             Native.epoch++;
             Block block = entryBlock(w, at + SoulEvents.PhysicsEntry.pos);
             int state = Events.ALL.get(JAVA_INT, at + SoulEvents.PhysicsEntry.state);

@@ -30,7 +30,7 @@ Interface functions each plugin reaches, per tier, and the event kinds it listen
 | Emotecraft | 3.6.0-b.build.182-paper | 3 | 10 | 0 | 5 |
 | EssentialsX | 2.22.0 | 42 | 69 | 1 | 40 |
 | EssentialsX Chat | 2.22.0 | 4 | 5 | 0 | 1 |
-| ExcellentCrates | 6.6.1 | 9 | 25 | 0 | 9 |
+| ExcellentCrates | 6.6.1 | 10 | 25 | 0 | 9 |
 | FakePlayerPlugin | 2.1.9 | 33 | 57 | 0 | 25 |
 | FancyNpcs | 2.13.0 | 26 | 31 | 1 | 10 |
 | FastAsyncWorldEdit | 2.16.3 | 20 | 27 | 1 | 29 |
@@ -106,7 +106,7 @@ Functions per interface; `all` when the plugin reaches every function the layer 
   - events: `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DAMAGE`, `BLOCK_IGNITE`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_RECEIVE_GAME_EVENT`, `ENTITY_CHANGE_BLOCK`, `ENTITY_COMBUST`, `ENTITY_DAMAGE`, `ENTITY_EXPLODE`, `ENTITY_PICKUP_ITEM`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SHOOT_BOW`, `ENTITY_TARGET`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `PLAYER_ADVANCEMENT_DONE`, `PLAYER_BUCKET`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_EGG_THROW`, `PLAYER_FISH`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_MOVE`, `PLAYER_PICKUP_ARROW`, `PLAYER_PRE_LOGIN`, `PLAYER_RECIPE_BOOK_CLICK`, `PLAYER_RESPAWN`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`, `POTION_SPLASH`, `SIGN_CHANGE`
 - **EssentialsX Chat**: events (1), players (3), network (2), scoreboard (3)
   - events: `PLAYER_CHAT`
-- **ExcellentCrates**: data (5), players (2), scheduler (1), worlds (1), entities (13), inventories (4), items (2), menu_storage (1), menu_targets (3), network (2)
+- **ExcellentCrates**: data (5), events (1), players (2), scheduler (1), worlds (1), entities (13), inventories (4), items (2), menu_storage (1), menu_targets (3), network (2)
   - events: `ANVIL_PREPARE`, `BLOCK_PLACE`, `CRAFT_ITEM`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_OPEN`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`
 - **FakePlayerPlugin**: commands (1), data (5), events (1), players (19), scheduler (1), server (3), worlds (3), blocks (5), chunks (2), client (2), entities (32), inventories (4), items (2), menu_storage (1), menu_targets (3), network (4), scoreboard (2)
   - events: `ENTITY_DAMAGE`, `ENTITY_PICKUP_ITEM`, `ENTITY_PORTAL`, `ENTITY_TARGET`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `PLAYER_ADVANCEMENT_CRITERION`, `PLAYER_ADVANCEMENT_DONE`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_EXP_CHANGE`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_KICK`, `PLAYER_LEAVE`, `PLAYER_MOVE`, `PLAYER_PRE_LOGIN`, `PLAYER_RESPAWN`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`, `VEHICLE_ENTER`, `VEHICLE_EXIT`, `VEHICLE_MOVE`
@@ -181,12 +181,12 @@ Functions per interface; `all` when the plugin reaches every function the layer 
 |---|---|---|---|
 | `commands` | core | 12 of 19 | 43 of 52 |
 | `data` | core | 18 of 24 | 50 of 52 |
-| `events` | core | 3 of 10 | 46 of 52 |
+| `events` | core | 3 of 10 | 47 of 52 |
 | `lifecycle` | core | 1 of 6 | 0 of 52 |
 | `players` | core | 54 of 65 | 48 of 52 |
 | `scheduler` | core | 4 of 5 | 31 of 52 |
 | `server` | core | 26 of 37 | 27 of 52 |
-| `worlds` | core | 53 of 56 | 45 of 52 |
+| `worlds` | core | 53 of 57 | 45 of 52 |
 | `advancements` | common | 5 of 6 | 0 of 52 |
 | `ai` | common | 17 of 18 | 3 of 52 |
 | `audio` | common | 11 of 13 | 0 of 52 |
@@ -503,7 +503,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | Function | Plugins | Bukkit API |
 |---|---|---|
 | `fired_kinds` | 0 |  |
-| `subscribe` | 46 | AbstractArrow.getShooter, AbstractArrow.getTarget, AbstractArrow.getVehicle, AbstractArrow.isInsideVehicle, AbstractArrow.leaveVehicle, AbstractArrow.pending, AbstractArrow.setCanPickupItems, AbstractCow.getShooter and 322 more |
+| `subscribe` | 47 | AbstractArrow.getShooter, AbstractArrow.getTarget, AbstractArrow.getVehicle, AbstractArrow.isInsideVehicle, AbstractArrow.leaveVehicle, AbstractArrow.pending, AbstractArrow.setCanPickupItems, AbstractCow.getShooter and 327 more |
 | `take_stages` | 0 |  |
 
 ### `lifecycle` (core)

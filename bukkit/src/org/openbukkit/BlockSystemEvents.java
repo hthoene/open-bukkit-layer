@@ -438,19 +438,26 @@ final class BlockSystemEvents {
         long at = e.address();
         Block block = entryBlock(w, at + SoulEvents.PhysicsEvent.pos);
         // As on Paper the "changed type" is the block the event is about.
-        var data = VBlockData.of(Events.ALL.get(JAVA_INT, at + SoulEvents.PhysicsEvent.state));
+        int state = Events.ALL.get(JAVA_INT, at + SoulEvents.PhysicsEvent.state);
+        BlockCache.shown(w, block.getX(), block.getY(), block.getZ(), state);
+        var data = VBlockData.of(state);
         return EventStates.Fire.of(
                 e, new BlockPhysicsEvent(block, data, entryBlock(w, at + SoulEvents.PhysicsEvent.source)));
     }
 
+    /** Whether a batch may end with the event of the changed block itself (events 1.69). */
+    private static final boolean BATCH_OWN =
+            !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 69).equals(MemorySegment.NULL);
+
     /**
-     * The flag that lends the world writable to a batch and ends it after a listener's change
-     * (events 1.60), 0 on servers before: there such changes wait for the end of the batch.
+     * The flags that lend the world writable to a batch and end it after a listener's change
+     * (events 1.60, with {@link #BATCH_OWN} since 1.69), 0 on servers before: there such changes
+     * wait for the end of the batch.
      */
     static final int BATCH_STOPS =
             Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 60).equals(MemorySegment.NULL)
                     ? 0
-                    : SoulEvents.SUBSCRIBE_FLAG_BATCH_STOPS;
+                    : SoulEvents.SUBSCRIBE_FLAG_BATCH_STOPS | (BATCH_OWN ? SoulEvents.SUBSCRIBE_FLAG_BATCH_OWN : 0);
 
     /**
      * The entries of a {@code PhysicsBatchEvent} (events 1.29): each fires its
@@ -460,16 +467,22 @@ final class BlockSystemEvents {
      */
     static void physicsBatch(long header) {
         long count = Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.len);
+        if (!Events.listens(BlockPhysicsEvent.class)) {
+            RestingEvents.unheard(SoulEvents.EVENT_BLOCK_PHYSICS);
+            return;
+        }
         VWorld w;
-        if (count <= 0
-                || (w = w(Events.ALL, header + SoulEvents.PhysicsBatchEvent.world)) == null
-                || !Events.listens(BlockPhysicsEvent.class)) {
+        if (count <= 0 || (w = w(Events.ALL, header + SoulEvents.PhysicsBatchEvent.world)) == null) {
             return;
         }
         long entries = Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.ptr);
         long end = entries + count * SoulEvents.PhysicsEntry.SIZE;
         long changed = BATCH_STOPS != 0 ? Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.changed) : 0;
+        long own = BATCH_OWN ? Events.ALL.get(JAVA_LONG, header + SoulEvents.PhysicsBatchEvent.own) : 0;
         for (long at = entries; at < end; at += SoulEvents.PhysicsEntry.SIZE) {
+            if (own != 0 && at + SoulEvents.PhysicsEntry.SIZE == end) {
+                Events.ALL.set(JAVA_INT, own, 1);
+            }
             Native.epoch++;
             Block block = entryBlock(w, at + SoulEvents.PhysicsEntry.pos);
             int state = Events.ALL.get(JAVA_INT, at + SoulEvents.PhysicsEntry.state);
@@ -566,9 +579,17 @@ final class BlockSystemEvents {
         ItemStack item = WorldEvents.stack(e, SoulEvents.DispenseEntityEvent.item);
         Entity entity = WorldEvents.entity(w, uuid(e, SoulEvents.DispenseEntityEvent.entity), null);
         if (armor) {
-            return entity instanceof LivingEntity l
-                    ? EventStates.Fire.of(e, new BlockDispenseArmorEvent(block, item, l))
-                    : null;
+            if (!(entity instanceof LivingEntity l)) {
+                return null;
+            }
+            ItemStack[] written = {item.clone()};
+            var event = new BlockDispenseArmorEvent(block, item, l);
+            return EventStates.Fire.of(e, event, () -> {
+                if (!event.getItem().equals(written[0])) {
+                    written[0] = event.getItem().clone();
+                    e.set(JAVA_LONG, SoulEvents.DispenseEntityEvent.item, Api.stack(VItemStack.snbt(written[0])));
+                }
+            });
         }
         return entity == null
                 ? null
@@ -700,12 +721,18 @@ final class BlockSystemEvents {
             return null;
         }
         Block block = block(w, pos(e, SoulEvents.PlayerBlockEvent.pos));
-        Event event = switch (kind) {
-            case SoulEvents.EVENT_BEACON_ACTIVATE -> new BeaconActivatedEvent(block);
-            case SoulEvents.EVENT_BEACON_DEACTIVATE -> new BeaconDeactivatedEvent(block);
-            default -> new BlockFailedDispenseEvent(block);
+        return switch (kind) {
+            case SoulEvents.EVENT_BEACON_ACTIVATE -> EventStates.Fire.of(e, new BeaconActivatedEvent(block));
+            case SoulEvents.EVENT_BEACON_DEACTIVATE -> EventStates.Fire.of(e, new BeaconDeactivatedEvent(block));
+            default -> failedDispense(e, new BlockFailedDispenseEvent(block));
         };
-        return EventStates.Fire.of(e, event);
+    }
+
+    /** Cancelled for the server: the effect does not play. */
+    private static Events.State failedDispense(MemorySegment e, BlockFailedDispenseEvent event) {
+        long cancelled = SoulCore.EventHeader.cancelled;
+        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, cancelled, event.shouldPlayEffect() ? 0 : 1))
+                .followsFlag(cancelled, on -> event.shouldPlayEffect(!on));
     }
 
     private static Events.State beacon(MemorySegment e) {

@@ -165,7 +165,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record PhysicsBatchEvent: layout, size and field offsets. */
     public static final class PhysicsBatchEvent {
         private PhysicsBatchEvent() {}
-        public static final long SIZE = 56;
+        public static final long SIZE = 64;
         public static final long header = 0;
         public static final long world = 12;
         public static final long source_state = 20;
@@ -173,6 +173,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
         public static final long changed = 40;
         public static final long fired = 48;
         public static final long reserved = 52;
+        public static final long own = 56;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -180,7 +181,8 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Items.LAYOUT.withName("entries"),
             ADDRESS.withName("changed"),
             JAVA_INT.withName("fired"),
-            JAVA_INT.withName("reserved")).withName("PhysicsBatchEvent");
+            JAVA_INT.withName("reserved"),
+            ADDRESS.withName("own")).withName("PhysicsBatchEvent");
     }
 
     /** Record PhysicsEntry: layout, size and field offsets. */

@@ -120,6 +120,12 @@ BURNING = (("tnt", "fuse:200"), ("falling_block", 'BlockState:{Name:"minecraft:s
            ("end_crystal", ""), ("area_effect_cloud", "Duration:200"))
 FIRE_LEFT = ["bh call @tag:bfire getFireTicks", "con execute as @e[tag=bfire] run data get entity @s Fire"]
 
+# A pulse for the dispenser at 1 200 1 and the end of it.
+PULSE = ["con setblock 0 200 1 redstone_block", "wait 0.5"]
+PULSE_AFTER = ["con setblock 0 200 1 air", "con setblock 1 200 1 air", "con kill @e[type=item]"]
+RAIL, RAIL_AFTER = ("con setblock 1 200 2 rail[shape=north_south]",), ("con setblock 1 200 2 air",)
+POOL, POOL_AFTER = ("con setblock 1 200 2 water",), ("con setblock 1 200 2 air", "con fill -4 200 -4 8 200 4 air replace water")
+
 
 def emptied(slots):
     """What the container at 1 200 1 holds, then it is gone without its drops."""
@@ -372,6 +378,34 @@ def enchant_menu(how, *handler, filled=False, reads=True):
 # The first entry of a stonecutter's or loom's list picked in a menu a plugin opens, and its result taken.
 PICKS = {"stonecutter": ("openStonecutter", "PlayerStonecutterRecipeSelectEvent", 0, 1, ("STONEx4",)),
          "loom": ("openLoom", "PlayerLoomPatternSelectEvent", 1, 3, ("WHITE_BANNERx3", "RED_DYEx2"))}
+
+
+# Inventories of a workstation's type a plugin creates: a stack a player may put in, one it shift-clicks, a slot
+# for the first, the slots before the player's own.
+CREATED = {
+    "workbench": ("OAK_LOGx5", "OAK_LOGx3", 1, 10), "anvil": ("DIRTx4", "STONEx3", 0, 3), "smithing": ("DIRTx4", "NETHERITE_INGOTx3", 2, 4),
+    "smithing_new": ("DIRTx4", "NETHERITE_INGOTx3", 2, 4), "stonecutter": ("DIRTx4", "STONEx3", 0, 2),
+    "enchanting": ("DIAMOND_SWORD", "LAPIS_LAZULIx3", 0, 2), "loom": ("WHITE_BANNERx4", "RED_DYEx3", 0, 4),
+    "cartography": ("PAPERx4", "PAPERx3", 1, 3), "grindstone": ("IRON_SWORD", "IRON_SWORD", 0, 3),
+    "beacon": ("IRON_INGOT", "GOLD_INGOTx3", 0, 1), "player": ("DIRTx4", "STONEx3", 1, 36)}
+
+
+def created(kind):
+    # What Paper loses shows in the player's state, not in calls every scenario shares.
+    reads = kind in ("smithing", "smithing_new", "stonecutter", "player")
+    first, second, slot, own = CREATED[kind]
+    return [survival(), "bh call playerInventory clear", give(first), give(second, 1), f"bh shop {'create' if reads else 'make'} {kind}", "wait 0.5",
+            "bh call view getType", "bh call view getMenuType", "bh call view countSlots", "bh call top setItem 0 null",
+            f"a !click {own + 27}", "wait 0.2", f"a !click {slot}", "wait 0.3", "bh call playerA getItemOnCursor",
+            f"a !shift {own + 28}", "wait 0.3", *(("bh call top getContents",) if reads else ()), f"a !shift {slot}", "wait 0.3",
+            "a !button 0", "wait 0.3", *(("bh call top getContents",) if reads else ()), "a !close", "wait 0.5",
+            *(("bh call playerInventory getContents", "bh shop sold") if reads else ())]
+
+
+# The buttons of a lectern's menu a plugin opens over a book of its own: the next page, then the book.
+def lectern_menu(how, *handler):
+    return [survival(), "bh call playerInventory clear", *handler, "wait 0.3", f"bh shop {how} lectern WRITABLE_BOOK", "wait 0.5",
+            "bh call view getType", "a !button 2", "wait 0.3", "a !button 3", "wait 0.5", "bh call view getType", "a !close", "wait 0.5", "bh call playerInventory getContents", "bh shop sold"]
 
 
 def held(pos, *stacks):
@@ -1142,6 +1176,14 @@ SCENARIOS = [
         ("takes", "type", (inside("EnchantItemEvent", "top setItem 0 AIR"),), {"reads": False}),
         ("closes", "type", (inside("EnchantItemEvent", "playerA closeInventory"),), {"reads": False}),
         ("replaces", "type", (inside("EnchantItemEvent", "enchants clear", "enchants knockback 2"),), {}))),
+    *({"name": f"station-create-{kind}", "events": MENU_EVENTS, "steps": created(kind)} for kind in CREATED),
+    *({"name": f"lectern-menu-{how}{end}", "events": (*LECTERN_EVENTS, "InventoryCloseEvent"), "steps": lectern_menu(how, *handler)}
+      for how in ("create", "menu") for end, handler in (
+        ("", ()), ("-cancel", ("bh policy PlayerTakeLecternBookEvent cancel",)),
+        ("-reads", (inside("PlayerTakeLecternBookEvent", "event getBook", "event getLectern", "top getItem 0"),)),
+        ("-takes", (inside("PlayerTakeLecternBookEvent", "top setItem 0 AIR"),)),
+        ("-replaces", (inside("PlayerTakeLecternBookEvent", "top setItem 0 WRITTEN_BOOK"),)),
+        ("-closes", (inside("PlayerTakeLecternBookEvent", "playerA closeInventory"),)))),
     *({"name": f"pick-menu-{menu}{end}", "events": (event,), "steps": [
         survival(), "bh call playerInventory clear", *(give(item, 9 + i) for i, item in enumerate(items)), *policy,
         f"bh call playerA {opens} null true", "wait 0.5", *(f"a !shift {result + 1 + i}" for i in range(len(items))), "wait 0.3",
@@ -2111,6 +2153,41 @@ SCENARIOS = [
         "a !use 1 200 1 1", "wait 0.5", 'con item replace entity pt00000 hotbar.0 with diamond_sword[enchantments={"minecraft:sharpness":5}]',
         "wait 0.3", "a !shift 30", "wait 0.3", inside("BlockExpEvent", "dug getType", "event setExpToDrop 7"), "a !shift 2", *CRAFTED, "a !close",
         "con setblock 1 200 1 air", "con kill @e[type=experience_orb]", "bh call playerInventory clear"]},
+    # An empty dispenser or dropper: its click and its game event, unless a plugin turns the effect off.
+    *({"name": f"dispense-failed-{kind}-{name}", "distinct": True, "events": ("BlockFailedDispenseEvent", "GenericGameEvent"), "steps": [
+        "con kill @e[type=item]", f"con setblock 1 200 1 {kind}[facing=up]", "wait 0.5", "clients forget", "bh trace GenericGameEvent", *policy,
+        *PULSE, "clients level_event 1001", *PULSE_AFTER[:2]]}
+      for kind in ("dispenser", "dropper") for name, policy in (
+          ("default", ()), ("on", ("bh policy BlockFailedDispenseEvent set:shouldPlayEffect:0",)),
+          ("off", ("bh policy BlockFailedDispenseEvent set:shouldPlayEffect:1",)))),
+    # The velocity a plugin gives what is dispensed: an item's movement, a projectile's direction, the place of TNT and vehicles.
+    *({"name": f"dispense-velocity-{name}", "events": ("BlockDispenseEvent",), "steps": [
+        "con kill @e[type=item]", *before, f'con setblock 1 200 1 {kind}[facing={facing}]{{Items:[{{Slot:0b,id:"minecraft:{item}",count:2}}]}}',
+        "wait 0.5", *([f"bh policy BlockDispenseEvent set:setVelocity:{velocity}"] if velocity else []),
+        *([inside("ItemSpawnEvent", "eentity getVelocity")] if item == "stone" and velocity else []), *PULSE,
+        # Whether it is where it should be: else the first finds none. At once, before the TNT explodes.
+        f"con kill @e[type={entity},{where}]", f"con kill @e[type={entity}]",
+        *emptied(1), PULSE_AFTER[0], "con kill @e[type=item]", *after]}
+      for name, kind, facing, item, entity, velocity, where, before, after in (
+          ("item", "dispenser", "up", "stone", "item", "0,0.1,0", "x=1.5,y=202,z=1.5,distance=..9", (), ()),
+          ("item-dropper", "dropper", "up", "stone", "item", "0,0.1,0", "x=1.5,y=202,z=1.5,distance=..9", (), ()),
+          ("arrow-default", "dispenser", "up", "arrow", "arrow", "", "x=1.5,y=212,z=1.5,distance=..10", (), ()),
+          ("arrow", "dispenser", "up", "arrow", "arrow", "1,1,0", "x=6,y=200,z=-3,dx=60,dy=60,dz=9", (), ()),
+          ("firework", "dispenser", "up", "firework_rocket", "firework_rocket", "1,0,0", "x=3,y=200,z=-3,dx=60,dy=60,dz=9", (), ()),
+          ("tnt-default", "dispenser", "up", "tnt", "tnt", "", "x=1.5,y=201,z=1.5,distance=..1.5", (), ()),
+          ("tnt", "dispenser", "up", "tnt", "tnt", "4.5,200,-2.5", "x=4.5,y=200,z=-2.5,distance=..1.5", (), ()),
+          ("minecart-default", "dispenser", "south", "minecart", "minecart", "", "x=1.5,y=200,z=2.5,distance=..1", RAIL, RAIL_AFTER),
+          ("minecart", "dispenser", "south", "minecart", "minecart", "4.5,200,-2.5", "x=4.5,y=200,z=-2.5,distance=..1", RAIL, RAIL_AFTER),
+          ("boat-default", "dispenser", "south", "oak_boat", "oak_boat", "", "x=1.5,y=201,z=2.9,distance=..1.5", POOL, POOL_AFTER),
+          ("boat", "dispenser", "south", "oak_boat", "oak_boat", "4.5,200,-2.5", "x=4.5,y=200,z=-2.5,distance=..1", POOL, POOL_AFTER))),
+    # Another item a plugin puts on the armor stand in front instead: the slot keeps its own; one nobody can wear is dispensed.
+    *({"name": f"dispense-armor-{name}", "events": ("BlockDispenseEvent", "BlockDispenseArmorEvent"), "steps": [
+        "con kill @e[type=item]", 'con summon armor_stand 1.5 200 2.5 {Tags:["bworn"]}',
+        'con setblock 1 200 1 dispenser[facing=south]{Items:[{Slot:0b,id:"minecraft:iron_helmet",count:1}]}', "wait 0.5",
+        *([inside("BlockDispenseArmorEvent", call)] if call else []), *PULSE, "bh call dugItems getItem 0",
+        "con data get entity @e[tag=bworn,limit=1] equipment.head.id", f"bh call lying dispense-armor-{name}",
+        *PULSE_AFTER, "con kill @e[tag=bworn]"]}
+      for name, call in (("default", ""), ("other", "event setItem DIAMOND_HELMET"), ("stone", "event setItem STONE"), ("cancel", "cancel"))),
     # What a listener drops is in the world at once: its spawn event comes inside, and an explosion spares it.
     *({"name": f"drops-now-{how}", "distinct": True, "events": (event, "ItemSpawnEvent", "EntityDamageEvent"), "steps": [
         "con kill @e[type=item]", "con gamemode spectator pt00000", "con gamemode spectator pt00001", *before, inside(event, "world dropItem 2.5,201,1.5 EMERALDx3"), *steps,

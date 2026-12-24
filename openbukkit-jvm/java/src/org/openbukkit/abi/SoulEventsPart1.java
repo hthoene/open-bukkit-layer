@@ -296,6 +296,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int SUBSCRIBE_FLAG_BATCH_STOPS = 128;
     public static final int SUBSCRIBE_FLAG_GENUINE = 256;
     public static final int SUBSCRIBE_FLAG_RESTED = 512;
+    public static final int SUBSCRIBE_FLAG_BATCH_OWN = 1024;
 
     // Constants item_frame_action.
     public static final int ITEM_FRAME_ACTION_PLACE = 0;

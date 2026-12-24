@@ -438,6 +438,7 @@ final class WorldEvents {
             super(e, event);
         }
 
+        /** A fluid that flows, or (events 1.75) a dragon egg about to teleport to {@code pos}. */
         static Simple flow(MemorySegment e) {
             VWorld w = world(e, SoulEvents.FluidFlowEvent.world);
             if (w == null || !RestingEvents.heard(SoulEvents.EVENT_BLOCK_FLUID_FLOW)) {
@@ -446,7 +447,12 @@ final class WorldEvents {
             Block source = block(w, pos(e, SoulEvents.FluidFlowEvent.from));
             Block to = block(w, pos(e, SoulEvents.FluidFlowEvent.pos));
             // A flow to a neighbour names its face (Paper's events of fluids), else SELF with the target.
-            org.bukkit.block.BlockFace face = source.getFace(to);
+            // A dragon egg always names its target.
+            boolean egg = NativeProps.hasEvents75()
+                    && VBlockData.of(e.get(JAVA_INT, SoulEvents.FluidFlowEvent.new_state))
+                                    .getMaterial()
+                            == org.bukkit.Material.DRAGON_EGG;
+            org.bukkit.block.BlockFace face = egg ? null : source.getFace(to);
             return new Simple(
                     e,
                     face != null && face != org.bukkit.block.BlockFace.SELF
@@ -874,7 +880,7 @@ final class WorldEvents {
 
         private static void write(
                 MemorySegment e, List<ItemStack> drops, List<ItemStack> original, int exp, int originalExp) {
-            if (!drops.equals(original)) {
+            if (!VItemStack.unchanged(drops, original)) {
                 setStacks(e.get(ADDRESS, SoulEvents.EntityDropsEvent.drops_out), drops);
             }
             if (exp != originalExp) {
@@ -969,8 +975,19 @@ final class WorldEvents {
             if (!(at.getWorld() instanceof VWorld w)) {
                 return null;
             }
+            int why = e.get(JAVA_INT, SoulEvents.EntitySpawnEvent.reason);
+            // as Paper: no event for the mobs a new chunk starts with, nor for their riders; plugins find them
+            // in the chunk at ChunkLoadEvent
+            if (why == SoulEvents.SPAWN_REASON_CHUNK_GENERATION
+                    || why == SoulEvents.SPAWN_REASON_JOCKEY
+                            && VEntityTraits.ofNewChunk(uuid(e, SoulEvents.EntitySpawnEvent.parent))) {
+                return null;
+            }
             EntityType type = VEntity.typeOf(key(e, SoulEvents.EntitySpawnEvent.kind));
-            CreatureSpawnEvent.SpawnReason reason = reason(e.get(JAVA_INT, SoulEvents.EntitySpawnEvent.reason));
+            CreatureSpawnEvent.SpawnReason reason =
+                    why == SoulEvents.SPAWN_REASON_STRUCTURE && VEntityTraits.hutMob(type, at.getX(), at.getZ())
+                            ? CreatureSpawnEvent.SpawnReason.CHUNK_GEN
+                            : reason(why);
             if (aborted(at, type, reason)) {
                 CANCELLED.set(true);
                 e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
@@ -1052,7 +1069,6 @@ final class WorldEvents {
             case SoulEvents.TARGET_REASON_OWNER -> EntityTargetEvent.TargetReason.OWNER_ATTACKED_TARGET;
             case SoulEvents.TARGET_REASON_DEFEND_VILLAGE -> EntityTargetEvent.TargetReason.DEFEND_VILLAGE;
             case SoulEvents.TARGET_REASON_FORGET -> EntityTargetEvent.TargetReason.FORGOT_TARGET;
-            case SoulEvents.TARGET_REASON_PLUGIN -> EntityTargetEvent.TargetReason.CUSTOM;
             default -> EntityTargetEvent.TargetReason.UNKNOWN;
         };
     }
@@ -1060,7 +1076,7 @@ final class WorldEvents {
     /**
      * EntityTargetEvent (EntityTargetLivingEntityEvent for a living target or none). The server
      * takes a yes or no; a plugin that sets another target cancels the change and the mob takes
-     * the plugin's target after the event (Mob.setTarget, reason CUSTOM).
+     * the plugin's target after the event (Mob.setTarget).
      */
     private static final class Target extends Cancellable {
         private final int world;
@@ -1087,7 +1103,12 @@ final class WorldEvents {
                 return null;
             }
             Entity target = entity(w, uuid(e, SoulEvents.EntityTargetEvent.target), null);
-            EntityTargetEvent.TargetReason reason = targetReason(e.get(JAVA_INT, SoulEvents.EntityTargetEvent.reason));
+            int why = e.get(JAVA_INT, SoulEvents.EntityTargetEvent.reason);
+            if (why == SoulEvents.TARGET_REASON_PLUGIN) {
+                // as Paper: Mob.setTarget fires no event
+                return null;
+            }
+            EntityTargetEvent.TargetReason reason = targetReason(why);
             EntityTargetEvent event = target == null || target instanceof LivingEntity
                     ? new EntityTargetLivingEntityEvent(entity, (LivingEntity) target, reason)
                     : new EntityTargetEvent(entity, target, reason);

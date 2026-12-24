@@ -192,7 +192,7 @@ final class ServerStateEvents {
                 e.get(JAVA_INT, SoulEvents.HarvestBlockEvent.hand) == 0 ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
         var event = new PlayerHarvestBlockEvent(player, block, hand, drops);
         return EventStates.Fire.of(e, event, () -> {
-            if (!event.getItemsHarvested().equals(before)) {
+            if (!VItemStack.unchanged(event.getItemsHarvested(), before)) {
                 WorldEvents.setStacks(
                         e.get(ADDRESS, SoulEvents.HarvestBlockEvent.drops_out), event.getItemsHarvested());
             }
@@ -217,7 +217,7 @@ final class ServerStateEvents {
         ItemStack before = item.clone();
         var event = new PlayerItemFrameChangeEvent(player, frame, item, action);
         return EventStates.Fire.of(e, event, () -> {
-            if (!event.getItemStack().equals(before)) {
+            if (!VItemStack.unchanged(event.getItemStack(), before)) {
                 WorldEvents.setStacks(
                         e.get(ADDRESS, SoulEvents.ItemFrameChangeEvent.item_out), List.of(event.getItemStack()));
             }

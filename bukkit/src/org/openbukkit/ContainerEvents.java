@@ -97,7 +97,7 @@ final class ContainerEvents {
         return () -> {
             ItemStack s = now.get();
             ItemStack v = s == null ? ItemStack.empty() : s;
-            if (!v.equals(written[0])) {
+            if (!VItemStack.unchanged(v, written[0])) {
                 written[0] = v.clone();
                 e.set(JAVA_LONG, offset, v.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : Api.stack(VItemStack.snbt(v)));
             }
@@ -191,7 +191,7 @@ final class ContainerEvents {
         BrewerInventory inventory = stand.getInventory();
         BrewEvent event = new BrewEvent(block, inventory, results, stand.getFuelLevel());
         return EventStates.Fire.of(e, event, () -> {
-            if (!event.getResults().equals(before)) {
+            if (!VItemStack.unchanged(event.getResults(), before)) {
                 WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BrewEvent.results_out), event.getResults(), true);
                 before.clear();
                 event.getResults().forEach(r -> before.add(r == null ? null : r.clone()));
@@ -285,6 +285,10 @@ final class ContainerEvents {
         if (w == null || !prepare && !Events.listens(InventoryMoveItemEvent.class)) {
             return null;
         }
+        if (NativeProps.hasEvents75()
+                && !uuid(e, SoulEvents.ItemMoveEvent.entity).equals(WorldEvents.NIL)) {
+            return null; // Paper has no event for what a copper golem carries
+        }
         UUID cart = uuid(e, SoulEvents.ItemMoveEvent.minecart);
         Entity minecart = cart.equals(WorldEvents.NIL) ? null : WorldEvents.entity(w, cart, null);
         ItemStack item = WorldEvents.stack(e, SoulEvents.ItemMoveEvent.item);
@@ -295,7 +299,7 @@ final class ContainerEvents {
         }
         // A dropper or crafter pushes into the container in front (no hopper transfer to prepare).
         boolean ejects = from.getType() == InventoryType.DROPPER || from.getType() == InventoryType.CRAFTER;
-        boolean sourceMoves = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.ItemMoveEvent.SIZE
+        boolean sourceMoves = e.get(JAVA_INT, SoulCore.EventHeader.size) > SoulEvents.ItemMoveEvent.pushed
                 ? e.get(JAVA_INT, SoulEvents.ItemMoveEvent.pushed) != 0
                 : ejects || from.getType() == InventoryType.HOPPER && to.getType() != InventoryType.HOPPER;
         if (prepare && !(ejects && sourceMoves)) {
@@ -351,7 +355,7 @@ final class ContainerEvents {
             case LEFT, RIGHT ->
                 cursor.isEmpty()
                         ? MenuClicks.action(input, button, 0, result, cursor)
-                        : cursor.isSimilar(result)
+                        : VItemStack.stacks(cursor, result)
                                         && result.getAmount() + cursor.getAmount() <= cursor.getMaxStackSize()
                                 ? InventoryAction.PICKUP_ALL
                                 : InventoryAction.NOTHING;

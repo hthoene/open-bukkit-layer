@@ -228,6 +228,12 @@ BLAST_PLACE = [*APART, "con fill 12 229 -14 20 229 -6 obsidian", "con setblock 1
 IN_BLAST = "summon {} 16.5 230.1 -9.5 {{Tags:[\"bboom\"]{}}}"
 
 
+PUSHED = ("EntityKnockbackEvent", "EntityKnockbackByEntityEvent", "EntityKnockbackEvent(paper)", "EntityKnockbackByEntityEvent(paper)",
+          "EntityPushedByEntityAttackEvent")
+BROKEN = ("HangingBreakEvent", "HangingBreakByEntityEvent", "EntityBreakEvent", "EntityBreakByEntityEvent")
+CUSHION = 'con summon cushion 16.5 230 -9.5 {Tags:["bbolt"]}'
+
+
 def blast(name, *steps, before=(), wait=1, events=BLASTS):
     """An explosion beside a cow, some dirt and a chest, and what is left of them."""
     return {"name": f"blast-{name}", "events": events, "distinct": True, "steps": [
@@ -2978,6 +2984,109 @@ SCENARIOS = [
     blast("api-harmless", "bh call world createExplosion 16.5,230,-9.5 3 false false"),
     blast("api-source", "bh call world createExplosion 16.5,230,-9.5 3 false true @playerB"),
     blast("api-source-harmless", "bh call world createExplosion 16.5,230,-9.5 3 false false @playerB"),
+    # What an explosion pushes (Bukkit's and Paper's event of it), and who is behind it.
+    blast("push-tnt", "con " + IN_BLAST.format("tnt", ",fuse:1"), events=PUSHED),
+    blast("push-tnt-owner", "con " + IN_BLAST.format("tnt", ",fuse:3"), "bh call @tag:bboom setSource @playerA", events=PUSHED),
+    blast("push-creeper", "con " + IN_BLAST.format("creeper", ",ignited:1b,Fuse:1s"), wait=2, events=PUSHED),
+    blast("push-api", "bh call world createExplosion 16.5,230,-9.5 3 false true", events=PUSHED),
+    blast("push-api-source", "bh call world createExplosion 16.5,230,-9.5 3 false true @playerB", events=PUSHED),
+    blast("push-crystal", "con " + IN_BLAST.format("end_crystal", ""), "wait 0.2", "con damage @e[tag=bboom,limit=1] 1", events=PUSHED),
+    # An item, an orb and a cart are pushed too, without an event.
+    blast("push-others", 'con summon item 15.5 230 -8.5 {Tags:["bbolt"],Item:{id:"minecraft:netherite_ingot",count:1},Health:500s,PickupDelay:200}',
+          'con summon minecart 17.5 230 -7.5 {Tags:["bbolt"]}', "con " + IN_BLAST.format("tnt", ",fuse:1"), events=PUSHED),
+    # Whether the pushed cow moved: cancelled, or pushed by what the listener sets (0,1,0).
+    *(blast(f"push-{how}", 'con summon cow 18.5 230 -8.5 {Tags:["bbolt"],Silent:1b,Health:200f,attributes:[{id:"minecraft:max_health",base:200d},'
+            '{id:"minecraft:movement_speed",base:0d}],DeathLootTable:"minecraft:empty"}', policy,
+            "con " + IN_BLAST.format("tnt", ",fuse:1"), "wait 0.2",
+            "con execute positioned 18.5 230 -8.5 if entity @e[tag=bbolt,distance=..0.05] run say stayed",
+            "con execute positioned 18.5 231.2 -8.5 if entity @e[tag=bbolt,dx=0,dy=3,dz=0] run say rose", events=PUSHED)
+      for how, policy in (("cancel", "bh policy EntityKnockbackEvent cancel"), ("up", "bh policy EntityKnockbackByEntityEvent(paper) set:setKnockback:0"))),
+    # The smash of a mace pushes what is around its target.
+    *({"name": f"mace-smash{how}", "events": PUSHED, "distinct": True, "steps": [
+        *APART, survival(), give("MACE"),
+        *(f'con summon cow {x}.5 230 {z}.5 {{Tags:["bbolt"],Silent:1b,NoAI:1b,Health:900f,attributes:[{{id:"minecraft:max_health",base:900d}}]}}'
+          for x, z in ((16, -10), (18, -10), (16, -8))),
+        "con tp pt00000 15.5 236 -9.5", "wait 0.55", "a !attack {eid:@tag:bbolt}", *policy, "wait 1", "bh policy clear",
+        *QUIET_BOLT_KILL, *APART_AFTER, "con tp pt00000 0.5 200 0.5"]} for how, policy in (("", ()),)),
+    # What sets off TNT: another TNT, a burning arrow without a shooter, the API's explosion.
+    *({"name": f"lit-{how}", "events": ("TNTPrimeEvent", "TNTPrimeEvent(paper)", "EntityChangeBlockEvent", "EntityIgniteEvent", "CreeperIgniteEvent"), "distinct": True,
+       "steps": [*APART, "con setblock 16 230 -10 tnt", *steps, "wait 1", *blocks("16,230,-10"), "con kill @e[type=tnt]", *QUIET_BOLT_KILL,
+                 *APART_AFTER]} for how, steps in (
+        ("chain", ("con summon tnt 17.5 230 -9.5 {fuse:1}",)),
+        ("chain-owner", ('con summon tnt 17.5 230 -9.5 {fuse:3,Tags:["bboom"]}', "bh call @tag:bboom setSource @playerA")),
+        ("chain-api", ("bh call world createExplosion 17.5,230,-9.5 2 false true",)),
+        ("arrow", ('con summon arrow 16.5 232 -9.5 {Fire:200s,Motion:[0.0d,-1.0d,0.0d]}',)),
+        ("arrow-cancel", ("bh policy TNTPrimeEvent cancel", 'con summon arrow 16.5 232 -9.5 {Fire:200s,Motion:[0.0d,-1.0d,0.0d]}')),
+        ("redstone", ("con setblock 16 231 -10 redstone_block",)),
+        ("creeper", ('con summon creeper 18.5 230 -9.5 {Tags:["bbolt"],NoAI:1b,Fuse:200s}', give("FLINT_AND_STEEL"),
+                     "con tp pt00000 16.5 230 -12.5", "wait 0.3", "a !interact {eid:@tag:bbolt}", "wait 0.3", "con tp pt00000 0.5 200 0.5")))),
+    # The TNT a sulfur cube swallowed: its fuse is lit, or not.
+    *({"name": f"lit-cube{how}", "events": ("TNTPrimeEvent", "EntityIgniteEvent"), "distinct": True, "steps": [
+        *APART, 'con summon sulfur_cube 16.5 230 -9.5 {Tags:["bbolt"],NoAI:1b,Silent:1b,Size:1,equipment:{body:{id:"minecraft:tnt",count:1}}}',
+        give("FLINT_AND_STEEL"), *policy, "con tp pt00000 16.5 230 -12.5", "wait 0.5", "a !interact {eid:@tag:bbolt}", "wait 0.5",
+        "con execute if entity @e[tag=bbolt,nbt={fuse:-1}] run say not lit", *QUIET_BOLT_KILL, *APART_AFTER, "con tp pt00000 0.5 200 0.5"]}
+      for how, policy in (("", ()), ("-cancel", ("bh policy EntityIgniteEvent cancel",)))),
+    # The bolt that turns a mob into another one, and what it is called when it was asked for.
+    *({"name": f"zap-{mob}", "events": ("PigZapEvent", "EntityZapEvent", "EntityTransformEvent", "CreeperPowerEvent"), "distinct": True, "steps": [
+        *APART, f'con summon {mob} 16.5 230 -9.5 {{Tags:["bbolt"],NoAI:1b,Silent:1b}}', "con summon lightning_bolt 16.5 230 -9.5", "wait 1",
+        "con kill @e[type=witch]", "con kill @e[type=zombified_piglin]", *QUIET_BOLT_KILL, *APART_AFTER]} for mob in ("pig", "villager", "creeper")),
+    # A dragon egg: where it goes is random.
+    *({"name": f"egg-{how}", "events": (), "distinct": True, "steps": [
+        *APART, "con setblock 16 230 -10 dragon_egg", "con tp pt00000 16.5 230 -12.5", "wait 0.3",
+        inside("BlockFromToEvent", "event getBlock", "event getFace", *then, at="16,230,-10"), do, "wait 0.5", *blocks("16,230,-10"),
+        "con fill 0 222 -26 32 238 6 air replace dragon_egg", *APART_AFTER, "con tp pt00000 0.5 200 0.5"]}
+      for how, do, then in (("use", "a !use 16 230 -10 2", ()), ("cancel", "a !use 16 230 -10 2", ("cancel",)))),
+    # A cushion is placed, and breaks: no events of hanging entities.
+    *({"name": f"cushion-{how}", "events": ("EntityPlaceEvent", "HangingPlaceEvent", *BROKEN), "distinct": True, "steps": [
+        *APART, "con tp pt00000 16.5 230 -12.5", *before, "wait 0.3", *steps, "wait 0.5",
+        "con execute if entity @e[type=cushion] run say there", "bh policy clear", "con kill @e[type=cushion]", *APART_AFTER,
+        "con tp pt00000 0.5 200 0.5"]} for how, before, steps in (
+        ("place", (give("RED_CUSHIONx2"),), ("a !use 16 229 -10 1",)),
+        ("place-cancel", (give("RED_CUSHIONx2"), "bh policy EntityPlaceEvent cancel"), ("a !use 16 229 -10 1", "bh call playerInventory getItem 0")),
+        *((name, (CUSHION, *policy), steps) for name, policy, steps in (
+            ("hit", (), ("a !attack {eid:@tag:bbolt}",)),
+            ("hit-cancel", ("bh policy EntityBreakByEntityEvent cancel",), ("a !attack {eid:@tag:bbolt}",)),
+            ("blast", (), ("con summon tnt 17.5 230 -8.5 {fuse:1}",)),
+            ("arrow", (), ('con summon arrow 16.5 232 -9.5 {Motion:[0.0d,-1.0d,0.0d]}',)),
+            ("bolt", (), ("con summon lightning_bolt 16.5 230 -9.5", "wait 0.5")),
+            ("falls", (), ("con setblock 16 229 -10 air", "wait 6")))))),
+    # The same for an item frame, which has both.
+    *({"name": f"frame-{how}", "events": BROKEN, "distinct": True, "steps": [
+        *APART, "con setblock 16 230 -10 stone", 'con summon item_frame 16 231 -10 {Tags:["bbolt"],Facing:1b}', "con tp pt00000 16.5 230 -12.5",
+        "wait 0.3", *steps, "wait 0.5", "con execute if entity @e[type=item_frame] run say there", "bh policy clear", *QUIET_BOLT_KILL, *APART_AFTER,
+        "con tp pt00000 0.5 200 0.5"]} for how, steps in (
+        ("hit", ("a !attack {eid:@tag:bbolt}",)),
+        ("hit-cancel", ("bh policy HangingBreakByEntityEvent cancel", "a !attack {eid:@tag:bbolt}")),
+        ("hit-uncancel", ("bh policy HangingBreakByEntityEvent cancel", "bh policy EntityBreakByEntityEvent uncancel", "a !attack {eid:@tag:bbolt}")),
+        ("arrow", ('con summon arrow 16.5 233 -9.5 {Motion:[0.0d,-1.0d,0.0d]}',)),
+        ("falls", ("con setblock 16 230 -10 air", "wait 6")))),
+    # Mobs that carry an egg instead of a child; the experience is random.
+    *({"name": f"egg-of-{mob}{how}", "events": ("EntityBreedEvent",), "steps": [
+        *APART, *(f'con summon {mob} {x}.5 230 -9.5 {{Tags:["bbolt","{tag}"],Silent:1b,InLove:600,Age:0}}' for x, tag in ((15, "bone"), (17, "btwo"))),
+        inside("EntityFertilizeEggEvent", "event getBreeder", "event getBredWith", "event isCancelled", *then), "wait 5",
+        "con execute if entity @e[tag=bbolt,nbt={InLove:0}] run say done", "con execute if entity @e[tag=bbolt,nbt={has_egg:1b}] run say an egg",
+        "con execute if entity @e[type=experience_orb] run say experience", "con kill @e[type=experience_orb]", *QUIET_BOLT_KILL, *APART_AFTER]}
+      for mob, how, then in (("turtle", "", ()), ("turtle", "-cancel", ("cancel",)), ("frog", "", ()), ("sniffer", "", ()))),
+    # A copper golem carries from a copper chest into a chest without an event.
+    {"name": "golem-carries", "events": ("InventoryMoveItemEvent", "PrepareHopperTransferEvent"), "steps": [
+        *APART, 'con setblock 14 230 -12 copper_chest{Items:[{Slot:0b,id:"minecraft:stone",count:16}]}', "con setblock 14 230 -8 chest",
+        'con summon copper_golem 16.5 230 -9.5 {Tags:["bbolt"],Silent:1b,PersistenceRequired:1b}', "wait 25",
+        "con execute if data block 14 230 -8 Items[0] run say carried", *QUIET_BOLT_KILL, *APART_AFTER]},
+    # A chorus fruit asks as a teleport; cancelled, the fruit is eaten and the player stays.
+    *({"name": f"chorus{how}", "events": (), "steps": [
+        survival(), "bh call playerA setFoodLevel 10", give("CHORUS_FRUITx2"), "wait 0.3",
+        inside("PlayerTeleportEvent", "event getCause", "event getFrom", *then), "a !useitem", "wait 2.5", "bh policy clear",
+        "bh call playerInventory getItem 0", *(["bh call playerA getLocation"] if how else []), "con tp pt00000 0.5 200 0.5"]}
+      for how, then in (("", ()), ("-cancel", ("cancel",)))),
+    # Honeycomb out of a dispenser: only the dispense has an event.
+    {"name": "dispense-honeycomb", "events": ("BlockDispenseEvent", "EntityChangeBlockEvent"), "steps": [
+        "con setblock 1 200 2 copper_block", 'con setblock 1 200 1 dispenser[facing=south]{Items:[{Slot:0b,id:"minecraft:honeycomb",count:2}]}',
+        "con setblock 1 201 1 redstone_block", "wait 0.5", *blocks("1,200,2"), "bh call dugItems getItem 0"]},
+    # A burning mob that empties a cauldron.
+    {"name": "cauldron-extinguish", "events": ("CauldronLevelChangeEvent",), "steps": [
+        *APART, "con setblock 16 230 -10 water_cauldron[level=3]",
+        'con summon cow 16.5 230.5 -9.5 {Tags:["bbolt"],NoAI:1b,Silent:1b,Fire:200s,Invulnerable:1b}', "wait 1", *blocks("16,230,-10"),
+        *QUIET_BOLT_KILL, *APART_AFTER]},
     # Damage of a block to what is no living thing.
     *(hurts(f"{block}-{what}", at, *before, mob=mob, still=still, events=BLASTS,
               # What falls onto a cactus touches it, what is pushed out of one does by chance.

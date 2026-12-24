@@ -292,7 +292,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public String getDisplayName() {
-        return hasNameText() ? Texts.toLegacy(nameText()) : "";
+        return hasNameText() ? OldItemTexts.toLegacy(nameText()) : "";
     }
 
     @Override
@@ -317,7 +317,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public String getItemName() {
-        return itemName == null ? "" : Texts.toLegacy(itemName);
+        return itemName == null ? "" : OldItemTexts.toLegacy(itemName);
     }
 
     @Override
@@ -347,7 +347,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
             return null;
         }
         List<String> out = new ArrayList<>();
-        lore.forEach(c -> out.add(Texts.toLegacy(c)));
+        lore.forEach(c -> out.add(OldItemTexts.toLegacy(c)));
         return out;
     }
 
@@ -1419,12 +1419,17 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof VItemMeta m && Snbt.write(toComponents()).equals(Snbt.write(m.toComponents()));
+        return o instanceof VItemMeta m && OldItemTexts.same(toComponents(), m.toComponents());
+    }
+
+    /** Whether the server has the same components for both ({@link #equals} also takes texts of older layers). */
+    boolean exactly(VItemMeta m) {
+        return m == this || Snbt.write(toComponents()).equals(Snbt.write(m.toComponents()));
     }
 
     @Override
     public int hashCode() {
-        return Snbt.write(toComponents()).hashCode();
+        return Snbt.write(OldItemTexts.alike(toComponents())).hashCode();
     }
 
     @Override

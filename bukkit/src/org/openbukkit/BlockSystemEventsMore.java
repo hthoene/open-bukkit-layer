@@ -55,7 +55,7 @@ final class BlockSystemEventsMore {
         List<ItemStack> before = BlockSystemEvents.copy(drops);
         var event = new BlockBreakBlockEvent(block, source, drops);
         return EventStates.Fire.of(e, event, () -> {
-            if (!event.getDrops().equals(before)) {
+            if (!VItemStack.unchanged(event.getDrops(), before)) {
                 WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BlockBreakBlockEvent.drops_out), event.getDrops());
             }
         });
@@ -108,7 +108,7 @@ final class BlockSystemEventsMore {
                 hand,
                 drops);
         return EventStates.Fire.of(e, event, () -> {
-            if (!event.getDrops().equals(before)) {
+            if (!VItemStack.unchanged(event.getDrops(), before)) {
                 WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.ShearBlockEvent.drops_out), event.getDrops());
             }
         });

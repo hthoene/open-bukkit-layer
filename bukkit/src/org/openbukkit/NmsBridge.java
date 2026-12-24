@@ -1327,7 +1327,9 @@ final class NmsBridge extends NmsWorldHost {
         if (now == null) {
             return (T) ItemStack.EMPTY;
         }
-        return now.equals(left) ? rest : (T) org.bukkit.craftbukkit.inventory.CraftItemStack.asNMSCopy(now);
+        return VItemStack.unchanged(now, left)
+                ? rest
+                : (T) org.bukkit.craftbukkit.inventory.CraftItemStack.asNMSCopy(now);
     }
 
     @Override

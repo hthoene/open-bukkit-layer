@@ -270,7 +270,7 @@ final class DyingEvents {
         }
 
         final void drops(List<ItemStack> implied) {
-            if (!event.getDrops().equals(implied)) {
+            if (!VItemStack.unchanged(event.getDrops(), implied)) {
                 WorldEvents.setStacks(header.get(ADDRESS, at.dropsOut), event.getDrops());
             }
         }

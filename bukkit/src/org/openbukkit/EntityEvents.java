@@ -4,6 +4,7 @@ package org.openbukkit;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.openbukkit.Events.uuid;
 
+import io.papermc.paper.event.entity.EntityFertilizeEggEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,6 +61,7 @@ final class EntityEvents {
         m.put(legacyPickupClass(), SoulEvents.EVENT_ENTITY_PICKUP_ITEM);
         m.put(EntityTameEvent.class, SoulEvents.EVENT_ENTITY_TAME);
         m.put(EntityBreedEvent.class, SoulEvents.EVENT_ENTITY_BREED);
+        m.put(EntityFertilizeEggEvent.class, SoulEvents.EVENT_ENTITY_BREED);
         m.put(EntityPortalEvent.class, SoulEvents.EVENT_ENTITY_PORTAL);
         m.put(PlayerPortalEvent.class, SoulEvents.EVENT_ENTITY_PORTAL);
         m.put(EntityTransformEvent.class, SoulEvents.EVENT_ENTITY_TRANSFORM);
@@ -298,6 +300,9 @@ final class EntityEvents {
     }
 
     private static Events.State breed(MemorySegment e) {
+        if (uuid(e, SoulEvents.BreedEvent.child).equals(WorldEvents.NIL)) {
+            return fertilize(e);
+        }
         if (!Events.listens(EntityBreedEvent.class)
                 || !(entity(e, SoulEvents.BreedEvent.child) instanceof LivingEntity child)
                 || !(entity(e, SoulEvents.BreedEvent.mother) instanceof LivingEntity mother)
@@ -309,6 +314,21 @@ final class EntityEvents {
         // record does not carry.
         EntityBreedEvent event = new EntityBreedEvent(
                 child, mother, father, breeder, null, e.get(JAVA_INT, SoulEvents.BreedEvent.experience));
+        return EventStates.Fire.of(
+                        e, event, () -> e.set(JAVA_INT, SoulEvents.BreedEvent.experience, event.getExperience()))
+                .follows(JAVA_INT, SoulEvents.BreedEvent.experience, v -> event.setExperience((int) v));
+    }
+
+    /** Turtles, frogs and sniffers get an egg instead of a child: Paper has an event of its own for them. */
+    private static Events.State fertilize(MemorySegment e) {
+        if (!Events.listens(EntityFertilizeEggEvent.class)
+                || !(entity(e, SoulEvents.BreedEvent.mother) instanceof LivingEntity mother)
+                || !(entity(e, SoulEvents.BreedEvent.father) instanceof LivingEntity father)) {
+            return null;
+        }
+        Player breeder = entity(e, SoulEvents.BreedEvent.breeder) instanceof Player p ? p : null;
+        var event = new EntityFertilizeEggEvent(
+                mother, father, breeder, null, e.get(JAVA_INT, SoulEvents.BreedEvent.experience));
         return EventStates.Fire.of(
                         e, event, () -> e.set(JAVA_INT, SoulEvents.BreedEvent.experience, event.getExperience()))
                 .follows(JAVA_INT, SoulEvents.BreedEvent.experience, v -> event.setExperience((int) v));
@@ -382,9 +402,11 @@ final class EntityEvents {
         boolean fresh = !made(toId);
         // Paper's zap events come first for a lightning conversion.
         Event zap = e.get(JAVA_INT, SoulEvents.TransformEvent.reason) == SoulEvents.TRANSFORM_REASON_LIGHTNING
-                ? ActionEventsMore.zap(from, to)
+                ? ActionEventsMore.zap(from, bolt(e), to)
                 : null;
-        if (!Events.listens(EntityTransformEvent.class)) {
+        boolean pig = from instanceof org.bukkit.entity.Pig && to instanceof org.bukkit.entity.PigZombie;
+        // Paper asks for a pig with its own event only.
+        if (pig || !Events.listens(EntityTransformEvent.class)) {
             return zap == null ? null : ((VEntity) to).announcedBy(EventStates.Fire.of(e, zap), fresh);
         }
         EntityTransformEvent.TransformReason reason = switch (e.get(JAVA_INT, SoulEvents.TransformEvent.reason)) {
@@ -407,6 +429,14 @@ final class EntityEvents {
                                 ? EventStates.Fire.of(e, transform)
                                 : new EventStates.Fire(e, List.of(zap, transform), null),
                         fresh);
+    }
+
+    /** The bolt of a transformation by lightning; null from servers before events 1.75. */
+    private static org.bukkit.entity.LightningStrike bolt(MemorySegment e) {
+        return NativeProps.hasEvents75()
+                        && entity(e, SoulEvents.TransformEvent.lightning) instanceof org.bukkit.entity.LightningStrike l
+                ? l
+                : null;
     }
 
     /** Whether the server has the entity with this id (made, maybe not added to its world yet). */

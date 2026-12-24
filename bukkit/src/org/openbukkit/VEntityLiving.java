@@ -552,7 +552,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             case BODY -> 6;
             case SADDLE -> 7;
         };
-        if (this instanceof VEntity v && v.adoptRemoved()) {
+        if (this instanceof VEntity v && v.removedNow()) {
             return removedCanUse(this, slot);
         }
         return VEntityTraits.actFlag(

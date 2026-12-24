@@ -14,9 +14,10 @@ import org.openbukkit.jvm.Native;
 /**
  * One facade per entity, as Paper has one entity object: every lookup of an entity in its world
  * answers the facade the plugins already hold while one does. The facade of a living entity an
- * event hands out watches its removal ({@code entities.watch_removal}, 1.22): when the server removes it, the
- * facade keeps its last state ({@link VEntityCommon#keepRemoved}) and answers from it, as Paper's
- * removed entity answers its fields (not one unloaded or moved to another world: it lives on). A facade no plugin holds any more is dropped and its watch
+ * event or a lookup hands out watches its removal ({@code entities.watch_removal}, 1.22): when the
+ * server removes or unloads it, the facade keeps its last state ({@link VEntityCommon#keepRemoved})
+ * and answers from it, as Paper's removed entity answers its fields (not one moved to another
+ * world: it lives on). A facade no plugin holds any more is dropped and its watch
  * ends; a removed one leaves the cache (a later lookup of its UUID is a new entity, as on Paper).
  */
 final class Facades {
@@ -76,21 +77,28 @@ final class Facades {
     }
 
     /**
-     * {@code e}, a facade an event hands to plugins, which may keep it: a living entity's removal
-     * is watched from now on (a facade of a bulk lookup, such as {@code getEntities}, only once an
-     * event hands it out too).
+     * {@code e}, a facade an event or a lookup hands to plugins, which may keep it: a living entity's
+     * removal is watched from now on (a facade of a bulk lookup, such as {@code getEntities}, only
+     * once a plugin asks it for more than its place: {@link VEntityBase#checkReadable}).
      */
     static <E extends org.bukkit.entity.Entity> E watch(E e) {
+        if (e instanceof VEntity v && !v.watched) {
+            v.watched = true;
+            watchNow(v);
+        }
+        return e;
+    }
+
+    private static void watchNow(VEntity v) {
         if (!WATCH
-                || !(e instanceof VEntity v)
-                || !(e instanceof org.bukkit.entity.LivingEntity)
-                || e instanceof org.bukkit.entity.Player
+                || !(v instanceof org.bukkit.entity.LivingEntity)
+                || v instanceof org.bukkit.entity.Player
                 || v.knownType == EntityType.PLAYER) {
-            return e;
+            return;
         }
         Ref ref = BY_UUID.get(v.uuid);
         if (ref == null || ref.watched || ref.get() != v || !subscribe()) {
-            return e;
+            return;
         }
         var s = Native.scratch();
         if (SoulEntities.watch_removal(Native.plugin, s.uuid(v.uuid), 1) == org.openbukkit.abi.SoulCore.STATUS_OK
@@ -98,7 +106,12 @@ final class Facades {
             // another facade took its place meanwhile: it is not watched
             unwatch(v.uuid);
         }
-        return e;
+    }
+
+    /** The entity of the facade {@code v} goes on in another world: lookups there find the same object, as on Paper. */
+    static void moving(VEntity v) {
+        v.watched = false; // the server forgot the watch
+        BY_UUID.put(v.uuid, new Ref(v, false));
     }
 
     /**
@@ -127,6 +140,12 @@ final class Facades {
     static VEntity removing(UUID uuid) {
         Ref ref = BY_UUID.remove(uuid);
         return ref == null ? null : ref.get();
+    }
+
+    /** Whether plugins may hold a facade of the entity. */
+    static boolean held(UUID uuid) {
+        Ref ref = BY_UUID.get(uuid);
+        return ref != null && ref.get() != null;
     }
 
     /** Ends the watches of facades no plugin holds any more. */

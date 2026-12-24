@@ -133,7 +133,7 @@ final class VEntityState {
     public interface KSteerable extends Steerable {
         @Override
         default boolean hasSaddle() {
-            if (this instanceof VEntity v && v.adoptRemoved()) return false;
+            if (this instanceof VEntity v && v.removedNow()) return false;
             ItemStack saddle = getEquipment().getItem(EquipmentSlot.SADDLE);
             return saddle != null && !saddle.isEmpty();
         }

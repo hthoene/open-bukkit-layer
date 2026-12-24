@@ -236,8 +236,8 @@ final class ActionEvents {
 
     // ----- actions
 
-    /** The fields of one action record. */
-    record A(MemorySegment e, Entity entity, Entity other, int cause) {
+    /** The fields of one action record; {@code held}: plugins may hold the facade of a removed entity. */
+    record A(MemorySegment e, Entity entity, Entity other, int cause, boolean held) {
         int value() {
             return e.get(JAVA_INT, SoulEvents.ActionEvent.value);
         }
@@ -316,15 +316,20 @@ final class ActionEvents {
     }
 
     private static Events.State action(MemorySegment e) {
+        int action = e.get(JAVA_INT, SoulEvents.ActionEvent.action);
+        // asked before the record makes one
+        boolean held = action == SoulEvents.GAMEPLAY_ACTION_REMOVE_FROM_WORLD
+                && Facades.held(
+                        org.openbukkit.jvm.Native.uuid(e.asSlice(SoulEvents.ActionEvent.entity, SoulCore.Uuid.SIZE)));
         A a = new A(
                 e,
                 EntityEvents.entity(e, SoulEvents.ActionEvent.entity, SoulEvents.ActionEvent.kind),
                 EntityEvents.entity(e, SoulEvents.ActionEvent.other, SoulEvents.ActionEvent.other_kind),
-                e.get(JAVA_INT, SoulEvents.ActionEvent.cause));
+                e.get(JAVA_INT, SoulEvents.ActionEvent.cause),
+                held);
         if (a.entity == null) {
             return null;
         }
-        int action = e.get(JAVA_INT, SoulEvents.ActionEvent.action);
         return switch (action) {
             case SoulEvents.GAMEPLAY_ACTION_EXPLOSION_PRIME -> {
                 if (!Events.listens(ExplosionPrimeEvent.class)) {

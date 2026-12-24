@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.data 1.8: its constants, records and functions. */
+/** Interface soulshale.data 1.9: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulData {
     private SoulData() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 8;
+    public static final int VERSION_MINOR = 9;
 
     // Constants block_type_flag.
     public static final int BLOCK_TYPE_FLAG_AIR = 1;
@@ -232,7 +232,7 @@ public final class SoulData {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.data";
     public static final int MAJOR = 1;
-    public static final int MINOR = 8;
+    public static final int MINOR = 9;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -602,6 +602,21 @@ public final class SoulData {
         Native.bump();
         try {
             return (int) H_game.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_defer_data_pack {
+        static final MethodHandle H = Native.link(T.TABLE, "data.defer_data_pack", 200, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT), false);
+    }
+    /** data.defer_data_pack [host] (normal). */
+    public static int defer_data_pack(int plugin, MemorySegment name) {
+        Native.bump();
+        try {
+            return (int) H_defer_data_pack.H.invokeExact(plugin, name);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -37,6 +37,7 @@ import org.bukkit.plugin.messaging.StandardMessenger;
 import org.bukkit.scheduler.BukkitScheduler;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.ServerCommands;
 
 /** Soulshale as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
 public abstract class VServer extends VServerWorlds {
@@ -860,8 +861,9 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public void shutdown() {
+        String stop = ServerCommands.line("stop");
         var s = Native.scratch();
-        Ctx.check(SoulCommands.run_console(Native.plugin, s.str("stop")), "Server.shutdown");
+        Ctx.check(SoulCommands.run_console(Native.plugin, s.str(stop)), "Server.shutdown");
     }
 
     // ----- Players
@@ -1150,8 +1152,9 @@ public abstract class VServer extends VServerWorlds {
      */
     @Override
     public void reloadData() {
+        String reload = ServerCommands.line("reload");
         var s = Native.scratch();
-        Ctx.check(SoulCommands.run_console(Native.plugin, s.str("reload")), "Server.reloadData");
+        Ctx.check(SoulCommands.run_console(Native.plugin, s.str(reload)), "Server.reloadData");
         PaperCommands.reload();
     }
 

@@ -374,6 +374,16 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             throw new org.bukkit.plugin.IllegalPluginAccessException(
                     "Plugin attempted to register " + listener + " while not enabled");
         }
+        createRegisteredListeners(listener, plugin).forEach((type, listeners) -> {
+            handlers(type).registerAll(listeners);
+            Events.listened(type);
+        });
+    }
+
+    /** The handlers of a listener by their event, not registered yet ({@code PluginLoader.createRegisteredListeners}). */
+    static Map<Class<? extends Event>, Set<RegisteredListener>> createRegisteredListeners(
+            Listener listener, Plugin plugin) {
+        Map<Class<? extends Event>, Set<RegisteredListener>> out = new HashMap<>();
         Set<Method> methods = new HashSet<>(List.of(listener.getClass().getMethods()));
         methods.addAll(List.of(listener.getClass().getDeclaredMethods()));
         for (Method m : methods) {
@@ -388,11 +398,11 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             Class<? extends Event> type = m.getParameterTypes()[0].asSubclass(Event.class);
             m.setAccessible(true);
             EventExecutor executor = EventExecutor.create(m, type);
-            handlers(type)
-                    .register(new RegisteredListener(
+            out.computeIfAbsent(type, t -> new java.util.LinkedHashSet<>())
+                    .add(new RegisteredListener(
                             listener, executor, handler.priority(), plugin, handler.ignoreCancelled()));
-            Events.listened(type);
         }
+        return out;
     }
 
     @Override

@@ -5,10 +5,38 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.69, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.70, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record StructuresLocateEvent: layout, size and field offsets. */
+    public static final class StructuresLocateEvent {
+        private StructuresLocateEvent() {}
+        public static final long SIZE = 88;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long origin = 20;
+        public static final long structures = 32;
+        public static final long structures_out = 48;
+        public static final long radius = 56;
+        public static final long find_unexplored = 60;
+        public static final long found = 64;
+        public static final long result = 68;
+        public static final long result_structure = 80;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("origin"),
+            SoulCore.Items.LAYOUT.withName("structures"),
+            ADDRESS.withName("structures_out"),
+            JAVA_INT.withName("radius"),
+            JAVA_INT.withName("find_unexplored"),
+            JAVA_INT.withName("found"),
+            SoulCore.BlockPos.LAYOUT.withName("result"),
+            JAVA_INT.withName("result_structure"),
+            MemoryLayout.paddingLayout(4)).withName("StructuresLocateEvent");
+    }
 
     /** Record ChunksSavedEvent: layout, size and field offsets. */
     public static final class ChunksSavedEvent {

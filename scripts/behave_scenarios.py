@@ -177,6 +177,31 @@ FIREPROOF = [survival(), "con effect give pt00000 fire_resistance 60"]
 AFTER_BOLT = ["con gamerule send_command_feedback false", "con fill -4 200 -4 4 202 4 air replace fire",
               "con gamerule send_command_feedback true", "bh call playerA setFireTicks 0", "con effect clear pt00000",
               "bh call playerA setHealth 20"]
+# A place of its own above the test platform for what burns, grows or hurts: a stone floor from 12 229 -14 to 20 229 -6.
+APART = ["con fill 12 229 -14 20 229 -6 smooth_stone", "con fill 12 230 -14 20 234 -6 air"]
+# How much is left there to clear is random where something burnt, and what lies around of it.
+APART_AFTER = ["con gamerule send_command_feedback false", "con fill 12 229 -14 20 234 -6 air", "con kill @e[type=item]", "con gamerule send_command_feedback true"]
+
+
+def ticks(at, call="randomTick", times=5):
+    """Many ticks of one block, so that what it does at random happens."""
+    return [f"bh seq {';'.join([f'@block={at} {call}'] * 40)}"] * times
+
+
+def grows(name, *built, at="16,230,-10", steps=(), event="BlockSpreadEvent"):
+    """Random ticks of a block that has only one place to spread to: the event is the same each time."""
+    return {"name": f"source-{name}", "events": () if steps else (event,), "distinct": True, "steps": [
+        *APART, *(f"con {b}" for b in built), f"bh trace {event}", *steps, *ticks(at), *APART_AFTER]}
+
+
+def hurts(name, block, *before, mob="cow", y="230", still=",NoAI:1b", wait=2.5):
+    """A mob in or on a block that hurts it, until it was hurt."""
+    return {"name": f"hurts-{name}", "events": ("EntityDamageEvent", "EntityDamageByBlockEvent"), "distinct": True, "steps": [
+        *APART, *(f"con {b}" for b in before), *([f"con setblock 16 {block}"] if block else []),
+        f'con summon {mob} 16.5 {y} -9.5 {{Tags:["bbolt"],Silent:1b{still},DeathLootTable:"minecraft:empty"}}', f"wait {wait}",
+        *QUIET_BOLT_KILL, *APART_AFTER]}
+
+
 # What a bolt hit, if it still lives, and its drops.
 QUIET_BOLT_KILL = ["con gamerule send_command_feedback false", "con kill @e[tag=bbolt]", "con kill @e[type=item]",
                    "con gamerule send_command_feedback true"]
@@ -2629,6 +2654,53 @@ SCENARIOS = [
         *([] if not how else ["bh policy BlockIgniteEvent cancel"]), "con setblock 0 200 1 redstone_block", "wait 0.5",
         "bh call dugItems getItem 0", "con execute if block 1 201 1 fire run say burns", "con setblock 1 201 1 air",
         "con setblock 0 200 1 air", "con setblock 1 200 1 air"]} for how in ("", "-cancel")),
+    # The block a spread, a fire and a damage come from. Everything that spreads has one free place.
+    grows("grass", "setblock 16 229 -10 grass_block", "setblock 17 229 -10 dirt", at="16,229,-10"),
+    grows("kelp", "fill 15 230 -11 17 232 -9 glass", "fill 16 230 -10 16 231 -10 water", "setblock 16 230 -10 kelp[age=0]"),
+    grows("twisting-vines", "setblock 16 230 -10 twisting_vines[age=0]", "setblock 16 232 -10 stone"),
+    grows("weeping-vines", "setblock 16 233 -10 stone", "setblock 16 232 -10 weeping_vines[age=0]", "setblock 16 230 -10 stone", at="16,232,-10"),
+    grows("bamboo", "setblock 16 229 -10 dirt", "setblock 16 230 -10 bamboo_sapling", "setblock 16 232 -10 glass"),
+    grows("amethyst", "setblock 16 230 -10 budding_amethyst", "fill 15 230 -11 17 230 -9 stone replace air"),
+    grows("vine", "fill 15 230 -11 17 232 -9 stone", "fill 16 230 -10 16 231 -10 air", "setblock 16 231 -10 vine[north=true]", at="16,231,-10",
+          steps=(inside("BlockSpreadEvent", "event getBlock", "event getSource"),)),
+    *({"name": f"source-{name}", "events": (), "steps": [
+        *APART, *(f"con {b}" for b in built), "bh trace BlockSpreadEvent", inside(
+            event, "event getBlock", "event getSource" if event == "BlockSpreadEvent" else "event getIgnitingBlock", "cancel"),
+        *ticks("16,230,-10", call, 20), *APART_AFTER]} for name, event, call, built in (
+            ("lava-fire", "BlockIgniteEvent", "randomTick", (
+                "fill 15 230 -11 17 230 -9 stone", "setblock 16 230 -10 lava", "setblock 17 230 -10 oak_planks")),
+            # Fire on a block that keeps it, next to one free place above something that burns.
+            *((f"fire-{how}", event, "tick", (
+                "setblock 16 229 -10 netherrack", "setblock 17 229 -10 oak_leaves[persistent=true]", "setblock 16 230 -10 fire"))
+              for how, event in (("ignites", "BlockIgniteEvent"), ("spreads", "BlockSpreadEvent"))))),
+    # Which of the places around it an explosion lights is random; the first event stands for all.
+    # It takes no blocks: no BlockExplodeEvent.
+    {"name": "source-explosion", "events": ("BlockExplodeEvent",), "steps": [
+        *APART, inside("BlockIgniteEvent", "event getCause", "event getIgnitingEntity", "event getIgnitingBlock", "event getPlayer"),
+        "bh call world createExplosion 16.5,230,-9.5 3 true false", "wait 0.3", *APART_AFTER]},
+    hurts("cactus", "230 -10 cactus", "setblock 16 229 -10 sand", still="", wait=1),
+    hurts("bush", "230 -10 sweet_berry_bush[age=3]", still=",Motion:[0.3d,0d,0d]", wait=1),
+    hurts("campfire", "230 -10 campfire[lit=true]", y="230.5"),
+    hurts("magma", "229 -10 magma_block", still="", wait=1),
+    hurts("lava", "230 -10 lava", "fill 15 230 -11 17 230 -9 stone"),
+    hurts("fire", "230 -10 fire", "setblock 16 229 -10 netherrack"),
+    hurts("stalagmite", "229 -10 smooth_stone", "setblock 16 230 -10 pointed_dripstone[vertical_direction=up,thickness=tip]", y="234", still=""),
+    # A conduit's frame around it; the zombie stands in the water beside it.
+    hurts("conduit", None, "fill 14 230 -12 18 234 -8 water", "fill 14 230 -10 18 234 -10 prismarine",
+          "fill 15 231 -10 17 233 -10 water", "fill 16 230 -12 16 234 -8 prismarine", "fill 16 231 -11 16 233 -9 water",
+          "fill 14 232 -12 18 232 -8 prismarine", "fill 15 232 -11 17 232 -9 water", "setblock 16 232 -10 conduit[waterlogged=true]",
+          "fill 13 230 -13 19 234 -13 glass", "fill 13 230 -7 19 234 -7 glass", "fill 13 230 -13 13 234 -7 glass",
+          "fill 19 230 -13 19 234 -7 glass", mob="drowned", y="231"),
+    {"name": "hurts-anchor", "events": ("EntityDamageEvent", "EntityDamageByBlockEvent", "BlockExplodeEvent"), "distinct": True, "steps": [
+        *APART, "con setblock 16 230 -10 respawn_anchor[charges=1]",
+        'con summon cow 18.5 230 -9.5 {Tags:["bbolt"],NoAI:1b,Silent:1b,DeathLootTable:"minecraft:empty"}',
+        "bh call playerA setFlying true", "con tp pt00000 16.5 230 -12.5", "wait 1", give("AIR"), "a !use 16 230 -10 2", "wait 0.5",
+        "con tp pt00000 0.5 200 0.5", *QUIET_BOLT_KILL, *APART_AFTER, "wait 1"]},
+    {"name": "lightning-event", "events": (), "steps": [
+        inside("LightningStrikeEvent", "lightning getCausingPlayer", "lightning setCausingPlayer @playerA", "lightning getCausingPlayer",
+               "lightning getCausingEntity", "lightning isEffect", "lightning setFlashes 2", "lightning getFlashes",
+               "lightning isValid", "lightning isDead"),
+        "bh call world strikeLightningEffect 6.5,200,6.5", "wait 1"]},
     {"name": "item-pickup", "steps": [survival(), "bh call item setPickupDelay 0", "bh call playerA teleport 5.5,200,5.5",
                                       "wait 2"]},
     {"name": "item-pickup-cancel", "steps": [survival(), "bh policy EntityPickupItemEvent cancel",

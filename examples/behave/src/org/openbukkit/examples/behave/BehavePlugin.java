@@ -256,6 +256,10 @@ public final class BehavePlugin extends JavaPlugin {
         } else if (a[0].equals("damager") && current instanceof org.bukkit.event.entity.EntityDamageByEntityEvent hit) {
             target = hit.getDamager();
             api = hit.getDamager().getType().getEntityClass();
+        } else if (a[0].equals("lightning")
+                && current instanceof org.bukkit.event.weather.LightningStrikeEvent strike) {
+            target = strike.getLightning();
+            api = org.bukkit.entity.LightningStrike.class;
         } else if (a[0].equals("eentity")) {
             target = current instanceof org.bukkit.event.vehicle.VehicleEvent vehicle
                     ? vehicle.getVehicle()

@@ -5,10 +5,30 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.69, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.70, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record DispenseEvent: layout, size and field offsets. */
+    public static final class DispenseEvent {
+        private DispenseEvent() {}
+        public static final long SIZE = 72;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long state = 32;
+        public static final long item = 40;
+        public static final long velocity = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("item"),
+            SoulCore.Vec3.LAYOUT.withName("velocity")).withName("DispenseEvent");
+    }
 
     /** Record RedstoneEvent: layout, size and field offsets. */
     public static final class RedstoneEvent {
@@ -1357,34 +1377,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             JAVA_INT.withName("chunk_x"),
             JAVA_INT.withName("chunk_z"),
             SoulCore.BlockBox.LAYOUT.withName("bounds")).withName("StructureGenerateEvent");
-    }
-
-    /** Record StructuresLocateEvent: layout, size and field offsets. */
-    public static final class StructuresLocateEvent {
-        private StructuresLocateEvent() {}
-        public static final long SIZE = 88;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long origin = 20;
-        public static final long structures = 32;
-        public static final long structures_out = 48;
-        public static final long radius = 56;
-        public static final long find_unexplored = 60;
-        public static final long found = 64;
-        public static final long result = 68;
-        public static final long result_structure = 80;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.BlockPos.LAYOUT.withName("origin"),
-            SoulCore.Items.LAYOUT.withName("structures"),
-            ADDRESS.withName("structures_out"),
-            JAVA_INT.withName("radius"),
-            JAVA_INT.withName("find_unexplored"),
-            JAVA_INT.withName("found"),
-            SoulCore.BlockPos.LAYOUT.withName("result"),
-            JAVA_INT.withName("result_structure"),
-            MemoryLayout.paddingLayout(4)).withName("StructuresLocateEvent");
     }
 
 }

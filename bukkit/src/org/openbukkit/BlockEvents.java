@@ -89,8 +89,14 @@ final class BlockEvents {
         Event event = switch (kind) {
             case SoulEvents.EVENT_BLOCK_GROW -> new BlockGrowEvent(block, next);
             case SoulEvents.EVENT_BLOCK_FORM -> new BlockFormEvent(block, next);
-            // The record has no source block: the block itself stands for it.
-            case SoulEvents.EVENT_BLOCK_SPREAD -> new BlockSpreadEvent(block, block, next);
+            // An older server names the block itself or nothing.
+            case SoulEvents.EVENT_BLOCK_SPREAD ->
+                new BlockSpreadEvent(
+                        block,
+                        e.get(JAVA_INT, SoulCore.EventHeader.size) < SoulEvents.BlockChangeEvent.SIZE
+                                ? block
+                                : WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.BlockChangeEvent.source)),
+                        next);
             case SoulEvents.EVENT_BLOCK_FADE -> new BlockFadeEvent(block, next);
             default -> new LeavesDecayEvent(block);
         };

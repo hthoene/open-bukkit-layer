@@ -49,8 +49,10 @@ final class BlockEvents {
         m.put(BlockSpreadEvent.class, SoulEvents.EVENT_BLOCK_SPREAD);
         m.put(BlockFadeEvent.class, SoulEvents.EVENT_BLOCK_FADE);
         m.put(LeavesDecayEvent.class, SoulEvents.EVENT_LEAVES_DECAY);
-        m.put(BlockFertilizeEvent.class, SoulEvents.EVENT_BLOCK_FERTILIZE);
-        m.put(StructureGrowEvent.class, SoulEvents.EVENT_STRUCTURE_GROW);
+        // Servers before events 1.71 name the block that grows, not what becomes of it.
+        boolean blocks = SoulEvents.hostMinor() >= 71;
+        m.put(BlockFertilizeEvent.class, blocks ? SoulEvents.EVENT_GROWTH_BLOCKS : SoulEvents.EVENT_BLOCK_FERTILIZE);
+        m.put(StructureGrowEvent.class, blocks ? SoulEvents.EVENT_GROWTH_BLOCKS : SoulEvents.EVENT_STRUCTURE_GROW);
         m.put(SignChangeEvent.class, SoulEvents.EVENT_SIGN_CHANGE);
         m.put(BlockDispenseEvent.class, SoulEvents.EVENT_BLOCK_DISPENSE);
     }
@@ -62,6 +64,7 @@ final class BlockEvents {
                     SoulEvents.EVENT_BLOCK_SPREAD,
                     SoulEvents.EVENT_BLOCK_FADE,
                     SoulEvents.EVENT_LEAVES_DECAY -> change(kind, h.reinterpret(SoulEvents.BlockChangeEvent.SIZE));
+            case SoulEvents.EVENT_GROWTH_BLOCKS -> GrowEvents.of(h.reinterpret(SoulEvents.GrowthBlocksEvent.SIZE));
             case SoulEvents.EVENT_BLOCK_FERTILIZE -> fertilize(h.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
             case SoulEvents.EVENT_STRUCTURE_GROW -> structure(h.reinterpret(SoulEvents.StructureGrowEvent.SIZE));
             case SoulEvents.EVENT_SIGN_CHANGE -> sign(h.reinterpret(SoulEvents.SignChangeEvent.SIZE));

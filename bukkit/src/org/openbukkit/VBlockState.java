@@ -43,6 +43,15 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
         return create(world, x, y, z, state, false);
     }
 
+    /** A state without the data of a block entity, also for a block that has one. */
+    static VBlockState plain(VWorld world, int x, int y, int z, int state) {
+        try {
+            return (VBlockState) NEW.invokeExact(world, x, y, z, state);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+    }
+
     static BlockState create(VWorld world, int x, int y, int z, int state, boolean captured) {
         try {
             if (Materials.of(state).asBlockType() instanceof org.openbukkit.registry.VBlockType t
@@ -55,7 +64,7 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
                 blank.put("id", VTileKinds.blockEntityId(Materials.of(state), java.util.Map.of()));
                 return VTileKinds.of(world, x, y, z, state, blank);
             }
-            return (VBlockState) NEW.invokeExact(world, x, y, z, state);
+            return plain(world, x, y, z, state);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
@@ -235,11 +244,7 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
             if (t.persistentDataChanged()) fields.put(VTileState.KEY, t.persistentData());
             copy = VTileKinds.of(w, bx, by, bz, state, Snbt.compound(Snbt.write(fields)));
         } else {
-            try {
-                copy = (VBlockState) NEW.invokeExact(w, bx, by, bz, state);
-            } catch (Throwable e) {
-                throw Native.rethrow(e);
-            }
+            copy = plain(w, bx, by, bz, state);
         }
         copy.unplaced = true;
         return copy;

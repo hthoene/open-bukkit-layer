@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Takes the names of the server commands the Java layer runs itself and logs every line it gets
  * (scripts/server-commands-test.sh).

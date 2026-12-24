@@ -3,6 +3,7 @@ package org.openbukkit;
 
 import java.util.Map;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -123,13 +124,27 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
         return SoulEntities.set_prepared_slot(Native.plugin, state.prepared, index(slot), stack);
     }
 
+    /** A copy of the slot's stack, as Paper's: changes of it stay out of the slot ({@link #live}). */
     @Override
     public ItemStack getItem(EquipmentSlot slot) {
+        return stack(slot);
+    }
+
+    private VItemStack stack(EquipmentSlot slot) {
         String[] snbt = new String[1];
         Ctx.check(read(slot, snbt), "EntityEquipment.getItem");
-        VItemStack v = VItemStack.fromSnbt(snbt[0]);
-        // A mirror of the slot, as Paper's: its changes write through.
-        return v.isEmpty() ? v : v.mirror(this, slot.ordinal());
+        return VItemStack.fromSnbt(snbt[0]);
+    }
+
+    /**
+     * The stack in a slot of {@code who} whose changes write through, where Paper hands out the
+     * entity's own stack (a player's always is).
+     */
+    static ItemStack live(LivingEntity who, EquipmentSlot slot) {
+        EntityEquipment equipment = who.getEquipment();
+        if (!(equipment instanceof VEquipment e)) return equipment.getItem(slot);
+        VItemStack v = e.stack(slot);
+        return v.isEmpty() ? v : v.mirror(e, slot.ordinal());
     }
 
     private String raw(EquipmentSlot slot) {

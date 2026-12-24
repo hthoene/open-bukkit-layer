@@ -1082,8 +1082,12 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (hand < 0) {
             return org.bukkit.inventory.ItemStack.empty();
         }
-        var equipment = getEquipment();
-        return hand == SoulCore.HAND_OFF ? equipment.getItemInOffHand() : equipment.getItemInMainHand();
+        // on Paper the stack the entity uses, no copy
+        return VEquipment.live(
+                (org.bukkit.entity.LivingEntity) this,
+                hand == SoulCore.HAND_OFF
+                        ? org.bukkit.inventory.EquipmentSlot.OFF_HAND
+                        : org.bukkit.inventory.EquipmentSlot.HAND);
     }
 
     public org.bukkit.inventory.ItemStack getItemInUse() {

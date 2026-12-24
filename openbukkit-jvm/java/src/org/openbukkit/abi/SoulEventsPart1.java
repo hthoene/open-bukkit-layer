@@ -307,6 +307,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int PERMISSION_CHANGE_GRANTED = 0;
     public static final int PERMISSION_CHANGE_REVOKED = 1;
     public static final int PERMISSION_CHANGE_EXPIRED = 2;
+    public static final int PERMISSION_CHANGE_ANNOUNCED = 3;
 
     // Constants bucket_action.
     public static final int BUCKET_ACTION_EMPTY = 0;

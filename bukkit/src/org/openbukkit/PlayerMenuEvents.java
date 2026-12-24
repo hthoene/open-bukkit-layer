@@ -395,9 +395,25 @@ final class PlayerMenuEvents {
                     e, event, ContainerEvents.stackBack(e, SoulEvents.LecternEvent.book, event::getBook, book));
         }
         boolean take = kind == SoulEvents.EVENT_LECTERN_TAKE;
-        if (!Events.listens(take ? PlayerTakeLecternBookEvent.class : PlayerLecternPageChangeEvent.class)
-                || !(block.getState() instanceof Lectern lectern)
-                || !(lectern.getInventory() instanceof LecternInventory inv)) {
+        VInventoryView view = p.openView;
+        if (view != null && view.top instanceof VCustomInventory) {
+            // The buttons of a created inventory's menu do nothing on Paper.
+            e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
+            return null;
+        }
+        if (!Events.listens(take ? PlayerTakeLecternBookEvent.class : PlayerLecternPageChangeEvent.class)) {
+            return null;
+        }
+        Lectern lectern;
+        LecternInventory inv;
+        if (view != null && view.backing != null && view.top instanceof LecternInventory own) {
+            inv = own;
+            // As Paper: none for a menu without a block.
+            lectern = own instanceof VBlockInventory its && its.world == null ? null : own.getHolder();
+        } else if (block.getState() instanceof Lectern at && at.getInventory() instanceof LecternInventory its) {
+            inv = its;
+            lectern = at;
+        } else {
             return null;
         }
         if (take) {

@@ -578,7 +578,8 @@ final class WorldEvents {
                 }
                 event = new EntityExplodeEvent(source, center, list, yield, result);
             } else {
-                if (!Events.listens(BlockExplodeEvent.class)) {
+                // Paper asks only about an explosion that takes blocks.
+                if (result == ExplosionResult.KEEP || !Events.listens(BlockExplodeEvent.class)) {
                     return null;
                 }
                 int[] p = pos(e, SoulEvents.ExplodeEvent.source_pos);

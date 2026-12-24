@@ -501,6 +501,12 @@ public abstract class VPlayerMenus extends VPlayerProps {
         } finally {
             openingMenu = false;
         }
+        if (status == SoulCore.STATUS_OK
+                && view.top instanceof VCustomInventory made
+                && made.type == org.bukkit.event.inventory.InventoryType.LECTERN) {
+            Events.need(SoulEvents.EVENT_LECTERN_TAKE);
+            Events.need(SoulEvents.EVENT_LECTERN_PAGE);
+        }
         if (status == SoulCore.STATUS_OK && pendingView == view) {
             view.containerId = windowId.get(JAVA_INT, 0);
             view.window = view.containerId;
@@ -767,5 +773,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
     @Override
     public void updateCommands() {
         SoulCommands.update(Native.plugin, Native.scratch().uuid(uuid));
+        // All a permission plugin with a permissible of its own (LuckPerms) calls after a change.
+        Commands.permissionsChanged(uuid);
     }
 }

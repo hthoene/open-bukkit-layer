@@ -173,8 +173,8 @@ AFTER_BOLT = ["con gamerule send_command_feedback false", "con fill -4 200 -4 4 
               "bh call playerA setHealth 20"]
 # A place of its own above the test platform for what burns, grows or hurts: a stone floor from 12 229 -14 to 20 229 -6.
 APART = ["con fill 12 229 -14 20 229 -6 smooth_stone", "con fill 12 230 -14 20 234 -6 air"]
-# How much is left there to clear is random where something burnt.
-APART_AFTER = ["con gamerule send_command_feedback false", "con fill 12 229 -14 20 234 -6 air", "con gamerule send_command_feedback true"]
+# How much is left there to clear is random where something burnt, and what lies around of it.
+APART_AFTER = ["con gamerule send_command_feedback false", "con fill 12 229 -14 20 234 -6 air", "con kill @e[type=item]", "con gamerule send_command_feedback true"]
 
 
 def ticks(at, call="randomTick", times=5):
@@ -403,6 +403,34 @@ def enchant_menu(how, *handler, filled=False, reads=True):
 # The first entry of a stonecutter's or loom's list picked in a menu a plugin opens, and its result taken.
 PICKS = {"stonecutter": ("openStonecutter", "PlayerStonecutterRecipeSelectEvent", 0, 1, ("STONEx4",)),
          "loom": ("openLoom", "PlayerLoomPatternSelectEvent", 1, 3, ("WHITE_BANNERx3", "RED_DYEx2"))}
+
+
+# Inventories of a workstation's type a plugin creates: a stack a player may put in, one it shift-clicks, a slot
+# for the first, the slots before the player's own.
+CREATED = {
+    "workbench": ("OAK_LOGx5", "OAK_LOGx3", 1, 10), "anvil": ("DIRTx4", "STONEx3", 0, 3), "smithing": ("DIRTx4", "NETHERITE_INGOTx3", 2, 4),
+    "smithing_new": ("DIRTx4", "NETHERITE_INGOTx3", 2, 4), "stonecutter": ("DIRTx4", "STONEx3", 0, 2),
+    "enchanting": ("DIAMOND_SWORD", "LAPIS_LAZULIx3", 0, 2), "loom": ("WHITE_BANNERx4", "RED_DYEx3", 0, 4),
+    "cartography": ("PAPERx4", "PAPERx3", 1, 3), "grindstone": ("IRON_SWORD", "IRON_SWORD", 0, 3),
+    "beacon": ("IRON_INGOT", "GOLD_INGOTx3", 0, 1), "player": ("DIRTx4", "STONEx3", 1, 36)}
+
+
+def created(kind):
+    # What Paper loses shows in the player's state, not in calls every scenario shares.
+    reads = kind in ("smithing", "smithing_new", "stonecutter", "player")
+    first, second, slot, own = CREATED[kind]
+    return [survival(), "bh call playerInventory clear", give(first), give(second, 1), f"bh shop {'create' if reads else 'make'} {kind}", "wait 0.5",
+            "bh call view getType", "bh call view getMenuType", "bh call view countSlots", "bh call top setItem 0 null",
+            f"a !click {own + 27}", "wait 0.2", f"a !click {slot}", "wait 0.3", "bh call playerA getItemOnCursor",
+            f"a !shift {own + 28}", "wait 0.3", *(("bh call top getContents",) if reads else ()), f"a !shift {slot}", "wait 0.3",
+            "a !button 0", "wait 0.3", *(("bh call top getContents",) if reads else ()), "a !close", "wait 0.5",
+            *(("bh call playerInventory getContents", "bh shop sold") if reads else ())]
+
+
+# The buttons of a lectern's menu a plugin opens over a book of its own: the next page, then the book.
+def lectern_menu(how, *handler):
+    return [survival(), "bh call playerInventory clear", *handler, "wait 0.3", f"bh shop {how} lectern WRITABLE_BOOK", "wait 0.5",
+            "bh call view getType", "a !button 2", "wait 0.3", "a !button 3", "wait 0.5", "bh call view getType", "a !close", "wait 0.5", "bh call playerInventory getContents", "bh shop sold"]
 
 
 def held(pos, *stacks):
@@ -1173,6 +1201,14 @@ SCENARIOS = [
         ("takes", "type", (inside("EnchantItemEvent", "top setItem 0 AIR"),), {"reads": False}),
         ("closes", "type", (inside("EnchantItemEvent", "playerA closeInventory"),), {"reads": False}),
         ("replaces", "type", (inside("EnchantItemEvent", "enchants clear", "enchants knockback 2"),), {}))),
+    *({"name": f"station-create-{kind}", "events": MENU_EVENTS, "steps": created(kind)} for kind in CREATED),
+    *({"name": f"lectern-menu-{how}{end}", "events": (*LECTERN_EVENTS, "InventoryCloseEvent"), "steps": lectern_menu(how, *handler)}
+      for how in ("create", "menu") for end, handler in (
+        ("", ()), ("-cancel", ("bh policy PlayerTakeLecternBookEvent cancel",)),
+        ("-reads", (inside("PlayerTakeLecternBookEvent", "event getBook", "event getLectern", "top getItem 0"),)),
+        ("-takes", (inside("PlayerTakeLecternBookEvent", "top setItem 0 AIR"),)),
+        ("-replaces", (inside("PlayerTakeLecternBookEvent", "top setItem 0 WRITTEN_BOOK"),)),
+        ("-closes", (inside("PlayerTakeLecternBookEvent", "playerA closeInventory"),)))),
     *({"name": f"pick-menu-{menu}{end}", "events": (event,), "steps": [
         survival(), "bh call playerInventory clear", *(give(item, 9 + i) for i, item in enumerate(items)), *policy,
         f"bh call playerA {opens} null true", "wait 0.5", *(f"a !shift {result + 1 + i}" for i in range(len(items))), "wait 0.3",
@@ -2605,7 +2641,8 @@ SCENARIOS = [
                 "setblock 16 229 -10 netherrack", "setblock 17 229 -10 oak_leaves[persistent=true]", "setblock 16 230 -10 fire"))
               for how, event in (("ignites", "BlockIgniteEvent"), ("spreads", "BlockSpreadEvent"))))),
     # Which of the places around it an explosion lights is random; the first event stands for all.
-    {"name": "source-explosion", "events": (), "steps": [
+    # It takes no blocks: no BlockExplodeEvent.
+    {"name": "source-explosion", "events": ("BlockExplodeEvent",), "steps": [
         *APART, inside("BlockIgniteEvent", "event getCause", "event getIgnitingEntity", "event getIgnitingBlock", "event getPlayer"),
         "bh call world createExplosion 16.5,230,-9.5 3 true false", "wait 0.3", *APART_AFTER]},
     hurts("cactus", "230 -10 cactus", "setblock 16 229 -10 sand", still="", wait=1),

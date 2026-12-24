@@ -587,7 +587,9 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void removeAttachment(PermissionAttachment attachment) {
+        // The permissible recalculates itself then, not through the player.
         perm.removeAttachment(attachment);
+        Commands.permissionsChanged(uuid);
     }
 
     /** The operator state the permissions were last calculated with: -1 before the first. */
@@ -597,6 +599,7 @@ public abstract class VPlayer extends VPlayerDisplay
     public void recalculatePermissions() {
         calculatedOp = isOp() ? 1 : 0;
         perm.recalculatePermissions();
+        Commands.permissionsChanged(uuid);
     }
 
     /** Recalculates the permissions when the operator state changed (op, deop), as Paper does. */

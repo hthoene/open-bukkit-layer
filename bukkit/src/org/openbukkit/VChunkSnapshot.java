@@ -398,9 +398,13 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
         if (world == null) {
             throw new IllegalStateException("The world " + worldName + " is not loaded");
         }
-        return temperatures.computeIfAbsent(
-                ((y - (minSection << 4)) << 8) | (bz << 4) | bx,
-                k -> world.getBlockAt((x << 4) + bx, y, (z << 4) + bz).getTemperature());
+        int at = ((y - (minSection << 4)) << 8) | (bz << 4) | bx;
+        Double known = temperatures.get(at);
+        if (known != null) return known;
+        // Not in computeIfAbsent: it holds a lock of the map while the world answers.
+        double now = world.getBlockAt((x << 4) + bx, y, (z << 4) + bz).getTemperature();
+        temperatures.put(at, now);
+        return now;
     }
 
     @Override

@@ -120,6 +120,12 @@ BURNING = (("tnt", "fuse:200"), ("falling_block", 'BlockState:{Name:"minecraft:s
            ("end_crystal", ""), ("area_effect_cloud", "Duration:200"))
 FIRE_LEFT = ["bh call @tag:bfire getFireTicks", "con execute as @e[tag=bfire] run data get entity @s Fire"]
 
+# A pulse for the dispenser at 1 200 1 and the end of it.
+PULSE = ["con setblock 0 200 1 redstone_block", "wait 0.5"]
+PULSE_AFTER = ["con setblock 0 200 1 air", "con setblock 1 200 1 air", "con kill @e[type=item]"]
+RAIL, RAIL_AFTER = ("con setblock 1 200 2 rail[shape=north_south]",), ("con setblock 1 200 2 air",)
+POOL, POOL_AFTER = ("con setblock 1 200 2 water",), ("con setblock 1 200 2 air", "con fill -4 200 -4 8 200 4 air replace water")
+
 
 def emptied(slots):
     """What the container at 1 200 1 holds, then it is gone without its drops."""
@@ -2111,6 +2117,41 @@ SCENARIOS = [
         "a !use 1 200 1 1", "wait 0.5", 'con item replace entity pt00000 hotbar.0 with diamond_sword[enchantments={"minecraft:sharpness":5}]',
         "wait 0.3", "a !shift 30", "wait 0.3", inside("BlockExpEvent", "dug getType", "event setExpToDrop 7"), "a !shift 2", *CRAFTED, "a !close",
         "con setblock 1 200 1 air", "con kill @e[type=experience_orb]", "bh call playerInventory clear"]},
+    # An empty dispenser or dropper: its click and its game event, unless a plugin turns the effect off.
+    *({"name": f"dispense-failed-{kind}-{name}", "distinct": True, "events": ("BlockFailedDispenseEvent", "GenericGameEvent"), "steps": [
+        "con kill @e[type=item]", f"con setblock 1 200 1 {kind}[facing=up]", "wait 0.5", "clients forget", "bh trace GenericGameEvent", *policy,
+        *PULSE, "clients level_event 1001", *PULSE_AFTER[:2]]}
+      for kind in ("dispenser", "dropper") for name, policy in (
+          ("default", ()), ("on", ("bh policy BlockFailedDispenseEvent set:shouldPlayEffect:0",)),
+          ("off", ("bh policy BlockFailedDispenseEvent set:shouldPlayEffect:1",)))),
+    # The velocity a plugin gives what is dispensed: an item's movement, a projectile's direction, the place of TNT and vehicles.
+    *({"name": f"dispense-velocity-{name}", "events": ("BlockDispenseEvent",), "steps": [
+        "con kill @e[type=item]", *before, f'con setblock 1 200 1 {kind}[facing={facing}]{{Items:[{{Slot:0b,id:"minecraft:{item}",count:2}}]}}',
+        "wait 0.5", *([f"bh policy BlockDispenseEvent set:setVelocity:{velocity}"] if velocity else []),
+        *([inside("ItemSpawnEvent", "eentity getVelocity")] if item == "stone" and velocity else []), *PULSE,
+        # Whether it is where it should be: else the first finds none. At once, before the TNT explodes.
+        f"con kill @e[type={entity},{where}]", f"con kill @e[type={entity}]",
+        *emptied(1), PULSE_AFTER[0], "con kill @e[type=item]", *after]}
+      for name, kind, facing, item, entity, velocity, where, before, after in (
+          ("item", "dispenser", "up", "stone", "item", "0,0.1,0", "x=1.5,y=202,z=1.5,distance=..9", (), ()),
+          ("item-dropper", "dropper", "up", "stone", "item", "0,0.1,0", "x=1.5,y=202,z=1.5,distance=..9", (), ()),
+          ("arrow-default", "dispenser", "up", "arrow", "arrow", "", "x=1.5,y=212,z=1.5,distance=..10", (), ()),
+          ("arrow", "dispenser", "up", "arrow", "arrow", "1,1,0", "x=6,y=200,z=-3,dx=60,dy=60,dz=9", (), ()),
+          ("firework", "dispenser", "up", "firework_rocket", "firework_rocket", "1,0,0", "x=3,y=200,z=-3,dx=60,dy=60,dz=9", (), ()),
+          ("tnt-default", "dispenser", "up", "tnt", "tnt", "", "x=1.5,y=201,z=1.5,distance=..1.5", (), ()),
+          ("tnt", "dispenser", "up", "tnt", "tnt", "4.5,200,-2.5", "x=4.5,y=200,z=-2.5,distance=..1.5", (), ()),
+          ("minecart-default", "dispenser", "south", "minecart", "minecart", "", "x=1.5,y=200,z=2.5,distance=..1", RAIL, RAIL_AFTER),
+          ("minecart", "dispenser", "south", "minecart", "minecart", "4.5,200,-2.5", "x=4.5,y=200,z=-2.5,distance=..1", RAIL, RAIL_AFTER),
+          ("boat-default", "dispenser", "south", "oak_boat", "oak_boat", "", "x=1.5,y=201,z=2.9,distance=..1.5", POOL, POOL_AFTER),
+          ("boat", "dispenser", "south", "oak_boat", "oak_boat", "4.5,200,-2.5", "x=4.5,y=200,z=-2.5,distance=..1", POOL, POOL_AFTER))),
+    # Another item a plugin puts on the armor stand in front instead: the slot keeps its own; one nobody can wear is dispensed.
+    *({"name": f"dispense-armor-{name}", "events": ("BlockDispenseEvent", "BlockDispenseArmorEvent"), "steps": [
+        "con kill @e[type=item]", 'con summon armor_stand 1.5 200 2.5 {Tags:["bworn"]}',
+        'con setblock 1 200 1 dispenser[facing=south]{Items:[{Slot:0b,id:"minecraft:iron_helmet",count:1}]}', "wait 0.5",
+        *([inside("BlockDispenseArmorEvent", call)] if call else []), *PULSE, "bh call dugItems getItem 0",
+        "con data get entity @e[tag=bworn,limit=1] equipment.head.id", f"bh call lying dispense-armor-{name}",
+        *PULSE_AFTER, "con kill @e[tag=bworn]"]}
+      for name, call in (("default", ""), ("other", "event setItem DIAMOND_HELMET"), ("stone", "event setItem STONE"), ("cancel", "cancel"))),
     # What a listener drops is in the world at once: its spawn event comes inside, and an explosion spares it.
     *({"name": f"drops-now-{how}", "distinct": True, "events": (event, "ItemSpawnEvent", "EntityDamageEvent"), "steps": [
         "con kill @e[type=item]", "con gamemode spectator pt00000", "con gamemode spectator pt00001", *before, inside(event, "world dropItem 2.5,201,1.5 EMERALDx3"), *steps,

@@ -269,7 +269,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean isInWorld() {
-        return there();
+        return unloading || there();
     }
 
     @Override

@@ -442,6 +442,7 @@ public abstract class VServerWorlds extends VServerAccess {
         }
         // Paper fires its unload event after the checks that answer false (main world, players in it)
         if (loaded.id != 0 && loaded.getPlayers().isEmpty()) PaperRefusals.syncEvent("WorldUnloadEvent");
+        loaded.saveWaiting();
         int status = SoulWorlds.unload_now(Ctx.current(), Native.scratch().world(loaded.handle), save ? 1 : 0);
         if (status != SoulCore.STATUS_OK) return false;
         forget(loaded);

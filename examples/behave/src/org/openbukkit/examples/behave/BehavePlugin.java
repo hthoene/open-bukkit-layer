@@ -37,7 +37,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * begin), {@code reset}, {@code state}, {@code eid <entity>}, {@code policy <event> <action>|clear},
  * {@code call <target> <method> [args]}, {@code seq <call>; <call>...} (in one tick), {@code wait <ticks>} (answers after them), {@code api [target]}, {@code fuzz <seed> <n> [segment]},
  * {@code fuzzasync <seed> <n>}, {@code chain <seed> <n>} (random calls without a reset),
- * {@code persist} (save and load back, then the state), {@code coverage}, {@code probe} (the calls {@link Probe} saw fail), {@code probe-paths} (Probe's console, scheduler and thread paths), {@code genworld <kind> <seed> <radius>} ({@link GenWorlds}), {@code shop <call>} ({@link Shops}), {@code valid} ({@link Validity}), {@code draft} ({@link Drafts}), {@code chunkspawns} ({@link ChunkSpawns}). Players can run {@code /bcmd [args]}.
+ * {@code persist} (save and load back, then the state), {@code coverage}, {@code probe} (the calls {@link Probe} saw fail), {@code probe-paths} (Probe's console, scheduler and thread paths), {@code genworld <kind> <seed> <radius>} ({@link GenWorlds}), {@code shop <call>} ({@link Shops}), {@code valid} ({@link Validity}), {@code draft} ({@link Drafts}), {@code chunkspawns} ({@link ChunkSpawns}), {@code chunkevents} ({@link ChunkEvents}). Players can run {@code /bcmd [args]}.
  */
 public final class BehavePlugin extends JavaPlugin {
     static BehavePlugin INSTANCE;
@@ -189,6 +189,7 @@ public final class BehavePlugin extends JavaPlugin {
             case "valid" -> Validity.run(a, fixture);
             case "draft" -> Drafts.run(a, fuzz, fixture.world());
             case "chunkspawns" -> ChunkSpawns.run(a);
+            case "chunkevents" -> ChunkEvents.run(a);
             case "growth" -> Growth.run(a, fixture.a(), fixture.world());
             case "goals" -> Goals.run(a, fixture.a(), fixture.world());
             case "settings" -> Settings.run(a, fixture.a());

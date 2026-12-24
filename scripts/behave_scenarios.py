@@ -1823,6 +1823,16 @@ SCENARIOS = [
     {"name": "spawns-of-new-chunks", "events": (), "steps": [
         *(step for what in ("3 5", "place minecraft:swamp_hut", "place minecraft:village_plains")
           for step in (f"bh chunkspawns {what}", "wait 2", "bh chunkspawns said"))]},
+    # What plugins find in the events of a chunk that loads and unloads, what they may do there, and that nothing doubles or gets lost.
+    {"name": "chunk-events", "events": (), "steps": [
+        "bh chunkevents start", "wait 1", "bh chunkevents unload", "wait 12", "bh chunkevents said unload",
+        "bh chunkevents load", "wait 1", "bh chunkevents said load", "bh chunkevents unload", "wait 12", "bh chunkevents said again",
+        # Chunk 10 is loaded below full next to the ticket of chunk 13 when it becomes full.
+        "bh chunkevents raise 13", "wait 1", "bh chunkevents said near", "bh chunkevents raise 10", "wait 1", "bh chunkevents said raise",
+        "bh chunkevents moved", "con execute in minecraft:bh_chunkevents run summon pig 168 100 8 {NoGravity:1b,Motion:[0.0,0.05,0.0]}", "wait 2", "bh chunkevents said moved",
+        "bh chunkevents load", "wait 1", "bh chunkevents said back", "bh chunkevents unload", "wait 12", "bh chunkevents said left",
+        "bh chunkevents flush", "wait 1", "bh chunkevents said flush",
+        "bh chunkevents reopen", "bh chunkevents load", "wait 1", "bh chunkevents said reopened", "bh chunkevents end"]},
     # What an entity a plugin made and did not add yet answers, takes, and is once it is added.
     *[{"name": f"draft-{kind.lower()}", "events": (), "steps": [f"bh draft {what} {kind}" for what in ("reads", "writes", "adds")]}
       for kind in DRAFTS],

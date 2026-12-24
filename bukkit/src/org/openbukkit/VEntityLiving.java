@@ -484,6 +484,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         if (!damageable(stack)) {
             return stack;
         }
+        ItemStack asked = stack;
         // The item damage events of hurtAndBreak: cancelled, nothing changes.
         if (amount > 0 && !infinite && !stack.getType().isAir()) {
             if (this instanceof Player p && Events.listens(org.bukkit.event.player.PlayerItemDamageEvent.class)) {
@@ -501,6 +502,12 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
                 amount = event.getDamage();
             }
         }
+        if (this instanceof VEntity v && v.worn != null && v.worn.wears(asked)) {
+            stack = v.worn.live(stack);
+        }
+        if (stack.isEmpty()) {
+            return stack;
+        }
         long handle = Api.stack(VItemStack.snbt(stack));
         try {
             var s = Native.scratch();
@@ -513,7 +520,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
                     && this instanceof Player p
                     && Events.listens(org.bukkit.event.player.PlayerItemBreakEvent.class)) {
                 // as Paper's hurtAndBreak: a player's stack that breaks
-                ApiEvents.call(new org.bukkit.event.player.PlayerItemBreakEvent(p, stack.clone()));
+                ApiEvents.call(new org.bukkit.event.player.PlayerItemBreakEvent(p, WornItem.broken(stack)));
             }
             return after;
         } finally {

@@ -423,9 +423,20 @@ final class VEntityBody {
             if (before.isEmpty()) {
                 return;
             }
-            ItemStack after = damageItemStack(before, amount);
-            eq.setItem(slot, after);
-            if (after.isEmpty()) {
+            WornItem worn = WornItem.begin(this, before, slot);
+            ItemStack after;
+            try {
+                after = damageItemStack(before, amount);
+                // as Paper: the item wears in its slot, or in none once a handler wrote another there
+                if (after != before && (worn == null || worn.stays())) {
+                    eq.setItem(slot, after);
+                }
+            } finally {
+                if (worn != null) {
+                    worn.end();
+                }
+            }
+            if (after.isEmpty() && (worn == null || !worn.live(before).isEmpty())) {
                 broadcastSlotBreak(slot);
             }
         }

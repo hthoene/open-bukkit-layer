@@ -166,17 +166,39 @@ final class GameplayEvents {
             }
             PlayerItemDamageEvent event =
                     new PlayerItemDamageEvent(p, item, damage, e.get(JAVA_INT, SoulEvents.ItemDamageEvent.original));
-            return EventStates.Fire.of(
-                            e, event, () -> e.set(JAVA_INT, SoulEvents.ItemDamageEvent.damage, event.getDamage()))
-                    .follows(JAVA_INT, SoulEvents.ItemDamageEvent.damage, v -> event.setDamage((int) v));
+            return wearing(
+                    e,
+                    who,
+                    item,
+                    EventStates.Fire.of(
+                                    e,
+                                    event,
+                                    () -> e.set(JAVA_INT, SoulEvents.ItemDamageEvent.damage, event.getDamage()))
+                            .follows(JAVA_INT, SoulEvents.ItemDamageEvent.damage, v -> event.setDamage((int) v)));
         }
         if (who == null || !Events.listens(EntityDamageItemEvent.class)) {
             return null;
         }
         EntityDamageItemEvent event = new EntityDamageItemEvent(who, item, damage);
-        return EventStates.Fire.of(
-                        e, event, () -> e.set(JAVA_INT, SoulEvents.ItemDamageEvent.damage, event.getDamage()))
-                .follows(JAVA_INT, SoulEvents.ItemDamageEvent.damage, v -> event.setDamage((int) v));
+        return wearing(
+                e,
+                who,
+                item,
+                EventStates.Fire.of(
+                                e, event, () -> e.set(JAVA_INT, SoulEvents.ItemDamageEvent.damage, event.getDamage()))
+                        .follows(JAVA_INT, SoulEvents.ItemDamageEvent.damage, v -> event.setDamage((int) v)));
+    }
+
+    /** The event's item is the one in its slot, as on Paper ({@link WornItem}). */
+    private static Events.State wearing(MemorySegment e, Entity who, ItemStack item, EventStates.Fire fire) {
+        WornItem worn = WornItem.begin(who, item, null);
+        if (worn == null) {
+            return fire;
+        }
+        return fire.then(() -> e.set(
+                JAVA_INT,
+                SoulEvents.ItemDamageEvent.damage,
+                worn.settle(e.get(JAVA_INT, SoulEvents.ItemDamageEvent.damage), fire.cancelled())));
     }
 
     private static Events.State itemBreak(MemorySegment e) {
@@ -184,8 +206,12 @@ final class GameplayEvents {
                 || !(entity(e, SoulEvents.EntityItemEvent.entity) instanceof Player p)) {
             return null;
         }
+        VItemStack changed = ((VEntity) p).breaking;
+        ((VEntity) p).breaking = null;
         return EventStates.Fire.of(
-                e, new PlayerItemBreakEvent(p, WorldEvents.stack(e, SoulEvents.EntityItemEvent.item)));
+                e,
+                new PlayerItemBreakEvent(
+                        p, changed != null ? changed : WorldEvents.stack(e, SoulEvents.EntityItemEvent.item)));
     }
 
     private static EquipmentSlot slot(int s) {

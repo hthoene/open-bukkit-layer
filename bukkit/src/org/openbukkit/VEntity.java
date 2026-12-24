@@ -29,6 +29,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
      */
     volatile Object shadow;
 
+    /** The item of its durability event that runs now, null for none. */
+    volatile WornItem worn;
+    /** What a handler made of the item that breaks now ({@link WornItem#settle}); null when it breaks as it was. */
+    volatile VItemStack breaking;
+
     boolean inSpawnEvent;
     /** A plugin removed the entity in its spawn event: Paper leaves it out of the world. */
     boolean removedInSpawnEvent;
@@ -760,6 +765,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         String what = add ? "AttributeInstance.addModifier" : "AttributeInstance.removeModifier";
         int key = EntityApi.key(attribute.getKey().toString(), what);
         String name = id.toString();
+        if (this instanceof VPlayerProps p
+                && p.keepLoginModifier(
+                        attribute.getKey().toString(), name, add ? new Modifier(name, amount, operation) : null)) {
+            return;
+        }
         write(
                 () -> {
                     var s = Native.scratch();

@@ -106,7 +106,7 @@ final class Teleports {
     private static void arrived(VEntity e, List<Entity> riders) {
         e.getLocation();
         for (Entity rider : riders) {
-            if (rider.isValid()) rider.getLocation();
+            if (VEntityBase.there(rider)) rider.getLocation();
         }
     }
 
@@ -148,7 +148,7 @@ final class Teleports {
         Location target = to.clone();
         try {
             Layer.server.scheduler.onMain(() -> {
-                if (!e.isValid() || e.getLocation().getWorld() == target.getWorld()) return;
+                if (!e.there() || e.getLocation().getWorld() == target.getWorld()) return;
                 List<Entity> riders = e.getPassengers();
                 var s = Native.scratch();
                 MemorySegment loc = EntityApi.location(s, target, ((VWorld) e.getWorld()).id);

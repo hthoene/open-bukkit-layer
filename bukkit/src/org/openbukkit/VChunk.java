@@ -95,9 +95,17 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         return VStoredData.chunk(world, x, z);
     }
 
+    /** Whether the chunk's stored entities are in the world: with the chunk, or shortly after it. */
     @Override
     public boolean isEntitiesLoaded() {
-        return state(world, x, z) == SoulChunks.CHUNK_STATE_ENTITY_TICKING;
+        if (!isLoaded()) return false;
+        if (SoulEntities.hostMinor() < 30) return true;
+        // Only the answer counts: a list of one block's entities at most, refused while they load.
+        var s = Native.scratch();
+        int y = world.getMinHeight();
+        MemorySegment area = WorldApi.aabb(x << 4, y, z << 4, (x << 4) + 1, y + 1, (z << 4) + 1);
+        int status = SoulEntities.read_box(Ctx.current(), world.nativeWorld(), area, 1, Native.sink(s));
+        return status != SoulCore.STATUS_NOT_LOADED;
     }
 
     @Override

@@ -32,6 +32,7 @@ numbering, the world generator) are listed in IGNORE with the reason.
 import argparse
 import collections
 import difflib
+import fnmatch
 import json
 import os
 import re
@@ -43,6 +44,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import behave_scenarios as bs  # noqa: E402
+import hand_items  # noqa: E402
 from snbt import PAPER_KEYS, parse_snbt  # noqa: E402
 import scenario_test as st  # noqa: E402
 import thread_guard  # noqa: E402
@@ -372,9 +374,9 @@ def run_steps(side, steps, results, label):
         word, _, rest = s.partition(" ")
         if word == "bh":
             r = side.behave(rest)
-            if rest.startswith(("call ", "genworld ", "shop ", "model")):
+            if rest.startswith(("call ", "genworld ", "shop ", "model", "hand count ", "valid said", "chunkspawns said")):
                 results.setdefault(label + "/calls", []).append(r)
-            elif rest.startswith(("chain ", "seq ")):
+            elif rest.startswith(("chain ", "seq ", "draft ")):
                 results.setdefault(label + "/calls", []).extend(r if isinstance(r, list) else [r])
             elif rest.startswith("click set "):
                 clicked = rest.split(" ", 2)[2]
@@ -1237,7 +1239,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache", required=True)
     ap.add_argument("--port", type=int, default=30880)
-    ap.add_argument("--only", default="", help="comma separated scenario names (no API battery, no random calls)")
+    ap.add_argument("--only", default="", help="comma separated scenario names, * for any part (no API battery, no random calls)")
     ap.add_argument("--only-fuzz", default="", help="only this random seed")
     ap.add_argument("--no-scenarios", action="store_true", help="only the API battery and the random calls")
     ap.add_argument("--seed", type=int, default=1)
@@ -1259,10 +1261,10 @@ def main():
     st.pt.run_gate()
     st.pt.CACHE_DIR = args.cache
     os.makedirs(args.out, exist_ok=True)
-    scenarios = bs.SCENARIOS
+    scenarios = bs.SCENARIOS + hand_items.DAILY
     if args.only:
-        wanted = set(args.only.split(","))
-        scenarios = [s for s in scenarios if s["name"] in wanted]
+        wanted = args.only.split(",")
+        scenarios = [s for s in bs.SCENARIOS + hand_items.ALL if any(fnmatch.fnmatchcase(s["name"], w) for w in wanted)]
     args.paper_template = st.paper_template(args)
     args.soulshale_template = st.soulshale_template(args)
     if args.mojang:

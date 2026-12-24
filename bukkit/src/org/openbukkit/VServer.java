@@ -812,9 +812,16 @@ public abstract class VServer extends VServerWorlds {
         return VOfflinePlayer.onList(SoulServer.ACCESS_LIST_WHITELIST_ON, new UUID(0, 0), "");
     }
 
-    /** Switches the whitelist on or off, as {@code /whitelist on|off}. */
+    /** As Paper: the event first, also when nothing changes, and nobody is kicked (the command does that). */
     @Override
     public void setWhitelist(boolean on) {
+        PaperRefusals.syncEvent("WhitelistToggleEvent");
+        if (Events.listens(com.destroystokyo.paper.event.server.WhitelistToggleEvent.class)) {
+            new com.destroystokyo.paper.event.server.WhitelistToggleEvent(on).callEvent();
+        }
+        if (Api.setting(SoulServer.SERVER_SETTING_WHITELIST, on ? 1 : 0, "Server.setWhitelist")) {
+            return;
+        }
         Native.scratch();
         Ctx.check(
                 Api.accessSet(SoulServer.ACCESS_LIST_WHITELIST_ON, new UUID(0, 0), "", on, ""), "Server.setWhitelist");

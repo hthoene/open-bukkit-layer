@@ -40,6 +40,9 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     static final long NO_CHUNK = Long.MIN_VALUE;
 
+    /** The new chunks whose populate event follows their entities' load event ({@link #packChunk}). */
+    final java.util.Set<Long> populating = new java.util.HashSet<>();
+
     static long packChunk(int x, int z) {
         return ((long) x << 32) | (z & 0xffffffffL);
     }
@@ -483,7 +486,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         List<Player> out = new ArrayList<>();
         for (VPlayer p : Layer.server.joinOrder) {
             // as Paper, the quit listeners still find the leaving player in its world
-            if (p.isValid() && p.worldId() == id) {
+            if (p.there() && p.worldId() == id) {
                 out.add(p);
             }
         }

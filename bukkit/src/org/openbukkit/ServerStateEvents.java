@@ -126,8 +126,15 @@ final class ServerStateEvents {
                 list.add(entity);
             }
         }
-        Event event = unload ? new EntitiesUnloadEvent(chunk, list) : new EntitiesLoadEvent(chunk, list);
-        return EventStates.Fire.of(e, event, null);
+        if (unload) {
+            return EventStates.Fire.of(e, new EntitiesUnloadEvent(chunk, list), null);
+        }
+        List<Event> events = new ArrayList<>(2);
+        events.add(new EntitiesLoadEvent(chunk, list));
+        if (w.populating.remove(VWorld.packChunk(chunk.getX(), chunk.getZ()))) {
+            events.add(new org.bukkit.event.world.ChunkPopulateEvent(chunk));
+        }
+        return new EventStates.Fire(e, events, null).inTurn();
     }
 
     private static Events.State editBook(MemorySegment e) {

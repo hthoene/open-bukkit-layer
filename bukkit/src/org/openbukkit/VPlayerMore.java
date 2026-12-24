@@ -339,7 +339,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (((VPlayer) this).answersKept()) {
             return ((VPlayer) this).finalBrand();
         }
-        if (!isValid()) {
+        if (!VEntityBase.there(this)) {
             return null;
         }
         var s = Native.scratch();
@@ -539,7 +539,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     @Override
     default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
             String reason, java.util.Date expires, String source) {
-        return VOfflinePlayer.ban(this, reason, expires, source);
+        return ban(reason, expires, source, true);
     }
 
     @Override
@@ -563,7 +563,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     @SuppressWarnings("deprecation")
     default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
             String reason, java.util.Date expires, String source, boolean kickPlayer) {
-        E entry = ban(reason, expires, source);
+        E entry = VOfflinePlayer.ban(this, reason, expires, source);
         if (kickPlayer) {
             kickPlayer(reason);
         }
@@ -635,10 +635,16 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (items == null) throw new IllegalArgumentException("items cannot be null");
         for (ItemStack item : items) {
             if (item == null) throw new IllegalArgumentException("ItemStack cannot be null");
-            if (item.isEmpty()) {
-                continue;
+            if (item.isEmpty()) throw new IllegalArgumentException("ItemStack cannot be empty");
+            if (item.getAmount() > item.getMaxStackSize()) {
+                throw new IllegalArgumentException("ItemStack amount cannot be greater than its max stack size");
             }
+        }
+        PaperRefusals.give((VPlayer) this, items, dropIfFull);
+        for (ItemStack item : items) {
             for (ItemStack rest : getInventory().addItem(item.clone()).values()) {
+                // Vanilla's Inventory.add uses up what does not fit for a player with infinite materials
+                if (getGameMode() == org.bukkit.GameMode.CREATIVE) continue;
                 leftovers.add(rest);
                 if (dropIfFull) {
                     UUID self = getUniqueId();

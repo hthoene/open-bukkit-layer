@@ -188,7 +188,8 @@ final class VEntityProjectiles {
 
         @Override
         default boolean isShotFromCrossbow() {
-            return getWeapon().getType() == Material.CROSSBOW;
+            ItemStack weapon = getWeapon();
+            return weapon != null && weapon.getType() == Material.CROSSBOW;
         }
 
         @Override
@@ -216,7 +217,9 @@ final class VEntityProjectiles {
 
         @Override
         default ItemStack getWeapon() {
-            return VEntityKinds.item(nbt(this).get("weapon"));
+            if (this instanceof org.bukkit.entity.Trident) return getItem();
+            ItemStack weapon = VEntityKinds.item(nbt(this).get("weapon"));
+            return weapon == null || weapon.isEmpty() ? null : weapon;
         }
 
         @Override

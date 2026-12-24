@@ -243,6 +243,7 @@ typedef struct SoulTickEvent SoulTickEvent;
 typedef struct SoulPluginStateEvent SoulPluginStateEvent;
 typedef struct SoulPluginApiEvent SoulPluginApiEvent;
 typedef struct SoulHandlersEvent SoulHandlersEvent;
+typedef struct SoulWhitelistToggleEvent SoulWhitelistToggleEvent;
 typedef struct SoulReloadEvent SoulReloadEvent;
 typedef struct SoulCommandNode SoulCommandNode;
 typedef struct SoulCommandSpec SoulCommandSpec;
@@ -2553,6 +2554,10 @@ struct SoulKickEvent {
      * Replaces the reason.
      */
     const SoulTextOut *reason_out;
+    /**
+     * Since 1.74. Who kicks the player, or why (`kick_cause`).
+     */
+    uint32_t cause;
 };
 
 /**
@@ -8276,6 +8281,20 @@ struct SoulHandlersEvent {
 };
 
 /**
+ * `WHITELIST_TOGGLE`. Since 1.74.
+ */
+struct SoulWhitelistToggleEvent {
+    /**
+     * Header (not cancellable).
+     */
+    SoulEventHeader header;
+    /**
+     * Whether the whitelist turns on.
+     */
+    SoulBool on;
+};
+
+/**
  * `RESOURCES_RELOADED`. Since 1.30.
  */
 struct SoulReloadEvent {
@@ -9958,9 +9977,9 @@ struct SoulGoalInfo {
      */
     uint32_t size;
     /**
-     * Its key: a Vanilla goal's class name in snake case without `Goal`
-     * (`minecraft:melee_attack`), a plugin goal's own key or `soulshale:plugin` for one
-     * without.
+     * Its key: a Vanilla goal's as Paper names it (`minecraft:melee_attack`,
+     * `minecraft:iron_golem_defend_village`), a plugin goal's own key or
+     * `soulshale:plugin` for one without.
      */
     SoulKey key;
     /**
@@ -14124,7 +14143,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 73
+#define SOUL_EVENTS_MINOR 74
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -14265,10 +14284,17 @@ struct SoulCommands {
      * `ServerCommandEvent` fires. Commands plugins added during this tick exist already;
      * a command of the calling plugin the line runs (`execute as @a run <its command>`)
      * reaches it nested, with its own context. A command run from inside a running
-     * command nests at most 16 deep, then `status::ERROR`. `status::WRONG_OWNER` when the context
-     * does not own `world` (e.g. the read-only view of an event while the world ticks:
-     * queue the line for the world's owner with the same sender, never as the console);
-     * `status::NOT_FOUND` for a player or entity sender that is not in `world`.
+     * command nests at most 16 deep, then `status::ERROR`. Inside an event of `world` whose
+     * action can let go of its player and of the world (clicks, interactions, block breaks and
+     * places, damage, drops, joins) it runs at once like everywhere: its effect is there when
+     * the call returns, the acting player's slots, carried stack and position included. A menu
+     * of that player the line's own handlers open or close follows after the event. Inside the
+     * other events (a step in the middle of the world's tick, read-only views) the line waits
+     * for the world's next apply point in the same tick: the result tells only whether the
+     * command is known and parses (`successes` and `result` are 0), and a line that does not
+     * parse tells the sender at once and never runs. `status::WRONG_OWNER` when the context
+     * does not reach `world`; `status::NOT_FOUND` for a player or entity sender that is not
+     * in `world`.
      */
     SoulStatus (*run)(SoulContext *ctx, SoulWorldHandle world, const SoulSender *sender, SoulStr line, SoulCommandResult *out);
     /**
@@ -14998,7 +15024,7 @@ struct SoulBossBars {
 /* Tier: core. */
 #define SOUL_SERVER_NAME "soulshale.server"
 #define SOUL_SERVER_MAJOR 1
-#define SOUL_SERVER_MINOR 12
+#define SOUL_SERVER_MINOR 13
 struct SoulServer {
     uint32_t size;
     uint16_t major;
@@ -15016,7 +15042,9 @@ struct SoulServer {
      */
     SoulStatus (*broadcast)(SoulPluginId plugin, SoulText message);
     /**
-     * Adds an entry to an access list (non-zero `add`) or removes it.
+     * Adds an entry to an access list (non-zero `add`) or removes it, as the commands do:
+     * banned players are kicked, with `enforce-whitelist` also those who are not
+     * whitelisted any more.
      */
     SoulStatus (*access_set)(SoulPluginId plugin, const SoulAccessEntry *entry, SoulBool add);
     /**
@@ -15195,6 +15223,24 @@ struct SoulServer {
      * 0.1.0-beta.38: `status::WRONG_PHASE` there).
      */
     SoulStatus (*resources)(SoulPluginId plugin, SoulServerResources *out);
+    /**
+     * Since 1.13. Changes a setting (`server_setting`) for good (`server.properties`) and
+     * nothing else, as Bukkit's setters do: unlike the commands and
+     * `Server::set_whitelist_enforced` it kicks nobody, changes no player's game mode,
+     * tells no operator and fires no event. `status::INVALID_ARGUMENT` for an unknown
+     * setting or a value it cannot have.
+     */
+    SoulStatus (*set_setting)(SoulPluginId plugin, uint32_t setting, int32_t value);
+    /**
+     * Since 1.13. As `Server::access_set`, but only the list changes: nobody is kicked
+     * for a ban or for not being whitelisted any more, and `WHITELIST_TOGGLE` does not fire.
+     */
+    SoulStatus (*access_write)(SoulPluginId plugin, const SoulAccessEntry *entry, SoulBool add);
+    /**
+     * Since 1.13. Reads `whitelist.json` again. Unlike `/whitelist reload` it kicks nobody,
+     * tells no operator and leaves `ops.json` alone.
+     */
+    SoulStatus (*reload_whitelist)(SoulPluginId plugin);
 };
 
 /**
@@ -15569,7 +15615,7 @@ struct SoulEntities {
 /* Tier: common. */
 #define SOUL_AI_NAME "soulshale.ai"
 #define SOUL_AI_MAJOR 1
-#define SOUL_AI_MINOR 1
+#define SOUL_AI_MINOR 2
 struct SoulAi {
     uint32_t size;
     uint16_t major;
@@ -15604,11 +15650,13 @@ struct SoulAi {
      */
     SoulStatus (*add_goal)(SoulContext *ctx, SoulUuid mob, const SoulGoalSpec *goal, uint64_t *out);
     /**
-     * Removes a plugin goal; its `drop` runs.
+     * Removes a plugin goal; its `drop` runs. A running one is told with `stop` unless its
+     * own plugin removes it, which knows.
      */
     SoulStatus (*remove_goal)(SoulContext *ctx, SoulUuid mob, uint64_t goal);
     /**
-     * Removes the mob's Vanilla goals (`goal_clear` bits).
+     * Removes the mob's Vanilla goals (`goal_clear` bits), with its next AI tick; `goals`
+     * leaves them out from now on.
      */
     SoulStatus (*clear_goals)(SoulContext *ctx, SoulUuid mob, uint32_t which);
     /**
@@ -15631,14 +15679,17 @@ struct SoulAi {
     SoulStatus (*add_context_goal)(SoulContext *ctx, SoulUuid mob, const SoulContextGoalSpec *goal, uint64_t *out);
     /**
      * Since 1.1. The mob's goals (`MobGoals.getAllGoals`): the goal selector's, then the
-     * target selector's, each with its Vanilla goals before its plugin goals.
-     * `status::UNSUPPORTED` for brain mobs (villagers, piglins, ...), which act through
-     * their brain.
+     * target selector's, each with its Vanilla goals before its plugin goals, without
+     * those a plugin removed. Brain mobs (villagers, piglins, ...) act through their brain:
+     * they list their plugin goals (before 1.2 `status::UNSUPPORTED`).
      */
     SoulStatus (*goals)(SoulContext *ctx, SoulUuid mob, const SoulListSink_GoalInfo *out);
     /**
      * Since 1.1. Removes the mob's Vanilla goals with a key from both selectors
-     * (`MobGoals.removeGoal(mob, key)`), with its next AI tick (a running one stops then).
+     * (`MobGoals.removeGoal(mob, key)`), with its next AI tick (a running one stops then);
+     * `goals` leaves them out from now on.
+     * The key is the one `goals` gives; the class name in snake case without `Goal`
+     * (`minecraft:hurt_by_target`) works too.
      * `status::NOT_FOUND` when it has none with that key.
      */
     SoulStatus (*remove_vanilla_goals)(SoulContext *ctx, SoulUuid mob, SoulKey key);
@@ -15668,6 +15719,15 @@ struct SoulAi {
      * negative speed or pitch takes the mob's own (`getHeadRotSpeed`, `getMaxHeadXRot`).
      */
     SoulStatus (*look_at)(SoulContext *ctx, SoulUuid mob, SoulVec3 at, float yaw_speed, float pitch_max);
+    /**
+     * Since 1.2. Removes the first Vanilla goal with a key that `goals` lists
+     * (`MobGoals.removeGoal(mob, goal)`), otherwise as `remove_vanilla_goals`.
+     */
+    SoulStatus (*remove_vanilla_goal)(SoulContext *ctx, SoulUuid mob, SoulKey key);
+    /**
+     * Since 1.2. `goals` of a prepared mob (`entities.prepare_mob`): its Vanilla goals.
+     */
+    SoulStatus (*prepared_goals)(SoulPluginId plugin, uint64_t draft, const SoulListSink_GoalInfo *out);
 };
 
 /**
@@ -16629,7 +16689,7 @@ struct SoulItems {
 /* Tier: common. */
 #define SOUL_INVENTORIES_NAME "soulshale.inventories"
 #define SOUL_INVENTORIES_MAJOR 1
-#define SOUL_INVENTORIES_MINOR 12
+#define SOUL_INVENTORIES_MINOR 13
 struct SoulInventories {
     uint32_t size;
     uint16_t major;
@@ -16869,6 +16929,13 @@ struct SoulInventories {
      * thread and inside events. `status::NOT_FOUND` for a released container.
      */
     SoulStatus (*set_container_max_stack)(SoulPluginId plugin, uint64_t container, uint32_t max);
+    /**
+     * Since 1.13. What `/give` of `stacks` to a player would do besides filling its
+     * inventory, without doing it: bits of `give_effect`. A queued write to the inventory
+     * does not count yet. An event that lends the player's inventory alone does not tell
+     * `ADVANCES`.
+     */
+    SoulStatus (*give_outcome)(SoulContext *ctx, SoulUuid player, SoulItems_ItemStack stacks, uint32_t *out);
 };
 
 /**
@@ -18928,6 +18995,7 @@ struct SoulInterop {
 #define SOUL_EVENT_PLUGIN_API_ADDED 2572u
 #define SOUL_EVENT_PLUGIN_API_REMOVED 2573u
 #define SOUL_EVENT_HANDLERS_CHANGED 2574u
+#define SOUL_EVENT_WHITELIST_TOGGLE 2575u
 #define SOUL_EVENT_FIRST_CUSTOM 65536u
 
 /**
@@ -18944,6 +19012,19 @@ struct SoulInterop {
 #define SOUL_SUBSCRIBE_FLAG_GENUINE 256u
 #define SOUL_SUBSCRIBE_FLAG_RESTED 512u
 #define SOUL_SUBSCRIBE_FLAG_BATCH_OWN 1024u
+
+/**
+ * Since 1.74. Why a player is kicked (`KickEvent::cause`).
+ */
+#define SOUL_KICK_CAUSE_OTHER 0u
+#define SOUL_KICK_CAUSE_PLUGIN 1u
+#define SOUL_KICK_CAUSE_COMMAND 2u
+#define SOUL_KICK_CAUSE_WHITELIST 3u
+#define SOUL_KICK_CAUSE_BANNED 4u
+#define SOUL_KICK_CAUSE_IP_BANNED 5u
+#define SOUL_KICK_CAUSE_IDLING 6u
+#define SOUL_KICK_CAUSE_FLYING 7u
+#define SOUL_KICK_CAUSE_SPAM 8u
 
 /**
  * What a player does with an item frame (`ItemFrameChangeEvent::action`). Since 1.30.
@@ -19819,6 +19900,15 @@ struct SoulInterop {
 #define SOUL_ACCESS_LIST_WHITELIST_ON 4u
 
 /**
+ * Since 1.13. The settings `Server::set_setting` changes.
+ */
+#define SOUL_SERVER_SETTING_WHITELIST 0u
+#define SOUL_SERVER_SETTING_WHITELIST_ENFORCED 1u
+#define SOUL_SERVER_SETTING_IDLE_TIMEOUT 2u
+#define SOUL_SERVER_SETTING_MAX_PLAYERS 3u
+#define SOUL_SERVER_SETTING_DEFAULT_GAME_MODE 4u
+
+/**
  * Properties of entities for `get` and `set` (players too; the `PLAYER_*` ones only
  * players). Flags are `value_tag::BOOL`, counts `value_tag::INT`, the others
  * `value_tag::FLOAT` unless they say otherwise; `set` converts numbers.
@@ -20537,6 +20627,12 @@ struct SoulInterop {
 #define SOUL_HOLDER_BLOCK_ENTITY 3u
 #define SOUL_HOLDER_CONTAINER 4u
 #define SOUL_HOLDER_MENU 5u
+
+/**
+ * Since 1.13. What giving stacks to a player would do (`give_outcome`), as bits.
+ */
+#define SOUL_GIVE_EFFECT_LEFT_OVER 1u
+#define SOUL_GIVE_EFFECT_ADVANCES 2u
 
 /**
  * The owner of a live menu's top slots.

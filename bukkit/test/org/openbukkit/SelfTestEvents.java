@@ -1064,8 +1064,8 @@ final class SelfTestEvents {
                 !created.isInWorld()
                         && !created.isValid()
                         && created.getOrigin() == null
-                        && created.getEntitySpawnReason()
-                                == org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.DEFAULT
+                        // as Paper, which gives the reason with the spawn
+                        && created.getEntitySpawnReason() == null
                         && java.util.List.of(1.0, 2.0, 3.0)
                                 .equals(VEntityKinds.nbt(created).get("Pos")),
                 "createEntity: outside the world, its data in the layer: " + VEntityKinds.nbt(created));

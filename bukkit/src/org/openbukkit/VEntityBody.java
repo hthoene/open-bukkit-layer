@@ -226,7 +226,7 @@ final class VEntityBody {
         /** Null while the entity is in its world; then the cause the layer saw, a player's quit. */
         @Override
         default EntityRemoveEvent.Cause getRemoveEventCause() {
-            if (isValid()) {
+            if (VEntityBase.there(this)) {
                 return null;
             }
             int cause = removeCause(this);

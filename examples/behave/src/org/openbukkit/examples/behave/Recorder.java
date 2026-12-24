@@ -147,7 +147,7 @@ final class Recorder implements Listener {
         }
     }
 
-    private List<Class<? extends Event>> eventClasses() {
+    List<Class<? extends Event>> eventClasses() {
         List<Class<? extends Event>> out = new ArrayList<>();
         try {
             // Written by scripts/behave-test.sh: all event classes of the API as class literals.

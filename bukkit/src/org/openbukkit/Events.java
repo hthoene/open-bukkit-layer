@@ -482,7 +482,7 @@ final class Events {
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         long previous = Ctx.callbackAddress();
         int kind = ALL.get(JAVA_INT, header.address() + SoulCore.EventHeader.kind);
-        Ctx.set(lentByCaller(previous, kind) ? previous : ctx.address());
+        Ctx.set(lentByCaller(previous, kind, header) ? previous : ctx.address());
         int stage = (int) user.address();
         boolean sole = stage == SOLE_STAGE;
         EventPriority priority = PRIORITIES[sole ? 0 : stage];
@@ -550,10 +550,14 @@ final class Events {
      * A kick a plugin asked for ({@code Player.kickPlayer} in a task or listener) fires its
      * {@code PlayerKickEvent} inside that call, without a world: its listeners read the world
      * through the caller's context, which still owns it (Paper fires it on the main thread,
-     * where they may).
+     * where they may). The kick of a command a plugin runs brings the world itself: the command holds it.
      */
-    private static boolean lentByCaller(long previous, int kind) {
-        return kind == SoulEvents.EVENT_PLAYER_KICK && previous != 0;
+    private static boolean lentByCaller(long previous, int kind, MemorySegment header) {
+        return kind == SoulEvents.EVENT_PLAYER_KICK
+                && previous != 0
+                && (SoulEvents.hostMinor() < 74
+                        || header.reinterpret(SoulEvents.KickEvent.SIZE).get(JAVA_INT, SoulEvents.KickEvent.cause)
+                                == SoulEvents.KICK_CAUSE_PLUGIN);
     }
 
     private static State create(MemorySegment header) {
@@ -958,6 +962,7 @@ final class Events {
                     ? new PlayerQuitEvent(player, player.kickLeaveMessage, PlayerQuitEvent.QuitReason.KICKED)
                     : new PlayerQuitEvent(player, message, PlayerQuitEvent.QuitReason.DISCONNECTED);
             player.beginQuit();
+            player.quitCalled = true;
             player.leaving = true;
         }
 
@@ -986,6 +991,7 @@ final class Events {
 
         @Override
         void done() {
+            player.quitCalled = false;
             if (player.isOnline()) {
                 try {
                     ScopedValue.where(QUITTING, player).run(() -> {

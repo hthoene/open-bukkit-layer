@@ -13,7 +13,7 @@
 # Needs a Soulshale server binary, its load bot (tools/loadbot) and SOULSHALE_EULA=true (you agree
 # to the Minecraft EULA for the test servers):
 #   SOULSHALE_EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/behave-test.sh [options]
-# Options: --only <scenario,...> (only these scenarios), --only-fuzz <seed> (only this random seed),
+# Options: --only <scenario,...> (only these, * for any part: hand-* is every case of scripts/hand_items.py), --only-fuzz <seed> (only this random seed),
 # --no-scenarios (only the API battery and the random calls),
 # --seed <first seed> (default 1), --seeds <count> (default 6), --calls <per seed> (default 400),
 # --stories <count> (default 6, seeded by --seed), --story-length <links> (default 6),

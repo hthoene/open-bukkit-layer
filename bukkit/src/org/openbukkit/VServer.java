@@ -450,7 +450,7 @@ public abstract class VServer extends VServerWorlds {
         if (title == null) {
             throw new IllegalArgumentException("title cannot be null");
         }
-        return createInventory(owner, type, Texts.legacy(title));
+        return ((VCustomInventory) createInventory(owner, type, (Component) null)).titled(title);
     }
 
     @Override
@@ -474,7 +474,7 @@ public abstract class VServer extends VServerWorlds {
         if (title == null) {
             throw new IllegalArgumentException("title cannot be null");
         }
-        return createInventory(owner, size, Texts.legacy(title));
+        return ((VCustomInventory) createInventory(owner, size, (Component) null)).titled(title);
     }
 
     @Override

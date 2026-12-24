@@ -1086,9 +1086,8 @@ public abstract class VEntityCommon extends VEntityBase {
                     NativeProps.actText(this, SoulEntities.ENTITY_ACTION_COMMAND_BLOCK_NAME, "CommandMinecart.getName");
             return json.isEmpty()
                     ? "@"
-                    : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
-                            .serialize(net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
-                                    .deserialize(json));
+                    : Texts.toLegacy(net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                            .deserialize(json));
         }
         String custom = getCustomName();
         if (custom != null) {
@@ -1193,16 +1192,13 @@ public abstract class VEntityCommon extends VEntityBase {
     @SuppressWarnings("deprecation")
     public String getCustomName() {
         net.kyori.adventure.text.Component c = customName();
-        return c == null
-                ? null
-                : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
-                        .serialize(c);
+        return c == null ? null : Texts.toLegacy(c);
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public void setCustomName(String name) {
-        customName(name == null || name.isEmpty() ? null : Texts.legacy(name));
+        customName(name == null || name.isEmpty() ? null : Texts.fromString(name));
     }
 
     /** Messages to entities that are not players go nowhere, as on Paper. */

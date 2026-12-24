@@ -948,7 +948,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record ItemMoveEvent: layout, size and field offsets. */
     public static final class ItemMoveEvent {
         private ItemMoveEvent() {}
-        public static final long SIZE = 120;
+        public static final long SIZE = 152;
         public static final long header = 0;
         public static final long world = 12;
         public static final long from = 24;
@@ -957,6 +957,8 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
         public static final long item = 88;
         public static final long pushed = 96;
         public static final long entity = 104;
+        public static final long from_entity = 120;
+        public static final long to_entity = 136;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -967,7 +969,9 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             JAVA_LONG.withName("item"),
             JAVA_INT.withName("pushed"),
             MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("entity")).withName("ItemMoveEvent");
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            SoulCore.Uuid.LAYOUT.withName("from_entity"),
+            SoulCore.Uuid.LAYOUT.withName("to_entity")).withName("ItemMoveEvent");
     }
 
     /** Record EnchantEvent: layout, size and field offsets. */

@@ -127,7 +127,11 @@ final class ServerStateEvents {
             }
         }
         if (unload) {
-            return EventStates.Fire.of(e, new EntitiesUnloadEvent(chunk, list), null);
+            // As Paper: the event has the entities, and what listeners change is saved, but no
+            // world finds them any more and none is valid.
+            list.forEach(entity -> unloads(entity, true));
+            return EventStates.Fire.of(e, new EntitiesUnloadEvent(chunk, list), null)
+                    .then(() -> list.forEach(entity -> unloads(entity, false)));
         }
         List<Event> events = new ArrayList<>(2);
         events.add(new EntitiesLoadEvent(chunk, list));
@@ -135,6 +139,13 @@ final class ServerStateEvents {
             events.add(new org.bukkit.event.world.ChunkPopulateEvent(chunk));
         }
         return new EventStates.Fire(e, events, null).inTurn();
+    }
+
+    private static void unloads(Entity entity, boolean runs) {
+        if (entity instanceof VEntityBase v) {
+            v.unloading = runs;
+            v.announced(runs);
+        }
     }
 
     private static Events.State editBook(MemorySegment e) {

@@ -79,8 +79,13 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
         if (!VItemStack.Slots.raw(slot(index)).equals(before)) {
             return null;
         }
-        put(index, stack.isEmpty() ? null : stack);
+        change(index, stack.isEmpty() ? null : stack);
         return VItemStack.Slots.raw(slot(index));
+    }
+
+    /** {@link #put} of the stack that lies in the slot, only changed. */
+    void change(int index, VItemStack stack) {
+        put(index, stack);
     }
 
     /** The result slot of a crafter's menu this inventory is the top of, else null. */

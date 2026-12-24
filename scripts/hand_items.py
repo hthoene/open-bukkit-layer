@@ -150,12 +150,13 @@ MOVED_ITEMS = (
 ALL = [
     *(hand_items(name, material, before, steps, after, event, how)
       for name, material, before, steps, after, events in HAND_USES for event in events
-      for how in (("take", "chest", "swap", "later") if name in ("trident", "bread", "stone") else ("take", "chest"))),
+      for how in ("take", "chest", *(("swap", "later") if name in ("trident", "bread", "stone") else ()), *(("less",) if name == "bread" else ()))),
     *(hand_items(name, material, before, steps, after, event, how)
       for name, material, before, steps, after, place, events in MOVED_ITEMS for event in events for how in GONE_FROM[place]
       if event == "InventoryClickEvent" or how not in ("take@current", "take@held"))]
 DAILY_NAMES = (
     "hand-trident-ProjectileLaunchEvent-take", "hand-bow-ProjectileLaunchEvent-take", "hand-bread-PlayerItemConsumeEvent-take",
+    "hand-bread-PlayerItemConsumeEvent-less",
     "hand-stone-BlockPlaceEvent-swap", "hand-drop-PlayerDropItemEvent-take", "hand-death-PlayerDeathEvent-chest",
     "hand-dispense-stone-ItemSpawnEvent-take@block", "hand-dispense-arrow-ProjectileLaunchEvent-take@block",
     "hand-dispense-pig_spawn_egg-CreatureSpawnEvent-chest@block", "hand-drop-into-InventoryMoveItemEvent-take@block",

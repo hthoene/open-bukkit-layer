@@ -116,18 +116,18 @@ final class SelfTest748 {
     private static void explosionDecay(VWorld world) {
         if (!serverAnswers(() -> world.getGameRuleValue(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY))) {
             check(
-                    !serverAnswers(() -> WorldEvents.Explode.decays(world, null)),
+                    !serverAnswers(() -> ExplodeEvents.decays(world, null)),
                     "explosion decay: asks the server's game rule");
             return;
         }
         check(
-                WorldEvents.Explode.decays(world, null)
+                ExplodeEvents.decays(world, null)
                         == world.getGameRuleValue(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY),
                 "explosion decay: blocks follow their game rule");
         Boolean before = world.getGameRuleValue(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY);
         world.setGameRule(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY, !before);
         try {
-            check(WorldEvents.Explode.decays(world, null) == !before, "explosion decay: a changed game rule counts");
+            check(ExplodeEvents.decays(world, null) == !before, "explosion decay: a changed game rule counts");
         } finally {
             world.setGameRule(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY, before);
         }

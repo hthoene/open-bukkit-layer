@@ -107,13 +107,33 @@ final class SelfTestPluginLoaders {
             ((VPluginClassLoader) bukkit).discard(new Exception(), false);
         }
 
+        File added = new File(dir, "Added.jar");
+        writeJar(added, "loadertest.Added");
+        var both = new org.bukkit.plugin.java.PluginClassLoader(
+                Layer.class.getClassLoader(),
+                description,
+                data,
+                file,
+                null,
+                new JarFile(file),
+                null,
+                java.util.List.of(added.toPath()));
+        try {
+            check(
+                    Class.forName("loadertest.Added", true, both).getClassLoader() == both,
+                    "plugin loaders: a jar of addToPluginClasspath is searched by the plugin's own loader");
+        } finally {
+            ((VPluginClassLoader) both).discard(new Exception(), false);
+        }
+
         var paper = new PaperPluginClassLoader(
                 file,
                 description,
                 data,
                 VPluginClassLoader.pluginLogger(description),
                 Layer.class.getClassLoader(),
-                new URLClassLoader(new java.net.URL[0], null));
+                new URLClassLoader(new java.net.URL[0], null),
+                java.util.List.of());
         try {
             JavaPlugin plugin = create(paper);
             check(
@@ -230,12 +250,16 @@ final class SelfTestPluginLoaders {
         return f.get(loader);
     }
 
-    /** A jar with only the main class: an empty JavaPlugin subclass. */
     private static void writeJar(File file) throws Exception {
+        writeJar(file, MAIN);
+    }
+
+    /** A jar with only the class {@code name}: an empty JavaPlugin subclass. */
+    private static void writeJar(File file, String name) throws Exception {
         ClassDesc javaPlugin = ClassDesc.of(JavaPlugin.class.getName());
         byte[] main = ClassFile.of()
                 .build(
-                        ClassDesc.of(MAIN),
+                        ClassDesc.of(name),
                         cls -> cls.withFlags(AccessFlag.PUBLIC, AccessFlag.SUPER)
                                 .withSuperclass(javaPlugin)
                                 .withMethodBody(
@@ -249,7 +273,7 @@ final class SelfTestPluginLoaders {
                                                         MethodTypeDesc.of(ConstantDescs.CD_void))
                                                 .return_()));
         try (var out = new JarOutputStream(new java.io.FileOutputStream(file))) {
-            out.putNextEntry(new JarEntry(MAIN.replace('.', '/') + ".class"));
+            out.putNextEntry(new JarEntry(name.replace('.', '/') + ".class"));
             out.write(main);
             out.closeEntry();
         }

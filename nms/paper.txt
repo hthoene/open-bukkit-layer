@@ -2,4 +2,4 @@
 # may be the last stable one while Paper's for this version is not): <version> <build> <url> <sha256>. The quick check compares its
 # classes with Mojang's (scripts/PaperAdditions.java, nms/paper-additions.txt); signatures only,
 # never shipped or loaded.
-26.4.1 73 https://fill-data.papermc.io/v1/objects/bf262fac68364d9cbbec6d89773d444a984867150084dcd3fd9727e279d8ed2c/paper-26.4.1-73.jar bf262fac68364d9cbbec6d89773d444a984867150084dcd3fd9727e279d8ed2c
+26.4.1 88 https://fill-data.papermc.io/v1/objects/063a920abf3c9ee50c1e17dae69cf6b15716790c3bd7c033f799d0e52052c06c/paper-26.4.1-88.jar 063a920abf3c9ee50c1e17dae69cf6b15716790c3bd7c033f799d0e52052c06c

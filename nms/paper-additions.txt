@@ -59,6 +59,8 @@ class net/minecraft/world/level/block/piston/PistonBaseBlock$2
 class net/minecraft/world/level/chunk/ChunkGeneratorStructureState$KeyedRandomSpreadStructurePlacement
 class net/minecraft/world/level/chunk/status/ChunkStatusTasks$1
 class net/minecraft/world/level/chunk/storage/RegionFileStorage$RegionFileSizeException
+class net/minecraft/world/level/levelgen/ChunkTerrainBuilder$ColumnBlockVisitor
+class net/minecraft/world/level/levelgen/ChunkTerrainBuilder$NoiseColumnProvider
 class net/minecraft/world/level/portal/TeleportTransition$PassengerTeleportationMode
 class net/minecraft/world/level/saveddata/maps/MapItemSavedData$1
 class net/minecraft/world/level/saveddata/maps/MapItemSavedData$UUIDAndError
@@ -104,6 +106,7 @@ field net/minecraft/server/MinecraftServer abnormalExit:Z
 field net/minecraft/server/MinecraftServer autosavePeriod:I
 field net/minecraft/server/MinecraftServer chatExecutor:Ljava/util/concurrent/ExecutorService;
 field net/minecraft/server/MinecraftServer console:Lorg/bukkit/command/ConsoleCommandSender;
+field net/minecraft/server/MinecraftServer consoleCommandView:Lio/papermc/paper/console/ConsoleCommandView;
 field net/minecraft/server/MinecraftServer forceTicks:Z
 field net/minecraft/server/MinecraftServer hasStarted:Z
 field net/minecraft/server/MinecraftServer improvedChatDecorator:Lnet/minecraft/network/chat/ChatDecorator;
@@ -412,6 +415,7 @@ method net/minecraft/commands/ServerPlayerSuggestionContext <init>(Lnet/minecraf
 method net/minecraft/commands/ServerPlayerSuggestionContext hasBukkitPermission(Ljava/lang/String;)Z
 method net/minecraft/commands/ServerPlayerSuggestionContext hasPermission(Lnet/minecraft/server/permissions/Permission;Ljava/lang/String;)Z
 method net/minecraft/commands/ServerPlayerSuggestionContext legacyCommandSourceStack()Lnet/minecraft/commands/CommandSourceStack;
+method net/minecraft/commands/SuggestionBox buildUsableCommandRoot(Lnet/minecraft/commands/suggestions/SuggestionContext;Z)Lcom/mojang/brigadier/tree/RootCommandNode;
 method net/minecraft/commands/SuggestionBox buildUsableCommandRoot(Lnet/minecraft/server/level/ServerPlayer;)Lcom/mojang/brigadier/tree/RootCommandNode;
 method net/minecraft/commands/arguments/EntityArgument parse(Lcom/mojang/brigadier/StringReader;ZZ)Lnet/minecraft/commands/arguments/selector/EntitySelector;
 method net/minecraft/commands/arguments/MessageArgument resolveChatMessage(Lnet/minecraft/commands/arguments/MessageArgument$Message;Lcom/mojang/brigadier/context/CommandContext;Ljava/lang/String;Ljava/util/function/Consumer;)V
@@ -496,15 +500,15 @@ method net/minecraft/nbt/ShortTag moonrise$writeWithoutId(Lca/spottedleaf/ioutil
 method net/minecraft/nbt/StringTag moonrise$writeWithId(Lca/spottedleaf/ioutil/stream/AbstractBufferOutputStream;Z)V
 method net/minecraft/nbt/StringTag moonrise$writeWithIdAndName(Lca/spottedleaf/ioutil/stream/AbstractBufferOutputStream;Ljava/lang/String;Z)V
 method net/minecraft/nbt/StringTag moonrise$writeWithoutId(Lca/spottedleaf/ioutil/stream/AbstractBufferOutputStream;Z)V
-method net/minecraft/network/CipherDecoder <init>(Lcom/velocitypowered/natives/encryption/VelocityCipher;)V
+method net/minecraft/network/CipherDecoder <init>(Lio/papermc/crumple/encryption/CrumpleCipher;)V
 method net/minecraft/network/CipherDecoder handlerRemoved(Lio/netty/channel/ChannelHandlerContext;)V
-method net/minecraft/network/CipherEncoder <init>(Lcom/velocitypowered/natives/encryption/VelocityCipher;)V
+method net/minecraft/network/CipherEncoder <init>(Lio/papermc/crumple/encryption/CrumpleCipher;)V
 method net/minecraft/network/CipherEncoder encode(Lio/netty/channel/ChannelHandlerContext;Lio/netty/buffer/ByteBuf;Ljava/util/List;)V
 method net/minecraft/network/CipherEncoder handlerRemoved(Lio/netty/channel/ChannelHandlerContext;)V
-method net/minecraft/network/CompressionDecoder <init>(Lcom/velocitypowered/natives/compression/VelocityCompressor;IZ)V
+method net/minecraft/network/CompressionDecoder <init>(Lio/papermc/crumple/compression/CrumpleCompressor;IZ)V
 method net/minecraft/network/CompressionDecoder handlerRemoved0(Lio/netty/channel/ChannelHandlerContext;)V
-method net/minecraft/network/CompressionDecoder setThreshold(Lcom/velocitypowered/natives/compression/VelocityCompressor;IZ)V
-method net/minecraft/network/CompressionEncoder <init>(Lcom/velocitypowered/natives/compression/VelocityCompressor;I)V
+method net/minecraft/network/CompressionDecoder setThreshold(Lio/papermc/crumple/compression/CrumpleCompressor;IZ)V
+method net/minecraft/network/CompressionEncoder <init>(Lio/papermc/crumple/compression/CrumpleCompressor;I)V
 method net/minecraft/network/CompressionEncoder allocateBuffer(Lio/netty/channel/ChannelHandlerContext;Lio/netty/buffer/ByteBuf;Z)Lio/netty/buffer/ByteBuf;
 method net/minecraft/network/CompressionEncoder handlerRemoved(Lio/netty/channel/ChannelHandlerContext;)V
 method net/minecraft/network/Connection clearPacketQueue()V
@@ -627,6 +631,8 @@ method net/minecraft/network/protocol/Packet onPacketDispatchFinish(Lnet/minecra
 method net/minecraft/network/protocol/Packet packetTooLarge(Lnet/minecraft/network/Connection;)Z
 method net/minecraft/network/protocol/game/ClientboundContainerSetContentPacket hasLargePacketFallback()Z
 method net/minecraft/network/protocol/game/ClientboundContainerSetContentPacket packetTooLarge(Lnet/minecraft/network/Connection;)Z
+method net/minecraft/network/protocol/game/ClientboundContainerSetSlotPacket hasLargePacketFallback()Z
+method net/minecraft/network/protocol/game/ClientboundContainerSetSlotPacket packetTooLarge(Lnet/minecraft/network/Connection;)Z
 method net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData extractChunkData(Lnet/minecraft/network/FriendlyByteBuf;Lnet/minecraft/world/level/chunk/LevelChunk;Lio/papermc/paper/antixray/ChunkPacketInfo;)V
 method net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData getExtraPackets()Ljava/util/List;
 method net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData isReady()Z
@@ -638,7 +644,11 @@ method net/minecraft/network/protocol/game/ClientboundPlayerInfoUpdatePacket cre
 method net/minecraft/network/protocol/game/ClientboundPlayerInfoUpdatePacket createSinglePlayerInitializing(Lnet/minecraft/server/level/ServerPlayer;Z)Lnet/minecraft/network/protocol/game/ClientboundPlayerInfoUpdatePacket;
 method net/minecraft/network/protocol/game/ClientboundPlayerInfoUpdatePacket$Entry <init>(Ljava/util/UUID;Z)V
 method net/minecraft/network/protocol/game/ClientboundSectionBlocksUpdatePacket <init>(Lnet/minecraft/core/SectionPos;Lit/unimi/dsi/fastutil/shorts/Short2ObjectMap;)V
+method net/minecraft/network/protocol/game/ClientboundSetCursorItemPacket hasLargePacketFallback()Z
+method net/minecraft/network/protocol/game/ClientboundSetCursorItemPacket packetTooLarge(Lnet/minecraft/network/Connection;)Z
 method net/minecraft/network/protocol/game/ClientboundSetEquipmentPacket <init>(ILjava/util/List;Z)V
+method net/minecraft/network/protocol/game/ClientboundSetPlayerInventoryPacket hasLargePacketFallback()Z
+method net/minecraft/network/protocol/game/ClientboundSetPlayerInventoryPacket packetTooLarge(Lnet/minecraft/network/Connection;)Z
 method net/minecraft/network/protocol/game/ClientboundSystemChatPacket <init>(Lnet/kyori/adventure/text/Component;Z)V
 method net/minecraft/network/protocol/game/ClientboundSystemChatPacket <init>([Lnet/md_5/bungee/api/chat/BaseComponent;Z)V
 method net/minecraft/network/protocol/game/GameProtocols$2 <init>(Lnet/minecraft/network/protocol/game/GameProtocols$Context;Lnet/minecraft/network/codec/StreamCodec;)V
@@ -670,6 +680,8 @@ method net/minecraft/server/MinecraftServer getMSPTData5s()Lca/spottedleaf/commo
 method net/minecraft/server/MinecraftServer getTPS()[D
 method net/minecraft/server/MinecraftServer halt(ZZ)V
 method net/minecraft/server/MinecraftServer initPostWorld()V
+method net/minecraft/server/MinecraftServer invalidateConsoleCommandData()V
+method net/minecraft/server/MinecraftServer invalidateConsoleCommandTree()V
 method net/minecraft/server/MinecraftServer isDebugging()Z
 method net/minecraft/server/MinecraftServer isSameThread()Z
 method net/minecraft/server/MinecraftServer isTickPaused()Z
@@ -847,6 +859,7 @@ method net/minecraft/server/level/ServerPlayer tickWeather()V
 method net/minecraft/server/level/ServerPlayer toString()Ljava/lang/String;
 method net/minecraft/server/level/ServerPlayer updateOptionsNoEvents(Lnet/minecraft/server/level/ClientInformation;)V
 method net/minecraft/server/level/ServerPlayer updateWeather(FFFF)V
+method net/minecraft/server/level/ServerPlayer$1 <clinit>()V
 method net/minecraft/server/level/ServerPlayer$2 slotChanged(Lnet/minecraft/world/inventory/AbstractContainerMenu;ILnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)V
 method net/minecraft/server/level/ServerPlayer$3 getBukkitSender(Lnet/minecraft/commands/CommandSourceStack;)Lorg/bukkit/command/CommandSender;
 method net/minecraft/server/level/ServerPlayer$RespawnPosAngle <init>(Lnet/minecraft/world/phys/Vec3;FFZZLjava/lang/Runnable;)V
@@ -875,6 +888,7 @@ method net/minecraft/server/level/WorldGenRegion getRawBrightness(Lnet/minecraft
 method net/minecraft/server/level/progress/LevelLoadListener noop()Lnet/minecraft/server/level/progress/LevelLoadListener;
 method net/minecraft/server/level/progress/LoggingLevelLoadListener <init>(ZLnet/minecraft/server/level/ServerLevel;)V
 method net/minecraft/server/network/ClientDebugInfo getBrand()Ljava/lang/String;
+method net/minecraft/server/network/ClientDebugInfo getModProperties()Ljava/util/Map;
 method net/minecraft/server/network/ClientDebugInfo$PropertyKey compareTo(Lnet/minecraft/server/network/ClientDebugInfo$PropertyKey;)I
 method net/minecraft/server/network/EventLoopGroupHolder remote(Ljava/net/SocketAddress;Z)Lnet/minecraft/server/network/EventLoopGroupHolder;
 method net/minecraft/server/network/ServerCommonPacketListenerImpl disconnectAsync(Lnet/minecraft/network/DisconnectionDetails;)V
@@ -885,6 +899,7 @@ method net/minecraft/server/network/ServerCommonPacketListenerImpl getApiConnect
 method net/minecraft/server/network/ServerCommonPacketListenerImpl getAudience()Lnet/kyori/adventure/audience/Audience;
 method net/minecraft/server/network/ServerCommonPacketListenerImpl isTransferred()Z
 method net/minecraft/server/network/ServerCommonPacketListenerImpl paperConnection()Lio/papermc/paper/connection/PaperCommonConnection;
+method net/minecraft/server/network/ServerCommonPacketListenerImpl shouldHandleMessage(Lnet/minecraft/network/protocol/Packet;)Z
 method net/minecraft/server/network/ServerConfigurationPacketListenerImpl disconnectAsync(Lnet/minecraft/network/DisconnectionDetails;)V
 method net/minecraft/server/network/ServerConfigurationPacketListenerImpl getAudience()Lnet/kyori/adventure/audience/Audience;
 method net/minecraft/server/network/ServerConfigurationPacketListenerImpl handleCustomPayload(Lnet/minecraft/network/protocol/common/ServerboundCustomPayloadPacket;)V
@@ -1429,6 +1444,7 @@ method net/minecraft/world/item/crafting/RecipeHolder asRuntimeAddedRecipe()Lnet
 method net/minecraft/world/item/crafting/RecipeHolder runtimeAddedRecipe()Z
 method net/minecraft/world/item/crafting/RecipeManager clearRecipes()V
 method net/minecraft/world/item/crafting/RecipeManager removeRecipe(Lnet/minecraft/resources/ResourceKey;)Z
+method net/minecraft/world/item/crafting/RecipeManager$1 recipeInputEqual(Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/item/crafting/RecipeInput;)Z
 method net/minecraft/world/item/crafting/RecipeMap createEmpty()Lnet/minecraft/world/item/crafting/RecipeMap;
 method net/minecraft/world/item/crafting/ShapedRecipe toBukkitRecipe(Lorg/bukkit/NamespacedKey;)Lorg/bukkit/inventory/ShapedRecipe;
 method net/minecraft/world/item/crafting/ShapelessRecipe toBukkitRecipe(Lorg/bukkit/NamespacedKey;)Lorg/bukkit/inventory/ShapelessRecipe;
@@ -1594,6 +1610,7 @@ method net/minecraft/world/level/block/entity/CrafterBlockEntity setCurrentRecip
 method net/minecraft/world/level/block/entity/DecoratedPotBlockEntity getMaxStackSize()I
 method net/minecraft/world/level/block/entity/DispenserBlockEntity getMaxStackSize()I
 method net/minecraft/world/level/block/entity/EnderChestBlockEntity$1 delayCallbacks()Z
+method net/minecraft/world/level/block/entity/HopperBlockEntity getInventory(Lnet/minecraft/world/Container;)Lorg/bukkit/inventory/Inventory;
 method net/minecraft/world/level/block/entity/HopperBlockEntity getMaxStackSize()I
 method net/minecraft/world/level/block/entity/JukeboxBlockEntity setSongItemWithoutPlaying(Lnet/minecraft/world/item/ItemStack;J)V
 method net/minecraft/world/level/block/entity/LecternBlockEntity$1 get(I)I
@@ -1753,6 +1770,8 @@ method net/minecraft/world/level/gamerules/GameRule <clinit>()V
 method net/minecraft/world/level/gamerules/GameRules setAll(Lnet/minecraft/world/level/gamerules/GameRuleMap;Lnet/minecraft/server/level/ServerLevel;)V
 method net/minecraft/world/level/gamerules/GameRules setAll(Lnet/minecraft/world/level/gamerules/GameRules;Lnet/minecraft/server/level/ServerLevel;)V
 method net/minecraft/world/level/levelgen/ChunkTerrainBuilder <init>(Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/densityfunction/DensitySamplerSet;Lnet/minecraft/world/level/levelgen/densityfunction/DensityVolume;Lnet/minecraft/world/level/levelgen/material/rule/MaterialRule;Lnet/minecraft/world/level/biome/BiomeResolver;Ljava/util/Set;Lnet/minecraft/server/level/ServerLevel;)V
+method net/minecraft/world/level/levelgen/ChunkTerrainBuilder fillChunk(Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/NoiseChunk;Lnet/minecraft/world/level/chunk/CarvingMask;Lnet/minecraft/server/level/ServerLevel;Lorg/bukkit/craftbukkit/generator/CustomChunkGenerator;)V
+method net/minecraft/world/level/levelgen/ChunkTerrainBuilder fillColumn(Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/NoiseColumn;IILnet/minecraft/world/level/chunk/CarvingMask$Column;Lnet/minecraft/world/level/levelgen/Aquifer;ZLnet/minecraft/world/level/block/state/BlockState;)V
 method net/minecraft/world/level/levelgen/FlatLevelSource <init>(Lnet/minecraft/world/level/levelgen/flat/FlatLevelGeneratorSettings;Lnet/minecraft/world/level/biome/BiomeSource;)V
 method net/minecraft/world/level/levelgen/FlatLevelSource createState(Lnet/minecraft/core/HolderLookup;Lnet/minecraft/world/level/levelgen/RandomState;JLio/papermc/paper/configuration/WorldConfiguration;)Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;
 method net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator buildTerrain(Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/blending/Blender;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/server/level/WorldGenRegion;Ljava/util/Set;Lorg/bukkit/craftbukkit/generator/CustomChunkGenerator;)Ljava/util/concurrent/CompletableFuture;

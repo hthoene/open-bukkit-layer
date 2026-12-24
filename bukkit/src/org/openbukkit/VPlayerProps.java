@@ -62,6 +62,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             java.util.Map<Integer, Double> props,
             java.util.Map<String, String> slots,
             String brand,
+            io.papermc.paper.mods.ModList mods,
             java.net.InetSocketAddress virtualHost,
             org.bukkit.Location location,
             java.util.Map<String, Object> data,
@@ -138,12 +139,13 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
                 slots.put(slot, snbt[0]);
             }
         }
-        // Paper keeps the client brand and the handshake host on the player object.
+        // Paper keeps the client brand, the mods and the handshake host on the player object.
         return new Final(
                 info,
                 props,
                 java.util.Map.copyOf(slots),
                 getClientBrandName(),
+                VModList.ofPlayer(uuid),
                 getVirtualHost(),
                 getLocation(),
                 VEntityData.of((VPlayer) this).snapshot(),
@@ -183,6 +185,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
                 props,
                 slots,
                 null,
+                VModList.EMPTY,
                 null,
                 new org.bukkit.Location(overworld, 0, 0, 0, yaw, 0),
                 changes.data,
@@ -301,7 +304,17 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         if (changes == null || f == null) return;
         String nbt = changes.nbt(f.location.getYaw());
         ended = new Final(
-                f.info, f.props, f.slots, f.brand, f.virtualHost, f.location, f.data, nbt, f.attributes, f.records);
+                f.info,
+                f.props,
+                f.slots,
+                f.brand,
+                f.mods,
+                f.virtualHost,
+                f.location,
+                f.data,
+                nbt,
+                f.attributes,
+                f.records);
     }
 
     /** Whether the session ended and this handle answers from its final state. */
@@ -390,6 +403,12 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     final String finalBrand() {
         Final last = view();
         return last == null ? null : last.brand;
+    }
+
+    /** The client's mods in an ended session, as Paper keeps them; null while it runs. */
+    final io.papermc.paper.mods.ModList finalMods() {
+        Final last = view();
+        return last == null ? null : last.mods;
     }
 
     /** The handshake host of an ended session, as Paper keeps it; null while it runs. */

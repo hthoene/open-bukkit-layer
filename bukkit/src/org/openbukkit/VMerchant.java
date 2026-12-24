@@ -4,6 +4,7 @@ package org.openbukkit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import net.kyori.adventure.text.Component;
@@ -177,7 +178,8 @@ final class VMerchant implements Merchant {
 
     @Override
     public MerchantRecipe getRecipe(int i) {
-        return getRecipes().get(i);
+        List<MerchantRecipe> recipes = getRecipes();
+        return recipes.get(Objects.checkIndex(i, recipes.size()));
     }
 
     @Override

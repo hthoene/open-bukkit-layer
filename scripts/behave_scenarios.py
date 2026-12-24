@@ -7,16 +7,18 @@ at -2 200 2, still mobs: pig, zombie, villager, armor stand, minecart, an item),
 event while its steps run and then the state of the test area and the chat the bots got.
 
 Steps (besides those of scenario_test.py: con, a, b, wait, chat):
+  quick <bot> <text>  a bot step that waits only a few ticks
   bh <command ...>    an ssbehave command (call <target> <method> <args>, policy <event> <action>)
   @state:<x>,<y>,<z>  a new copy of the block state there, @live:<x>,<y>,<z> the one that writes through,
                       @last the one of these before
   @tile:<x>,<y>,<z>   as an argument: the inventory of the container block there
   {eid:<name>}        in a bot step: the entity id of a test entity (pig, zombie, villager, stand,
-                      cart, item) or a bot on that server
+                      cart, item), of the entity with a tag (@tag:<tag>) or of a bot on that server
 A scenario's "events" name the only events compared; "distinct" compares equal ones once.
 Policies: cancel, uncancel, set:<setter>:<pool index or x,y,z[,world]>, fuzz:<seed>:<calls> (random API calls inside
 the next handler of that event), call:<target>:<method>[:<arg>...] (one call inside the next handler;
-several joined by "+", "cancel" among them cancels the event), result:<material> (what a crafting grid makes).
+several joined by "+", "cancel" among them cancels the event), result:<material> (what a crafting grid makes),
+use:<block>:<item> (what a PlayerInteractEvent lets the block and the item in the hand do: DEFAULT, ALLOW, DENY).
 
 Besides the fixed scenarios, stories(seed, count) makes seeded connected ones (story-<seed>-<n>).
 """
@@ -131,6 +133,30 @@ def emptied(slots):
             "con setblock 1 200 1 air"]
 
 
+# A right click on the block at 1 200 1 as a client sends it: on the block, then (with a look) with the item, whose ray
+# meets the same block. What a listener lets the block and the item do, and what is left of both (Clicks.java).
+USE_EVENTS = ("PlayerInteractEvent", "BlockPlaceEvent", "BlockMultiPlaceEvent", "PlayerBucketEmptyEvent", "InventoryOpenEvent",
+                "PlayerItemConsumeEvent", "PlayerArmSwingEvent", "PlayerAnimationEvent")
+RESULTS = ("DEFAULT", "ALLOW", "DENY")
+CLICKED = ("oak_door", "chest", "stone")
+CLICKED_WITH = {"food": "BREADx3", "block": "DIRTx3", "bucket": "LAVA_BUCKET", "nothing": "AIR"}
+
+
+def use(block, item, policy, look=" -46 35", hand="main"):
+    slot, hand = (40, " off") if hand == "off" else (0, " main")
+    return [f"bh click set {block} {CLICKED_WITH[item]} {slot} {policy}", f"quick a !use 1 200 1 1{hand}{look}",
+            f"bh click look {slot}"]
+
+
+def uses(block, item):
+    policies = [f"use:{b}:{i}" for b in RESULTS for i in RESULTS]
+    some = ["use:DENY:DEFAULT", "use:ALLOW:DENY", "cancel"]
+    return {"name": f"click-{block}-{item}", "events": USE_EVENTS, "steps": [
+        survival(), "con effect give pt00000 fire_resistance infinite 0 true", "bh call playerA setFoodLevel 10", *sum((use(block, item, p) for p in [*policies, "cancel"]), []),
+        *sum((use(block, item, p, look="") for p in some), []), *sum((use(block, item, p, hand="off") for p in some), []),
+        "a !sneak", *sum((use(block, item, p) for p in some), []), "a !unsneak", "clients swing"]}
+
+
 RESPAWN_EVENTS = ("PlayerDeathEvent", "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerChangedWorldEvent",
                   "PlayerTeleportEvent", "ArrowBodyCountChangeEvent", "PlayerPortalEvent", "PlayerQuitEvent")
 DIE = ["bh call playerA setHealth 0", "wait 2", "bh call playerA getLocation"]
@@ -140,6 +166,15 @@ MORTAL = [survival(), "bh call playerA setFoodLevel 10", give("STONEx5"), give("
 LIVES = ["wait 1", "bh death look", "bh death count", "bh death off", "con kill @e[type=item]", "con kill @e[type=experience_orb]"]
 DEATH_EVENTS = ("PlayerDeathEvent", "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerLevelChangeEvent",
                 "PlayerExpChangeEvent")
+FIREPROOF = [survival(), "con effect give pt00000 fire_resistance 60"]
+# The fire goes first: the player still stands in it.
+AFTER_BOLT = ["con gamerule send_command_feedback false", "con fill -4 200 -4 4 202 4 air replace fire",
+              "con gamerule send_command_feedback true", "bh call playerA setFireTicks 0", "con effect clear pt00000",
+              "bh call playerA setHealth 20"]
+# What a bolt hit, if it still lives, and its drops.
+QUIET_BOLT_KILL = ["con gamerule send_command_feedback false", "con kill @e[tag=bbolt]", "con kill @e[type=item]",
+                   "con gamerule send_command_feedback true"]
+DAMAGED = ("EntityDamageEvent", "EntityDamageByEntityEvent", "VehicleDamageEvent")
 # Without the totem's effects, whose order is random on Paper.
 TOTEM_EVENTS = ("EntityDamageEvent", "EntityResurrectEvent", "PlayerDeathEvent", "PlayerStatisticIncrementEvent")
 # Without the void's pushes, whose ticks differ by one, and without the change of the
@@ -726,6 +761,40 @@ def physics(name, before, *steps, wait="wait 0.5", also=()):
 
 def blocks(*at):
     return [f"bh call @block:{p} getBlockData" for p in at]
+
+
+def retract(name, front, *then, wait="wait 1", piston="sticky_piston"):
+    """The event of a piston at 5 210 5 facing east that extends into the blocks and loses its power."""
+    return {"name": f"piston-retract-{name}", "events": ("BlockPistonRetractEvent",),
+            "steps": [f"con setblock 5 210 5 {piston}[facing=east]", *(f"con setblock {at} {block}" for at, block in front),
+                      "con setblock 5 210 4 redstone_block", wait, *then, "con setblock 5 210 4 air", "wait 1",
+                      *blocks("5,210,5", "6,210,5", "7,210,5"), "con fill 5 210 4 9 212 6 air", *QUIET_ITEM_KILL]}
+
+
+# What a retracting piston pulls, and where Paper has no event for it.
+RETRACTS = [
+    retract("pull", [("6 210 5", "stone")]),
+    retract("slime", [("6 210 5", "slime_block"), ("6 211 5", "stone"), ("6 210 6", "oak_planks")]),
+    retract("nothing", []),
+    retract("blocked", [], "con setblock 7 210 5 obsidian"),
+    retract("glazed", [], "con setblock 7 210 5 white_glazed_terracotta"),
+    retract("plain", [("6 210 5", "stone")], piston="piston"),
+]
+
+
+def dragon(name, *before):
+    """A gold block and a chest in a hovering ender dragon: the phase without attacks, a sitting one breathes on the fixtures."""
+    return {"name": f"dragon-blocks-{name}", "events": ("EntityExplodeEvent",),
+            "steps": ["con setblock 5 216 5 gold_block", 'con setblock 6 216 5 chest{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}',
+                      "con setblock 5 216 6 obsidian", *before, "con summon ender_dragon 5.5 215 5.5 {Tags:[bdragon]}", "wait 0.5",
+                      "bh policy clear", "con execute as @e[tag=bdragon] run data merge entity @s {NoAI:1b}",
+                      *blocks("5,216,5", "6,216,5", "5,216,6"),
+                      *(f'con execute if entity @e[type=item,nbt={{Item:{{id:"minecraft:{i}"}}}}] run say {i}' for i in ("gold_block", "chest", "stone")),
+                      "con tp @e[tag=bdragon] 5 -500 5", "con kill @e[tag=bdragon]", "con fill 5 216 5 6 216 6 air", *QUIET_ITEM_KILL]}
+
+
+# The blocks a dragon flies through: gone without drops, with the yield a plugin sets, or kept.
+DRAGON_BLOCKS = [dragon("pass"), dragon("yield", "bh policy EntityExplodeEvent set:setYield:1")]
 
 
 WIRES = ["con setblock 4 200 1 redstone_wire", "con setblock 5 200 1 redstone_wire", "con setblock 6 200 1 redstone_wire", "con setblock 7 200 1 redstone_lamp"]
@@ -2155,6 +2224,10 @@ SCENARIOS = [
         "con summon tnt 6 212 -6 {fuse:2,owner:[I;1402143059,-1647299399,-1673088660,-367525169]}", "wait 1.5",
         # with an owner a kill within 5 s would still be the player's: its orbs fly off at random
         "con summon tnt 6 212 -6 {fuse:2}", "wait 5", "con kill @e[tag=bshot]"]},
+    *(uses(block, item) for block in CLICKED for item in CLICKED_WITH),
+    # A swing at a block and at nothing (the player looks down at the platform, then up).
+    {"name": "swing-looking", "events": USE_EVENTS, "steps": [
+        "a !move 0.5 200 0.5 0 80", "wait 0.3", "quick a !swing", "a !move 0.5 200 0.5 0 -80", "wait 0.3", "quick a !swing"]},
     {"name": "interact-air-cancel", "steps": [give("SNOWBALLx4"), "bh policy PlayerInteractEvent cancel",
                                               "a !useitem", "wait 1"]},
     # A menu a plugin opens for the click itself shows, also when it cancels the click.
@@ -2443,6 +2516,50 @@ SCENARIOS = [
     {"name": "tnt-cancel", "steps": ["bh policy ExplosionPrimeEvent cancel", "con summon tnt 6 212 -6 {fuse:2}", "wait 2"]},
     {"name": "lightning", "steps": ["bh call world strikeLightningEffect 6.5,200,6.5", "bh call world strikeLightning 6.5,200,6.5",
                                     "wait 1"]},
+    # The bolt is the damager of whatever it hits, without a direct entity in the damage source. How often it
+    # flashes is random, and so is the fire around it, whose damage is left out.
+    {"name": "lightning-damage", "events": ("EntityDamageByEntityEvent", "VehicleDamageEvent"), "distinct": True, "steps": [
+        *FIREPROOF, "con tp pt00000 4.5 200 -8.5", "wait 0.5", "con summon lightning_bolt 4.5 200 -8.5", "wait 1",
+        "con tp pt00000 0.5 200 0.5", *(s for i, kind in enumerate((
+            "cow", "turtle", "oak_boat", "minecart", 'item {Item:{id:"minecraft:stone",count:1},PickupDelay:200}')) for s in (
+            f"con summon {kind.split(' ')[0]} {i * 10 - 20}.5 230 -12.5 " + (kind.split(" ", 1)[1] if " " in kind else "{")[:-1 if " " in kind else None]
+            + (',' if " " in kind else "") + 'Tags:["bbolt"],NoGravity:1b,NoAI:1b,Silent:1b,DeathLootTable:"minecraft:empty"}',
+            f"con summon lightning_bolt {i * 10 - 20}.5 230 -12.5", "wait 1", *QUIET_BOLT_KILL)),
+        *AFTER_BOLT]},
+    {"name": "lightning-damage-cancel", "events": ("EntityDamageByEntityEvent",), "distinct": True, "steps": [
+        *FIREPROOF, "bh policy EntityDamageByEntityEvent cancel", "con summon lightning_bolt 0.5 200 0.5", "wait 1",
+        "bh call playerA getHealth", *AFTER_BOLT]},
+    {"name": "lightning-cause", "events": ("EntityDamageByEntityEvent",), "distinct": True, "steps": [
+        *FIREPROOF, inside("EntityDamageByEntityEvent", "damager getCausingPlayer", "damager setCausingPlayer @playerA",
+                            "damager getCausingPlayer", "damager getCausingEntity"),
+        "bh call world strikeLightning 0.5,200,0.5", "wait 1", *AFTER_BOLT]},
+    {"name": "pearl-damage", "events": DAMAGED, "steps": [
+        survival(), "con tp pt00000 0.5 200 0.5 0 0", "con fill -1 200 4 1 203 4 stone", give("ENDER_PEARLx2"), "wait 0.3",
+        "a !useitem", "wait 1.5", "bh call playerA getHealth", "con fill -1 200 4 1 203 4 air",
+        # where a thrown pearl lands is random by a few hundredths
+        "con tp pt00000 0.5 200 0.5"]},
+    *({"name": f"interaction-hit{how}", "events": DAMAGED, "steps": [
+        'con summon interaction 0.5 201 2.5 {Tags:["bhit"],width:1f,height:1f}', "wait 0.5",
+        *([] if not how else ["bh policy EntityDamageByEntityEvent cancel"]), "a !attack {eid:@tag:bhit}", "wait 0.5",
+        "con execute if data entity @e[tag=bhit,limit=1] attack run say remembered", "con kill @e[tag=bhit]"]} for how in ("", "-cancel")),
+    # The fire an end crystal keeps below it where a dragon fight is.
+    *({"name": f"crystal-fire{how}", "events": (), "steps": [
+        "con advancement grant pt00000 only minecraft:story/enter_the_end", "bh call playerA setFlying true",
+        "con execute in minecraft:the_end run tp pt00000 2.5 200 2.5", "wait 4",
+        "con execute in minecraft:the_end run setblock 2 199 6 obsidian",
+        inside("BlockIgniteEvent", "event getCause", "event getIgnitingEntity", "event getIgnitingBlock", "event getPlayer",
+               *(["cancel"] if how else [])),
+        'con execute in minecraft:the_end run summon end_crystal 2.5 200 6.5 {Tags:["bfire"]}', "wait 1",
+        "con execute in minecraft:the_end if block 2 200 6 fire run say burns",
+        "con execute in minecraft:the_end run kill @e[tag=bfire]", "con execute in minecraft:the_end run setblock 2 200 6 air",
+        "con execute in minecraft:the_end run setblock 2 199 6 air", "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5",
+        "wait 1", "con advancement revoke pt00000 only minecraft:story/enter_the_end"]} for how in ("", "-cancel")),
+    # The fire of a dispenser.
+    *({"name": f"dispenser-fire{how}", "events": ("BlockIgniteEvent",), "steps": [
+        'con setblock 1 200 1 dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:flint_and_steel",count:1}]}',
+        *([] if not how else ["bh policy BlockIgniteEvent cancel"]), "con setblock 0 200 1 redstone_block", "wait 0.5",
+        "bh call dugItems getItem 0", "con execute if block 1 201 1 fire run say burns", "con setblock 1 201 1 air",
+        "con setblock 0 200 1 air", "con setblock 1 200 1 air"]} for how in ("", "-cancel")),
     {"name": "item-pickup", "steps": [survival(), "bh call item setPickupDelay 0", "bh call playerA teleport 5.5,200,5.5",
                                       "wait 2"]},
     {"name": "item-pickup-cancel", "steps": [survival(), "bh policy EntityPickupItemEvent cancel",
@@ -2799,6 +2916,8 @@ SCENARIOS = [
           ("entity", ("@tag=bent setHealth 3", "@tag=bent getHealth", "playerA setLevel 7", "playerA getLevel",
                       "playerInventory setItem 5 DIRTx2", "playerInventory getItem 5")))),
     *PHYSICS,
+    *RETRACTS,
+    *DRAGON_BLOCKS,
     *MOB_DETAILS,
     *({"name": f"loot-event-{kind}", "steps": [
         "bh call playerInventory setItem 3 STONEx5",

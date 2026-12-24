@@ -36,7 +36,6 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
-import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFromToEvent;
@@ -53,7 +52,6 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -150,7 +148,7 @@ final class WorldEvents {
     static Events.State create(int kind, MemorySegment header) {
         return switch (kind) {
             case SoulEvents.EVENT_BLOCK_PLACE -> Place.of(header.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
-            case SoulEvents.EVENT_PLAYER_INTERACT -> Interact.of(header.reinterpret(SoulEvents.InteractEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_INTERACT -> Clicks.of(header.reinterpret(SoulEvents.InteractEvent.SIZE));
             case SoulEvents.EVENT_ENTITY_DAMAGE ->
                 Damage.of(header.reinterpret(
                         NativeProps.hasEvents41()
@@ -400,94 +398,6 @@ final class WorldEvents {
         }
     }
 
-    /** Where on the block the cursor of a use is (Bukkit's {@code getClickedPosition}); null for none (or before events 1.11). */
-    private static org.bukkit.util.Vector cursor(MemorySegment e) {
-        if (Integer.toUnsignedLong(e.get(JAVA_INT, SoulCore.EventHeader.size)) < SoulEvents.InteractEvent.SIZE) {
-            return null;
-        }
-        MemorySegment r = e.reinterpret(SoulEvents.InteractEvent.SIZE);
-        if (r.get(JAVA_INT, SoulEvents.InteractEvent.has_cursor) == 0) {
-            return null;
-        }
-        long at = SoulEvents.InteractEvent.cursor;
-        return new org.bukkit.util.Vector(
-                r.get(JAVA_DOUBLE, at + SoulCore.Vec3.x),
-                r.get(JAVA_DOUBLE, at + SoulCore.Vec3.y),
-                r.get(JAVA_DOUBLE, at + SoulCore.Vec3.z));
-    }
-
-    private static final class Interact extends Events.State {
-        private final PlayerInteractEvent event;
-        private final boolean onBlock;
-
-        private Interact(MemorySegment e, PlayerInteractEvent event, boolean onBlock) {
-            super(e);
-            this.event = event;
-            this.onBlock = onBlock;
-            if (cancelled()) {
-                event.setCancelled(true);
-            }
-        }
-
-        static Interact of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.InteractEvent.player));
-            VWorld w = world(e, SoulEvents.InteractEvent.world);
-            if (player == null || w == null || !Events.listens(PlayerInteractEvent.class)) {
-                return null;
-            }
-            int a = e.get(JAVA_INT, SoulEvents.InteractEvent.action);
-            boolean off = e.get(JAVA_INT, SoulEvents.InteractEvent.hand) == SoulCore.HAND_OFF;
-            Action action = switch (a) {
-                case SoulEvents.INTERACT_USE_ON_BLOCK -> Action.RIGHT_CLICK_BLOCK;
-                case SoulEvents.INTERACT_USE_ITEM -> Action.RIGHT_CLICK_AIR;
-                case SoulEvents.INTERACT_LEFT_CLICK_BLOCK -> Action.LEFT_CLICK_BLOCK;
-                case SoulEvents.INTERACT_LEFT_CLICK_AIR -> Action.LEFT_CLICK_AIR;
-                default -> Action.PHYSICAL;
-            };
-            boolean onBlock = action == Action.RIGHT_CLICK_BLOCK
-                    || action == Action.LEFT_CLICK_BLOCK
-                    || action == Action.PHYSICAL;
-            Block block = onBlock ? block(w, pos(e, SoulEvents.InteractEvent.pos)) : null;
-            ItemStack item = action == Action.PHYSICAL ? null : stack(e, SoulEvents.InteractEvent.item);
-            if (item != null && item.isEmpty()) {
-                item = null;
-            }
-            // Paper names SOUTH for a click into the air.
-            BlockFace face = onBlock && action != Action.PHYSICAL
-                    ? face(e.get(JAVA_INT, SoulEvents.InteractEvent.face))
-                    : action == Action.PHYSICAL ? BlockFace.SELF : BlockFace.SOUTH;
-            // A step on a pressure plate or farmland uses no hand (Paper: none).
-            EquipmentSlot hand = action == Action.PHYSICAL ? null : off ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
-            var event = new PlayerInteractEvent(player, action, item, block, face, hand, cursor(e));
-            return new Interact(e, event, onBlock);
-        }
-
-        @Override
-        void adopt(boolean cancelled) {
-            if (cancelled) {
-                event.setCancelled(true);
-                return;
-            }
-            event.setUseItemInHand(Event.Result.DEFAULT);
-            if (onBlock) {
-                event.setUseInteractedBlock(Event.Result.ALLOW);
-            }
-        }
-
-        @Override
-        void stage(EventPriority p) {
-            Layer.server.pluginManager.call(event, p);
-            if (p == EventPriority.MONITOR) {
-                return;
-            }
-            boolean deny = event.useItemInHand() == Event.Result.DENY;
-            if (onBlock) {
-                deny |= event.useInteractedBlock() == Event.Result.DENY;
-            }
-            cancel(deny);
-        }
-    }
-
     private static final class Piston extends Cancellable {
         Piston(MemorySegment e, BlockPistonEvent event) {
             super(e, event);
@@ -507,6 +417,16 @@ final class WorldEvents {
             if (extend
                     ? !Events.listens(BlockPistonExtendEvent.class)
                     : !Events.listens(BlockPistonRetractEvent.class)) {
+                return null;
+            }
+            if (!extend && !moved.isEmpty()) {
+                // Paper names the way the pulled blocks go, else the piston's face.
+                dir = dir.getOppositeFace();
+            } else if (!extend
+                    && SoulEvents.hostMinor() >= 67 // older servers never name the pulled blocks
+                    && piston.getType() == org.bukkit.Material.STICKY_PISTON
+                    && !piston.getRelative(dir, 2).getType().isAir()) {
+                // Paper has no event for a sticky piston that leaves the block in front of it.
                 return null;
             }
             return new Piston(
@@ -551,6 +471,7 @@ final class WorldEvents {
                 case SoulEvents.IGNITE_CAUSE_FIREBALL -> BlockIgniteEvent.IgniteCause.FIREBALL;
                 case SoulEvents.IGNITE_CAUSE_EXPLOSION -> BlockIgniteEvent.IgniteCause.EXPLOSION;
                 case SoulEvents.IGNITE_CAUSE_ARROW -> BlockIgniteEvent.IgniteCause.ARROW;
+                case SoulEvents.IGNITE_CAUSE_ENDER_CRYSTAL -> BlockIgniteEvent.IgniteCause.ENDER_CRYSTAL;
                 default -> BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL;
             };
             UUID who = uuid(e, SoulEvents.IgniteEvent.player);
@@ -578,8 +499,12 @@ final class WorldEvents {
         /** The blocks this event took out ({@link Followed#keep}). */
         private final boolean[] taken;
 
-        Explode(MemorySegment e, Event event, List<Block> list) {
+        /** Whether a dragon flies through the blocks: they drop with the yield a plugin sets. */
+        private final boolean flight;
+
+        Explode(MemorySegment e, Event event, List<Block> list, boolean flight) {
             super(e, event);
+            this.flight = flight;
             this.list = list;
             this.original = List.copyOf(list);
             this.taken = new boolean[original.size()];
@@ -622,7 +547,11 @@ final class WorldEvents {
                             ? ExplosionResult.DESTROY
                             : ExplosionResult.KEEP;
             Entity source = entity(w, uuid(e, SoulEvents.ExplodeEvent.source), null);
-            float yield = result == ExplosionResult.DESTROY && radius > 0 && decays(w, source) ? 1.0f / radius : 1.0f;
+            // The blocks a dragon flies through come with a radius of 0: they drop nothing.
+            boolean flight = source instanceof org.bukkit.entity.EnderDragon && radius == 0;
+            float yield = flight
+                    ? 0
+                    : result == ExplosionResult.DESTROY && radius > 0 && decays(w, source) ? 1.0f / radius : 1.0f;
             Event event;
             if (source != null) {
                 if (!Events.listens(EntityExplodeEvent.class)) {
@@ -652,7 +581,7 @@ final class WorldEvents {
                 event = new BlockExplodeEvent(
                         block(w, p), VBlockState.create(w, p[0], p[1], p[2], Math.max(state, 0)), list, yield, result);
             }
-            return new Explode(e, event, list);
+            return new Explode(e, event, list, flight);
         }
 
         /**
@@ -676,6 +605,10 @@ final class WorldEvents {
          */
         @Override
         void after() {
+            if (flight) {
+                float yield = ((EntityExplodeEvent) event).getYield();
+                header.set(JAVA_FLOAT, SoulEvents.ExplodeEvent.radius, yield > 0 ? 1.0f / yield : 0);
+            }
             boolean whole = list.equals(original);
             if (whole && !changed) {
                 return;
@@ -718,7 +651,7 @@ final class WorldEvents {
             case "campfire" -> "CAMPFIRE";
             case "drown" -> "DROWNING";
             case "starve" -> "STARVATION";
-            case "cactus", "sweet_berry_bush", "stalagmite" -> "CONTACT";
+            case "cactus", "sweet_berry_bush", "stalagmite", "sulfur_cube_hot" -> "CONTACT";
             case "in_wall" -> "SUFFOCATION";
             case "cramming" -> "CRAMMING";
             case "out_of_world" -> "VOID";
@@ -773,10 +706,20 @@ final class WorldEvents {
             };
         }
 
-        /** The cause of a hit by {@code damager}: as on Paper, primed TNT is a block's explosion. */
+        /**
+         * The cause of a hit by {@code damager} as on Paper: primed TNT is a block's explosion, a
+         * projectile is one whatever its damage, and damage without a cause of its own an attack.
+         */
         EntityDamageEvent.DamageCause causeOf(Entity damager) {
             if (!explosion) {
-                return cause;
+                if (damager instanceof org.bukkit.entity.Projectile) {
+                    return damager instanceof org.bukkit.entity.ThrownPotion
+                            ? EntityDamageEvent.DamageCause.MAGIC
+                            : EntityDamageEvent.DamageCause.PROJECTILE;
+                }
+                return cause == EntityDamageEvent.DamageCause.CUSTOM
+                        ? EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                        : cause;
             }
             return damager instanceof org.bukkit.entity.TNTPrimed
                     ? EntityDamageEvent.DamageCause.BLOCK_EXPLOSION

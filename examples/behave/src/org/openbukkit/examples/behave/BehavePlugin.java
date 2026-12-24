@@ -139,7 +139,11 @@ public final class BehavePlugin extends JavaPlugin {
             }
             case "state" -> fixture.state();
             case "eid" -> {
-                Entity e = a[0].startsWith("pt") ? Bukkit.getPlayerExact(a[0]) : fixture.entity(a[0]);
+                Entity e = a[0].startsWith("pt")
+                        ? Bukkit.getPlayerExact(a[0])
+                        : a[0].startsWith("@tag:")
+                                ? (Entity) fixture.tagged(a[0].substring(5), Entity.class)
+                                : fixture.entity(a[0]);
                 yield e == null ? -1 : e.getEntityId();
             }
             case "policy" -> {
@@ -177,6 +181,7 @@ public final class BehavePlugin extends JavaPlugin {
             case "genworld" -> GenWorlds.run(a);
             case "shop" -> shops.run(a);
             case "model" -> model();
+            case "click" -> Clicks.run(a, fixture.a(), fixture.world(), recorder.policy);
             case "large" -> LargeItems.run(a[0], fixture.a(), fixture.world());
             case "copies" -> ItemCopies.run(a[0], fixture.a(), fixture.world());
             case "spawncopy" -> SpawnCopies.run(a, fixture.a(), fixture.world());
@@ -248,6 +253,9 @@ public final class BehavePlugin extends JavaPlugin {
         } else if (a[0].equals("shot") && current instanceof org.bukkit.event.entity.EntityShootBowEvent shoot) {
             target = shoot.getProjectile();
             api = org.bukkit.entity.Entity.class;
+        } else if (a[0].equals("damager") && current instanceof org.bukkit.event.entity.EntityDamageByEntityEvent hit) {
+            target = hit.getDamager();
+            api = hit.getDamager().getType().getEntityClass();
         } else if (a[0].equals("eentity")) {
             target = current instanceof org.bukkit.event.vehicle.VehicleEvent vehicle
                     ? vehicle.getVehicle()

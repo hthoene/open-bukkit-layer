@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.67, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.68, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -295,6 +295,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int SUBSCRIBE_FLAG_NOT_SOLE = 64;
     public static final int SUBSCRIBE_FLAG_BATCH_STOPS = 128;
     public static final int SUBSCRIBE_FLAG_GENUINE = 256;
+    public static final int SUBSCRIBE_FLAG_RESTED = 512;
 
     // Constants item_frame_action.
     public static final int ITEM_FRAME_ACTION_PLACE = 0;
@@ -324,6 +325,11 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int INTERACT_LEFT_CLICK_BLOCK = 2;
     public static final int INTERACT_LEFT_CLICK_AIR = 3;
     public static final int INTERACT_PHYSICAL = 4;
+
+    // Constants click_part.
+    public static final int CLICK_PART_BLOCK = 1;
+    public static final int CLICK_PART_ITEM = 2;
+    public static final int CLICK_PART_PASS = 4;
 
     // Constants teleport_cause.
     public static final int TELEPORT_CAUSE_UNKNOWN = 0;
@@ -629,6 +635,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int IGNITE_CAUSE_FIREBALL = 5;
     public static final int IGNITE_CAUSE_EXPLOSION = 6;
     public static final int IGNITE_CAUSE_ARROW = 7;
+    public static final int IGNITE_CAUSE_ENDER_CRYSTAL = 8;
 
     // Constants tnt_cause.
     public static final int TNT_CAUSE_FIRE = 0;
@@ -1021,7 +1028,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     /** Record InteractEvent: layout, size and field offsets. */
     public static final class InteractEvent {
         private InteractEvent() {}
-        public static final long SIZE = 112;
+        public static final long SIZE = 120;
         public static final long header = 0;
         public static final long world = 12;
         public static final long player = 24;
@@ -1033,6 +1040,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final long state = 72;
         public static final long cursor = 80;
         public static final long has_cursor = 104;
+        public static final long refused = 112;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -1047,7 +1055,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             MemoryLayout.paddingLayout(4),
             SoulCore.Vec3.LAYOUT.withName("cursor"),
             JAVA_INT.withName("has_cursor"),
-            MemoryLayout.paddingLayout(4)).withName("InteractEvent");
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("refused")).withName("InteractEvent");
     }
 
     /** Record InteractEntityEvent: layout, size and field offsets. */

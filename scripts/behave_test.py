@@ -333,6 +333,10 @@ def run_steps(side, steps, results, label):
                 results.setdefault(label + "/calls", []).append(r)
             elif rest.startswith(("chain ", "seq ")):
                 results.setdefault(label + "/calls", []).extend(r if isinstance(r, list) else [r])
+            elif rest.startswith("click set "):
+                clicked = rest.split(" ", 2)[2]
+            elif rest.startswith("click look "):
+                results.setdefault(label + "/calls", []).append({"call": "click", "args": [clicked], "r": r})
             elif rest == "persist":
                 results.setdefault(label + "/persist", []).append(r)
             time.sleep(0.3)
@@ -347,8 +351,13 @@ def run_steps(side, steps, results, label):
                 continue
             results.setdefault(label + "/calls", []).append({"call": "clients", "args": [rest], "r": {
                 bot: [line for line in lines if line.startswith("view: got " + rest)] for bot, lines in sorted(got.items())}})
+        elif word == "quick":
+            # A bot step whose effect is there after a few ticks, without the pause of the others.
+            bot, _, text = rest.partition(" ")
+            side.bots.send(f"say @{st.BOTS[bot]} {text}")
+            side.wait(0.25)
         elif word in st.BOTS:
-            rest = re.sub(r"\{eid:(\w+)\}", lambda m: str(side.eid(m.group(1))), rest)
+            rest = re.sub(r"\{eid:([@:\w]+)\}", lambda m: str(side.eid(m.group(1))), rest)
             st.step(side, f"{word} {rest}", [])
         else:
             st.step(side, s, [])

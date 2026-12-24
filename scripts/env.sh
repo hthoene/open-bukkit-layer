@@ -319,9 +319,9 @@ compile_java() {
         touch "$stored"
         echo "unchanged, compiled before: $stored"
     else
-        javac_classes "$stored.tmp.$BASHPID" "$cp" "$@" || { rm -rf "$stored.tmp.$BASHPID"; return 1; }
+        javac_classes "$stored.tmp.$HOSTNAME.$BASHPID" "$cp" "$@" || { rm -rf "$stored.tmp.$HOSTNAME.$BASHPID"; return 1; }
         # Another check may have stored the same classes meanwhile.
-        mv -T "$stored.tmp.$BASHPID" "$stored" 2>/dev/null || rm -rf "$stored.tmp.$BASHPID"
+        mv -T "$stored.tmp.$HOSTNAME.$BASHPID" "$stored" 2>/dev/null || rm -rf "$stored.tmp.$HOSTNAME.$BASHPID"
     fi
     mkdir -p "$(dirname "$out")"
     # A copy: the build changes some classes in place (scripts/StripBridges.java).

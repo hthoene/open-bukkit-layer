@@ -3428,6 +3428,34 @@ SCENARIOS = [
                                        "bh policy InventoryClickEvent fuzz:48:15", "a !click 0", "a !close"]},
 ]
 
+def settings(name, *steps):
+    """Changes of the server's settings, each with the toggles and kicks it brings (all refused) and what holds then."""
+    told = [t for s in steps for t in ((s,) if s.startswith("bh settings") else (s, "wait 0.3", "bh settings told"))]
+    return {"name": f"settings-{name}", "events": ("WhitelistToggleEvent",), "steps": [
+        "bh settings hear", "bh settings told", *told, "bh settings file", "bh call server setWhitelistEnforced false",
+        "bh call server setWhitelist false", "bh call server reloadWhitelist", "wait 0.3", "bh settings told", "bh settings stop"]}
+
+
+ENFORCED = "bh call server setWhitelistEnforced true"
+# Player b is no operator and not on the list. Paper kicks only where a command changes the whitelist.
+SCENARIOS += [
+    settings("whitelist-api", ENFORCED, *(f"bh call server setWhitelist {on}" for on in ("true", "true", "false", "false"))),
+    settings("whitelist-enforce-later", "bh call server setWhitelist true", ENFORCED, ENFORCED),
+    settings("whitelist-reload", "bh settings file pt00001", "bh call server reloadWhitelist", ENFORCED, "bh call server setWhitelist true",
+             "bh settings file", "bh call server reloadWhitelist"),
+    settings("whitelist-listed", ENFORCED, "bh call server setWhitelist true", "bh call playerB setWhitelisted true",
+             "bh call playerB setWhitelisted false"),
+    settings("whitelist-command", ENFORCED, *(f"con whitelist {how}" for how in ("on", "on", "add pt00001", "remove pt00001", "reload", "off", "off"))),
+    settings("whitelist-plugin-command", ENFORCED, *(f"bh call server dispatchCommand @console whitelist_{how}" for how in ("on", "on", "reload", "off"))),
+    settings("whitelist-player-command", ENFORCED, "a /whitelist on", "a /whitelist off"),
+    settings("ban", "bh call playerB ban x null x", "con pardon pt00001", "bh call playerB ban x null x false", "con pardon pt00001", "bh call server banIP 127.0.0.1", "bh call server unbanIP 127.0.0.1",
+             "con ban pt00001", "con pardon pt00001"),
+    settings("default-mode", *(f"bh call server setDefaultGameMode {mode}" for mode in ("ADVENTURE", "SURVIVAL", "null"))),
+    settings("idle-timeout", *(f"bh call server setIdleTimeout {n}" for n in (30, -5, 0))),
+    settings("max-players", *(f"bh call server setMaxPlayers {n}" for n in (7, 1, -1, 20))),
+    settings("distances", *(f"bh call world {how} {n}" for how in ("setViewDistance", "setSimulationDistance") for n in (5, 1, 10))),
+]
+
 # The last scenario: a bot leaves (kicked); nothing may run after it.
 LAST = {"name": "kick", "steps": ["bh call playerB kick #0", "wait 2"]}
 
@@ -3450,7 +3478,7 @@ STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "br
 # The deaths of a prepared player: its healing, the void and the respawn place hold only within the scenario.
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("death-cancel-", "death-level-", "death-keep-items-", "death-screen"))}
 # A crossbow is drawn as long as the harness's timing has it.
-STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("load-crossbow-", "physics-"))}
+STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("load-crossbow-", "physics-", "settings-"))}
 # Their waits end a brew or an item as the harness's timing has it, a bed needs the night, and fires need stepped ticks.
 STORY_SKIP |= {s["name"] for s in SCENARIOS if s["name"].startswith(("brew-", "block-exp-", "furnace-", "lectern-", "fire-", "goes-"))} | {"bed-enter"}
 # The events the fixed scenarios set policies for: the ones a story cancels at random.

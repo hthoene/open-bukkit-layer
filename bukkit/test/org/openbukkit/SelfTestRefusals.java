@@ -101,6 +101,7 @@ final class SelfTestRefusals {
         firing.put("InventoryOpenEvent", () -> player.openInventory(Bukkit.createInventory(null, 9)));
         firing.put("InventoryCloseEvent", player::closeInventory);
         firing.put("WhitelistStateUpdateEvent", () -> player.setWhitelisted(true));
+        firing.put("WhitelistToggleEvent", () -> Bukkit.setWhitelist(true));
         firing.put(
                 "WorldSaveEvent",
                 () -> Bukkit.getPluginManager().callEvent(new org.bukkit.event.world.WorldSaveEvent(world)));

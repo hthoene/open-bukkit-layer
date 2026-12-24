@@ -188,6 +188,7 @@ public final class BehavePlugin extends JavaPlugin {
             case "spawncopy" -> SpawnCopies.run(a, fixture.a(), fixture.world());
             case "growth" -> Growth.run(a, fixture.a(), fixture.world());
             case "goals" -> Goals.run(a, fixture.a(), fixture.world());
+            case "settings" -> Settings.run(a, fixture.a());
             case "death" -> DeathItems.run(a, fixture.a(), fixture.world(), fixture);
             default -> Map.of("error", "unknown command " + cmd);
         };

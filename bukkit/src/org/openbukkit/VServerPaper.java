@@ -73,6 +73,9 @@ interface VServerPaper extends Server {
         if (maxPlayers < 0) {
             throw new IllegalArgumentException("Max players must not be negative");
         }
+        if (Api.setting(SoulServer.SERVER_SETTING_MAX_PLAYERS, maxPlayers, "Server.setMaxPlayers")) {
+            return;
+        }
         NativeProps.server("Server.setMaxPlayers");
         Ctx.check(SoulServer.set_max_players(Native.plugin, maxPlayers), "Server.setMaxPlayers");
     }

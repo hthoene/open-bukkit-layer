@@ -371,6 +371,7 @@ public abstract class VEntityCommon extends VEntityBase {
             var s = Native.scratch();
             MemorySegment out = s.alloc(SoulCore.Vec3.SIZE);
             int status = SoulEntities.velocity(Ctx.current(), s.uuid(uuid), out);
+            if (status == SoulCore.STATUS_NOT_FOUND && leftDuringRead()) return motion(nbt());
             if (status == SoulCore.STATUS_NOT_FOUND && queuedSpawn() != null) return motion(queuedSpawn());
             Ctx.check(status, "Entity.getVelocity");
             return new org.bukkit.util.Vector(
@@ -620,7 +621,7 @@ public abstract class VEntityCommon extends VEntityBase {
         }
     }
 
-    /** The data, default gravity, no-damage ticks, size, max health and absorption of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
+    /** The data, default gravity, no-damage ticks, size, max health, absorption and spawn reason of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
     final Object[] dataNow() {
         if (removedData != null || this instanceof org.bukkit.entity.Player) return null;
         var before = readLater();
@@ -638,7 +639,10 @@ public abstract class VEntityCommon extends VEntityBase {
             prop(SoulEntities.PROP_HEIGHT, 0),
             prop(SoulEntities.PROP_POSE, -1),
             living ? prop(SoulEntities.PROP_MAX_HEALTH, 20) : 0.0,
-            living ? prop(SoulEntities.PROP_ABSORPTION, 0) : 0.0
+            living ? prop(SoulEntities.PROP_ABSORPTION, 0) : 0.0,
+            VEntityTraits.on()
+                    ? VEntityTraits.number(this, VEntityTraits.SPAWN_REASON, "Entity.getEntitySpawnReason")
+                    : 0.0
         };
     }
 
@@ -764,6 +768,7 @@ public abstract class VEntityCommon extends VEntityBase {
     private void keepData(Object[] data, boolean unloaded) {
         var before = (java.util.Map<String, Object>) data[0];
         keep(KEPT_DEFAULT_GRAVITY, (Double) data[1]);
+        keep(VEntityTraits.SPAWN_REASON, (Double) data[8]);
         if (this instanceof org.bukkit.entity.LivingEntity) {
             // Paper's removed entity keeps its no-damage ticks and attributes
             keep(SoulEntities.PROP_NO_DAMAGE_TICKS, (Double) data[2]);
@@ -1106,6 +1111,7 @@ public abstract class VEntityCommon extends VEntityBase {
         // ends, nor readable while the world is busy adding it: it has no name of its own yet, in
         // every stage of the event (each stage is a read epoch of its own).
         if (status[0] == SoulCore.STATUS_NOT_FOUND) {
+            if (leftDuringRead()) return customName();
             if (queuedSpawn() instanceof java.util.Map<String, Object> data)
                 return VTileState.textOf(data.get("CustomName"));
             if (pendingEpoch < 0) requirePresent();

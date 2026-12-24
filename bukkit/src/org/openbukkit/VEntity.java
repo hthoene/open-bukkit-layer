@@ -758,6 +758,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (status == SoulCore.STATUS_NOT_FOUND && kept(attribute) instanceof VPlayerProps.KeptAttribute last) {
             return last.values().clone(); // the read waited for the world while the player quit
         }
+        if (status == SoulCore.STATUS_NOT_FOUND && leftDuringRead() && undrafted() != null) return attribute(attribute);
         Ctx.check(status, "AttributeInstance.getValue");
         return values(out);
     }
@@ -862,6 +863,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
                         m.get(JAVA_INT, SoulEntities.AttributeModifier.operation))));
         if (status == SoulCore.STATUS_NOT_FOUND && kept(attribute) instanceof VPlayerProps.KeptAttribute last) {
             return last.modifiers(); // the read waited for the world while the player quit
+        }
+        if (status == SoulCore.STATUS_NOT_FOUND && leftDuringRead() && undrafted() != null) {
+            return attributeModifiers(attribute);
         }
         Ctx.check(status, "AttributeInstance.getModifiers");
         return out;

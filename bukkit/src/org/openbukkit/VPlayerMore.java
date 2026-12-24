@@ -539,7 +539,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     @Override
     default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
             String reason, java.util.Date expires, String source) {
-        return VOfflinePlayer.ban(this, reason, expires, source);
+        return ban(reason, expires, source, true);
     }
 
     @Override
@@ -563,7 +563,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     @SuppressWarnings("deprecation")
     default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
             String reason, java.util.Date expires, String source, boolean kickPlayer) {
-        E entry = ban(reason, expires, source);
+        E entry = VOfflinePlayer.ban(this, reason, expires, source);
         if (kickPlayer) {
             kickPlayer(reason);
         }

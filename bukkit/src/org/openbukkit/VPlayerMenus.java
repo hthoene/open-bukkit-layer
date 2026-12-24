@@ -209,7 +209,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             // The server opens the entity's own menu; the name is only the type the view reports. A
             // container entity's opens in another world too, a mount's not: a client shows a mount's
             // screen only for an entity it tracks.
-            if (SoulMenuTargets.hostMinor() < 1 || !entity.isValid()) return null;
+            if (SoulMenuTargets.hostMinor() < 1 || !VEntityBase.there(entity)) return null;
             if (!(top instanceof VMountInventory))
                 return VCustomInventory.menuType(top.getType().name(), top.getSize());
             return entity.getWorld() == getWorld() ? "minecraft:mount" : null;

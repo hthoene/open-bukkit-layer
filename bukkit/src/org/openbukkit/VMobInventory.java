@@ -80,7 +80,7 @@ public abstract class VMobInventory extends VInventory {
         String snbt = stack == null ? "{}" : stack.toSnbt();
         if (!outside()) {
             int status = EntityApi.setSlot(mob.getUniqueId(), "mob.inventory." + index, snbt);
-            if (status == SoulCore.STATUS_OK || !((VEntity) mob).adoptRemoved()) {
+            if (status == SoulCore.STATUS_OK || !((VEntity) mob).removedNow()) {
                 Ctx.check(status, "Inventory.setItem");
                 return;
             }
@@ -99,7 +99,7 @@ public abstract class VMobInventory extends VInventory {
             if (EntityApi.slot(mob.getUniqueId(), "mob.inventory." + index, snbt) == SoulCore.STATUS_OK) {
                 return true;
             }
-            if (!((VEntity) mob).adoptRemoved()) {
+            if (!((VEntity) mob).removedNow()) {
                 return false;
             }
         }

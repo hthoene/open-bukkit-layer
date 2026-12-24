@@ -41,7 +41,7 @@ final class VEntityCore {
     private static final java.util.Map<EntityType, float[]> DIMENSIONS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final float[] NO_DIMENSIONS = new float[0];
 
-    /** The type's default height and eye height, null for a type the server does not know. */
+    /** The type's default height, eye height and width, null for a type the server does not know. */
     static float[] dimensions(EntityType type) {
         float[] dims = DIMENSIONS.computeIfAbsent(type, t -> {
             NamespacedKey key = t.getKey();
@@ -54,7 +54,8 @@ final class VEntityCore {
             }
             return new float[] {
                 info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulData.EntityTypeInfo.height),
-                info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulData.EntityTypeInfo.eye_height)
+                info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulData.EntityTypeInfo.eye_height),
+                info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulData.EntityTypeInfo.width)
             };
         });
         return dims.length == 0 ? null : dims;

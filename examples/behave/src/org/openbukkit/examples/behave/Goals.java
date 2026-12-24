@@ -157,6 +157,7 @@ final class Goals {
     private static List<String> spawn(World world) {
         List<String> out = new ArrayList<>();
         Location at = new Location(world, 8.5, 205, 8.5);
+        out.add("created " + tell(goals().getAllGoals(world.createEntity(at, Zombie.class))));
         Zombie zombie = world.spawn(at, Zombie.class, z -> {
             out.add("before " + count(z));
             goals().removeGoal(z, VanillaGoal.ZOMBIE_ATTACK);

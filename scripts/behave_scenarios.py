@@ -870,6 +870,8 @@ def shop(how, kind, item, slot, own, end=("a !close",)):
 
 
 # The first player leaves and joins again; the second one before it, as two that leave at once leave in any order.
+DRAFTS = ("ZOMBIE", "COW", "VILLAGER", "ARMOR_STAND", "MANNEQUIN", "SLIME", "HORSE", "WOLF", "ENDER_DRAGON", "ITEM_DISPLAY", "ITEM_FRAME",
+          "ARROW", "MINECART")
 LEAVE = ("bh call playerB kickPlayer bye", "wait 0.3", "rejoin", "wait 1")
 # The plugin has forgotten the inventories: what players put in does not come back.
 FORGOTTEN = ["bh shop sold", "bh shop forget", "wait 5", "bh shop forget", "wait 5", "bh call playerInventory getContents"]
@@ -1780,6 +1782,21 @@ SCENARIOS = [
             'block_light_limit:[0,15]}},Delay:1s,SpawnCount:1s,MinSpawnDelay:400s,MaxSpawnDelay:400s,SpawnRange:1s}',
             "wait 2", "con setblock 5 201 5 air", "bh spawncopy count"]}
       for name, acts in (("", "cancel,look,found,snapshot,copy"), ("-later", "cancel,later"))],
+    # Whether an entity is valid and dead while it ends, on the main thread and on another one.
+    *[{"name": f"valid-{kind.lower()}-{how}", "events": (), "steps": [
+        f"bh valid mob {kind} {how}", "wait 1.5", "bh valid said"]}
+      for kind, how in (("ZOMBIE", "kill"), ("ZOMBIE", "health"), ("ZOMBIE", "remove"), ("COW", "kill"), ("ARMOR_STAND", "kill"))],
+    {"name": "valid-player-dies", "events": (), "steps": [
+        survival(), "bh valid player pt00000", "bh call playerA setHealth 0", "wait 2.5", "bh valid said"]},
+    {"name": "valid-player-quits", "events": (), "steps": [
+        "bh valid player pt00000", "a !leave", "wait 1.5", "bh valid said", "rejoin", "wait 1"]},
+    # Which spawn events and reasons the mobs of new chunks have, and those of structures a command places.
+    {"name": "spawns-of-new-chunks", "events": (), "steps": [
+        *(step for what in ("3 5", "place minecraft:swamp_hut", "place minecraft:village_plains")
+          for step in (f"bh chunkspawns {what}", "wait 2", "bh chunkspawns said"))]},
+    # What an entity a plugin made and did not add yet answers, takes, and is once it is added.
+    *[{"name": f"draft-{kind.lower()}", "events": (), "steps": [f"bh draft {what} {kind}" for what in ("reads", "writes", "adds")]}
+      for kind in DRAFTS],
     # OneBlock 1.6.4 cancels every item that spawns in its block and spawns a copy 0.8 higher, again while that one is still in the block.
     {"name": "spawn-copy-toss", "events": ("PlayerRespawnEvent",), "steps": [
         *QUIET_ITEM_KILL, "con fill 4 200 4 8 200 8 dirt", "bh spawncopy toss 200", "con fill 4 200 4 8 200 8 air destroy", "wait 0.5",

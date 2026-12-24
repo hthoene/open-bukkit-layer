@@ -111,7 +111,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
             entity.write(call, what);
         } catch (IllegalStateException | UnsupportedOperationException e) {
             // the entity left its world under this write: its kept state takes the value
-            if (!entity.adoptRemoved() || !writtenHere(name, nbt)) throw e;
+            if (!entity.removedNow() || !writtenHere(name, nbt)) throw e;
         }
     }
 
@@ -303,7 +303,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     /** {@link #gone} once the server refused a read: another facade may keep the state of the removed entity. */
     private Map<String, Object> goneSince() {
-        entity.adoptRemoved();
+        entity.removedNow();
         return gone();
     }
 

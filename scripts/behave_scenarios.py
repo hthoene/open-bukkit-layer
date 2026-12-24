@@ -249,7 +249,7 @@ def growth(name, *built, how="hear", by="apply", below="dirt", at="16 230 -10"):
         "dispenser": ['con setblock 15 230 -10 dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}',
                       *(["con setblock 14 230 -10 redstone_block", "wait 0.3", "con setblock 14 230 -10 air", "wait 0.2"] * 14),
                       # A refused one uses its bone meal up at each pulse.
-                      *(["con data get block 15 230 -10 Items[0].count"] if how == "refuse" else []),
+                      *(["bh growth left 15 230 -10"] if how == "refuse" else []),
                       "con data merge block 15 230 -10 {Items:[]}", "con setblock 15 230 -10 air", "con setblock 14 230 -10 air"],
         "tick": ["con setblock 17 230 -9 light", "wait 0.5", f"bh growth tick {at}", "wait 0.2"],
     }.get(by, [f"bh growth {by}" if " " in by else f"bh growth {by} {at}", "wait 0.2"])

@@ -13,206 +13,208 @@ Interface functions each plugin reaches, per tier, and the event kinds it listen
 | Plugin | Version | Core | Common | Extension | Event kinds |
 |---|---|---|---|---|---|
 | armor-stand-arms | v2.7.3+plugin | 1 | 0 | 1 | 0 |
-| Backuper | 4.1.3 | 18 | 19 | 0 | 11 |
-| BlockLocker | 1.15 | 14 | 24 | 0 | 14 |
-| Citizens | 2.0.44-b4278 | 30 | 85 | 2 | 35 |
-| ClickMobs | paper-1.3.1 | 17 | 34 | 0 | 4 |
-| CommandAPI | 12.1.0 | 13 | 17 | 0 | 2 |
-| CommandPanels | 4.2.5 | 22 | 34 | 0 | 9 |
-| CoreProtect | 25.0 | 23 | 52 | 2 | 53 |
-| Craftorithm | 1.16.8.2 | 20 | 43 | 1 | 63 |
-| CrazyEnvoys | 1.15.0 | 17 | 39 | 0 | 10 |
-| CustomDiscs SVC | 2.7.1 | 19 | 28 | 1 | 8 |
-| DecentHolograms | 2.10.2 | 28 | 50 | 2 | 10 |
-| eco | 2026.50 | 27 | 87 | 2 | 51 |
-| EcoItems | 2026.50 | 33 | 78 | 1 | 94 |
-| Emotecraft | 3.6.0-b.build.182-paper | 3 | 9 | 0 | 5 |
-| EssentialsX | 2.22.0 | 41 | 69 | 1 | 40 |
+| Axiom Paper Plugin | 6.0.1+26.4 | 15 | 22 | 0 | 6 |
+| Backuper | 4.1.3 | 20 | 20 | 0 | 11 |
+| BlockLocker | 1.15 | 15 | 25 | 0 | 14 |
+| Citizens | 2.0.44-b4278 | 30 | 87 | 2 | 36 |
+| ClickMobs | paper-1.3.1 | 18 | 34 | 0 | 4 |
+| CommandAPI | 12.1.0 | 14 | 18 | 0 | 2 |
+| CommandPanels | 4.2.5 | 23 | 35 | 0 | 9 |
+| CoreProtect | 25.0 | 24 | 54 | 2 | 54 |
+| Craftorithm | 1.16.8.2 | 20 | 45 | 1 | 62 |
+| CrazyEnvoys | 1.15.0 | 18 | 39 | 0 | 10 |
+| CustomDiscs SVC | 2.7.1 | 20 | 29 | 1 | 8 |
+| DecentHolograms | 2.10.2 | 28 | 53 | 2 | 10 |
+| eco | 2026.50 | 29 | 89 | 2 | 50 |
+| EcoItems | 2026.50 | built from source, not analysed | | | |
+| Emotecraft | 3.6.0-b.build.182-paper | 3 | 10 | 0 | 5 |
+| EssentialsX | 2.22.0 | 42 | 69 | 1 | 40 |
 | EssentialsX Chat | 2.22.0 | 4 | 5 | 0 | 1 |
-| ExcellentCrates | 6.6.1 | 9 | 22 | 0 | 9 |
-| FakePlayerPlugin | 2.1.9 | 33 | 55 | 0 | 26 |
-| FancyNpcs | 2.13.0 | 25 | 30 | 1 | 10 |
-| FastAsyncWorldEdit | 2.16.3 | 19 | 27 | 1 | 29 |
-| floodgate | 2.2.5-b141 | 13 | 13 | 0 | 3 |
-| GrimAC | 2.3.75-62963a7 | 23 | 39 | 1 | 6 |
+| ExcellentCrates | 6.6.1 | 9 | 25 | 0 | 9 |
+| FakePlayerPlugin | 2.1.9 | 33 | 57 | 0 | 25 |
+| FancyNpcs | 2.13.0 | 26 | 31 | 1 | 10 |
+| FastAsyncWorldEdit | 2.16.3 | 20 | 27 | 1 | 29 |
+| floodgate | 2.2.5-b141 | 15 | 15 | 0 | 3 |
+| GrimAC | 2.3.75-62963a7 | 25 | 40 | 1 | 6 |
 | HuskSync | 4.2.0 | built from source, not analysed | | | |
-| InteractiveChat | 2026.1.3 | 29 | 58 | 2 | 15 |
-| InvSee++ | 0.31.24 | 15 | 37 | 0 | 8 |
-| LagFixer | 1.7.2 | 25 | 48 | 1 | 20 |
-| LuckPerms | v5.5.95-bukkit | 7 | 10 | 1 | 8 |
-| Multiverse-Core | 5.8.2 | 19 | 30 | 1 | 18 |
-| Multiverse-Core 5.7 | 5.7.0 | 19 | 30 | 1 | 17 |
-| Multiverse-NetherPortals | 5.1.0 | 7 | 16 | 1 | 6 |
+| InteractiveChat | 2026.1.3 | 29 | 61 | 2 | 15 |
+| InvSee++ | 0.31.24 | 16 | 38 | 0 | 8 |
+| LagFixer | 1.7.2 | 26 | 48 | 1 | 21 |
+| LuckPerms | v5.5.95-bukkit | 8 | 11 | 1 | 8 |
+| Multiverse-Core | 5.8.2 | 20 | 30 | 1 | 18 |
+| Multiverse-Core 5.7 | 5.7.0 | 20 | 30 | 1 | 17 |
+| Multiverse-NetherPortals | 5.1.0 | 7 | 18 | 1 | 6 |
 | NBT-API | 2.16.2 | 2 | 1 | 0 | 0 |
-| nightcore | 2.16.6 | 28 | 54 | 2 | 27 |
-| PacketEvents | 2.15.1+spigot | 21 | 20 | 1 | 3 |
-| PatPat | 1.2.5 | 18 | 32 | 0 | 3 |
-| PlaceholderAPI | 2.12.3 | 17 | 28 | 0 | 3 |
+| nightcore | 2.16.6 | 29 | 55 | 2 | 27 |
+| PacketEvents | 2.15.1+spigot | 22 | 21 | 1 | 3 |
+| PatPat | 1.2.5 | 19 | 33 | 0 | 3 |
+| PlaceholderAPI | 2.12.3 | 18 | 29 | 0 | 3 |
 | PlotSquared | 7.6.1 | built from source, not analysed | | | |
-| PlugManX | 3.2.1 | 13 | 17 | 1 | 1 |
-| Prism | 4.5 | 21 | 57 | 2 | 53 |
-| ProtocolLib | 5.5.0-SNAPSHOT-b777 | 13 | 12 | 1 | 3 |
-| RandomTeleport | 1.0.0 | 16 | 21 | 1 | 2 |
-| SetHome | 6.3 | 9 | 12 | 0 | 0 |
-| Simple Voice Chat | bukkit-2.6.28 | 12 | 14 | 1 | 2 |
+| PlugManX | 3.2.1 | 15 | 18 | 1 | 1 |
+| Prism | 4.5 | 22 | 57 | 2 | 52 |
+| ProtocolLib | 5.5.0-SNAPSHOT-b777 | 14 | 13 | 1 | 3 |
+| RandomTeleport | 1.0.0 | 17 | 23 | 1 | 2 |
+| SetHome | 6.3 | 10 | 13 | 0 | 0 |
+| Simple Voice Chat | bukkit-2.6.28 | 13 | 15 | 1 | 2 |
 | SimplePets | R5-B321 | 30 | 47 | 1 | 16 |
-| SkinsRestorer | 15.12.7 | 36 | 63 | 1 | 8 |
+| SkinsRestorer | 15.12.7 | 38 | 66 | 1 | 8 |
 | Soulshale Voice | 1.0.0 (main f8e2eae) | built from source, not analysed | | | |
-| TAB | 6.3.0 | 15 | 26 | 0 | 3 |
-| TPort | TPort-26.4 | 23 | 40 | 0 | 15 |
-| Vault | 1.7.3 | 9 | 11 | 0 | 1 |
-| VeinMiner | 2.14.1 | 14 | 16 | 2 | 5 |
-| VillagerInABukkit | 1.6.4 | 16 | 21 | 0 | 5 |
-| VillagersRemember | 0.14.1-beta | 2 | 1 | 1 | 21 |
-| Vystorm-Core | 0.89.0 | 48 | 87 | 1 | 84 |
-| WorldEdit | 7.4.6 | 15 | 25 | 0 | 7 |
-| WorldGuard | 7.0.21 | 21 | 34 | 1 | 74 |
+| TAB | 6.3.0 | 16 | 28 | 0 | 3 |
+| TPort | TPort-26.4 | 24 | 41 | 0 | 15 |
+| Vault | 1.7.3 | 10 | 12 | 0 | 1 |
+| VeinMiner | 2.14.1 | 14 | 17 | 2 | 5 |
+| VillagerInABukkit | 1.6.4 | 17 | 21 | 0 | 5 |
+| VillagersRemember | 0.14.1-beta | 2 | 1 | 1 | 20 |
+| Vystorm-Core | 0.89.0 | 49 | 89 | 1 | 85 |
+| WorldEdit | 7.4.6 | 16 | 25 | 0 | 7 |
+| WorldGuard | 7.0.21 | 22 | 34 | 1 | 73 |
 
 ### Interfaces each plugin needs
 
 Functions per interface; `all` when the plugin reaches every function the layer calls there.
 
 - **armor-stand-arms**: data (1), hosting (1)
-- **Backuper**: commands (1), data (6), events (1), players (7), server (2), worlds (1), blocks (3), entities (8), items (2), network (3), recipes (1), scoreboard (2)
+- **Axiom Paper Plugin**: commands (1), data (2), events (1), players (7), server (1), worlds (3), blocks (2), chunks (1), entities (17), network (2)
+  - events: `BLOCK_PLACE`, `GAMEPLAY_ACTION`, `GAME_RULE_CHANGE`, `GENERIC_GAME_EVENT`, `PLAYER_INTERACT`, `PLAYER_RESPAWN`
+- **Backuper**: commands (3), data (6), events (1), players (7), server (2), worlds (1), blocks (3), entities (9), items (2), network (3), recipes (1), scoreboard (2)
   - events: `BLOCK_BREAK`, `BLOCK_PLACE`, `INVENTORY_SLOT_CHANGE`, `PLAYER_DEATH`, `PLAYER_DROP_ITEM`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_PICK_BLOCK`, `RESOURCES_RELOADED`
-- **BlockLocker**: data (4), events (1), players (5), scheduler (1), worlds (3), blocks (7), chunks (1), entities (12), menu_targets (1), network (2), scoreboard (1)
+- **BlockLocker**: commands (1), data (4), events (1), players (5), scheduler (1), worlds (3), blocks (7), chunks (1), entities (13), menu_targets (1), network (2), scoreboard (1)
   - events: `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_REDSTONE`, `ENTITY_CHANGE_BLOCK`, `ENTITY_EXPLODE`, `GAMEPLAY_ACTION`, `INVENTORY_MOVE_ITEM`, `LECTERN_TAKE`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `SIGN_CHANGE`, `STRUCTURE_GROW`
-- **Citizens**: commands (1), data (7), events (1), players (15), scheduler (2), server (1), worlds (3), ai (2), blocks (9), bossbars (9), chunks (3), client (5), entities (33), inventories (6), items (4), menu_storage (1), menu_targets (3), network (4), scoreboard (6), hosting (2)
-  - events: `CHUNK_LOAD`, `CHUNK_UNLOAD`, `ENTITY_BLOCK_FORM`, `ENTITY_COMBUST`, `ENTITY_DAMAGE`, `ENTITY_DROPS`, `ENTITY_PICKUP_ITEM`, `ENTITY_PORTAL`, `ENTITY_SPAWN`, `ENTITY_TAME`, `ENTITY_TARGET`, `ENTITY_TRANSFORM`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `ITEM_DESPAWN`, `PLAYER_CHANGE_WORLD`, `PLAYER_CHAT`, `PLAYER_DEATH`, `PLAYER_FISH`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_MOVE`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`, `POTION_SPLASH`, `PROJECTILE_HIT`, `SHEEP_DYE_WOOL`, `TRADE_SELECT`, `VEHICLE_DAMAGE`, `VEHICLE_DESTROY`, `VEHICLE_ENTER`, `WORLD_UNLOAD`
-- **ClickMobs**: data (4), events (1), players (8), server (1), worlds (3), blocks (7), chunks (1), entities (22), menu_targets (1), network (3)
+- **Citizens**: commands (1), data (7), events (1), players (15), scheduler (2), server (1), worlds (3), ai (2), blocks (9), bossbars (9), chunks (3), client (5), entities (35), inventories (6), items (4), menu_storage (1), menu_targets (3), network (4), scoreboard (6), hosting (2)
+  - events: `CHUNK_LOAD`, `CHUNK_UNLOAD`, `ENTITIES_LOAD`, `ENTITIES_UNLOAD`, `ENTITY_BLOCK_FORM`, `ENTITY_COMBUST`, `ENTITY_DAMAGE`, `ENTITY_PICKUP_ITEM`, `ENTITY_PORTAL`, `ENTITY_SPAWN`, `ENTITY_TAME`, `ENTITY_TARGET`, `ENTITY_TRANSFORM`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `ITEM_DESPAWN`, `PLAYER_CHAT`, `PLAYER_DEATH`, `PLAYER_FISH`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_MOVE`, `PLAYER_RESPAWN`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`, `POTION_SPLASH`, `PROJECTILE_HIT`, `SHEEP_DYE_WOOL`, `TRADE_SELECT`, `VEHICLE_DAMAGE`, `VEHICLE_DESTROY`, `VEHICLE_ENTER`, `WORLD_UNLOAD`
+- **ClickMobs**: commands (1), data (4), events (1), players (8), server (1), worlds (3), blocks (7), chunks (1), entities (22), menu_targets (1), network (3)
   - events: `BLOCK_PLACE`, `BLOCK_PRE_DISPENSE`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`
-- **CommandAPI**: commands (1), data (6), events (1), players (3), server (1), worlds (1), blocks (1), entities (8), items (2), network (3), recipes (1), scoreboard (2)
+- **CommandAPI**: commands (2), data (6), events (1), players (3), server (1), worlds (1), blocks (1), entities (9), items (2), network (3), recipes (1), scoreboard (2)
   - events: `PLAYER_LEAVE`, `RESOURCES_RELOADED`
-- **CommandPanels**: commands (1), data (5), events (1), players (10), scheduler (1), server (1), worlds (3), blocks (2), chunks (1), entities (16), inventories (4), items (4), menu_storage (1), menu_targets (3), network (3)
+- **CommandPanels**: commands (2), data (5), events (1), players (10), scheduler (1), server (1), worlds (3), blocks (2), chunks (1), entities (17), inventories (4), items (4), menu_storage (1), menu_targets (3), network (3)
   - events: `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `INVENTORY_OPEN`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_TELEPORT`
-- **CoreProtect**: data (7), events (1), players (9), scheduler (1), server (2), worlds (3), blocks (10), chunks (2), entities (27), inventories (6), items (3), menu_targets (1), network (3), hosting (2)
-  - events: `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DISPENSE`, `BLOCK_FADE`, `BLOCK_FERTILIZE`, `BLOCK_FLUID_FLOW`, `BLOCK_FORM`, `BLOCK_IGNITE`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_PRE_DISPENSE`, `BLOCK_SPREAD`, `CAMPFIRE_START`, `CHUNK_LOAD`, `CHUNK_UNLOAD`, `CRAFT_ITEM`, `ENTITY_BLOCK_FORM`, `ENTITY_CHANGE_BLOCK`, `ENTITY_DAMAGE`, `ENTITY_DROPS`, `ENTITY_EXPLODE`, `ENTITY_PICKUP_ITEM`, `ENTITY_PORTAL`, `ENTITY_SPAWN`, `ENTITY_TRANSFORM`, `ENTITY_WORLD_CHANGE`, `GAMEPLAY_ACTION`, `GENERIC_GAME_EVENT`, `INVENTORY_CLICK`, `INVENTORY_DRAG`, `INVENTORY_MOVE_ITEM`, `INVENTORY_PICKUP_ITEM`, `ITEM_BREAK`, `LEAVES_DECAY`, `LECTERN_TAKE`, `PLAYER_BUCKET`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_DROP_ITEM`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_PICKUP_ARROW`, `PORTAL_CREATE`, `PROJECTILE_LAUNCH`, `SIGN_CHANGE`, `STRUCTURE_GROW`, `TNT_PRIME`, `VEHICLE_DAMAGE`, `VEHICLE_DESTROY`
-- **Craftorithm**: data (5), events (1), players (7), scheduler (2), server (1), worlds (4), blocks (4), chunks (2), entities (17), inventories (5), items (3), menu_storage (1), menu_targets (3), network (3), recipes (5), hosting (1)
-  - events: `ANVIL_PREPARE`, `BLOCK_BREAK`, `BLOCK_PLACE`, `BREW`, `CAMPFIRE_COOK`, `CAMPFIRE_START`, `CRAFTER_CRAFT`, `CRAFT_ITEM`, `CRAFT_PREPARE`, `ENTITY_BREED`, `ENTITY_DAMAGE`, `ENTITY_DROPS`, `ENTITY_EXPLODE`, `ENTITY_PORTAL`, `ENTITY_POTION_EFFECT`, `ENTITY_SHOOT_BOW`, `ENTITY_TAME`, `FURNACE_BURN`, `FURNACE_SMELT`, `FURNACE_START_SMELT`, `GAMEPLAY_ACTION`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `INVENTORY_OPEN`, `ITEM_DAMAGE`, `LECTERN_TAKE`, `MENU_SELECT`, `PLAYER_ADVANCEMENT_DONE`, `PLAYER_ARM_SWING`, `PLAYER_BED_ENTER`, `PLAYER_BED_LEAVE`, `PLAYER_BUCKET`, `PLAYER_CHANGE_WORLD`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_DROP_ITEM`, `PLAYER_EDIT_BOOK`, `PLAYER_EXP_CHANGE`, `PLAYER_FISH`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_ITEM_CONSUME`, `PLAYER_ITEM_HELD`, `PLAYER_ITEM_MEND`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LEVEL_CHANGE`, `PLAYER_MOVE`, `PLAYER_RECIPE_BOOK_SETTINGS`, `PLAYER_RESOURCE_PACK`, `PLAYER_RESPAWN`, `PLAYER_STATISTIC`, `PLAYER_SWAP_HANDS`, `PLAYER_TELEPORT`, `PLAYER_TOGGLE_SNEAK`, `PLAYER_TOGGLE_SPRINT`, `PREPARE_RESULT`, `RECIPE_DISCOVER`, `RESOURCES_RELOADED`, `TRADE_SELECT`
-- **CrazyEnvoys**: data (6), events (1), players (6), scheduler (1), worlds (3), blocks (8), chunks (1), entities (16), inventories (4), items (4), menu_storage (1), menu_targets (3), network (2)
+- **CoreProtect**: commands (1), data (7), events (1), players (9), scheduler (1), server (2), worlds (3), blocks (10), chunks (2), entities (29), inventories (6), items (3), menu_targets (1), network (3), hosting (2)
+  - events: `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DISPENSE`, `BLOCK_FADE`, `BLOCK_FERTILIZE`, `BLOCK_FLUID_FLOW`, `BLOCK_FORM`, `BLOCK_IGNITE`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_PRE_DISPENSE`, `BLOCK_SPREAD`, `CAMPFIRE_START`, `CHUNK_LOAD`, `CHUNK_UNLOAD`, `CRAFT_ITEM`, `ENTITIES_LOAD`, `ENTITIES_UNLOAD`, `ENTITY_BLOCK_FORM`, `ENTITY_CHANGE_BLOCK`, `ENTITY_DAMAGE`, `ENTITY_EXPLODE`, `ENTITY_PICKUP_ITEM`, `ENTITY_PORTAL`, `ENTITY_SPAWN`, `ENTITY_TRANSFORM`, `ENTITY_WORLD_CHANGE`, `GAMEPLAY_ACTION`, `GENERIC_GAME_EVENT`, `INVENTORY_CLICK`, `INVENTORY_DRAG`, `INVENTORY_MOVE_ITEM`, `INVENTORY_PICKUP_ITEM`, `ITEM_BREAK`, `LEAVES_DECAY`, `LECTERN_TAKE`, `PLAYER_BUCKET`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_DROP_ITEM`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_PICKUP_ARROW`, `PORTAL_CREATE`, `PROJECTILE_LAUNCH`, `SIGN_CHANGE`, `STRUCTURE_GROW`, `TNT_PRIME`, `VEHICLE_DAMAGE`, `VEHICLE_DESTROY`
+- **Craftorithm**: data (5), events (1), players (7), scheduler (2), server (1), worlds (4), blocks (4), chunks (2), entities (19), inventories (5), items (3), menu_storage (1), menu_targets (3), network (3), recipes (5), hosting (1)
+  - events: `ANVIL_PREPARE`, `BLOCK_BREAK`, `BLOCK_PLACE`, `BREW`, `CAMPFIRE_COOK`, `CAMPFIRE_START`, `CRAFTER_CRAFT`, `CRAFT_ITEM`, `CRAFT_PREPARE`, `ENTITY_BREED`, `ENTITY_DAMAGE`, `ENTITY_EXPLODE`, `ENTITY_PORTAL`, `ENTITY_POTION_EFFECT`, `ENTITY_SHOOT_BOW`, `ENTITY_TAME`, `FURNACE_BURN`, `FURNACE_SMELT`, `FURNACE_START_SMELT`, `GAMEPLAY_ACTION`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `INVENTORY_OPEN`, `ITEM_DAMAGE`, `LECTERN_TAKE`, `MENU_SELECT`, `PLAYER_ADVANCEMENT_DONE`, `PLAYER_ARM_SWING`, `PLAYER_BED_ENTER`, `PLAYER_BED_LEAVE`, `PLAYER_BUCKET`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_DROP_ITEM`, `PLAYER_EDIT_BOOK`, `PLAYER_EXP_CHANGE`, `PLAYER_FISH`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_ITEM_CONSUME`, `PLAYER_ITEM_HELD`, `PLAYER_ITEM_MEND`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LEVEL_CHANGE`, `PLAYER_MOVE`, `PLAYER_RECIPE_BOOK_SETTINGS`, `PLAYER_RESOURCE_PACK`, `PLAYER_RESPAWN`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_STATISTIC`, `PLAYER_SWAP_HANDS`, `PLAYER_TELEPORT`, `PLAYER_TOGGLE_SNEAK`, `PLAYER_TOGGLE_SPRINT`, `PREPARE_RESULT`, `RECIPE_DISCOVER`, `RESOURCES_RELOADED`, `TRADE_SELECT`
+- **CrazyEnvoys**: commands (1), data (6), events (1), players (6), scheduler (1), worlds (3), blocks (8), chunks (1), entities (16), inventories (4), items (4), menu_storage (1), menu_targets (3), network (2)
   - events: `BLOCK_BREAK`, `BLOCK_PLACE`, `ENTITY_CHANGE_BLOCK`, `ENTITY_DAMAGE`, `ENTITY_SPAWN`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `INVENTORY_OPEN`, `PLAYER_INTERACT`
-- **CustomDiscs SVC**: data (5), events (1), players (7), scheduler (1), server (2), worlds (3), blocks (6), chunks (2), entities (17), menu_targets (1), network (2), hosting (1)
-  - events: `BLOCK_BREAK`, `ENTITY_EXPLODE`, `INVENTORY_MOVE_ITEM`, `PLAYER_CHANGE_WORLD`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`
-- **DecentHolograms**: commands (1), data (7), events (1), players (15), scheduler (1), worlds (3), blocks (9), bossbars (6), chunks (1), client (4), entities (21), inventories (1), items (3), menu_targets (1), network (4), hosting (2)
-  - events: `ENTITY_DAMAGE`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SPAWN`, `PLAYER_CHANGE_WORLD`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_MOVE`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`, `WORLD_UNLOAD`
-- **eco**: data (7), events (1), players (11), scheduler (2), server (2), worlds (4), blocks (10), bossbars (9), chunks (2), client (5), entities (32), inventories (12), items (3), menu_storage (1), menu_targets (3), network (3), recipes (3), scoreboard (4), hosting (2)
-  - events: `ANVIL_PREPARE`, `ARMOR_CHANGE`, `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DISPENSE_ARMOR`, `BLOCK_FLUID_FLOW`, `BLOCK_FORM`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_SPREAD`, `BREW`, `BREWING_FUEL`, `CAMPFIRE_COOK`, `CHUNK_LOAD`, `CRAFTER_CRAFT`, `CRAFT_ITEM`, `CRAFT_PREPARE`, `ENCHANT_PREPARE`, `ENTITY_CHANGE_BLOCK`, `ENTITY_DAMAGE`, `ENTITY_DROPS`, `ENTITY_EXPLODE`, `ENTITY_SPAWN`, `ENTITY_WORLD_CHANGE`, `FURNACE_BURN`, `FURNACE_SMELT`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `INVENTORY_OPEN`, `ITEM_BREAK`, `ITEM_DAMAGE`, `PLAYER_CHANGE_WORLD`, `PLAYER_DEATH`, `PLAYER_EXP_CHANGE`, `PLAYER_INTERACT`, `PLAYER_ITEM_CONSUME`, `PLAYER_ITEM_HELD`, `PLAYER_ITEM_MEND`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_MOVE`, `PLAYER_PRE_LOGIN`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`, `PLAYER_TRACK_ENTITY`, `PREPARE_RESULT`, `PROJECTILE_LAUNCH`, `RECIPE_DISCOVER`, `STRUCTURE_GROW`
-- **EcoItems**: commands (1), data (8), events (1), players (17), scheduler (1), server (2), worlds (3), advancements (1), ai (1), blocks (11), chunks (2), client (3), entities (31), inventories (11), items (3), menu_storage (1), menu_targets (3), network (3), raids (1), recipes (4), scoreboard (3), hosting (1)
-  - events: `ANVIL_PREPARE`, `BEACON_APPLY_EFFECT`, `BELL_RING`, `BLOCK_BREAK`, `BLOCK_DAMAGE`, `BLOCK_DAMAGE_ABORT`, `BLOCK_DROP`, `BLOCK_FERTILIZE`, `BLOCK_FLUID_FLOW`, `BLOCK_PHYSICS`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BREW`, `BREWING_FUEL`, `BREWING_START`, `CAULDRON_LEVEL_CHANGE`, `CHUNK_LOAD`, `CHUNK_UNLOAD`, `CRAFT_ITEM`, `CRAFT_PREPARE`, `ENCHANT_ITEM`, `ENTITY_BREED`, `ENTITY_CHANGE_BLOCK`, `ENTITY_COMBUST`, `ENTITY_DAMAGE`, `ENTITY_DROPS`, `ENTITY_DROP_ITEM`, `ENTITY_EXPLODE`, `ENTITY_INSIDE_BLOCK`, `ENTITY_MOVE`, `ENTITY_PICKUP_ITEM`, `ENTITY_POTION_EFFECT`, `ENTITY_REGAIN_HEALTH`, `ENTITY_RESURRECT`, `ENTITY_SHOOT_BOW`, `ENTITY_SPAWN`, `ENTITY_TAME`, `ENTITY_TARGET`, `ENTITY_TOGGLE`, `ENTITY_WORLD_CHANGE`, `EQUIPMENT_CHANGE`, `FURNACE_BURN`, `FURNACE_SMELT`, `GENERIC_GAME_EVENT`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_CREATIVE`, `INVENTORY_DRAG`, `ITEM_BREAK`, `ITEM_DAMAGE`, `LEAVES_DECAY`, `NOTE_PLAY`, `PLAYER_ADVANCEMENT_DONE`, `PLAYER_ARM_SWING`, `PLAYER_ATTACK_ENTITY`, `PLAYER_BED_ENTER`, `PLAYER_BED_LEAVE`, `PLAYER_BUCKET`, `PLAYER_CHANGE_WORLD`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_DROP_ITEM`, `PLAYER_EXP_CHANGE`, `PLAYER_FISH`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_HARVEST_BLOCK`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_ITEM_CONSUME`, `PLAYER_ITEM_HELD`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LEVEL_CHANGE`, `PLAYER_MOVE`, `PLAYER_PICK_BLOCK`, `PLAYER_PICK_ENTITY`, `PLAYER_RESPAWN`, `PLAYER_SHEAR_BLOCK`, `PLAYER_SWAP_HANDS`, `PLAYER_TELEPORT`, `PLAYER_TOGGLE_FLIGHT`, `PLAYER_TOGGLE_SNEAK`, `PLAYER_TOGGLE_SPRINT`, `PLAYER_TRADE`, `POTION_SPLASH`, `PREPARE_RESULT`, `PROJECTILE_HIT`, `PROJECTILE_LAUNCH`, `RAID_FINISH`, `STRUCTURE_GROW`, `VEHICLE_ENTER`, `VEHICLE_EXIT`, `WEATHER_CHANGE`
-- **Emotecraft**: data (2), events (1), entities (7), network (2)
+- **CustomDiscs SVC**: commands (1), data (5), events (1), players (7), scheduler (1), server (2), worlds (3), blocks (6), chunks (2), entities (18), menu_targets (1), network (2), hosting (1)
+  - events: `BLOCK_BREAK`, `ENTITY_EXPLODE`, `INVENTORY_MOVE_ITEM`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_RESPAWN`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`
+- **DecentHolograms**: commands (1), data (7), events (1), players (15), scheduler (1), worlds (3), blocks (9), bossbars (6), chunks (1), client (4), entities (24), inventories (1), items (3), menu_targets (1), network (4), hosting (2)
+  - events: `ENTITY_DAMAGE`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SPAWN`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_MOVE`, `PLAYER_RESPAWN`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`, `WORLD_UNLOAD`
+- **eco**: commands (2), data (7), events (1), players (11), scheduler (2), server (2), worlds (4), blocks (10), bossbars (9), chunks (2), client (5), entities (34), inventories (12), items (3), menu_storage (1), menu_targets (3), network (3), recipes (3), scoreboard (4), hosting (2)
+  - events: `ANVIL_PREPARE`, `ARMOR_CHANGE`, `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DISPENSE_ARMOR`, `BLOCK_FLUID_FLOW`, `BLOCK_FORM`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_SPREAD`, `BREW`, `BREWING_FUEL`, `CAMPFIRE_COOK`, `CRAFTER_CRAFT`, `CRAFT_ITEM`, `CRAFT_PREPARE`, `ENCHANT_PREPARE`, `ENTITIES_LOAD`, `ENTITY_CHANGE_BLOCK`, `ENTITY_DAMAGE`, `ENTITY_EXPLODE`, `ENTITY_SPAWN`, `ENTITY_WORLD_CHANGE`, `FURNACE_BURN`, `FURNACE_SMELT`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `INVENTORY_OPEN`, `ITEM_BREAK`, `ITEM_DAMAGE`, `PLAYER_DEATH`, `PLAYER_EXP_CHANGE`, `PLAYER_INTERACT`, `PLAYER_ITEM_CONSUME`, `PLAYER_ITEM_HELD`, `PLAYER_ITEM_MEND`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_MOVE`, `PLAYER_PRE_LOGIN`, `PLAYER_RESPAWN`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`, `PLAYER_TRACK_ENTITY`, `PREPARE_RESULT`, `PROJECTILE_LAUNCH`, `RECIPE_DISCOVER`, `STRUCTURE_GROW`
+- **Emotecraft**: data (2), events (1), entities (8), network (2)
   - events: `PLAYER_CHAT`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_TRACK_ENTITY`
-- **EssentialsX**: commands (2), data (6), events (1), players (22), scheduler (1), server (4), worlds (5), blocks (10), bossbars (9), chunks (2), client (3), entities (26), inventories (5), items (4), menu_storage (1), menu_targets (3), network (3), recipes (3), hosting (1)
-  - events: `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DAMAGE`, `BLOCK_IGNITE`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_RECEIVE_GAME_EVENT`, `ENTITY_CHANGE_BLOCK`, `ENTITY_COMBUST`, `ENTITY_DAMAGE`, `ENTITY_EXPLODE`, `ENTITY_PICKUP_ITEM`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SHOOT_BOW`, `ENTITY_TARGET`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `PLAYER_ADVANCEMENT_DONE`, `PLAYER_BUCKET`, `PLAYER_CHANGE_WORLD`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_EGG_THROW`, `PLAYER_FISH`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_MOVE`, `PLAYER_PICKUP_ARROW`, `PLAYER_PRE_LOGIN`, `PLAYER_RECIPE_BOOK_CLICK`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`, `POTION_SPLASH`, `SIGN_CHANGE`
+- **EssentialsX**: commands (3), data (6), events (1), players (22), scheduler (1), server (4), worlds (5), blocks (10), bossbars (9), chunks (2), client (3), entities (26), inventories (5), items (4), menu_storage (1), menu_targets (3), network (3), recipes (3), hosting (1)
+  - events: `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DAMAGE`, `BLOCK_IGNITE`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_RECEIVE_GAME_EVENT`, `ENTITY_CHANGE_BLOCK`, `ENTITY_COMBUST`, `ENTITY_DAMAGE`, `ENTITY_EXPLODE`, `ENTITY_PICKUP_ITEM`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SHOOT_BOW`, `ENTITY_TARGET`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `PLAYER_ADVANCEMENT_DONE`, `PLAYER_BUCKET`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_EGG_THROW`, `PLAYER_FISH`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_MOVE`, `PLAYER_PICKUP_ARROW`, `PLAYER_PRE_LOGIN`, `PLAYER_RECIPE_BOOK_CLICK`, `PLAYER_RESPAWN`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`, `POTION_SPLASH`, `SIGN_CHANGE`
 - **EssentialsX Chat**: events (1), players (3), network (2), scoreboard (3)
   - events: `PLAYER_CHAT`
-- **ExcellentCrates**: data (5), players (2), scheduler (1), worlds (1), entities (10), inventories (4), items (2), menu_storage (1), menu_targets (3), network (2)
+- **ExcellentCrates**: data (5), players (2), scheduler (1), worlds (1), entities (13), inventories (4), items (2), menu_storage (1), menu_targets (3), network (2)
   - events: `ANVIL_PREPARE`, `BLOCK_PLACE`, `CRAFT_ITEM`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_OPEN`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`
-- **FakePlayerPlugin**: commands (1), data (5), events (1), players (19), scheduler (1), server (3), worlds (3), blocks (5), chunks (2), client (2), entities (30), inventories (4), items (2), menu_storage (1), menu_targets (3), network (4), scoreboard (2)
-  - events: `ENTITY_DAMAGE`, `ENTITY_DROPS`, `ENTITY_PICKUP_ITEM`, `ENTITY_PORTAL`, `ENTITY_TARGET`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `PLAYER_ADVANCEMENT_CRITERION`, `PLAYER_ADVANCEMENT_DONE`, `PLAYER_CHANGE_WORLD`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_EXP_CHANGE`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_KICK`, `PLAYER_LEAVE`, `PLAYER_MOVE`, `PLAYER_PRE_LOGIN`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`, `VEHICLE_ENTER`, `VEHICLE_EXIT`, `VEHICLE_MOVE`
-- **FancyNpcs**: commands (2), data (6), events (1), players (11), scheduler (2), worlds (3), blocks (2), chunks (1), client (1), entities (15), inventories (3), menu_storage (1), menu_targets (3), network (4), hosting (1)
-  - events: `INVENTORY_CLICK`, `PLAYER_CHANGE_WORLD`, `PLAYER_CLIENT_LOADED`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_PRE_LOGIN`, `PLAYER_TELEPORT`, `PLAYER_USE_UNKNOWN_ENTITY`, `UNKNOWN_COMMAND`
-- **FastAsyncWorldEdit**: data (7), events (1), players (9), server (1), worlds (1), blocks (4), chunks (2), entities (16), inventories (1), network (4), hosting (1)
+- **FakePlayerPlugin**: commands (1), data (5), events (1), players (19), scheduler (1), server (3), worlds (3), blocks (5), chunks (2), client (2), entities (32), inventories (4), items (2), menu_storage (1), menu_targets (3), network (4), scoreboard (2)
+  - events: `ENTITY_DAMAGE`, `ENTITY_PICKUP_ITEM`, `ENTITY_PORTAL`, `ENTITY_TARGET`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `PLAYER_ADVANCEMENT_CRITERION`, `PLAYER_ADVANCEMENT_DONE`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_EXP_CHANGE`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_KICK`, `PLAYER_LEAVE`, `PLAYER_MOVE`, `PLAYER_PRE_LOGIN`, `PLAYER_RESPAWN`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`, `VEHICLE_ENTER`, `VEHICLE_EXIT`, `VEHICLE_MOVE`
+- **FancyNpcs**: commands (3), data (6), events (1), players (11), scheduler (2), worlds (3), blocks (2), chunks (1), client (1), entities (16), inventories (3), menu_storage (1), menu_targets (3), network (4), hosting (1)
+  - events: `INVENTORY_CLICK`, `PLAYER_CLIENT_LOADED`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_PRE_LOGIN`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`, `PLAYER_USE_UNKNOWN_ENTITY`, `UNKNOWN_COMMAND`
+- **FastAsyncWorldEdit**: commands (1), data (7), events (1), players (9), server (1), worlds (1), blocks (4), chunks (2), entities (16), inventories (1), network (4), hosting (1)
   - events: `BEACON_DEACTIVATE`, `BLOCK_BURN`, `BLOCK_CAN_BUILD`, `BLOCK_DAMAGE`, `BLOCK_DISPENSE`, `BLOCK_FADE`, `BLOCK_FLUID_FLOW`, `BLOCK_GROW`, `BLOCK_IGNITE`, `BLOCK_PHYSICS`, `BLOCK_PLACE`, `BLOCK_REDSTONE`, `ENTITY_CHANGE_BLOCK`, `ENTITY_EXPLODE`, `ENTITY_SPAWN`, `FURNACE_BURN`, `FURNACE_SMELT`, `LEAVES_DECAY`, `NOTE_PLAY`, `PLAYER_COMMAND`, `PLAYER_DROP_ITEM`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_INTERACT`, `PLAYER_ITEM_HELD`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_MOVE`, `PLAYER_TELEPORT`, `SIGN_CHANGE`
-- **floodgate**: commands (1), data (3), events (1), players (5), server (2), worlds (1), blocks (2), entities (8), network (3)
+- **floodgate**: commands (3), data (3), events (1), players (5), server (2), worlds (1), blocks (2), entities (10), network (3)
   - events: `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_PRE_LOGIN`
-- **GrimAC**: commands (1), data (5), events (1), players (14), scheduler (1), worlds (1), blocks (3), bossbars (9), chunks (2), client (3), entities (15), inventories (1), items (2), network (4), hosting (1)
+- **GrimAC**: commands (3), data (5), events (1), players (14), scheduler (1), worlds (1), blocks (3), bossbars (9), chunks (2), client (3), entities (16), inventories (1), items (2), network (4), hosting (1)
   - events: `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_MOVE`, `PLAYER_PRE_LOGIN`, `PLAYER_SPAWN_LOCATION`
-- **InteractiveChat**: commands (1), data (7), events (1), players (15), scheduler (2), worlds (3), blocks (9), bossbars (9), chunks (1), client (5), entities (17), inventories (5), items (4), menu_storage (1), menu_targets (3), network (4), hosting (2)
-  - events: `ENTITY_DAMAGE`, `ENTITY_SPAWN`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_CREATIVE`, `INVENTORY_OPEN`, `PLAYER_CHANGE_WORLD`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_INTERACT`, `PLAYER_ITEM_HELD`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_MOVE`
-- **InvSee++**: data (5), events (1), players (5), scheduler (1), worlds (3), blocks (4), chunks (1), entities (16), inventories (6), items (3), menu_storage (1), menu_targets (3), network (3)
+- **InteractiveChat**: commands (1), data (7), events (1), players (15), scheduler (2), worlds (3), blocks (9), bossbars (9), chunks (1), client (5), entities (20), inventories (5), items (4), menu_storage (1), menu_targets (3), network (4), hosting (2)
+  - events: `ENTITY_DAMAGE`, `ENTITY_SPAWN`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_CREATIVE`, `INVENTORY_OPEN`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_INTERACT`, `PLAYER_ITEM_HELD`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_MOVE`, `PLAYER_RESPAWN`
+- **InvSee++**: commands (1), data (5), events (1), players (5), scheduler (1), worlds (3), blocks (4), chunks (1), entities (17), inventories (6), items (3), menu_storage (1), menu_targets (3), network (3)
   - events: `ENTITY_DAMAGE`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_OPEN`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_TELEPORT`
-- **LagFixer**: data (4), events (1), players (15), scheduler (2), server (2), worlds (1), blocks (2), bossbars (9), chunks (1), client (3), entities (19), inventories (4), items (3), menu_storage (1), menu_targets (3), network (3), hosting (1)
-  - events: `BLOCK_BREAK`, `BLOCK_FLUID_FLOW`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_REDSTONE`, `CHUNK_LOAD`, `ENTITY_EXPLODE`, `ENTITY_SPAWN`, `ENTITY_TARGET`, `INVENTORY_CLICK`, `INVENTORY_MOVE_ITEM`, `ITEM_DESPAWN`, `LEAVES_DECAY`, `PLAYER_CHAT`, `PLAYER_DROP_ITEM`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_MOVE`, `PROJECTILE_LAUNCH`
-- **LuckPerms**: commands (1), data (2), events (1), players (1), server (2), entities (7), network (3), hosting (1)
-  - events: `PLAYER_CHANGE_WORLD`, `PLAYER_COMMAND`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_PRE_LOGIN`, `SERVER_COMMAND`
-- **Multiverse-Core**: data (4), events (1), players (7), scheduler (1), worlds (6), blocks (3), chunks (2), client (1), entities (21), network (3), hosting (1)
-  - events: `CHUNK_LOAD`, `ENTITY_PORTAL`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SPAWN`, `PLAYER_ADVANCEMENT_CRITERION`, `PLAYER_CHANGE_WORLD`, `PLAYER_CHAT`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOCALE_CHANGE`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`, `PORTAL_CREATE`, `PRE_CREATURE_SPAWN`, `WEATHER_CHANGE`, `WORLD_UNLOAD`
-- **Multiverse-Core 5.7**: data (4), events (1), players (7), scheduler (1), worlds (6), blocks (3), chunks (2), client (1), entities (21), network (3), hosting (1)
-  - events: `ENTITY_PORTAL`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SPAWN`, `PLAYER_ADVANCEMENT_CRITERION`, `PLAYER_CHANGE_WORLD`, `PLAYER_CHAT`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOCALE_CHANGE`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`, `PORTAL_CREATE`, `PRE_CREATURE_SPAWN`, `WEATHER_CHANGE`, `WORLD_UNLOAD`
-- **Multiverse-NetherPortals**: data (2), players (3), scheduler (1), worlds (1), chunks (1), entities (13), network (2), hosting (1)
-  - events: `ENTITY_PORTAL`, `ENTITY_PORTAL_ENTER`, `ENTITY_PORTAL_EXIT`, `ENTITY_PORTAL_READY`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`
+- **LagFixer**: commands (1), data (4), events (1), players (15), scheduler (2), server (2), worlds (1), blocks (2), bossbars (9), chunks (1), client (3), entities (19), inventories (4), items (3), menu_storage (1), menu_targets (3), network (3), hosting (1)
+  - events: `BLOCK_BREAK`, `BLOCK_FLUID_FLOW`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_REDSTONE`, `CHUNK_LOAD`, `ENTITIES_LOAD`, `ENTITY_EXPLODE`, `ENTITY_SPAWN`, `ENTITY_TARGET`, `INVENTORY_CLICK`, `INVENTORY_MOVE_ITEM`, `ITEM_DESPAWN`, `LEAVES_DECAY`, `PLAYER_CHAT`, `PLAYER_DROP_ITEM`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_MOVE`, `PROJECTILE_LAUNCH`
+- **LuckPerms**: commands (2), data (2), events (1), players (1), server (2), entities (8), network (3), hosting (1)
+  - events: `PLAYER_COMMAND`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_PRE_LOGIN`, `PLAYER_RESPAWN`, `SERVER_COMMAND`
+- **Multiverse-Core**: commands (1), data (4), events (1), players (7), scheduler (1), worlds (6), blocks (3), chunks (2), client (1), entities (21), network (3), hosting (1)
+  - events: `CHUNK_LOAD`, `ENTITY_PORTAL`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SPAWN`, `PLAYER_ADVANCEMENT_CRITERION`, `PLAYER_CHAT`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOCALE_CHANGE`, `PLAYER_RESPAWN`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`, `PORTAL_CREATE`, `PRE_CREATURE_SPAWN`, `WEATHER_CHANGE`, `WORLD_UNLOAD`
+- **Multiverse-Core 5.7**: commands (1), data (4), events (1), players (7), scheduler (1), worlds (6), blocks (3), chunks (2), client (1), entities (21), network (3), hosting (1)
+  - events: `ENTITY_PORTAL`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SPAWN`, `PLAYER_ADVANCEMENT_CRITERION`, `PLAYER_CHAT`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_INTERACT`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOCALE_CHANGE`, `PLAYER_RESPAWN`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`, `PORTAL_CREATE`, `PRE_CREATURE_SPAWN`, `WEATHER_CHANGE`, `WORLD_UNLOAD`
+- **Multiverse-NetherPortals**: data (2), players (3), scheduler (1), worlds (1), chunks (1), entities (15), network (2), hosting (1)
+  - events: `ENTITY_PORTAL`, `ENTITY_PORTAL_ENTER`, `ENTITY_PORTAL_EXIT`, `ENTITY_PORTAL_READY`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`
 - **NBT-API**: data (2), blocks (1)
-- **nightcore**: data (7), events (1), players (15), scheduler (2), worlds (3), blocks (8), bossbars (9), chunks (1), client (3), entities (18), inventories (4), items (4), menu_storage (1), menu_targets (3), network (3), hosting (2)
+- **nightcore**: commands (1), data (7), events (1), players (15), scheduler (2), worlds (3), blocks (8), bossbars (9), chunks (1), client (3), entities (19), inventories (4), items (4), menu_storage (1), menu_targets (3), network (3), hosting (2)
   - events: `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_FADE`, `BLOCK_FLUID_FLOW`, `BLOCK_FORM`, `BLOCK_GROW`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_SPREAD`, `CHUNK_LOAD`, `CHUNK_UNLOAD`, `ENTITY_BLOCK_FORM`, `ENTITY_CHANGE_BLOCK`, `ENTITY_EXPLODE`, `ENTITY_SPAWN`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_CUSTOM_CLICK`, `PLAYER_DEATH`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_PRE_LOGIN`, `STRUCTURE_GROW`, `WORLD_UNLOAD`
-- **PacketEvents**: data (5), events (1), players (13), scheduler (1), worlds (1), blocks (3), client (3), entities (8), items (2), network (3), scoreboard (1), hosting (1)
+- **PacketEvents**: commands (1), data (5), events (1), players (13), scheduler (1), worlds (1), blocks (3), client (3), entities (9), items (2), network (3), scoreboard (1), hosting (1)
   - events: `PLAYER_JOIN`, `PLAYER_LOGIN`, `PLAYER_SPAWN_LOCATION`
-- **PatPat**: data (5), events (1), players (10), scheduler (1), worlds (1), blocks (2), bossbars (9), client (3), entities (12), items (2), network (4)
+- **PatPat**: commands (1), data (5), events (1), players (10), scheduler (1), worlds (1), blocks (2), bossbars (9), client (3), entities (13), items (2), network (4)
   - events: `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_MOVE`
-- **PlaceholderAPI**: data (4), events (1), players (10), scheduler (1), worlds (1), blocks (2), bossbars (9), client (3), entities (9), items (2), network (3)
+- **PlaceholderAPI**: commands (1), data (4), events (1), players (10), scheduler (1), worlds (1), blocks (2), bossbars (9), client (3), entities (10), items (2), network (3)
   - events: `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_MOVE`
-- **PlugManX**: commands (2), data (2), players (6), scheduler (1), server (1), worlds (1), blocks (2), chunks (2), entities (6), items (2), network (2), recipes (3), hosting (1)
+- **PlugManX**: commands (4), data (2), players (6), scheduler (1), server (1), worlds (1), blocks (2), chunks (2), entities (7), items (2), network (2), recipes (3), hosting (1)
   - events: `PLAYER_TELEPORT`
-- **Prism**: data (6), events (1), players (8), scheduler (1), server (2), worlds (3), blocks (11), chunks (1), client (4), entities (20), inventories (4), items (2), menu_storage (1), menu_targets (3), network (3), scoreboard (8), hosting (2)
-  - events: `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DISPENSE`, `BLOCK_FADE`, `BLOCK_FERTILIZE`, `BLOCK_FLUID_FLOW`, `BLOCK_FORM`, `BLOCK_IGNITE`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_SPREAD`, `CRAFT_PREPARE`, `ENTITY_BLOCK_FORM`, `ENTITY_CHANGE_BLOCK`, `ENTITY_DAMAGE`, `ENTITY_DROPS`, `ENTITY_EXPLODE`, `ENTITY_PICKUP_ITEM`, `ENTITY_TRANSFORM`, `ENTITY_WORLD_CHANGE`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `INVENTORY_MOVE_ITEM`, `INVENTORY_OPEN`, `ITEM_BREAK`, `LEAVES_DECAY`, `LECTERN_TAKE`, `PLAYER_BED_ENTER`, `PLAYER_BUCKET`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DROP_ITEM`, `PLAYER_EXP_CHANGE`, `PLAYER_HARVEST_BLOCK`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_KICK`, `PLAYER_LEAVE`, `PLAYER_TELEPORT`, `PLAYER_TRADE`, `PORTAL_CREATE`, `PROJECTILE_LAUNCH`, `RAID_TRIGGER`, `SHEEP_DYE_WOOL`, `SIGN_CHANGE`, `SPONGE_ABSORB`, `STRUCTURE_GROW`, `TNT_PRIME`, `VEHICLE_DESTROY`, `VEHICLE_ENTER`, `VEHICLE_EXIT`
-- **ProtocolLib**: data (3), events (1), players (6), server (2), worlds (1), blocks (2), entities (8), network (2), hosting (1)
+- **Prism**: commands (1), data (6), events (1), players (8), scheduler (1), server (2), worlds (3), blocks (11), chunks (1), client (4), entities (20), inventories (4), items (2), menu_storage (1), menu_targets (3), network (3), scoreboard (8), hosting (2)
+  - events: `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DISPENSE`, `BLOCK_FADE`, `BLOCK_FERTILIZE`, `BLOCK_FLUID_FLOW`, `BLOCK_FORM`, `BLOCK_IGNITE`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_SPREAD`, `CRAFT_PREPARE`, `ENTITY_BLOCK_FORM`, `ENTITY_CHANGE_BLOCK`, `ENTITY_DAMAGE`, `ENTITY_EXPLODE`, `ENTITY_PICKUP_ITEM`, `ENTITY_TRANSFORM`, `ENTITY_WORLD_CHANGE`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `INVENTORY_MOVE_ITEM`, `INVENTORY_OPEN`, `ITEM_BREAK`, `LEAVES_DECAY`, `LECTERN_TAKE`, `PLAYER_BED_ENTER`, `PLAYER_BUCKET`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DROP_ITEM`, `PLAYER_EXP_CHANGE`, `PLAYER_HARVEST_BLOCK`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_KICK`, `PLAYER_LEAVE`, `PLAYER_TELEPORT`, `PLAYER_TRADE`, `PORTAL_CREATE`, `PROJECTILE_LAUNCH`, `RAID_TRIGGER`, `SHEEP_DYE_WOOL`, `SIGN_CHANGE`, `SPONGE_ABSORB`, `STRUCTURE_GROW`, `TNT_PRIME`, `VEHICLE_DESTROY`, `VEHICLE_ENTER`, `VEHICLE_EXIT`
+- **ProtocolLib**: commands (1), data (3), events (1), players (6), server (2), worlds (1), blocks (2), entities (9), network (2), hosting (1)
   - events: `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`
-- **RandomTeleport**: data (4), events (1), players (8), scheduler (1), worlds (2), blocks (5), chunks (1), entities (12), network (3), hosting (1)
+- **RandomTeleport**: commands (1), data (4), events (1), players (8), scheduler (1), worlds (2), blocks (5), chunks (1), entities (14), network (3), hosting (1)
   - events: `ENTITY_DAMAGE`, `PLAYER_LEAVE`
-- **SetHome**: players (8), worlds (1), blocks (2), chunks (1), entities (6), network (3)
-- **Simple Voice Chat**: data (3), events (1), players (7), worlds (1), blocks (2), entities (9), network (3), hosting (1)
+- **SetHome**: commands (1), players (8), worlds (1), blocks (2), chunks (1), entities (7), network (3)
+- **Simple Voice Chat**: commands (1), data (3), events (1), players (7), worlds (1), blocks (2), entities (10), network (3), hosting (1)
   - events: `PLAYER_JOIN`, `PLAYER_LEAVE`
 - **SimplePets**: commands (1), data (6), events (1), players (16), scheduler (2), server (1), worlds (3), blocks (3), chunks (2), client (1), entities (22), inventories (6), items (2), menu_storage (1), menu_targets (3), network (3), scoreboard (4), hosting (1)
-  - events: `ANVIL_PREPARE`, `CHUNK_UNLOAD`, `ENTITY_COMBUST`, `ENTITY_DAMAGE`, `ENTITY_SPAWN`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `PLAYER_CHANGE_WORLD`, `PLAYER_CUSTOM_CLICK`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_KICK`, `PLAYER_LEAVE`, `PLAYER_TELEPORT`, `VEHICLE_EXIT`
-- **SkinsRestorer**: commands (1), data (8), events (1), players (19), scheduler (2), server (2), worlds (3), blocks (9), bossbars (6), chunks (2), client (5), entities (24), inventories (5), items (4), menu_storage (1), menu_targets (3), network (4), hosting (1)
-  - events: `ENTITY_SPAWN`, `INVENTORY_CLICK`, `PLAYER_CHANGE_WORLD`, `PLAYER_JOIN`, `PLAYER_MOVE`, `PLAYER_PRE_LOGIN`, `PLAYER_RESOURCE_PACK`, `PLAYER_TELEPORT`
-- **TAB**: data (3), events (1), players (9), server (1), worlds (1), blocks (2), bossbars (8), client (2), entities (11), network (3)
-  - events: `PLAYER_CHANGE_WORLD`, `PLAYER_JOIN`, `PLAYER_LEAVE`
-- **TPort**: data (5), events (1), players (12), scheduler (1), worlds (4), blocks (5), chunks (1), entities (21), inventories (4), items (3), menu_storage (1), menu_targets (3), network (2)
-  - events: `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `PLAYER_COMMAND`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_MOVE`, `PLAYER_RESOURCE_PACK`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`, `PLAYER_TOGGLE_SNEAK`, `VEHICLE_ENTER`, `VEHICLE_EXIT`
-- **Vault**: data (2), events (1), players (4), server (1), worlds (1), blocks (2), entities (7), network (2)
+  - events: `ANVIL_PREPARE`, `CHUNK_UNLOAD`, `ENTITY_COMBUST`, `ENTITY_DAMAGE`, `ENTITY_SPAWN`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `PLAYER_CUSTOM_CLICK`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_KICK`, `PLAYER_LEAVE`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`, `VEHICLE_EXIT`
+- **SkinsRestorer**: commands (3), data (8), events (1), players (19), scheduler (2), server (2), worlds (3), blocks (9), bossbars (6), chunks (2), client (5), entities (27), inventories (5), items (4), menu_storage (1), menu_targets (3), network (4), hosting (1)
+  - events: `ENTITY_SPAWN`, `INVENTORY_CLICK`, `PLAYER_JOIN`, `PLAYER_MOVE`, `PLAYER_PRE_LOGIN`, `PLAYER_RESOURCE_PACK`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`
+- **TAB**: commands (1), data (3), events (1), players (9), server (1), worlds (1), blocks (2), bossbars (8), client (2), entities (13), network (3)
+  - events: `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_RESPAWN`
+- **TPort**: commands (1), data (5), events (1), players (12), scheduler (1), worlds (4), blocks (5), chunks (1), entities (22), inventories (4), items (3), menu_storage (1), menu_targets (3), network (2)
+  - events: `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `PLAYER_COMMAND`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_MOVE`, `PLAYER_RESOURCE_PACK`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`, `PLAYER_TOGGLE_SNEAK`, `VEHICLE_ENTER`, `VEHICLE_EXIT`
+- **Vault**: commands (1), data (2), events (1), players (4), server (1), worlds (1), blocks (2), entities (8), network (2)
   - events: `PLAYER_JOIN`
-- **VeinMiner**: data (6), events (1), players (6), server (1), entities (11), items (3), network (2), hosting (2)
+- **VeinMiner**: data (6), events (1), players (6), server (1), entities (12), items (3), network (2), hosting (2)
   - events: `BLOCK_BREAK`, `BLOCK_DAMAGE`, `BLOCK_DAMAGE_ABORT`, `PLAYER_JOIN`, `PLAYER_LEAVE`
-- **VillagerInABukkit**: data (5), events (1), players (7), worlds (3), blocks (2), entities (17), network (2)
+- **VillagerInABukkit**: commands (1), data (5), events (1), players (7), worlds (3), blocks (2), entities (17), network (2)
   - events: `BLOCK_PRE_DISPENSE`, `ENTITY_SPAWN`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`
 - **VillagersRemember**: data (1), events (1), inventories (1), hosting (1)
-  - events: `BLOCK_DROP`, `BLOCK_FERTILIZE`, `BLOCK_PLACE`, `ENCHANT_ITEM`, `ENTITY_BREED`, `ENTITY_DAMAGE`, `ENTITY_DROPS`, `ENTITY_SPAWN`, `ENTITY_TAME`, `ENTITY_TRANSFORM`, `INVENTORY_OPEN`, `PLAYER_BUCKET`, `PLAYER_FISH`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_STATISTIC`, `PLAYER_TRADE`, `RESOURCES_RELOADED`, `TICK_END`
-- **Vystorm-Core**: commands (2), data (7), events (1), players (29), scheduler (2), server (2), worlds (5), ai (6), blocks (9), bossbars (9), chunks (2), client (6), entities (32), inventories (6), items (5), menu_storage (1), menu_targets (3), network (4), scoreboard (4), hosting (1)
-  - events: `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DAMAGE`, `BLOCK_DAMAGE_ABORT`, `BLOCK_FADE`, `BLOCK_FERTILIZE`, `BLOCK_FLUID_FLOW`, `BLOCK_FORM`, `BLOCK_GROW`, `BLOCK_IGNITE`, `BLOCK_PHYSICS`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_REDSTONE`, `BLOCK_SPREAD`, `CAULDRON_LEVEL_CHANGE`, `CHUNK_LOAD`, `CHUNK_UNLOAD`, `CRAFT_ITEM`, `ENTITY_BREED`, `ENTITY_CHANGE_BLOCK`, `ENTITY_COMBUST`, `ENTITY_DAMAGE`, `ENTITY_DROPS`, `ENTITY_EXPLODE`, `ENTITY_PICKUP_ITEM`, `ENTITY_PORTAL`, `ENTITY_PORTAL_ENTER`, `ENTITY_POTION_EFFECT`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SPAWN`, `FLUID_LEVEL_CHANGE`, `FURNACE_EXTRACT`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `INVENTORY_MOVE_ITEM`, `INVENTORY_OPEN`, `INVENTORY_PICKUP_ITEM`, `INVENTORY_SLOT_CHANGE`, `ITEM_BREAK`, `ITEM_DAMAGE`, `LEAVES_DECAY`, `MOISTURE_CHANGE`, `PLAYER_ARM_SWING`, `PLAYER_BUCKET`, `PLAYER_CHANGE_WORLD`, `PLAYER_CHUNK_SEND`, `PLAYER_COMMAND`, `PLAYER_CUSTOM_CLICK`, `PLAYER_DEATH`, `PLAYER_DROP_ITEM`, `PLAYER_FISH`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_HARVEST_BLOCK`, `PLAYER_INPUT`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_ITEM_CONSUME`, `PLAYER_ITEM_HELD`, `PLAYER_JOIN`, `PLAYER_KICK`, `PLAYER_LEAVE`, `PLAYER_LEVEL_CHANGE`, `PLAYER_LOCALE_CHANGE`, `PLAYER_MOVE`, `PLAYER_PRE_LOGIN`, `PLAYER_RESOURCE_PACK`, `PLAYER_RESPAWN`, `PLAYER_SPAWN_LOCATION`, `PLAYER_STATISTIC`, `PLAYER_SWAP_HANDS`, `PLAYER_TELEPORT`, `PLAYER_TOGGLE_SNEAK`, `PLAYER_USE_UNKNOWN_ENTITY`, `PROJECTILE_LAUNCH`, `SPONGE_ABSORB`, `STRUCTURE_GROW`, `TIME_SKIP`, `VEHICLE_DAMAGE`, `VEHICLE_EXIT`, `WEATHER_CHANGE`, `WORLD_UNLOAD`
-- **WorldEdit**: data (5), events (1), players (7), server (1), worlds (1), blocks (4), chunks (2), entities (16), network (3)
+  - events: `BLOCK_DROP`, `BLOCK_FERTILIZE`, `BLOCK_PLACE`, `ENCHANT_ITEM`, `ENTITY_BREED`, `ENTITY_DAMAGE`, `ENTITY_SPAWN`, `ENTITY_TAME`, `ENTITY_TRANSFORM`, `INVENTORY_OPEN`, `PLAYER_BUCKET`, `PLAYER_FISH`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_STATISTIC`, `PLAYER_TRADE`, `RESOURCES_RELOADED`, `TICK_END`
+- **Vystorm-Core**: commands (3), data (7), events (1), players (29), scheduler (2), server (2), worlds (5), ai (6), blocks (9), bossbars (9), chunks (2), client (6), entities (34), inventories (6), items (5), menu_storage (1), menu_targets (3), network (4), scoreboard (4), hosting (1)
+  - events: `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DAMAGE`, `BLOCK_DAMAGE_ABORT`, `BLOCK_FADE`, `BLOCK_FERTILIZE`, `BLOCK_FLUID_FLOW`, `BLOCK_FORM`, `BLOCK_GROW`, `BLOCK_IGNITE`, `BLOCK_PHYSICS`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_REDSTONE`, `BLOCK_SPREAD`, `CAULDRON_LEVEL_CHANGE`, `CHUNK_LOAD`, `CHUNK_UNLOAD`, `CRAFT_ITEM`, `ENTITIES_LOAD`, `ENTITIES_UNLOAD`, `ENTITY_BREED`, `ENTITY_CHANGE_BLOCK`, `ENTITY_COMBUST`, `ENTITY_DAMAGE`, `ENTITY_EXPLODE`, `ENTITY_PICKUP_ITEM`, `ENTITY_PORTAL`, `ENTITY_PORTAL_ENTER`, `ENTITY_POTION_EFFECT`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SPAWN`, `FLUID_LEVEL_CHANGE`, `FURNACE_EXTRACT`, `INVENTORY_CLICK`, `INVENTORY_CLOSE`, `INVENTORY_DRAG`, `INVENTORY_MOVE_ITEM`, `INVENTORY_OPEN`, `INVENTORY_PICKUP_ITEM`, `INVENTORY_SLOT_CHANGE`, `ITEM_BREAK`, `ITEM_DAMAGE`, `LEAVES_DECAY`, `MOISTURE_CHANGE`, `PLAYER_ARM_SWING`, `PLAYER_BUCKET`, `PLAYER_CHUNK_SEND`, `PLAYER_COMMAND`, `PLAYER_CUSTOM_CLICK`, `PLAYER_DEATH`, `PLAYER_DROP_ITEM`, `PLAYER_FISH`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_HARVEST_BLOCK`, `PLAYER_INPUT`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_ITEM_CONSUME`, `PLAYER_ITEM_HELD`, `PLAYER_JOIN`, `PLAYER_KICK`, `PLAYER_LEAVE`, `PLAYER_LEVEL_CHANGE`, `PLAYER_LOCALE_CHANGE`, `PLAYER_MOVE`, `PLAYER_PRE_LOGIN`, `PLAYER_RESOURCE_PACK`, `PLAYER_RESPAWN`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_SPAWN_LOCATION`, `PLAYER_STATISTIC`, `PLAYER_SWAP_HANDS`, `PLAYER_TELEPORT`, `PLAYER_TOGGLE_SNEAK`, `PLAYER_USE_UNKNOWN_ENTITY`, `PROJECTILE_LAUNCH`, `SPONGE_ABSORB`, `STRUCTURE_GROW`, `TIME_SKIP`, `VEHICLE_DAMAGE`, `VEHICLE_EXIT`, `WEATHER_CHANGE`, `WORLD_UNLOAD`
+- **WorldEdit**: commands (1), data (5), events (1), players (7), server (1), worlds (1), blocks (4), chunks (2), entities (16), network (3)
   - events: `BLOCK_PHYSICS`, `ENTITY_SPAWN`, `PLAYER_COMMAND`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_INTERACT`, `PLAYER_LEAVE`, `PLAYER_TELEPORT`
-- **WorldGuard**: data (7), events (1), players (9), server (2), worlds (2), ai (2), blocks (6), chunks (2), client (2), entities (18), menu_targets (1), network (3), hosting (1)
-  - events: `AREA_EFFECT_CLOUD_APPLY`, `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DAMAGE`, `BLOCK_DISPENSE`, `BLOCK_DISPENSE_ARMOR`, `BLOCK_FADE`, `BLOCK_FERTILIZE`, `BLOCK_FLUID_FLOW`, `BLOCK_FORM`, `BLOCK_GROW`, `BLOCK_IGNITE`, `BLOCK_PHYSICS`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_REDSTONE`, `BLOCK_SPREAD`, `CAULDRON_LEVEL_CHANGE`, `CHUNK_LOAD`, `CHUNK_UNLOAD`, `ENTITY_BLOCK_FORM`, `ENTITY_CHANGE_BLOCK`, `ENTITY_COMBUST`, `ENTITY_DAMAGE`, `ENTITY_DROPS`, `ENTITY_EXPLODE`, `ENTITY_PICKUP_ITEM`, `ENTITY_POTION_EFFECT`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SPAWN`, `ENTITY_TAME`, `ENTITY_TRANSFORM`, `GAMEPLAY_ACTION`, `INVENTORY_CLICK`, `INVENTORY_CREATIVE`, `INVENTORY_DRAG`, `INVENTORY_MOVE_ITEM`, `INVENTORY_OPEN`, `LEAVES_DECAY`, `LECTERN_TAKE`, `LIGHTNING_STRIKE`, `MOISTURE_CHANGE`, `PLAYER_BED_ENTER`, `PLAYER_BUCKET`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_DROP_ITEM`, `PLAYER_FISH`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_ITEM_CONSUME`, `PLAYER_ITEM_HELD`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_MOVE`, `PLAYER_RESPAWN`, `PLAYER_TELEPORT`, `PORTAL_CREATE`, `POTION_SPLASH`, `PRE_CREATURE_SPAWN`, `PROJECTILE_HIT`, `SIGN_CHANGE`, `STRUCTURE_GROW`, `VEHICLE_DAMAGE`, `VEHICLE_DESTROY`, `VEHICLE_ENTER`, `VEHICLE_EXIT`, `VEHICLE_MOVE`, `WEATHER_CHANGE`, `WORLD_UNLOAD`
+- **WorldGuard**: commands (1), data (7), events (1), players (9), server (2), worlds (2), ai (2), blocks (6), chunks (2), client (2), entities (18), menu_targets (1), network (3), hosting (1)
+  - events: `AREA_EFFECT_CLOUD_APPLY`, `BLOCK_BREAK`, `BLOCK_BURN`, `BLOCK_DAMAGE`, `BLOCK_DISPENSE`, `BLOCK_DISPENSE_ARMOR`, `BLOCK_FADE`, `BLOCK_FERTILIZE`, `BLOCK_FLUID_FLOW`, `BLOCK_FORM`, `BLOCK_GROW`, `BLOCK_IGNITE`, `BLOCK_PHYSICS`, `BLOCK_PISTON`, `BLOCK_PLACE`, `BLOCK_REDSTONE`, `BLOCK_SPREAD`, `CAULDRON_LEVEL_CHANGE`, `CHUNK_LOAD`, `CHUNK_UNLOAD`, `ENTITY_BLOCK_FORM`, `ENTITY_CHANGE_BLOCK`, `ENTITY_COMBUST`, `ENTITY_DAMAGE`, `ENTITY_EXPLODE`, `ENTITY_PICKUP_ITEM`, `ENTITY_POTION_EFFECT`, `ENTITY_REGAIN_HEALTH`, `ENTITY_SPAWN`, `ENTITY_TAME`, `ENTITY_TRANSFORM`, `GAMEPLAY_ACTION`, `INVENTORY_CLICK`, `INVENTORY_CREATIVE`, `INVENTORY_DRAG`, `INVENTORY_MOVE_ITEM`, `INVENTORY_OPEN`, `LEAVES_DECAY`, `LECTERN_TAKE`, `LIGHTNING_STRIKE`, `MOISTURE_CHANGE`, `PLAYER_BED_ENTER`, `PLAYER_BUCKET`, `PLAYER_CHAT`, `PLAYER_COMMAND`, `PLAYER_DEATH`, `PLAYER_DROP_ITEM`, `PLAYER_FISH`, `PLAYER_FOOD_LEVEL_CHANGE`, `PLAYER_GAME_MODE_CHANGE`, `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_ITEM_CONSUME`, `PLAYER_ITEM_HELD`, `PLAYER_JOIN`, `PLAYER_LEAVE`, `PLAYER_LOGIN`, `PLAYER_MOVE`, `PLAYER_RESPAWN_LOCATION`, `PLAYER_TELEPORT`, `PORTAL_CREATE`, `POTION_SPLASH`, `PRE_CREATURE_SPAWN`, `PROJECTILE_HIT`, `SIGN_CHANGE`, `STRUCTURE_GROW`, `VEHICLE_DAMAGE`, `VEHICLE_DESTROY`, `VEHICLE_ENTER`, `VEHICLE_EXIT`, `VEHICLE_MOVE`, `WEATHER_CHANGE`, `WORLD_UNLOAD`
 
 ## Interfaces
 
 | Interface | Tier | Functions the layer calls | Plugins of the set that reach it |
 |---|---|---|---|
-| `commands` | core | 8 of 13 | 17 of 52 |
+| `commands` | core | 12 of 19 | 43 of 52 |
 | `data` | core | 18 of 24 | 50 of 52 |
-| `events` | core | 2 of 8 | 46 of 52 |
+| `events` | core | 3 of 10 | 46 of 52 |
 | `lifecycle` | core | 1 of 6 | 0 of 52 |
-| `players` | core | 53 of 60 | 48 of 52 |
-| `scheduler` | core | 4 of 5 | 32 of 52 |
-| `server` | core | 26 of 34 | 27 of 52 |
+| `players` | core | 54 of 65 | 48 of 52 |
+| `scheduler` | core | 4 of 5 | 31 of 52 |
+| `server` | core | 26 of 37 | 27 of 52 |
 | `worlds` | core | 53 of 56 | 45 of 52 |
-| `advancements` | common | 5 of 6 | 1 of 52 |
-| `ai` | common | 17 of 18 | 4 of 52 |
+| `advancements` | common | 5 of 6 | 0 of 52 |
+| `ai` | common | 17 of 18 | 3 of 52 |
 | `audio` | common | 11 of 13 | 0 of 52 |
-| `blocks` | common | 32 of 42 | 44 of 52 |
+| `blocks` | common | 32 of 43 | 44 of 52 |
 | `bossbars` | common | 12 of 12 | 13 of 52 |
-| `chunks` | common | 18 of 21 | 33 of 52 |
-| `client` | common | 34 of 44 | 22 of 52 |
-| `entities` | common | 51 of 55 | 48 of 52 |
+| `chunks` | common | 19 of 23 | 33 of 52 |
+| `client` | common | 34 of 44 | 21 of 52 |
+| `entities` | common | 54 of 56 | 48 of 52 |
 | `fakeplayers` | common | 3 of 3 | 0 of 52 |
-| `inventories` | common | 31 of 36 | 24 of 52 |
-| `items` | common | 8 of 26 | 28 of 52 |
+| `interop` | common | 0 of 7 | 0 of 52 |
+| `inventories` | common | 35 of 40 | 23 of 52 |
+| `items` | common | 8 of 26 | 27 of 52 |
 | `loot` | common | 1 of 1 | 0 of 52 |
 | `maps` | common | 6 of 6 | 0 of 52 |
-| `menu_storage` | common | 5 of 5 | 19 of 52 |
-| `menu_targets` | common | 7 of 7 | 25 of 52 |
+| `menu_storage` | common | 2 of 5 | 18 of 52 |
+| `menu_targets` | common | 7 of 7 | 24 of 52 |
 | `network` | common | 20 of 24 | 49 of 52 |
-| `raids` | common | 4 of 4 | 1 of 52 |
-| `recipes` | common | 9 of 9 | 7 of 52 |
-| `scoreboard` | common | 22 of 22 | 12 of 52 |
-| `services` | common | 18 of 22 | 0 of 52 |
+| `raids` | common | 4 of 4 | 0 of 52 |
+| `recipes` | common | 9 of 9 | 6 of 52 |
+| `scoreboard` | common | 22 of 22 | 11 of 52 |
+| `services` | common | 18 of 24 | 0 of 52 |
 | `slots` | common | 3 of 7 | 0 of 52 |
-| `structures` | common | 8 of 9 | 0 of 52 |
+| `structures` | common | 8 of 12 | 0 of 52 |
 | `translations` | common | 0 of 4 | 0 of 52 |
 | `trim` | common | 0 of 18 | 0 of 52 |
 | `worldgen` | common | 1 of 1 | 0 of 52 |
 | `bedrock` | extension | 0 of 2 | 0 of 52 |
-| `hosting` | extension | 4 of 7 | 31 of 52 |
+| `hosting` | extension | 4 of 13 | 30 of 52 |
 
 ## Event kinds
 
@@ -220,132 +222,126 @@ Native event kinds by the number of plugins of the set that listen to one of the
 
 | Kind | Plugins | Bukkit events |
 |---|---|---|
-| `PLAYER_JOIN` | 42 | PlayerJoinEvent |
-| `PLAYER_LEAVE` | 38 | PlayerQuitEvent |
+| `PLAYER_JOIN` | 41 | PlayerJoinEvent |
+| `PLAYER_LEAVE` | 37 | PlayerQuitEvent |
 | `PLAYER_INTERACT` | 24 | PlayerInteractEvent |
-| `PLAYER_TELEPORT` | 23 | PlayerTeleportEvent |
-| `INVENTORY_CLICK` | 21 | CartographyItemEvent, InventoryClickEvent, SmithItemEvent |
-| `ENTITY_SPAWN` | 19 | CreatureSpawnEvent, EntitySpawnEvent, ItemSpawnEvent, VehicleCreateEvent |
+| `PLAYER_TELEPORT` | 22 | PlayerTeleportEvent |
+| `INVENTORY_CLICK` | 20 | CartographyItemEvent, InventoryClickEvent, SmithItemEvent |
+| `ENTITY_SPAWN` | 18 | CreatureSpawnEvent, EntitySpawnEvent, ItemSpawnEvent, VehicleCreateEvent |
 | `BLOCK_PLACE` | 17 | BlockMultiPlaceEvent, BlockPlaceEvent |
-| `ENTITY_DAMAGE` | 17 | EntityDamageByEntityEvent, EntityDamageEvent |
-| `PLAYER_CHANGE_WORLD` | 17 | PlayerChangedWorldEvent |
-| `PLAYER_MOVE` | 17 | PlayerMoveEvent |
-| `INVENTORY_CLOSE` | 16 | InventoryCloseEvent |
-| `BLOCK_BREAK` | 15 | BlockBreakEvent |
-| `PLAYER_CHAT` | 15 | AsyncChatDecorateEvent, AsyncChatEvent, AsyncPlayerChatEvent, ChatEvent, PlayerChatEvent |
-| `PLAYER_COMMAND` | 15 | AsyncChatCommandDecorateEvent, PlayerCommandPreprocessEvent |
-| `INVENTORY_DRAG` | 14 | InventoryDragEvent |
-| `PLAYER_INTERACT_ENTITY` | 14 | PlayerInteractAtEntityEvent, PlayerInteractEntityEvent |
-| `PLAYER_RESPAWN` | 14 | ArrowBodyCountChangeEvent, PlayerPostRespawnEvent, PlayerRespawnEvent |
-| `ENTITY_EXPLODE` | 13 | BlockExplodeEvent, EntityExplodeEvent |
-| `PLAYER_DEATH` | 12 | PlayerDeathEvent |
-| `ENTITY_CHANGE_BLOCK` | 11 | EntityChangeBlockEvent |
+| `PLAYER_RESPAWN` | 17 | ArrowBodyCountChangeEvent, PlayerChangedWorldEvent, PlayerPostRespawnEvent |
+| `ENTITY_DAMAGE` | 16 | EntityDamageByEntityEvent, EntityDamageEvent |
+| `PLAYER_MOVE` | 16 | PlayerMoveEvent |
+| `INVENTORY_CLOSE` | 15 | InventoryCloseEvent |
+| `BLOCK_BREAK` | 14 | BlockBreakEvent |
+| `PLAYER_CHAT` | 14 | AsyncChatDecorateEvent, AsyncChatEvent, AsyncPlayerChatEvent, ChatEvent, PlayerChatEvent |
+| `PLAYER_COMMAND` | 14 | PlayerCommandPreprocessEvent |
+| `INVENTORY_DRAG` | 13 | InventoryDragEvent |
+| `PLAYER_INTERACT_ENTITY` | 13 | PlayerInteractAtEntityEvent, PlayerInteractEntityEvent |
+| `PLAYER_RESPAWN_LOCATION` | 13 | PlayerRespawnEvent |
+| `ENTITY_EXPLODE` | 12 | BlockExplodeEvent, EntityExplodeEvent |
 | `INVENTORY_OPEN` | 11 | InventoryOpenEvent |
-| `BLOCK_PISTON` | 10 | BlockPistonExtendEvent, BlockPistonRetractEvent |
-| `ENTITY_DROPS` | 10 | EntityDeathEvent |
+| `PLAYER_DEATH` | 11 | PlayerDeathEvent |
+| `ENTITY_CHANGE_BLOCK` | 10 | EntityChangeBlockEvent |
 | `PLAYER_LOGIN` | 10 | AsyncPlayerConnectionConfigureEvent, PlayerConnectionInitialConfigureEvent, PlayerConnectionValidateLoginEvent, PlayerLinksSendEvent, PlayerLoginEvent, PlayerServerFullCheckEvent and 1 more |
 | `PLAYER_PRE_LOGIN` | 10 | AsyncPlayerPreLoginEvent, PlayerHandshakeEvent, PlayerPreLoginEvent |
 | `BLOCK_BURN` | 9 | BlockBurnEvent |
-| `BLOCK_FLUID_FLOW` | 9 | BlockFromToEvent |
-| `CHUNK_LOAD` | 9 | ChunkLoadEvent, ChunkPopulateEvent, EntitiesLoadEvent |
-| `PLAYER_DROP_ITEM` | 9 | PlayerDropItemEvent |
-| `ENTITY_PICKUP_ITEM` | 8 | EntityPickupItemEvent, PlayerAttemptPickupItemEvent |
+| `BLOCK_PISTON` | 9 | BlockPistonExtendEvent, BlockPistonRetractEvent |
+| `BLOCK_FLUID_FLOW` | 8 | BlockFromToEvent |
 | `ENTITY_PORTAL` | 8 | EntityPortalEvent, PlayerPortalEvent |
-| `PLAYER_BUCKET` | 8 | PlayerBucketEmptyEvent, PlayerBucketFillEvent |
+| `PLAYER_DROP_ITEM` | 8 | PlayerDropItemEvent |
 | `PLAYER_GAME_MODE_CHANGE` | 8 | PlayerGameModeChangeEvent |
-| `STRUCTURE_GROW` | 8 | StructureGrowEvent |
-| `CHUNK_UNLOAD` | 7 | ChunkUnloadEvent, EntitiesUnloadEvent |
-| `ENTITY_REGAIN_HEALTH` | 7 | EntityRegainHealthEvent |
+| `CHUNK_LOAD` | 7 | ChunkLoadEvent, ChunkPopulateEvent |
+| `ENTITY_PICKUP_ITEM` | 7 | EntityPickupItemEvent, PlayerAttemptPickupItemEvent |
 | `INVENTORY_MOVE_ITEM` | 7 | InventoryMoveItemEvent, PrepareHopperTransferEvent |
-| `LEAVES_DECAY` | 7 | LeavesDecayEvent |
-| `PLAYER_FISH` | 7 | PlayerFishEvent |
-| `PLAYER_FOOD_LEVEL_CHANGE` | 7 | FoodLevelChangeEvent |
-| `PLAYER_ITEM_HELD` | 7 | PlayerItemHeldEvent |
-| `VEHICLE_EXIT` | 7 | EntityDismountEvent, VehicleExitEvent |
+| `PLAYER_BUCKET` | 7 | PlayerBucketEmptyEvent, PlayerBucketFillEvent |
+| `STRUCTURE_GROW` | 7 | StructureGrowEvent |
 | `WORLD_UNLOAD` | 7 | WorldUnloadEvent |
-| `BLOCK_DAMAGE` | 6 | BlockDamageEvent |
 | `BLOCK_FADE` | 6 | BlockFadeEvent |
-| `BLOCK_FERTILIZE` | 6 | BlockFertilizeEvent |
 | `BLOCK_FORM` | 6 | BlockFormEvent |
 | `BLOCK_IGNITE` | 6 | BlockIgniteEvent |
 | `BLOCK_SPREAD` | 6 | BlockSpreadEvent |
-| `CRAFT_ITEM` | 6 | CraftItemEvent, ItemCraftedEvent |
-| `ENTITY_COMBUST` | 6 | EntityCombustByBlockEvent, EntityCombustByEntityEvent, EntityCombustEvent |
-| `PROJECTILE_LAUNCH` | 6 | PlayerLaunchProjectileEvent, ProjectileLaunchEvent |
+| `CHUNK_UNLOAD` | 6 | ChunkUnloadEvent |
+| `ENTITY_REGAIN_HEALTH` | 6 | EntityRegainHealthEvent |
+| `LEAVES_DECAY` | 6 | LeavesDecayEvent |
+| `PLAYER_FISH` | 6 | PlayerFishEvent |
+| `PLAYER_FOOD_LEVEL_CHANGE` | 6 | FoodLevelChangeEvent |
+| `PLAYER_ITEM_HELD` | 6 | PlayerItemHeldEvent |
 | `SIGN_CHANGE` | 6 | SignChangeEvent |
-| `VEHICLE_ENTER` | 6 | EntityMountEvent, VehicleEnterEvent |
-| `ANVIL_PREPARE` | 5 | PrepareAnvilEvent |
-| `BLOCK_PHYSICS` | 5 | BlockPhysicsEvent |
+| `VEHICLE_EXIT` | 6 | EntityDismountEvent, VehicleExitEvent |
+| `BLOCK_DAMAGE` | 5 | BlockDamageEvent |
+| `BLOCK_FERTILIZE` | 5 | BlockFertilizeEvent |
 | `BLOCK_REDSTONE` | 5 | BlockRedstoneEvent |
+| `CRAFT_ITEM` | 5 | CraftItemEvent |
+| `ENTITIES_LOAD` | 5 | EntitiesLoadEvent |
 | `ENTITY_BLOCK_FORM` | 5 | EntityBlockFormEvent |
-| `ENTITY_TAME` | 5 | EntityTameEvent |
-| `ENTITY_TARGET` | 5 | EntityTargetEvent, EntityTargetLivingEntityEvent |
+| `ENTITY_COMBUST` | 5 | EntityCombustByBlockEvent, EntityCombustByEntityEvent, EntityCombustEvent |
 | `ENTITY_TRANSFORM` | 5 | EntityTransformEvent |
-| `ITEM_BREAK` | 5 | PlayerItemBreakEvent |
+| `GAMEPLAY_ACTION` | 5 | EntityAttemptSpinAttackEvent, EntityInteractEvent, PlayerFailMoveEvent, PlayerVelocityEvent |
 | `LECTERN_TAKE` | 5 | PlayerTakeLecternBookEvent |
-| `PLAYER_EXP_CHANGE` | 5 | PlayerExpChangeEvent |
-| `PLAYER_ITEM_CONSUME` | 5 | PlayerItemConsumeEvent |
 | `PORTAL_CREATE` | 5 | PortalCreateEvent |
-| `WEATHER_CHANGE` | 5 | ThunderChangeEvent, WeatherChangeEvent |
+| `PROJECTILE_LAUNCH` | 5 | PlayerLaunchProjectileEvent, ProjectileLaunchEvent |
+| `VEHICLE_ENTER` | 5 | EntityMountEvent, VehicleEnterEvent |
+| `ANVIL_PREPARE` | 4 | PrepareAnvilEvent |
 | `BLOCK_DISPENSE` | 4 | BlockDispenseEvent |
 | `BLOCK_GROW` | 4 | BlockGrowEvent |
-| `CRAFT_PREPARE` | 4 | PrepareItemCraftEvent |
-| `ENTITY_BREED` | 4 | EntityBreedEvent |
-| `ENTITY_POTION_EFFECT` | 4 | EntityPotionEffectEvent |
-| `ENTITY_WORLD_CHANGE` | 4 | EntityAddToWorldEvent, EntityRemoveEvent, EntityRemoveFromWorldEvent |
-| `FURNACE_BURN` | 4 | FurnaceBurnEvent |
-| `FURNACE_SMELT` | 4 | FurnaceSmeltEvent |
-| `GAMEPLAY_ACTION` | 4 | EntityAttemptSpinAttackEvent, EntityInteractEvent, PlayerFailMoveEvent, PlayerVelocityEvent |
-| `ITEM_DAMAGE` | 4 | EntityDamageItemEvent, PlayerItemDamageEvent |
-| `PLAYER_ADVANCEMENT_DONE` | 4 | PlayerAdvancementDoneEvent |
-| `PLAYER_BED_ENTER` | 4 | PlayerBedEnterEvent |
+| `BLOCK_PHYSICS` | 4 | BlockPhysicsEvent |
+| `ENTITY_TAME` | 4 | EntityTameEvent |
+| `ENTITY_TARGET` | 4 | EntityTargetEvent, EntityTargetLivingEntityEvent |
+| `ITEM_BREAK` | 4 | PlayerItemBreakEvent |
+| `PLAYER_EXP_CHANGE` | 4 | PlayerExpChangeEvent |
+| `PLAYER_ITEM_CONSUME` | 4 | PlayerItemConsumeEvent |
 | `PLAYER_KICK` | 4 | PlayerKickEvent |
 | `PLAYER_RESOURCE_PACK` | 4 | PlayerResourcePackStatusEvent |
-| `PLAYER_TOGGLE_SNEAK` | 4 | PlayerToggleSneakEvent |
-| `POTION_SPLASH` | 4 | PotionSplashEvent |
 | `RESOURCES_RELOADED` | 4 | ServerResourcesReloadedEvent |
 | `VEHICLE_DAMAGE` | 4 | VehicleDamageEvent |
 | `VEHICLE_DESTROY` | 4 | VehicleDestroyEvent |
-| `BLOCK_DAMAGE_ABORT` | 3 | BlockDamageAbortEvent |
+| `WEATHER_CHANGE` | 4 | ThunderChangeEvent, WeatherChangeEvent |
 | `BLOCK_PRE_DISPENSE` | 3 | BlockPreDispenseEvent |
-| `BREW` | 3 | BrewEvent |
-| `CAULDRON_LEVEL_CHANGE` | 3 | CauldronLevelChangeEvent |
-| `ENTITY_SHOOT_BOW` | 3 | EntityShootBowEvent |
-| `INVENTORY_CREATIVE` | 3 | InventoryCreativeEvent |
+| `CRAFT_PREPARE` | 3 | PrepareItemCraftEvent |
+| `ENTITIES_UNLOAD` | 3 | EntitiesUnloadEvent |
+| `ENTITY_BREED` | 3 | EntityBreedEvent |
+| `ENTITY_POTION_EFFECT` | 3 | EntityPotionEffectEvent |
+| `ENTITY_WORLD_CHANGE` | 3 | EntityAddToWorldEvent, EntityRemoveEvent, EntityRemoveFromWorldEvent |
+| `FURNACE_BURN` | 3 | FurnaceBurnEvent |
+| `FURNACE_SMELT` | 3 | FurnaceSmeltEvent |
+| `ITEM_DAMAGE` | 3 | EntityDamageItemEvent, PlayerItemDamageEvent |
 | `PLAYER_ADVANCEMENT_CRITERION` | 3 | PlayerAdvancementCriterionGrantEvent |
-| `PLAYER_ARM_SWING` | 3 | PlayerAnimationEvent, PlayerArmSwingEvent |
+| `PLAYER_ADVANCEMENT_DONE` | 3 | PlayerAdvancementDoneEvent |
+| `PLAYER_BED_ENTER` | 3 | PlayerBedEnterEvent |
 | `PLAYER_CUSTOM_CLICK` | 3 | PlayerCustomClickEvent |
-| `PLAYER_HARVEST_BLOCK` | 3 | PlayerHarvestBlockEvent |
-| `PLAYER_LEVEL_CHANGE` | 3 | PlayerLevelChangeEvent |
 | `PLAYER_LOCALE_CHANGE` | 3 | PlayerLocaleChangeEvent |
 | `PLAYER_SPAWN_LOCATION` | 3 | AsyncPlayerSpawnLocationEvent, PlayerSpawnLocationEvent |
 | `PLAYER_STATISTIC` | 3 | PlayerStatisticIncrementEvent |
-| `PLAYER_SWAP_HANDS` | 3 | PlayerSwapHandItemsEvent |
-| `PLAYER_TRADE` | 3 | PlayerPurchaseEvent, PlayerTradeEvent |
-| `PREPARE_RESULT` | 3 | PrepareGrindstoneEvent, PrepareInventoryResultEvent, PrepareResultEvent, PrepareSmithingEvent |
+| `PLAYER_TOGGLE_SNEAK` | 3 | PlayerToggleSneakEvent |
+| `POTION_SPLASH` | 3 | PotionSplashEvent |
 | `PRE_CREATURE_SPAWN` | 3 | PreCreatureSpawnEvent, PreSpawnerSpawnEvent |
-| `PROJECTILE_HIT` | 3 | ProjectileHitEvent |
+| `BLOCK_DAMAGE_ABORT` | 2 | BlockDamageAbortEvent |
 | `BLOCK_DISPENSE_ARMOR` | 2 | BlockDispenseArmorEvent |
-| `BLOCK_DROP` | 2 | BlockDropItemEvent |
-| `BREWING_FUEL` | 2 | BrewingStandFuelEvent |
+| `BREW` | 2 | BrewEvent |
 | `CAMPFIRE_COOK` | 2 | BlockCookEvent |
 | `CAMPFIRE_START` | 2 | CampfireStartEvent |
+| `CAULDRON_LEVEL_CHANGE` | 2 | CauldronLevelChangeEvent |
 | `CRAFTER_CRAFT` | 2 | CrafterCraftEvent |
-| `ENCHANT_ITEM` | 2 | EnchantItemEvent |
 | `ENTITY_PORTAL_ENTER` | 2 | EntityPortalEnterEvent |
+| `ENTITY_SHOOT_BOW` | 2 | EntityShootBowEvent |
 | `GENERIC_GAME_EVENT` | 2 | GenericGameEvent |
+| `INVENTORY_CREATIVE` | 2 | InventoryCreativeEvent |
 | `INVENTORY_PICKUP_ITEM` | 2 | InventoryPickupItemEvent |
 | `INVENTORY_SLOT_CHANGE` | 2 | PlayerInventorySlotChangeEvent |
 | `ITEM_DESPAWN` | 2 | ItemDespawnEvent |
 | `MOISTURE_CHANGE` | 2 | MoistureChangeEvent |
-| `NOTE_PLAY` | 2 | NotePlayEvent |
-| `PLAYER_BED_LEAVE` | 2 | PlayerBedLeaveEvent |
+| `PLAYER_ARM_SWING` | 2 | PlayerAnimationEvent, PlayerArmSwingEvent |
+| `PLAYER_HARVEST_BLOCK` | 2 | PlayerHarvestBlockEvent |
 | `PLAYER_ITEM_MEND` | 2 | PlayerItemMendEvent |
+| `PLAYER_LEVEL_CHANGE` | 2 | PlayerLevelChangeEvent |
 | `PLAYER_PICKUP_ARROW` | 2 | PlayerPickupArrowEvent |
-| `PLAYER_PICK_BLOCK` | 2 | PlayerPickBlockEvent, PlayerPickItemEvent |
-| `PLAYER_TOGGLE_SPRINT` | 2 | PlayerToggleSprintEvent |
+| `PLAYER_SWAP_HANDS` | 2 | PlayerSwapHandItemsEvent |
 | `PLAYER_TRACK_ENTITY` | 2 | PlayerTrackEntityEvent |
+| `PLAYER_TRADE` | 2 | PlayerPurchaseEvent, PlayerTradeEvent |
 | `PLAYER_USE_UNKNOWN_ENTITY` | 2 | PlayerUseUnknownEntityEvent |
+| `PREPARE_RESULT` | 2 | PrepareGrindstoneEvent, PrepareInventoryResultEvent, PrepareResultEvent, PrepareSmithingEvent |
+| `PROJECTILE_HIT` | 2 | ProjectileHitEvent |
 | `RECIPE_DISCOVER` | 2 | PlayerRecipeDiscoverEvent |
 | `SHEEP_DYE_WOOL` | 2 | SheepDyeWoolEvent |
 | `SPONGE_ABSORB` | 2 | SpongeAbsorbEvent |
@@ -354,38 +350,32 @@ Native event kinds by the number of plugins of the set that listen to one of the
 | `VEHICLE_MOVE` | 2 | VehicleMoveEvent |
 | `AREA_EFFECT_CLOUD_APPLY` | 1 | AreaEffectCloudApplyEvent |
 | `ARMOR_CHANGE` | 1 | PlayerArmorChangeEvent |
-| `BEACON_APPLY_EFFECT` | 1 | BeaconEffectEvent |
 | `BEACON_DEACTIVATE` | 1 | BeaconDeactivatedEvent |
-| `BELL_RING` | 1 | BellRingEvent |
 | `BLOCK_CAN_BUILD` | 1 | BlockCanBuildEvent |
+| `BLOCK_DROP` | 1 | BlockDropItemEvent |
 | `BLOCK_RECEIVE_GAME_EVENT` | 1 | BlockReceiveGameEvent |
-| `BREWING_START` | 1 | BrewingStartEvent |
+| `BREWING_FUEL` | 1 | BrewingStandFuelEvent |
+| `ENCHANT_ITEM` | 1 | EnchantItemEvent |
 | `ENCHANT_PREPARE` | 1 | PrepareItemEnchantEvent |
-| `ENTITY_DROP_ITEM` | 1 | EntityDropItemEvent |
-| `ENTITY_INSIDE_BLOCK` | 1 | EntityInsideBlockEvent |
-| `ENTITY_MOVE` | 1 | EntityMoveEvent |
 | `ENTITY_PORTAL_EXIT` | 1 | EntityPortalExitEvent |
 | `ENTITY_PORTAL_READY` | 1 | EntityPortalReadyEvent |
-| `ENTITY_RESURRECT` | 1 | EntityResurrectEvent |
-| `ENTITY_TOGGLE` | 1 | EntityToggleGlideEvent, EntityToggleSitEvent, EntityToggleSwimEvent |
-| `EQUIPMENT_CHANGE` | 1 | EntityEquipmentChangedEvent |
 | `FLUID_LEVEL_CHANGE` | 1 | FluidLevelChangeEvent |
 | `FURNACE_EXTRACT` | 1 | FurnaceExtractEvent |
 | `FURNACE_START_SMELT` | 1 | FurnaceStartSmeltEvent, InventoryBlockStartEvent |
+| `GAME_RULE_CHANGE` | 1 | WorldGameRuleChangeEvent |
 | `LIGHTNING_STRIKE` | 1 | LightningStrikeEvent |
 | `MENU_SELECT` | 1 | PlayerLoomPatternSelectEvent, PlayerStonecutterRecipeSelectEvent |
-| `PLAYER_ATTACK_ENTITY` | 1 | PrePlayerAttackEntityEvent |
+| `NOTE_PLAY` | 1 | NotePlayEvent |
+| `PLAYER_BED_LEAVE` | 1 | PlayerBedLeaveEvent |
 | `PLAYER_CHUNK_SEND` | 1 | PlayerChunkLoadEvent, PlayerChunkUnloadEvent |
 | `PLAYER_CLIENT_LOADED` | 1 | PlayerClientLoadedWorldEvent |
 | `PLAYER_EDIT_BOOK` | 1 | PlayerEditBookEvent |
 | `PLAYER_EGG_THROW` | 1 | PlayerEggThrowEvent |
 | `PLAYER_INPUT` | 1 | PlayerInputEvent |
-| `PLAYER_PICK_ENTITY` | 1 | PlayerPickEntityEvent |
+| `PLAYER_PICK_BLOCK` | 1 | PlayerPickBlockEvent, PlayerPickItemEvent |
 | `PLAYER_RECIPE_BOOK_CLICK` | 1 | PlayerRecipeBookClickEvent |
 | `PLAYER_RECIPE_BOOK_SETTINGS` | 1 | PlayerRecipeBookSettingsChangeEvent |
-| `PLAYER_SHEAR_BLOCK` | 1 | PlayerShearBlockEvent |
-| `PLAYER_TOGGLE_FLIGHT` | 1 | PlayerToggleFlightEvent |
-| `RAID_FINISH` | 1 | RaidFinishEvent |
+| `PLAYER_TOGGLE_SPRINT` | 1 | PlayerToggleSprintEvent |
 | `RAID_TRIGGER` | 1 | RaidTriggerEvent |
 | `SERVER_COMMAND` | 1 | RemoteServerCommandEvent, ServerCommandEvent |
 | `TICK_END` | 1 | ServerTickEndEvent |
@@ -393,8 +383,10 @@ Native event kinds by the number of plugins of the set that listen to one of the
 | `UNKNOWN_COMMAND` | 1 | UnknownCommandEvent |
 | `ANVIL_DAMAGE` | 0 | AnvilDamagedEvent |
 | `BEACON_ACTIVATE` | 0 | BeaconActivatedEvent |
+| `BEACON_APPLY_EFFECT` | 0 | BeaconEffectEvent |
 | `BEACON_EFFECT` | 0 | PlayerChangeBeaconEffectEvent |
 | `BELL_RESONATE` | 0 | BellResonateEvent, BellRevealRaiderEvent |
+| `BELL_RING` | 0 | BellRingEvent |
 | `BLOCK_BREAK_BLOCK` | 0 | BlockBreakBlockEvent |
 | `BLOCK_BREAK_PROGRESS` | 0 | BlockBreakProgressUpdateEvent |
 | `BLOCK_DESTROY` | 0 | BlockDestroyEvent |
@@ -404,32 +396,45 @@ Native event kinds by the number of plugins of the set that listen to one of the
 | `BORDER_CENTER_CHANGE` | 0 | WorldBorderCenterChangeEvent |
 | `BORDER_SIZE_CHANGE` | 0 | WorldBorderBoundsChangeEvent |
 | `BORDER_SIZE_FINISH` | 0 | WorldBorderBoundsChangeFinishEvent |
+| `BREWING_START` | 0 | BrewingStartEvent |
 | `BUNDLE_SELECT` | 0 | PlayerBundleItemSelectEvent |
 | `CLIENT_TICK_END` | 0 | ClientTickEndEvent |
-| `COMPOST_ITEM` | 0 | CompostItemEvent |
+| `COMPOST_ITEM` | 0 | CompostItemEvent, EntityCompostItemEvent |
 | `DIFFICULTY_CHANGE` | 0 | WorldDifficultyChangeEvent |
 | `DRAGON_EGG_FORM` | 0 | DragonEggFormEvent |
 | `ENDERMAN_ATTACK_PLAYER` | 0 | EndermanAttackPlayerEvent |
 | `ENTITY_AIR_CHANGE` | 0 | EntityAirChangeEvent |
 | `ENTITY_COLLIDE` | 0 | EntityCollideWithEntityEvent |
+| `ENTITY_DROP_ITEM` | 0 | EntityDropItemEvent |
 | `ENTITY_EFFECT_TICK` | 0 | EntityEffectTickEvent |
 | `ENTITY_EXHAUSTION` | 0 | EntityExhaustionEvent |
+| `ENTITY_INSIDE_BLOCK` | 0 | EntityInsideBlockEvent |
 | `ENTITY_JUMP` | 0 | EntityJumpEvent |
+| `ENTITY_LOAD_CROSSBOW` | 0 | EntityLoadCrossbowEvent |
 | `ENTITY_MERGE` | 0 | ExperienceOrbMergeEvent, ItemMergeEvent |
+| `ENTITY_MOVE` | 0 | EntityMoveEvent |
 | `ENTITY_PATHFIND` | 0 | EntityPathfindEvent |
-| `GAME_RULE_CHANGE` | 0 | WorldGameRuleChangeEvent |
+| `ENTITY_RESURRECT` | 0 | EntityResurrectEvent |
+| `ENTITY_TOGGLE` | 0 | EntityToggleGlideEvent, EntityToggleSitEvent, EntityToggleSwimEvent |
+| `EQUIPMENT_CHANGE` | 0 | EntityEquipmentChangedEvent |
 | `HOPPER_SEARCH` | 0 | HopperInventorySearchEvent |
 | `LECTERN_INSERT` | 0 | PlayerInsertLecternBookEvent |
 | `LECTERN_PAGE` | 0 | PlayerLecternPageChangeEvent |
 | `LOOT_GENERATE` | 0 | LootGenerateEvent |
 | `PLAYER_ADVANCEMENT_CRITERION_REVOKE` | 0 | PlayerAdvancementCriterionRevokeEvent |
 | `PLAYER_ADVANCEMENT_REVOKE` | 0 | PlayerAdvancementRevokeEvent |
+| `PLAYER_ATTACK_ENTITY` | 0 | PrePlayerAttackEntityEvent |
 | `PLAYER_CLIENT_OPTIONS` | 0 | PlayerChangedMainHandEvent, PlayerClientOptionsChangeEvent |
 | `PLAYER_CONNECTION_CLOSE` | 0 | PlayerConnectionCloseEvent |
 | `PLAYER_ITEM_FRAME_CHANGE` | 0 | PlayerItemFrameChangeEvent |
 | `PLAYER_NATURAL_SPAWN` | 0 | PlayerNaturallySpawnCreaturesEvent |
+| `PLAYER_PICK_ENTITY` | 0 | PlayerPickEntityEvent |
+| `PLAYER_SHEAR_BLOCK` | 0 | PlayerShearBlockEvent |
 | `PLAYER_SPAWN_CHANGE` | 0 | PlayerSpawnChangeEvent |
+| `PLAYER_TOGGLE_FLIGHT` | 0 | PlayerToggleFlightEvent |
 | `PLAYER_UNTRACK_ENTITY` | 0 | PlayerUntrackEntityEvent |
+| `POTION_WATER_SPLASH` | 0 | WaterBottleSplashEvent |
+| `RAID_FINISH` | 0 | RaidFinishEvent |
 | `RAID_SPAWN_WAVE` | 0 | RaidSpawnWaveEvent |
 | `RAID_STOP` | 0 | RaidStopEvent |
 | `SCULK_BLOOM` | 0 | SculkBloomEvent |
@@ -458,9 +463,13 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | Function | Plugins | Bukkit API |
 |---|---|---|
 | `add` | 1 | PaperRegistrar.register, PluginManager.enablePlugin |
-| `run` | 10 | Datapack.setEnabled, LivingEntity.setWaypointColor, LivingEntity.setWaypointStyle, LivingEntity.waypoint, Player.chat, Player.command, Player.performCommand, Player.setSpectatorTarget and 10 more |
+| `answer` | 41 | RemoteConsoleCommandSender.append, RemoteConsoleCommandSender.fail, RemoteConsoleCommandSender.sendBungee, RemoteConsoleCommandSender.sendMessage |
+| `hold_answer` | 0 | PaperRegistrar.dispatchOnMain, PaperRegistrar.execute, PaperRegistrar.onMain, RemoteConsoleCommandSender.hold |
+| `permissions_changed` | 12 | PaperRegistrar.permissionsChanged, Player.checkOp, Player.recalculatePermissions, Player.removeAttachment, Player.updateCommands |
+| `release_answer` | 0 | PaperRegistrar.dispatchOnMain, PaperRegistrar.execute, PaperRegistrar.onMain, RemoteConsoleCommandSender.hold |
+| `run` | 0 | Datapack.setEnabled, LivingEntity.setWaypointColor, LivingEntity.setWaypointStyle, LivingEntity.waypoint, PaperRegistrar.execute, Player.command, Player.setSpectatorTarget, Player.setWaypointColor and 9 more |
 | `run_console` | 0 |  |
-| `server_commands` | 0 |  |
+| `server_commands` | 0 | PaperRegistrar.execute, Server.reloadPermissions |
 | `set_storage` | 0 |  |
 | `storage` | 0 |  |
 | `storage_keys` | 0 |  |
@@ -470,30 +479,31 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 
 | Function | Plugins | Bukkit API |
 |---|---|---|
-| `attribute` | 3 | AbstractArrow.resetMaxHealth, AbstractCow.resetMaxHealth, AbstractCubeMob.resetMaxHealth, AbstractHorse.resetMaxHealth, AbstractNautilus.resetMaxHealth, AbstractSkeleton.resetMaxHealth, AbstractVillager.resetMaxHealth, AbstractWindCharge.resetMaxHealth and 40 more |
+| `attribute` | 2 | AbstractArrow.resetMaxHealth, AbstractCow.resetMaxHealth, AbstractCubeMob.resetMaxHealth, AbstractHorse.resetMaxHealth, AbstractNautilus.resetMaxHealth, AbstractSkeleton.resetMaxHealth, AbstractVillager.resetMaxHealth, AbstractWindCharge.resetMaxHealth and 40 more |
 | `block_state_info` | 0 |  |
 | `block_type` | 1 | BlockData.isReplaceable, BlockType.Typed.create, BlockType.Typed.createBlockData, BlockType.Typed.createBlockDataStates, BlockType.Typed.defaultState, BlockType.Typed.getBlastResistance, BlockType.Typed.getHardness, BlockType.Typed.getItemType and 15 more |
 | `config_int` | 0 |  |
 | `config_string` | 0 |  |
 | `data_pack_dir` | 5 | DatapackManager.folder, DatapackManager.getEnabledPacks, DatapackManager.getPack, DatapackManager.getPacks, DatapackRegistrar.copy, DatapackRegistrar.discover, DatapackRegistrar.discoverPack, DatapackRegistrar.removeDiscoveredPack and 7 more |
 | `data_packs` | 2 | DatapackManager.getEnabledPacks, DatapackManager.selected |
-| `entity_type` | 22 | AbstractArrow.getSpawnCategory, AbstractCow.getSpawnCategory, AbstractCubeMob.getSpawnCategory, AbstractHorse.getSpawnCategory, AbstractNautilus.getSpawnCategory, AbstractSkeleton.getSpawnCategory, AbstractVillager.getSpawnCategory, AbstractWindCharge.getSpawnCategory and 62 more |
+| `entity_type` | 21 | AbstractArrow.getSpawnCategory, AbstractCow.getSpawnCategory, AbstractCubeMob.getSpawnCategory, AbstractHorse.getSpawnCategory, AbstractNautilus.getSpawnCategory, AbstractSkeleton.getSpawnCategory, AbstractVillager.getSpawnCategory, AbstractWindCharge.getSpawnCategory and 62 more |
 | `game` | 0 |  |
 | `item_type` | 3 | ItemType.Typed.create, ItemType.Typed.getBlockType, ItemType.Typed.getItemRarity, ItemType.Typed.getMaxDurability, ItemType.Typed.getMaxStackSize, ItemType.Typed.getTranslationKey, ItemType.Typed.hasBlockType, ItemType.Typed.info and 6 more |
-| `key` | 46 | AbstractArrow.addPotionEffect, AbstractArrow.addPotionEffects, AbstractArrow.attribute, AbstractArrow.attributeModifier, AbstractArrow.attributeModifiers, AbstractArrow.clearActivePotionEffects, AbstractArrow.customName, AbstractArrow.getAttribute and 1010 more |
-| `key_name` | 46 | AbstractArrow.attribute, AbstractArrow.attributeModifiers, AbstractArrow.clearActiveItem, AbstractArrow.dataNow, AbstractArrow.getAbsorptionAmount, AbstractArrow.getActiveItem, AbstractArrow.getActiveItemHand, AbstractArrow.getActiveItemRemainingTime and 3234 more |
+| `key` | 46 | AbstractArrow.addPotionEffect, AbstractArrow.addPotionEffects, AbstractArrow.attribute, AbstractArrow.attributeModifier, AbstractArrow.attributeModifiers, AbstractArrow.attributesNow, AbstractArrow.clearActivePotionEffects, AbstractArrow.customName and 1060 more |
+| `key_name` | 46 | AbstractArrow.attribute, AbstractArrow.attributeModifiers, AbstractArrow.attributesNow, AbstractArrow.clearActiveItem, AbstractArrow.dataNow, AbstractArrow.getAbsorptionAmount, AbstractArrow.getActiveItem, AbstractArrow.getActiveItemHand and 3280 more |
 | `modify_registry` | 0 |  |
-| `registry_entries` | 28 | Art.getId, Art.id, Attribute.id, ChunkSnapshot.biomeIds, ChunkSnapshot.contains, ChunkSnapshot.getBiome, ChunkSnapshot.registryEntries, DamageType.id and 24 more |
-| `registry_entry` | 11 | AbstractArrow.isInRain, AbstractArrow.rainAt, AbstractCow.isInRain, AbstractCow.rainAt, AbstractCubeMob.isInRain, AbstractCubeMob.rainAt, AbstractHorse.isInRain, AbstractHorse.rainAt and 223 more |
-| `registry_tags` | 37 | AbstractArrow.getFireworkMeta, AbstractArrow.getItem, AbstractArrow.getItemStack, AbstractArrow.getWeapon, AbstractArrow.isShotFromCrossbow, AbstractCow.getFireworkMeta, AbstractCubeMob.getFireworkMeta, AbstractHorse.getFireworkMeta and 374 more |
+| `registry_entries` | 27 | Art.getId, Art.id, Attribute.id, ChunkSnapshot.biomeIds, ChunkSnapshot.contains, ChunkSnapshot.getBiome, ChunkSnapshot.registryEntries, DamageType.id and 24 more |
+| `registry_entry` | 10 | AbstractArrow.isInRain, AbstractArrow.rainAt, AbstractCow.isInRain, AbstractCow.rainAt, AbstractCubeMob.isInRain, AbstractCubeMob.rainAt, AbstractHorse.isInRain, AbstractHorse.rainAt and 223 more |
+| `registry_tags` | 36 | AbstractArrow.getFireworkMeta, AbstractArrow.getItem, AbstractArrow.getItemStack, AbstractArrow.getWeapon, AbstractArrow.isShotFromCrossbow, AbstractCow.getFireworkMeta, AbstractCubeMob.getFireworkMeta, AbstractHorse.getFireworkMeta and 374 more |
 | `server_rule` | 0 |  |
-| `tag_entries` | 37 | AbstractArrow.getFireworkMeta, AbstractArrow.getItem, AbstractArrow.getItemStack, AbstractArrow.getWeapon, AbstractArrow.isShotFromCrossbow, AbstractCow.getFireworkMeta, AbstractCubeMob.getFireworkMeta, AbstractHorse.getFireworkMeta and 376 more |
+| `tag_entries` | 36 | AbstractArrow.getFireworkMeta, AbstractArrow.getItem, AbstractArrow.getItemStack, AbstractArrow.getWeapon, AbstractArrow.isShotFromCrossbow, AbstractCow.getFireworkMeta, AbstractCubeMob.getFireworkMeta, AbstractHorse.getFireworkMeta and 376 more |
 
 ### `events` (core)
 
 | Function | Plugins | Bukkit API |
 |---|---|---|
-| `subscribe` | 46 | AbstractArrow.getShooter, AbstractArrow.getTarget, AbstractArrow.getVehicle, AbstractArrow.isInsideVehicle, AbstractArrow.leaveVehicle, AbstractArrow.pending, AbstractCow.getShooter, AbstractCow.getTarget and 271 more |
+| `fired_kinds` | 0 |  |
+| `subscribe` | 46 | AbstractArrow.getShooter, AbstractArrow.getTarget, AbstractArrow.getVehicle, AbstractArrow.isInsideVehicle, AbstractArrow.leaveVehicle, AbstractArrow.pending, AbstractArrow.setCanPickupItems, AbstractCow.getShooter and 322 more |
 | `take_stages` | 0 |  |
 
 ### `lifecycle` (core)
@@ -509,7 +519,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `chat` | 7 | Player.chat, Player.say |
 | `clear_dialog` | 4 | Player.closeDialog |
 | `client` | 4 | Player.getAddress, Player.getClientBrandName, Player.getRawAddress, Player.getVirtualHost |
-| `cooldown` | 2 | Player.cooldown, Player.getCooldown, Player.hasCooldown, Player.setCooldown |
+| `cooldown` | 1 | Player.cooldown, Player.getCooldown, Player.hasCooldown, Player.setCooldown |
 | `delete_chat` | 1 | Player.deleteMessage |
 | `hidden_by_default` | 3 | AbstractArrow.isVisibleByDefault, AbstractArrow.playerVisibleByDefault, AbstractArrow.setVisibleByDefault, AbstractCow.isVisibleByDefault, AbstractCow.playerVisibleByDefault, AbstractCow.setVisibleByDefault, AbstractCubeMob.isVisibleByDefault, AbstractCubeMob.playerVisibleByDefault and 130 more |
 | `info` | 46 | Player.beginQuit, Player.capture, Player.checkOp, Player.currentWorld, Player.deferTransfer, Player.endSession, Player.getCompassTarget, Player.getGameMode and 12 more |
@@ -521,17 +531,18 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `name` | 0 |  |
 | `online` | 0 |  |
 | `open_book` | 9 | Player.openBook |
-| `open_merchant` | 2 | Player.openMerchant, Player.openTrader |
+| `open_merchant` | 1 | Player.openMerchant, Player.openTrader |
 | `open_sign` | 0 | Player.openSign, Player.openVirtualSign |
-| `play_sound` | 23 | Player.playSound, Player.sound |
+| `play_sound` | 22 | Player.playSound, Player.sound |
 | `play_times` | 15 | OfflinePlayer.getFirstPlayed, OfflinePlayer.getLastLogin, OfflinePlayer.getLastPlayed, OfflinePlayer.getLastSeen, OfflinePlayer.hasPlayedBefore, OfflinePlayer.playTime, OfflinePlayer.playTimes, Player.getFirstPlayed and 3 more |
 | `pop_resource_pack` | 4 | Player.clearResourcePacks, Player.popPacks, Player.removeResourcePack, Player.removeResourcePacks, Player.sendResourcePacks, Player.setResourcePack |
-| `position` | 18 | Player.getEyeLocation, Player.getTargetBlockExact, Player.publishedLocation, Player.rayTraceBlocks |
+| `position` | 17 | Player.getEyeLocation, Player.getTargetBlockExact, Player.publishedLocation, Player.rayTraceBlocks |
 | `profile_properties` | 8 | Player.getPlayerProfile |
 | `push_resource_pack` | 4 | Player.addResourcePack, Player.pushPack, Player.sendResourcePacks, Player.setResourcePack |
+| `records` | 0 | Player.beginQuit, Player.capture, Player.endSession |
 | `refresh` | 2 | Player.applyProfile, Player.refresh, Player.setPlayerProfile |
 | `request_respawn` | 0 | Player.respawn |
-| `resend_inventory` | 14 | Player.updateInventory |
+| `resend_inventory` | 13 | Player.updateInventory |
 | `save_data` | 0 |  |
 | `save_live` | 2 | Player.loadData, Player.playerData, Player.saveData |
 | `saved_data` | 4 | OfflinePlayer.getLastDeathLocation, OfflinePlayer.getLocation, OfflinePlayer.getPersistentDataContainer, OfflinePlayer.getRespawnLocation, OfflinePlayer.saved |
@@ -544,19 +555,19 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `send_title` | 15 | Player.sendTitle |
 | `sent_chunks` | 1 | Player.getSentChunkKeys, Player.getSentChunks, Player.isChunkSent |
 | `set_advancement` | 0 | AdvancementProgress.awardCriteria, AdvancementProgress.revokeCriteria, AdvancementProgress.set |
-| `set_cooldown` | 2 | Player.cooldown, Player.getCooldown, Player.hasCooldown, Player.setCooldown |
+| `set_cooldown` | 1 | Player.cooldown, Player.getCooldown, Player.hasCooldown, Player.setCooldown |
 | `set_display_name` | 4 | Player.displayName, Player.sendDisplayName, Player.setDisplayName |
 | `set_entity_hidden` | 7 | Player.hideEntity, Player.hidePlayer, Player.invert, Player.send, Player.showEntity, Player.showPlayer |
 | `set_list_name` | 3 | Player.playerListName, Player.sendListName, Player.setPlayerListName |
 | `set_list_order` | 0 | Player.setPlayerListOrder |
 | `set_profile` | 2 | Player.applyProfile, Player.setPlayerProfile |
-| `set_statistic` | 5 | Player.add, Player.decrementStatistic, Player.getStatistic, Player.incrementStatistic, Player.setStatistic, Player.statistic, Player.subtract |
+| `set_statistic` | 4 | Player.add, Player.decrementStatistic, Player.getStatistic, Player.incrementStatistic, Player.setStatistic, Player.statistic, Player.subtract |
 | `set_tab_list` | 10 | Player.setPlayerListFooter, Player.setPlayerListHeader, Player.setPlayerListHeaderFooter |
-| `show_dialog` | 6 | Player.showDialog |
-| `spawn_particle` | 10 | Player.playEffect, Player.spawnParticle |
+| `show_dialog` | 5 | Player.showDialog |
+| `spawn_particle` | 9 | Player.playEffect, Player.spawnParticle |
 | `spectator_target` | 1 | Player.getSpectatorTarget |
 | `state` | 26 | Player.deferTransfer, Player.getAttackCooldown, Player.getCooledAttackStrength, Player.getCurrentInput, Player.state, Player.teleport, Player.teleportId, Player.teleportSeated and 1 more |
-| `statistic` | 5 | Player.add, Player.decrementStatistic, Player.getStatistic, Player.incrementStatistic, Player.setStatistic, Player.statistic, Player.subtract |
+| `statistic` | 4 | Player.add, Player.decrementStatistic, Player.getStatistic, Player.incrementStatistic, Player.setStatistic, Player.statistic, Player.subtract |
 | `stop_sound` | 10 | Player.stopAllSounds, Player.stopSound |
 | `transfer` | 0 | Player.transfer |
 
@@ -565,7 +576,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | Function | Plugins | Bukkit API |
 |---|---|---|
 | `cancel` | 23 | BukkitTask.cancel |
-| `current` | 19 | Player.closeAfterEvent, Player.closeForNew, Player.closeInventory, Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show |
+| `current` | 18 | Player.closeAfterEvent, Player.closeForNew, Player.closeInventory, Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show |
 | `schedule` | 0 |  |
 | `thread_ctx` | 0 |  |
 
@@ -575,7 +586,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 |---|---|---|
 | `access_get` | 25 | BanList.isBanned, IpBanList.isBanned, OfflinePlayer.isBanned, OfflinePlayer.isOp, OfflinePlayer.onList, Player.checkOp, Player.isBanned, Player.isOp and 3 more |
 | `access_list` | 3 | OfflinePlayer.isWhitelisted, OfflinePlayer.whitelisted, Player.isWhitelisted |
-| `access_set` | 8 | BanEntry.remove, BanEntry.save, BanList.pardon, IpBanList.pardon, OfflinePlayer.setOnList, OfflinePlayer.setOp, OfflinePlayer.setWhitelisted, Player.setOp and 2 more |
+| `access_set` | 7 | BanEntry.remove, BanEntry.save, BanList.pardon, IpBanList.pardon, OfflinePlayer.setOnList, OfflinePlayer.setOp, OfflinePlayer.setWhitelisted, Player.setOp and 2 more |
 | `ban_entries` | 1 | BanList.find, BanList.getBanEntries, BanList.getBanEntry, BanList.getEntries, BanList.read, IpBanList.find, IpBanList.getBanEntries, IpBanList.getBanEntry and 7 more |
 | `broadcast` | 0 |  |
 | `default_game_mode` | 0 |  |
@@ -618,7 +629,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `game_time` | 0 |  |
 | `info` | 0 |  |
 | `lightning_target` | 0 | World.findLightningRod, World.findLightningTarget, World.lightning |
-| `list` | 45 | AbstractArrow.boxCheck, AbstractArrow.collidesAt, AbstractArrow.isTicking, AbstractArrow.teleport, AbstractArrow.teleportAsync, AbstractArrow.wouldCollideUsing, AbstractCow.boxCheck, AbstractCow.collidesAt and 1676 more |
+| `list` | 45 | AbstractArrow.boxCheck, AbstractArrow.collidesAt, AbstractArrow.isTicking, AbstractArrow.teleport, AbstractArrow.teleportAsync, AbstractArrow.wouldCollideUsing, AbstractCow.boxCheck, AbstractCow.collidesAt and 1603 more |
 | `locate_biome` | 0 | World.locateNearestBiome |
 | `locate_structure` | 0 | World.locate, World.locateNearestStructure, World.nearest |
 | `open` | 0 |  |
@@ -665,7 +676,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `info` | 0 | Server.advancementIterator, Server.getAdvancement, UnsafeValues.loadAdvancement, UnsafeValues.loadAdvancements |
 | `list` | 0 | Server.advancementIterator |
 | `load` | 0 | UnsafeValues.loadAdvancement, UnsafeValues.loadAdvancements |
-| `progress` | 1 | AdvancementProgress.awardCriteria, AdvancementProgress.criteria, AdvancementProgress.getAwardedCriteria, AdvancementProgress.getDateAwarded, AdvancementProgress.getRemainingCriteria, AdvancementProgress.isDone, AdvancementProgress.revokeCriteria, AdvancementProgress.set |
+| `progress` | 0 | AdvancementProgress.awardCriteria, AdvancementProgress.criteria, AdvancementProgress.getAwardedCriteria, AdvancementProgress.getDateAwarded, AdvancementProgress.getRemainingCriteria, AdvancementProgress.isDone, AdvancementProgress.revokeCriteria, AdvancementProgress.set |
 | `remove` | 0 | UnsafeValues.removeAdvancement |
 
 ### `ai` (common)
@@ -686,7 +697,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `remove_vanilla_goals` | 1 | MobGoals.removeAllGoals, MobGoals.removeGoal, MobGoals.removeKey |
 | `set_nav_flags` | 0 | Pathfinder.setCanFloat, Pathfinder.setCanOpenDoors, Pathfinder.setCanPassDoors, Pathfinder.setNavFlag |
 | `set_npc_profile` | 0 |  |
-| `set_target` | 3 | AbstractArrow.setTarget, AbstractCow.setTarget, AbstractCubeMob.setTarget, AbstractHorse.setTarget, AbstractNautilus.setTarget, AbstractSkeleton.setTarget, AbstractVillager.setTarget, AbstractWindCharge.setTarget and 38 more |
+| `set_target` | 2 | AbstractArrow.setTarget, AbstractCow.setTarget, AbstractCubeMob.setTarget, AbstractHorse.setTarget, AbstractNautilus.setTarget, AbstractSkeleton.setTarget, AbstractVillager.setTarget, AbstractWindCharge.setTarget and 38 more |
 | `spawn_npc` | 0 |  |
 | `target` | 2 | AbstractArrow.getTarget, AbstractCow.getTarget, AbstractCubeMob.getTarget, AbstractHorse.getTarget, AbstractNautilus.getTarget, AbstractSkeleton.getTarget, AbstractVillager.getTarget, AbstractWindCharge.getTarget and 38 more |
 
@@ -710,7 +721,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 
 | Function | Plugins | Bukkit API |
 |---|---|---|
-| `act` | 1 | Player.breakBlock |
+| `act` | 0 | Player.breakBlock |
 | `add_bee` | 0 | Beehive.addEntity |
 | `bell` | 0 | Bell.bellState, Bell.getResonatingTicks, Bell.getShakingTicks, Bell.isResonating, Bell.isShaking |
 | `biome` | 0 |  |
@@ -719,29 +730,29 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `destroy` | 0 |  |
 | `destroy_progress` | 0 |  |
 | `drops` | 0 |  |
-| `entity_nbt` | 16 | Banner.addPattern, Banner.clearField, Banner.create, Banner.customName, Banner.get, Banner.getBool, Banner.getCustomName, Banner.getInt and 770 more |
-| `entity_nbt_bytes` | 14 | Banner.addPattern, Banner.clearField, Banner.create, Banner.customName, Banner.get, Banner.getBool, Banner.getCustomName, Banner.getInt and 769 more |
+| `entity_nbt` | 15 | Banner.addPattern, Banner.clearField, Banner.create, Banner.customName, Banner.get, Banner.getBool, Banner.getCustomName, Banner.getInt and 687 more |
+| `entity_nbt_bytes` | 13 | Banner.addPattern, Banner.clearField, Banner.create, Banner.customName, Banner.get, Banner.getBool, Banner.getCustomName, Banner.getInt and 686 more |
 | `face_sturdy` | 0 | BlockData.isFaceSturdy |
-| `get` | 21 | Banner.addPattern, Banner.bind, Banner.clearField, Banner.create, Banner.customName, Banner.get, Banner.getBool, Banner.getCustomName and 1156 more |
+| `get` | 20 | Banner.addPattern, Banner.bind, Banner.clearField, Banner.create, Banner.customName, Banner.get, Banner.getBool, Banner.getCustomName and 1061 more |
 | `get_box` | 0 |  |
-| `heights` | 8 | World.getHighestBlockAt, World.getHighestBlockYAt |
+| `heights` | 7 | World.getHighestBlockAt, World.getHighestBlockYAt |
 | `light` | 0 |  |
-| `merge_entity_nbt` | 41 | Banner.addPattern, Banner.customName, Banner.getCustomName, Banner.loadSnbt, Banner.put, Banner.putItem, Banner.removePattern, Banner.setCustomName and 414 more |
-| `merge_entity_nbt_bytes` | 41 | Banner.addPattern, Banner.customName, Banner.getCustomName, Banner.loadSnbt, Banner.put, Banner.putItem, Banner.removePattern, Banner.setCustomName and 414 more |
-| `parse_state` | 5 | ArmorMeta.getBlockState, ArmorStandMeta.getBlockState, AxolotlBucketMeta.getBlockState, Banner.setType, BannerMeta.getBlockState, Beacon.setType, Bed.setType, Beehive.setType and 296 more |
-| `prop` | 0 | BlockState.isOpen, Chest.isBlocked, Chest.isOpen, CreakingHeart.getCreaking, EnderChest.isBlocked, Lidded.isOpen, Sign.getAllowedEditor, Sign.getAllowedEditorUniqueId |
+| `merge_entity_nbt` | 41 | Banner.addPattern, Banner.customName, Banner.getCustomName, Banner.loadSnbt, Banner.put, Banner.putItem, Banner.removePattern, Banner.setCustomName and 393 more |
+| `merge_entity_nbt_bytes` | 41 | Banner.addPattern, Banner.customName, Banner.getCustomName, Banner.loadSnbt, Banner.put, Banner.putItem, Banner.removePattern, Banner.setCustomName and 393 more |
+| `parse_state` | 5 | ArmorMeta.getBlockState, ArmorStandMeta.getBlockState, AxolotlBucketMeta.getBlockState, Banner.setType, BannerMeta.getBlockState, Beacon.setType, Bed.setType, Beehive.setType and 297 more |
+| `prop` | 0 | BlockState.isOpen, BrewingStand.kept, BrewingStand.keptLoot, BrushableBlock.getSeed, Chest.isBlocked, Chest.isOpen, Chest.kept, Chest.keptLoot and 13 more |
 | `read_key` | 0 |  |
 | `release_bees` | 0 | Beehive.releaseEntities |
 | `ring_bell` | 0 | Bell.ring |
-| `set` | 12 | Banner.update, Beacon.update, Bed.update, Beehive.update, Bell.update, BrewingStand.update, BrushableBlock.update, Campfire.update and 24 more |
+| `set` | 11 | Banner.update, Beacon.update, Bed.update, Beehive.update, Bell.update, BrewingStand.update, BrushableBlock.update, Campfire.update and 24 more |
 | `set_biome` | 2 | World.setBiome |
-| `set_prop` | 14 | Banner.clearField, Banner.clearNow, Banner.customName, Banner.getCustomName, Banner.setCustomName, Banner.update, Beacon.clearField, Beacon.clearNow and 190 more |
+| `set_prop` | 13 | Banner.clearField, Banner.clearNow, Banner.customName, Banner.getCustomName, Banner.setCustomName, Banner.update, Beacon.clearField, Beacon.clearNow and 204 more |
 | `signal` | 0 |  |
 | `state_outline` | 0 |  |
 | `state_shape` | 0 | BlockData.getCollisionShape |
-| `state_text` | 29 | Banner.addPattern, Banner.bind, Banner.clearField, Banner.create, Banner.customName, Banner.get, Banner.getBaseColor, Banner.getBlockData and 1565 more |
+| `state_text` | 28 | Banner.addPattern, Banner.bind, Banner.clearField, Banner.create, Banner.customName, Banner.get, Banner.getBaseColor, Banner.getBlockData and 1470 more |
 | `tick_block` | 0 |  |
-| `update_state` | 12 | Banner.update, Beacon.update, Bed.update, Beehive.update, Bell.update, BrewingStand.update, BrushableBlock.update, Campfire.update and 22 more |
+| `update_state` | 11 | Banner.update, Beacon.update, Bed.update, Beehive.update, Bell.update, BrewingStand.update, BrushableBlock.update, Campfire.update and 22 more |
 
 ### `bossbars` (common)
 
@@ -769,15 +780,16 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `force_loaded` | 0 |  |
 | `is_force_loaded` | 0 |  |
 | `light` | 1 | ChunkSnapshot.empty, ChunkSnapshot.getBlockEmittedLight, ChunkSnapshot.getBlockSkyLight, ChunkSnapshot.light, ChunkSnapshot.take, World.getEmptyChunkSnapshot |
-| `load` | 31 | Banner.addPattern, Banner.bind, Banner.clearField, Banner.create, Banner.customName, Banner.get, Banner.getBool, Banner.getCustomName and 1162 more |
+| `load` | 31 | Banner.addPattern, Banner.bind, Banner.clearField, Banner.create, Banner.customName, Banner.get, Banner.getBool, Banner.getCustomName and 1067 more |
 | `loaded` | 0 | World.getChunkCount, World.loadedChunkKeys |
+| `packet_data` | 0 |  |
 | `read` | 0 | ChunkSnapshot.empty, ChunkSnapshot.sections, ChunkSnapshot.take, World.getEmptyChunkSnapshot |
 | `read_queued` | 0 | ChunkSnapshot.empty, ChunkSnapshot.sections, ChunkSnapshot.take, World.getEmptyChunkSnapshot |
 | `refresh` | 0 |  |
 | `set_force_loaded` | 0 |  |
 | `set_inhabited_time` | 0 |  |
 | `set_ticket` | 0 |  |
-| `state` | 20 | AbstractArrow.isTicking, AbstractArrow.teleportAsync, AbstractCow.isTicking, AbstractCow.teleportAsync, AbstractCubeMob.isTicking, AbstractCubeMob.teleportAsync, AbstractHorse.isTicking, AbstractHorse.teleportAsync and 84 more |
+| `state` | 19 | AbstractArrow.isTicking, AbstractArrow.teleportAsync, AbstractCow.isTicking, AbstractCow.teleportAsync, AbstractCubeMob.isTicking, AbstractCubeMob.teleportAsync, AbstractHorse.isTicking, AbstractHorse.teleportAsync and 84 more |
 | `structures` | 0 | World.getStructures |
 | `unload` | 0 |  |
 | `write` | 0 |  |
@@ -787,7 +799,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 
 | Function | Plugins | Bukkit API |
 |---|---|---|
-| `animate` | 5 | AbstractArrow.animate, AbstractArrow.broadcastHurtAnimation, AbstractArrow.playEffect, AbstractCow.animate, AbstractCow.broadcastHurtAnimation, AbstractCow.playEffect, AbstractCubeMob.animate, AbstractCubeMob.broadcastHurtAnimation and 144 more |
+| `animate` | 4 | AbstractArrow.animate, AbstractArrow.broadcastHurtAnimation, AbstractArrow.playEffect, AbstractCow.animate, AbstractCow.broadcastHurtAnimation, AbstractCow.playEffect, AbstractCubeMob.animate, AbstractCubeMob.broadcastHurtAnimation and 144 more |
 | `bar_create` | 0 |  |
 | `bar_release` | 0 |  |
 | `bar_set` | 14 | BossBar.Listener.bossBarColorChanged, BossBar.Listener.bossBarFlagsChanged, BossBar.Listener.bossBarNameChanged, BossBar.Listener.bossBarOverlayChanged, BossBar.Listener.bossBarProgressChanged, BossBar.Listener.send, BossBar.addFlag, BossBar.removeFlag and 5 more |
@@ -802,12 +814,12 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `board_score_reset` | 0 | Score.resetScore, Scoreboard.resetScores, Scoreboard.resetScoresFor |
 | `board_show` | 1 | Player.setScoreboard |
 | `board_team` | 0 | Team.sync |
-| `board_team_members` | 4 | Team.addEntities, Team.addEntity, Team.addEntries, Team.addEntry, Team.addPlayer, Team.removeEntities, Team.removeEntity, Team.removeEntries and 2 more |
+| `board_team_members` | 3 | Team.addEntities, Team.addEntity, Team.addEntries, Team.addEntry, Team.addPlayer, Team.removeEntities, Team.removeEntity, Team.removeEntries and 2 more |
 | `board_team_remove` | 1 | Team.unregister |
 | `chat_completions` | 0 | Player.addAdditionalChatCompletions, Player.addCustomChatCompletions, Player.completions, Player.removeAdditionalChatCompletions, Player.removeCustomChatCompletions, Player.setCustomChatCompletions |
 | `clear_title` | 9 | Player.clearTitle, Player.hideTitle, Player.resetTitle |
 | `hide_effect` | 0 | Player.sendPotionEffectChangeRemove |
-| `level_event` | 10 | Player.playEffect, Player.spawnParticle |
+| `level_event` | 9 | Player.playEffect, Player.spawnParticle |
 | `look_at` | 1 | AbstractArrow.lookAt, AbstractCow.lookAt, AbstractCubeMob.lookAt, AbstractHorse.lookAt, AbstractNautilus.lookAt, AbstractSkeleton.lookAt, AbstractVillager.lookAt, AbstractWindCharge.lookAt and 38 more |
 | `map_update` | 0 |  |
 | `request_cookie` | 0 | Player.retrieveCookie |
@@ -826,57 +838,60 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 
 | Function | Plugins | Bukkit API |
 |---|---|---|
-| `act` | 30 | AbstractArrow.leash, AbstractArrow.setLeashHolder, AbstractCow.leash, AbstractCow.setLeashHolder, AbstractCubeMob.leash, AbstractCubeMob.setLeashHolder, AbstractHorse.leash, AbstractHorse.setLeashHolder and 123 more |
-| `act_text` | 18 | CombatTracker.calculateFallLocationType, CombatTracker.computeMostSignificantFall, CombatTracker.getCombatEntries, CombatTracker.getDeathMessage, Player.add, Player.clear, Player.current, Player.postEffects and 3 more |
-| `add_effect` | 8 | AbstractArrow.addPotionEffect, AbstractArrow.addPotionEffects, AbstractCow.addPotionEffect, AbstractCow.addPotionEffects, AbstractCubeMob.addPotionEffect, AbstractCubeMob.addPotionEffects, AbstractHorse.addPotionEffect, AbstractHorse.addPotionEffects and 84 more |
+| `act` | 29 | AbstractArrow.leash, AbstractArrow.setLeashHolder, AbstractCow.leash, AbstractCow.setLeashHolder, AbstractCubeMob.leash, AbstractCubeMob.setLeashHolder, AbstractHorse.leash, AbstractHorse.setLeashHolder and 124 more |
+| `act_text` | 46 | AbstractArrow.getName, AbstractCow.getName, AbstractCubeMob.getName, AbstractHorse.getName, AbstractNautilus.getName, AbstractSkeleton.getName, AbstractVillager.getName, AbstractWindCharge.getName and 49 more |
+| `add_effect` | 7 | AbstractArrow.addPotionEffect, AbstractArrow.addPotionEffects, AbstractCow.addPotionEffect, AbstractCow.addPotionEffects, AbstractCubeMob.addPotionEffect, AbstractCubeMob.addPotionEffects, AbstractHorse.addPotionEffect, AbstractHorse.addPotionEffects and 84 more |
 | `add_modifier` | 0 | AbstractArrow.attributeModifier, AbstractCow.attributeModifier, AbstractCubeMob.attributeModifier, AbstractHorse.attributeModifier, AbstractNautilus.attributeModifier, AbstractSkeleton.attributeModifier, AbstractVillager.attributeModifier, AbstractWindCharge.attributeModifier and 38 more |
 | `all_into` | 0 |  |
-| `attribute` | 13 | AbstractArrow.attribute, AbstractArrow.getAttribute, AbstractArrow.readAttribute, AbstractCow.attribute, AbstractCow.getAttribute, AbstractCow.readAttribute, AbstractCubeMob.attribute, AbstractCubeMob.getAttribute and 130 more |
-| `damage` | 10 | LivingEntity.damage, Player.damage |
+| `attribute` | 12 | AbstractArrow.attribute, AbstractArrow.attributesNow, AbstractArrow.getAttribute, AbstractArrow.readAttribute, AbstractCow.attribute, AbstractCow.attributesNow, AbstractCow.getAttribute, AbstractCow.readAttribute and 176 more |
+| `damage` | 9 | LivingEntity.damage, Player.damage |
 | `data` | 19 | PersistentDataAdapterContext.copyTo, PersistentDataAdapterContext.get, PersistentDataAdapterContext.getOrDefault, PersistentDataAdapterContext.getPrimitiveStorageType, PersistentDataAdapterContext.has, PersistentDataAdapterContext.nbtText, PersistentDataAdapterContext.read, PersistentDataAdapterContext.serializeToBytes and 10 more |
 | `data_keys` | 20 | PersistentDataAdapterContext.clearRaw, PersistentDataAdapterContext.copyTo, PersistentDataAdapterContext.get, PersistentDataAdapterContext.getKeys, PersistentDataAdapterContext.getOrDefault, PersistentDataAdapterContext.getPrimitiveStorageType, PersistentDataAdapterContext.getSize, PersistentDataAdapterContext.has and 22 more |
 | `discard_prepared` | 0 | ConsumeEffect.TeleportRandomly.handle, ConsumeEffect.TeleportRandomly.nativeProperty, ConsumeEffect.TeleportRandomly.prepare, ConsumeEffect.TeleportRandomly.property, ConsumeEffect.TeleportRandomly.setProperty |
 | `dismount` | 7 | AbstractArrow.leaveVehicle, AbstractCow.leaveVehicle, AbstractCubeMob.leaveVehicle, AbstractHorse.leaveVehicle, AbstractNautilus.leaveVehicle, AbstractSkeleton.leaveVehicle, AbstractVillager.leaveVehicle, AbstractWindCharge.leaveVehicle and 38 more |
 | `drop_slot` | 0 |  |
-| `get` | 39 | AbstractArrow.clearActiveItem, AbstractArrow.dataNow, AbstractArrow.fromMobSpawner, AbstractArrow.getAbsorptionAmount, AbstractArrow.getActiveItem, AbstractArrow.getActiveItemHand, AbstractArrow.getActiveItemRemainingTime, AbstractArrow.getAge and 3064 more |
+| `get` | 43 | AbstractArrow.clearActiveItem, AbstractArrow.dataNow, AbstractArrow.fromMobSpawner, AbstractArrow.getAbsorptionAmount, AbstractArrow.getActiveItem, AbstractArrow.getActiveItemHand, AbstractArrow.getActiveItemRemainingTime, AbstractArrow.getAge and 3072 more |
 | `in_box` | 0 |  |
 | `in_box_into` | 0 |  |
-| `kind` | 46 | AbstractArrow.attribute, AbstractArrow.attributeModifiers, AbstractArrow.clearActiveItem, AbstractArrow.dataNow, AbstractArrow.getAbsorptionAmount, AbstractArrow.getActiveItem, AbstractArrow.getActiveItemHand, AbstractArrow.getActiveItemRemainingTime and 3170 more |
-| `location` | 48 | AbstractArrow.attributeModifier, AbstractArrow.customName, AbstractArrow.eject, AbstractArrow.getBoundingBox, AbstractArrow.getCustomName, AbstractArrow.getData, AbstractArrow.getDataOrDefault, AbstractArrow.getFacing and 2022 more |
-| `merge_nbt` | 46 | AbstractArrow.addScoreboardTag, AbstractArrow.customName, AbstractArrow.detonate, AbstractArrow.getCustomName, AbstractArrow.getData, AbstractArrow.getDataOrDefault, AbstractArrow.getName, AbstractArrow.hasData and 1528 more |
-| `modifiers` | 0 | AbstractArrow.attributeModifiers, AbstractCow.attributeModifiers, AbstractCubeMob.attributeModifiers, AbstractHorse.attributeModifiers, AbstractNautilus.attributeModifiers, AbstractSkeleton.attributeModifiers, AbstractVillager.attributeModifiers, AbstractWindCharge.attributeModifiers and 38 more |
+| `kind` | 46 | AbstractArrow.attribute, AbstractArrow.attributeModifiers, AbstractArrow.attributesNow, AbstractArrow.clearActiveItem, AbstractArrow.dataNow, AbstractArrow.getAbsorptionAmount, AbstractArrow.getActiveItem, AbstractArrow.getActiveItemHand and 3216 more |
+| `load_nbt_bytes` | 9 | AbstractArrow.setItem, AbstractArrow.setItemStack, AbstractArrow.setWeapon, EnderSignal.setItem, Firework.setItem, Item.setItemStack, ItemDisplay.setItemStack, ItemFrame.setItem and 7 more |
+| `location` | 48 | AbstractArrow.attributeModifier, AbstractArrow.customName, AbstractArrow.eject, AbstractArrow.getBoundingBox, AbstractArrow.getCustomName, AbstractArrow.getData, AbstractArrow.getDataOrDefault, AbstractArrow.getFacing and 2167 more |
+| `merge_nbt` | 46 | AbstractArrow.addScoreboardTag, AbstractArrow.customName, AbstractArrow.detonate, AbstractArrow.getCustomName, AbstractArrow.getData, AbstractArrow.getDataOrDefault, AbstractArrow.getName, AbstractArrow.hasData and 1556 more |
+| `merge_nbt_bytes` | 0 |  |
+| `modifiers` | 0 | AbstractArrow.attributeModifiers, AbstractArrow.attributesNow, AbstractCow.attributeModifiers, AbstractCow.attributesNow, AbstractCubeMob.attributeModifiers, AbstractCubeMob.attributesNow, AbstractHorse.attributeModifiers, AbstractHorse.attributesNow and 84 more |
 | `mount` | 12 | AbstractArrow.addPassenger, AbstractArrow.setPassenger, AbstractCow.addPassenger, AbstractCow.setPassenger, AbstractCubeMob.addPassenger, AbstractCubeMob.setPassenger, AbstractHorse.addPassenger, AbstractHorse.setPassenger and 84 more |
 | `move_now` | 28 | AbstractArrow.teleport, AbstractArrow.teleportAsync, AbstractCow.teleport, AbstractCow.teleportAsync, AbstractCubeMob.teleport, AbstractCubeMob.teleportAsync, AbstractHorse.teleport, AbstractHorse.teleportAsync and 87 more |
 | `name` | 46 | AbstractArrow.customName, AbstractArrow.getCustomName, AbstractArrow.getData, AbstractArrow.getDataOrDefault, AbstractArrow.getName, AbstractArrow.hasData, AbstractArrow.name, AbstractArrow.setCustomName and 360 more |
-| `nbt` | 46 | AbstractArrow.addPotionEffect, AbstractArrow.addPotionEffects, AbstractArrow.addScoreboardTag, AbstractArrow.clearActivePotionEffects, AbstractArrow.copy, AbstractArrow.createSnapshot, AbstractArrow.customName, AbstractArrow.data and 3841 more |
+| `nbt` | 46 | AbstractArrow.addPotionEffect, AbstractArrow.addPotionEffects, AbstractArrow.addScoreboardTag, AbstractArrow.clearActivePotionEffects, AbstractArrow.copied, AbstractArrow.copy, AbstractArrow.createSnapshot, AbstractArrow.customName and 3953 more |
+| `nbt_bytes` | 10 | AbstractArrow.setItem, AbstractArrow.setItemStack, AbstractArrow.setWeapon, EnderSignal.setItem, Firework.setItem, Item.setItemStack, ItemDisplay.setItemStack, ItemFrame.setItem and 15 more |
 | `passengers` | 27 | AbstractArrow.eject, AbstractArrow.getPassenger, AbstractArrow.getPassengers, AbstractArrow.isEmpty, AbstractArrow.setPassenger, AbstractCow.eject, AbstractCow.getPassenger, AbstractCow.getPassengers and 226 more |
 | `prepare_mob` | 0 | ConsumeEffect.TeleportRandomly.handle, ConsumeEffect.TeleportRandomly.nativeProperty, ConsumeEffect.TeleportRandomly.prepare, ConsumeEffect.TeleportRandomly.property, ConsumeEffect.TeleportRandomly.setProperty |
-| `prepared_attribute` | 13 | AbstractArrow.attribute, AbstractArrow.getAttribute, AbstractArrow.readAttribute, AbstractCow.attribute, AbstractCow.getAttribute, AbstractCow.readAttribute, AbstractCubeMob.attribute, AbstractCubeMob.getAttribute and 130 more |
+| `prepared_attribute` | 12 | AbstractArrow.attribute, AbstractArrow.attributesNow, AbstractArrow.getAttribute, AbstractArrow.readAttribute, AbstractCow.attribute, AbstractCow.attributesNow, AbstractCow.getAttribute, AbstractCow.readAttribute and 176 more |
 | `prepared_data` | 0 | ConsumeEffect.TeleportRandomly.snapshot |
 | `prepared_property` | 0 | ConsumeEffect.TeleportRandomly.property |
-| `prepared_slot` | 7 | EntityEquipment.getArmorContents, EntityEquipment.getBoots, EntityEquipment.getChestplate, EntityEquipment.getHelmet, EntityEquipment.getItem, EntityEquipment.getItemInHand, EntityEquipment.getItemInMainHand, EntityEquipment.getItemInOffHand and 4 more |
+| `prepared_slot` | 6 | EntityEquipment.getArmorContents, EntityEquipment.getBoots, EntityEquipment.getChestplate, EntityEquipment.getHelmet, EntityEquipment.getItem, EntityEquipment.getItemInHand, EntityEquipment.getItemInMainHand, EntityEquipment.getItemInOffHand and 4 more |
 | `register_attribute` | 1 | LivingEntity.registerAttribute, Player.registerAttribute |
-| `remove` | 18 | AbstractArrow.remove, AbstractCow.remove, AbstractCubeMob.remove, AbstractHorse.remove, AbstractNautilus.remove, AbstractSkeleton.remove, AbstractVillager.remove, AbstractWindCharge.remove and 38 more |
-| `remove_data` | 16 | PersistentDataAdapterContext.clearRaw, PersistentDataAdapterContext.readFromBytes, PersistentDataAdapterContext.remove, PersistentDataAdapterContext.removeRaw, PersistentDataContainer.clearRaw, PersistentDataContainer.readFromBytes, PersistentDataContainer.remove, PersistentDataContainer.removeRaw |
-| `remove_effect` | 4 | AbstractArrow.clearActivePotionEffects, AbstractArrow.removePotionEffect, AbstractCow.clearActivePotionEffects, AbstractCow.removePotionEffect, AbstractCubeMob.clearActivePotionEffects, AbstractCubeMob.removePotionEffect, AbstractHorse.clearActivePotionEffects, AbstractHorse.removePotionEffect and 84 more |
+| `remove` | 17 | AbstractArrow.remove, AbstractCow.remove, AbstractCubeMob.remove, AbstractHorse.remove, AbstractNautilus.remove, AbstractSkeleton.remove, AbstractVillager.remove, AbstractWindCharge.remove and 38 more |
+| `remove_data` | 15 | PersistentDataAdapterContext.clearRaw, PersistentDataAdapterContext.readFromBytes, PersistentDataAdapterContext.remove, PersistentDataAdapterContext.removeRaw, PersistentDataContainer.clearRaw, PersistentDataContainer.readFromBytes, PersistentDataContainer.remove, PersistentDataContainer.removeRaw |
+| `remove_effect` | 3 | AbstractArrow.clearActivePotionEffects, AbstractArrow.removePotionEffect, AbstractCow.clearActivePotionEffects, AbstractCow.removePotionEffect, AbstractCubeMob.clearActivePotionEffects, AbstractCubeMob.removePotionEffect, AbstractHorse.clearActivePotionEffects, AbstractHorse.removePotionEffect and 84 more |
 | `remove_modifier` | 0 | AbstractArrow.attributeModifier, AbstractCow.attributeModifier, AbstractCubeMob.attributeModifier, AbstractHorse.attributeModifier, AbstractNautilus.attributeModifier, AbstractSkeleton.attributeModifier, AbstractVillager.attributeModifier, AbstractWindCharge.attributeModifier and 38 more |
-| `set` | 46 | AbstractArrow.clearActiveItem, AbstractArrow.completeUsingActiveItem, AbstractArrow.customName, AbstractArrow.getCustomName, AbstractArrow.getData, AbstractArrow.getDataOrDefault, AbstractArrow.getName, AbstractArrow.hasData and 2230 more |
+| `set` | 46 | AbstractArrow.clearActiveItem, AbstractArrow.completeUsingActiveItem, AbstractArrow.customName, AbstractArrow.getCustomName, AbstractArrow.getData, AbstractArrow.getDataOrDefault, AbstractArrow.getName, AbstractArrow.hasData and 2234 more |
 | `set_attribute_base` | 3 | AbstractArrow.resetMaxHealth, AbstractArrow.setAttributeBase, AbstractArrow.setMaxHealth, AbstractCow.resetMaxHealth, AbstractCow.setAttributeBase, AbstractCow.setMaxHealth, AbstractCubeMob.resetMaxHealth, AbstractCubeMob.setAttributeBase and 130 more |
 | `set_data` | 19 | PersistentDataAdapterContext.putNbtText, PersistentDataAdapterContext.readFromBytes, PersistentDataAdapterContext.set, PersistentDataAdapterContext.setNbt, PersistentDataAdapterContext.store, PersistentDataContainer.putNbtText, PersistentDataContainer.readFromBytes, PersistentDataContainer.set and 2 more |
 | `set_name` | 46 | AbstractArrow.customName, AbstractArrow.getCustomName, AbstractArrow.getData, AbstractArrow.getDataOrDefault, AbstractArrow.getName, AbstractArrow.hasData, AbstractArrow.name, AbstractArrow.setCustomName and 360 more |
 | `set_prepared_base` | 3 | AbstractArrow.resetMaxHealth, AbstractArrow.setAttributeBase, AbstractArrow.setMaxHealth, AbstractCow.resetMaxHealth, AbstractCow.setAttributeBase, AbstractCow.setMaxHealth, AbstractCubeMob.resetMaxHealth, AbstractCubeMob.setAttributeBase and 130 more |
 | `set_prepared_property` | 0 | ConsumeEffect.TeleportRandomly.setProperty |
-| `set_prepared_slot` | 8 | EntityEquipment.clear, EntityEquipment.setArmorContents, EntityEquipment.setBoots, EntityEquipment.setChestplate, EntityEquipment.setHelmet, EntityEquipment.setItem, EntityEquipment.setItemInHand, EntityEquipment.setItemInMainHand and 4 more |
-| `set_velocity` | 14 | AbstractArrow.setVelocity, AbstractCow.setVelocity, AbstractCubeMob.setVelocity, AbstractHorse.setVelocity, AbstractNautilus.setVelocity, AbstractSkeleton.setVelocity, AbstractVillager.setVelocity, AbstractWindCharge.setVelocity and 38 more |
+| `set_prepared_slot` | 7 | EntityEquipment.clear, EntityEquipment.setArmorContents, EntityEquipment.setBoots, EntityEquipment.setChestplate, EntityEquipment.setHelmet, EntityEquipment.setItem, EntityEquipment.setItemInHand, EntityEquipment.setItemInMainHand and 4 more |
+| `set_velocity` | 13 | AbstractArrow.setVelocity, AbstractCow.setVelocity, AbstractCubeMob.setVelocity, AbstractHorse.setVelocity, AbstractNautilus.setVelocity, AbstractSkeleton.setVelocity, AbstractVillager.setVelocity, AbstractWindCharge.setVelocity and 38 more |
 | `spawn` | 0 | Structure.place, Structure.placeIn |
 | `spawn_prepared` | 0 |  |
 | `teleport` | 28 | AbstractArrow.teleport, AbstractArrow.teleportAsync, AbstractCow.teleport, AbstractCow.teleportAsync, AbstractCubeMob.teleport, AbstractCubeMob.teleportAsync, AbstractHorse.teleport, AbstractHorse.teleportAsync and 87 more |
 | `teleport_with` | 28 | AbstractArrow.teleport, AbstractArrow.teleportAsync, AbstractCow.teleport, AbstractCow.teleportAsync, AbstractCubeMob.teleport, AbstractCubeMob.teleportAsync, AbstractHorse.teleport, AbstractHorse.teleportAsync and 87 more |
-| `touch_attribute` | 13 | AbstractArrow.attribute, AbstractArrow.getAttribute, AbstractArrow.touchAttribute, AbstractCow.attribute, AbstractCow.getAttribute, AbstractCow.touchAttribute, AbstractCubeMob.attribute, AbstractCubeMob.getAttribute and 130 more |
-| `vehicle` | 14 | AbstractArrow.getVehicle, AbstractArrow.isInsideVehicle, AbstractArrow.leaveVehicle, AbstractCow.getVehicle, AbstractCow.isInsideVehicle, AbstractCow.leaveVehicle, AbstractCubeMob.getVehicle, AbstractCubeMob.isInsideVehicle and 130 more |
-| `velocity` | 8 | AbstractArrow.getVelocity, AbstractCow.getVelocity, AbstractCubeMob.getVelocity, AbstractHorse.getVelocity, AbstractNautilus.getVelocity, AbstractSkeleton.getVelocity, AbstractVillager.getVelocity, AbstractWindCharge.getVelocity and 38 more |
+| `touch_attribute` | 12 | AbstractArrow.attribute, AbstractArrow.getAttribute, AbstractArrow.touchAttribute, AbstractCow.attribute, AbstractCow.getAttribute, AbstractCow.touchAttribute, AbstractCubeMob.attribute, AbstractCubeMob.getAttribute and 130 more |
+| `vehicle` | 13 | AbstractArrow.getVehicle, AbstractArrow.isInsideVehicle, AbstractArrow.leaveVehicle, AbstractCow.getVehicle, AbstractCow.isInsideVehicle, AbstractCow.leaveVehicle, AbstractCubeMob.getVehicle, AbstractCubeMob.isInsideVehicle and 130 more |
+| `velocity` | 7 | AbstractArrow.getVelocity, AbstractCow.getVelocity, AbstractCubeMob.getVelocity, AbstractHorse.getVelocity, AbstractNautilus.getVelocity, AbstractSkeleton.getVelocity, AbstractVillager.getVelocity, AbstractWindCharge.getVelocity and 38 more |
 | `viewers` | 2 | AbstractArrow.getTrackedBy, AbstractCow.getTrackedBy, AbstractCubeMob.getTrackedBy, AbstractHorse.getTrackedBy, AbstractNautilus.getTrackedBy, AbstractSkeleton.getTrackedBy, AbstractVillager.getTrackedBy, AbstractWindCharge.getTrackedBy and 38 more |
-| `watch_removal` | 34 | AbstractArrow.copy, AbstractArrow.create, AbstractArrow.eject, AbstractArrow.getPassenger, AbstractArrow.getPassengers, AbstractArrow.getShooter, AbstractArrow.getTarget, AbstractArrow.getVehicle and 641 more |
+| `watch_removal` | 36 | AbstractArrow.copy, AbstractArrow.create, AbstractArrow.eject, AbstractArrow.getPassenger, AbstractArrow.getPassengers, AbstractArrow.getShooter, AbstractArrow.getTarget, AbstractArrow.getVehicle and 646 more |
 
 ### `fakeplayers` (common)
 
@@ -890,10 +905,10 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 
 | Function | Plugins | Bukkit API |
 |---|---|---|
-| `anvil` | 2 | AnvilView.bypassEnchantmentLevelRestriction, AnvilView.bypassesEnchantmentLevelRestriction, AnvilView.getMaximumRepairCost, AnvilView.getRepairItemCountCost, AnvilView.read, AnvilView.setMaximumRepairCost, AnvilView.setRepairItemCountCost |
-| `anvil_text` | 2 | AnvilView.getRenameText |
-| `broadcast_changes` | 22 | Player.broadcastChanges, Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show, Player.updateInventory |
-| `close_menu` | 19 | Player.closeAfterEvent, Player.closeForNew, Player.closeInventory, Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show |
+| `anvil` | 1 | AnvilView.bypassEnchantmentLevelRestriction, AnvilView.bypassesEnchantmentLevelRestriction, AnvilView.getMaximumRepairCost, AnvilView.getRepairItemCountCost, AnvilView.read, AnvilView.setMaximumRepairCost, AnvilView.setRepairItemCountCost |
+| `anvil_text` | 1 | AnvilView.getRenameText |
+| `broadcast_changes` | 21 | Player.broadcastChanges, Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show, Player.updateInventory |
+| `close_menu` | 18 | Player.closeAfterEvent, Player.closeForNew, Player.closeInventory, Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show |
 | `container_slot` | 0 |  |
 | `container_version` | 0 |  |
 | `create_container` | 0 |  |
@@ -904,21 +919,25 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `menu_recipe` | 0 |  |
 | `menu_slot` | 0 | Player.menuSlot |
 | `merchant` | 2 | MerchantInventory.getMerchant, MerchantInventory.getSelectedRecipe, MerchantInventory.getSelectedRecipeIndex, MerchantInventory.info |
-| `offers` | 3 | AbstractVillager.getRecipe, AbstractVillager.getRecipeCount, AbstractVillager.getRecipes, AbstractVillager.setRecipe, Merchant.closed, Merchant.getRecipe, Merchant.getRecipeCount, Merchant.getRecipes and 3 more |
-| `open_menu` | 19 | Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show |
+| `offers` | 2 | AbstractVillager.getRecipe, AbstractVillager.getRecipeCount, AbstractVillager.getRecipes, AbstractVillager.setRecipe, Merchant.closed, Merchant.getRecipe, Merchant.getRecipeCount, Merchant.getRecipes and 3 more |
+| `open_menu` | 18 | Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show |
+| `player_stamps` | 0 |  |
 | `release_container` | 0 |  |
-| `set_anvil` | 2 | AnvilView.bypassEnchantmentLevelRestriction, AnvilView.setMaximumRepairCost, AnvilView.setRepairItemCountCost, AnvilView.write |
+| `roll_loot` | 0 |  |
+| `rolled_slot_contents` | 0 |  |
+| `set_anvil` | 1 | AnvilView.bypassEnchantmentLevelRestriction, AnvilView.setMaximumRepairCost, AnvilView.setRepairItemCountCost, AnvilView.write |
+| `set_container_max_stack` | 0 |  |
 | `set_container_slot` | 0 |  |
 | `set_holder_max_stack` | 0 |  |
 | `set_menu_cursor` | 3 | Player.setItemOnCursor |
-| `set_menu_data` | 5 | AnvilView.setData, AnvilView.setRepairCost, AnvilView.syncMachine, BeaconInventory.setData, BeaconInventory.setPrimaryEffect, BeaconInventory.setSecondaryEffect, BeaconInventory.syncMachine, BeaconView.setData and 40 more |
+| `set_menu_data` | 4 | AnvilView.setData, AnvilView.setRepairCost, AnvilView.syncMachine, BeaconInventory.setData, BeaconInventory.setPrimaryEffect, BeaconInventory.setSecondaryEffect, BeaconInventory.syncMachine, BeaconView.setData and 40 more |
 | `set_menu_slot` | 0 | Player.sendMenuSlot |
 | `set_menu_title` | 0 | Player.sendMenuTitle |
-| `set_offers` | 4 | AbstractVillager.resetOffers, AbstractVillager.setRecipe, AbstractVillager.setRecipes, Merchant.setRecipe, Merchant.setRecipes, MerchantView.updateRecipes |
-| `set_slot` | 8 | AbstractHorseInventory.put, ArmoredSaddledMountInventory.put, EntityEquipment.clear, EntityEquipment.setArmorContents, EntityEquipment.setBoots, EntityEquipment.setChestplate, EntityEquipment.setHelmet, EntityEquipment.setItem and 8 more |
+| `set_offers` | 3 | AbstractVillager.resetOffers, AbstractVillager.setRecipe, AbstractVillager.setRecipes, Merchant.setRecipe, Merchant.setRecipes, MerchantView.updateRecipes |
+| `set_slot` | 7 | AbstractHorseInventory.put, AbstractHorseInventory.putAll, ArmoredSaddledMountInventory.put, ArmoredSaddledMountInventory.putAll, EntityEquipment.clear, EntityEquipment.setArmorContents, EntityEquipment.setBoots, EntityEquipment.setChestplate and 12 more |
 | `set_slot_contents` | 0 |  |
 | `set_slots` | 0 |  |
-| `slot` | 18 | AbstractHorseInventory.getSize, AbstractHorseInventory.slot, AbstractHorseInventory.storageSize, ArmoredSaddledMountInventory.getSize, ArmoredSaddledMountInventory.slot, ArmoredSaddledMountInventory.storageSize, EntityEquipment.getArmorContents, EntityEquipment.getBoots and 19 more |
+| `slot` | 17 | AbstractHorseInventory.getSize, AbstractHorseInventory.slot, AbstractHorseInventory.storageSize, ArmoredSaddledMountInventory.getSize, ArmoredSaddledMountInventory.slot, ArmoredSaddledMountInventory.storageSize, EntityEquipment.getArmorContents, EntityEquipment.getBoots and 19 more |
 | `slot_contents` | 0 |  |
 | `slots` | 0 |  |
 
@@ -929,11 +948,11 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `component` | 9 | ArmorMeta.defaultModifiers, ArmorStandMeta.defaultModifiers, AxolotlBucketMeta.defaultModifiers, BannerMeta.defaultModifiers, BookMeta.defaultModifiers, BundleMeta.defaultModifiers, CompassMeta.defaultModifiers, CrossbowMeta.defaultModifiers and 31 more |
 | `damage_item` | 1 | LivingEntity.damageItemStack, Player.damageItemStack |
 | `enchant_with_levels` | 1 | ItemFactory.enchant, ItemFactory.enchantItem, ItemFactory.enchantWithLevels |
-| `from_snbt` | 23 | AbstractHorseInventory.put, AbstractVillager.resetOffers, AbstractVillager.setRecipe, AbstractVillager.setRecipes, ArmorMeta.defaultModifiers, ArmorStandMeta.defaultModifiers, ArmoredSaddledMountInventory.put, AxolotlBucketMeta.defaultModifiers and 74 more |
+| `from_nbt` | 0 |  |
+| `from_snbt` | 22 | AbstractHorseInventory.put, AbstractHorseInventory.putAll, AbstractVillager.resetOffers, AbstractVillager.setRecipe, AbstractVillager.setRecipes, ArmorMeta.defaultModifiers, ArmorStandMeta.defaultModifiers, ArmoredSaddledMountInventory.put and 80 more |
 | `fuel_ticks` | 0 | FurnaceInventory.isFuel, FurnaceView.isFuel, ItemType.Typed.getBurnDuration, ItemType.Typed.isFuel |
-| `release` | 28 | AbstractHorseInventory.getSize, AbstractHorseInventory.put, AbstractHorseInventory.slot, AbstractHorseInventory.storageSize, AbstractVillager.resetOffers, AbstractVillager.setRecipe, AbstractVillager.setRecipes, ArmorMeta.defaultModifiers and 116 more |
-| `set_count` | 0 |  |
-| `to_snbt` | 20 | AbstractHorseInventory.getSize, AbstractHorseInventory.slot, AbstractHorseInventory.storageSize, AbstractVillager.getRecipe, AbstractVillager.getRecipeCount, AbstractVillager.getRecipes, AbstractVillager.setRecipe, ArmoredSaddledMountInventory.getSize and 41 more |
+| `release` | 27 | AbstractHorseInventory.getSize, AbstractHorseInventory.put, AbstractHorseInventory.putAll, AbstractHorseInventory.slot, AbstractHorseInventory.storageSize, AbstractVillager.resetOffers, AbstractVillager.setRecipe, AbstractVillager.setRecipes and 119 more |
+| `to_snbt` | 19 | AbstractHorseInventory.getSize, AbstractHorseInventory.slot, AbstractHorseInventory.storageSize, AbstractVillager.getRecipe, AbstractVillager.getRecipeCount, AbstractVillager.getRecipes, AbstractVillager.setRecipe, ArmoredSaddledMountInventory.getSize and 41 more |
 
 ### `loot` (common)
 
@@ -956,19 +975,16 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 
 | Function | Plugins | Bukkit API |
 |---|---|---|
-| `attach` | 19 | Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show |
-| `deposits` | 0 |  |
-| `restore` | 0 |  |
+| `attach` | 18 | Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show |
 | `restore_saved` | 0 |  |
-| `track` | 0 |  |
 
 ### `menu_targets` (common)
 
 | Function | Plugins | Bukkit API |
 |---|---|---|
-| `close_remote` | 19 | Player.closeAfterEvent, Player.closeForNew, Player.closeInventory, Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show |
-| `close_target` | 19 | Player.closeAfterEvent, Player.closeForNew, Player.closeInventory, Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show |
-| `identity` | 25 | Banner.addPattern, Banner.bind, Banner.clearField, Banner.customName, Banner.get, Banner.getBool, Banner.getCustomName, Banner.getInt and 1048 more |
+| `close_remote` | 18 | Player.closeAfterEvent, Player.closeForNew, Player.closeInventory, Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show |
+| `close_target` | 18 | Player.closeAfterEvent, Player.closeForNew, Player.closeInventory, Player.deferOpen, Player.openInventory, Player.openView, Player.opened, Player.show |
+| `identity` | 24 | Banner.addPattern, Banner.bind, Banner.clearField, Banner.customName, Banner.get, Banner.getBool, Banner.getCustomName, Banner.getInt and 953 more |
 | `open_remote` | 0 |  |
 | `open_target` | 0 |  |
 | `prepare_target` | 0 |  |
@@ -983,18 +999,18 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `hold_configuration` | 0 | PlayerConfigurationConnection.isConnected |
 | `http_close` | 0 |  |
 | `http_write` | 0 |  |
-| `packet_id` | 49 | AbstractArrow.customName, AbstractArrow.getCustomName, AbstractArrow.getData, AbstractArrow.getDataOrDefault, AbstractArrow.getName, AbstractArrow.hasData, AbstractArrow.lookAt, AbstractArrow.name and 598 more |
+| `packet_id` | 49 | AbstractArrow.customName, AbstractArrow.getCustomName, AbstractArrow.getData, AbstractArrow.getDataOrDefault, AbstractArrow.getName, AbstractArrow.hasData, AbstractArrow.lookAt, AbstractArrow.name and 599 more |
 | `protocol_version` | 0 | Player.getProtocolVersion, UnsafeValues.getProtocolVersion |
 | `receive` | 0 |  |
 | `receive_connection` | 0 |  |
 | `reconfigure` | 0 | PlayerGameConnection.reenterConfiguration |
 | `register_channel` | 0 |  |
 | `release_configuration` | 0 | PlayerConfigurationConnection.completeReconfiguration, PlayerConfigurationConnection.isConnected |
-| `send` | 27 | AbstractArrow.animate, AbstractArrow.broadcastHurtAnimation, AbstractArrow.lookAt, AbstractArrow.playEffect, AbstractCow.animate, AbstractCow.broadcastHurtAnimation, AbstractCow.lookAt, AbstractCow.playEffect and 271 more |
-| `send_connection` | 0 | PlayerConfigurationConnection.disconnect, PlayerConfigurationConnection.getAudience |
+| `send` | 26 | AbstractArrow.animate, AbstractArrow.broadcastHurtAnimation, AbstractArrow.lookAt, AbstractArrow.playEffect, AbstractCow.animate, AbstractCow.broadcastHurtAnimation, AbstractCow.lookAt, AbstractCow.playEffect and 271 more |
+| `send_connection` | 0 | PlayerConfigurationConnection.disconnect, PlayerConfigurationConnection.send |
 | `send_plugin_message` | 19 | Player.registerChannels, Player.sendPayload, Player.sendPluginMessage |
 | `set_login_profile` | 0 |  |
-| `subscribe` | 49 | AbstractArrow.customName, AbstractArrow.getCustomName, AbstractArrow.getData, AbstractArrow.getDataOrDefault, AbstractArrow.getName, AbstractArrow.hasData, AbstractArrow.name, AbstractArrow.setCustomName and 474 more |
+| `subscribe` | 49 | AbstractArrow.customName, AbstractArrow.getCustomName, AbstractArrow.getData, AbstractArrow.getDataOrDefault, AbstractArrow.getName, AbstractArrow.hasData, AbstractArrow.name, AbstractArrow.setCustomName and 475 more |
 | `subscribe_http` | 0 |  |
 | `unsubscribe` | 0 |  |
 | `unsubscribe_http` | 0 |  |
@@ -1004,7 +1020,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | Function | Plugins | Bukkit API |
 |---|---|---|
 | `heroes` | 0 | Raid.getHeroes |
-| `list` | 1 | Raid.byId, Raid.current, Raid.getActiveTicks, Raid.getBadOmenLevel, Raid.getLocation, Raid.getSpawnedGroups, Raid.getStatus, Raid.getTotalGroups and 7 more |
+| `list` | 0 | Raid.byId, Raid.current, Raid.getActiveTicks, Raid.getBadOmenLevel, Raid.getLocation, Raid.getSpawnedGroups, Raid.getStatus, Raid.getTotalGroups and 7 more |
 | `raiders` | 0 | Raid.getRaiders |
 | `set_bad_omen` | 0 | Raid.setBadOmenLevel |
 
@@ -1016,11 +1032,11 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `clear` | 0 | Server.clearRecipes |
 | `craft` | 0 | Server.craft, Server.craftItemResult |
 | `craft_recipe` | 0 | Server.getCraftingRecipe |
-| `discover` | 2 | Player.discoverRecipe, Player.undiscoverRecipe |
+| `discover` | 1 | Player.discoverRecipe, Player.undiscoverRecipe |
 | `discovered` | 1 | Player.getDiscoveredRecipes, Player.hasDiscoveredRecipe |
-| `info` | 5 | Server.getRecipe, Server.getRecipesFor, Server.hasNext, Server.hasRecipe, Server.next, Server.recipeIterator |
-| `list` | 4 | Server.getRecipesFor, Server.recipeIterator |
-| `remove` | 4 | PotionBrewer.removePotionMix, PotionBrewer.resetPotionMixes, Server.getRecipesFor, Server.recipeIterator, Server.remove, Server.removeRecipe, Server.removeRecipes, Server.resetRecipes |
+| `info` | 4 | Server.getRecipe, Server.getRecipesFor, Server.hasNext, Server.hasRecipe, Server.next, Server.recipeIterator |
+| `list` | 3 | Server.getRecipesFor, Server.recipeIterator |
+| `remove` | 3 | PotionBrewer.removePotionMix, PotionBrewer.resetPotionMixes, Server.getRecipesFor, Server.recipeIterator, Server.remove, Server.removeRecipe, Server.removeRecipes, Server.resetRecipes |
 
 ### `scoreboard` (common)
 
@@ -1040,10 +1056,10 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `score_set_format` | 0 | Score.numberFormat |
 | `score_set_locked` | 0 | Score.setTriggerable |
 | `scores` | 0 |  |
-| `team` | 10 | Scoreboard.getTeam, Team.allowFriendlyFire, Team.audiences, Team.canSeeFriendlyInvisibles, Team.color, Team.colorName, Team.displayName, Team.getColor and 21 more |
+| `team` | 9 | Scoreboard.getTeam, Team.allowFriendlyFire, Team.audiences, Team.canSeeFriendlyInvisibles, Team.color, Team.colorName, Team.displayName, Team.getColor and 21 more |
 | `team_add` | 4 | Scoreboard.registerNewTeam |
-| `team_join` | 4 | Team.addEntities, Team.addEntity, Team.addEntries, Team.addEntry, Team.addPlayer |
-| `team_leave` | 2 | Team.removeEntities, Team.removeEntity, Team.removeEntries, Team.removeEntry, Team.removePlayer |
+| `team_join` | 3 | Team.addEntities, Team.addEntity, Team.addEntries, Team.addEntry, Team.addPlayer |
+| `team_leave` | 1 | Team.removeEntities, Team.removeEntity, Team.removeEntries, Team.removeEntry, Team.removePlayer |
 | `team_of` | 3 | Scoreboard.getEntityTeam, Scoreboard.getEntryTeam, Scoreboard.getPlayerTeam |
 | `team_remove` | 1 | Team.unregister |
 | `team_set` | 5 | Team.color, Team.displayName, Team.getDisplayName, Team.getPrefix, Team.getSuffix, Team.modify, Team.prefix, Team.setAllowFriendlyFire and 8 more |
@@ -1106,4 +1122,4 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `reserve_entity_ids` | 0 |  |
 | `set_hang_report` | 0 |  |
 | `set_hosted` | 22 | PluginManager.clearPlugins, PluginManager.disablePlugin, PluginManager.disablePlugins, PluginManager.enablePlugin, PluginManager.failedEnable, PluginManager.reportHosted |
-| `vanilla_server_jar` | 17 | ArmorMeta.getBlockState, ArmorStandMeta.getBlockState, AxolotlBucketMeta.getBlockState, Banner.getData, Banner.getRawData, Banner.setData, Banner.setRawData, Banner.setType and 225 more |
+| `vanilla_server_jar` | 16 | ArmorMeta.getBlockState, ArmorStandMeta.getBlockState, AxolotlBucketMeta.getBlockState, Banner.getData, Banner.getRawData, Banner.setData, Banner.setRawData, Banner.setType and 226 more |

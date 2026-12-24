@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.68, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.69, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -306,6 +306,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int PERMISSION_CHANGE_GRANTED = 0;
     public static final int PERMISSION_CHANGE_REVOKED = 1;
     public static final int PERMISSION_CHANGE_EXPIRED = 2;
+    public static final int PERMISSION_CHANGE_ANNOUNCED = 3;
 
     // Constants bucket_action.
     public static final int BUCKET_ACTION_EMPTY = 0;

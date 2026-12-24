@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.commands 1.11: its constants, records and functions. */
+/** Interface soulshale.commands 1.12: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulCommands {
     private SoulCommands() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 11;
+    public static final int VERSION_MINOR = 12;
 
     // Constants node.
     public static final int NODE_LITERAL = 0;
@@ -301,7 +301,7 @@ public final class SoulCommands {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.commands";
     public static final int MAJOR = 1;
-    public static final int MINOR = 11;
+    public static final int MINOR = 12;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -583,6 +583,21 @@ public final class SoulCommands {
         Native.bump();
         try {
             return (int) H_taken_commands.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_permissions_changed {
+        static final MethodHandle H = Native.link(T.TABLE, "commands.permissions_changed", 152, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT), false);
+    }
+    /** commands.permissions_changed [host] (normal). */
+    public static int permissions_changed(int plugin, MemorySegment player, int commands) {
+        Native.bump();
+        try {
+            return (int) H_permissions_changed.H.invokeExact(plugin, player, commands);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

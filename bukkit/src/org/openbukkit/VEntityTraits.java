@@ -165,6 +165,11 @@ final class VEntityTraits {
                 && (prop == JUMPING || prop == NO_ACTION_TICKS)) {
             return v.kept(prop, 0);
         }
+        if (status == SoulCore.STATUS_NOT_FOUND
+                && v.leftDuringRead()
+                && VEntityBase.removedKept(e, prop) instanceof Double last) {
+            return last;
+        }
         Ctx.check(status, what);
         return Api.number(out);
     }

@@ -21,7 +21,6 @@ public abstract class VInventoryView implements InventoryView {
     private String text;
 
     private String original;
-    private ItemStack cursor;
     /** The container id of the menu the layer opened for this view (0: not opened by the layer). */
     int containerId;
     /** The container id of the menu that shows it, also of one the server opened. */
@@ -372,28 +371,13 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public ItemStack getCursor() {
-        if (player.openView == this || own() && player.openView == null) {
-            // the player's own inventory is open: its cursor is the player's
-            return player.getItemOnCursor();
-        }
-        return cachedCursor();
-    }
-
-    ItemStack cachedCursor() {
-        return cursor == null ? VItemStack.empty() : cursor;
+        // as on Paper: any view of the player, also one that closed
+        return player.getItemOnCursor();
     }
 
     @Override
     public void setCursor(ItemStack item) {
-        if (player.openView == this || own() && player.openView == null) {
-            player.setItemOnCursor(item);
-        } else {
-            cursor = item;
-        }
-    }
-
-    void cursor(ItemStack item) {
-        cursor = item;
+        player.setItemOnCursor(item);
     }
 
     @Override

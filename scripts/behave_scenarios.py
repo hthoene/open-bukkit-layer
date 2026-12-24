@@ -1310,6 +1310,29 @@ SCENARIOS = [
                         "closeInventory")),
           ("trade", ("openMerchant @merchant true", "openWorkbench null true", "openMerchant @merchant true", "closeInventory",
                      "openInventory @inventory")))],
+    # A plugin opens or closes a menu inside an event of the player: it is open at once, the stacks of the old one went
+    # back, and a click moves nothing any more. A menu opened inside a close closes with it.
+    *({"name": f"menus-in-{name}", "events": MENU_EVENTS + (event,), "steps": [
+        survival(), "con setblock 1 200 1 barrel", "bh call playerInventory clear", give("GOLD_INGOTx5"), give("DIRTx3", 9), "wait 0.3",
+        *before, inside(event, *(c for call in calls for c in (
+            f"playerA {call}", "playerA getOpenInventory", "playerA getItemOnCursor", "playerInventory getContents"))),
+        action, "wait 0.5", "bh call playerA getOpenInventory", "bh call playerA getItemOnCursor", "bh call playerInventory getContents",
+        "a !close", "wait 0.3", "bh call playerInventory getContents", "bh call playerInventory clear", "con setblock 1 200 1 air"]}
+      for where, before, click in (("block", ("a !use 1 200 1 1", "wait 0.5", "a !click 54", "wait 0.3"), "a !click 27"),
+                                   ("own", ("a !click 36", "wait 0.3"), "a !click 9"))
+      for how, calls in (("open", ("openInventory @chestInventory",)), ("close", ("closeInventory",)),
+                         ("twice", ("openInventory @inventory", "openInventory @chestInventory")))
+      for name, event, action in ((f"click-{where}-{how}", "InventoryClickEvent", click),
+                                  (f"close-{where}-{how}", "InventoryCloseEvent", "a !close"))),
+    # In a drag and in the opening of another menu the new one opens after the event (behave-known.txt says why).
+    {"name": "menus-in-drag", "events": MENU_EVENTS + ("InventoryDragEvent",), "steps": [
+        survival(), "bh call playerInventory clear", give("GOLD_INGOTx5"), "wait 0.3", "a !click 36", "wait 0.3",
+        inside("InventoryDragEvent", "playerA openInventory @chestInventory", "playerA getOpenInventory"), "a !drag 9 10", "wait 0.5",
+        "bh call playerA getOpenInventory", "a !close", "wait 0.3", "bh call playerInventory getContents", "bh call playerInventory clear"]},
+    {"name": "menus-in-open", "events": MENU_EVENTS, "steps": [
+        survival(), "con setblock 1 200 1 barrel", "wait 0.3",
+        inside("InventoryOpenEvent", "playerA openInventory @chestInventory", "playerA getOpenInventory"), "a !use 1 200 1 1",
+        "wait 0.5", "bh call playerA getOpenInventory", "a !close", "wait 0.3", "con setblock 1 200 1 air"]},
     # Why an open menu closes: its player dies, its block goes, its player moves away or opens another block's.
     {"name": "menus-close-death", "events": MENU_EVENTS, "steps": [
         survival(), "bh call playerA openInventory @inventory", "wait 0.5", "bh call playerA setHealth 0", "wait 1"]},
@@ -2124,6 +2147,14 @@ SCENARIOS = [
     {"name": "menu-slots-given-anvil", "steps": [
         *FILLED, inside("PlayerInteractEvent", *GIVEN, "playerA openAnvil null true"), "a !swing", "wait 0.5", "a !close",
         "wait 0.5"]},
+    # Of a player's inventory only removeItemAnySlot and getContents reach the armour and the off hand.
+    {"name": "player-storage-slots", "steps": [
+        "bh call playerInventory clear", give("SHIELD", 40), give("IRON_BOOTS", 36), "wait 0.3",
+        *(f"bh call playerInventory {c}" for c in (
+            "contains SHIELD", "contains SHIELD 1", "containsAtLeast SHIELD 1", "first SHIELD", "first IRON_BOOTS", "all SHIELD",
+            "removeItem SHIELDx1", "remove IRON_BOOTS", "getContents")),
+        give("SHIELD", 5), "wait 0.3",
+        *(f"bh call playerInventory {c}" for c in ("first SHIELD", "all SHIELD", "removeItem SHIELDx2", "getContents", "removeItemAnySlot SHIELDx1", "getContents"))]},
     # Changes while a menu shows and with its close.
     {"name": "menu-slots-changed", "steps": [
         *FILLED, f"bh call {OPEN_MENU}", "wait 0.5", give("BREADx2", 4), "wait 0.5", give("IRON_LEGGINGS", 37), "wait 0.5",

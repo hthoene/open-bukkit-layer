@@ -127,6 +127,14 @@ final class SelfTestFindings {
                         && !stored(box + "{" + colors + "}}}]").equals(stored(box + today + "}}]")),
                 "items inside containers and bundles too");
         check(
+                alike(
+                        stored("\"minecraft:container\":[{slot:3,item:{id:\"minecraft:paper\",count:2,components:"
+                                + "{\"minecraft:repair_cost\":1,\"minecraft:item_name\":{bold:true,text:\"x\"}}}}]"),
+                        stored(
+                                "\"minecraft:container\":[{item:{components:{\"minecraft:item_name\":{text:\"x\",bold:1b},"
+                                    + "\"minecraft:repair_cost\":1},count:2,id:\"minecraft:paper\"},slot:3}]")),
+                "the order of an inner item's data and bytes for booleans make no other item");
+        check(
                 !old.equals(named("§6§lCrate Kez", "§7Use at §ospawn"))
                         && !stored(colors).equals(named("§e§lCrate Key"))
                         && !stored(colors)

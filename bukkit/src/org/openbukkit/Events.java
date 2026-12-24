@@ -113,7 +113,7 @@ final class Events {
         }
     }
 
-    /** True while Bukkit listeners of a menu event run: menu changes they make wait for the next tick. */
+    /** True while listeners of an event run whose menu the server holds: their menu changes wait a tick. */
     static boolean inMenuEvent;
 
     /** How many native events are being dispatched right now (nested events count each). */
@@ -994,9 +994,9 @@ final class Events {
             player.quitCalled = false;
             if (player.isOnline()) {
                 try {
+                    // Paper: after the quit event.
                     ScopedValue.where(QUITTING, player).run(() -> {
-                        // Paper: after the quit event.
-                        ((VPlayerInventory) player.getInventory()).closeViews();
+                        player.closeLeft();
                         player.endSession();
                     });
                 } finally {

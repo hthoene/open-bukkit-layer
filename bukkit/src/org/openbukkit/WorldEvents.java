@@ -969,8 +969,19 @@ final class WorldEvents {
             if (!(at.getWorld() instanceof VWorld w)) {
                 return null;
             }
+            int why = e.get(JAVA_INT, SoulEvents.EntitySpawnEvent.reason);
+            // as Paper: no event for the mobs a new chunk starts with, nor for their riders; plugins find them
+            // in the chunk at ChunkLoadEvent
+            if (why == SoulEvents.SPAWN_REASON_CHUNK_GENERATION
+                    || why == SoulEvents.SPAWN_REASON_JOCKEY
+                            && VEntityTraits.ofNewChunk(uuid(e, SoulEvents.EntitySpawnEvent.parent))) {
+                return null;
+            }
             EntityType type = VEntity.typeOf(key(e, SoulEvents.EntitySpawnEvent.kind));
-            CreatureSpawnEvent.SpawnReason reason = reason(e.get(JAVA_INT, SoulEvents.EntitySpawnEvent.reason));
+            CreatureSpawnEvent.SpawnReason reason =
+                    why == SoulEvents.SPAWN_REASON_STRUCTURE && VEntityTraits.hutMob(type, at.getX(), at.getZ())
+                            ? CreatureSpawnEvent.SpawnReason.CHUNK_GEN
+                            : reason(why);
             if (aborted(at, type, reason)) {
                 CANCELLED.set(true);
                 e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);

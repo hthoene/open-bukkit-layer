@@ -501,6 +501,12 @@ public abstract class VPlayerMenus extends VPlayerProps {
         } finally {
             openingMenu = false;
         }
+        if (status == SoulCore.STATUS_OK
+                && view.top instanceof VCustomInventory made
+                && made.type == org.bukkit.event.inventory.InventoryType.LECTERN) {
+            Events.need(SoulEvents.EVENT_LECTERN_TAKE);
+            Events.need(SoulEvents.EVENT_LECTERN_PAGE);
+        }
         if (status == SoulCore.STATUS_OK && pendingView == view) {
             view.containerId = windowId.get(JAVA_INT, 0);
             view.window = view.containerId;

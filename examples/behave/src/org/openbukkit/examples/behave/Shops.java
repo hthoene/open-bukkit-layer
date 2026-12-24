@@ -25,7 +25,7 @@ import org.bukkit.inventory.MerchantRecipe;
 /**
  * Menus a plugin sells the contents of: what the player put in is counted when the menu closes and
  * belongs to the plugin, which forgets the inventory then ({@code shop create|menu <type>} opens
- * one, {@code shop show <type>} one whose contents do not count, {@code shop trade} opens a merchant, {@code shop sold} tells what was sold so far, {@code shop forget} collects forgotten
+ * one, with an item for its first slot after the type, {@code shop make} one like {@code create} and {@code shop show <type>} one whose contents do not count, {@code shop trade} opens a merchant, {@code shop sold} tells what was sold so far, {@code shop forget} collects forgotten
  * inventories).
  */
 final class Shops implements Listener {
@@ -64,7 +64,8 @@ final class Shops implements Listener {
 
     private Object answer(String[] a) {
         return switch (a[0]) {
-            case "create", "menu" -> open(a[0].equals("menu"), a[1]);
+            case "create", "menu", "make" ->
+                open(a[0], a[1], a.length > 2 ? new ItemStack(Material.valueOf(a[2])) : null);
             case "show" -> {
                 Player player = (Player) plugin.fixture.target("playerA");
                 InventoryView view = kind(a[1]).create(player, null);
@@ -100,16 +101,18 @@ final class Shops implements Listener {
         return view == null ? null : view.getType();
     }
 
-    private Object open(boolean menu, String type) {
+    private Object open(String how, String type, ItemStack first) {
         Player player = (Player) plugin.fixture.target("playerA");
         InventoryView view;
-        if (menu) {
+        if (how.equals("menu")) {
             view = kind(type).create(player, null);
             open.add(view.getTopInventory());
+            if (first != null) view.getTopInventory().setItem(0, first);
             player.openInventory(view);
         } else {
             Inventory inventory = Bukkit.createInventory(null, InventoryType.valueOf(type.toUpperCase(Locale.ROOT)));
-            open.add(inventory);
+            if (how.equals("create")) open.add(inventory);
+            if (first != null) inventory.setItem(0, first);
             view = player.openInventory(inventory);
         }
         return view == null ? null : view.getType();

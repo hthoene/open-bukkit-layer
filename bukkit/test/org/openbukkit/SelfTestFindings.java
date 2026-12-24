@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import com.destroystokyo.paper.entity.ai.GoalType;
 import java.util.UUID;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionDefault;
@@ -29,9 +30,33 @@ final class SelfTestFindings {
         check(
                 !com.destroystokyo.paper.entity.ai.VanillaGoal.class.isAssignableFrom(VMobGoals.VanillaGoalView.class),
                 "a mob's Vanilla goals are plain goals, as Paper's wrapper");
+        goalKeys();
         senders();
         boatAndTypes(world);
         playerAnswers(world);
+    }
+
+    /** Paper's keys and selectors of goals (measured on Paper 26.4.1). */
+    private static void goalKeys() {
+        var zombie = VMobGoals.vanillaKey("minecraft:zombie_attack");
+        check(
+                zombie.equals(com.destroystokyo.paper.entity.ai.VanillaGoal.ZOMBIE_ATTACK)
+                        && zombie.getEntityClass() == org.bukkit.entity.Zombie.class
+                        && VMobGoals.vanillaKey("minecraft:hurt_by").getEntityClass()
+                                == org.bukkit.entity.Creature.class,
+                "a Vanilla goal's key names the mob class of its VanillaGoal constant");
+        var target = org.openbukkit.abi.SoulAi.GOAL_FLAG_TARGET;
+        var jump = org.openbukkit.abi.SoulAi.GOAL_FLAG_JUMP;
+        var both = new VMobGoals.Info(1, 0, target | jump, false, true);
+        var hidden = new VMobGoals.Info(1, 0, 0, false, true);
+        check(
+                both.has(GoalType.TARGET)
+                        && !both.has(GoalType.JUMP)
+                        && !both.without(GoalType.JUMP)
+                        && !hidden.visible()
+                        && hidden.without(GoalType.MOVE)
+                        && !hidden.without(GoalType.TARGET),
+                "TARGET goals are found in the target selector, the others in the goal selector");
     }
 
     private static void senders() {

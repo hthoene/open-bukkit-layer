@@ -61,6 +61,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     }
 
     private static final java.util.Map<EntityType, MethodHandle> TYPED = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Whether its removal is watched, or never is ({@link Facades#watch}). */
+    volatile boolean watched;
+
     /** Its type when known without asking the server (an entity that is not in its world yet). */
     EntityType knownType;
 
@@ -1081,6 +1084,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     /** {@link #checkSession} of a read: the events of a player that just quit still read it. */
     final void checkReadable() {
+        if (!watched && this instanceof VEntity v) Facades.watch(v);
         if (!(this instanceof VPlayer p && Events.quitting(p))) {
             checkSession();
         }
@@ -1111,6 +1115,10 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
         if (status == SoulCore.STATUS_INVALID_ARGUMENT && localPlayerProperty(prop)) {
+            keep(prop, value);
+            return;
+        }
+        if (status == SoulCore.STATUS_NOT_FOUND && this instanceof VEntity v && v.adoptRemoved()) {
             keep(prop, value);
             return;
         }

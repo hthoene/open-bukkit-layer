@@ -34,6 +34,14 @@ final class SelfTestTracking {
         // as the guard of a read the server refuses for the gone entity does
         check(other.adoptRemoved(), "another facade of it takes its state");
         check(other.getLocation().equals(last), "and answers alike: " + other.getLocation());
+        // Paper's container lives with the entity object: it takes changes after the removal
+        var level = new org.bukkit.NamespacedKey("test", "level");
+        var type = org.bukkit.persistence.PersistentDataType.INTEGER;
+        check(cod.getPersistentDataContainer().isEmpty(), "a removed entity without persistent data");
+        cod.getPersistentDataContainer().set(level, type, 5);
+        check(other.getPersistentDataContainer().getOrDefault(level, type, 0) == 5, "its persistent data is written");
+        other.getPersistentDataContainer().remove(level);
+        check(!cod.getPersistentDataContainer().has(level, type), "and removed");
         // a player that changes worlds leaves its viewers' sight too, but its object lives on
         UUID traveller = UUID.randomUUID();
         ((VEntity) VEntity.create(world, traveller, EntityType.PLAYER)).leftWorld(last);

@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 1.27: its constants, records and functions. */
+/** Interface soulshale.players 1.28: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulPlayers {
     private SoulPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 27;
+    public static final int VERSION_MINOR = 28;
 
     // Constants sound_source.
     public static final int SOUND_SOURCE_MASTER = 0;
@@ -220,6 +220,31 @@ public final class SoulPlayers {
             SoulCore.Str.LAYOUT.withName("handshake_host")).withName("ClientInfo");
     }
 
+    /** Record ClientMod: layout, size and field offsets. */
+    public static final class ClientMod {
+        private ClientMod() {}
+        public static final long SIZE = 40;
+        public static final long size = 0;
+        public static final long name = 8;
+        public static final long properties = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Items.LAYOUT.withName("properties")).withName("ClientMod");
+    }
+
+    /** Record ModProperty: layout, size and field offsets. */
+    public static final class ModProperty {
+        private ModProperty() {}
+        public static final long SIZE = 32;
+        public static final long key = 0;
+        public static final long value = 16;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.Str.LAYOUT.withName("key"),
+            SoulCore.Str.LAYOUT.withName("value")).withName("ModProperty");
+    }
+
     /** Record PlayerState: layout, size and field offsets. */
     public static final class PlayerState {
         private PlayerState() {}
@@ -404,7 +429,7 @@ public final class SoulPlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 1;
-    public static final int MINOR = 27;
+    public static final int MINOR = 28;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1432,6 +1457,21 @@ public final class SoulPlayers {
         Native.bump();
         try {
             return (int) H_hidden_from.H.invokeExact(plugin, viewer, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_client_mods {
+        static final MethodHandle H = Native.link(T.TABLE, "players.client_mods", 528, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** players.client_mods [global] -> Each<ClientMod> (normal). */
+    public static int client_mods(int plugin, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_client_mods.H.invokeExact(plugin, player, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

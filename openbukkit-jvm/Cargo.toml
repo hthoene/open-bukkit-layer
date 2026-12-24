@@ -21,7 +21,7 @@ path = "src/bin/bindgen.rs"
 
 [dependencies]
 # Pinned by commit; a newer ABI: set rev to that commit of dev.
-soulshale-abi = { git = "https://github.com/hthoene/soulshale", rev = "9f11247acb4d15767a42d97a91a27c702822740c" }
+soulshale-abi = { git = "https://github.com/hthoene/soulshale", rev = "451d35633b8ec970b324200122ca35f3a42d61ef" }
 libloading = "0.8"
 jni-sys = "0.4"
 

@@ -110,6 +110,8 @@ scripts/internals-scan.sh   # Paper internals the ~500 most used plugins use tha
                             # docs/plugin-index.md: the pinned plugin list and its weekly update)
 EULA=true SOULSHALE_BIN=<soulshale> scripts/plugin-apis-test.sh
                             # Java and native plugins call each other (plugin-apis/, docs/plugin-apis.md)
+EULA=true SOULSHALE_BIN=<soulshale> scripts/other-worlds-test.sh
+                            # Java plugins find the worlds native plugins and the configuration create
 scripts/capabilities.sh     # capability matrix (docs/capabilities.md)
 scripts/embedding.sh        # bindings of other languages, runs each example host
 python3 scripts/provenance.py headers   # no foreign licence headers or Minecraft files

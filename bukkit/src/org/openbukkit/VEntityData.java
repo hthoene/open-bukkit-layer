@@ -197,7 +197,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         if (gone() == null && !Ctx.mine() && SoulEntities.hostMinor() >= 17) {
             // Another thread asks for the world with every call: one call gives all values as they are together.
             entity.checkReadable();
-            byte[] nbt = NmsEntityData.read(entity.getUniqueId());
+            byte[] nbt = EntityBytes.read(entity.getUniqueId());
             if (nbt != null) {
                 try {
                     return new java.util.LinkedHashMap<>(removedValues(BinaryNbt.readRoot(nbt)));

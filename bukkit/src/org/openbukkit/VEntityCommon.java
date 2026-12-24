@@ -646,7 +646,7 @@ public abstract class VEntityCommon extends VEntityBase {
      * never asked again. Null where {@link #nbt} answers otherwise.
      */
     private java.util.Map<String, Object> readLater() {
-        if (!NmsEntityData.available()
+        if (!EntityBytes.available()
                 || this instanceof org.bukkit.inventory.InventoryHolder
                 || ((VEntity) this).shadow != null
                 || VEntityKinds.detached(this) != null
@@ -654,7 +654,7 @@ public abstract class VEntityCommon extends VEntityBase {
             return null;
         }
         checkReadable();
-        byte[] data = NmsEntityData.read(uuid);
+        byte[] data = EntityBytes.read(uuid);
         return data == null ? null : new LaterNbt(data);
     }
 

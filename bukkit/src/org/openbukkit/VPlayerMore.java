@@ -532,8 +532,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default void setWhitelisted(boolean value) {
-        PaperRefusals.syncEvent("WhitelistStateUpdateEvent");
-        VOfflinePlayer.setOnList(SoulServer.ACCESS_LIST_WHITELIST, getUniqueId(), getName(), value, "");
+        VOfflinePlayer.setWhitelisted(getUniqueId(), getName(), value);
     }
 
     @Override

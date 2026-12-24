@@ -687,7 +687,7 @@ public abstract class VEntityCommon extends VEntityBase {
         }
     }
 
-    /** The data, default gravity, no-damage ticks, size, max health, absorption and spawn reason of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
+    /** The data, default gravity, no-damage ticks, size, max health, absorption, spawn reason and goals of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
     final Object[] dataNow() {
         if (removedData != null || this instanceof org.bukkit.entity.Player) return null;
         var before = readLater();
@@ -706,7 +706,8 @@ public abstract class VEntityCommon extends VEntityBase {
             prop(SoulEntities.PROP_POSE, -1),
             living ? prop(SoulEntities.PROP_MAX_HEALTH, 20) : 0.0,
             living ? prop(SoulEntities.PROP_ABSORPTION, 0) : 0.0,
-            VEntityTraits.on() ? VEntityTraits.spawnReasonCode(this) : 0.0
+            VEntityTraits.on() ? VEntityTraits.spawnReasonCode(this) : 0.0,
+            this instanceof org.bukkit.entity.Mob mob ? VMobGoals.last(mob) : null
         };
     }
 
@@ -800,6 +801,7 @@ public abstract class VEntityCommon extends VEntityBase {
             keep(SoulEntities.PROP_POSE, (Double) data[5]);
         }
         removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
+        removedGoals = (VMobGoals.Draft) data[9];
         // last: other threads answer from the kept state from here on
         removedData = java.util.Collections.synchronizedMap(before);
         share(unloaded);

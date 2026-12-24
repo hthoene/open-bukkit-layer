@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.76, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.78, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -286,6 +286,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_PLUGIN_API_REMOVED = 2573;
     public static final int EVENT_HANDLERS_CHANGED = 2574;
     public static final int EVENT_WHITELIST_TOGGLE = 2575;
+    public static final int EVENT_WHITELIST_CHANGE = 2576;
     public static final int EVENT_FIRST_CUSTOM = 65536;
 
     // Constants subscribe_flag.
@@ -311,6 +312,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int KICK_CAUSE_IDLING = 6;
     public static final int KICK_CAUSE_FLYING = 7;
     public static final int KICK_CAUSE_SPAM = 8;
+    public static final int KICK_CAUSE_FLYING_VEHICLE = 9;
 
     // Constants item_frame_action.
     public static final int ITEM_FRAME_ACTION_PLACE = 0;

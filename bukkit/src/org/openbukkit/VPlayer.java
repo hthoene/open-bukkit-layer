@@ -19,6 +19,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.permissions.PermissibleBase;
 import org.bukkit.permissions.Permission;
@@ -443,22 +444,33 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void kickPlayer(String reason) {
-        PaperRefusals.PLAYER_KICK.check();
-        var s = Native.scratch();
-        SoulPlayers.kick(
-                Native.plugin,
-                s.uuid(uuid),
-                EntityApi.json(s, Texts.json(Texts.fromText(reason == null ? "" : reason))));
+        kick(Texts.fromText(reason == null ? "" : reason));
     }
 
     @Override
     public void kick(Component reason) {
+        kick(reason, PlayerKickEvent.Cause.PLUGIN);
+    }
+
+    /** The kick a plugin makes on this thread: the server fires its event inside the call. */
+    record Kick(PlayerKickEvent.Cause cause) {
+        static final ThreadLocal<Kick> NOW = new ThreadLocal<>();
+    }
+
+    @Override
+    public void kick(Component reason, PlayerKickEvent.Cause cause) {
         PaperRefusals.PLAYER_KICK.check();
-        var s = Native.scratch();
-        SoulPlayers.kick(
-                Native.plugin,
-                s.uuid(uuid),
-                EntityApi.json(s, Texts.json(reason == null ? Component.empty() : reason)));
+        Kick outer = Kick.NOW.get();
+        Kick.NOW.set(new Kick(cause));
+        try {
+            var s = Native.scratch();
+            SoulPlayers.kick(
+                    Native.plugin,
+                    s.uuid(uuid),
+                    EntityApi.json(s, Texts.json(reason == null ? Component.empty() : reason)));
+        } finally {
+            Kick.NOW.set(outer);
+        }
     }
 
     @Override

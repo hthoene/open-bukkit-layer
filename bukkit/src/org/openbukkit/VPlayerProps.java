@@ -278,7 +278,12 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
      * host without it or for a player in no world: the caller reads through the owner.
      */
     final boolean publishedLocation(org.bukkit.Location into, boolean eye) {
-        if (Ctx.mine() || SoulPlayers.hostMinor() < 9) return false;
+        return !Ctx.mine() && lastPublishedLocation(into, eye);
+    }
+
+    /** {@link #publishedLocation} on any thread and in any phase of a callback: it asks no world. */
+    final boolean lastPublishedLocation(org.bukkit.Location into, boolean eye) {
+        if (SoulPlayers.hostMinor() < 9) return false;
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulPlayers.PlayerPosition.SIZE);
         out.set(JAVA_INT, SoulPlayers.PlayerPosition.size, (int) SoulPlayers.PlayerPosition.SIZE);

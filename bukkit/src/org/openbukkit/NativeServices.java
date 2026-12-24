@@ -14,7 +14,9 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiFunction;
+import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.entity.Player;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulServices;
 import org.openbukkit.jvm.Native;
@@ -610,6 +612,15 @@ public final class NativeServices {
                 SoulServices.ProtectionSpec.check,
                 Native.upcall(NativeServices.class, "check", SoulServices.Fn.ProtectionFn));
         return SoulServices.protection_register(Native.plugin, spec) == SoulCore.STATUS_OK;
+    }
+
+    /**
+     * Where an online player is for a protection answer, as of the end of its world's last tick: the
+     * question may come in the middle of another plugin's callback, where no entity can be read.
+     */
+    public static Location location(Player player) {
+        Location at = new Location(null, 0, 0, 0);
+        return player instanceof VPlayerProps p && p.lastPublishedLocation(at, false) ? at : player.getLocation();
     }
 
     /** Withdraws the layer's protection. */

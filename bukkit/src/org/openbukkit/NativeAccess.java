@@ -549,6 +549,11 @@ public final class NativeAccess {
         return Layer.server.known(id);
     }
 
+    /** The entity with a network id in {@code world}, null when there is none; from any thread. */
+    public static Entity entity(World world, int networkId) {
+        return ((VWorld) world).known(networkId);
+    }
+
     /**
      * A player by UUID: an online one, else one who is logging in (its first play packets, such
      * as {@code login}, go out before it joins); null for none.

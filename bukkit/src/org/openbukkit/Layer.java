@@ -265,6 +265,7 @@ public final class Layer implements JvmPlugin {
         if (CustomPermissions.beforePlugins()) {
             CustomPermissions.load();
         }
+        PluginPacks.beforePlugins();
         List<Created> created = createAll(found, later);
         for (Created p : created) {
             try {
@@ -291,6 +292,7 @@ public final class Layer implements JvmPlugin {
             }
         }
         PluginPacks.finish();
+        optional("new data packs", PluginPacks::deferNew);
         RegistryModifications.install();
         // Plugins that load again once tags or Minecraft's internals are up count as loaded: the
         // layer needs the same events, channels and English texts for them.
@@ -778,7 +780,8 @@ public final class Layer implements JvmPlugin {
             // libraries that search it (Flyway) do not find the plugin's own resources there.
             Set<java.net.URL> own = new HashSet<>(List.of(loader.getURLs()));
             PaperBootstrap bootstrap = c.bootstrapper != null
-                    ? PaperBootstrap.bootstrap(loader, c.file, description, data, c.bootstrapper)
+                    ? PluginPacks.inBootstrap(
+                            () -> PaperBootstrap.bootstrap(loader, c.file, description, data, c.bootstrapper))
                     : null;
             JavaPlugin plugin = bootstrap != null ? bootstrap.createPlugin() : null;
             if (plugin == null) {
@@ -1316,6 +1319,7 @@ public final class Layer implements JvmPlugin {
             SparkStats.disable();
             server.scheduler.cancelTasks(null);
             org.openbukkit.jvm.Leftovers.runShutdownHooks(Layer.class.getClassLoader());
+            org.openbukkit.jvm.Leftovers.deleteExitFiles();
             return SoulCore.STATUS_OK;
         } finally {
             Ctx.set(previous);

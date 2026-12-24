@@ -37,7 +37,8 @@ step test-classes "jvm nms bukkit plugin-apis" compile_java "$BUILD/classes/test
 # Without Mojang's classes on the class path: the layer must not need them without NMS mode. The
 # legacy material test reads Mojang's jars in a loader of its own (the second argument).
 step self-test "test-classes dist" "$JAVA" --enable-native-access=ALL-UNNAMED \
-    --add-opens=java.base/java.lang=ALL-UNNAMED -Dopenbukkit.abi.checks=true \
+    --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED \
+    -Dopenbukkit.abi.checks=true \
     -cp "$BUILD/classes/test:$BUILD/classes/jvm:$BUILD/classes/bukkit:$BUILD/classes/plugin-apis:$CLASSPATH_LIBS" \
     org.openbukkit.SelfTest "$BUILD/dist/plugins" "$CLASSPATH_MC"
 step nms-test-classes "nms" compile_java "$BUILD/classes/nms-test" \

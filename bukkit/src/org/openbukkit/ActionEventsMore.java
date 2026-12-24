@@ -278,15 +278,25 @@ final class ActionEventsMore {
         });
     }
 
+    /** {@code gone} keeps its last state; its health too, unless it died or turned into another entity. */
+    private static void keep(VEntity gone, int cause) {
+        gone.keepRemoved(
+                cause == SoulEvents.REMOVE_CAUSE_UNLOAD,
+                cause != SoulEvents.REMOVE_CAUSE_DEATH && cause != SoulEvents.REMOVE_CAUSE_TRANSFORMATION);
+    }
+
     private static Events.State removed(ActionEvents.A a) {
         // The facade plugins hold keeps the entity's last state (after the listeners, which see
-        // it in its world); not one unloaded or moved to another world, which lives on (Paper's
-        // entity object moves with it).
+        // it in its world); not one that moves to another world, which lives on (Paper's entity
+        // object moves with it). Servers before events 1.72 do not tell it from an unloaded one.
         VEntity kept = Facades.removing(a.entity().getUniqueId());
         if (a.entity().getType() != org.bukkit.entity.EntityType.PLAYER) {
             VPlayerViews.removed(a.entity().getUniqueId());
         }
-        if (a.cause() == SoulEvents.REMOVE_CAUSE_UNLOAD) {
+        boolean unloads = a.cause() == SoulEvents.REMOVE_CAUSE_UNLOAD;
+        boolean moves = unloads && (a.flags() & 1) != 0;
+        if (moves || unloads && SoulEvents.hostMinor() < 72) {
+            if (kept != null) Facades.moving(kept);
             kept = null;
         }
         if (a.cause() == SoulEvents.REMOVE_CAUSE_PLUGIN && ApiEvents.removedByCall(a.entity())) {
@@ -307,7 +317,8 @@ final class ActionEventsMore {
         // (a quitting player's entity may already answer as a plain entity of type PLAYER).
         boolean player = a.entity() instanceof org.bukkit.entity.Player
                 || a.entity().getType() == org.bukkit.entity.EntityType.PLAYER;
-        if (!standKilled && !player && Events.listens(EntityRemoveEvent.class)) {
+        // So does a move to another world.
+        if (!standKilled && !player && !moves && Events.listens(EntityRemoveEvent.class)) {
             EntityRemoveEvent.Cause cause = switch (a.cause()) {
                 case SoulEvents.REMOVE_CAUSE_DEATH -> EntityRemoveEvent.Cause.DEATH;
                 case SoulEvents.REMOVE_CAUSE_DESPAWN -> EntityRemoveEvent.Cause.DESPAWN;
@@ -327,11 +338,13 @@ final class ActionEventsMore {
             events.add(new EntityRemoveEvent(a.entity(), cause));
         }
         if (events.isEmpty()) {
-            if (kept != null) kept.keepRemoved();
+            if (kept != null && a.held()) keep(kept, a.cause());
             return null;
         }
         var fire = new EventStates.Fire(a.e(), events, null);
-        return kept == null ? fire : fire.then(kept::keepRemoved);
+        VEntity last = kept;
+        int cause = a.cause();
+        return last == null ? fire : fire.then(() -> keep(last, cause));
     }
 
     private static Events.State dragon(ActionEvents.A a) {

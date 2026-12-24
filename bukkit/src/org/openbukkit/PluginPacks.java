@@ -55,6 +55,58 @@ final class PluginPacks {
         return raw.replaceAll("[^a-z0-9_.-]", "_");
     }
 
+    /** What lay in the {@code datapacks} folder when Paper would have read it; null once the packs are up. */
+    private static Set<String> found;
+
+    /** Before plugins are created: what they put into the folder from now on, Paper finds at the first reload. */
+    static void beforePlugins() {
+        try {
+            found = Native.loads > 1 || SoulData.hostMinor() < 9 ? null : names();
+        } catch (java.io.UncheckedIOException e) {
+            found = null; // no pack is told from another: the start loads them all
+        }
+    }
+
+    /** Runs a plugin's bootstrapper, which Paper runs before it reads the folder. */
+    static <T> T inBootstrap(java.util.concurrent.Callable<T> bootstrap) throws Exception {
+        if (found == null) return bootstrap.call();
+        Set<String> before = names();
+        T made = bootstrap.call();
+        for (String name : names()) {
+            if (!before.contains(name)) found.add(name);
+        }
+        return made;
+    }
+
+    /**
+     * Plugins were created and ran {@code onLoad}: the start leaves the packs they put into the
+     * folder themselves for the first reload, so a broken one fails that reload and not the start.
+     */
+    static void deferNew() {
+        if (found == null) return;
+        for (String name : names()) {
+            if (!found.contains(name)
+                    && !Files.exists(VDatapacks.folder().resolve(name).resolve(MARKER))) {
+                Ctx.check(
+                        SoulData.defer_data_pack(Native.plugin, Native.scratch().str(name)), "deferred data pack");
+            }
+        }
+        found = null;
+    }
+
+    private static Set<String> names() {
+        Set<String> names = new HashSet<>();
+        Path folder = VDatapacks.folder();
+        if (Files.isDirectory(folder)) {
+            try (var files = Files.list(folder)) {
+                files.forEach(f -> names.add(f.getFileName().toString()));
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+        return names;
+    }
+
     /** The title a plugin gave its pack (the marker's text), else the folder name. */
     static Component title(Path pack, String name) {
         try {

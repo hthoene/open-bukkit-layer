@@ -490,7 +490,7 @@ public final class SelfTest {
         paperCommands();
         bootstrapEvents();
         SelfTestEvents.pluginRun595();
-        SelfTestBridges.run();
+        layerClasses();
         SelfTestExit.run();
         org.bukkit.permissions.Permission node =
                 new org.bukkit.permissions.Permission("test.node", org.bukkit.permissions.PermissionDefault.TRUE);
@@ -744,6 +744,11 @@ public final class SelfTest {
                                 + (Material.LEGACY_DIRT.ordinal() - LegacyMaterials.FIRST))
                         && set[0] == Material.STONE,
                 "plugin without api-version sees legacy materials: " + seen + ", set " + set[0]);
+    }
+
+    private static void layerClasses() throws Exception {
+        SelfTestBridges.run();
+        SelfTestNmsClasses.run();
     }
 
     /** API names older plugins use (#544): renamed constants and InventoryView, a class before 1.21. */

@@ -55,18 +55,37 @@ final class Followed {
      * itself ({@code cleared}). The caller asks {@link #restored} before the listeners run.
      */
     static void keep(MemorySegment flags, int i, boolean on, boolean[] cleared) {
+        keep(flags, 1, i, on, cleared);
+    }
+
+    /** {@link #keep(MemorySegment, int, boolean, boolean[])} for flags of {@code size} bytes: 1, or 4 for a bool. */
+    static void keep(MemorySegment flags, int size, int i, boolean on, boolean[] cleared) {
         if (on && cleared[i]) {
-            flags.set(ValueLayout.JAVA_BYTE, i, (byte) 1);
+            set(flags, size, i, 1);
             cleared[i] = false;
-        } else if (!on && flags.get(ValueLayout.JAVA_BYTE, i) != 0) {
-            flags.set(ValueLayout.JAVA_BYTE, i, (byte) 0);
+        } else if (!on && on(flags, size, i)) {
+            set(flags, size, i, 0);
             cleared[i] = true;
         }
     }
 
+    /** Whether flag {@code i} is set. */
+    static boolean on(MemorySegment flags, int size, int i) {
+        return size == 1 ? flags.get(ValueLayout.JAVA_BYTE, i) != 0 : flags.getAtIndex(ValueLayout.JAVA_INT, i) != 0;
+    }
+
+    private static void set(MemorySegment flags, int size, int i, int value) {
+        if (size == 1) flags.set(ValueLayout.JAVA_BYTE, i, (byte) value);
+        else flags.setAtIndex(ValueLayout.JAVA_INT, i, value);
+    }
+
     /** Whether another plugin set the flag again the layer cleared: that decides from here on. */
     static boolean restored(MemorySegment flags, int i, boolean[] cleared) {
-        if (!cleared[i] || flags.get(ValueLayout.JAVA_BYTE, i) == 0) {
+        return restored(flags, 1, i, cleared);
+    }
+
+    static boolean restored(MemorySegment flags, int size, int i, boolean[] cleared) {
+        if (!cleared[i] || !on(flags, size, i)) {
             return false;
         }
         cleared[i] = false;

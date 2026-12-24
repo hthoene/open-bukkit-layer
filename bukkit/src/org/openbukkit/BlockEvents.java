@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.TreeType;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
@@ -84,6 +85,10 @@ final class BlockEvents {
         }
         int[] p = WorldEvents.pos(e, SoulEvents.BlockChangeEvent.pos);
         Block block = WorldEvents.block(w, p);
+        // Paper asks about a sapling's tree (StructureGrowEvent), not about its stage or a propagule's age.
+        if (kind == SoulEvents.EVENT_BLOCK_GROW && Tag.SAPLINGS.isTagged(block.getType())) {
+            return null;
+        }
         BlockState next =
                 VBlockState.create(w, p[0], p[1], p[2], e.get(JAVA_INT, SoulEvents.BlockChangeEvent.new_state));
         Event event = switch (kind) {

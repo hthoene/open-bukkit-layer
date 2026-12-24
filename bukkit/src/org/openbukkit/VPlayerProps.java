@@ -259,7 +259,17 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         if (changes == null || f == null) return;
         String nbt = changes.nbt(f.location.getYaw());
         ended = new Final(
-                f.info, f.props, f.slots, f.brand, f.mods, f.virtualHost, f.location, f.data, nbt, f.attributes, f.records);
+                f.info,
+                f.props,
+                f.slots,
+                f.brand,
+                f.mods,
+                f.virtualHost,
+                f.location,
+                f.data,
+                nbt,
+                f.attributes,
+                f.records);
     }
 
     /** Whether the session ended and this handle answers from its final state. */

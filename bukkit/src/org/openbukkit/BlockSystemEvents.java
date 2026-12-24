@@ -585,7 +585,7 @@ final class BlockSystemEvents {
             ItemStack[] written = {item.clone()};
             var event = new BlockDispenseArmorEvent(block, item, l);
             return EventStates.Fire.of(e, event, () -> {
-                if (!event.getItem().equals(written[0])) {
+                if (!VItemStack.unchanged(event.getItem(), written[0])) {
                     written[0] = event.getItem().clone();
                     e.set(JAVA_LONG, SoulEvents.DispenseEntityEvent.item, Api.stack(VItemStack.snbt(written[0])));
                 }
@@ -610,7 +610,7 @@ final class BlockSystemEvents {
         List<ItemStack> before = copy(loot);
         var event = new BlockDispenseLootEvent(player, block, loot, lootTable(str(e, SoulEvents.LootEvent.loot_table)));
         return EventStates.Fire.of(e, event, () -> {
-            if (!event.getDispensedLoot().equals(before)) {
+            if (!VItemStack.unchanged(event.getDispensedLoot(), before)) {
                 WorldEvents.setStacks(
                         e.get(java.lang.foreign.ValueLayout.ADDRESS, SoulEvents.LootEvent.drops_out),
                         event.getDispensedLoot());
@@ -676,7 +676,7 @@ final class BlockSystemEvents {
         var event = new VaultDisplayItemEvent(block(w, pos(e, SoulEvents.BlockItemEvent.pos)), item);
         return EventStates.Fire.of(e, event, () -> {
             ItemStack now = event.getDisplayItem();
-            if (now != null && !now.equals(written[0])) {
+            if (now != null && !VItemStack.unchanged(now, written[0])) {
                 written[0] = now.clone();
                 e.set(JAVA_LONG, SoulEvents.BlockItemEvent.item, Api.stack(VItemStack.snbt(now)));
             }

@@ -172,7 +172,7 @@ final class WorldSystemEvents {
                 loot,
                 false);
         return EventStates.Fire.of(e, event, () -> {
-            if (!event.getLoot().equals(before)) {
+            if (!VItemStack.unchanged(event.getLoot(), before)) {
                 WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.LootEvent.drops_out), event.getLoot());
             }
         });

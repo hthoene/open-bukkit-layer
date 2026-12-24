@@ -874,7 +874,7 @@ final class WorldEvents {
 
         private static void write(
                 MemorySegment e, List<ItemStack> drops, List<ItemStack> original, int exp, int originalExp) {
-            if (!drops.equals(original)) {
+            if (!VItemStack.unchanged(drops, original)) {
                 setStacks(e.get(ADDRESS, SoulEvents.EntityDropsEvent.drops_out), drops);
             }
             if (exp != originalExp) {
@@ -1063,7 +1063,6 @@ final class WorldEvents {
             case SoulEvents.TARGET_REASON_OWNER -> EntityTargetEvent.TargetReason.OWNER_ATTACKED_TARGET;
             case SoulEvents.TARGET_REASON_DEFEND_VILLAGE -> EntityTargetEvent.TargetReason.DEFEND_VILLAGE;
             case SoulEvents.TARGET_REASON_FORGET -> EntityTargetEvent.TargetReason.FORGOT_TARGET;
-            case SoulEvents.TARGET_REASON_PLUGIN -> EntityTargetEvent.TargetReason.CUSTOM;
             default -> EntityTargetEvent.TargetReason.UNKNOWN;
         };
     }
@@ -1071,7 +1070,7 @@ final class WorldEvents {
     /**
      * EntityTargetEvent (EntityTargetLivingEntityEvent for a living target or none). The server
      * takes a yes or no; a plugin that sets another target cancels the change and the mob takes
-     * the plugin's target after the event (Mob.setTarget, reason CUSTOM).
+     * the plugin's target after the event (Mob.setTarget).
      */
     private static final class Target extends Cancellable {
         private final int world;
@@ -1098,7 +1097,12 @@ final class WorldEvents {
                 return null;
             }
             Entity target = entity(w, uuid(e, SoulEvents.EntityTargetEvent.target), null);
-            EntityTargetEvent.TargetReason reason = targetReason(e.get(JAVA_INT, SoulEvents.EntityTargetEvent.reason));
+            int why = e.get(JAVA_INT, SoulEvents.EntityTargetEvent.reason);
+            if (why == SoulEvents.TARGET_REASON_PLUGIN) {
+                // as Paper: Mob.setTarget fires no event
+                return null;
+            }
+            EntityTargetEvent.TargetReason reason = targetReason(why);
             EntityTargetEvent event = target == null || target instanceof LivingEntity
                     ? new EntityTargetLivingEntityEvent(entity, (LivingEntity) target, reason)
                     : new EntityTargetEvent(entity, target, reason);

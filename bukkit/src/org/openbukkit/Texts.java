@@ -63,6 +63,26 @@ public final class Texts {
 
     private static final String DECORATION_CODES = "lonmk";
 
+    /** The index of a decoration by its name in a text, -1 for none; {@link #decorationCodes} takes the bits. */
+    static int decoration(String name) {
+        for (int i = 0; i < DECORATIONS.length; i++) {
+            if (DECORATIONS[i].toString().equals(name)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    static String decorationCodes(int decorations) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < DECORATIONS.length; i++) {
+            if ((decorations & 1 << i) != 0) {
+                out.append('§').append(DECORATION_CODES.charAt(i));
+            }
+        }
+        return out.toString();
+    }
+
     /** Web addresses, which CraftBukkit makes clickable. */
     private static final Pattern LINK = Pattern.compile(
             "(?:https?://)?[-\\w.]{2,}\\.[a-z]{2,4}.*?(?=[.?!,;:]?(?:[ §]|$))", Pattern.CASE_INSENSITIVE);

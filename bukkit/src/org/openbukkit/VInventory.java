@@ -194,7 +194,7 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
                 VItemStack s = slot(i);
                 if (s != null && !s.isEmpty() && s.getAmount() < max && s.isSimilar(item)) {
                     int add = Math.min(max - s.getAmount(), amount);
-                    VItemStack c = s.clone();
+                    VItemStack c = s.copyToFill(item);
                     c.setAmount(s.getAmount() + add);
                     put(i, c);
                     amount -= add;

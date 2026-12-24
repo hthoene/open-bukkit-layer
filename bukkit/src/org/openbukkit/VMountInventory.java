@@ -98,12 +98,6 @@ public abstract class VMountInventory extends VInventory
         return 2 + chest;
     }
 
-    /** The chest's slots (saddle and armour are not storage). */
-    @Override
-    int storageSize() {
-        return getSize() - 2;
-    }
-
     @Override
     public InventoryHolder getHolder() {
         return (InventoryHolder) mount;

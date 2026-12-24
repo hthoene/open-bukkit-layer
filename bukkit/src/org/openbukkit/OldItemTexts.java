@@ -43,14 +43,14 @@ final class OldItemTexts {
 
     /** Whether two stacks' components are equal but for texts set as the same string then and now. */
     static boolean same(Map<String, Object> a, Map<String, Object> b) {
-        if (Snbt.write(a).equals(Snbt.write(b))) {
+        if (Snbt.same(a, b)) {
             return true;
         }
         if (!a.keySet().equals(b.keySet())) {
             return false;
         }
         Map<String, Object> x = alike(a);
-        return x != a && Snbt.write(x).equals(Snbt.write(alike(b)));
+        return x != a && Snbt.same(x, alike(b));
     }
 
     /**

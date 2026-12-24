@@ -55,6 +55,36 @@ final class Trees {
         };
     }
 
+    /** The tree type of the feature a sapling, mushroom or fungus grows; null for one without a type. */
+    static TreeType type(String feature) {
+        return switch (feature) {
+            case "minecraft:oak", "minecraft:oak_bees_005" -> TreeType.TREE;
+            case "minecraft:fancy_oak", "minecraft:fancy_oak_bees_005" -> TreeType.BIG_TREE;
+            case "minecraft:spruce" -> TreeType.REDWOOD;
+            case "minecraft:pine" -> TreeType.TALL_REDWOOD;
+            case "minecraft:mega_spruce" -> TreeType.MEGA_REDWOOD;
+            case "minecraft:mega_pine" -> TreeType.MEGA_PINE;
+            case "minecraft:birch", "minecraft:birch_bees_005" -> TreeType.BIRCH;
+            case "minecraft:mega_jungle_tree" -> TreeType.JUNGLE;
+            case "minecraft:jungle_tree_no_vine" -> TreeType.SMALL_JUNGLE;
+            case "minecraft:acacia" -> TreeType.ACACIA;
+            case "minecraft:dark_oak" -> TreeType.DARK_OAK;
+            case "minecraft:cherry", "minecraft:cherry_bees_005" -> TreeType.CHERRY;
+            case "minecraft:pale_oak", "minecraft:pale_oak_bonemeal" -> TreeType.PALE_OAK;
+            case "minecraft:mangrove" -> TreeType.MANGROVE;
+            case "minecraft:tall_mangrove" -> TreeType.TALL_MANGROVE;
+            case "minecraft:azalea_tree" -> TreeType.AZALEA;
+            case "minecraft:red_poplar" -> TreeType.RED_POPLAR;
+            case "minecraft:orange_poplar" -> TreeType.ORANGE_POPLAR;
+            case "minecraft:yellow_poplar" -> TreeType.YELLOW_POPLAR;
+            case "minecraft:huge_red_mushroom" -> TreeType.RED_MUSHROOM;
+            case "minecraft:huge_brown_mushroom" -> TreeType.BROWN_MUSHROOM;
+            case "minecraft:crimson_fungus_planted" -> TreeType.CRIMSON_FUNGUS;
+            case "minecraft:warped_fungus_planted" -> TreeType.WARPED_FUNGUS;
+            default -> null;
+        };
+    }
+
     /** A block the feature set: its position and numeric state. */
     record Placed(int x, int y, int z, int state) {}
 

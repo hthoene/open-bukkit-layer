@@ -787,7 +787,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     /** Vanilla's giveExperiencePoints: level and progress, and the death screen score grows by the points. */
     @Override
     public void giveExp(int amount, boolean applyMending) {
-        change(() -> givePoints(amount));
+        change(() -> givePoints(applyMending ? applyMending(amount) : amount));
     }
 
     private void givePoints(int amount) {

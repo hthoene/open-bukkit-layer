@@ -206,7 +206,7 @@ SCENARIOS = [
         'head:{id:"minecraft:iron_helmet"}},drop_chances:{mainhand:0f,head:0f}}',
         "con kill @e[type=zombie]", "wait 5", "probe reads gone_equipment_result",
     ], "expect": {"reads": [
-        r'"answers": \["IRON_SWORD/IRON_HELMET"\]', r'"same": true', r'"threw": \[\]',
+        r'"answers": \["IRON_SWORD x1/IRON_HELMET x1"\]', r'"same": true', r'"threw": \[\]',
         r'"validAtEnd": false', r'"written": "DIAMOND_SWORD"',
     ]}},
     # The inventories of mobs from their spawn until they are gone (Prism reads them in the death event), and

@@ -241,6 +241,27 @@ def fertilized(name, block, *before, below="farmland", policy=(), read=("16,230,
         "con tp pt00000 0.5 200 0.5", *APART_AFTER, "wait 0.5"]}
 
 
+def growth(name, *built, how="hear", by="apply", below="dirt", at="16 230 -10"):
+    """What the events of a tree or of bone meal say, what a listener makes of them and what is there after (Growth.java)."""
+    use = {
+        "player": [survival(), "bh call playerA setAllowFlight true", "bh call playerA setFlying true", "con tp pt00000 16.5 230 -13.5", "wait 0.5",
+                   give("BONE_MEALx64"), *([f"a !use {at} 1", "wait 0.15"] * 14), "bh call playerInventory clear", "con tp pt00000 0.5 200 0.5"],
+        "dispenser": ['con setblock 15 230 -10 dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}',
+                      *(["con setblock 14 230 -10 redstone_block", "wait 0.3", "con setblock 14 230 -10 air", "wait 0.2"] * 14),
+                      # A refused one uses its bone meal up at each pulse.
+                      *(["bh growth left 15 230 -10"] if how == "refuse" else []),
+                      "con data merge block 15 230 -10 {Items:[]}", "con setblock 15 230 -10 air", "con setblock 14 230 -10 air"],
+        "tick": ["con setblock 17 230 -9 light", "wait 0.5", f"bh growth tick {at}", "wait 0.2"],
+    }.get(by, [f"bh growth {by}" if " " in by else f"bh growth {by} {at}", "wait 0.2"])
+    return {"name": f"growth-{name}", "events": (), "steps": [
+        *APART, f"con fill 14 229 -12 19 229 -7 {below}", *(f"con {b}" for b in built), f"bh growth hear {how}", *use, "wait 0.2",
+        "bh growth told", "con gamerule send_command_feedback false", "con fill 9 224 -17 23 245 -3 air", "con kill @e[type=item]",
+        "con gamerule send_command_feedback true", "wait 0.3"]}
+
+
+BIRCH, WHEAT = "setblock 16 230 -10 birch_sapling[stage=1]", "setblock 16 230 -10 wheat[age=5]"
+LOW = "fill 13 232 -13 20 232 -6 stone"  # no room for a tree
+
 DAMAGED = ("EntityDamageEvent", "EntityDamageByEntityEvent", "VehicleDamageEvent")
 # Without the totem's effects, whose order is random on Paper.
 TOTEM_EVENTS = ("EntityDamageEvent", "EntityResurrectEvent", "PlayerDeathEvent", "PlayerStatisticIncrementEvent")
@@ -2886,6 +2907,24 @@ SCENARIOS = [
     fertilized("kelp", "kelp[age=0]", "fill 15 230 -11 17 232 -9 glass", "fill 16 230 -10 16 231 -10 water", below="stone"),
     # Paper leaves the sapling below the new bamboo; here it becomes bamboo, as Vanilla's does.
     fertilized("bamboo-sapling", "bamboo_sapling", below="dirt", read=("16,231,-10",)),
+    # The lists of blocks of trees and bone meal.
+    *(growth(f"birch-{by}{'-' + how if how != 'hear' else ''}", BIRCH, how=how, by=by) for by, hows in (
+        ("player", ("hear", "cancel", "uncancel", "refuse", "trunk", "clear")),
+        ("apply", ("hear", "cancel", "uncancel", "refuse", "trunk", "clear", "glass", "late", "swap", "chest", "more")),
+        ("dispenser", ("hear", "cancel")), ("tick", ("hear", "cancel", "trunk"))) for how in hows),
+    *(growth(f"low-birch-{by}{'-' + how if how != 'hear' else ''}", BIRCH, LOW, how=how, by=by) for by, how in (
+        ("player", "hear"), ("player", "cancel"), ("apply", "hear"), ("apply", "cancel"), ("apply", "swap"), ("tick", "hear"))),
+    growth("young-birch", "setblock 16 230 -10 birch_sapling"),
+    growth("four", "fill 16 230 -10 17 230 -9 dark_oak_sapling[stage=1]", by="player"),
+    growth("low-four", "fill 16 230 -10 17 230 -9 dark_oak_sapling[stage=1]", LOW),
+    growth("mushroom", "setblock 16 230 -10 brown_mushroom"),
+    growth("low-mushroom", "setblock 16 230 -10 red_mushroom", LOW),
+    growth("fungus", "setblock 16 230 -10 crimson_fungus", below="crimson_nylium"),
+    *(growth(f"wheat-{by}{'-' + how if how != 'hear' else ''}", WHEAT, how=how, by=by, below="farmland") for by, how in (
+        ("player", "hear"), ("player", "refuse"), ("player", "clear"), ("dispenser", "hear"), ("dispenser", "refuse"), ("apply", "cancel"))),
+    *(growth(f"water-{how}", "fill 15 230 -11 17 231 -9 glass", "setblock 16 230 -10 water", how=how, by="player", below="stone", at="16 229 -10")
+      for how in ("hear", "refuse")),
+    growth("generated", by="tree 16 230 -10 BIRCH"),
     # What else spreads or grows at random ticks.
     *(grows(name, *built, at=at, steps=(inside(event, "event getBlock", *(["event getSource"] if event == "BlockSpreadEvent" else [])),),
             event=event, times=times) for name, event, at, times, built in (

@@ -1424,12 +1424,12 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     /** Whether the server has the same components for both ({@link #equals} also takes texts of older layers). */
     boolean exactly(VItemMeta m) {
-        return m == this || Snbt.write(toComponents()).equals(Snbt.write(m.toComponents()));
+        return m == this || Snbt.same(toComponents(), m.toComponents());
     }
 
     @Override
     public int hashCode() {
-        return Snbt.write(OldItemTexts.alike(toComponents())).hashCode();
+        return Snbt.hash(OldItemTexts.alike(toComponents()));
     }
 
     @Override

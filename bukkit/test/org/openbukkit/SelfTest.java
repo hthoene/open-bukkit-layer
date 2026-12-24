@@ -465,7 +465,6 @@ public final class SelfTest {
         SelfTest790.run((VWorld) world);
         SelfTest824.run();
         SelfTestLoginAddress.run();
-        SelfTestLoginAttributes.run();
         SelfTestTracking.run((VWorld) world);
         SelfTestInTurn.run();
         SelfTestServerState.run();

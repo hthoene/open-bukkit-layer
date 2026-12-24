@@ -148,7 +148,7 @@ final class ServerState<S> {
 
     private synchronized void add(UnaryOperator<S> change) {
         // Fails here, before anything is written down, for a change that does not fit the state.
-        change.apply(wanted());
+        var _ = change.apply(wanted());
         pending.add(change);
         version++;
     }

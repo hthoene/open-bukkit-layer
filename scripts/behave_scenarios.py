@@ -177,6 +177,31 @@ FIREPROOF = [survival(), "con effect give pt00000 fire_resistance 60"]
 AFTER_BOLT = ["con gamerule send_command_feedback false", "con fill -4 200 -4 4 202 4 air replace fire",
               "con gamerule send_command_feedback true", "bh call playerA setFireTicks 0", "con effect clear pt00000",
               "bh call playerA setHealth 20"]
+# A place of its own above the test platform for what burns, grows or hurts: a stone floor from 12 229 -14 to 20 229 -6.
+APART = ["con fill 12 229 -14 20 229 -6 smooth_stone", "con fill 12 230 -14 20 234 -6 air"]
+# How much is left there to clear is random where something burnt, and what lies around of it.
+APART_AFTER = ["con gamerule send_command_feedback false", "con fill 12 229 -14 20 234 -6 air", "con kill @e[type=item]", "con gamerule send_command_feedback true"]
+
+
+def ticks(at, call="randomTick", times=5):
+    """Many ticks of one block, so that what it does at random happens."""
+    return [f"bh seq {';'.join([f'@block={at} {call}'] * 40)}"] * times
+
+
+def grows(name, *built, at="16,230,-10", steps=(), event="BlockSpreadEvent"):
+    """Random ticks of a block that has only one place to spread to: the event is the same each time."""
+    return {"name": f"source-{name}", "events": () if steps else (event,), "distinct": True, "steps": [
+        *APART, *(f"con {b}" for b in built), f"bh trace {event}", *steps, *ticks(at), *APART_AFTER]}
+
+
+def hurts(name, block, *before, mob="cow", y="230", still=",NoAI:1b", wait=2.5):
+    """A mob in or on a block that hurts it, until it was hurt."""
+    return {"name": f"hurts-{name}", "events": ("EntityDamageEvent", "EntityDamageByBlockEvent"), "distinct": True, "steps": [
+        *APART, *(f"con {b}" for b in before), *([f"con setblock 16 {block}"] if block else []),
+        f'con summon {mob} 16.5 {y} -9.5 {{Tags:["bbolt"],Silent:1b{still},DeathLootTable:"minecraft:empty"}}', f"wait {wait}",
+        *QUIET_BOLT_KILL, *APART_AFTER]}
+
+
 # What a bolt hit, if it still lives, and its drops.
 QUIET_BOLT_KILL = ["con gamerule send_command_feedback false", "con kill @e[tag=bbolt]", "con kill @e[type=item]",
                    "con gamerule send_command_feedback true"]
@@ -207,6 +232,33 @@ KEPT_BY_DEATH = (("SaturatedRegenRate", "7", "10"), ("UnsaturatedRegenRate", "70
                  ("PortalCooldown", "40", "0"), ("FireTicks", "50", "-20"), ("FreezeTicks", "30", "0"))
 JOIN_EVENTS = ("PlayerJoinEvent", "PlayerInventorySlotChangeEvent", "PlayerArmorChangeEvent", "EntityEquipmentChangedEvent",
                "PlayerRespawnEvent", "PlayerPostRespawnEvent", "PlayerDeathEvent", "PlayerChangedWorldEvent")
+# What a listener reads and writes of a player in an event of its connection, and what is left of it.
+PLAYER_READS = tuple(f"eventPlayer {m}" for m in (
+    "isOnline", "isValid", "isDead", "getWorld", "getLocation", "getHealth", "getFoodLevel", "getSaturation", "getLevel",
+    "getGameMode", "getFireTicks", "hasPotionEffect #0", "getAllowFlight", "getMaxHealth", "getEyeLocation", "getItemOnCursor")) + (
+    "eventInventory getContents", "eventInventory getHeldItemSlot", "eventInventory getHelmet")
+PLAYER_WRITES = ("eventPlayer setFoodLevel 7", "eventPlayer setHealth 9", "eventPlayer setLevel 6", "eventPlayer setFireTicks 0",
+                 "eventInventory setItem 3 BREADx2", "eventInventory setItem 0 AIR", "eventInventory setHeldItemSlot 4")
+# Mojang's new player of the login events: turned at random, so its yaw does not count.
+LOGIN_READS = tuple(c for c in PLAYER_READS if not c.endswith("Location")) + tuple(f"eventPlayer {m}" for m in (
+    "getX", "getY", "getZ", "getPitch", "getEyeHeight", "getVelocity", "getRemainingAir", "getMaximumAir", "getNoDamageTicks",
+    "getMaximumNoDamageTicks", "isCollidable", "getWidth", "getHeight", "getWalkSpeed", "getFlySpeed", "getExhaustion",
+    "getTotalExperience", "getExp", "getSaturatedRegenRate", "getUnsaturatedRegenRate", "getStarvationRate", "getAffectsSpawning",
+    "getFallDistance", "isOnGround", "getPose", "isGlowing", "hasGravity", "isInvulnerable", "getCanPickupItems", "getPortalCooldown",
+    "getVehicle", "getPassengers", "isFlying", "isSleeping", "getAbsorptionAmount", "isSneaking", "isSprinting", "getFreezeTicks",
+    "getNearbyEntities 1 1 1", "getTrackedBy", "getScoreboardTags", "getArrowsInBody", "isVisibleByDefault", "isSilent"))
+LOGIN_WRITES = PLAYER_WRITES + ("eventPlayer setMaxHealth 30", "eventPlayer setHealth 25", "eventPlayer addPotionEffect #0",
+                                "eventPlayer setWalkSpeed 0.3", "eventPlayer setAllowFlight true", "eventPlayer setExp 0.5",
+                                "eventPlayer setGameMode ADVENTURE", "eventPlayer teleport 3.5,200,0.5", "eventPlayer setVelocity 0,0.4,0")
+SET_UP = ("bh call playerA setFoodLevel 11", "bh call playerA setHealth 15", "bh call playerA setLevel 4", "bh call playerA addPotionEffect #0")
+KEPT = [f"bh call playerA {m}" for m in ("getWorld", "getLocation", "getHealth", "getFoodLevel", "getLevel", "hasPotionEffect #0")] + [
+    "bh call playerInventory getContents", "bh call playerInventory getHeldItemSlot"]
+KEPT_OF_LOGIN = [c for c in KEPT if not c.endswith("getLocation")] + [
+    f"bh call playerA {m}" for m in ("getMaxHealth", "getWalkSpeed", "getAllowFlight", "getExp", "getGameMode")]
+# The first x and z of a chunk far from the players, which unloads alone.
+LONE = 3200
+UNLOAD_READS = (*(f"@block={LONE + i},200,{LONE} getBlockData" for i in range(3)), f"@block={LONE},200,{LONE} getLightFromSky",
+                f"@block={LONE},200,{LONE} getBiome", f"@tile={LONE + 1},200,{LONE} getContents")
 TOP_READS = ("getType", "getSize", "getContents", "getStorageContents", "getItem 0", "getLocation", "getViewers")
 VIEW_SLOTS = (0, 1, 2, 3, 4, 5, 8, 9, 10, 17, 18, 26, 27, 30, 31, 32, 34, 35, 36, 37, 38, 39, 40, 44, 45, 46, 50, 53, 54, 55, 56, 62)
 CRAFTER_API = ["bh call playerA openInventory @tile:1,200,1", "wait 0.5", "a !close"]
@@ -1012,6 +1064,9 @@ SCENARIOS = [
                                              "bh genworld desert 914 4", "bh genworld nether 914 2",
                                              "bh genworld netherflat 914 2", "bh genworld endflat 914 2"]},
     # ---------------------------------------------------------------- blocks
+    # Enclosed: a chorus plant replaces its first block and answers true, another tree does not grow.
+    {"name": "generate-tree", "steps": ["con fill 4 200 4 6 203 6 stone", "bh call world generateTree 5.5,201,5.5 CHORUS_PLANT",
+                                        "bh call world generateTree 5.5,202,5.5 TREE"]},
     {"name": "place", "steps": [give("STONEx16"), "a !slot 0", "a !use 1 199 1 1", "a !use 1 200 1 1"]},
     {"name": "place-cancel", "steps": [give("STONEx16"), "bh policy BlockPlaceEvent cancel", "a !use 1 199 1 1"]},
     {"name": "place-survival", "steps": [survival(), give("OAK_LOGx4"), "a !use 1 199 1 1", "a !use -1 199 1 2"]},
@@ -1877,6 +1932,37 @@ SCENARIOS = [
         *FILLED, *WORN, "wait 0.5", inside("PlayerJoinEvent", "playerInventory setItem 39 null", "playerInventory setItem 36 GOLDEN_BOOTS",
                                            "playerInventory setItem 3 BREADx2"), "rejoin", "wait 1"]},
     {"name": "join-empty", "events": JOIN_EVENTS, "steps": ["rejoin", "wait 1"]},
+    # What a listener reads of the player while it logs in, leaves and changes its world, and what becomes of its writes.
+    *({"name": f"player-in-{name}", "events": (event,), "steps": [
+        survival(), *FILLED, *WORN, *SET_UP, *before, "wait 0.5", inside(event, *PLAYER_READS), *does, "wait 0.5", *KEPT,
+        *SET_UP, "wait 0.5", inside(event, *PLAYER_WRITES, *moves, *PLAYER_READS), *does, "wait 0.5", *KEPT, *after]}
+      for name, event, before, does, moves, after in (
+        ("join", "PlayerJoinEvent", (), ("rejoin", "wait 1"), ("eventPlayer teleport 3.5,200,0.5",), ()),
+        ("quit", "PlayerQuitEvent", (), ("rejoin", "wait 1"), ("eventPlayer teleport 3.5,200,0.5",), ()),
+        ("world-change", "PlayerChangedWorldEvent", ("con advancement grant pt00000 only minecraft:story/enter_the_nether",),
+         ("bh call playerA teleport 0.5,200,0.5,world_nether", "wait 1", "bh call playerA teleport 0.5,200,0.5,world", "wait 1"),
+         ("eventPlayer teleport 3.5,200,0.5,world_nether",), ("bh call playerA teleport 0.5,200,0.5,world", "wait 1",
+                                                             "con advancement revoke pt00000 only minecraft:story/enter_the_nether")))),
+    *({"name": f"player-in-{name}{'-new' if new else ''}", "events": (event,), "steps": [
+        survival(), *FILLED, *WORN, *SET_UP, "wait 0.5", inside(event, *LOGIN_READS), rejoin, "wait 1.5", *KEPT_OF_LOGIN,
+        inside(event, *LOGIN_WRITES, *LOGIN_READS), rejoin, "wait 1.5", *KEPT_OF_LOGIN,
+        "bh call playerA setMaxHealth 20", "bh call playerA setWalkSpeed 0.2"]}
+      for name, event in (("login", "PlayerLoginEvent"), ("spawn-location", "PlayerSpawnLocationEvent"))
+      for new, rejoin in ((False, "rejoin"), (True, "rejoin new"))),
+    # What a listener reads of the blocks of a chunk that unloads and what becomes of its writes.
+    *({"name": f"chunk-unload-{name}", "steps": [
+        f"con forceload add {LONE} {LONE}", "wait 1", f"con setblock {LONE} 200 {LONE} oak_stairs[facing=east]",
+        f'con setblock {LONE + 1} 200 {LONE} chest{{Items:[{{Slot:0b,id:"minecraft:stone",count:5}}]}}', f"con setblock {LONE + 2} 200 {LONE} air",
+        "wait 0.5", inside("ChunkUnloadEvent", *calls, at=f"{LONE},200,{LONE}"), f"con forceload remove {LONE} {LONE}", "wait 14",
+        f"con execute if loaded {LONE} 200 {LONE} run say loaded", f"con forceload add {LONE} {LONE}", "wait 1.5",
+        *(f"bh call @block:{LONE + i},200,{LONE} getBlockData" for i in range(3)), f"bh call @tile:{LONE + 1},200,{LONE} getContents",
+        *(f"con setblock {LONE + i} 200 {LONE} air" for i in (1, 0, 2)), "con kill @e[type=item]", f"con forceload remove {LONE} {LONE}"]}
+      for name, calls in (
+        ("reads", ("eventChunk isLoaded", *UNLOAD_READS)),
+        ("writes", (f"@block={LONE},200,{LONE} setType GOLD_BLOCK", f"@tile={LONE + 1},200,{LONE} setItem 0 STONEx2",
+                    f"@tile={LONE + 1},200,{LONE} setItem 1 DIRTx3", f"@block={LONE + 2},200,{LONE} setType IRON_BLOCK",
+                    # not the light: when it follows a block set in the same tick is chance on Paper
+                    *(c for c in UNLOAD_READS if "Light" not in c))))),
     # The worn equipment after a respawn and in another world.
     {"name": "worn-respawn", "events": JOIN_EVENTS, "steps": [
         survival(), *FILLED, *WORN, "wait 0.5", "con kill pt00000", "con kill @e[type=item]", "wait 2"]},
@@ -2629,6 +2715,53 @@ SCENARIOS = [
         *([] if not how else ["bh policy BlockIgniteEvent cancel"]), "con setblock 0 200 1 redstone_block", "wait 0.5",
         "bh call dugItems getItem 0", "con execute if block 1 201 1 fire run say burns", "con setblock 1 201 1 air",
         "con setblock 0 200 1 air", "con setblock 1 200 1 air"]} for how in ("", "-cancel")),
+    # The block a spread, a fire and a damage come from. Everything that spreads has one free place.
+    grows("grass", "setblock 16 229 -10 grass_block", "setblock 17 229 -10 dirt", at="16,229,-10"),
+    grows("kelp", "fill 15 230 -11 17 232 -9 glass", "fill 16 230 -10 16 231 -10 water", "setblock 16 230 -10 kelp[age=0]"),
+    grows("twisting-vines", "setblock 16 230 -10 twisting_vines[age=0]", "setblock 16 232 -10 stone"),
+    grows("weeping-vines", "setblock 16 233 -10 stone", "setblock 16 232 -10 weeping_vines[age=0]", "setblock 16 230 -10 stone", at="16,232,-10"),
+    grows("bamboo", "setblock 16 229 -10 dirt", "setblock 16 230 -10 bamboo_sapling", "setblock 16 232 -10 glass"),
+    grows("amethyst", "setblock 16 230 -10 budding_amethyst", "fill 15 230 -11 17 230 -9 stone replace air"),
+    grows("vine", "fill 15 230 -11 17 232 -9 stone", "fill 16 230 -10 16 231 -10 air", "setblock 16 231 -10 vine[north=true]", at="16,231,-10",
+          steps=(inside("BlockSpreadEvent", "event getBlock", "event getSource"),)),
+    *({"name": f"source-{name}", "events": (), "steps": [
+        *APART, *(f"con {b}" for b in built), "bh trace BlockSpreadEvent", inside(
+            event, "event getBlock", "event getSource" if event == "BlockSpreadEvent" else "event getIgnitingBlock", "cancel"),
+        *ticks("16,230,-10", call, 20), *APART_AFTER]} for name, event, call, built in (
+            ("lava-fire", "BlockIgniteEvent", "randomTick", (
+                "fill 15 230 -11 17 230 -9 stone", "setblock 16 230 -10 lava", "setblock 17 230 -10 oak_planks")),
+            # Fire on a block that keeps it, next to one free place above something that burns.
+            *((f"fire-{how}", event, "tick", (
+                "setblock 16 229 -10 netherrack", "setblock 17 229 -10 oak_leaves[persistent=true]", "setblock 16 230 -10 fire"))
+              for how, event in (("ignites", "BlockIgniteEvent"), ("spreads", "BlockSpreadEvent"))))),
+    # Which of the places around it an explosion lights is random; the first event stands for all.
+    # It takes no blocks: no BlockExplodeEvent.
+    {"name": "source-explosion", "events": ("BlockExplodeEvent",), "steps": [
+        *APART, inside("BlockIgniteEvent", "event getCause", "event getIgnitingEntity", "event getIgnitingBlock", "event getPlayer"),
+        "bh call world createExplosion 16.5,230,-9.5 3 true false", "wait 0.3", *APART_AFTER]},
+    hurts("cactus", "230 -10 cactus", "setblock 16 229 -10 sand", still="", wait=1),
+    hurts("bush", "230 -10 sweet_berry_bush[age=3]", still=",Motion:[0.3d,0d,0d]", wait=1),
+    hurts("campfire", "230 -10 campfire[lit=true]", y="230.5"),
+    hurts("magma", "229 -10 magma_block", still="", wait=1),
+    hurts("lava", "230 -10 lava", "fill 15 230 -11 17 230 -9 stone"),
+    hurts("fire", "230 -10 fire", "setblock 16 229 -10 netherrack"),
+    hurts("stalagmite", "229 -10 smooth_stone", "setblock 16 230 -10 pointed_dripstone[vertical_direction=up,thickness=tip]", y="234", still=""),
+    # A conduit's frame around it; the zombie stands in the water beside it.
+    hurts("conduit", None, "fill 14 230 -12 18 234 -8 water", "fill 14 230 -10 18 234 -10 prismarine",
+          "fill 15 231 -10 17 233 -10 water", "fill 16 230 -12 16 234 -8 prismarine", "fill 16 231 -11 16 233 -9 water",
+          "fill 14 232 -12 18 232 -8 prismarine", "fill 15 232 -11 17 232 -9 water", "setblock 16 232 -10 conduit[waterlogged=true]",
+          "fill 13 230 -13 19 234 -13 glass", "fill 13 230 -7 19 234 -7 glass", "fill 13 230 -13 13 234 -7 glass",
+          "fill 19 230 -13 19 234 -7 glass", mob="drowned", y="231"),
+    {"name": "hurts-anchor", "events": ("EntityDamageEvent", "EntityDamageByBlockEvent", "BlockExplodeEvent"), "distinct": True, "steps": [
+        *APART, "con setblock 16 230 -10 respawn_anchor[charges=1]",
+        'con summon cow 18.5 230 -9.5 {Tags:["bbolt"],NoAI:1b,Silent:1b,DeathLootTable:"minecraft:empty"}',
+        "bh call playerA setFlying true", "con tp pt00000 16.5 230 -12.5", "wait 1", give("AIR"), "a !use 16 230 -10 2", "wait 0.5",
+        "con tp pt00000 0.5 200 0.5", *QUIET_BOLT_KILL, *APART_AFTER, "wait 1"]},
+    {"name": "lightning-event", "events": (), "steps": [
+        inside("LightningStrikeEvent", "lightning getCausingPlayer", "lightning setCausingPlayer @playerA", "lightning getCausingPlayer",
+               "lightning getCausingEntity", "lightning isEffect", "lightning setFlashes 2", "lightning getFlashes",
+               "lightning isValid", "lightning isDead"),
+        "bh call world strikeLightningEffect 6.5,200,6.5", "wait 1"]},
     {"name": "item-pickup", "steps": [survival(), "bh call item setPickupDelay 0", "bh call playerA teleport 5.5,200,5.5",
                                       "wait 2"]},
     {"name": "item-pickup-cancel", "steps": [survival(), "bh policy EntityPickupItemEvent cancel",

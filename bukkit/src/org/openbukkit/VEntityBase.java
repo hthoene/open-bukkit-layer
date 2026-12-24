@@ -426,7 +426,10 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (into == null) {
             return null;
         }
-        if (this instanceof VPlayerProps p && p.ended() && lastWorld != null) {
+        if (this instanceof VPlayerProps p
+                && p.ended()
+                && lastWorld != null
+                && !(this instanceof VPlayer v && FakeSpawn.of(v) != null)) {
             // where the player was when its session ended, as Paper's player object keeps it
             into.setWorld(lastWorld);
             into.set(lastX, lastY, lastZ);
@@ -520,6 +523,11 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (spawnData != null && spawnCallback != Ctx.outermost) spawnData = null; // a later callback
     }
 
+    /** The next read asks the server for the position. */
+    final void forgetLocation() {
+        lastWorld = null;
+    }
+
     /**
      * The position remembered since read epoch {@code since} still holds: only calls that read
      * (and no plugin code) ran since then.
@@ -550,6 +558,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     @Override
     public List<Entity> getPassengers() {
+        if (LoginPlayer.of(this) != null) return List.of();
         checkReadable();
         if (VWorldGaps.Unspawned.isUnspawned(this)) return List.of();
         List<Entity> riders = removedRiders;
@@ -573,6 +582,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     /** The online players Soulshale shows this entity to (Paper's tracker). */
     @Override
     public java.util.Set<org.bukkit.entity.Player> getTrackedBy() {
+        if (LoginPlayer.of(this) != null) return java.util.Set.of();
         checkSession();
         if (unadded || VWorldGaps.Unspawned.isUnspawned(this) || removedRiders != null || awaitsSpawn()) {
             return java.util.Set.of();
@@ -785,8 +795,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return k == null ? null : k.get(prop);
     }
 
-    /** What a plugin set on an entity after it was removed ({@link #keep}), null when nothing: Paper's removed entity keeps its fields. */
+    /**
+     * What a plugin set on an entity after it was removed ({@link #keep}), null when nothing: Paper's removed entity
+     * keeps its fields. Of a player who left or still logs in, the value it holds without the server.
+     */
     static Double removedKept(Object e, int prop) {
+        if (e instanceof VPlayerProps p) return p.finalProp(prop);
         return e instanceof VEntity v && v.removedData != null ? v.keptValue(prop) : null;
     }
 

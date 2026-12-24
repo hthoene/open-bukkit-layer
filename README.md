@@ -60,6 +60,12 @@ pretend-versions = "MyPlugin=26.3, CoreProtect=off"
 
 Every setting: [docs/configuration.md](docs/configuration.md).
 
+## Connect your plugin with others
+
+Your Paper plugin can call functions of other plugins on the server and offer its own, also to native and
+WebAssembly plugins. The same jar runs on Paper.
+[Functions and events between plugins](docs/plugin-apis.md)
+
 ## Build it into your server
 
 The layer talks to the server only through a C interface, so a server in any language can host it.
@@ -102,6 +108,8 @@ EULA=true SERVER_CMD=<host> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh
 scripts/internals-scan.sh   # Paper internals the ~500 most used plugins use that the layer misses
                             # (build/internals/report.md; --write renews scripts/internals-refs.txt;
                             # docs/plugin-index.md: the pinned plugin list and its weekly update)
+EULA=true SOULSHALE_BIN=<soulshale> scripts/plugin-apis-test.sh
+                            # Java and native plugins call each other (plugin-apis/, docs/plugin-apis.md)
 scripts/capabilities.sh     # capability matrix (docs/capabilities.md)
 scripts/embedding.sh        # bindings of other languages, runs each example host
 python3 scripts/provenance.py headers   # no foreign licence headers or Minecraft files
@@ -113,8 +121,8 @@ python3 scripts/provenance.py clones    # clone detection against related projec
 
 ## License
 
-The JVM host (`openbukkit-jvm/`), the embedding kit (`embedding/`) and `scripts/` are
-Apache-2.0. Everything else, including the implementation of the plugin API, is GPL-3.0. See
+The JVM host (`openbukkit-jvm/`), the library for plugin authors (`plugin-apis/`), the embedding kit
+(`embedding/`) and `scripts/` are Apache-2.0. Everything else, including the implementation of the plugin API, is GPL-3.0. See
 [LICENSE](LICENSE) and [NOTICE](NOTICE). No code is copied from other servers.
 
 Not affiliated with Mojang, Microsoft or the Bukkit project. "Bukkit" only describes the plugin API that the

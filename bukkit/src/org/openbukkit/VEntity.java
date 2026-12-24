@@ -320,6 +320,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         }
         // the server fires EntityPotionEffectEvent (cause PLUGIN) for every living entity
         org.bukkit.potion.PotionEffect before = getPotionEffect(effect.getType());
+        if (LoginPlayer.of(this) instanceof LoginPlayer login) {
+            login.effects.put(effect.getType(), effect);
+            ((VPlayerProps) this).loginChanged();
+            return !effect.equals(before);
+        }
         int flags = (effect.isAmbient() ? SoulEntities.EFFECT_FLAG_AMBIENT : 0)
                 | (effect.hasParticles() ? 0 : SoulEntities.EFFECT_FLAG_HIDE_PARTICLES)
                 | (effect.hasIcon() ? 0 : SoulEntities.EFFECT_FLAG_HIDE_ICON);
@@ -354,6 +359,10 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     public void removePotionEffect(org.bukkit.potion.PotionEffectType type) {
         int key = Api.key(type.getKey().toString());
+        if (LoginPlayer.of(this) instanceof LoginPlayer login) {
+            if (login.effects.remove(type) != null) ((VPlayerProps) this).loginChanged();
+            return;
+        }
         if (key == 0 || !ApiEvents.potionRemoved(this, getPotionEffect(type))) {
             return;
         }
@@ -704,6 +713,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             unspawned.put("attributes", list);
             return;
         }
+        if (this instanceof VPlayerProps p && p.keepLoginBase(attribute.getKey().toString(), value)) return;
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.setBaseValue");
         var state = draft;
         if (state != null && state.handle() != 0) {

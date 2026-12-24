@@ -42,10 +42,20 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     @Override
     public <P, C> void set(NamespacedKey key, PersistentDataType<P, C> type, C value) {
         Object p = VPersistentData.primitiveOf(key, type, value, this);
+        Map<String, Object> login = login();
+        if (login != null) {
+            login.put(key.toString(), scalar(p) != null ? kept(p) : nested(key, type, value));
+            return;
+        }
         entity.checkSession();
         Stored v = scalar(p);
         Stored stored = v != null ? v : nbtValue(nested(key, type, value));
         entity.write(() -> store(key.toString(), stored), "PersistentDataContainer.set");
+    }
+
+    /** The values of the player of the login events ({@link LoginPlayer}); null for every other entity. */
+    private Map<String, Object> login() {
+        return LoginPlayer.of(entity) instanceof LoginPlayer login ? login.data : null;
     }
 
     /** A value as the server stores it: its data type and bytes. */
@@ -93,8 +103,13 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     }
 
     /** Sets a value as NBT (a primitive, a compound or a list) as {@link #set} stores it. */
-    private void setNbt(String name, Object nbt) {
+    void setNbt(String name, Object nbt) {
         Stored stored = nbtValue(nbt);
+        Map<String, Object> login = login();
+        if (login != null) {
+            login.put(name, nbt);
+            return;
+        }
         entity.write(() -> store(name, stored), "PersistentDataContainer.set");
     }
 
@@ -111,7 +126,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     @Override
     protected void putNbtText(String snbt) {
         Map<String, Object> tags = Snbt.compound(snbt);
-        entity.checkSession();
+        if (login() == null) entity.checkSession();
         RuntimeException failed = null;
         for (Map.Entry<String, Object> tag : tags.entrySet()) {
             try {
@@ -373,6 +388,11 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     }
 
     private void remove(String name) {
+        Map<String, Object> login = login();
+        if (login != null) {
+            login.remove(name);
+            return;
+        }
         entity.write(
                 () -> {
                     var s = Native.scratch();
@@ -387,7 +407,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     }
 
     /** The names of the stored tags. */
-    private java.util.List<String> names() {
+    java.util.List<String> names() {
         var gone = gone();
         if (gone != null) {
             return new java.util.ArrayList<>(gone.keySet());

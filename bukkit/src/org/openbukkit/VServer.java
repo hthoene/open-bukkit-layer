@@ -37,6 +37,7 @@ import org.bukkit.plugin.messaging.StandardMessenger;
 import org.bukkit.scheduler.BukkitScheduler;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
+import org.openbukkit.jvm.ServerCommands;
 
 /** Soulshale as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
 public abstract class VServer extends VServerWorlds {
@@ -144,6 +145,7 @@ public abstract class VServer extends VServerWorlds {
 
     VPlayer pending(UUID id, String name) {
         VPlayer p = VPlayer.create(world(0), id, name);
+        p.beginLogin(world(0));
         long now = System.nanoTime();
         pending.values().removeIf(e -> now - e.since() > PENDING_NANOS);
         pending.put(id, new Pending(p, now));
@@ -154,6 +156,7 @@ public abstract class VServer extends VServerWorlds {
     void placing(UUID id, String name, org.bukkit.Location at) {
         VPlayer p = VPlayer.create((VWorld) at.getWorld(), id, name);
         p.placing = new FakeSpawn(at);
+        p.beginLogin((VWorld) at.getWorld());
         pending.put(id, new Pending(p, System.nanoTime()));
     }
 
@@ -173,12 +176,6 @@ public abstract class VServer extends VServerWorlds {
         }
         Pending e = pending.get(id);
         return e != null ? e.player() : null;
-    }
-
-    /** Whether the player is still logging in: it has no saved state yet, its inventory is empty. */
-    boolean loggingIn(VPlayer player) {
-        Pending e = pending.get(player.getUniqueId());
-        return e != null && e.player() == player && !player.isOnline();
     }
 
     void dropPending(UUID id) {
@@ -207,6 +204,7 @@ public abstract class VServer extends VServerWorlds {
         p.arrived();
         connectOrder.remove(p);
         connectOrder.add(p);
+        p.endLogin();
         offline.remove(id);
         offline.put(id, VOfflinePlayer.create(id, name));
         NmsMode.joined(id);
@@ -280,10 +278,11 @@ public abstract class VServer extends VServerWorlds {
 
     /**
      * The server's name towards plugins ({@code Bukkit.getName()}, the build info's brand name). It contains "paper"
-     * for plugins that look for a known server name, and only letters, digits, spaces, dots, underscores and hyphens,
-     * so tools that accept only such names (VoxelBench's report) show it.
+     * for plugins that look for a known server name, and only letters, digits, dots, underscores and hyphens, so
+     * tools that accept only such names (VoxelBench's report) show it, and no blank, as no known server's name has
+     * one: plugins put it into addresses as it is (JustTPA's update check).
      */
-    static final String NAME = ServerGame.get().brand() + " - Paper-compatible";
+    static final String NAME = ServerGame.get().brand() + "-Paper-compatible";
 
     @Override
     public String getName() {
@@ -860,8 +859,9 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public void shutdown() {
+        String stop = ServerCommands.line("stop");
         var s = Native.scratch();
-        Ctx.check(SoulCommands.run_console(Native.plugin, s.str("stop")), "Server.shutdown");
+        Ctx.check(SoulCommands.run_console(Native.plugin, s.str(stop)), "Server.shutdown");
     }
 
     // ----- Players
@@ -1150,8 +1150,9 @@ public abstract class VServer extends VServerWorlds {
      */
     @Override
     public void reloadData() {
+        String reload = ServerCommands.line("reload");
         var s = Native.scratch();
-        Ctx.check(SoulCommands.run_console(Native.plugin, s.str("reload")), "Server.reloadData");
+        Ctx.check(SoulCommands.run_console(Native.plugin, s.str(reload)), "Server.reloadData");
         PaperCommands.reload();
     }
 

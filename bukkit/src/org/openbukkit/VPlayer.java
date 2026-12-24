@@ -87,6 +87,7 @@ public abstract class VPlayer extends VPlayerDisplay
         if (FakeSpawn.of(this) instanceof FakeSpawn s) {
             return (VWorld) s.location().getWorld();
         }
+        if (loggingIn()) return world;
         int id = EntityApi.worldIndex(info(), SoulPlayers.PlayerInfo.world);
         VWorld current = Layer.server.world(id);
         if (current == null) {
@@ -322,10 +323,10 @@ public abstract class VPlayer extends VPlayerDisplay
         return (!leaving || Events.quitting(this)) && isOnline();
     }
 
-    /** As Paper: also while it waits on its death screen. */
+    /** As Paper: also while it waits on its death screen, and not while it is new in the login events. */
     @Override
     public boolean isDead() {
-        return !isValid() || getHealth() <= 0;
+        return !isValid() && !loggingIn() || getHealth() <= 0;
     }
 
     @Override
@@ -1159,8 +1160,8 @@ public abstract class VPlayer extends VPlayerDisplay
             s.teleport(location);
             return true;
         }
-        // as Paper: a dead player is not teleported
-        if (isDead() || !(location.getWorld() instanceof VWorld target) || teleportId() == null) {
+        // as Paper: a dead player is not teleported, nor one without a connection yet
+        if (loggingIn() || isDead() || !(location.getWorld() instanceof VWorld target) || teleportId() == null) {
             return false;
         }
         if (fireEvent) {

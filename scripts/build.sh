@@ -2,6 +2,7 @@
 # Builds the layer. Output in build/dist/plugins/: bukkit/ (the Soulshale plugin package:
 # plugin.toml, the library (libopenbukkit_jvm.so/.dylib, openbukkit_jvm.dll), openbukkit-jvm.jar, openbukkit.jar, nms.jar) and the example
 # plugins HelloBukkit.jar, VBench.jar and WriteLoad.jar. Copy the contents into a server's plugins/ directory.
+# Beside it, build/dist/openbukkit-plugin-apis-<version>.jar is the library for plugin authors (plugin-apis/).
 # Sourced (scripts/check.sh), it only declares its steps (BUILD_STEPS: their names) and
 # package_dist, so the check's own steps can start as soon as the classes they need are built.
 # SPDX-License-Identifier: Apache-2.0
@@ -40,6 +41,13 @@ build_compat() {
         cp -r "$compat/resources/." "$BUILD/classes/compat/$name/"
     fi
 }
+# The library for plugin authors (plugin-apis/): for the Java release Paper plugins are commonly built
+# for, not the layer's own.
+build_plugin_apis() {
+    JAVA_RELEASE=21 compile_java "$BUILD/classes/plugin-apis" "$CLASSPATH_LIBS" plugin-apis/src
+    mkdir -p "$BUILD/classes/plugin-apis/META-INF/openbukkit-plugin-apis"
+    cp plugin-apis/LICENSE "$BUILD/classes/plugin-apis/META-INF/openbukkit-plugin-apis/"
+}
 # build_example <name>
 build_example() {
     compile_java "$BUILD/classes/$1" "$CLASSPATH_LIBS" "examples/$1/src"
@@ -65,6 +73,7 @@ for compat in compat/*/; do
     step "compat-$name" "$needs" build_compat "$name" \
         "$BUILD/classes/jvm:$BUILD/classes/bukkit:$CLASSPATH_LIBS:$CLASSPATH_COMPAT:$CLASSPATH_MC$STUBS" "$BUNDLE_COMPAT"
 done
+step plugin-apis "" build_plugin_apis
 step hello "" build_example hello
 step bench "" build_example bench
 step writeload "" build_example writeload
@@ -99,6 +108,10 @@ package_dist() {
     "$JAR" --create --file "$DIST/VBench.jar" -C "$BUILD/classes/bench" . &
     pids+=($!)
     "$JAR" --create --file "$DIST/WriteLoad.jar" -C "$BUILD/classes/writeload" . &
+    pids+=($!)
+    # Not for a server: plugin authors put it into their plugins.
+    "$JAR" --create --file "$BUILD/dist/openbukkit-plugin-apis-$(sed -n 's/^version = "\(.*\)"/\1/p' package/plugin.toml).jar" \
+        -C "$BUILD/classes/plugin-apis" . &
     pids+=($!)
     for pid in "${pids[@]}"; do
         wait "$pid"

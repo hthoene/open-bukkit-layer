@@ -154,6 +154,113 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
                 PlayerRecords.take(uuid));
     }
 
+    /** What plugins changed since the login began; null outside the login. */
+    private volatile LoginPlayer login;
+
+    /** The player of the login events answers as Mojang's new player and takes changes ({@link LoginPlayer}). */
+    final void beginLogin(VWorld overworld) {
+        var info = MemorySegment.ofArray(new long[(int) ((SoulPlayers.PlayerInfo.SIZE + 7) / 8)]);
+        var props = new java.util.concurrent.ConcurrentHashMap<Integer, Double>();
+        for (int prop : PROPS) {
+            props.put(prop, LoginPlayer.fresh(prop));
+        }
+        // As there: turned at random until the saved data or the spawn gives it a place.
+        float yaw = (float) (Math.random() * 360);
+        props.put(SoulEntities.PROP_YAW, (double) yaw);
+        var slots = new java.util.concurrent.ConcurrentHashMap<String, String>();
+        for (String slot : VPlayerInventory.slotNames()) {
+            slots.put(slot, "{}");
+        }
+        var attributes = new java.util.concurrent.ConcurrentHashMap<String, KeptAttribute>();
+        for (org.bukkit.attribute.Attribute attribute : org.bukkit.Registry.ATTRIBUTE) {
+            String name = attribute.getKey().toString();
+            Double base = EntityDefaults.base(org.bukkit.entity.EntityType.PLAYER, name);
+            if (base != null) attributes.put(name, new KeptAttribute(new double[] {base, base}, java.util.List.of()));
+        }
+        var changes = new LoginPlayer();
+        login = changes;
+        ((VEntityBase) this).remember(overworld, 0, 0, 0, yaw, 0);
+        ended = new Final(
+                info,
+                props,
+                slots,
+                null,
+                null,
+                new org.bukkit.Location(overworld, 0, 0, 0, yaw, 0),
+                changes.data,
+                changes.nbt(yaw),
+                attributes,
+                null);
+    }
+
+    /** The player entered the world: from now on this handle reads and writes the server's. */
+    final void endLogin() {
+        LoginPlayer changes = login;
+        if (changes == null) return;
+        login = null;
+        ended = null;
+        ((VEntityBase) this).forgetLocation();
+        try {
+            changes.apply((VPlayer) this);
+        } catch (RuntimeException e) {
+            Layer.server
+                    .getLogger()
+                    .log(java.util.logging.Level.WARNING, "Changes of a player in its login events did not apply", e);
+        }
+    }
+
+    /** What plugins changed since the login began; null outside the login. */
+    final LoginPlayer login() {
+        return login;
+    }
+
+    /** The slot of the inventory behind the selected hand: the login has no server to tell it. */
+    private static String loginSlot(Final fresh, String slot) {
+        return slot.equals("weapon.mainhand")
+                ? "container."
+                        + fresh.props
+                                .get(SoulEntities.PROP_PLAYER_SELECTED_SLOT)
+                                .intValue()
+                : slot;
+    }
+
+    /** Whether this is the player of the login events, in no world yet ({@link LoginPlayer}). */
+    final boolean loggingIn() {
+        return login != null;
+    }
+
+    /** Whether the login has this change of a slot; false outside the login. */
+    final boolean keepLoginSlot(String slot, String snbt) {
+        LoginPlayer changes = login;
+        Final fresh = ended;
+        if (changes == null || fresh == null) return false;
+        String own = loginSlot(fresh, slot);
+        changes.slot(own, snbt);
+        fresh.slots.put(own, snbt);
+        return true;
+    }
+
+    /** Whether the login has this base of an attribute; false outside the login. */
+    final boolean keepLoginBase(String attribute, double value) {
+        LoginPlayer changes = login;
+        Final fresh = ended;
+        if (changes == null || fresh == null) return false;
+        changes.base(attribute, value);
+        fresh.attributes.put(attribute, new KeptAttribute(new double[] {value, value}, java.util.List.of()));
+        if (attribute.equals("minecraft:max_health")) fresh.props.put(SoulEntities.PROP_MAX_HEALTH, value);
+        return true;
+    }
+
+    /** What the login's data (SNBT) says changed: its effects or its velocity. */
+    final void loginChanged() {
+        LoginPlayer changes = login;
+        Final f = ended;
+        if (changes == null || f == null) return;
+        String nbt = changes.nbt(f.location.getYaw());
+        ended = new Final(
+                f.info, f.props, f.slots, f.brand, f.virtualHost, f.location, f.data, nbt, f.attributes, f.records);
+    }
+
     /** Whether the session ended and this handle answers from its final state. */
     final boolean ended() {
         return ended != null;
@@ -204,7 +311,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
      */
     final String finalSlot(String slot) {
         Final last = view();
-        return last == null ? null : last.slots.get(slot);
+        return last == null ? null : last.slots.get(login != null ? loginSlot(last, slot) : slot);
     }
 
     /** The persistent data of an ended session as NBT by key, as Paper keeps it; null while it runs. */
@@ -373,7 +480,6 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         if (last != null) {
             return last;
         }
-        if (Layer.server.loggingIn((VPlayer) this)) return newPlayer(prop);
         return live(() -> {
             Native.scratch();
             int[] status = new int[1];
@@ -384,17 +490,6 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             Ctx.check(status[0], "Player property " + prop);
             return value;
         });
-    }
-
-    /** What Mojang's new player holds before its saved data is read: Paper's player of the login events. */
-    private static double newPlayer(int prop) {
-        return switch (prop) {
-            case SoulEntities.PROP_HEALTH, SoulEntities.PROP_PLAYER_FOOD -> 20;
-            case SoulEntities.PROP_PLAYER_SATURATION -> 5;
-            case SoulEntities.PROP_PLAYER_FLY_SPEED -> 0.05F;
-            case SoulEntities.PROP_PLAYER_WALK_SPEED -> 0.1F;
-            default -> 0;
-        };
     }
 
     void set(int prop, double value) {
@@ -411,6 +506,8 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             return false;
         }
         last.props.put(prop, value);
+        LoginPlayer changes = login;
+        if (changes != null) changes.prop(prop, value);
         return true;
     }
 

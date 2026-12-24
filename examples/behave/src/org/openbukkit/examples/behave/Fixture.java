@@ -47,6 +47,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.Zombie;
 import org.bukkit.entity.minecart.RideableMinecart;
+import org.bukkit.event.player.PlayerEvent;
+import org.bukkit.event.world.ChunkEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemFactory;
@@ -85,8 +87,20 @@ final class Fixture {
      * The blocks of the dig scenarios (the dug one, one near it, one in the nether) and the open menu's top
      * inventory, the first item and the item list of the last block drop event: no targets of the random calls.
      */
-    private static final List<String> DIGS =
-            List.of("dug", "dugItems", "bkillItems", "dug2", "far", "top", "drop", "drops", "gameRule", "oldGameRule");
+    private static final List<String> DIGS = List.of(
+            "dug",
+            "dugItems",
+            "bkillItems",
+            "dug2",
+            "far",
+            "top",
+            "drop",
+            "drops",
+            "gameRule",
+            "oldGameRule",
+            "eventPlayer",
+            "eventInventory",
+            "eventChunk");
 
     private static final UUID OFFLINE = new UUID(0x0102_0304_0506_0708L, 0x090a_0b0c_0d0e_0f10L);
 
@@ -117,6 +131,10 @@ final class Fixture {
         add("dug", Block.class, () -> world().getBlockAt(1, Y, 1));
         add("dugItems", Inventory.class, () -> container("1," + Y + ",1"));
         add("bkillItems", Inventory.class, () -> tagged("bkill", Inventory.class));
+        // The player of the running event, also while it is not in a world yet or any more.
+        add("eventPlayer", Player.class, this::eventPlayer);
+        add("eventInventory", PlayerInventory.class, () -> eventPlayer().getInventory());
+        add("eventChunk", Chunk.class, () -> plugin.current instanceof ChunkEvent e ? e.getChunk() : null);
         add("dug2", Block.class, () -> world().getBlockAt(1, Y, -3));
         add("far", Block.class, () -> nether().getBlockAt(0, 120, 0));
         add("drop", Item.class, () -> drop);
@@ -194,6 +212,10 @@ final class Fixture {
 
     /** x of the furnace at x, Y, -x. */
     private static final int FURNACE = 7;
+
+    private Player eventPlayer() {
+        return plugin.current instanceof PlayerEvent e ? e.getPlayer() : a();
+    }
 
     private final Map<Material, ItemMeta> metas = new java.util.EnumMap<>(Material.class);
 

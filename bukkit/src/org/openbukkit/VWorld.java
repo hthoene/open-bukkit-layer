@@ -354,7 +354,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     /** Grows Vanilla's tree of {@code type} at {@code location} as a sapling would (it needs soil and room). */
     @Override
     public boolean generateTree(Location location, org.bukkit.TreeType type) {
-        return !Trees.place(this, location, null, type, false).isEmpty();
+        return Trees.grow(this, location, null, type);
     }
 
     @Override
@@ -365,7 +365,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     /** The tree with a random seeded from {@code random} (Paper draws from it directly: the trees differ). */
     @Override
     public boolean generateTree(Location location, java.util.Random random, org.bukkit.TreeType type) {
-        return !Trees.place(this, location, random, type, false).isEmpty();
+        return Trees.grow(this, location, random, type);
     }
 
     @Override

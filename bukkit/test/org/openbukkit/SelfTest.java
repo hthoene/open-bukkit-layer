@@ -475,6 +475,7 @@ public final class SelfTest {
         SelfTestWorldNames.run();
         SelfTest1030.run();
         SelfTestSpark.run();
+        SelfTestPluginApis.run();
         SelfTestPluginLoaders.run();
         SelfTest1134.run((VWorld) world);
         SelfTestJoinHold.run();

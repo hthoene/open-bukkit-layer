@@ -779,8 +779,6 @@ public final class Layer implements JvmPlugin {
                         PaperBootstrap.libraryLoader(description.getName(), libraries),
                         jars)
                 : bukkitLoader(c.file, description, data, libraries, jars);
-        Thread thread = Thread.currentThread();
-        ClassLoader previous = thread.getContextClassLoader();
         boolean registering = false;
         try {
             if (!c.file.getParentFile().getName().equals("compat")) {
@@ -789,7 +787,8 @@ public final class Layer implements JvmPlugin {
             } else if (description.getName().equals(VoicechatApiJar.PLUGIN) && VoicechatApiJar.url() != null) {
                 loader.addLibrary(VoicechatApiJar.url());
             }
-            thread.setContextClassLoader(loader);
+            // The thread keeps its context class loader, the server's, here and in onLoad, as on Paper:
+            // libraries that search it (Flyway) do not find the plugin's own resources there.
             Set<java.net.URL> own = new HashSet<>(List.of(loader.getURLs()));
             PaperBootstrap bootstrap = c.bootstrapper != null
                     ? PaperBootstrap.bootstrap(loader, c.file, description, data, c.bootstrapper)
@@ -837,8 +836,6 @@ public final class Layer implements JvmPlugin {
                 loader.discard(failure, ownLibraries);
             }
             throw failure;
-        } finally {
-            thread.setContextClassLoader(previous);
         }
     }
 
@@ -899,46 +896,38 @@ public final class Layer implements JvmPlugin {
         JavaPlugin plugin = created.plugin;
         VPluginClassLoader loader = created.loader;
         PluginDescriptionFile description = c.description;
-        Thread thread = Thread.currentThread();
-        ClassLoader previous = thread.getContextClassLoader();
-        thread.setContextClassLoader(loader);
+        plugin.getLogger().info("Loading server plugin " + description.getFullName());
+        org.openbukkit.registry.VTag.readBeforePacks();
         try {
-            plugin.getLogger().info("Loading server plugin " + description.getFullName());
-            org.openbukkit.registry.VTag.readBeforePacks();
-            try {
-                plugin.onLoad();
-                if (org.openbukkit.registry.VTag.readBeforePacks()
-                        && (c.bootstrapper == null || packsOnly.contains(c))) {
-                    // Paper has the data packs' tags before plugins load (GSit reads its seat
-                    // blocks then); here they come with the worlds.
-                    Native.log(
-                            SoulCore.LOG_LEVEL_INFO,
-                            description.getName() + " reads tags while it loads; it loads again when they are up");
-                    loadAgain.add(new Deferred(c, forget(plugin, loader)));
-                }
-            } catch (Throwable t) {
-                // A failure while Mojang's internals are not up yet, also one that the plugin
-                // caught and turned into another (Sonar reads the server's network through
-                // CraftServer's fields, null now, and fails logging its error).
-                boolean early = NmsMode.tooEarly(t) || NmsMode.pending();
-                if (!(early || Ctx.wrongPhase(t)) || c.bootstrapper != null && !packsOnly.contains(c)) {
-                    throw t;
-                }
-                // Paper has Mojang's registries before plugins load; here they come with the
-                // worlds: the plugin is dropped and loads again from scratch (new class loader,
-                // fresh static state) once NMS mode runs, before any plugin enables.
+            plugin.onLoad();
+            if (org.openbukkit.registry.VTag.readBeforePacks() && (c.bootstrapper == null || packsOnly.contains(c))) {
+                // Paper has the data packs' tags before plugins load (GSit reads its seat
+                // blocks then); here they come with the worlds.
                 Native.log(
                         SoulCore.LOG_LEVEL_INFO,
-                        description.getName()
-                                + (early
-                                        ? " uses Minecraft's internals while it loads; "
-                                        : " calls the server while it loads; ")
-                                + "it loads again when they are up"
-                                + (NmsMode.tooEarly(t) || Ctx.wrongPhase(t) ? "" : " (" + t + ")"));
+                        description.getName() + " reads tags while it loads; it loads again when they are up");
                 loadAgain.add(new Deferred(c, forget(plugin, loader)));
             }
-        } finally {
-            thread.setContextClassLoader(previous);
+        } catch (Throwable t) {
+            // A failure while Mojang's internals are not up yet, also one that the plugin
+            // caught and turned into another (Sonar reads the server's network through
+            // CraftServer's fields, null now, and fails logging its error).
+            boolean early = NmsMode.tooEarly(t) || NmsMode.pending();
+            if (!(early || Ctx.wrongPhase(t)) || c.bootstrapper != null && !packsOnly.contains(c)) {
+                throw t;
+            }
+            // Paper has Mojang's registries before plugins load; here they come with the
+            // worlds: the plugin is dropped and loads again from scratch (new class loader,
+            // fresh static state) once NMS mode runs, before any plugin enables.
+            Native.log(
+                    SoulCore.LOG_LEVEL_INFO,
+                    description.getName()
+                            + (early
+                                    ? " uses Minecraft's internals while it loads; "
+                                    : " calls the server while it loads; ")
+                            + "it loads again when they are up"
+                            + (NmsMode.tooEarly(t) || Ctx.wrongPhase(t) ? "" : " (" + t + ")"));
+            loadAgain.add(new Deferred(c, forget(plugin, loader)));
         }
     }
 
@@ -961,6 +950,7 @@ public final class Layer implements JvmPlugin {
                 .removeIf(command ->
                         command instanceof org.bukkit.command.PluginIdentifiableCommand pc && pc.getPlugin() == plugin);
         VPluginClassLoader.ALL.remove(loader);
+        PluginCalls.closed(plugin);
         return index;
     }
 

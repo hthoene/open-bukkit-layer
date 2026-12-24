@@ -46,8 +46,9 @@ final class Exit {
             Native.log(
                     SoulCore.LOG_LEVEL_WARN,
                     "openbukkit-jvm: Java code ends the process (System.exit): the server saves and stops first");
+            String stop = ServerCommands.line("stop");
             int status = SoulCommands.run_console(
-                    Native.plugin, Native.scratch().reset().str("stop"));
+                    Native.plugin, Native.scratch().reset().str(stop));
             if (status != SoulCore.STATUS_OK) {
                 Native.log(SoulCore.LOG_LEVEL_ERROR, "openbukkit-jvm: the server took no stop (" + status + ")");
                 return;

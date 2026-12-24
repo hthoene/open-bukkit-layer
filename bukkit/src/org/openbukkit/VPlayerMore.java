@@ -317,10 +317,9 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (getGameMode() != GameMode.SPECTATOR) {
             throw new IllegalArgumentException("Player must be in spectator mode");
         }
-        command(
-                entity == null
-                        ? "execute as " + getUniqueId() + " run spectate"
-                        : "execute as " + getUniqueId() + " run spectate " + entity.getUniqueId() + " @s");
+        String spectate = org.openbukkit.jvm.ServerCommands.line(
+                entity == null ? "spectate" : "spectate " + entity.getUniqueId() + " @s");
+        command("execute as " + getUniqueId() + " run " + spectate);
     }
 
     private void command(String line) {

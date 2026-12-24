@@ -144,6 +144,93 @@ final class SelfTestPluginLoaders {
         } finally {
             ((VPluginClassLoader) paper).discard(new Exception(), true);
         }
+        asOnPaper();
+    }
+
+    /** A plugin that notes the context class loader its {@code onLoad} runs with. */
+    static final class Loading extends JavaPlugin {
+        ClassLoader context;
+        int disables;
+
+        @SuppressWarnings("deprecation")
+        Loading(PluginDescriptionFile description) {
+            super(
+                    new org.bukkit.plugin.java.JavaPluginLoader(Layer.server),
+                    description,
+                    new File("loading"),
+                    new File("loading.jar"));
+        }
+
+        @Override
+        public void onLoad() {
+            context = Thread.currentThread().getContextClassLoader();
+        }
+
+        @Override
+        public void onDisable() {
+            disables++;
+        }
+    }
+
+    /** What plugins of the start test (#2356) rely on while they load and enable. */
+    @SuppressWarnings("deprecation")
+    private static void asOnPaper() throws Exception {
+        var description = new PluginDescriptionFile(
+                new java.io.StringReader("name: Loading\nversion: '1'\nmain: " + Loading.class.getName() + "\n"));
+        Loading plugin = new Loading(description);
+        Thread thread = Thread.currentThread();
+        ClassLoader before = thread.getContextClassLoader();
+        ClassLoader server = new URLClassLoader(new java.net.URL[0], null);
+        try {
+            thread.setContextClassLoader(server);
+            try {
+                new Layer()
+                        .onLoad(new Layer.Created(
+                                new Layer.Candidate(new File("loading.jar"), description, false), plugin, null));
+            } catch (Throwable t) {
+                throw new AssertionError(t);
+            }
+        } finally {
+            thread.setContextClassLoader(before);
+        }
+        check(
+                plugin.context == server,
+                "plugin loaders: onLoad runs with the server's context class loader (LiteEco's Flyway)");
+
+        var loader = (org.bukkit.plugin.PluginLoader)
+                Impl.of(VPluginLoader.class).getDeclaredConstructor().newInstance();
+        Layer.server.pluginManager.instances.loadPlugin(plugin);
+        try {
+            quietly(() -> loader.enablePlugin(plugin));
+            boolean enabled = plugin.isEnabled();
+            quietly(() -> loader.disablePlugin(plugin));
+            check(
+                    enabled && !plugin.isEnabled() && plugin.disables == 1 && loader.getPluginFileFilters().length == 0,
+                    "plugin loaders: PluginLoader enables and disables a plugin (QualityArmory)");
+        } finally {
+            Layer.server.pluginManager.instances.forget(plugin);
+        }
+
+        check(
+                org.bukkit.Bukkit.getName().matches("[A-Za-z0-9._-]{1,32}")
+                        && org.bukkit.Bukkit.getName()
+                                .toLowerCase(java.util.Locale.ROOT)
+                                .contains("paper"),
+                "the server's name fits into an address (JustTPA), VoxelBench's report and Iris's check");
+
+        var commands = io.papermc.paper.command.brigadier.PaperCommands.INSTANCE;
+        Field context = commands.getClass().getDeclaredField("buildContext");
+        context.setAccessible(true);
+        check(context.get(commands) == null, "PaperCommands.buildContext (MonkeyLib538) is null without NMS mode");
+    }
+
+    /** Runs a call of the plugin manager; without a server, up to telling the host its plugin list. */
+    private static void quietly(Runnable call) {
+        try {
+            call.run();
+        } catch (UnsupportedOperationException e) {
+            // no host to tell: the plugin's own state is already set
+        }
     }
 
     private static JavaPlugin create(VPluginClassLoader loader) throws Exception {

@@ -394,6 +394,11 @@ public abstract class VEntityCommon extends VEntityBase {
         double z = velocity.getZ();
         // A bolt not in the world yet keeps a fresh entity's motion: setting that changes nothing.
         if (velocity.isZero() && freshUntilSpawn()) return;
+        if (LoginPlayer.of(this) instanceof LoginPlayer login) {
+            login.velocity = velocity.clone();
+            ((VPlayerProps) this).loginChanged();
+            return;
+        }
         if (removedData != null || VEntityKinds.detached(this) != null) {
             VEntityKinds.merge(this, "Motion", List.of(x, y, z));
             return;
@@ -786,7 +791,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public Entity getVehicle() {
-        if (removedData != null || VWorldGaps.Unspawned.isUnspawned(this)) return null;
+        if (removedData != null || LoginPlayer.of(this) != null || VWorldGaps.Unspawned.isUnspawned(this)) return null;
         checkReadable();
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);

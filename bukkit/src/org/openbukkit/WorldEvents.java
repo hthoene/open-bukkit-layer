@@ -476,7 +476,11 @@ final class WorldEvents {
             };
             UUID who = uuid(e, SoulEvents.IgniteEvent.player);
             Entity igniter = entity(w, who.equals(NIL) ? uuid(e, SoulEvents.IgniteEvent.entity) : who, null);
-            return new Simple(e, new BlockIgniteEvent(block(w, pos(e, SoulEvents.IgniteEvent.pos)), cause, igniter));
+            boolean lit = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.IgniteEvent.SIZE
+                    && e.get(JAVA_INT, SoulEvents.IgniteEvent.has_source) != 0;
+            Block source = lit ? block(w, pos(e, SoulEvents.IgniteEvent.source)) : null;
+            return new Simple(
+                    e, new BlockIgniteEvent(block(w, pos(e, SoulEvents.IgniteEvent.pos)), cause, igniter, source));
         }
 
         static Simple burn(MemorySegment e) {
@@ -549,9 +553,10 @@ final class WorldEvents {
             Entity source = entity(w, uuid(e, SoulEvents.ExplodeEvent.source), null);
             // The blocks a dragon flies through come with a radius of 0: they drop nothing.
             boolean flight = source instanceof org.bukkit.entity.EnderDragon && radius == 0;
-            float yield = flight
-                    ? 0
-                    : result == ExplosionResult.DESTROY && radius > 0 && decays(w, source) ? 1.0f / radius : 1.0f;
+            if (!flight && result == ExplosionResult.DESTROY && radius > 0 && decays(w, source)) {
+                result = ExplosionResult.DESTROY_WITH_DECAY;
+            }
+            float yield = flight ? 0 : result == ExplosionResult.DESTROY_WITH_DECAY ? 1.0f / radius : 1.0f;
             Event event;
             if (source != null) {
                 if (!Events.listens(EntityExplodeEvent.class)) {
@@ -573,7 +578,8 @@ final class WorldEvents {
                 }
                 event = new EntityExplodeEvent(source, center, list, yield, result);
             } else {
-                if (!Events.listens(BlockExplodeEvent.class)) {
+                // Paper asks only about an explosion that takes blocks.
+                if (result == ExplosionResult.KEEP || !Events.listens(BlockExplodeEvent.class)) {
                     return null;
                 }
                 int[] p = pos(e, SoulEvents.ExplodeEvent.source_pos);
@@ -805,7 +811,7 @@ final class WorldEvents {
                                 damager, victim, cause, built, m.values(), m.functions(), critical)
                         : new EntityDamageByEntityEvent(damager, victim, cause, built, amount);
             } else {
-                event = ProtectionEvents.byBlock(victim, typeKey, cause, built, amount, m);
+                event = ProtectionEvents.byBlock(e, w, victim, typeKey, cause, built, amount, m);
                 if (event == null) {
                     event = m != null
                             ? new EntityDamageEvent(victim, cause, built, m.values(), m.functions())

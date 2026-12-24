@@ -107,8 +107,12 @@ public final class NativeServices {
 
     /** Writes {@code text} into the host's {@code ByteSink} at {@code sink}. */
     private static void write(MemorySegment sink, String text) throws Throwable {
+        write(sink, text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Writes {@code bytes} into the host's {@code ByteSink} at {@code sink}. */
+    static void write(MemorySegment sink, byte[] bytes) throws Throwable {
         MemorySegment rec = sink.reinterpret(SoulCore.ByteSink.SIZE);
-        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         var s = Native.scratchKept();
         MemorySegment data = s.alloc(Math.max(1, bytes.length));
         MemorySegment.copy(bytes, 0, data, JAVA_BYTE, 0, bytes.length);

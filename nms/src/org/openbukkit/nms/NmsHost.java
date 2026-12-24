@@ -694,4 +694,10 @@ public interface NmsHost {
     default boolean addRecipe(Object holder) {
         return false;
     }
+
+    /**
+     * A command (a {@code LiteralCommandNode} of Mojang's source) a plugin adds to Mojang's command
+     * tree ({@code Commands.upstreamDispatcher}, Paper).
+     */
+    default void registerCommand(Object node) {}
 }

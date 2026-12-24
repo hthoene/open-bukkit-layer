@@ -307,12 +307,18 @@ class Side(st.Side):
         self.behave(f"wait {max(1, round(seconds * 20))}")
         time.sleep(max(0, end - time.time()))
 
-    def rejoin(self):
+    def rejoin(self, new=False):
         """The bots leave one after the other and join again: when both connections end at once,
-        their order is chance."""
+        their order is chance. "new": without their saved data, as players who join the first time."""
         for bot in "ab":
             st.step(self, f"{bot} !leave", [])
             self.wait(0.5)
+        if new:
+            self.wait(1)
+            # the folder stays: Paper creates it only at its start
+            data = os.path.join(self.work, "world", "players", "data")
+            for name in os.listdir(data):
+                os.remove(os.path.join(data, name))
         st.step(self, "rejoin", [])
 
     def eid(self, name):
@@ -343,7 +349,7 @@ def run_steps(side, steps, results, label):
         elif word == "wait" and label != bs.LAST["name"]:
             side.wait(float(rest))
         elif word == "rejoin":
-            side.rejoin()
+            side.rejoin(rest == "new")
         elif word == "clients":
             # The effects of this kind the bots' clients got since the last such step ("forget": only drops them).
             got = st.step(side, "view x", [])[1]

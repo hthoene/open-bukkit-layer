@@ -1,6 +1,7 @@
 # Release of the layer: a tag v<version> (the version of package/plugin.toml and Cargo.toml)
 # builds the archive openbukkit-<version>-<target>.tar.gz for each target (Linux, Windows, macOS)
-# and publishes them with SHA256SUMS as a GitHub release. Hosts pin a release with these hashes
+# and publishes them with SHA256SUMS and the library for plugin authors
+# (openbukkit-plugin-apis-<version>.jar, docs/plugin-apis.md) as a GitHub release. Hosts pin a release with these hashes
 # (Soulshale: crates/soulshale-server/openbukkit.txt) and download it when plugins/ holds Paper or
 # Spigot plugins. A manual run is a dry run: the archives become workflow
 # artifacts. A tag also gets build provenance attestations of the archives and a keyless
@@ -104,11 +105,14 @@ jobs:
             target="${dir#libraries/library-}"
             scripts/package.sh "$target" "$(ls "$dir"/*)"
           done
+          cp build/dist/openbukkit-plugin-apis-*.jar build/release/
           ls -l build/release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: layer
-          path: build/release/*.tar.gz
+          path: |
+            build/release/*.tar.gz
+            build/release/*.jar
           if-no-files-found: error
 
   release:
@@ -129,13 +133,14 @@ jobs:
       - name: Checksums
         run: |
           cd dist
-          sha256sum *.tar.gz > SHA256SUMS
+          sha256sum *.tar.gz *.jar > SHA256SUMS
           cat SHA256SUMS
       # `gh attestation verify <archive> --repo <repository>`.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             dist/*.tar.gz
+            dist/*.jar
             dist/SHA256SUMS
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign SHA256SUMS
@@ -146,7 +151,7 @@ jobs:
         run: |
           cd dist
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes \
-            --title "Open Bukkit Layer ${GITHUB_REF_NAME#v}" *.tar.gz SHA256SUMS SHA256SUMS.sigstore.json
+            --title "Open Bukkit Layer ${GITHUB_REF_NAME#v}" *.tar.gz *.jar SHA256SUMS SHA256SUMS.sigstore.json
       # The site openbukkit.org checks for a new release only every few hours on its own; this starts its update for
       # the tag now. Needs the secret SITE_DISPATCH_TOKEN (fine-grained, Actions: read and write on the site's
       # repository only); without it, or when the start fails, the site takes the release over at its next check.

@@ -91,6 +91,13 @@ jobs:
           SOULSHALE_EULA: "true"
           SOULSHALE_BIN: soulshale/target/release-fast/soulshale
         run: scripts/startup-bench.sh --no-build
+      # Functions and events between plugins (docs/plugin-apis.md): two Java plugins and a native one.
+      - name: Plugin APIs
+        if: success() || failure()
+        env:
+          EULA: "true"
+          SOULSHALE_BIN: soulshale/target/release-fast/soulshale
+        run: scripts/plugin-apis-test.sh --no-build
       # The plugins of the set that use only the Bukkit/Paper API, on a simulated host of an older
       # Minecraft version (docs/hosting.md, Minecraft versions): its version, registry entries and
       # older interface minors.
@@ -133,6 +140,7 @@ jobs:
             build/scenario-test/report.json
             build/scenario-test/run/*/*/server.log
             build/startup-bench/*.log
+            build/plugin-apis-test/server/server.log
             build/startup-bench/report.*
             build/scenario-test/run/*/*/logs/latest.log
             build/scenario-test-older-1.21.11/report.*

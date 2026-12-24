@@ -948,6 +948,7 @@ public final class Layer implements JvmPlugin {
                 .removeIf(command ->
                         command instanceof org.bukkit.command.PluginIdentifiableCommand pc && pc.getPlugin() == plugin);
         VPluginClassLoader.ALL.remove(loader);
+        PluginCalls.closed(plugin);
         return index;
     }
 

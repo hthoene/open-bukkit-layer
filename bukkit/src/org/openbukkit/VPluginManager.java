@@ -235,6 +235,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         HandlerList.unregisterAll(plugin);
         Layer.server.messenger.unregisterIncomingPluginChannel(plugin);
         Layer.server.messenger.unregisterOutgoingPluginChannel(plugin);
+        PluginCalls.closed(plugin);
         reportHosted();
         Commands.updateAll();
     }

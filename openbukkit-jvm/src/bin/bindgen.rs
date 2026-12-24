@@ -67,8 +67,13 @@ const HOST_WAITS: &[&str] = &[
     "chunks.capture_queued",
     "events.fire",
     "events.fire_voice",
+    "events.publish",
     "fakeplayers.place",
     "fakeplayers.remove",
+    "hosting.close_identity",
+    "interop.call",
+    "interop.offer",
+    "interop.withdraw",
 ];
 
 /// The longest generated Java file (the Java sources' file length limit).

@@ -231,12 +231,14 @@ public final class SoulInterop {
     }
     /** interop.offer [host] -> u64 (normal). */
     public static int offer(int plugin, MemorySegment spec, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("interop.offer");
         Native.bump();
         try {
             return (int) H_offer.H.invokeExact(plugin, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -246,12 +248,14 @@ public final class SoulInterop {
     }
     /** interop.withdraw [host] (normal). */
     public static int withdraw(int plugin, long api) {
+        if (Native.CHECKS) WaitGuard.enter("interop.withdraw");
         Native.bump();
         try {
             return (int) H_withdraw.H.invokeExact(plugin, api);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }
@@ -276,12 +280,14 @@ public final class SoulInterop {
     }
     /** interop.call [host] -> Bytes (normal). */
     public static int call(int plugin, MemorySegment ctx, MemorySegment request, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("interop.call");
         Native.bump();
         try {
             return (int) H_call.H.invokeExact(plugin, ctx, request, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

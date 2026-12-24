@@ -5,11 +5,17 @@ import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldguard.LocalPlayer;
 import com.sk89q.worldguard.WorldGuard;
 import com.sk89q.worldguard.bukkit.WorldGuardPlugin;
+import com.sk89q.worldguard.domains.Association;
+import com.sk89q.worldguard.domains.DefaultDomain;
+import com.sk89q.worldguard.protection.association.RegionAssociable;
 import com.sk89q.worldguard.protection.flags.Flags;
+import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import com.sk89q.worldguard.protection.regions.RegionQuery;
+import java.util.List;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -44,17 +50,29 @@ public final class WorldGuardBridge {
         if (player == null) {
             return ABSTAIN;
         }
-        Player online = Bukkit.getPlayer(player);
-        LocalPlayer who = online != null
-                ? WorldGuardPlugin.inst().wrapPlayer(online)
-                : WorldGuardPlugin.inst().wrapOfflinePlayer(Bukkit.getOfflinePlayer(player));
         var platform = WorldGuard.getInstance().getPlatform();
-        if (platform.getSessionManager().hasBypass(who, BukkitAdapter.adapt(world))) {
-            return ABSTAIN;
-        }
         RegionQuery query = platform.getRegionContainer().createQuery();
         var at = BukkitAdapter.adapt(new Location(world, x + 0.5, y, z + 0.5));
-        boolean allowed = switch (action) {
+        Player online = Bukkit.getPlayer(player);
+        if (online != null) {
+            LocalPlayer who = WorldGuardPlugin.inst().wrapPlayer(online);
+            return platform.getSessionManager().hasBypass(who, BukkitAdapter.adapt(world))
+                            || allows(query, at, who, action, target)
+                    ? ABSTAIN
+                    : DENY;
+        }
+        // WorldGuard's bypass check needs the online player, so an offline player has no bypass
+        OfflinePlayer offline = Bukkit.getOfflinePlayer(player);
+        LocalPlayer who = WorldGuardPlugin.inst().wrapOfflinePlayer(offline);
+        return allows(query, at, new OfflineAssociation(who, offline.getName(), false), action, target)
+                        && allows(query, at, new OfflineAssociation(who, offline.getName(), true), action, target)
+                ? ABSTAIN
+                : DENY;
+    }
+
+    private static boolean allows(
+            RegionQuery query, com.sk89q.worldedit.util.Location at, RegionAssociable who, int action, UUID target) {
+        return switch (action) {
             case SoulServices.PROTECTION_ACTION_PLACE -> query.testBuild(at, who, Flags.BLOCK_PLACE);
             case SoulServices.PROTECTION_ACTION_BREAK -> query.testBuild(at, who, Flags.BLOCK_BREAK);
             case SoulServices.PROTECTION_ACTION_INTERACT -> query.testBuild(at, who, Flags.INTERACT);
@@ -65,6 +83,44 @@ public final class WorldGuardBridge {
             case SoulServices.PROTECTION_ACTION_ENTER -> query.testState(at, who, Flags.ENTRY);
             default -> true;
         };
-        return allowed ? ABSTAIN : DENY;
+    }
+
+    /**
+     * An offline player's place in regions, as {@link LocalPlayer} finds it, by UUID, name and
+     * groups. The name or the groups may be unknown until the player joins: {@code listed} is
+     * whether the regions that list names or groups then count the player in. An action is allowed
+     * only if it is either way, so flags against members do not miss an offline member.
+     */
+    private record OfflineAssociation(LocalPlayer who, String name, boolean listed) implements RegionAssociable {
+        @Override
+        public Association getAssociation(List<ProtectedRegion> regions) {
+            boolean member = false;
+            for (ProtectedRegion region : regions) {
+                for (ProtectedRegion r = region; r != null; r = r.getParent()) {
+                    if (in(r.getOwners())) {
+                        return Association.OWNER;
+                    }
+                    member = member || in(r.getMembers());
+                }
+            }
+            return member ? Association.MEMBER : Association.NON_MEMBER;
+        }
+
+        private boolean in(DefaultDomain domain) {
+            // WorldGuard throws when it compares names with an unknown one
+            boolean unnamed = name == null && !domain.getPlayers().isEmpty();
+            if (unnamed
+                    ? domain.contains(who.getUniqueId())
+                            || domain.getGroupDomain().contains(who)
+                    : domain.contains(who)) {
+                return true;
+            }
+            return listed && (unnamed || !domain.getGroups().isEmpty() && groupsUnknown());
+        }
+
+        private boolean groupsUnknown() {
+            String[] groups = who.getGroups();
+            return groups == null || groups.length == 0;
+        }
     }
 }

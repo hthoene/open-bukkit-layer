@@ -1026,7 +1026,8 @@ public final class VPluginScoreboard implements Scoreboard {
 
         @Override
         public void setDisplayName(String s) {
-            displayName(s == null ? null : LEGACY.deserialize(s));
+            if (s == null) throw new IllegalArgumentException("Display name cannot be null");
+            displayName(LEGACY.deserialize(s));
         }
 
         @Override

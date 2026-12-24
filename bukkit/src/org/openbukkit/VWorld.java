@@ -1419,6 +1419,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             T data,
             boolean force,
             org.bukkit.Particle.RandomizationType randomization) {
+        if (particle == null) throw new IllegalArgumentException("particle cannot be null");
         VParticles.checkRandomization(randomization);
         VParticles.spawn(
                 this, particle, receivers, source, x, y, z, count, offsetX, offsetY, offsetZ, extra, data, force);

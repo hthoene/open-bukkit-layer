@@ -401,7 +401,8 @@ final class VEntityMobsMore {
 
         @Override
         default MerchantRecipe getRecipe(int i) {
-            return getRecipes().get(i);
+            List<MerchantRecipe> recipes = getRecipes();
+            return recipes.get(Objects.checkIndex(i, recipes.size()));
         }
 
         @Override

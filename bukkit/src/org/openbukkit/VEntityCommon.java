@@ -891,7 +891,7 @@ public abstract class VEntityCommon extends VEntityBase {
         return true;
     }
 
-    /** {@link #adoptRemoved} for a read that has not asked the server yet: an unloaded entity may be loaded again. */
+    /** {@link #adoptRemoved} where the server has not said that the entity is gone: an unloaded one may be loaded again. */
     final boolean removedNow() {
         if (removedData != null) {
             return true;

@@ -67,7 +67,7 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
         var state = entity.draft;
         if (state == null) {
             int status = EntityApi.slot(entity.getUniqueId(), names(slot)[0], snbt);
-            return status != SoulCore.STATUS_OK && entity.adoptRemoved() ? kept(slot, snbt) : status;
+            return status != SoulCore.STATUS_OK && entity.removedNow() ? kept(slot, snbt) : status;
         }
         var out = Native.scratch().alloc(Long.BYTES);
         int status = SoulEntities.prepared_slot(Native.plugin, state.prepared, index(slot), out);
@@ -127,7 +127,7 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
         var state = entity.draft;
         if (state == null) {
             int status = EntityApi.setSlot(entity.getUniqueId(), names(slot)[0], stack);
-            return status != SoulCore.STATUS_OK && entity.adoptRemoved() ? keep(slot, VItemStack.snbt(item)) : status;
+            return status != SoulCore.STATUS_OK && entity.removedNow() ? keep(slot, VItemStack.snbt(item)) : status;
         }
         return SoulEntities.set_prepared_slot(Native.plugin, state.prepared, index(slot), stack);
     }

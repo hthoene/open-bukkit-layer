@@ -600,7 +600,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             return kept(attribute) == null ? null : VAttribute.create(this, attribute);
         }
         if (status == SoulCore.STATUS_INVALID_ARGUMENT) return null;
-        if (status == SoulCore.STATUS_NOT_FOUND && adoptRemoved() && undrafted() != null) {
+        if (status == SoulCore.STATUS_NOT_FOUND && removedNow() && undrafted() != null) {
             return attribute(attribute, touch);
         }
         Ctx.check(status, "Attributable.getAttribute");

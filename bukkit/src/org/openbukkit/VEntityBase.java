@@ -832,7 +832,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
      * for it: its kept state answers from now on, as the fields of Paper's removed entity.
      */
     final boolean leftDuringRead() {
-        return this instanceof VEntity v && v.adoptRemoved();
+        return this instanceof VEntity v && v.removedNow();
     }
 
     private boolean localPlayerProperty(int prop) {
@@ -953,7 +953,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     public static void gone(Object self, IllegalStateException e) {
         if (!(self instanceof VEntity v)
                 || e.getClass() == IllegalStateException.class && ANSWERS.contains(e.getMessage())
-                || !v.adoptRemoved()) {
+                || !v.removedNow()) {
             throw e;
         }
     }
@@ -1187,7 +1187,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             keep(prop, value);
             return;
         }
-        if (status == SoulCore.STATUS_NOT_FOUND && this instanceof VEntity v && v.adoptRemoved()) {
+        if (status == SoulCore.STATUS_NOT_FOUND && this instanceof VEntity v && v.removedNow()) {
             keep(prop, value);
             return;
         }

@@ -224,6 +224,7 @@ final class VEntityProjectiles {
 
         @Override
         default void setWeapon(ItemStack weapon) {
+            if (weapon == null) throw new IllegalArgumentException("ItemStack cannot be null");
             VEntityKinds.setItem(this, "weapon", weapon);
         }
 

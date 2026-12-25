@@ -1869,6 +1869,11 @@ SCENARIOS = [
     # MobGoals: the keys of every mob's Vanilla goals, asking and removing them, goals of a plugin.
     *[{"name": f"mob-goals-{what}", "events": (), "steps": [f"bh goals {what}", *more, "wait 0.2"]}
       for what, more in (("kinds", ()), ("keys", ()), ("spawn", ()), ("back", ("wait 3", "bh goals returned")), ("weapon", ()), ("own", ("wait 0.5", "bh goals ran")))],
+    # The live stack of an item entity (also while it merges or is picked up, and from another thread), a mob that eats, an arrow's weapon.
+    *[{"name": f"live-item-{what.replace(' ', '-')}", "events": (), "steps": [
+        *QUIET_ITEM_KILL, survival(), f"bh live {what}", f"wait {wait}", f"bh live {then}", "wait 0.2"]}
+      for what, wait, then in (("item", 0.5, "count"), ("async", 0.5, "count"), ("merge", 3, "count"), ("parts", 0.1, "count"), ("use", 2.5, "used"), ("hand", 0.1, "count"),
+                               *((f"pickup {how}", 0.8, "count") for how in ("look", "amount", "zero", "enchant", "replace", "cancel", "attempt", "attempt-cancel")))],
     # An entity that is not saved has no snapshot, but copies.
     {"name": "snapshot-unsaved", "events": ("PlayerRespawnEvent",), "steps": [GONE_ZOMBIE, "bh call @tag:bgone createSnapshot",
         "bh call @tag:bgone setPersistent false", "bh call @tag:bgone createSnapshot", "bh call @tag:bgone copy", "con kill @e[tag=bgone]"]},

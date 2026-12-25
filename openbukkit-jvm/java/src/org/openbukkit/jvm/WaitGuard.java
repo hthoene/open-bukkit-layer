@@ -206,7 +206,8 @@ public final class WaitGuard {
      */
     public static boolean heldAcross(String call, StackTraceElement[] stack, MonitorInfo[] monitors, int lock) {
         String function = call.substring(call.indexOf('.') + 1);
-        String area = "org.openbukkit.abi.Soul" + call.substring(0, call.indexOf('.')).replace("_", "");
+        String area =
+                "org.openbukkit.abi.Soul" + call.substring(0, call.indexOf('.')).replace("_", "");
         int made = 0;
         while (made < stack.length
                 && !(stack[made].getMethodName().equals(function)

@@ -302,34 +302,6 @@ final class ApiEvents {
 
     // ----- Players
 
-    /** A plugin sets a respawn point; the point to set, or null when an event is cancelled. */
-    @SuppressWarnings("deprecation")
-    static Location respawn(Player player, Location at, boolean force) {
-        Location out = at;
-        if (Events.listens(org.bukkit.event.player.PlayerSpawnChangeEvent.class)) {
-            var bukkit = new org.bukkit.event.player.PlayerSpawnChangeEvent(
-                    player, out, force, org.bukkit.event.player.PlayerSpawnChangeEvent.Cause.PLUGIN);
-            if (!call(bukkit)) {
-                return null;
-            }
-            out = bukkit.getNewSpawn();
-        }
-        if (Events.listens(com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.class)) {
-            var paper = new com.destroystokyo.paper.event.player.PlayerSetSpawnEvent(
-                    player,
-                    com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.Cause.PLUGIN,
-                    out,
-                    force,
-                    false,
-                    null);
-            if (!call(paper)) {
-                return null;
-            }
-            out = paper.getLocation();
-        }
-        return out;
-    }
-
     /** A plugin sets an item cooldown; the ticks to set, or -1 when the event is cancelled. */
     static int cooldown(Player player, org.bukkit.Material material, String group, int ticks) {
         org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(group);

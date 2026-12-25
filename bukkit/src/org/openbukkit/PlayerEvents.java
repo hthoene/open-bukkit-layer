@@ -315,7 +315,9 @@ final class PlayerEvents {
             return null;
         }
         boolean willAttack = e.get(JAVA_INT, SoulEvents.InteractEntityEvent.will_attack) != 0;
-        return EventStates.Fire.of(e, new PrePlayerAttackEntityEvent(p, target, willAttack));
+        EventStates.Fire fire = EventStates.Fire.of(e, new PrePlayerAttackEntityEvent(p, target, willAttack));
+        // Without an attack the event is cancelled from the start; the frame or interaction still takes the hit.
+        return willAttack ? fire : fire.cancelsNothing();
     }
 
     private static Events.State bed(int kind, MemorySegment e) {

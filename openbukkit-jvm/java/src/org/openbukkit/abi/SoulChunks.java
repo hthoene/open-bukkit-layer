@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.chunks 1.13: its constants, records and functions. */
+/** Interface soulshale.chunks 1.16: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulChunks {
     private SoulChunks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 13;
+    public static final int VERSION_MINOR = 16;
 
     // Constants chunk_state.
     public static final int CHUNK_STATE_UNLOADED = 0;
@@ -33,6 +33,7 @@ public final class SoulChunks {
     public static final int CHUNK_LIMITS_MAX_HOLDS = 512;
     public static final int CHUNK_LIMITS_MAX_UPDATE_BLOCKS = 65536;
     public static final int CHUNK_LIMITS_MAX_ON_DISK_BATCH = 1024;
+    public static final int CHUNK_LIMITS_MAX_SHARED_CAPTURES = 1024;
 
     // Constants block_update_flag.
     public static final int BLOCK_UPDATE_FLAG_SHAPES = 1;
@@ -133,7 +134,7 @@ public final class SoulChunks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.chunks";
     public static final int MAJOR = 1;
-    public static final int MINOR = 13;
+    public static final int MINOR = 16;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -623,6 +624,104 @@ public final class SoulChunks {
         Native.bump();
         try {
             return (int) H_keep_loaded.H.invokeExact(ctx, world, x, z, ticks);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_write_as {
+        static final MethodHandle H = Native.link(T.TABLE, "chunks.write_as", 240, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS, ADDRESS), false);
+    }
+    /** chunks.write_as [write(world)] (normal). */
+    public static int write_as(MemorySegment ctx, MemorySegment world, MemorySegment data, MemorySegment source) {
+        if (Native.CHECKS) WaitGuard.enter("chunks.write_as");
+        Native.bump();
+        try {
+            return (int) H_write_as.H.invokeExact(ctx, world, data, source);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_write_as_queued {
+        static final MethodHandle H = Native.link(T.TABLE, "chunks.write_as_queued", 248, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.WorldHandle.LAYOUT, ADDRESS, ADDRESS), false);
+    }
+    /** chunks.write_as_queued [host] (normal). */
+    public static int write_as_queued(int plugin, MemorySegment world, MemorySegment data, MemorySegment source) {
+        Native.bump();
+        try {
+            return (int) H_write_as_queued.H.invokeExact(plugin, world, data, source);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_capture_share {
+        static final MethodHandle H = Native.link(T.TABLE, "chunks.capture_share", 256, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
+    }
+    /** chunks.capture_share [host] -> u64 (normal). */
+    public static int capture_share(int plugin, long capture, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_capture_share.H.invokeExact(plugin, capture, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_save_mark {
+        static final MethodHandle H = Native.link(T.TABLE, "chunks.save_mark", 264, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** chunks.save_mark [read(world)] -> u64 (normal). */
+    public static int save_mark(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("chunks.save_mark");
+        Native.bump();
+        try {
+            return (int) H_save_mark.H.invokeExact(ctx, world, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_on_disk_since {
+        static final MethodHandle H = Native.link(T.TABLE, "chunks.on_disk_since", 272, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_LONG, SoulCore.Items.LAYOUT, SoulCore.Items.LAYOUT), false);
+    }
+    /** chunks.on_disk_since [read(world)] (normal). */
+    public static int on_disk_since(MemorySegment ctx, MemorySegment world, long mark, MemorySegment chunks, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("chunks.on_disk_since");
+        Native.bump();
+        try {
+            return (int) H_on_disk_since.H.invokeExact(ctx, world, mark, chunks, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_save_from_first_change {
+        static final MethodHandle H = Native.link(T.TABLE, "chunks.save_from_first_change", 280, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** chunks.save_from_first_change [write(world)] -> Bool (normal). */
+    public static int save_from_first_change(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("chunks.save_from_first_change");
+        Native.bump();
+        try {
+            return (int) H_save_from_first_change.H.invokeExact(ctx, world, x, z, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

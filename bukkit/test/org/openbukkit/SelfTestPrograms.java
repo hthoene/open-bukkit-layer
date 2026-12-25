@@ -225,6 +225,12 @@ public final class SelfTestPrograms {
                         && !(agent instanceof Player)
                         && sender(ID) == agent,
                 "a program is a plain sender with its own name");
+        var nobody = new java.util.UUID(0, 0);
+        check(
+                WorldSystemEvents.by(nobody, ID) == agent
+                        && WorldSystemEvents.by(nobody, ID + 1) == null
+                        && WorldSystemEvents.by(nobody, 0) instanceof ConsoleCommandSender,
+                "an event of a program's command names the program, never the console");
         rights(agent);
         output(agent);
         commands(agent);

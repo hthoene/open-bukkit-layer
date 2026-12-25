@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 1.25: its constants, records and functions. */
+/** Interface soulshale.worlds 1.28: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulWorlds {
     private SoulWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 25;
+    public static final int VERSION_MINOR = 28;
 
     // Constants world_prop.
     public static final int WORLD_PROP_VOID_DAMAGE = 1;
@@ -135,7 +135,7 @@ public final class SoulWorlds {
     /** Record WorldCreate: layout, size and field offsets. */
     public static final class WorldCreate {
         private WorldCreate() {}
-        public static final long SIZE = 112;
+        public static final long SIZE = 128;
         public static final long size = 0;
         public static final long name = 8;
         public static final long environment = 24;
@@ -145,6 +145,7 @@ public final class SoulWorlds {
         public static final long dimension_type = 64;
         public static final long spawn = 80;
         public static final long spawn_yaw = 104;
+        public static final long generator_settings = 112;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -158,7 +159,8 @@ public final class SoulWorlds {
             SoulCore.Str.LAYOUT.withName("dimension_type"),
             SoulCore.Vec3.LAYOUT.withName("spawn"),
             JAVA_FLOAT.withName("spawn_yaw"),
-            MemoryLayout.paddingLayout(4)).withName("WorldCreate");
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("generator_settings")).withName("WorldCreate");
     }
 
     /** Record WorldInfo: layout, size and field offsets. */
@@ -477,7 +479,7 @@ public final class SoulWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 1;
-    public static final int MINOR = 25;
+    public static final int MINOR = 28;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1433,6 +1435,36 @@ public final class SoulWorlds {
         Native.bump();
         try {
             return (int) H_delete_world.H.invokeExact(plugin, name);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_snapshot {
+        static final MethodHandle H = Native.link(T.TABLE, "worlds.snapshot", 472, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.WorldHandle.LAYOUT, SoulCore.Str.LAYOUT), false);
+    }
+    /** worlds.snapshot [global] (normal). */
+    public static int snapshot(int plugin, MemorySegment world, MemorySegment name) {
+        Native.bump();
+        try {
+            return (int) H_snapshot.H.invokeExact(plugin, world, name);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_move_world {
+        static final MethodHandle H = Native.link(T.TABLE, "worlds.move_world", 480, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT), false);
+    }
+    /** worlds.move_world [global] (normal). */
+    public static int move_world(int plugin, MemorySegment name, MemorySegment to) {
+        Native.bump();
+        try {
+            return (int) H_move_world.H.invokeExact(plugin, name, to);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

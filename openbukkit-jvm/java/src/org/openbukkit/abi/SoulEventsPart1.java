@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.87, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.92, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -190,6 +190,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_COMPOST_ITEM = 1329;
     public static final int EVENT_BLOCK_PHYSICS_BATCH = 1330;
     public static final int EVENT_GROWTH_BLOCKS = 1331;
+    public static final int EVENT_BLOCKS_EDITED = 1332;
     public static final int EVENT_INVENTORY_OPEN = 1537;
     public static final int EVENT_INVENTORY_CLICK = 1538;
     public static final int EVENT_INVENTORY_DRAG = 1539;
@@ -258,6 +259,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_WORLD_INIT = 1818;
     public static final int EVENT_WORLD_LOAD_FAILED = 1819;
     public static final int EVENT_WORLD_UNLOAD_FAILED = 1820;
+    public static final int EVENT_WORLD_SNAPSHOT_FINISH = 1821;
     public static final int EVENT_RAID_TRIGGER = 2049;
     public static final int EVENT_RAID_SPAWN_WAVE = 2050;
     public static final int EVENT_RAID_FINISH = 2051;
@@ -779,6 +781,16 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int LIGHTNING_CAUSE_COMMAND = 3;
     public static final int LIGHTNING_CAUSE_TRAP = 4;
     public static final int LIGHTNING_CAUSE_CUSTOM = 5;
+
+    // Constants edit_cause.
+    public static final int EDIT_CAUSE_EDIT = 0;
+    public static final int EDIT_CAUSE_UNDO = 1;
+    public static final int EDIT_CAUSE_REDO = 2;
+    public static final int EDIT_CAUSE_ROLLBACK = 3;
+
+    // Constants edit_limits.
+    public static final int EDIT_LIMITS_MAX_LABEL = 256;
+    public static final int EDIT_LIMITS_MAX_CHUNKS = 1024;
 
     // Constants weather_cause.
     public static final int WEATHER_CAUSE_NATURAL = 0;

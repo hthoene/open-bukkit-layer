@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.81, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.82, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -791,12 +791,15 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     /** Record PortalEvent: layout, size and field offsets. */
     public static final class PortalEvent {
         private PortalEvent() {}
-        public static final long SIZE = 120;
+        public static final long SIZE = 136;
         public static final long header = 0;
         public static final long entity = 16;
         public static final long portal = 32;
         public static final long from = 40;
         public static final long to = 80;
+        public static final long search_radius = 120;
+        public static final long creation_radius = 124;
+        public static final long may_create = 128;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -804,7 +807,11 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             JAVA_INT.withName("portal"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Location.LAYOUT.withName("from"),
-            SoulCore.Location.LAYOUT.withName("to")).withName("PortalEvent");
+            SoulCore.Location.LAYOUT.withName("to"),
+            JAVA_INT.withName("search_radius"),
+            JAVA_INT.withName("creation_radius"),
+            JAVA_INT.withName("may_create"),
+            MemoryLayout.paddingLayout(4)).withName("PortalEvent");
     }
 
     /** Record TransformEvent: layout, size and field offsets. */

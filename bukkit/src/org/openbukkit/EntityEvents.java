@@ -16,7 +16,6 @@ import java.util.function.BooleanSupplier;
 import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.PortalType;
-import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.AnimalTamer;
 import org.bukkit.entity.Entity;
@@ -353,50 +352,82 @@ final class EntityEvents {
         Location from = Events.location(e, SoulEvents.PortalEvent.from);
         Location to = Events.location(e, SoulEvents.PortalEvent.to);
         int portal = e.get(JAVA_INT, SoulEvents.PortalEvent.portal);
-        EntityPortalEvent event;
         if (who instanceof Player p) {
             // as Paper: a player leaves the End by a respawn, which has PlayerRespawnEvent
             if (!Events.listens(PlayerPortalEvent.class)
                     || portal == SoulEvents.PORTAL_KIND_END && RespawnEvents.isEnd(from)) {
                 return null;
             }
-            PlayerTeleportEvent.TeleportCause cause = switch (portal) {
-                case SoulEvents.PORTAL_KIND_END -> PlayerTeleportEvent.TeleportCause.END_PORTAL;
-                case SoulEvents.PORTAL_KIND_END_GATEWAY -> PlayerTeleportEvent.TeleportCause.END_GATEWAY;
-                default -> PlayerTeleportEvent.TeleportCause.NETHER_PORTAL;
-            };
-            PlayerPortalEvent pe = portal == SoulEvents.PORTAL_KIND_END || portal == SoulEvents.PORTAL_KIND_END_GATEWAY
-                    ? new PlayerPortalEvent(p, from, to, cause)
-                    : new PlayerPortalEvent(p, from, to, cause, netherSearchRadius(to), true, 16);
-            return EventStates.Fire.of(e, pe, () -> {
-                if (pe.getTo() != null) {
-                    Events.writeLocation(e, SoulEvents.PortalEvent.to, pe.getTo());
-                }
-            });
+            return playerPortal(e, p, portal, from, to);
         }
-        if (!Events.listens(EntityPortalEvent.class)) {
-            return null;
-        }
+        return Events.listens(EntityPortalEvent.class) ? entityPortal(e, who, portal, from, to) : null;
+    }
+
+    /** {@code CraftEventFactory.callPlayerPortalEvent}. */
+    static Events.State playerPortal(MemorySegment e, Player player, int portal, Location from, Location to) {
+        PlayerTeleportEvent.TeleportCause cause = switch (portal) {
+            case SoulEvents.PORTAL_KIND_END -> PlayerTeleportEvent.TeleportCause.END_PORTAL;
+            case SoulEvents.PORTAL_KIND_END_GATEWAY -> PlayerTeleportEvent.TeleportCause.END_GATEWAY;
+            default -> PlayerTeleportEvent.TeleportCause.NETHER_PORTAL;
+        };
+        var event = new PlayerPortalEvent(
+                player,
+                from,
+                to,
+                cause,
+                e.get(JAVA_INT, SoulEvents.PortalEvent.search_radius),
+                e.get(JAVA_INT, SoulEvents.PortalEvent.may_create) != 0,
+                e.get(JAVA_INT, SoulEvents.PortalEvent.creation_radius));
+        return EventStates.Fire.of(e, event, () -> {
+                    writeDestination(e, event.getTo());
+                    writeExit(e, event.getSearchRadius(), event.getCanCreatePortal(), event.getCreationRadius());
+                })
+                .stopping(ev -> nowhere(event.getTo()))
+                .follows(JAVA_INT, SoulEvents.PortalEvent.search_radius, v -> event.setSearchRadius((int) v))
+                .followsFlag(SoulEvents.PortalEvent.may_create, event::setCanCreatePortal)
+                .follows(JAVA_INT, SoulEvents.PortalEvent.creation_radius, v -> event.setCreationRadius((int) v));
+    }
+
+    /** {@code CraftEventFactory.callEntityPortalEvent}. */
+    static Events.State entityPortal(MemorySegment e, Entity entity, int portal, Location from, Location to) {
         PortalType type = switch (portal) {
             case SoulEvents.PORTAL_KIND_END -> PortalType.ENDER;
             case SoulEvents.PORTAL_KIND_END_GATEWAY -> PortalType.END_GATEWAY;
             default -> PortalType.NETHER;
         };
-        event = new EntityPortalEvent(
-                who, from, to, type == PortalType.NETHER ? netherSearchRadius(to) : 128, true, 16, type);
-        EntityPortalEvent ev = event;
-        return EventStates.Fire.of(e, ev, () -> {
-            if (ev.getTo() != null) {
-                Events.writeLocation(e, SoulEvents.PortalEvent.to, ev.getTo());
-            }
-        });
+        var event = new EntityPortalEvent(
+                entity,
+                from,
+                to,
+                e.get(JAVA_INT, SoulEvents.PortalEvent.search_radius),
+                e.get(JAVA_INT, SoulEvents.PortalEvent.may_create) != 0,
+                e.get(JAVA_INT, SoulEvents.PortalEvent.creation_radius),
+                type);
+        return EventStates.Fire.of(e, event, () -> {
+                    writeDestination(e, event.getTo());
+                    writeExit(e, event.getSearchRadius(), event.getCanCreatePortal(), event.getCreationRadius());
+                })
+                .stopping(ev -> nowhere(event.getTo()))
+                .follows(JAVA_INT, SoulEvents.PortalEvent.search_radius, v -> event.setSearchRadius((int) v))
+                .followsFlag(SoulEvents.PortalEvent.may_create, event::setCanCreatePortal)
+                .follows(JAVA_INT, SoulEvents.PortalEvent.creation_radius, v -> event.setCreationRadius((int) v));
     }
 
-    /** The exit portal search of a nether portal: 16 blocks into the Nether, 128 out of it. */
-    private static int netherSearchRadius(Location to) {
-        return to != null && to.getWorld() != null && to.getWorld().getEnvironment() == World.Environment.NETHER
-                ? 16
-                : 128;
+    /** As Paper: without a destination or its world the traveller stays. */
+    private static boolean nowhere(Location to) {
+        return to == null || to.getWorld() == null;
+    }
+
+    private static void writeDestination(MemorySegment e, Location to) {
+        if (!nowhere(to)) {
+            Events.writeLocation(e, SoulEvents.PortalEvent.to, to);
+        }
+    }
+
+    private static void writeExit(MemorySegment e, int search, boolean create, int creation) {
+        e.set(JAVA_INT, SoulEvents.PortalEvent.search_radius, search);
+        e.set(JAVA_INT, SoulEvents.PortalEvent.may_create, create ? 1 : 0);
+        e.set(JAVA_INT, SoulEvents.PortalEvent.creation_radius, creation);
     }
 
     private static Events.State transform(MemorySegment e) {

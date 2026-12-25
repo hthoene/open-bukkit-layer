@@ -1028,6 +1028,7 @@ final class SelfTestEvents {
      * entity data as Vanilla saves them, and a player's input keys.
      */
     static void entityMore(VWorld world) {
+        SelfTestPortals.run(world);
         VPlayer distant = VPlayer.create(world, UUID.randomUUID(), "Distant");
         check(
                 SelfTest.refuses(distant::getViewDistance, IllegalStateException.class)

@@ -107,6 +107,11 @@ def _block_y(v):
     return int(m.group(1)) if m else None
 
 
+def _handed_out(e):
+    """Whether an item spawned where the listeners of the scenarios drop theirs."""
+    return (e.get("f", {}).get("getLocation") or "").startswith("loc:world,4.5,201.0,-3.5,")
+
+
 def _pickup_chain(events):
     """The pickups of drops and what they change (slot, equipment, the PICKUP statistic)."""
     out, chain = [], False
@@ -164,6 +169,18 @@ KNOWN_EVENTS = [
      "a zombie in daylight catches fire at random (Vanilla's sun burn roll) in the short day the scenario sets"),
     (r"", lambda e: e.get("ev") == "EntityPathfindEvent" and e.get("f", {}).get("getTargetEntity") is None,
      "a mob's random stroll (Vanilla's random)"),
+    (r"^removed-copy-|^taken-drop-", lambda e: e.get("ev") == "ItemSpawnEvent" and _handed_out(e),
+     "what a listener drops while the server lends it the world read-only spawns right after the event, on Paper inside "
+     "it: the item is the same, its event comes a few places later"),
+    (r"^hopper-copy-", lambda e: e.get("ev") == "ItemSpawnEvent" and _handed_out(e) or e.get("ev") == "ItemMergeEvent"
+     or e.get("ev") == "EntityRemoveEvent" and e.get("f", {}).get("getEntityType") == "ITEM",
+     "the copy of an item the hopper takes as well does not spawn (no dupes, see hopper-copy-* in behave-known.txt), so "
+     "it neither merges nor goes"),
+    (r"^hopper-copy-", lambda e: e.get("ev") == "HopperInventorySearchEvent",
+     "a hopper searches every tick: which other events fall between two searches is timing"),
+    (r"^live-item-pickup-", lambda e: e.get("ev") == "PlayerStatisticIncrementEvent"
+     and e.get("f", {}).get("getStatistic") == "PICKUP",
+     "deliberate: report-partial-pickups counts the items of a stack that fits only in part, Vanilla and Paper do not"),
     (r"^potion$", lambda e: e.get("ev") == "EntityPotionEffectEvent" and e.get("f", {}).get("getAction") == "CLEARED",
      "cleared effects come in the order of Vanilla's effect map, which hashes by identity (random per run)"),
 ]
@@ -533,6 +550,11 @@ def run_side(side, args, scenarios, stories=(), rest=True):
         side.results["_startup/events"] = side.behave("end")
         side.behave("reset")
         side.wait(3)
+        # The light of the platform the reset built is computed beside the ticks: on a busy machine it comes seconds
+        # later on either server.
+        until = time.time() + 60
+        while (side.behave("call floor getLightFromSky") or {}).get("r") != 0 and time.time() < until:
+            side.wait(0.5)
         if not args.only_fuzz and not args.no_scenarios:
             for sc in scenarios:
                 try:

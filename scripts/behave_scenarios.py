@@ -886,7 +886,8 @@ VIEWED = "bh seq view getType;top getContents;top getViewers;playerA getItemOnCu
 
 
 def look_death(*between, rule="false", before=(), after=(), end=(VIEWED, "a !click 63", "wait 0.3", "a !close", "wait 0.3"), policy=()):
-    return [*(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB")), *QUIET_ITEM_KILL,
+    # The villager would take the bread when it lands beside it.
+    return [*(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB", "villager")), *QUIET_ITEM_KILL,
             f"con gamerule keep_inventory {rule}", survival(), survival("playerB"), *LOOKED, *FILLED, *before,
             "bh call playerA openInventory @tag:looked", "wait 0.5", "a !click 0", "wait 0.3", "b !lie", *policy,
             "bh call playerB setHealth 0", "wait 0.3", VIEWED, "a !click 8", "wait 0.3", VIEWED, "wait 1.5", "a !click 54", "wait 0.2",
@@ -1260,6 +1261,8 @@ SCENARIOS = [
     # Enclosed: a chorus plant replaces its first block and answers true, another tree does not grow.
     {"name": "generate-tree", "steps": ["con fill 4 200 4 6 203 6 stone", "bh call world generateTree 5.5,201,5.5 CHORUS_PLANT",
                                         "bh call world generateTree 5.5,202,5.5 TREE"]},
+    # In a chunk nobody loaded yet: the tree loads it and those around it.
+    {"name": "generate-tree-unloaded", "events": [], "steps": ["bh call world generateTree 2008.5,201,2008.5 TREE"]},
     {"name": "place", "steps": [give("STONEx16"), "a !slot 0", "a !use 1 199 1 1", "a !use 1 200 1 1"]},
     {"name": "place-cancel", "steps": [give("STONEx16"), "bh policy BlockPlaceEvent cancel", "a !use 1 199 1 1"]},
     {"name": "place-survival", "steps": [survival(), give("OAK_LOGx4"), "a !use 1 199 1 1", "a !use -1 199 1 2"]},
@@ -1684,6 +1687,8 @@ SCENARIOS = [
     {"name": "menu-slots-api", "steps": [*FILLED] + [s for m in (
         "openWorkbench null true", "openEnchanting null true", "openAnvil null true", "openMerchant @merchant true",
         "openInventory @chestInventory") for s in (f"bh call playerA {m}", "wait 0.5", "a !close")]},
+    # The menu of a grindstone inventory a plugin created reports them, one at a block does not.
+    {"name": "menu-slots-grindstone-inventory", "steps": [*FILLED, "bh shop make grindstone", "wait 0.5", "a !close", "wait 0.5"]},
     {"name": "menu-slots-minecart", "steps": [
         *FILLED, "con summon chest_minecart 1.5 200 -1.5 {Tags:[\"binv\"]}", "bh call playerA openInventory @tag:binv",
         "wait 0.5", "a !close"]},
@@ -3554,6 +3559,8 @@ SCENARIOS = [
                                          "con weather rain"]},
     {"name": "time", "steps": ["con time add 100", "bh call world setFullTime 5000", "con time set night"]},
     {"name": "gamerule", "steps": ["con gamerule keep_inventory true", "bh call world setGameRuleValue keepInventory false"]},
+    # The second command changes nothing: no event.
+    {"name": "gamerule-unchanged", "steps": ["con gamerule keep_inventory true", "con gamerule keep_inventory true"]},
     # The names of a rule: the full key from the rule, the short one from the world; one of the old set too.
     {"name": "gamerule-names", "steps": [
         *(f"bh call {rule} {method}" for rule in ("gameRule", "oldGameRule")

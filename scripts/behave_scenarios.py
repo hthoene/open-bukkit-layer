@@ -1358,6 +1358,18 @@ SCENARIOS = [
         s for first in ((f"bh call {OPEN_MENU}",), ("a !use 2 200 2 1",), ("bh call playerA openWorkbench null true",), ())
         for s in (give("STONEx5"), *first, "wait 0.5", *LEAVE)]
         + [f"bh call {OPEN_MENU}", "wait 0.5", "bh call playerA kickPlayer bye", "wait 0.5", *LEAVE]},
+    # `setHealth(0)` of the acting player: it is dead and its items lie there before the event is over.
+    *({"name": f"dies-inside-{how}", "events": ("PlayerDeathEvent", "InventoryCloseEvent", event), "steps": [
+        "bh call playerA setCanPickupItems false",
+        survival(), "bh call playerB teleport 0.5,120,0.5,world_nether", "con kill @e[type=item]", "bh call playerInventory clear",
+        give("GOLD_INGOTx5", 3), *first, "wait 0.5",
+        inside(event, "playerA setHealth 0", "playerA isDead", "playerInventory getItem 3", *more), does, "wait 1", "bh death count",
+        "con kill @e[type=item]", "bh call playerInventory clear",
+        "bh call playerA setCanPickupItems true"]}
+      for how, event, first, does, more in (
+        ("sneak", "PlayerToggleSneakEvent", (), "a !sneak", ()), ("held", "PlayerItemHeldEvent", (), "a !slot 4", ("cancel",)),
+        ("click", "InventoryClickEvent", ("a !use 2 200 2 1",), "a !shift 57", ()),
+        ("damage", "EntityDamageEvent", (), "bh call playerA damage 2", ()))),
     # A player who leaves or is kicked with a stack on the cursor, over a block's menu or its own: the stack exists once.
     *({"name": f"cursor-{how}-{menu}", "events": ("InventoryCloseEvent",), "steps": [
         survival(), "bh call playerB teleport 0.5,120,0.5,world_nether", "con setblock 1 200 1 barrel", "wait 0.5",

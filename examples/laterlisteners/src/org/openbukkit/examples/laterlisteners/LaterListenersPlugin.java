@@ -42,21 +42,20 @@ public final class LaterListenersPlugin extends JavaPlugin implements Listener {
         CLEAR,
         REMOVE_FIRST,
         CHANGE_FIRST,
-        CANCEL
+        CANCEL,
+        ADD
     }
 
     /** The amount {@link Act#CHANGE_FIRST} sets. */
     private static final int CHANGED = 5;
+    /** What {@link Act#ADD} adds. */
+    private static final String EXTRA = "DIAMOND 4";
 
-    /** The drops as they should be: those with an item entity first. */
+    /** The drops as they should be: those with an item entity of the server first. */
     private static final class Drops {
         final List<String> stacks = new ArrayList<>();
         int entities;
         boolean cancelled;
-
-        void bound() {
-            entities = Math.min(entities, stacks.size());
-        }
 
         void apply(Native act) {
             switch (act) {
@@ -76,36 +75,27 @@ public final class LaterListenersPlugin extends JavaPlugin implements Listener {
                 }
                 default -> {}
             }
-            bound();
+            entities = Math.min(entities, stacks.size());
         }
 
         void apply(Act act) {
             switch (act) {
-                case CLEAR -> {
-                    stacks.subList(0, entities).clear();
-                    entities = 0;
-                }
+                case CLEAR, CANCEL -> stacks.clear();
                 case REMOVE_FIRST -> {
-                    if (entities > 0) {
+                    if (!stacks.isEmpty()) {
                         stacks.removeFirst();
-                        entities--;
+                        entities = Math.max(0, entities - 1);
                     }
                 }
                 case CHANGE_FIRST -> {
-                    if (entities > 0) {
+                    if (!stacks.isEmpty()) {
                         stacks.set(0, stacks.getFirst().split(" ")[0] + " " + CHANGED);
                     }
                 }
-                case CANCEL -> {
-                    stacks.clear();
-                    entities = 0;
-                }
+                case ADD -> stacks.add(EXTRA);
                 default -> {}
             }
-        }
-
-        List<String> withEntity() {
-            return stacks.subList(0, entities);
+            entities = Math.min(entities, stacks.size());
         }
     }
 
@@ -171,14 +161,18 @@ public final class LaterListenersPlugin extends JavaPlugin implements Listener {
                     drops.stacks.addAll(order);
                     drops.entities = order.size();
                     drops.apply(before);
-                    List<String> first = drops.cancelled ? null : List.copyOf(drops.withEntity());
+                    List<String> first = drops.cancelled ? null : List.copyOf(drops.stacks);
                     drops.apply(own);
                     drops.apply(after);
                     boolean shown = !drops.cancelled && own != Act.CANCEL;
-                    List<String> last = shown ? List.copyOf(drops.withEntity()) : null;
+                    List<String> last = shown ? List.copyOf(drops.stacks) : null;
                     List<String> lying =
                             fall(player, base.getRelative(before.ordinal(), own.ordinal(), after.ordinal()));
                     String what = before + ", " + own + ", " + after;
+                    if (after != Native.TAKE_FIRST && lying.contains(EXTRA) && !named) {
+                        failed++;
+                        getLogger().info("FAILED: " + what + ": the added item lost its name");
+                    }
                     List<String> expected = drops.cancelled ? List.of() : sorted(drops.stacks);
                     if (first != null && !first.equals(seen.getFirst())
                             || last != null && !last.equals(seen.getLast())
@@ -192,6 +186,8 @@ public final class LaterListenersPlugin extends JavaPlugin implements Listener {
             }
         }
         check("drops of every order", failed, 0);
+        act = Act.ADD;
+        check("the last handler takes what a listener added", fall(player, base.getRelative(0, 10, 0)), List.of());
         getLogger().info("done: drops");
     }
 
@@ -207,11 +203,16 @@ public final class LaterListenersPlugin extends JavaPlugin implements Listener {
         return pickUp(player, 190);
     }
 
+    /** Whether the diamonds picked up last had the name {@link Act#ADD} gave them. */
+    private static boolean named;
+
     private static List<String> pickUp(Player player, int minY) {
         List<ItemStack> lying = new ArrayList<>();
+        named = false;
         for (Item item : player.getWorld().getEntitiesByClass(Item.class)) {
             if (item.getLocation().getY() >= minY) {
                 lying.add(item.getItemStack());
+                named |= item.getItemStack().getType() == Material.DIAMOND && "own".equals(text(item.customName()));
                 item.remove();
             }
         }
@@ -239,6 +240,14 @@ public final class LaterListenersPlugin extends JavaPlugin implements Listener {
                 }
             }
             case CANCEL -> event.setCancelled(true);
+            case ADD -> {
+                Item item = event.getBlock()
+                        .getWorld()
+                        .createEntity(event.getBlock().getLocation(), Item.class);
+                item.setItemStack(new ItemStack(Material.DIAMOND, 4));
+                item.customName(Component.text("own"));
+                event.getItems().add(item);
+            }
             default -> {}
         }
     }

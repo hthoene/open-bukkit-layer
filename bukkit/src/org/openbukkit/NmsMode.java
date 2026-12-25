@@ -719,8 +719,8 @@ public final class NmsMode {
     }
 
     /**
-     * Before an attribute is written: the server gets the maxima plugins changed in Mojang's
-     * attributes ({@code RangedAttribute.maxValue}).
+     * Before an attribute is written and after a plugin loaded or enabled: the server gets the
+     * maxima plugins changed in Mojang's attributes ({@code RangedAttribute.maxValue}).
      */
     static void syncAttributeMaxima() {
         if (attached) {

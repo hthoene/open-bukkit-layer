@@ -1936,6 +1936,14 @@ SCENARIOS = [
     {"name": "chunk-removes", "events": (), "steps": [
         "bh chunkevents open", "bh chunkevents removes", "wait 8", "bh chunkevents removes-kept", "bh chunkevents said removed", "wait 12",
         "bh chunkevents removes-back", "bh chunkevents said back", "bh chunkevents end"]},
+    # What a plugin changes in entities of a chunk that is not loaded any more is saved with it, once.
+    {"name": "chunk-changes", "events": (), "steps": [
+        "bh chunkevents open", "bh chunkevents changes", "wait 1", "bh chunkevents said changed", "wait 12",
+        "bh chunkevents changes-back", "bh chunkevents said back", "bh chunkevents end"]},
+    # Paper refuses to teleport such entities; they ride and get off; changes after the world unloaded do no harm.
+    {"name": "chunk-moves", "events": (), "steps": [
+        "bh chunkevents open", "bh chunkevents moves", "wait 1", "bh chunkevents said moved-away", "wait 12",
+        "bh chunkevents moves-back", "bh chunkevents said moved-back", "bh chunkevents end"]},
     # What an entity a plugin made and did not add yet answers, takes, and is once it is added.
     *[{"name": f"draft-{kind.lower()}", "events": (), "steps": [f"bh draft {what} {kind}" for what in ("reads", "writes", "adds")]}
       for kind in DRAFTS],

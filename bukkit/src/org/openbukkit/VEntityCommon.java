@@ -761,7 +761,10 @@ public abstract class VEntityCommon extends VEntityBase {
             boolean lives = health && this instanceof org.bukkit.entity.LivingEntity;
             double points = lives ? prop(SoulEntities.PROP_HEALTH, 0) : 0;
             if (lives) keep(SoulEntities.PROP_HEALTH, points);
+            Entity vehicle = unloaded ? getVehicle() : null;
+            List<Entity> riders = !unloaded ? null : leftFirst != null ? leftFirst : getPassengers();
             keepData(now, unloaded);
+            if (unloaded) UnloadedEntities.rides(this, vehicle, riders);
         } catch (IllegalStateException e) {
             // gone before its event ended: it answers as an entity the layer never read
         }
@@ -956,7 +959,8 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public Entity getVehicle() {
-        if (removedData != null || LoginPlayer.of(this) != null || VWorldGaps.Unspawned.isUnspawned(this)) return null;
+        if (removedData != null) return UnloadedEntities.vehicle(this);
+        if (LoginPlayer.of(this) != null || VWorldGaps.Unspawned.isUnspawned(this)) return null;
         checkReadable();
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
@@ -976,9 +980,8 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean leaveVehicle() {
-        if (!isInsideVehicle()) {
-            return false;
-        }
+        if (!isInsideVehicle()) return false;
+        if (UnloadedEntities.left(this)) return UnloadedEntities.act(this, VEntity::leaveVehicle);
         PaperRefusals.syncEvent(
                 getVehicle() instanceof org.bukkit.entity.Vehicle ? "VehicleExitEvent" : "EntityDismountEvent");
         VehicleEvents.moved(uuid);
@@ -996,6 +999,7 @@ public abstract class VEntityCommon extends VEntityBase {
         if (passenger.equals(this)) {
             throw new IllegalArgumentException("Entity cannot ride itself.");
         }
+        if (UnloadedEntities.left(this)) return UnloadedEntities.mount(this, passenger);
         List<Entity> riders = removedRiders;
         if (riders == null && kept(KEPT_CONVERTED, 0) != 0) {
             // Paper's converted entity left its world at once: it takes passengers as a detached one
@@ -1024,12 +1028,13 @@ public abstract class VEntityCommon extends VEntityBase {
     public boolean removePassenger(Entity passenger) {
         VEntityKinds.notNull(passenger, "Entity");
         List<Entity> riders = removedRiders;
-        if (riders != null) {
+        boolean left = UnloadedEntities.left(this);
+        if (riders != null && !left) {
             riders.remove(passenger);
             return true;
         }
         checkSession();
-        if (there() && equals(passenger.getVehicle())) {
+        if ((left || there()) && equals(passenger.getVehicle())) {
             passenger.leaveVehicle();
         }
         // as Paper: true also when it did not ride this entity
@@ -1039,7 +1044,7 @@ public abstract class VEntityCommon extends VEntityBase {
     @Override
     public boolean eject() {
         List<Entity> riders = removedRiders;
-        if (riders != null) {
+        if (riders != null && !UnloadedEntities.left(this)) {
             boolean any = !riders.isEmpty();
             riders.clear();
             return any;

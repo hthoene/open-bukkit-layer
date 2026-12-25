@@ -2,10 +2,14 @@
 package org.openbukkit.nms;
 
 import com.mojang.brigadier.CommandDispatcher;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 
 /** The layer's classes before and once NMS mode runs, as plugins meet them while the server starts (#2356). */
 final class LayerStartSelfTest {
@@ -37,6 +41,7 @@ final class LayerStartSelfTest {
             SelfTest.check(
                     values != null,
                     "persistent data (an item's meta) in onLoad, before NMS mode runs (EasyArmorStands)");
+            packetHandles();
             running.set(null, true);
             Class<?> type = Class.forName("io.papermc.paper.command.brigadier.PaperCommands");
             Object commands = type.getField("INSTANCE").get(null);
@@ -50,6 +55,47 @@ final class LayerStartSelfTest {
             running.set(null, false);
             attached.set(null, false);
         }
+    }
+
+    /**
+     * The handle of the layer's ProtocolLib packets is Mojang's packet object: plugins read it,
+     * change its values in place and find changed fields in it (HoloMobHealth).
+     */
+    private static void packetHandles() throws Exception {
+        Class<?> type = Class.forName("com.comphenix.protocol.events.PacketContainer");
+        var named = new ClientboundSetEntityDataPacket(
+                7, List.of(new SynchedEntityData.DataValue<>(3, EntityDataSerializers.BOOLEAN, true)));
+        Object container = type.getMethod("fromPacket", Object.class).invoke(null, named);
+        // The server gives a packet's id; there is none here.
+        Object packetType = type.getMethod("getType").invoke(container);
+        var id = packetType.getClass().getDeclaredField("id");
+        id.setAccessible(true);
+        id.set(packetType, (int) Nms.encode(named)[0]);
+
+        var handle = type.getMethod("getHandle");
+        boolean read = handle.invoke(container) instanceof ClientboundSetEntityDataPacket p
+                && p.id() == 7
+                && p.packedItems().equals(named.packedItems())
+                && handle.invoke(container) == p
+                && !(boolean) type.getMethod("isChanged").invoke(container);
+        SelfTest.check(read, "PacketContainer.getHandle() is Mojang's packet (HoloMobHealth)");
+
+        var changed = new SynchedEntityData.DataValue<>(3, EntityDataSerializers.BOOLEAN, false);
+        ((ClientboundSetEntityDataPacket) handle.invoke(container))
+                .packedItems()
+                .set(0, changed);
+        byte[] body = (byte[]) type.getMethod("encode").invoke(container);
+        SelfTest.check(
+                Arrays.equals(body, Nms.encode(new ClientboundSetEntityDataPacket(7, List.of(changed)))),
+                "a value changed in the handle goes into the packet");
+
+        Object integers = type.getMethod("getIntegers").invoke(container);
+        integers.getClass().getMethod("write", int.class, Object.class).invoke(integers, 0, 8);
+        SelfTest.check(
+                handle.invoke(container) instanceof ClientboundSetEntityDataPacket p
+                        && p.id() == 8
+                        && p.packedItems().equals(List.of(changed)),
+                "a changed field is in the handle");
     }
 
     /** A command in {@code Commands.upstreamDispatcher}, as CustomCrafting registers its own. */

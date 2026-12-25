@@ -165,6 +165,9 @@ public class StructureModifier<T> {
         if (target instanceof com.comphenix.protocol.events.PacketContainer p) {
             return p.getModifier().withType(type, converter);
         }
+        if (target != null && target == getTarget()) {
+            return this;
+        }
         throw new FieldAccessException("Open Bukkit Layer: only packets can be targets");
     }
 

@@ -824,15 +824,9 @@ final class Events {
             UUID id = uuid(e, SoulEvents.PlayerJoinEvent.player);
             VWorld world = world(e, SoulEvents.PlayerJoinEvent.world);
             String name = str(e, SoulEvents.PlayerJoinEvent.name);
-            denied = ClientEvents.joinChecks(id, name);
-            VScheduler.joinBegins(id);
-            VPlayer player = Layer.server.joined(id, name, world);
-            try {
-                player.getLocation();
-            } catch (RuntimeException ex) {
-                // not readable here; the first move tells it
-            }
-            player.joinCompass();
+            var arrived = ArrivingPlayers.joins(id, name, world);
+            denied = arrived.denied();
+            VPlayer player = arrived.player();
             event = new PlayerJoinEvent(player, fromJson(str(e, SoulEvents.PlayerJoinEvent.message)));
             message = share(Shared.message(
                     e,

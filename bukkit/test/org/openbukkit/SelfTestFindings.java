@@ -155,8 +155,8 @@ final class SelfTestFindings {
                 "a Vanilla goal's key names the mob class of its VanillaGoal constant");
         var target = org.openbukkit.abi.SoulAi.GOAL_FLAG_TARGET;
         var jump = org.openbukkit.abi.SoulAi.GOAL_FLAG_JUMP;
-        var both = new VMobGoals.Info(1, 0, target | jump, false, true);
-        var hidden = new VMobGoals.Info(1, 0, 0, false, true);
+        var both = new VMobGoals.Info(1, 0, target | jump, false, true, 0);
+        var hidden = new VMobGoals.Info(1, 0, 0, false, true, 0);
         check(
                 both.has(GoalType.TARGET)
                         && !both.has(GoalType.JUMP)

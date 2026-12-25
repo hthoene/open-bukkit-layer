@@ -31,7 +31,7 @@ import org.openbukkit.jvm.Native;
 /**
  * Paper's mob goals on {@code soulshale.ai}: plugin goals are goals with a context, so their
  * {@code shouldActivate} and {@code tick} may call the API (the mob's own pathfinder, target and
- * look write at once); Vanilla goals are listed and removed by key.
+ * look write at once); Vanilla goals are listed, removed and added back by their number.
  */
 public final class VMobGoals implements MobGoals {
     static final VMobGoals INSTANCE = new VMobGoals();
@@ -62,15 +62,36 @@ public final class VMobGoals implements MobGoals {
     }
 
     /**
-     * The goals of a mob that is in no world yet (a spawn's consumer), which on Paper has them
-     * already: what a plugin changes there the server gets once the mob is in the world.
+     * The goals of a mob that is in no world: not yet (a spawn's consumer), where Paper has them
+     * already and the server gets what a plugin changes once the mob is in the world, or no more,
+     * where Paper's mob keeps those it had.
      */
     static final class Draft {
         private final List<Listed> goals = new ArrayList<>();
-        /** The keys of the Vanilla goals removed. */
-        private final List<Integer> removed = new ArrayList<>();
+        /** The Vanilla goals removed. */
+        private final List<Info> removed = new ArrayList<>();
         /** The priorities of the plugin goals added. */
         private final Map<Listed, Integer> added = new java.util.IdentityHashMap<>();
+        /** What a mob leaves the world with, until something asks for its goals ({@link #last}). */
+        private List<Info> left;
+        /** The plugin goals of {@link #left} by their id. */
+        private final Map<Long, Added> own = new HashMap<>();
+
+        private Draft(List<Info> left) {
+            this.left = left;
+            for (Info info : left) {
+                Added a = info.id == 0 ? null : BY_ID.get(info.id);
+                if (a != null) own.put(info.id, a);
+            }
+        }
+
+        private synchronized List<Listed> goals(Mob mob) {
+            if (left != null) {
+                named(mob, left, own, goals);
+                left = null;
+            }
+            return goals;
+        }
 
         private Draft(Mob mob, long prepared) {
             if (prepared != 0 && SoulAi.hostMinor() >= 2) {
@@ -78,21 +99,22 @@ public final class VMobGoals implements MobGoals {
                 Ctx.check(
                         infos(sink -> SoulAi.prepared_goals(Native.plugin, prepared, sink), infos),
                         "MobGoals.getGoals");
-                named(mob, infos, goals);
+                named(mob, infos, BY_ID, goals);
             }
         }
 
         void remove(Listed l) {
             goals.remove(l);
             if (added.remove(l) == null) {
-                removed.add(l.info.key);
+                removed.add(l.info);
             }
+            if (own.get(l.info.id) instanceof Added a) a.stop();
         }
 
         /** The mob is in the world now. */
         @SuppressWarnings("unchecked")
         void spawned(Mob mob) {
-            removed.forEach(key -> removeVanilla(mob, key));
+            removed.forEach(info -> removeVanilla(mob, info));
             for (Listed l : goals) {
                 Integer priority = added.get(l);
                 if (priority != null) {
@@ -102,11 +124,22 @@ public final class VMobGoals implements MobGoals {
         }
     }
 
-    /** {@code mob}'s draft while it is in no world yet, else null. */
+    /** The goals the mob has now, for when it is out of the world ({@link VEntityCommon#dataNow}). */
+    static Draft last(Mob mob) {
+        List<Info> infos = new ArrayList<>();
+        UUID uuid = mob.getUniqueId();
+        read(uuid, infos);
+        return new Draft(infos);
+    }
+
+    /** {@code mob}'s draft while it is in no world, else null. */
     private static Draft draft(Mob mob) {
         var state = VWorldGaps.Unspawned.state(mob);
         if (state == null) {
-            return null;
+            if (!(mob instanceof VEntity v) || v.removedData == null) return null;
+            Draft last = v.removedGoals;
+            if (last == null) v.removedGoals = last = new Draft(List.of());
+            return last;
         }
         if (state.goals == null) {
             state.goals = state.withMob(mob, prepared -> new Draft(mob, prepared));
@@ -273,26 +306,31 @@ public final class VMobGoals implements MobGoals {
                 what);
     }
 
-    /** Whether the server has the mob no more: it lists no goals and takes none. */
-    private static boolean removed(Mob mob) {
-        return mob instanceof VEntity v && v.removedData != null;
-    }
-
     // ----- MobGoals
 
     @Override
     public <T extends Mob> void addGoal(T mob, int priority, Goal<T> goal) {
-        // A Vanilla goal the mob has already keeps its priority, as Paper's set does.
-        if (removed(mob)
-                || goal instanceof VanillaGoalView<?>
-                        && getAllGoals(mob).stream().anyMatch(g -> g == goal)) {
+        Draft draft = draft(mob);
+        if (draft == null
+                && goal instanceof VanillaGoalView<?> view
+                && view.info.number != 0
+                && view.mob.equals(mob.getUniqueId())) {
+            // the server keeps a goal the mob has as it is
+            remove(
+                    mob,
+                    () -> SoulAi.add_vanilla_goal(
+                            Ctx.current(), Native.scratch().uuid(view.mob), view.info.number, priority),
+                    "MobGoals.addGoal");
             return;
         }
-        Draft draft = draft(mob);
+        // A Vanilla goal the mob has already keeps its priority, as Paper's set does.
+        if (goal instanceof VanillaGoalView<?> && getAllGoals(mob).stream().anyMatch(g -> g == goal)) {
+            return;
+        }
         if (draft != null) {
             int flags = flags(goal.getTypes());
-            Listed listed = new Listed(goal, new Info(0, 0, flags, false, (flags & SoulAi.GOAL_FLAG_TARGET) != 0));
-            draft.goals.add(listed);
+            Listed listed = new Listed(goal, new Info(0, 0, flags, false, (flags & SoulAi.GOAL_FLAG_TARGET) != 0, 0));
+            draft.goals(mob).add(listed);
             draft.added.put(listed, priority);
             return;
         }
@@ -350,6 +388,10 @@ public final class VMobGoals implements MobGoals {
             if (!l.info.visible() || !which.test(l.goal)) {
                 continue;
             }
+            if (draft != null) {
+                draft.remove(l);
+                continue;
+            }
             if (l.info.id != 0) {
                 Added added = BY_ID.get(l.info.id);
                 remove(
@@ -362,27 +404,25 @@ public final class VMobGoals implements MobGoals {
                 }
                 continue;
             }
-            if (mob instanceof VEntity v && l.info.key != 0) {
+            if (mob instanceof VEntity v && l.info.number == 0) {
                 v.vanillaGoals.get(l.info.key).remove(l.goal);
             }
-            if (draft != null) {
-                draft.remove(l);
-            } else {
-                removeVanilla(mob, l.info.key);
-            }
+            removeVanilla(mob, l.info);
         }
     }
 
-    /** Removes one Vanilla goal; those with one key look the same to a plugin: the server takes the first. */
-    private static void removeVanilla(Mob mob, int key) {
+    /** Removes one Vanilla goal; a server before ai 1.3 takes the first with its key. */
+    private static void removeVanilla(Mob mob, Info goal) {
         UUID uuid = mob.getUniqueId();
         remove(
                 mob,
-                () -> SoulAi.hostMinor() >= 2
-                        ? SoulAi.remove_vanilla_goal(
-                                Ctx.current(), Native.scratch().uuid(uuid), key)
-                        : SoulAi.remove_vanilla_goals(
-                                Ctx.current(), Native.scratch().uuid(uuid), key),
+                () -> {
+                    MemorySegment id = Native.scratch().uuid(uuid);
+                    if (goal.number != 0) return SoulAi.take_vanilla_goal(Ctx.current(), id, goal.number);
+                    return SoulAi.hostMinor() >= 2
+                            ? SoulAi.remove_vanilla_goal(Ctx.current(), id, goal.key)
+                            : SoulAi.remove_vanilla_goals(Ctx.current(), id, goal.key);
+                },
                 "MobGoals.removeGoal");
     }
 
@@ -450,9 +490,10 @@ public final class VMobGoals implements MobGoals {
 
     /**
      * A goal as {@code ai.goals} lists it. Paper looks for {@code TARGET} goals in the mob's target
-     * selector and for every other type in its goal selector.
+     * selector and for every other type in its goal selector. {@code number}: a Vanilla goal's on its
+     * mob, 0 from a server before ai 1.3.
      */
-    record Info(int key, long id, int flags, boolean running, boolean target) {
+    record Info(int key, long id, int flags, boolean running, boolean target, int number) {
         /**
          * Whether Paper finds it at all: not a goal of the target selector without the target flag
          * (a vex's {@code VEX_COPY_OWNER}, {@code RESET_UNIVERSAL_ANGER}).
@@ -487,17 +528,22 @@ public final class VMobGoals implements MobGoals {
 
     /** All goals of the mob, also those Paper does not find. */
     private static List<Listed> list(Mob mob) {
-        List<Listed> out = new ArrayList<>();
-        if (removed(mob)) {
-            return out;
-        }
         Draft draft = draft(mob);
         if (draft != null) {
-            out.addAll(draft.goals);
-            return out;
+            return new ArrayList<>(draft.goals(mob));
         }
+        Facades.watch(mob); // it lists its goals once it is removed too
         List<Info> infos = new ArrayList<>();
-        UUID uuid = mob.getUniqueId();
+        if (!read(mob.getUniqueId(), infos) && mob instanceof VEntity v && v.adoptRemoved()) {
+            return list(mob);
+        }
+        List<Listed> out = new ArrayList<>();
+        named(mob, infos, BY_ID, out);
+        return out;
+    }
+
+    /** The goals the server has of a mob; false when it does not have the mob. */
+    private static boolean read(UUID uuid, List<Info> infos) {
         var s = Native.scratch();
         int status = infos(sink -> SoulAi.goals(Ctx.current(), s.uuid(uuid), sink), infos);
         if (status == SoulCore.STATUS_UNSUPPORTED) {
@@ -505,17 +551,17 @@ public final class VMobGoals implements MobGoals {
             BY_ID.forEach((id, a) -> {
                 if (a.mob.getUniqueId().equals(uuid)) {
                     int flags = flags(a.goal.getTypes());
-                    infos.add(new Info(0, id, flags, false, (flags & SoulAi.GOAL_FLAG_TARGET) != 0));
+                    infos.add(new Info(0, id, flags, false, (flags & SoulAi.GOAL_FLAG_TARGET) != 0, 0));
                 }
             });
         } else if (status != SoulCore.STATUS_NOT_FOUND) {
             Ctx.check(status, "MobGoals.getGoals");
         }
-        named(mob, infos, out);
-        return out;
+        return status != SoulCore.STATUS_NOT_FOUND;
     }
 
     private static int infos(java.util.function.Function<MemorySegment, Integer> goals, List<Info> out) {
+        boolean numbers = SoulAi.hostMinor() >= 3;
         return Native.forEach(
                 goals,
                 item -> out.add(new Info(
@@ -523,36 +569,41 @@ public final class VMobGoals implements MobGoals {
                         item.get(JAVA_LONG, SoulAi.GoalInfo.id),
                         item.get(JAVA_INT, SoulAi.GoalInfo.flags),
                         item.get(JAVA_INT, SoulAi.GoalInfo.running) != 0,
-                        item.get(JAVA_INT, SoulAi.GoalInfo.target) != 0)));
+                        item.get(JAVA_INT, SoulAi.GoalInfo.target) != 0,
+                        numbers ? item.get(JAVA_INT, SoulAi.GoalInfo.number) : 0)));
     }
 
-    /** The goals of {@code infos} as plugins get them. */
-    private static void named(Mob mob, List<Info> infos, List<Listed> out) {
+    /** The goals of {@code infos} as plugins get them; {@code own}: the plugin goals by id. */
+    private static void named(Mob mob, List<Info> infos, Map<Long, Added> own, List<Listed> out) {
         Map<Integer, Integer> seen = new HashMap<>();
         for (Info info : infos) {
             if (info.id != 0) {
-                Added added = BY_ID.get(info.id);
+                Added added = own.get(info.id);
                 if (added != null) {
                     out.add(new Listed(added.goal, info));
                 }
             } else if (Api.keyName(info.key) instanceof String name) {
-                int nth = seen.merge(info.key, 1, Integer::sum) - 1;
+                int nth = info.number != 0 ? 0 : seen.merge(info.key, 1, Integer::sum) - 1;
                 out.add(new Listed(vanilla(mob, name, info, nth), info));
             }
         }
     }
 
-    /** The {@code nth} Vanilla goal of the mob with this key: the same object every time, as on Paper. */
+    /**
+     * The Vanilla goal of the mob with this number (without numbers: the {@code nth} with this key):
+     * the same object every time, as on Paper, also once it is removed and added back.
+     */
     private static Goal<?> vanilla(Mob mob, String name, Info info, int nth) {
         if (!(mob instanceof VEntity v)) {
-            return new VanillaGoalView<>(vanillaKey(name), types(info.flags));
+            return new VanillaGoalView<>(vanillaKey(name), types(info.flags), mob.getUniqueId(), info);
         }
         if (v.vanillaGoals == null) {
             v.vanillaGoals = new HashMap<>();
         }
-        List<Goal<?>> known = v.vanillaGoals.computeIfAbsent(info.key, k -> new ArrayList<>());
+        List<Goal<?>> known =
+                v.vanillaGoals.computeIfAbsent(info.number != 0 ? -info.number : info.key, k -> new ArrayList<>());
         while (known.size() <= nth) {
-            known.add(new VanillaGoalView<>(vanillaKey(name), types(info.flags)));
+            known.add(new VanillaGoalView<>(vanillaKey(name), types(info.flags), mob.getUniqueId(), info));
         }
         return known.get(nth);
     }
@@ -564,10 +615,16 @@ public final class VMobGoals implements MobGoals {
     static final class VanillaGoalView<T extends Mob> implements Goal<T> {
         private final GoalKey<T> key;
         private final EnumSet<GoalType> types;
+        /** Whose it is: only that mob takes it back. */
+        private final UUID mob;
 
-        VanillaGoalView(GoalKey<T> key, EnumSet<GoalType> types) {
+        private final Info info;
+
+        VanillaGoalView(GoalKey<T> key, EnumSet<GoalType> types, UUID mob, Info info) {
             this.key = key;
             this.types = types;
+            this.mob = mob;
+            this.info = info;
         }
 
         @Override

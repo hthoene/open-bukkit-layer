@@ -12,21 +12,27 @@ import java.util.EnumSet;
 import java.util.List;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.IronGolem;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Skeleton;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.Zombie;
+import org.bukkit.inventory.ItemStack;
 
 /**
  * {@code MobGoals}: {@code goals kinds} tells the goals of a new mob of every type, {@code goals
  * keys} asks and removes the goals of a zombie by key, object and type, {@code goals spawn} in the
  * spawn's consumer, {@code goals own} gives an iron golem and a villager goals of a plugin and
- * {@code goals ran} tells what they did and removes them. The goals are sorted: Paper keeps them in
+ * {@code goals ran} tells what they did and removes them, {@code goals back} removes Vanilla goals and
+ * adds them back, {@code goals returned} tells whether they run, {@code goals weapon} changes a
+ * skeleton's weapon. The goals are sorted: Paper keeps them in
  * a hash set.
  */
 final class Goals {
@@ -36,6 +42,7 @@ final class Goals {
     private static IronGolem golem;
     private static Villager villager;
     private static Own<IronGolem> look;
+    private static Zombie prey;
 
     /** A goal of a plugin that tells when it starts and stops. */
     private record Own<T extends Mob>(GoalKey<T> key, EnumSet<GoalType> types, boolean on) implements Goal<T> {
@@ -78,6 +85,9 @@ final class Goals {
             case "keys" -> keys(world);
             case "spawn" -> spawn(world);
             case "own" -> own(world);
+            case "back" -> back(world);
+            case "returned" -> returned();
+            case "weapon" -> weapon(world);
             default -> ran();
         };
         out.forEach(player::sendMessage);
@@ -170,6 +180,70 @@ final class Goals {
         zombie = world.spawn(at, Zombie.class, goals()::removeAllGoals);
         out.add("cleared " + count(zombie));
         zombie.remove();
+        return out;
+    }
+
+    /** Vanilla goals removed and added back, one of them twice; {@link #returned} tells which of them ran since. */
+    private static List<String> back(World world) {
+        List<String> out = new ArrayList<>();
+        Location at = new Location(world, 5.5, 200, -3.5);
+        golem = world.spawn(at, IronGolem.class);
+        Zombie zombie = world.spawn(at.clone().add(2, 0, 0), Zombie.class, z -> {
+            z.setShouldBurnInDay(false);
+            Goal<Zombie> attack = goals().getGoal(z, VanillaGoal.ZOMBIE_ATTACK);
+            goals().removeGoal(z, attack);
+            out.add("early " + goals().hasGoal(z, VanillaGoal.ZOMBIE_ATTACK));
+            goals().addGoal(z, 2, attack);
+        });
+        out.add("spawned " + goals().hasGoal(zombie, VanillaGoal.ZOMBIE_ATTACK));
+        MobGoals g = goals();
+        Collection<Goal<IronGolem>> all = g.getAllGoals(golem);
+        g.removeAllGoals(golem);
+        out.add("cleared " + count(golem));
+        all.forEach(goal -> g.addGoal(golem, 5, goal));
+        out.add("back " + g.getAllGoals(golem).equals(all) + " " + tell(g.getAllGoals(golem)));
+        all.forEach(goal -> g.removeGoal(golem, goal));
+        out.add("cleared " + count(golem));
+        all.stream()
+                .filter(goal -> !goal.getTypes().contains(GoalType.LOOK)
+                        || goal.getTypes().contains(GoalType.MOVE))
+                .forEach(goal -> g.addGoal(golem, 1, goal));
+        out.add("some back " + tell(g.getAllGoals(golem)));
+        zombie.remove();
+        out.add("removed " + tell(g.getAllGoals(zombie)));
+        g.removeGoal(zombie, VanillaGoal.ZOMBIE_ATTACK);
+        out.add("removed without one " + count(zombie));
+        // the nearest target, and it outlives the golem's hits: no other mob is attacked
+        prey = world.spawn(at.clone().add(1, 0, 0), Zombie.class, z -> {
+            z.setAI(false);
+            z.getAttribute(Attribute.MAX_HEALTH).setBaseValue(1000);
+            z.setHealth(1000);
+        });
+        return out;
+    }
+
+    /** The golem attacked with the goals it got back. */
+    private static List<String> returned() {
+        List<String> out = new ArrayList<>();
+        out.add("attacked " + (prey.getHealth() < 1000));
+        prey.remove();
+        golem.remove();
+        prey = null;
+        golem = null;
+        return out;
+    }
+
+    private static List<String> weapon(World world) {
+        List<String> out = new ArrayList<>();
+        Skeleton skeleton = world.spawn(new Location(world, 8.5, 205, 8.5), Skeleton.class);
+        for (Material item : List.of(Material.STONE_SWORD, Material.BOW, Material.AIR, Material.BOW)) {
+            skeleton.getEquipment().setItemInMainHand(new ItemStack(item));
+            out.add(item + " " + tell(goals().getAllGoals(skeleton, GoalType.MOVE)));
+        }
+        goals().removeAllGoals(skeleton);
+        skeleton.getEquipment().setItemInMainHand(new ItemStack(Material.BOW));
+        out.add("cleared, then a bow " + tell(goals().getAllGoals(skeleton)));
+        skeleton.remove();
         return out;
     }
 

@@ -2,6 +2,7 @@
 package org.openbukkit.examples.behave;
 
 import com.destroystokyo.paper.event.server.WhitelistToggleEvent;
+import io.papermc.paper.event.server.WhitelistStateUpdateEvent;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringReader;
@@ -24,13 +25,16 @@ import org.bukkit.plugin.java.JavaPlugin;
 /**
  * What a change of the server's settings and access lists does besides: {@code hear} starts listening, {@code told}
  * says which toggles and kicks came since the last time (every kick is refused, so the bots stay) and what the
- * settings are now, in the API and in server.properties. {@code file <names>} writes whitelist.json,
+ * settings are now, in the API and in server.properties. {@code refuse} refuses changes of the whitelist from
+ * now on, {@code file <names>} writes whitelist.json,
  * {@code stop} ends it.
  */
 final class Settings implements Listener {
     private static Settings active;
 
     private final List<String> told = new ArrayList<>();
+    /** Whether it refuses the changes of who is on the whitelist. */
+    private boolean refuse;
 
     /** The answer, which the player gets as chat too: that is compared. */
     static Object run(String[] a, Player player) {
@@ -53,6 +57,10 @@ final class Settings implements Listener {
                 out.add(now());
                 out.add(saved());
                 return out;
+            }
+            case "refuse" -> {
+                active.refuse = true;
+                return List.of();
             }
             case "file" -> {
                 List<String> entries = new ArrayList<>();
@@ -116,6 +124,14 @@ final class Settings implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     void toggle(WhitelistToggleEvent e) {
         told.add("toggle " + e.isEnabled() + " while " + Bukkit.hasWhitelist() + " async " + e.isAsynchronous());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    void listed(WhitelistStateUpdateEvent e) {
+        told.add(
+                "listed " + e.getPlayerProfile().getName() + " " + e.getPlayer().getName() + " " + e.getStatus()
+                        + " while " + e.getPlayer().isWhitelisted() + " async " + e.isAsynchronous());
+        e.setCancelled(refuse);
     }
 
     @EventHandler(priority = EventPriority.HIGH)

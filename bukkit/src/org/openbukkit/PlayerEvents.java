@@ -150,13 +150,15 @@ final class PlayerEvents {
             return PlayerKickEvent.Cause.PLUGIN;
         }
         return switch (e.get(JAVA_INT, SoulEvents.KickEvent.cause)) {
-            case SoulEvents.KICK_CAUSE_PLUGIN -> PlayerKickEvent.Cause.PLUGIN;
+            case SoulEvents.KICK_CAUSE_PLUGIN ->
+                VPlayer.Kick.NOW.get() instanceof VPlayer.Kick kick ? kick.cause() : PlayerKickEvent.Cause.PLUGIN;
             case SoulEvents.KICK_CAUSE_COMMAND -> PlayerKickEvent.Cause.KICK_COMMAND;
             case SoulEvents.KICK_CAUSE_WHITELIST -> PlayerKickEvent.Cause.WHITELIST;
             case SoulEvents.KICK_CAUSE_BANNED -> PlayerKickEvent.Cause.BANNED;
             case SoulEvents.KICK_CAUSE_IP_BANNED -> PlayerKickEvent.Cause.IP_BANNED;
             case SoulEvents.KICK_CAUSE_IDLING -> PlayerKickEvent.Cause.IDLING;
             case SoulEvents.KICK_CAUSE_FLYING -> PlayerKickEvent.Cause.FLYING_PLAYER;
+            case SoulEvents.KICK_CAUSE_FLYING_VEHICLE -> PlayerKickEvent.Cause.FLYING_VEHICLE;
             case SoulEvents.KICK_CAUSE_SPAM -> PlayerKickEvent.Cause.SPAM;
             default -> PlayerKickEvent.Cause.UNKNOWN;
         };

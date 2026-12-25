@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
+import org.openbukkit.nms.boot.MojangLoader;
 
 /**
  * The highest value of every attribute, in Mojang's {@link RangedAttribute}s as in the server. The
@@ -13,8 +14,10 @@ import net.minecraft.world.entity.ai.attributes.RangedAttribute;
  * once per tick, after a plugin loaded or enabled and before the layer writes an attribute, so
  * reading one costs nothing.
  *
- * <p>Not seen: a write until then, when the plugin only reads values in that time; one in {@code
- * onLoad} while Mojang's bootstrap still runs, which the server's value replaces; and a maximum the
+ * <p>A plugin's write in {@code onLoad} while Mojang's bootstrap still runs counts too: it reaches
+ * the server when the bootstrap ends.
+ *
+ * <p>Not seen: a write until then, when the plugin only reads values in that time; and a maximum the
  * server does not take (NaN, below the attribute's lowest value), which stays in the field alone.
  */
 public final class AttributeMaxima {
@@ -35,16 +38,23 @@ public final class AttributeMaxima {
     private static volatile List<Entry> entries = List.of();
     private static int next;
 
-    /** Once Mojang's registries exist: the server's maxima go into the fields. */
+    /**
+     * Once Mojang's registries exist: the server's maxima go into the fields, but where a plugin
+     * wrote one already, which goes to the server.
+     */
     static void start(NmsHost host) {
         List<Entry> all = BuiltInRegistries.ATTRIBUTE.stream()
                 .filter(RangedAttribute.class::isInstance)
                 .map(a -> new Entry((RangedAttribute) a, BuiltInRegistries.ATTRIBUTE.getKey(a)))
                 .toList();
         for (Entry e : all) {
-            e.field = e.attribute.getMaxValue();
+            e.field = (Double) Fields.get(e.attribute, RangedAttribute.class, MojangLoader.MADE_WITH);
             e.server = e.field;
-            fromServer(host, e);
+            if (Double.compare(e.attribute.getMaxValue(), e.field) == 0) {
+                fromServer(host, e);
+            } else {
+                toServer(e);
+            }
         }
         entries = all;
     }

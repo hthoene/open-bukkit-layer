@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.data 1.10: its constants, records and functions. */
+/** Interface soulshale.data 1.11: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulData {
     private SoulData() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 10;
+    public static final int VERSION_MINOR = 11;
 
     // Constants block_type_flag.
     public static final int BLOCK_TYPE_FLAG_AIR = 1;
@@ -43,6 +43,9 @@ public final class SoulData {
     public static final int BLOCK_STATE_FLAG_SIGNAL_SOURCE = 8;
     public static final int BLOCK_STATE_FLAG_ANALOG_OUTPUT = 16;
     public static final int BLOCK_STATE_FLAG_REDSTONE_CONDUCTOR = 32;
+
+    // Constants map_rgb.
+    public static final int MAP_RGB_NONE = -1;
 
     // Constants push_reaction.
     public static final int PUSH_REACTION_NORMAL = 0;
@@ -231,6 +234,24 @@ public final class SoulData {
             JAVA_INT.withName("fall_sound")).withName("BlockStateInfo");
     }
 
+    /** Record BlockStateFacts: layout, size and field offsets. */
+    public static final class BlockStateFacts {
+        private BlockStateFacts() {}
+        public static final long SIZE = 48;
+        public static final long size = 0;
+        public static final long first = 4;
+        public static final long total = 8;
+        public static final long light_opacity = 16;
+        public static final long map_rgb = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("first"),
+            JAVA_INT.withName("total"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Items.LAYOUT.withName("light_opacity"),
+            SoulCore.Items.LAYOUT.withName("map_rgb")).withName("BlockStateFacts");
+    }
+
     /** Descriptors of the callback types (for upcall stubs). */
     public static final class Fn {
         private Fn() {}
@@ -240,7 +261,7 @@ public final class SoulData {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.data";
     public static final int MAJOR = 1;
-    public static final int MINOR = 10;
+    public static final int MINOR = 11;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -655,6 +676,21 @@ public final class SoulData {
         Native.bump();
         try {
             return (int) H_defer_data_pack.H.invokeExact(plugin, name);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_block_state_facts {
+        static final MethodHandle H = Native.link(T.TABLE, "data.block_state_facts", 224, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** data.block_state_facts [global] (normal). */
+    public static int block_state_facts(int plugin, MemorySegment facts) {
+        Native.bump();
+        try {
+            return (int) H_block_state_facts.H.invokeExact(plugin, facts);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

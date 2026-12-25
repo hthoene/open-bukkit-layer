@@ -6,10 +6,15 @@ import java.lang.reflect.Method;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import org.openbukkit.apis.ApiOffer;
 import org.openbukkit.apis.Data;
 import org.openbukkit.apis.PluginApis;
+import org.openbukkit.apis.PluginApis.PluginKind;
 import org.openbukkit.apis.PluginCallException;
 import org.openbukkit.apis.PluginCallException.Code;
+import org.openbukkit.apis.Reply;
+import org.openbukkit.apis.Tool;
+import org.openbukkit.apis.ToolOffer;
 
 /**
  * The library for functions between plugins ({@code plugin-apis/}): its data has the bytes of the
@@ -108,5 +113,69 @@ final class SelfTestPluginApis {
                         && !apis.publish("shop:sold", new Data()),
                 "plugin apis: a plugin that uses them goes on without them");
         apis.on("shop:sold", e -> {}).remove();
+        tools(apis);
+    }
+
+    private static Method hidden(Class<?> of, String name, Class<?>... types) throws Exception {
+        Method method = of.getDeclaredMethod(name, types);
+        method.setAccessible(true);
+        return method;
+    }
+
+    /** The functions for AI agents: who may call them, broken descriptions and who asks. */
+    private static void tools(PluginApis apis) throws Exception {
+        Method open = hidden(Tool.class, "isOpen");
+        check(
+                (boolean) open.invoke(Tool.read("a", "A."))
+                        && !(boolean) open.invoke(Tool.read("a", "A.").isPrivate())
+                        && !(boolean) open.invoke(Tool.change("a", "A."))
+                        && !(boolean) open.invoke(Tool.danger("a", "A.")),
+                "plugin apis: only a tool that reads what is not private is open");
+
+        Data coins = new Data()
+                .with("type", "object")
+                .with("properties", java.util.Map.of("coins", new Data().with("type", "decimal")));
+        for (var broken : java.util.Map.of(
+                        Tool.read("Price", "A price."), "the tool \"Price\", name: ",
+                        Tool.read("price", " "), "the tool \"price\", text: it is empty",
+                        Tool.read("price", "A price.").input(coins),
+                                "the tool \"price\", input.properties.coins.type: there is no such type",
+                        Tool.read("price", "A price.").givesOrders(), "the tool \"price\", givesOrders: ")
+                .entrySet()) {
+            String why = "";
+            try {
+                apis.offerTools()
+                        .tool(broken.getKey(), c -> Reply.done(new Data()))
+                        .register();
+            } catch (PluginCallException e) {
+                why = e.getMessage();
+            }
+            check(why.startsWith(broken.getValue()), "plugin apis: a broken tool is refused: " + why);
+        }
+        Data good = new Data()
+                .with("type", "object")
+                .with("properties", java.util.Map.of("coins", new Data().with("type", "number")))
+                .with("required", List.of("coins"));
+        check(
+                !apis.offerTools()
+                        .guide("Ask first.")
+                        .tool(Tool.change("set_price", "Sets it.").input(good), c -> Reply.done(new Data()))
+                        .register(),
+                "plugin apis: tools do nothing without a server");
+
+        Data by = new Data().with("agent", "Claude").with("confirmed", true);
+        Data request = new Data().with("coins", 3).with("_by", by);
+        Method read = hidden(ToolOffer.Call.class, "read", ApiOffer.Call.class, boolean.class);
+        for (PluginKind kind : PluginKind.values()) {
+            for (boolean isOpen : new boolean[] {true, false}) {
+                var call = (ToolOffer.Call) read.invoke(null, new ApiOffer.Call(request, "reader", kind), isOpen);
+                boolean believed = !isOpen || kind != PluginKind.SANDBOXED;
+                check(
+                        call.confirmed() == believed
+                                && (call.agent() != null) == believed
+                                && !call.request().fields().containsKey("_by"),
+                        "plugin apis: who asks, from " + kind + (isOpen ? ", open" : ", restricted"));
+            }
+        }
     }
 }

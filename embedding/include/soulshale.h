@@ -53,6 +53,8 @@ typedef struct SoulChatRendererOut SoulChatRendererOut;
 typedef struct SoulChatRenderRequest SoulChatRenderRequest;
 typedef struct SoulPlayerMove SoulPlayerMove;
 typedef struct SoulPlayersMovedEvent SoulPlayersMovedEvent;
+typedef struct SoulCarriedMove SoulCarriedMove;
+typedef struct SoulPlayersCarriedEvent SoulPlayersCarriedEvent;
 typedef struct SoulPlayerMoveEvent SoulPlayerMoveEvent;
 typedef struct SoulPlayerTeleportEvent SoulPlayerTeleportEvent;
 typedef struct SoulInteractEvent SoulInteractEvent;
@@ -201,6 +203,7 @@ typedef struct SoulAnvilDamageEvent SoulAnvilDamageEvent;
 typedef struct SoulLecternEvent SoulLecternEvent;
 typedef struct SoulVehicleDamageEvent SoulVehicleDamageEvent;
 typedef struct SoulVehicleMoveEvent SoulVehicleMoveEvent;
+typedef struct SoulVehicleSteerEvent SoulVehicleSteerEvent;
 typedef struct SoulVehicleBlockEvent SoulVehicleBlockEvent;
 typedef struct SoulVehicleCollisionEvent SoulVehicleCollisionEvent;
 typedef struct SoulChunkEvent SoulChunkEvent;
@@ -326,6 +329,7 @@ typedef struct SoulChunkSection SoulChunkSection;
 typedef struct SoulChunkData SoulChunkData;
 typedef struct SoulChunkRequestSpec SoulChunkRequestSpec;
 typedef struct SoulStructureRef SoulStructureRef;
+typedef struct SoulSectionMask SoulSectionMask;
 typedef struct SoulHolder SoulHolder;
 typedef struct SoulMerchantOffer SoulMerchantOffer;
 typedef struct SoulSlotItem SoulSlotItem;
@@ -509,6 +513,9 @@ typedef struct SoulItems_BlockPos { const SoulBlockPos *ptr; size_t len; } SoulI
 typedef struct SoulItems_BlockState { const SoulBlockState *ptr; size_t len; } SoulItems_BlockState;
 
 /** An array the caller passes. */
+typedef struct SoulItems_CarriedMove { const SoulCarriedMove *ptr; size_t len; } SoulItems_CarriedMove;
+
+/** An array the caller passes. */
 typedef struct SoulItems_CommandArg { const SoulCommandArg *ptr; size_t len; } SoulItems_CommandArg;
 
 /** An array the caller passes. */
@@ -561,6 +568,9 @@ typedef struct SoulItems_RecipeChoice { const SoulRecipeChoice *ptr; size_t len;
 
 /** An array the caller passes. */
 typedef struct SoulItems_RecipeIngredient { const SoulRecipeIngredient *ptr; size_t len; } SoulItems_RecipeIngredient;
+
+/** An array the caller passes. */
+typedef struct SoulItems_SectionMask { const SoulSectionMask *ptr; size_t len; } SoulItems_SectionMask;
 
 /** An array the caller passes. */
 typedef struct SoulItems_ServerLink { const SoulServerLink *ptr; size_t len; } SoulItems_ServerLink;
@@ -2334,6 +2344,51 @@ struct SoulPlayersMovedEvent {
 };
 
 /**
+ * Since 1.78. One player of `PlayersCarriedEvent`.
+ */
+struct SoulCarriedMove {
+    /**
+     * The player.
+     */
+    SoulUuid player;
+    /**
+     * What it rides now (`Uuid::NIL` if it got off in this tick).
+     */
+    SoulUuid vehicle;
+    /**
+     * The lowest vehicle below it, the one that moves by itself: `vehicle`, unless that
+     * rides something too (`Uuid::NIL` as above).
+     */
+    SoulUuid root;
+    /**
+     * Position after the tick's packets (the `to` of `PlayerMove`).
+     */
+    SoulVec3 from;
+    /**
+     * Position after the entities ticked.
+     */
+    SoulVec3 to;
+};
+
+/**
+ * Since 1.78. `PLAYERS_CARRIED`: all riders of one world that moved in one tick.
+ */
+struct SoulPlayersCarriedEvent {
+    /**
+     * Header (not cancellable).
+     */
+    SoulEventHeader header;
+    /**
+     * The world.
+     */
+    SoulWorldHandle world;
+    /**
+     * The riders.
+     */
+    SoulItems_CarriedMove moves;
+};
+
+/**
  * `PLAYER_MOVE`.
  */
 struct SoulPlayerMoveEvent {
@@ -2464,7 +2519,7 @@ struct SoulInteractEntityEvent {
      */
     SoulUuid entity;
     /**
-     * One of `hand` (the main hand for attacks).
+     * One of `hand` (the main hand for attacks, but for a spear charged in the off hand).
      */
     uint32_t hand;
     /**
@@ -2475,6 +2530,13 @@ struct SoulInteractEntityEvent {
      * The point clicked on the entity (interactions).
      */
     SoulVec3 point;
+    /**
+     * Since 1.79. Attacks: whether the player's attack hits the entity. Not for
+     * paintings, item frames, cushions and interactions, which react to it themselves,
+     * nor where the player may not touch an armor stand; cancelled, nothing happens to
+     * these either.
+     */
+    SoulBool will_attack;
 };
 
 /**
@@ -2764,6 +2826,32 @@ struct SoulPlayerBlockEvent {
      * Since 1.34. `BLOCK_BREAK`: drop items and fire `BLOCK_DROP`, changeable.
      */
     SoulBool drop_items;
+    /**
+     * Since 1.80. `PLAYER_SPAWN_CHANGE`: what sets the point, one of
+     * `spawn_change_cause`. For `/spawnpoint`, `world` and `pos` are the new point and
+     * `state` is the block there (`crate::block_state::NONE` where it is not loaded).
+     */
+    uint32_t spawn_cause;
+    /**
+     * Since 1.80. `PLAYER_SPAWN_CHANGE`: the player respawns there also without a bed or
+     * respawn anchor; changeable.
+     */
+    SoulBool spawn_forced;
+    /**
+     * Since 1.80. `PLAYER_SPAWN_CHANGE`: the player is told ("Respawn point set", or the
+     * text of `spawn_message_out`); changeable.
+     */
+    SoulBool spawn_notify;
+    /**
+     * Since 1.80. `PLAYER_SPAWN_CHANGE`: the new point, the corner of its block;
+     * changeable, also to another loaded world. A place that does not exist is ignored.
+     */
+    SoulLocation spawn;
+    /**
+     * Since 1.80. `PLAYER_SPAWN_CHANGE`: replaces the text the player is told; null for
+     * the other kinds.
+     */
+    const SoulTextOut *spawn_message_out;
 };
 
 /**
@@ -7179,6 +7267,37 @@ struct SoulVehicleMoveEvent {
 };
 
 /**
+ * Since 1.78. `VEHICLE_STEER`.
+ */
+struct SoulVehicleSteerEvent {
+    /**
+     * Header; cancellable: the vehicle stays at `from`.
+     */
+    SoulEventHeader header;
+    /**
+     * The player who steers.
+     */
+    SoulUuid player;
+    /**
+     * The vehicle.
+     */
+    SoulUuid vehicle;
+    /**
+     * Where it is.
+     */
+    SoulLocation from;
+    /**
+     * Where the client puts it. Changes are ignored: to send it elsewhere, cancel and
+     * teleport it.
+     */
+    SoulLocation to;
+    /**
+     * What the client's packet claims (`worlds::move_flag`: `ON_GROUND`).
+     */
+    uint32_t flags;
+};
+
+/**
  * Since 1.5. `VEHICLE_BLOCK_COLLISION`.
  */
 struct SoulVehicleBlockEvent {
@@ -10905,6 +11024,25 @@ struct SoulStructureRef {
 };
 
 /**
+ * Since 1.9. The blocks of one section that `update_blocks` updates.
+ */
+struct SoulSectionMask {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Section Y (block Y >> 4), inside the world's height.
+     */
+    int32_t y;
+    /**
+     * 64 words, a bit per block: bit `i & 63` of word `i >> 6` for the block at
+     * `i = (y * 16 + z) * 16 + x` in section coordinates.
+     */
+    SoulItems_u64 blocks;
+};
+
+/**
  * Since 1.6. What holds slots (`holder_size`, `slots`, `set_slots`, `offers`,
  * `set_offers`): only the fields its `kind` names count.
  */
@@ -14259,7 +14397,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 78
+#define SOUL_EVENTS_MINOR 80
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -15474,7 +15612,10 @@ struct SoulEntities {
      */
     SoulStatus (*nbt)(SoulContext *ctx, SoulUuid entity, SoulStrBuf *out);
     /**
-     * Merges SNBT into the entity's data as `/data merge entity` (not players).
+     * Merges SNBT into the entity's data as `/data merge entity`. For players only `Tags`
+     * (as `/tag`), `HasVisualFire` and `respawn` (the respawn point as saved: `dimension`,
+     * `pos`, `yaw`, `pitch`, `forced`; an empty compound clears it); with any other key
+     * nothing changes and it answers `status::INVALID_ARGUMENT`.
      */
     SoulStatus (*merge_nbt)(SoulContext *ctx, SoulUuid entity, SoulStr snbt);
     /**
@@ -16489,7 +16630,7 @@ struct SoulBlocks {
 /* Tier: common. */
 #define SOUL_CHUNKS_NAME "soulshale.chunks"
 #define SOUL_CHUNKS_MAJOR 1
-#define SOUL_CHUNKS_MINOR 8
+#define SOUL_CHUNKS_MINOR 9
 struct SoulChunks {
     uint32_t size;
     uint16_t major;
@@ -16680,6 +16821,36 @@ struct SoulChunks {
      * for an id that holds nothing (any more).
      */
     SoulStatus (*release)(SoulPluginId plugin, uint64_t request, SoulBool unload);
+    /**
+     * Since 1.9. Runs Vanilla's updates for blocks that are already there, for example after
+     * a `write` without `batch_flag::UPDATE`: `flags` from `block_update_flag`, the
+     * marked blocks of one chunk in `sections`. First `block_update_flag::SHAPES` for all
+     * of them, then `block_update_flag::NEIGHBORS`; the sections in the given order, the
+     * blocks of each by y, z and x. For several chunks call it with `SHAPES` for all of them
+     * first, then with `NEIGHBORS`. Every block is read when its turn comes, so what an
+     * earlier update or an event handler changed counts.
+     *
+     * Answers how many marked blocks changed their own shape or broke when their turn came in
+     * the `SHAPES` pass. What their updates changed in turn is not counted, also not where that
+     * is a marked block: one that an earlier marked block already changed has nothing left to
+     * do. A full section of unconnected fences answers 16, not 4096. What `NEIGHBORS` changed
+     * is not counted either.
+     *
+     * It is not a placement: `onPlace` does not run, so rails do not reconnect. A marked
+     * observer pulses in the `SHAPES` pass, whether the block it watches changed or not.
+     *
+     * The updates fire the events they always do, no event lists them all. A fence that
+     * connects fires only `BLOCK_PHYSICS`, after the change and without a player: ask
+     * `services.may_area` before, for the marked blocks and one block around them.
+     *
+     * `status::NOT_LOADED` when the chunk, or one beside it that a marked block touches, is
+     * not loaded. Updates can run on further than that and load chunks as they do in
+     * Vanilla: hold the 3x3 chunks around it. `status::LIMIT` for more than
+     * `chunk_limits::MAX_UPDATE_BLOCKS` marked blocks. `status::INVALID_ARGUMENT` for an
+     * unknown flag, a mask without 64 words, a section named twice or outside the world's
+     * height. Nothing runs when it fails. Events answer as for `write`.
+     */
+    SoulStatus (*update_blocks)(SoulContext *ctx, SoulWorldHandle world, int32_t x, int32_t z, SoulItems_SectionMask sections, uint32_t flags, uint64_t *out);
 };
 
 /**
@@ -18995,6 +19166,7 @@ struct SoulInterop {
 #define SOUL_EVENT_VEHICLE_UPDATE 1031u
 #define SOUL_EVENT_VEHICLE_BLOCK_COLLISION 1032u
 #define SOUL_EVENT_VEHICLE_ENTITY_COLLISION 1033u
+#define SOUL_EVENT_VEHICLE_STEER 1034u
 #define SOUL_EVENT_BLOCK_BREAK 1281u
 #define SOUL_EVENT_BLOCK_PLACE 1282u
 #define SOUL_EVENT_BLOCK_DROP 1283u
@@ -19131,6 +19303,7 @@ struct SoulInterop {
 #define SOUL_EVENT_PLAYER_PICK_BLOCK 318u
 #define SOUL_EVENT_PLAYER_PICK_ENTITY 319u
 #define SOUL_EVENT_PLAYER_PICKUP_ATTEMPT 328u
+#define SOUL_EVENT_PLAYERS_CARRIED 329u
 #define SOUL_EVENT_ENTITIES_LOAD 1816u
 #define SOUL_EVENT_ENTITIES_UNLOAD 1817u
 #define SOUL_EVENT_SERVER_LIST_PING 2566u
@@ -19174,6 +19347,14 @@ struct SoulInterop {
 #define SOUL_KICK_CAUSE_FLYING 7u
 #define SOUL_KICK_CAUSE_SPAM 8u
 #define SOUL_KICK_CAUSE_FLYING_VEHICLE 9u
+
+/**
+ * Since 1.80. What sets a player's respawn point (`PlayerBlockEvent::spawn_cause`).
+ */
+#define SOUL_SPAWN_CHANGE_CAUSE_OTHER 0u
+#define SOUL_SPAWN_CHANGE_CAUSE_BED 1u
+#define SOUL_SPAWN_CHANGE_CAUSE_RESPAWN_ANCHOR 2u
+#define SOUL_SPAWN_CHANGE_CAUSE_COMMAND 3u
 
 /**
  * What a player does with an item frame (`ItemFrameChangeEvent::action`). Since 1.30.
@@ -19513,6 +19694,7 @@ struct SoulInterop {
 #define SOUL_GAMEPLAY_ACTION_PLAYER_NATURAL_SPAWN 56u
 #define SOUL_GAMEPLAY_ACTION_ENTITY_INTERACT 57u
 #define SOUL_GAMEPLAY_ACTION_ARROW_BODY_COUNT 58u
+#define SOUL_GAMEPLAY_ACTION_PIERCING_ATTACK 59u
 
 /**
  * Since 1.10. Why a hanging entity breaks (`gameplay_action::HANGING_BREAK`),
@@ -20764,6 +20946,13 @@ struct SoulInterop {
  */
 #define SOUL_CHUNK_LIMITS_MAX_CAPTURE_BATCH 4096u
 #define SOUL_CHUNK_LIMITS_MAX_HOLDS 512u
+#define SOUL_CHUNK_LIMITS_MAX_UPDATE_BLOCKS 65536u
+
+/**
+ * Since 1.9. What `update_blocks` runs.
+ */
+#define SOUL_BLOCK_UPDATE_FLAG_SHAPES 1u
+#define SOUL_BLOCK_UPDATE_FLAG_NEIGHBORS 2u
 
 /**
  * Options of `request`.

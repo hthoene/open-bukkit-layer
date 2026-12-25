@@ -5,10 +5,103 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.78, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.80, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record BlockDropEvent: layout, size and field offsets. */
+    public static final class BlockDropEvent {
+        private BlockDropEvent() {}
+        public static final long SIZE = 136;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long player = 24;
+        public static final long pos = 40;
+        public static final long state = 52;
+        public static final long drops = 56;
+        public static final long drops_out = 72;
+        public static final long experience = 80;
+        public static final long block_entity = 88;
+        public static final long entities = 104;
+        public static final long add = 120;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            SoulCore.Items.LAYOUT.withName("drops"),
+            ADDRESS.withName("drops_out"),
+            JAVA_INT.withName("experience"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("block_entity"),
+            SoulCore.Items.LAYOUT.withName("entities"),
+            SoulCore.Items.LAYOUT.withName("add")).withName("BlockDropEvent");
+    }
+
+    /** Record BlockChangeEvent: layout, size and field offsets. */
+    public static final class BlockChangeEvent {
+        private BlockChangeEvent() {}
+        public static final long SIZE = 52;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long old_state = 32;
+        public static final long new_state = 36;
+        public static final long source = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("old_state"),
+            JAVA_INT.withName("new_state"),
+            SoulCore.BlockPos.LAYOUT.withName("source")).withName("BlockChangeEvent");
+    }
+
+    /** Record FluidFlowEvent: layout, size and field offsets. */
+    public static final class FluidFlowEvent {
+        private FluidFlowEvent() {}
+        public static final long SIZE = 52;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long from = 20;
+        public static final long pos = 32;
+        public static final long old_state = 44;
+        public static final long new_state = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("from"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("old_state"),
+            JAVA_INT.withName("new_state")).withName("FluidFlowEvent");
+    }
+
+    /** Record IgniteEvent: layout, size and field offsets. */
+    public static final class IgniteEvent {
+        private IgniteEvent() {}
+        public static final long SIZE = 88;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long cause = 32;
+        public static final long entity = 40;
+        public static final long player = 56;
+        public static final long has_source = 72;
+        public static final long source = 76;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("cause"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("has_source"),
+            SoulCore.BlockPos.LAYOUT.withName("source")).withName("IgniteEvent");
+    }
 
     /** Record StructureGrowEvent: layout, size and field offsets. */
     public static final class StructureGrowEvent {
@@ -1300,87 +1393,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             MemoryLayout.paddingLayout(4),
             SoulCore.Str.LAYOUT.withName("key"),
             ADDRESS.withName("key_out")).withName("MenuSelectEvent");
-    }
-
-    /** Record BeaconEffectEvent: layout, size and field offsets. */
-    public static final class BeaconEffectEvent {
-        private BeaconEffectEvent() {}
-        public static final long SIZE = 56;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long pos = 32;
-        public static final long primary = 44;
-        public static final long secondary = 48;
-        public static final long consume = 52;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("primary"),
-            JAVA_INT.withName("secondary"),
-            JAVA_INT.withName("consume")).withName("BeaconEffectEvent");
-    }
-
-    /** Record BundleSelectEvent: layout, size and field offsets. */
-    public static final class BundleSelectEvent {
-        private BundleSelectEvent() {}
-        public static final long SIZE = 56;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long slot = 32;
-        public static final long bundle = 40;
-        public static final long previous = 48;
-        public static final long selected = 52;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("slot"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("bundle"),
-            JAVA_INT.withName("previous"),
-            JAVA_INT.withName("selected")).withName("BundleSelectEvent");
-    }
-
-    /** Record AnvilDamageEvent: layout, size and field offsets. */
-    public static final class AnvilDamageEvent {
-        private AnvilDamageEvent() {}
-        public static final long SIZE = 56;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long pos = 32;
-        public static final long state = 44;
-        public static final long damage = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("state"),
-            JAVA_INT.withName("damage"),
-            MemoryLayout.paddingLayout(4)).withName("AnvilDamageEvent");
-    }
-
-    /** Record LecternEvent: layout, size and field offsets. */
-    public static final class LecternEvent {
-        private LecternEvent() {}
-        public static final long SIZE = 64;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long pos = 32;
-        public static final long book = 48;
-        public static final long page = 56;
-        public static final long new_page = 60;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("book"),
-            JAVA_INT.withName("page"),
-            JAVA_INT.withName("new_page")).withName("LecternEvent");
     }
 
 }

@@ -927,6 +927,17 @@ SET_ON_ARRIVAL = ("setHealth 15", "setFoodLevel 17", "setSaturation 3", "setExha
                   "setAllowFlight true", "setFlying false", "setFlySpeed 0.2", "setWalkSpeed 0.3", "setNoDamageTicks 0",
                   "setArrowsInBody 2", "setPortalCooldown 500", "setAbsorptionAmount 0", "setGlowing true",
                   "setVelocity 0,0.4,0", "addPotionEffect #0")
+# A world change of playerA: what a listener reads and writes in its events, and what is left after it.
+CHANGE_EVENTS = ("PlayerTeleportEvent", "PlayerChangedWorldEvent", "PlayerQuitEvent", "PlayerDeathEvent", "PlayerRespawnEvent",
+                 "PlayerPostRespawnEvent", "InventoryCloseEvent")
+GO_NETHER, GO_HOME = "bh call playerA teleport 0.5,200,0.5,world_nether", "bh call playerA teleport 0.5,200,0.5,world"
+TO_NETHER_READY = ("con advancement grant pt00000 only minecraft:story/enter_the_nether", f"{NETHER} forceload add 0 0", "wait 1",
+                   f"{NETHER} fill -1 199 -1 4 199 1 glass")
+HOME_FROM_NETHER = ("bh policy clear", f"{NETHER} gamerule keep_inventory false", f"{NETHER} kill @e[type=item]", GO_HOME, "wait 1", f"{NETHER} forceload remove 0 0",
+                    "con advancement revoke pt00000 only minecraft:story/enter_the_nether")
+IN_CHANGE = ("playerA getHealth", "playerA getFoodLevel", "playerA getLevel", "playerInventory getContents", "dug getType",
+             "playerA setFoodLevel 7", "playerA getFoodLevel", "playerInventory setItem 3 BREADx2", "playerInventory getItem 3")
+AFTER_CHANGE = ("bh call playerA getWorld", "bh call playerA getFoodLevel", "bh call playerInventory getContents")
 MOVED_VALUE_EVENTS = ("PlayerTeleportEvent", "PlayerChangedWorldEvent", "PlayerLevelChangeEvent", "PlayerVelocityEvent",
                       "PlayerInventorySlotChangeEvent", "EntityPotionEffectEvent", "FoodLevelChangeEvent",
                       "EntityEquipmentChangedEvent")
@@ -1869,6 +1880,11 @@ SCENARIOS = [
     # MobGoals: the keys of every mob's Vanilla goals, asking and removing them, goals of a plugin.
     *[{"name": f"mob-goals-{what}", "events": (), "steps": [f"bh goals {what}", *more, "wait 0.2"]}
       for what, more in (("kinds", ()), ("keys", ()), ("spawn", ()), ("back", ("wait 3", "bh goals returned")), ("weapon", ()), ("own", ("wait 0.5", "bh goals ran")))],
+    # The live stack of an item entity (also while it merges or is picked up, and from another thread), a mob that eats, an arrow's weapon.
+    *[{"name": f"live-item-{what.replace(' ', '-')}", "events": (), "steps": [
+        *QUIET_ITEM_KILL, survival(), f"bh live {what}", f"wait {wait}", f"bh live {then}", "wait 0.2"]}
+      for what, wait, then in (("item", 0.5, "count"), ("async", 0.5, "count"), ("merge", 3, "count"), ("parts", 0.1, "count"), ("use", 2.5, "used"), ("hand", 0.1, "count"),
+                               *((f"pickup {how}", 0.8, "count") for how in ("look", "amount", "zero", "enchant", "replace", "cancel", "attempt", "attempt-cancel")))],
     # An entity that is not saved has no snapshot, but copies.
     {"name": "snapshot-unsaved", "events": ("PlayerRespawnEvent",), "steps": [GONE_ZOMBIE, "bh call @tag:bgone createSnapshot",
         "bh call @tag:bgone setPersistent false", "bh call @tag:bgone createSnapshot", "bh call @tag:bgone copy", "con kill @e[tag=bgone]"]},
@@ -2869,6 +2885,33 @@ SCENARIOS = [
         "wait 4", "bh seq " + ";".join(["playerA teleport 0.5,200,0.5,world", *(f"playerA {c}" for c in SET_ON_ARRIVAL),
                                         "playerInventory setItem 5 STONEx5", "playerInventory setHeldItemSlot 5", *GOT_ON_ARRIVAL]),
         "wait 4", "bh seq " + ";".join(GOT_ON_ARRIVAL)]} for mode in ("creative", "survival")),
+    # A player that changes worlds has its real health, levels and items in every event of the change, and what a
+    # listener writes there reaches its one inventory. Also one that is kicked in the middle of it.
+    *({"name": f"change-world-{name}", "events": CHANGE_EVENTS, "steps": [
+        survival(), "bh call playerA setFoodLevel 10", "bh call playerA setLevel 3", *FILLED, *TO_NETHER_READY,
+        inside(event, *IN_CHANGE), *step, "wait 2", *AFTER_CHANGE,
+        *(() if back is None else (inside(event, *IN_CHANGE), *back, "wait 2", *AFTER_CHANGE)), *HOME_FROM_NETHER]}
+      for name, event, step, back in (
+          ("teleport", "PlayerTeleportEvent", (GO_NETHER,), (GO_HOME,)),
+          ("changed", "PlayerChangedWorldEvent", (GO_NETHER,), (GO_HOME,)),
+          ("async", "PlayerChangedWorldEvent", ("bh call playerA teleportAsync 0.5,200,0.5,world_nether",), None),
+          ("menu", "InventoryCloseEvent", ("bh call playerA openInventory @inventory", "wait 0.3", GO_NETHER), None),
+          ("leaves", "EntityRemoveFromWorldEvent", (GO_NETHER,), None),
+          ("respawn", "PlayerPostRespawnEvent", (GO_NETHER, "wait 1", f"{NETHER} gamerule keep_inventory true", "bh call playerA setHealth 0"), None))),
+    {"name": "change-world-kick", "events": CHANGE_EVENTS, "steps": [
+        survival(), "bh call playerA setFoodLevel 10", *FILLED, *TO_NETHER_READY,
+        inside("PlayerChangedWorldEvent", "playerInventory setItem 3 BREADx2", "playerA kickPlayer bye"), GO_NETHER, "wait 1", "bh policy clear", "rejoin", "wait 2",
+        *AFTER_CHANGE, *HOME_FROM_NETHER]},
+    *({"name": f"change-world-portal-{event}", "events": CHANGE_EVENTS + ("PlayerPortalEvent", "PortalCreateEvent"), "steps": [
+        "bh call playerA setFoodLevel 10", *FILLED, *TO_NETHER_READY, "con fill -7 199 -6 -4 203 -6 obsidian",
+        "con fill -6 200 -6 -5 202 -6 nether_portal[axis=x]", inside(event, *IN_CHANGE), "bh call playerA teleport -5.5,200,-5.5", "wait 4",
+        *AFTER_CHANGE, *HOME_FROM_NETHER, "wait 3"]} for event in ("PlayerPortalEvent", "PortalCreateEvent", "EntityPortalEnterEvent")),
+    # The viewer of a chest in another world: the events of that world read and write the player that looks into it.
+    *({"name": f"far-chest-viewer-{event}", "events": MENU_EVENTS, "steps": [
+        survival(), "bh call playerA setFoodLevel 10", *FILLED, *FAR,
+        f'{NETHER} setblock 1 200 1 barrel{{Items:[{{Slot:0b,id:"minecraft:stone",count:8}}]}}', "bh hand open", "wait 0.5",
+        inside(event, *IN_CHANGE), "a !click 0", "wait 0.3", "a !click 1", "wait 0.3", "a !close", "wait 0.5", "bh policy clear",
+        *AFTER_CHANGE, "con kill @e[type=item]", *HOME_AGAIN]} for event in ("InventoryClickEvent", "InventoryCloseEvent", "GenericGameEvent")),
     {"name": "read-other-world-in-event", "steps": [
         "bh call playerB teleport 0.5,120,0.5,world_nether", survival(), "bh call playerA setFoodLevel 10",
         give("BREADx3"), "wait 1", "bh policy PlayerItemConsumeEvent call:playerB:getLocation", "a !useitem",

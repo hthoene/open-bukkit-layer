@@ -58,6 +58,7 @@ final class PlayerEvents {
         m.put(PlayerBedEnterEvent.class, SoulEvents.EVENT_PLAYER_BED_ENTER);
         m.put(PlayerBedLeaveEvent.class, SoulEvents.EVENT_PLAYER_BED_LEAVE);
         m.put(PlayerSpawnChangeEvent.class, SoulEvents.EVENT_PLAYER_SPAWN_CHANGE);
+        m.put(com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.class, SoulEvents.EVENT_PLAYER_SPAWN_CHANGE);
         m.put(PlayerChangedWorldEvent.class, SoulEvents.EVENT_PLAYER_CHANGE_WORLD);
         m.put(PlayerGameModeChangeEvent.class, SoulEvents.EVENT_PLAYER_GAME_MODE_CHANGE);
         m.put(PlayerAdvancementDoneEvent.class, SoulEvents.EVENT_PLAYER_ADVANCEMENT_DONE);
@@ -310,7 +311,11 @@ final class PlayerEvents {
             return null;
         }
         Entity target = WorldEvents.entity((VWorld) p.getWorld(), uuid(e, SoulEvents.InteractEntityEvent.entity), null);
-        return target == null ? null : EventStates.Fire.of(e, new PrePlayerAttackEntityEvent(p, target, true));
+        if (target == null) {
+            return null;
+        }
+        boolean willAttack = e.get(JAVA_INT, SoulEvents.InteractEntityEvent.will_attack) != 0;
+        return EventStates.Fire.of(e, new PrePlayerAttackEntityEvent(p, target, willAttack));
     }
 
     private static Events.State bed(int kind, MemorySegment e) {
@@ -318,6 +323,9 @@ final class PlayerEvents {
         VWorld w = world(e, SoulEvents.PlayerBlockEvent.world);
         if (p == null || w == null) {
             return null;
+        }
+        if (kind == SoulEvents.EVENT_PLAYER_SPAWN_CHANGE) {
+            return SpawnPointEvents.create(e, p, w);
         }
         Block bed = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.PlayerBlockEvent.pos));
         Event event = switch (kind) {
@@ -327,16 +335,7 @@ final class PlayerEvents {
                         : null;
             case SoulEvents.EVENT_PLAYER_BED_LEAVE ->
                 Events.listens(PlayerBedLeaveEvent.class) ? new PlayerBedLeaveEvent(p, bed, true) : null;
-            default ->
-                Events.listens(PlayerSpawnChangeEvent.class)
-                        ? new PlayerSpawnChangeEvent(
-                                p,
-                                bed.getLocation(),
-                                false,
-                                bed.getType() == org.bukkit.Material.RESPAWN_ANCHOR
-                                        ? PlayerSpawnChangeEvent.Cause.RESPAWN_ANCHOR
-                                        : PlayerSpawnChangeEvent.Cause.BED)
-                        : null;
+            default -> null;
         };
         return EventStates.Fire.of(e, event);
     }

@@ -241,6 +241,23 @@ final class FakeHost implements LayerStartSelfTest.CommandHost {
         return true;
     }
 
+    /** The server's highest attribute values other than Vanilla's. */
+    final Map<String, Double> maxima = new ConcurrentHashMap<>(Map.of("minecraft:attack_damage", 4000.0));
+
+    @Override
+    public double attributeMax(String attribute) {
+        return maxima.getOrDefault(attribute, Double.NaN);
+    }
+
+    @Override
+    public boolean attributeMax(String attribute, double max) {
+        if (!Double.isFinite(max)) {
+            return false;
+        }
+        maxima.put(attribute, max);
+        return true;
+    }
+
     /** The flags plugins set on mirrors in Mojang's way: {@code invisible <uuid> <value>}. */
     final List<String> flags = new CopyOnWriteArrayList<>();
 

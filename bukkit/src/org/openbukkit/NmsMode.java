@@ -703,6 +703,7 @@ public final class NmsMode {
                         int tick = Layer.server.getCurrentTick();
                         VFolia.tick = tick;
                         org.openbukkit.nms.PaperMembers.serverTick(tick);
+                        org.openbukkit.nms.AttributeMaxima.tick();
                     },
                     0,
                     1,
@@ -714,6 +715,16 @@ public final class NmsMode {
         } catch (Throwable t) {
             off = "the shadow server failed to start: " + t;
             Native.log(SoulCore.LOG_LEVEL_ERROR, "NMS mode is off: " + Native.trace(t));
+        }
+    }
+
+    /**
+     * Before an attribute is written: the server gets the maxima plugins changed in Mojang's
+     * attributes ({@code RangedAttribute.maxValue}).
+     */
+    static void syncAttributeMaxima() {
+        if (attached) {
+            org.openbukkit.nms.AttributeMaxima.sync();
         }
     }
 

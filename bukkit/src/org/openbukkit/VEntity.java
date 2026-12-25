@@ -775,6 +775,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     void setAttributeBase(org.bukkit.attribute.Attribute attribute, double value) {
+        NmsMode.syncAttributeMaxima();
         var unspawned = undrafted();
         if (unspawned != null) {
             // kept in its data: the server reads the base when it adds the entity
@@ -883,6 +884,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     void addAttributeModifier(org.bukkit.attribute.Attribute attribute, Modifier m) {
+        NmsMode.syncAttributeMaxima();
         String what = "AttributeInstance.addModifier";
         int key = EntityApi.key(attribute.getKey().toString(), what);
         if (this instanceof VPlayerProps p
@@ -950,6 +952,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     void removeAttributeModifier(org.bukkit.attribute.Attribute attribute, String id) {
+        NmsMode.syncAttributeMaxima();
         String what = "AttributeInstance.removeModifier";
         int key = EntityApi.key(attribute.getKey().toString(), what);
         if (this instanceof VPlayerProps p

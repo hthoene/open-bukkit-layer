@@ -101,9 +101,7 @@ final class Shared<T> {
     /** One stack, whose handle is in the record; null counts as an empty one. */
     static Shared<ItemStack> stack(
             MemorySegment e, long at, Supplier<ItemStack> ours, Consumer<ItemStack> set, ItemStack first) {
-        // A new handle, which the host takes.
-        Consumer<ItemStack> send =
-                s -> e.set(JAVA_LONG, at, s.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : Api.stack(VItemStack.snbt(s)));
+        Consumer<ItemStack> send = s -> e.set(JAVA_LONG, at, EventStacks.current.lend(s));
         return stack(e, at, ours, set, send, first);
     }
 

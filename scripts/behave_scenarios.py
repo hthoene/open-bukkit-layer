@@ -51,16 +51,27 @@ def removal_last(calls):
 ORDERS = (("", tuple), ("first-", removal_last))
 
 STEER_EVENTS = ("PlayerMoveEvent", "VehicleMoveEvent", "PlayerTeleportEvent", "EntityDismountEvent", "VehicleExitEvent")
-STEERABLE = (("horse", 'horse 4.5 200 7.0 {Tags:[steered],NoAI:1b,Tame:1b,equipment:{saddle:{id:"saddle"}}}'),
-             ("boat", "oak_boat 4.5 200 7.0 {Tags:[steered]}"))
+# The look the bot sends after each teleport. Rider and vehicle start with it: a boat turns who looks back.
+LOOK = -156.04
+STEERABLE = (("horse", f'horse 4.5 200 7.0 {{Rotation:[{LOOK}f,0f],Tags:[steered],NoAI:1b,Tame:1b,'
+                       'equipment:{saddle:{id:"saddle"}}}'),
+             ("boat", f"oak_boat 4.5 200 7.0 {{Rotation:[{LOOK}f,0f],Tags:[steered]}}"))
 STEER_AT = ("bh call playerA getLocation", "bh call playerA isInsideVehicle", "bh call @tag:steered getLocation")
+
+
+def steer(x, turn=0.0, pitch=0, who="a"):
+    """The rider puts the vehicle there, turned this far from where it looked first."""
+    return f"{who} !steer {x} 200 7.0 {LOOK + turn:.2f} {pitch}"
 
 
 def steered(name, entity, *steps, events=STEER_EVENTS):
     """Player A rides the entity (tag "steered"); after the steps it gets off and the entity goes."""
+    # Where a listener takes the rider off, the server drops the step (behave-known.txt); the events tell the place.
+    at = STEER_AT[1:2] if name.endswith(("-set-to", "-teleport", "-get-off", "-remove")) else STEER_AT
     return {"name": f"steer-{name}", "events": events, "steps": [
-        f"con summon {entity}", "wait 0.5", "con ride pt00000 mount @e[tag=steered,limit=1]", "wait 1", *steps,
-        "wait 0.5", *STEER_AT, "bh policy clear", "con ride pt00000 dismount", "con kill @e[tag=steered]",
+        f"con tp pt00000 0.5 200 0.5 {LOOK} 0", f"con summon {entity}", "wait 0.5",
+        "con ride pt00000 mount @e[tag=steered,limit=1]", "wait 1", *steps,
+        "wait 0.5", *at, "bh policy clear", "con ride pt00000 dismount", "con kill @e[tag=steered]",
         "bh call playerA teleport 0.5,200,0.5", "wait 0.5"]}
 
 
@@ -68,34 +79,35 @@ def steered(name, entity, *steps, events=STEER_EVENTS):
 STEERED = [
     *(steered(f"{kind}-{name}", entity, *steps) for kind, entity in STEERABLE for name, steps in (
         # Below the thresholds only the way since the last event counts.
-        ("moves", ("a !steer 5.0 200 7.0", "a !steer 5.03 200 7.0", "a !steer 5.06 200 7.0", "a !steer 5.06 200 7.0 5",
-                   "a !steer 5.06 200 7.0 20 10", "a !steer 5.5 200 7.0 20 10")),
+        ("moves", (steer(5.0), steer(5.03), steer(5.06), steer(5.06, 5),
+                   steer(5.06, 20, 10), steer(5.5, 20, 10))),
         ("reads", (inside("PlayerMoveEvent", "playerA getLocation", "@tag=steered getLocation", "playerA isInsideVehicle"),
-                   "a !steer 5.0 200 7.0 30")),
-        ("cancel", ("bh policy PlayerMoveEvent cancel", "a !steer 5.0 200 7.0 30", "wait 0.5", *STEER_AT,
-                    "a !steer 5.5 200 7.0 60", "wait 0.5", "bh policy clear", "a !steer 6.0 200 7.0 60")),
-        ("set-to", ("a !steer 5.0 200 7.0", inside("PlayerMoveEvent", "event setTo 1.5,200,4.5"), "a !steer 5.5 200 7.0")),
-        ("teleport", ("a !steer 5.0 200 7.0", inside("PlayerMoveEvent", "playerA teleport 1.5,200,4.5"),
-                      "a !steer 5.5 200 7.0")),
-        ("get-off", ("a !steer 5.0 200 7.0", inside("PlayerMoveEvent", "playerA leaveVehicle"), "a !steer 5.5 200 7.0")),
-        ("move-vehicle", ("a !steer 5.0 200 7.0", inside("PlayerMoveEvent", "@tag=steered teleport 1.5,200,4.5"),
-                          "a !steer 5.5 200 7.0")),
+                   steer(5.0, 30))),
+        ("cancel", ("bh policy PlayerMoveEvent cancel", steer(5.0, 30), "wait 0.5", *STEER_AT,
+                    steer(5.5, 60), "wait 0.5", "bh policy clear", steer(6.0, 60))),
+        ("set-to", (steer(5.0), inside("PlayerMoveEvent", "event setTo 1.5,200,4.5"), steer(5.5))),
+        ("teleport", (steer(5.0), inside("PlayerMoveEvent", "playerA teleport 1.5,200,4.5"),
+                      steer(5.5))),
+        ("get-off", (steer(5.0), inside("PlayerMoveEvent", "playerA leaveVehicle"), steer(5.5))),
+        ("move-vehicle", (steer(5.0), inside("PlayerMoveEvent", "@tag=steered teleport 1.5,200,4.5"),
+                          steer(5.5))),
         # As region plugins send a rider back.
-        ("send-back", ("a !steer 5.0 200 7.0", inside(
+        ("send-back", (steer(5.0), inside(
             "PlayerMoveEvent", "event setTo 4.5,200,7.0", "@tag=steered eject", "@tag=steered teleport 4.5,200,7.0",
-            "playerA teleport 4.5,201,7.0"), "a !steer 5.5 200 7.0")))),
+            "playerA teleport 4.5,201,7.0"), steer(5.5))))),
     # A listener removes what carries items: they drop once.
-    *(steered(f"{kind}-remove{also}", entity, "a !steer 5.0 200 7.0",
-              inside("PlayerMoveEvent", "@tag=steered remove", *calls), "a !steer 5.5 200 7.0", "wait 0.5",
+    *(steered(f"{kind}-remove{also}", entity, steer(5.0),
+              inside("PlayerMoveEvent", "@tag=steered remove", *calls), steer(5.5), "wait 0.5",
               f"bh call lying steer-{kind}-remove{also}")
       for kind, entity in (
-          ("donkey", 'donkey 4.5 200 7.0 {Tags:[steered],NoAI:1b,Tame:1b,ChestedHorse:1b,equipment:{saddle:{id:"saddle"}},'
-                     'Items:[{Slot:0b,id:"minecraft:diamond",count:3}]}'),
-          ("chest-boat", 'oak_chest_boat 4.5 200 7.0 {Tags:[steered],Items:[{Slot:0b,id:"minecraft:diamond",count:3}]}'))
+          ("donkey", f'donkey 4.5 200 7.0 {{Rotation:[{LOOK}f,0f],Tags:[steered],NoAI:1b,Tame:1b,ChestedHorse:1b,'
+                     'equipment:{saddle:{id:"saddle"}},Items:[{Slot:0b,id:"minecraft:diamond",count:3}]}'),
+          ("chest-boat", f'oak_chest_boat 4.5 200 7.0 {{Rotation:[{LOOK}f,0f],Tags:[steered],'
+                         'Items:[{Slot:0b,id:"minecraft:diamond",count:3}]}'))
       for also, calls in (("", ()), ("-cancel", ("cancel",)), ("-set-to", ("event setTo 1.5,200,4.5",)))),
     # Who only rides along tells nothing.
     steered("passenger", STEERABLE[1][1], "con ride pt00001 mount @e[tag=steered,limit=1]", "wait 0.5",
-            "a !steer 5.0 200 7.0", "b !steer 5.5 200 7.0", "a !steer 5.5 200 7.0"),
+            steer(5.0), steer(5.5, who="b"), steer(5.5)),
 ]
 
 OPEN_MENU = "playerA openInventory @inventory"

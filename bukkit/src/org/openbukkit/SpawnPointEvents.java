@@ -85,7 +85,7 @@ final class SpawnPointEvents {
     /** {@code PLAYER_SPAWN_CHANGE}: the player uses a bed or anchor, or a command sets its point. */
     static Events.State create(MemorySegment e, VPlayer player, VWorld world) {
         List<Event> fired = new ArrayList<>(2);
-        boolean known = NativeProps.hasEvents80();
+        boolean known = NativeProps.hasEvents81();
         Location at = known
                 ? Events.location(e, SoulEvents.PlayerBlockEvent.spawn)
                 : WorldEvents.block(world, WorldEvents.pos(e, SoulEvents.PlayerBlockEvent.pos))

@@ -117,6 +117,7 @@ final class ShadowLevel extends ServerLevel {
                 ServerLevel.class,
                 "fluidTicks",
                 new ShadowTicks<net.minecraft.world.level.material.Fluid>(level, true));
+        Fields.set(level, Level.class, "neighborUpdater", new ShadowNeighborUpdater(level));
         ShadowTracking.install(level);
         ShadowGeneration.install(level, type);
         ShadowEntities.install(level);

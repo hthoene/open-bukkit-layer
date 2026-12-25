@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.82, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.84, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -414,18 +414,20 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     /** Record PermissionsEvent: layout, size and field offsets. */
     public static final class PermissionsEvent {
         private PermissionsEvent() {}
-        public static final long SIZE = 56;
+        public static final long SIZE = 72;
         public static final long header = 0;
         public static final long player = 16;
         public static final long node = 32;
         public static final long change = 48;
+        public static final long nodes = 56;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("player"),
             SoulCore.Str.LAYOUT.withName("node"),
             JAVA_INT.withName("change"),
-            MemoryLayout.paddingLayout(4)).withName("PermissionsEvent");
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Items.LAYOUT.withName("nodes")).withName("PermissionsEvent");
     }
 
     /** Record TrackEntityEvent: layout, size and field offsets. */

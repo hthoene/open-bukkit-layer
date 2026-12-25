@@ -71,6 +71,14 @@ public final class SoulData {
     // Constants upgrade_limits.
     public static final int UPGRADE_LIMITS_MAX_NBT = 2097152;
 
+    // Constants chunk_generator.
+    public static final int CHUNK_GENERATOR_NOISE = 0;
+    public static final int CHUNK_GENERATOR_FLAT = 1;
+    public static final int CHUNK_GENERATOR_DEBUG = 2;
+
+    // Constants upgrade_chunk_limits.
+    public static final int UPGRADE_CHUNK_LIMITS_MAX_NBT = 4194304;
+
     // Constants entity_type_flag.
     public static final int ENTITY_TYPE_FLAG_FIRE_IMMUNE = 1;
     public static final int ENTITY_TYPE_FLAG_SUMMONABLE = 2;
@@ -691,6 +699,21 @@ public final class SoulData {
         Native.bump();
         try {
             return (int) H_block_state_facts.H.invokeExact(plugin, facts);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_upgrade_chunk {
+        static final MethodHandle H = Native.link(T.TABLE, "data.upgrade_chunk", 232, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, JAVA_INT, SoulCore.Bytes.LAYOUT, ADDRESS), false);
+    }
+    /** data.upgrade_chunk [global] -> Bytes (normal). */
+    public static int upgrade_chunk(int plugin, MemorySegment dimension, int generator, MemorySegment nbt, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_upgrade_chunk.H.invokeExact(plugin, dimension, generator, nbt, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -3779,6 +3779,8 @@ SCENARIOS += [
     settings("whitelist-player-command", ENFORCED, "a /whitelist on", "a /whitelist off"),
     settings("ban", "bh call playerB ban x null x", "con pardon pt00001", "bh call playerB ban x null x false", "con pardon pt00001", "bh call server banIP 127.0.0.1", "bh call server unbanIP 127.0.0.1",
              "con ban pt00001", "con pardon pt00001"),
+    {"name": "timed-bans", "events": (), "steps": [
+        "bh bans made", "wait 0.5", "bh bans changed", "wait 0.5", "bh bans ends", "wait 3", "bh bans over", "wait 0.5"]},
     settings("default-mode", *(f"bh call server setDefaultGameMode {mode}" for mode in ("ADVENTURE", "SURVIVAL", "null"))),
     settings("idle-timeout", *(f"bh call server setIdleTimeout {n}" for n in (30, -5, 0))),
     settings("max-players", *(f"bh call server setMaxPlayers {n}" for n in (7, 1, -1, 20))),

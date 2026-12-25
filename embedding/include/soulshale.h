@@ -288,6 +288,7 @@ typedef struct SoulServerStats SoulServerStats;
 typedef struct SoulTickWindowStats SoulTickWindowStats;
 typedef struct SoulServerVersion SoulServerVersion;
 typedef struct SoulServerResources SoulServerResources;
+typedef struct SoulPlannedRestart SoulPlannedRestart;
 typedef struct SoulAccessEntry SoulAccessEntry;
 typedef struct SoulDamageSpec SoulDamageSpec;
 typedef struct SoulSpawnSpec SoulSpawnSpec;
@@ -728,6 +729,9 @@ typedef struct SoulListSink_ObjectiveInfo { uint32_t size; void *state; void (*p
 
 /** Receives a list one element after another. */
 typedef struct SoulListSink_PathPoint { uint32_t size; void *state; void (*push)(void *state, const SoulPathPoint *item); } SoulListSink_PathPoint;
+
+/** Receives a list one element after another. */
+typedef struct SoulListSink_PlannedRestart { uint32_t size; void *state; void (*push)(void *state, const SoulPlannedRestart *item); } SoulListSink_PlannedRestart;
 
 /** Receives a list one element after another. */
 typedef struct SoulListSink_PlayerPosition { uint32_t size; void *state; void (*push)(void *state, const SoulPlayerPosition *item); } SoulListSink_PlayerPosition;
@@ -8497,7 +8501,10 @@ struct SoulPregenEvent {
 };
 
 /**
- * `SERVER_LIST_PING`. Since 1.30.
+ * `SERVER_LIST_PING`. Since 1.30. Clients read at most 32,767 characters (UTF-16
+ * units) of the whole answer as JSON: when it gets longer, the longest replaced texts
+ * are dropped until it fits (the message of the day, icon and version go back to the
+ * server's own, the players shown to none), with one warning in the log.
  */
 struct SoulServerListPingEvent {
     /**
@@ -9926,6 +9933,29 @@ struct SoulServerResources {
 };
 
 /**
+ * Since 1.16. What `planned_restart` reports.
+ */
+struct SoulPlannedRestart {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * The seconds left, rounded up; 0 when it is due with the next tick or `running`.
+     */
+    uint32_t seconds;
+    /**
+     * The countdown is over and the server stops for the restart: nothing cancels it
+     * any more.
+     */
+    SoulBool running;
+    /**
+     * The reason; empty for none.
+     */
+    SoulStr reason;
+};
+
+/**
  * An entry of an access list (`access_set`).
  */
 struct SoulAccessEntry {
@@ -9949,6 +9979,25 @@ struct SoulAccessEntry {
      * The reason of a ban; empty for none.
      */
     SoulStr reason;
+    /**
+     * Since 1.17 (a smaller record has none). When a ban ends, in milliseconds since the
+     * Unix epoch, rounded up to a whole second; 0: never. The player or address may join
+     * again from then on without anybody lifting the ban. A ban that is over already is
+     * written, but kicks nobody. `status::INVALID_ARGUMENT` when negative or after
+     * the year 9999.
+     */
+    int64_t expires;
+    /**
+     * Since 1.17 (a smaller record has none). Who banned, as `/banlist` shows it; empty:
+     * `Server`.
+     */
+    SoulStr source;
+    /**
+     * Since 1.18 (a smaller record has none). When the ban was made, in milliseconds since
+     * the Unix epoch and with the limits of `expires`; 0: now. For a changed ban that
+     * keeps its date.
+     */
+    int64_t created;
 };
 
 /**
@@ -15683,7 +15732,7 @@ struct SoulBossBars {
 /* Tier: core. */
 #define SOUL_SERVER_NAME "soulshale.server"
 #define SOUL_SERVER_MAJOR 1
-#define SOUL_SERVER_MINOR 15
+#define SOUL_SERVER_MINOR 18
 struct SoulServer {
     uint32_t size;
     uint16_t major;
@@ -15693,7 +15742,10 @@ struct SoulServer {
      */
     SoulStatus (*stats)(SoulPluginId plugin, SoulServerStats *out);
     /**
-     * Replaces the server list's message of the day.
+     * Replaces the server list's message of the day. `status::INVALID_ARGUMENT`, and the
+     * old one stays, when it is too long: clients read at most 32,767 characters (UTF-16
+     * units) of the whole answer as JSON, of which the server icon as Base64 and 2,048 for
+     * the version and the players are taken off.
      */
     SoulStatus (*set_motd)(SoulPluginId plugin, SoulText motd);
     /**
@@ -15707,11 +15759,13 @@ struct SoulServer {
      */
     SoulStatus (*access_set)(SoulPluginId plugin, const SoulAccessEntry *entry, SoulBool add);
     /**
-     * Whether a player (or address) is on an access list (0 or 1).
+     * Whether a player (or address) is on an access list (0 or 1). Since 1.17 a ban that is
+     * over does not count.
      */
     SoulStatus (*access_get)(SoulPluginId plugin, uint32_t list, SoulUuid player, SoulStr name, SoulBool *out);
     /**
-     * The players on an access list (not `IP_BAN` and `WHITELIST_ON`).
+     * The players on an access list (not `IP_BAN` and `WHITELIST_ON`), since 1.17 without
+     * bans that are over.
      */
     SoulStatus (*access_list)(SoulPluginId plugin, uint32_t list, const SoulListSink_Uuid *out);
     /**
@@ -15918,6 +15972,21 @@ struct SoulServer {
      * on when the plugin was loaded. Also in `load`.
      */
     SoulStatus (*uptime)(SoulPluginId plugin, uint64_t *out);
+    /**
+     * Since 1.16. The seconds without players after which the server pauses, as they hold
+     * now: what `Server::set_pause_when_empty` set last, at once, else
+     * `pause-when-empty-seconds`; 0 or less: never. A plugin that forbids the pause
+     * (`Server::set_pause_allowed`) does not change the number.
+     */
+    SoulStatus (*pause_when_empty)(SoulPluginId plugin, int32_t *out);
+    /**
+     * Since 1.16. The restart that is planned (one element), by whomever: a plugin, a
+     * command, `restart.schedule` or a scheduled task. None: no restart is planned, also
+     * after it was cancelled. One stays there with `running` while the server stops for it.
+     * What `Server::schedule_restart` and `Server::cancel_restart` ask for shows once
+     * it applies, with the next tick.
+     */
+    SoulStatus (*planned_restart)(SoulPluginId plugin, const SoulListSink_PlannedRestart *out);
 };
 
 /**

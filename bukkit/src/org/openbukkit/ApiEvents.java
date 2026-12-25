@@ -89,7 +89,7 @@ final class ApiEvents {
                 null,
                 EntityPotionEffectEvent.Cause.PLUGIN,
                 EntityPotionEffectEvent.Action.REMOVED,
-                false));
+                true));
     }
 
     /** A plugin clears the effects: one event each; the effects whose event was not cancelled. */
@@ -105,7 +105,7 @@ final class ApiEvents {
                 null,
                 EntityPotionEffectEvent.Cause.PLUGIN,
                 EntityPotionEffectEvent.Action.CLEARED,
-                false)));
+                true)));
         return out;
     }
 

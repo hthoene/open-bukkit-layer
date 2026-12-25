@@ -111,6 +111,7 @@ final class Teleports {
     /**
      * {@link #moveNow} of a vehicle whose riders had their events here: a newer server fires the
      * players' once more, for native plugins, and Java plugins must not see them twice.
+     * A teleport of such a player by a native plugin's handler during the call is silent too.
      */
     private static int moveWithRiders(Native.Scratch s, VEntity e, MemorySegment to, int flags) {
         List<VPlayer> asked = new ArrayList<>();

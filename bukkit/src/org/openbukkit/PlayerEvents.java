@@ -77,7 +77,8 @@ final class PlayerEvents {
                 toggle(kind, h.reinterpret(SoulEvents.PlayerToggleEvent.SIZE));
             case SoulEvents.EVENT_PLAYER_ITEM_HELD -> held(h.reinterpret(SoulEvents.ItemHeldEvent.SIZE));
             case SoulEvents.EVENT_PLAYER_ITEM_CONSUME -> consume(h.reinterpret(SoulEvents.PlayerItemEvent.SIZE));
-            case SoulEvents.EVENT_PLAYER_KICK -> kick(h.reinterpret(SoulEvents.KickEvent.SIZE));
+            case SoulEvents.EVENT_PLAYER_KICK ->
+                kick(h.reinterpret(SoulEvents.KickEvent.SIZE), SoulEvents.hostMinor() >= 74);
             case SoulEvents.EVENT_PLAYER_STATISTIC -> statistic(h.reinterpret(SoulEvents.StatisticEvent.SIZE));
             case SoulEvents.EVENT_PLAYER_RESOURCE_PACK -> pack(h.reinterpret(SoulEvents.ResourcePackEvent.SIZE));
             case SoulEvents.EVENT_PLAYER_SWAP_HANDS -> swap(h.reinterpret(SoulEvents.SwapHandsEvent.SIZE));
@@ -145,9 +146,6 @@ final class PlayerEvents {
     }
 
     private static PlayerKickEvent.Cause kickCause(MemorySegment e) {
-        if (SoulEvents.hostMinor() < 74) {
-            return PlayerKickEvent.Cause.PLUGIN;
-        }
         return switch (e.get(JAVA_INT, SoulEvents.KickEvent.cause)) {
             case SoulEvents.KICK_CAUSE_PLUGIN ->
                 VPlayer.Kick.NOW.get() instanceof VPlayer.Kick kick ? kick.cause() : PlayerKickEvent.Cause.PLUGIN;
@@ -159,7 +157,7 @@ final class PlayerEvents {
             case SoulEvents.KICK_CAUSE_FLYING -> PlayerKickEvent.Cause.FLYING_PLAYER;
             case SoulEvents.KICK_CAUSE_FLYING_VEHICLE -> PlayerKickEvent.Cause.FLYING_VEHICLE;
             case SoulEvents.KICK_CAUSE_SPAM -> PlayerKickEvent.Cause.SPAM;
-            // Since soulshale.events 1.88, newer than the pinned ABI.
+            // Since soulshale.events 1.91, newer than the pinned ABI.
             case 10 -> PlayerKickEvent.Cause.TIMEOUT;
             case 11 -> PlayerKickEvent.Cause.RESOURCE_PACK_REJECTION;
             case 12 -> PlayerKickEvent.Cause.DUPLICATE_LOGIN;
@@ -171,11 +169,14 @@ final class PlayerEvents {
             case 18 -> PlayerKickEvent.Cause.EXPIRED_PROFILE_PUBLIC_KEY;
             case 19 -> PlayerKickEvent.Cause.INVALID_PUBLIC_KEY_SIGNATURE;
             case 20 -> PlayerKickEvent.Cause.INVALID_COOKIE;
+            case 21 -> PlayerKickEvent.Cause.INVALID_PAYLOAD;
+            case 22 -> PlayerKickEvent.Cause.TOO_MANY_PENDING_CHATS;
             default -> PlayerKickEvent.Cause.UNKNOWN;
         };
     }
 
-    private static Events.State kick(MemorySegment e) {
+    /** {@code named}: whether the server says the cause (events 1.74). */
+    static Events.State kick(MemorySegment e, boolean named) {
         VPlayer p = player(e, SoulEvents.KickEvent.player);
         if (p == null) {
             return null;
@@ -190,7 +191,8 @@ final class PlayerEvents {
             return null;
         }
         Component reason = Events.fromJson(str(e, SoulEvents.KickEvent.reason));
-        PlayerKickEvent event = new PlayerKickEvent(p, reason, leave, kickCause(e));
+        PlayerKickEvent event =
+                new PlayerKickEvent(p, reason, leave, named ? kickCause(e) : PlayerKickEvent.Cause.PLUGIN);
         return EventStates.Fire.of(e, event)
                 .shares(Shared.message(
                         e,

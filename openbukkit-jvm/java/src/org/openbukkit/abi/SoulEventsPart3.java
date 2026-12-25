@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.93, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.94, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
@@ -346,6 +346,27 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             JAVA_INT.withName("state"),
             SoulCore.BlockPos.LAYOUT.withName("source"),
             JAVA_INT.withName("source_state")).withName("PhysicsEvent");
+    }
+
+    /** Record BlockShapeEvent: layout, size and field offsets. */
+    public static final class BlockShapeEvent {
+        private BlockShapeEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long state = 32;
+        public static final long new_state = 36;
+        public static final long source = 40;
+        public static final long source_state = 52;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            JAVA_INT.withName("new_state"),
+            SoulCore.BlockPos.LAYOUT.withName("source"),
+            JAVA_INT.withName("source_state")).withName("BlockShapeEvent");
     }
 
     /** Record PhysicsBatchEvent: layout, size and field offsets. */
@@ -1365,23 +1386,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             JAVA_LONG.withName("new_item"),
             JAVA_INT.withName("advancements"),
             MemoryLayout.paddingLayout(4)).withName("SlotChangeEvent");
-    }
-
-    /** Record RecipeDiscoverEvent: layout, size and field offsets. */
-    public static final class RecipeDiscoverEvent {
-        private RecipeDiscoverEvent() {}
-        public static final long SIZE = 56;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long recipe = 32;
-        public static final long notify = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Str.LAYOUT.withName("recipe"),
-            JAVA_INT.withName("notify"),
-            MemoryLayout.paddingLayout(4)).withName("RecipeDiscoverEvent");
     }
 
 }

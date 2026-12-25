@@ -5,10 +5,27 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.93, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.94, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record RecipeDiscoverEvent: layout, size and field offsets. */
+    public static final class RecipeDiscoverEvent {
+        private RecipeDiscoverEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long recipe = 32;
+        public static final long notify = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Str.LAYOUT.withName("recipe"),
+            JAVA_INT.withName("notify"),
+            MemoryLayout.paddingLayout(4)).withName("RecipeDiscoverEvent");
+    }
 
     /** Record MenuSelectEvent: layout, size and field offsets. */
     public static final class MenuSelectEvent {

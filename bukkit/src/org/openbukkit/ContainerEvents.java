@@ -196,10 +196,7 @@ final class ContainerEvents {
 
     /** The inventory at a position: a container block's, else that of the cart or boat there, else the hopper minecart's. */
     static Inventory inventoryAt(VWorld w, MemorySegment e, long offset, Entity minecart) {
-        Block b = w.getBlockAt(
-                (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.x)),
-                (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.y)),
-                (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.z)));
+        Block b = blockAt(w, e, offset);
         if (b.getState() instanceof Container c) {
             return c.getInventory();
         }
@@ -212,6 +209,33 @@ final class ContainerEvents {
             }
         }
         return minecart instanceof InventoryHolder h ? h.getInventory() : null;
+    }
+
+    private static Block blockAt(VWorld w, MemorySegment e, long offset) {
+        return w.getBlockAt(
+                (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.x)),
+                (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.y)),
+                (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.z)));
+    }
+
+    /**
+     * The inventory of one side of a hopper's move. The record names the cart or boat it belongs to in the field
+     * {@code entity} (NIL: a block's); one of a host before events 1.76 has no such field, and the place tells.
+     */
+    private static Inventory moved(
+            VWorld w, MemorySegment e, long offset, long entity, Entity minecart, ItemStack holds) {
+        if (e.get(JAVA_INT, SoulCore.EventHeader.size) <= SoulEvents.ItemMoveEvent.to_entity) {
+            return movedAt(w, e, offset, minecart, holds);
+        }
+        UUID id = uuid(e, entity);
+        if (!id.equals(WorldEvents.NIL)) {
+            Entity named =
+                    minecart != null && id.equals(minecart.getUniqueId()) ? minecart : WorldEvents.entity(w, id, null);
+            return named instanceof InventoryHolder h ? h.getInventory() : null;
+        }
+        Inventory composter = Composter.at(w, e, offset, holds);
+        if (composter != null) return composter;
+        return blockAt(w, e, offset).getState() instanceof Container c ? c.getInventory() : null;
     }
 
     /**
@@ -240,10 +264,7 @@ final class ContainerEvents {
         }
 
         static Inventory at(VWorld w, MemorySegment e, long offset, ItemStack holds) {
-            Block b = w.getBlockAt(
-                    (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.x)),
-                    (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.y)),
-                    (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.z)));
+            Block b = blockAt(w, e, offset);
             if (b.getType() != Material.COMPOSTER) return null;
             Inventory inventory = new Composter(b).inventory;
             if (holds != null) inventory.setItem(0, holds);
@@ -290,8 +311,9 @@ final class ContainerEvents {
         }
         Entity minecart = cart.equals(WorldEvents.NIL) ? null : WorldEvents.entity(w, cart, null);
         ItemStack item = WorldEvents.stack(e, SoulEvents.ItemMoveEvent.item);
-        Inventory from = movedAt(w, e, SoulEvents.ItemMoveEvent.from, minecart, item);
-        Inventory to = movedAt(w, e, SoulEvents.ItemMoveEvent.to, minecart, null);
+        Inventory from =
+                moved(w, e, SoulEvents.ItemMoveEvent.from, SoulEvents.ItemMoveEvent.from_entity, minecart, item);
+        Inventory to = moved(w, e, SoulEvents.ItemMoveEvent.to, SoulEvents.ItemMoveEvent.to_entity, minecart, null);
         if (from == null || to == null) {
             return null;
         }

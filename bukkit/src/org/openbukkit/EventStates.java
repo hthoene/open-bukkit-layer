@@ -189,7 +189,7 @@ final class EventStates {
     static final class Fire extends Events.State {
         private final List<Event> events;
         /** Whether any of the events can be cancelled (their state is written back after each stage). */
-        private final boolean cancellable;
+        private boolean cancellable;
 
         private final Runnable after;
         /** What {@link #shares} names, written after each stage before {@code MONITOR}; null for none. */
@@ -281,6 +281,12 @@ final class EventStates {
         /** The events each speak for a part of the action: one that is cancelled leaves the others and the header. */
         Fire apart() {
             this.apart = true;
+            return this;
+        }
+
+        /** Paper ignores whether these events are cancelled: the header keeps what other plugins of the server say. */
+        Fire cancelsNothing() {
+            this.cancellable = false;
             return this;
         }
 

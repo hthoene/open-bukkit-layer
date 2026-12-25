@@ -158,6 +158,7 @@ public final class SelfTest {
                 "a forced ride mounts a player as Paper's does, an unforced one does not (sit plugins)");
         onHead.stopRiding();
         levelMembers(level, player);
+        tickingChunks(level);
         worldMembers(level);
         paperChunks(level);
         lateTap(uuid, player);
@@ -493,6 +494,46 @@ public final class SelfTest {
         check(
                 attributes.getClass().getSimpleName().equals("WatchedAttributes"),
                 "attribute map of a mirror is watched (MythicMobs)");
+    }
+
+    /** What ticks in a chunk, asked of the level and of its entity manager (EliteMobs, MythicMobs). */
+    private static void tickingChunks(ServerLevel level) {
+        var manager = level.getEntityManager();
+        List<String> found = new ArrayList<>();
+        for (int x = 0; x < 4; x++) {
+            var chunk = new net.minecraft.world.level.ChunkPos(x, 0);
+            var pos = new net.minecraft.core.BlockPos(x * 16 + 8, 64, 8);
+            boolean entities = level.isPositionEntityTicking(pos);
+            boolean blocks = level.shouldTickBlocksAt(chunk.pack());
+            boolean loaded = level.areEntitiesLoaded(chunk.pack());
+            check(
+                    manager.canPositionTick(pos) == entities
+                            && manager.canPositionTick(chunk) == entities
+                            && manager.isTicking(chunk) == entities
+                            && level.areEntitiesActuallyLoadedAndTicking(chunk) == entities
+                            && level.canSpawnEntitiesInChunk(chunk) == entities
+                            && level.isPositionTickingWithEntitiesLoaded(chunk.pack()) == blocks,
+                    "one answer to what ticks in chunk " + x);
+            found.add((entities ? "entities " : "") + (blocks ? "blocks " : "") + (loaded ? "loaded" : ""));
+        }
+        check(
+                found.equals(List.of("entities blocks loaded", "blocks loaded", "loaded", "")),
+                "a level tells what the server ticks: " + found);
+        check(
+                level.anyPlayerCloseEnoughForSpawning(net.minecraft.core.BlockPos.ZERO)
+                        && !level.anyPlayerCloseEnoughForSpawning(new net.minecraft.core.BlockPos(200, 64, 0)),
+                "players near a chunk are found");
+        var here = new net.minecraft.world.level.ChunkPos(0, 0);
+        var all = new ArrayList<net.minecraft.world.entity.Entity>();
+        level.getAllEntities().forEach(all::add);
+        all.removeIf(e -> !e.chunkPosition().equals(here));
+        check(
+                !all.isEmpty() && all.equals(PaperMembers.entities(manager, here)),
+                "Paper's PersistentEntitySectionManager.getEntities(chunk) lists the chunk's mirrors (FAWE)");
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        level.sendBlockUpdated(new net.minecraft.core.BlockPos(1, 64, 1), air, stone, 3);
+        check(true, "ServerLevel.sendBlockUpdated (WorldEdit, Nova)");
     }
 
     /**

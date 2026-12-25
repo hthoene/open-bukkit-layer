@@ -450,6 +450,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return copy(at, into);
         }
         checkReadable();
+        if (VehicleEvents.steppedTo(uuid) instanceof Location at && Ctx.mine()) {
+            return copy(at, into);
+        }
         if (this instanceof VPlayer player) {
             Location at = Commands.origin(player);
             if (at == null && Ctx.mine()) at = player.movedFrom;

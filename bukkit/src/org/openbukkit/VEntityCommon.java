@@ -965,6 +965,7 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         PaperRefusals.syncEvent(
                 getVehicle() instanceof org.bukkit.entity.Vehicle ? "VehicleExitEvent" : "EntityDismountEvent");
+        VehicleEvents.moved(uuid);
         var s = Native.scratch();
         return SoulEntities.dismount(Ctx.current(), s.uuid(uuid)) == SoulCore.STATUS_OK;
     }

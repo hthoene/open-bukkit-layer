@@ -68,7 +68,8 @@ final class EventStates {
                 || kind == SoulEvents.EVENT_STRUCTURES_LOCATE) {
             return WorldStateEvents.create(kind, header);
         }
-        if (kind >= SoulEvents.EVENT_VEHICLE_CREATE && kind <= SoulEvents.EVENT_VEHICLE_ENTITY_COLLISION) {
+        if (kind >= SoulEvents.EVENT_VEHICLE_CREATE && kind <= SoulEvents.EVENT_VEHICLE_ENTITY_COLLISION
+                || kind == SoulEvents.EVENT_VEHICLE_STEER) {
             return VehicleEvents.create(kind, header);
         }
         if (kind >= SoulEvents.EVENT_TAB_COMPLETE && kind <= SoulEvents.EVENT_PERMISSIONS_CHANGED

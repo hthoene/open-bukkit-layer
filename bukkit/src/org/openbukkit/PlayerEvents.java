@@ -312,7 +312,11 @@ final class PlayerEvents {
             return null;
         }
         Entity target = WorldEvents.entity((VWorld) p.getWorld(), uuid(e, SoulEvents.InteractEntityEvent.entity), null);
-        return target == null ? null : EventStates.Fire.of(e, new PrePlayerAttackEntityEvent(p, target, true));
+        if (target == null) {
+            return null;
+        }
+        boolean willAttack = e.get(JAVA_INT, SoulEvents.InteractEntityEvent.will_attack) != 0;
+        return EventStates.Fire.of(e, new PrePlayerAttackEntityEvent(p, target, willAttack));
     }
 
     private static Events.State bed(int kind, MemorySegment e) {

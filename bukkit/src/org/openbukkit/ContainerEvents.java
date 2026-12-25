@@ -229,9 +229,8 @@ final class ContainerEvents {
         }
         UUID id = uuid(e, entity);
         if (!id.equals(WorldEvents.NIL)) {
-            Entity named = minecart != null && id.equals(minecart.getUniqueId())
-                    ? minecart
-                    : WorldEvents.entity(w, id, null);
+            Entity named =
+                    minecart != null && id.equals(minecart.getUniqueId()) ? minecart : WorldEvents.entity(w, id, null);
             return named instanceof InventoryHolder h ? h.getInventory() : null;
         }
         Inventory composter = Composter.at(w, e, offset, holds);
@@ -312,7 +311,8 @@ final class ContainerEvents {
         }
         Entity minecart = cart.equals(WorldEvents.NIL) ? null : WorldEvents.entity(w, cart, null);
         ItemStack item = WorldEvents.stack(e, SoulEvents.ItemMoveEvent.item);
-        Inventory from = moved(w, e, SoulEvents.ItemMoveEvent.from, SoulEvents.ItemMoveEvent.from_entity, minecart, item);
+        Inventory from =
+                moved(w, e, SoulEvents.ItemMoveEvent.from, SoulEvents.ItemMoveEvent.from_entity, minecart, item);
         Inventory to = moved(w, e, SoulEvents.ItemMoveEvent.to, SoulEvents.ItemMoveEvent.to_entity, minecart, null);
         if (from == null || to == null) {
             return null;

@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.80, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.82, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
@@ -349,6 +349,20 @@ public abstract class SoulEventsPart4 {
             MemoryLayout.paddingLayout(4)).withName("WorldLoadEvent");
     }
 
+    /** Record WorldFailedEvent: layout, size and field offsets. */
+    public static final class WorldFailedEvent {
+        private WorldFailedEvent() {}
+        public static final long SIZE = 48;
+        public static final long header = 0;
+        public static final long dimension = 16;
+        public static final long reason = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("dimension"),
+            SoulCore.Str.LAYOUT.withName("reason")).withName("WorldFailedEvent");
+    }
+
     /** Record OverloadEvent: layout, size and field offsets. */
     public static final class OverloadEvent {
         private OverloadEvent() {}
@@ -680,12 +694,14 @@ public abstract class SoulEventsPart4 {
     /** Record SpawnLocationEvent: layout, size and field offsets. */
     public static final class SpawnLocationEvent {
         private SpawnLocationEvent() {}
-        public static final long SIZE = 96;
+        public static final long SIZE = 120;
         public static final long header = 0;
         public static final long player = 16;
         public static final long name = 32;
         public static final long new_player = 48;
         public static final long location = 56;
+        public static final long saved_dimension = 96;
+        public static final long not_loaded = 112;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -693,7 +709,10 @@ public abstract class SoulEventsPart4 {
             SoulCore.Str.LAYOUT.withName("name"),
             JAVA_INT.withName("new_player"),
             MemoryLayout.paddingLayout(4),
-            SoulCore.Location.LAYOUT.withName("location")).withName("SpawnLocationEvent");
+            SoulCore.Location.LAYOUT.withName("location"),
+            SoulCore.Str.LAYOUT.withName("saved_dimension"),
+            JAVA_INT.withName("not_loaded"),
+            MemoryLayout.paddingLayout(4)).withName("SpawnLocationEvent");
     }
 
     /** Record ServerCommandEvent: layout, size and field offsets. */

@@ -70,7 +70,7 @@ final class NativeProps {
         static final boolean EVENTS_63 = on(SoulEvents.NAME, SoulEvents.MAJOR, 63);
         static final boolean EVENTS_65 = on(SoulEvents.NAME, SoulEvents.MAJOR, 65);
         static final boolean EVENTS_75 = on(SoulEvents.NAME, SoulEvents.MAJOR, 75);
-        static final boolean EVENTS_80 = on(SoulEvents.NAME, SoulEvents.MAJOR, 80);
+        static final boolean EVENTS_81 = on(SoulEvents.NAME, SoulEvents.MAJOR, 81);
         static final boolean ENTITIES_27 = on(SoulEntities.NAME, SoulEntities.MAJOR, 27);
         static final boolean ENTITIES_28 = on(SoulEntities.NAME, SoulEntities.MAJOR, 28);
         static final boolean BLOCKS_16 = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 16);
@@ -287,9 +287,9 @@ final class NativeProps {
         return Has.EVENTS_75;
     }
 
-    /** Events 1.80: what sets a respawn point, and its place, whether it is forced and what the player is told. */
-    static boolean hasEvents80() {
-        return Has.EVENTS_80;
+    /** Events 1.81: what sets a respawn point, and its place, whether it is forced and what the player is told. */
+    static boolean hasEvents81() {
+        return Has.EVENTS_81;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

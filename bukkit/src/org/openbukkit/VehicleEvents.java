@@ -6,6 +6,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
+import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -14,6 +15,9 @@ import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Vehicle;
 import org.bukkit.event.Event;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.vehicle.VehicleBlockCollisionEvent;
 import org.bukkit.event.vehicle.VehicleCollisionEvent;
 import org.bukkit.event.vehicle.VehicleCreateEvent;
@@ -53,6 +57,7 @@ final class VehicleEvents {
             case SoulEvents.EVENT_VEHICLE_DAMAGE, SoulEvents.EVENT_VEHICLE_DESTROY ->
                 damage(kind, h.reinterpret(SoulEvents.VehicleDamageEvent.SIZE));
             case SoulEvents.EVENT_VEHICLE_MOVE -> move(h.reinterpret(SoulEvents.VehicleMoveEvent.SIZE));
+            case SoulEvents.EVENT_VEHICLE_STEER -> Steer.of(h.reinterpret(SoulEvents.VehicleSteerEvent.SIZE));
             case SoulEvents.EVENT_VEHICLE_UPDATE -> update(h.reinterpret(SoulEvents.VehicleEvent.SIZE));
             case SoulEvents.EVENT_VEHICLE_BLOCK_COLLISION -> block(h.reinterpret(SoulEvents.VehicleBlockEvent.SIZE));
             case SoulEvents.EVENT_VEHICLE_ENTITY_COLLISION ->
@@ -175,5 +180,134 @@ final class VehicleEvents {
                     event.setPickupCancelled(((int) now & SoulEvents.VEHICLE_COLLISION_NO_PICKUP) != 0);
                     event.setCollisionCancelled(((int) now & SoulEvents.VEHICLE_COLLISION_NO_COLLISION) != 0);
                 });
+    }
+
+    /** The step whose listeners run now (under the layer's lock); null outside one. */
+    private static Steer steering;
+
+    /**
+     * Where listeners of a step find its rider or vehicle: Paper has taken the step already, the
+     * server takes it after the event. Null for any other entity, and once a listener moved it.
+     */
+    static Location steppedTo(UUID entity) {
+        Steer s = steering;
+        if (s == null) return null;
+        return entity.equals(s.vehicle) ? s.vehicleAt : entity.equals(s.player.uuid) ? s.riderAt : null;
+    }
+
+    /** A listener moved {@code entity}, or took it off its vehicle: it is where the server says. */
+    static void moved(UUID entity) {
+        VPlayer player = Layer.server.players.get(entity);
+        if (player != null) player.steered = null;
+        Steer s = steering;
+        if (s == null) return;
+        boolean vehicle = entity.equals(s.vehicle);
+        if (vehicle) s.vehicleAt = null;
+        if (vehicle || entity.equals(s.player.uuid)) s.riderAt = null;
+    }
+
+    /**
+     * A step of the vehicle a player steers: Paper's {@code PlayerMoveEvent} of a vehicle packet.
+     * Its {@code from} is where the last event left the player (first the seat, where getting on
+     * put it), its {@code to} the place and look of the vehicle. Cancelling it does not stop the
+     * vehicle, as on Paper: the player goes back to {@code from} until the vehicle seats it again,
+     * and steps count again once its client confirmed that.
+     */
+    private static final class Steer extends Events.State {
+        private final VPlayer player;
+        private final UUID vehicle;
+        private final PlayerMoveEvent event;
+        private final Location to;
+        private Location riderAt;
+        private Location vehicleAt;
+
+        private Steer(MemorySegment e, VPlayer player, UUID vehicle, Location from, Location to, Location riderAt) {
+            super(e);
+            this.player = player;
+            this.to = to;
+            this.riderAt = riderAt;
+            this.vehicle = vehicle;
+            vehicleAt = to;
+            event = new PlayerMoveEvent(player, from.clone(), to.clone());
+            event.setCancelled(cancelled());
+        }
+
+        static Steer of(MemorySegment e) {
+            if (!Events.listens(PlayerMoveEvent.class)) {
+                return null;
+            }
+            VPlayer player = Layer.server.players.get(Events.uuid(e, SoulEvents.VehicleSteerEvent.player));
+            if (player == null) {
+                return null;
+            }
+            Location to = Events.location(e, SoulEvents.VehicleSteerEvent.to);
+            Location from = player.moveEventAt;
+            Location rider = null;
+            UUID vehicle = Events.uuid(e, SoulEvents.VehicleSteerEvent.vehicle);
+            Location at = Events.location(e, SoulEvents.VehicleSteerEvent.from);
+            // Getting on is a teleport as well. A ridden vehicle moves with its rider's steps only.
+            if (from == null
+                    || player.movePacketTo != null
+                    || !vehicle.equals(player.steered)
+                    || at.toVector().distanceSquared(player.steeredTo.toVector()) > 1.0E-6) {
+                rider = player.getLocation();
+                from = rider.clone();
+                player.moveEventAt = from;
+                player.steered = vehicle;
+            }
+            player.steeredTo = to;
+            // Its next move on foot starts where it got off.
+            player.movePacketTo = null;
+            if (!WorldEvents.moved(from, to)) {
+                return null;
+            }
+            if (rider == null) rider = player.getLocation();
+            rider.set(to.getX(), to.getY(), to.getZ());
+            return new Steer(e, player, vehicle, from, to, rider);
+        }
+
+        @Override
+        void adopt(boolean cancelled) {
+            event.setCancelled(cancelled);
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            Steer outer = steering;
+            steering = this;
+            try {
+                Layer.server.pluginManager.call(event, p);
+            } finally {
+                steering = outer;
+            }
+            // Another plugin of the server refused the step, a listener allows it.
+            if (p != EventPriority.MONITOR && cancelled() && !event.isCancelled()) {
+                cancel(false);
+            }
+        }
+
+        @Override
+        void done() {
+            if (cancelled()) {
+                player.steeredTo = Events.location(header, SoulEvents.VehicleSteerEvent.from);
+                return;
+            }
+            if (event.isCancelled()) {
+                player.moveEventAt = event.getFrom().clone();
+                player.teleportSilently(event.getFrom());
+                player.steered = vehicle;
+                return;
+            }
+            player.moveEventAt = to;
+            if (!event.getTo().equals(to)) {
+                Steer outer = steering;
+                steering = this;
+                try {
+                    player.teleport(event.getTo(), PlayerTeleportEvent.TeleportCause.PLUGIN);
+                } finally {
+                    steering = outer;
+                }
+            }
+        }
     }
 }

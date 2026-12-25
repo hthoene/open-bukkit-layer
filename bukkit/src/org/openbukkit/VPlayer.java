@@ -1313,6 +1313,10 @@ public abstract class VPlayer extends VPlayerDisplay
     Location moveEventAt;
     /** Where the last movement packet took the player: a next move from elsewhere was moved by the server. */
     Location movePacketTo;
+    /** The vehicle of the player's last step as its rider; null since it got off or was teleported. */
+    UUID steered;
+    /** Where that step left the vehicle. */
+    Location steeredTo;
     /** The last right click on a block {@code PlayerInteractEvent} told of; null once the item's use after it came. */
     Clicks.Last lastClick;
 

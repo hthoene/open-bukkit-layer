@@ -106,6 +106,10 @@ final class WorldEvents {
         if (kinds.contains(SoulEvents.EVENT_PRE_CREATURE_SPAWN)) {
             kinds.add(SoulEvents.EVENT_ENTITY_SPAWN);
         }
+        // PlayerMoveEvent also comes for who steers a vehicle.
+        if (kinds.contains(SoulEvents.EVENT_PLAYER_MOVE)) {
+            kinds.add(SoulEvents.EVENT_VEHICLE_STEER);
+        }
         // PlayerPickupArrowEvent shares the handler list of PlayerPickupItemEvent (the item kind).
         if (kinds.contains(SoulEvents.EVENT_ENTITY_PICKUP_ITEM)) {
             kinds.add(SoulEvents.EVENT_PLAYER_PICKUP_ARROW);
@@ -1198,12 +1202,16 @@ final class WorldEvents {
         }
     }
 
+    /** Paper fires {@code PlayerMoveEvent} only for a move of more than 1/16 block or a turn of more than 10°. */
+    static boolean moved(Location from, Location to) {
+        return from.getWorld() != to.getWorld()
+                || from.distanceSquared(to) > 1.0 / 256
+                || Math.abs(Location.normalizeYaw(from.getYaw() - to.getYaw()))
+                                + Math.abs(from.getPitch() - to.getPitch())
+                        > 10;
+    }
+
     private static final class Move extends Events.State {
-        /** Paper fires the event only for a move of more than 1/16 block or a turn of more than 10°. */
-        private static final double MIN_MOVE_SQ = 1.0 / 256;
-
-        private static final float MIN_TURN = 10;
-
         private final PlayerMoveEvent event;
         private final VPlayer player;
         /** Where the player was before the packet. */
@@ -1247,8 +1255,7 @@ final class WorldEvents {
                 from = before;
             }
             player.moveEventAt = from;
-            float turn = Math.abs(from.getYaw() - to.getYaw()) + Math.abs(from.getPitch() - to.getPitch());
-            if (from.getWorld() == to.getWorld() && from.distanceSquared(to) <= MIN_MOVE_SQ && turn <= MIN_TURN) {
+            if (!moved(from, to)) {
                 player.cacheLocation(to);
                 return null;
             }

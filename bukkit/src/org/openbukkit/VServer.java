@@ -767,9 +767,9 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public void motd(Component motd) {
         Component m = motd == null ? Component.empty() : motd;
-        var s = Native.scratch();
-        Ctx.check(SoulServer.set_motd(Native.plugin, s.text(Texts.json(m), SoulCore.TEXT_FORMAT_JSON)), "Server.motd");
-        this.motd = m;
+        if (ServerPing.setMotd(m)) {
+            this.motd = m;
+        }
     }
 
     @Override

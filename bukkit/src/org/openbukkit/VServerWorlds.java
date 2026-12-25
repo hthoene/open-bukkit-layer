@@ -167,6 +167,9 @@ public abstract class VServerWorlds extends VServerAccess {
         return out;
     }
 
+    /** {@code world_create_flag::BONUS_CHEST} (since worlds 1.25); an older server ignores it. */
+    private static final int BONUS_CHEST = 128;
+
     /** Opens the world before publishing it to plugins. */
     @Override
     public World createWorld(org.bukkit.WorldCreator creator) {
@@ -251,7 +254,8 @@ public abstract class VServerWorlds extends VServerAccess {
                     SoulWorlds.WorldCreate.flags,
                     SoulWorlds.WORLD_CREATE_FLAG_SEED
                             | base
-                            | (creator.generateStructures() ? 0 : SoulWorlds.WORLD_CREATE_FLAG_NO_STRUCTURES));
+                            | (creator.generateStructures() ? 0 : SoulWorlds.WORLD_CREATE_FLAG_NO_STRUCTURES)
+                            | (creator.bonusChest() ? BONUS_CHEST : 0));
             if (dimensionType != null) {
                 str(arena, spec, SoulWorlds.WorldCreate.dimension_type, dimensionType);
             }

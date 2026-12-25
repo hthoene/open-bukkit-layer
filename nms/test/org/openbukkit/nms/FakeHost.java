@@ -56,9 +56,11 @@ final class FakeHost implements LayerStartSelfTest.CommandHost {
         System.out.println("[NMS] " + message);
     }
 
+    private final Thread serverThread = Thread.currentThread();
+
     @Override
     public boolean isServerThread() {
-        return true;
+        return Thread.currentThread() == serverThread;
     }
 
     /** Entities plugins added to a shadow level, by type. */

@@ -240,13 +240,27 @@ final class EditProbe implements Listener {
         out.put("spawnAt same", answer(() -> cow.spawnAt(cow.getLocation())));
         call(out, "give more than fits", () -> player.give(new ItemStack(Material.EMERALD, 3)));
         player.getInventory().clear();
-        call(out, "give what advances", () -> player.give(new ItemStack(Material.STICK, 3)));
-        call(out, "give", () -> player.give(new ItemStack(Material.BEDROCK, 3)));
+        call(out, "give what advances", () -> give(new ItemStack(Material.STICK, 3)));
+        call(out, "give", () -> give(new ItemStack(Material.BEDROCK, 3)));
         call(out, "give air", () -> player.give(new ItemStack(Material.AIR)));
         call(out, "give a stack too large", () -> player.give(new ItemStack(Material.BEDROCK, 65)));
         call(out, "support", () -> block(0).setType(Material.AIR));
         call(out, "chest", () -> block(1).setType(Material.STONE));
         answers = out;
+    }
+
+    /** Gives a stack; again where Paper's own tick happened to walk the same collection. */
+    private void give(ItemStack stack) {
+        for (int i = 0; ; i++) {
+            try {
+                player.give(stack.clone());
+                return;
+            } catch (java.util.ConcurrentModificationException e) {
+                if (i == 4 || !Bukkit.getName().equals("Paper")) {
+                    throw e;
+                }
+            }
+        }
     }
 
     private static void call(Map<String, Object> out, String name, Runnable call) {

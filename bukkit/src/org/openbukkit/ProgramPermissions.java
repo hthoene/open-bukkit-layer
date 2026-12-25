@@ -21,7 +21,10 @@ import org.openbukkit.jvm.Native;
  * than its own plugin does.
  */
 final class ProgramPermissions extends PermissibleBase {
-    /** Whoever has it is an operator for Bukkit plugins: by default a program of level 1 or higher. */
+    /**
+     * Whoever has it is an operator for Bukkit plugins. Many let an operator do everything, also what
+     * the program's plugin denies, so only that plugin itself gives it: a program's level does not.
+     */
     static final String OPERATOR = "openbukkit.operator";
 
     /** What everybody and what operators have by default, as Bukkit works it out. */
@@ -52,7 +55,8 @@ final class ProgramPermissions extends PermissibleBase {
         super(new ServerOperator() {
             @Override
             public boolean isOp() {
-                return VProgram.asks(id, OPERATOR);
+                // Told each time: without this default every program with a level would have it.
+                return tell(OPERATOR, SoulCommands.PERMISSION_DEFAULT_FALSE) && VProgram.asks(id, OPERATOR);
             }
 
             @Override
@@ -73,6 +77,9 @@ final class ProgramPermissions extends PermissibleBase {
 
     /** One of the server's {@code permission_default}s for a node. */
     static int fallback(String node) {
+        if (node.equals(OPERATOR)) {
+            return SoulCommands.PERMISSION_DEFAULT_FALSE;
+        }
         boolean everybody = Defaults.ALL.everybody.hasPermission(node);
         boolean operators = Defaults.ALL.operators.hasPermission(node);
         if (everybody == operators) {
@@ -87,15 +94,19 @@ final class ProgramPermissions extends PermissibleBase {
             if (TOLD.getOrDefault(node, SoulCommands.PERMISSION_DEFAULT_OP) == fallback) {
                 return true;
             }
-            int status = VProgram.withText(
-                    node.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                    text -> SoulCommands.register_permission(Native.plugin, text, fallback));
-            if (status != SoulCore.STATUS_OK) {
+            if (!tell(node, fallback)) {
                 return false;
             }
             TOLD.put(node, fallback);
             return true;
         }
+    }
+
+    private static boolean tell(String node, int fallback) {
+        return VProgram.withText(
+                        node.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        text -> SoulCommands.register_permission(Native.plugin, text, fallback))
+                == SoulCore.STATUS_OK;
     }
 
     @Override
@@ -153,6 +164,12 @@ final class ProgramPermissions extends PermissibleBase {
     @Override
     public Set<PermissionAttachmentInfo> getEffectivePermissions() {
         var nodes = new LinkedHashMap<String, PermissionAttachmentInfo>();
+        for (PermissionAttachmentInfo info : Defaults.ALL.operators.getEffectivePermissions()) {
+            // Its level gives a program these defaults too, without making it an operator.
+            if (hasPermission(info.getPermission())) {
+                nodes.put(info.getPermission(), info);
+            }
+        }
         PermissibleBase defaults = isOp() ? Defaults.ALL.operators : Defaults.ALL.everybody;
         for (PermissionAttachmentInfo info : defaults.getEffectivePermissions()) {
             nodes.put(info.getPermission(), info);

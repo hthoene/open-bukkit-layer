@@ -9,7 +9,9 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -27,7 +29,7 @@ import org.openbukkit.jvm.Native;
  * instead of the console's. Its messages are the program's output, from any thread; the server
  * drops what comes once the line has ended or the program is closed.
  */
-abstract class VProgram extends VSenders.Trusted {
+public abstract class VProgram extends VSenders.Trusted {
     /** The latest programs: one keeps its sender. */
     private static final int KEPT = 64;
 
@@ -52,6 +54,13 @@ abstract class VProgram extends VSenders.Trusted {
     private int messages;
 
     private long lastMessage;
+    /** Its commands that are queued or run, and what they hold; {@link #before}: the messages before the first. */
+    private int queued;
+
+    private List<Long> holds = new ArrayList<>();
+    private int before;
+    /** The line the command map may run now ({@link #allow}). */
+    private String allowed;
 
     /** The sender of the program {@code id}; null when no line of it runs any more. */
     static VProgram of(long id) {
@@ -85,29 +94,58 @@ abstract class VProgram extends VSenders.Trusted {
 
     /**
      * Lets the end of the program's line wait for a command that runs later; the returned action
-     * ends that. A command that has sent nothing until then probably answers from another thread
-     * (LuckPerms does all its work there): the line waits a little for that.
+     * ends that. The line waits for all of them, also for those the server has no hold left for (a
+     * function with many commands): it would refuse them once the line has ended. When none has sent
+     * anything until then, one probably answers from another thread (LuckPerms does all its work
+     * there): the line waits a little for that. No tick or world waits, only the program's next line.
      */
     Runnable hold() {
-        long hold;
+        long hold = 0;
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment out = arena.allocate(JAVA_LONG);
-            if (SoulCommands.hold_answer(Native.plugin, id, out) != SoulCore.STATUS_OK) {
-                return () -> {};
+            if (SoulCommands.hold_answer(Native.plugin, id, out) == SoulCore.STATUS_OK) {
+                hold = out.get(JAVA_LONG, 0);
             }
-            hold = out.get(JAVA_LONG, 0);
         }
-        int before = messages();
-        return () -> {
-            if (messages() == before) {
-                releaseLater(hold, before, System.nanoTime());
-            } else {
-                SoulCommands.release_answer(Native.plugin, hold);
+        synchronized (this) {
+            if (queued++ == 0) {
+                before = messages;
             }
-        };
+            if (hold != 0) {
+                holds.add(hold);
+            }
+        }
+        return this::ended;
     }
 
-    private void releaseLater(long hold, int before, long since) {
+    /** One of its commands ended; the last one ends the holds of all. */
+    private void ended() {
+        List<Long> held;
+        int first;
+        boolean silent;
+        synchronized (this) {
+            if (--queued > 0) {
+                return;
+            }
+            held = holds;
+            holds = new ArrayList<>();
+            first = before;
+            silent = messages == first;
+        }
+        if (silent && !held.isEmpty()) {
+            releaseLater(held, first, System.nanoTime());
+        } else {
+            release(held);
+        }
+    }
+
+    private static void release(List<Long> held) {
+        for (long hold : held) {
+            SoulCommands.release_answer(Native.plugin, hold);
+        }
+    }
+
+    private void releaseLater(List<Long> held, int before, long since) {
         CompletableFuture.delayedExecutor(CHECK_MILLIS, TimeUnit.MILLISECONDS).execute(() -> {
             boolean over;
             synchronized (this) {
@@ -116,9 +154,9 @@ abstract class VProgram extends VSenders.Trusted {
                         : System.nanoTime() - lastMessage >= QUIET_NANOS;
             }
             if (over) {
-                SoulCommands.release_answer(Native.plugin, hold);
+                release(held);
             } else {
-                releaseLater(hold, before, since);
+                releaseLater(held, before, since);
             }
         });
     }
@@ -131,8 +169,24 @@ abstract class VProgram extends VSenders.Trusted {
         return CommandOrder.run(() -> VanillaDispatch.run(this, "/" + line, false));
     }
 
-    private synchronized int messages() {
-        return messages;
+    /** The command map may run {@code line} once: the server gave the program its command. */
+    void allow(String line) {
+        allowed = line;
+    }
+
+    /**
+     * Whether a line of {@code sender} that reached the command map has to go through the server
+     * first: a program's that a plugin hands to the map itself. Without that it would run commands
+     * its plugin never gave it.
+     */
+    public static boolean unchecked(CommandSender sender, String line) {
+        if (!(sender instanceof VProgram program)) {
+            return false;
+        }
+        @SuppressWarnings("StringEquality")
+        boolean checked = program.allowed == line;
+        program.allowed = null;
+        return !checked;
     }
 
     /** The program gets a message now, from here or from a command of the server. */

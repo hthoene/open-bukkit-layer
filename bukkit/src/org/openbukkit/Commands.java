@@ -315,7 +315,12 @@ final class Commands {
     /** Runs a command line of the command map; false when it has no such command. */
     static boolean dispatch(CommandSender who, String line) {
         try {
-            return CommandOrder.run(() -> Layer.server.commandMap.dispatch(who, line));
+            return CommandOrder.run(() -> {
+                if (who instanceof VProgram program) {
+                    program.allow(line);
+                }
+                return Layer.server.commandMap.dispatch(who, line);
+            });
         } catch (org.bukkit.command.CommandException e) {
             Native.log(
                     SoulCore.LOG_LEVEL_ERROR,

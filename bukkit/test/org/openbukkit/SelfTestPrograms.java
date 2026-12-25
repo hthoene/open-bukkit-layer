@@ -54,6 +54,9 @@ public final class SelfTestPrograms {
     private static final Map<String, Integer> DEFAULTS = Collections.synchronizedMap(new HashMap<>());
     private static volatile boolean operator;
     private static volatile boolean closed;
+    /** The line has no room for another hold. */
+    private static volatile boolean full;
+
     private static final List<String> OUTPUT = Collections.synchronizedList(new ArrayList<>());
     private static final List<String> RUN = Collections.synchronizedList(new ArrayList<>());
     private static volatile int holds;
@@ -110,8 +113,8 @@ public final class SelfTestPrograms {
 
     @SuppressWarnings("unused")
     private static int hold(int plugin, long id, MemorySegment out) {
-        if (closed) {
-            return SoulCore.STATUS_NOT_FOUND;
+        if (closed || full) {
+            return closed ? SoulCore.STATUS_NOT_FOUND : SoulCore.STATUS_LIMIT;
         }
         holds++;
         out.reinterpret(8).set(JAVA_LONG, 0, 9);
@@ -280,9 +283,15 @@ public final class SelfTestPrograms {
         check(refused && !agent.isOp(), "nobody makes a program an operator");
         operator = true;
         check(
-                agent.isOp() && agent.hasPermission("unknown") && !agent.hasPermission("p.noop"),
-                "a program with a level is an operator");
+                !agent.isOp() && agent.hasPermission("unknown") && !agent.hasPermission("p.noop"),
+                "a level gives a program the operators' defaults, but makes it no operator");
+        pm.addPermission(new Permission(ProgramPermissions.OPERATOR, PermissionDefault.TRUE));
+        check(
+                !agent.hasPermission(ProgramPermissions.OPERATOR) && !agent.isOp(),
+                "no Java plugin makes programs operators");
         operator = false;
+        ALLOWED.add(ProgramPermissions.OPERATOR);
+        check(agent.isOp(), "its plugin does");
         ALLOWED.clear();
         DENIED.clear();
     }
@@ -323,6 +332,16 @@ public final class SelfTestPrograms {
             Thread.sleep(10);
         }
         check(holds == 0, "and ends soon after its answer");
+
+        Runnable first = VRemoteConsole.hold(agent);
+        full = true;
+        Runnable second = VRemoteConsole.hold(agent);
+        full = false;
+        agent.sendMessage("answer");
+        first.run();
+        check(holds == 1, "the line waits for a command the server has no hold left for");
+        second.run();
+        check(holds == 0, "and ends with the last command");
     }
 
     private static void commands(CommandSender agent) {
@@ -352,12 +371,15 @@ public final class SelfTestPrograms {
         try {
             Layer.server.dispatchCommand(agent, "heal me");
             Layer.server.dispatchCommand(agent, "/wand");
+            Layer.server.getCommandMap().dispatch(agent, "heal map");
         } finally {
             Ctx.set(previous);
         }
         String as = SoulCommands.SENDER_PROGRAM + " " + ID + " ";
         check(
-                ran.isEmpty() && RUN.equals(List.of(as + "heal me", as + "//wand")),
+                ran.isEmpty() && RUN.equals(List.of(as + "heal me", as + "//wand", as + "heal map")),
                 "a dispatched line runs through the server as the program: " + RUN);
+        Commands.dispatch(agent, "heal me");
+        check(ran.equals(List.of("Agent")), "and the command itself when the server runs it");
     }
 }

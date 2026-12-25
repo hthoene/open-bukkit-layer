@@ -30,7 +30,7 @@ final class SelfTest746 {
 
     private static void signedMessage() {
         UUID id = UUID.randomUUID();
-        var m = PlayerSignedMessage.of(id, "hi", new byte[0], Component.text("hi"));
+        var m = PlayerSignedMessage.unsigned(id, "hi", Component.text("hi"));
         check(m.identity().uuid().equals(id), "signed message: sender identity");
         check(m.message().equals("hi") && !m.isSystem(), "signed message: text, not a system message");
         check(!m.canDelete() && m.signature() == null && m.unsignedContent() == null, "signed message: unsigned");

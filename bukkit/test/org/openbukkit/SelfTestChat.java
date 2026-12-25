@@ -155,6 +155,8 @@ final class SelfTestChat {
         bytes.asSlice(0, signature.length).copyFrom(MemorySegment.ofArray(signature));
         e.set(ADDRESS, SoulEvents.PlayerTextEvent.signature + SoulCore.Bytes.ptr, bytes);
         e.set(JAVA_LONG, SoulEvents.PlayerTextEvent.signature + SoulCore.Bytes.len, signature.length);
+        e.set(JAVA_LONG, SoulEvents.PlayerTextEvent.timestamp, signature.length == 0 ? 0 : 5000);
+        e.set(JAVA_LONG, SoulEvents.PlayerTextEvent.salt, signature.length == 0 ? 0 : -3);
         return e;
     }
 
@@ -227,6 +229,9 @@ final class SelfTestChat {
         check(line(all.get(1).getUniqueId()).contains("them: "), "the reader's line");
         check(line(new UUID(0, 0)).contains("them: "), "the console's line");
         check(kept.get().canDelete() && kept.get().message().equals("hi"), "the message as the player signed it");
+        check(
+                kept.get().timestamp().toEpochMilli() == 5000 && kept.get().salt() == -3,
+                "the time and salt the client signed");
         Thread later = new Thread(() -> org.bukkit.Bukkit.getServer().deleteMessage(kept.get()));
         later.start();
         later.join();
@@ -237,6 +242,9 @@ final class SelfTestChat {
         deleted.clear();
         Events.Chat.of(said(all.get(0), all, receives, new byte[0])).allStages();
         check(kept.get().signature() == null && !kept.get().canDelete(), "an unsigned message has no signature");
+        check(
+                kept.get().timestamp().toEpochMilli() > 5000 && kept.get().salt() == 0,
+                "an unsigned message was written now");
         org.bukkit.Bukkit.getServer().deleteMessage(kept.get());
         check(deleted.isEmpty(), "an unsigned message cannot be deleted");
         HandlerList.unregisterAll(listener);

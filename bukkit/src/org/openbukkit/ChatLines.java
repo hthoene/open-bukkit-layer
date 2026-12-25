@@ -5,6 +5,7 @@ import static java.lang.foreign.ValueLayout.*;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -42,16 +43,20 @@ final class ChatLines {
         return SoulEvents.hostMinor() >= 93;
     }
 
-    /** The signature of the message; empty for an unsigned one and from an older server. */
-    static byte[] signature(MemorySegment e) {
-        if (!signed()) {
-            return new byte[0];
-        }
+    /** What {@code player} wrote, with its signature unless it is unsigned or the server is older. */
+    static PlayerSignedMessage message(MemorySegment e, UUID player, String text, Component decorated) {
         long at = SoulEvents.PlayerTextEvent.signature;
-        long len = e.get(JAVA_LONG, at + SoulCore.Bytes.len);
-        return len == 0
-                ? new byte[0]
-                : e.get(ADDRESS, at + SoulCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+        long len = signed() ? e.get(JAVA_LONG, at + SoulCore.Bytes.len) : 0;
+        if (len == 0) {
+            return PlayerSignedMessage.unsigned(player, text, decorated);
+        }
+        return PlayerSignedMessage.signed(
+                player,
+                text,
+                decorated,
+                e.get(ADDRESS, at + SoulCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE),
+                Instant.ofEpochMilli(e.get(JAVA_LONG, SoulEvents.PlayerTextEvent.timestamp)),
+                e.get(JAVA_LONG, SoulEvents.PlayerTextEvent.salt));
     }
 
     /** Hides the message from every player who is not one of {@code viewers}. */

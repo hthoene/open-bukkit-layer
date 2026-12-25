@@ -996,7 +996,7 @@ final class Events {
             }
             sent = message;
             PlayerSignedMessage signed = API.get() == null
-                    ? PlayerSignedMessage.of(player.getUniqueId(), text, ChatLines.signature(e), message)
+                    ? ChatLines.message(e, player.getUniqueId(), text, message)
                     : PlayerSignedMessage.system(text);
             // As Paper: a player's line comes asynchronously, a plugin's (Player.chat) on its thread.
             boolean async = API.get() == null;

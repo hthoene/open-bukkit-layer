@@ -961,7 +961,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     /** Record PlayerTextEvent: layout, size and field offsets. */
     public static final class PlayerTextEvent {
         private PlayerTextEvent() {}
-        public static final long SIZE = 128;
+        public static final long SIZE = 144;
         public static final long header = 0;
         public static final long player = 16;
         public static final long name = 32;
@@ -971,6 +971,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final long receives = 88;
         public static final long renderer_out = 104;
         public static final long signature = 112;
+        public static final long timestamp = 128;
+        public static final long salt = 136;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -981,7 +983,9 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             SoulCore.Items.LAYOUT.withName("recipients"),
             SoulCore.Items.LAYOUT.withName("receives"),
             ADDRESS.withName("renderer_out"),
-            SoulCore.Bytes.LAYOUT.withName("signature")).withName("PlayerTextEvent");
+            SoulCore.Bytes.LAYOUT.withName("signature"),
+            JAVA_LONG.withName("timestamp"),
+            JAVA_LONG.withName("salt")).withName("PlayerTextEvent");
     }
 
     /** Record ChatRendererOut: layout, size and field offsets. */

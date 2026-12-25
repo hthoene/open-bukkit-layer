@@ -13,25 +13,32 @@ import net.kyori.adventure.text.Component;
  * for one whose text no decoration changed.
  */
 record PlayerSignedMessage(
-        Identity identity, Instant timestamp, String message, Signature signature, Component unsignedContent)
+        Identity identity, Instant timestamp, long salt, String message, Signature signature, Component unsignedContent)
         implements SignedMessage {
-    /** The message of {@code player}; {@code signature} is empty for an unsigned one. */
-    static PlayerSignedMessage of(UUID player, String message, byte[] signature, Component decorated) {
+    /** The signed message of {@code player}, shown as {@code decorated}. */
+    static PlayerSignedMessage signed(
+            UUID player, String message, Component decorated, byte[] signature, Instant timestamp, long salt) {
         return new PlayerSignedMessage(
                 Identity.identity(player),
-                Instant.now(),
+                timestamp,
+                salt,
                 message,
-                signature.length == 0 ? null : SignedMessage.signature(signature),
-                decorated.equals(Component.text(message)) ? null : decorated);
+                SignedMessage.signature(signature),
+                changed(message, decorated));
+    }
+
+    /** The unsigned message of {@code player}: written now, without salt, as in Vanilla. */
+    static PlayerSignedMessage unsigned(UUID player, String message, Component decorated) {
+        return new PlayerSignedMessage(
+                Identity.identity(player), Instant.now(), 0, message, null, changed(message, decorated));
+    }
+
+    private static Component changed(String message, Component decorated) {
+        return decorated.equals(Component.text(message)) ? null : decorated;
     }
 
     /** A line a plugin lets a player say ({@code Player.chat}): a system message, as on Paper. */
     static PlayerSignedMessage system(String message) {
-        return new PlayerSignedMessage(Identity.nil(), Instant.now(), message, null, null);
-    }
-
-    @Override
-    public long salt() {
-        return 0;
+        return new PlayerSignedMessage(Identity.nil(), Instant.now(), 0, message, null, null);
     }
 }

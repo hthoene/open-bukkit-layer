@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
 import org.bukkit.plugin.Plugin;
 import org.openbukkit.abi.SoulCore;
@@ -47,6 +48,7 @@ public final class SelfTestProtection {
     private static final UUID PLAYER = new UUID(1, 2);
     private static final UUID COW = new UUID(3, 4);
     private static final int COW_KEY = 42;
+    private static final int CHEST_STATE = 4711;
     private static final int REFUSED = 3;
     private static final int FAILING = 5;
     private static final int NEEDS_WORLD = 7;
@@ -61,6 +63,11 @@ public final class SelfTestProtection {
     private static boolean noWait;
     /** The last question's record. */
     private static MemorySegment asked;
+
+    /** The block and the kind of entity the provider was told last. */
+    private static Object toldBlock;
+
+    private static Object toldType;
 
     private static int heardKind;
 
@@ -300,6 +307,13 @@ public final class SelfTestProtection {
         @SuppressWarnings("unchecked")
         var known = (Map<String, Integer>) keys.get(null);
         known.put("minecraft:cow", COW_KEY);
+        // The way back, for the provider: this host has no names of keys and block states.
+        var remember = Api.class.getDeclaredMethod("remember", int.class, String.class);
+        remember.setAccessible(true);
+        remember.invoke(null, COW_KEY, "minecraft:cow");
+        var states = Materials.class.getDeclaredField("BY_STATE");
+        states.setAccessible(true);
+        ((Material[]) states.get(null))[CHEST_STATE] = Material.CHEST;
         host();
 
         // By reflection: what a provider is told may grow.
@@ -308,6 +322,8 @@ public final class SelfTestProtection {
                 new Class<?>[] {NativeServices.Protection.class},
                 (proxy, method, a) -> {
                     int x = (int) a[3];
+                    toldBlock = a[7];
+                    toldType = a[8];
                     if (x == FAILING) {
                         throw new IllegalStateException("the regions are broken");
                     }
@@ -361,15 +377,19 @@ public final class SelfTestProtection {
                 "protection: a provider that fails refuses, on " + where);
 
         VBlockData chest =
-                (VBlockData) Impl.constructor(VBlockData.class, int.class).invoke(4711);
+                (VBlockData) Impl.constructor(VBlockData.class, int.class).invoke(CHEST_STATE);
         check(
                 protection.may(PLAYER, Action.INTERACT, new Location(world, 1, 64, 0), chest)
-                        && asked.get(JAVA_INT, SoulServices.ProtectionQuery.state) == 4711,
+                        && asked.get(JAVA_INT, SoulServices.ProtectionQuery.state) == CHEST_STATE
+                        && toldBlock == Material.CHEST
+                        && toldType == null,
                 "protection: the question names the block, on " + where);
         check(
                 protection.may(PLAYER, Action.DAMAGE, new Location(world, 1, 64, 0), EntityType.COW, COW)
                         && asked.get(JAVA_INT, SoulServices.ProtectionQuery.entity_type) == COW_KEY
-                        && asked.get(JAVA_LONG, SoulServices.ProtectionQuery.target) == 3,
+                        && asked.get(JAVA_LONG, SoulServices.ProtectionQuery.target) == 3
+                        && toldBlock == null
+                        && toldType == EntityType.COW,
                 "protection: the question names the entity, on " + where);
 
         // Corners in any order: x 1 to 5, 60 blocks, 12 of them refused and 12 the provider fails at.

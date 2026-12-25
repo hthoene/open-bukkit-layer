@@ -417,6 +417,9 @@ final class Events {
             if (followed != null) {
                 for (Followed f : followed) f.read();
             }
+            if (shared != null) {
+                for (Shared<?> s : shared) s.read();
+            }
             if (left == null) {
                 stage(p);
             } else {
@@ -426,6 +429,21 @@ final class Events {
             if (followed != null) {
                 for (Followed f : followed) f.keepNow();
             }
+            if (shared != null) {
+                for (Shared<?> s : shared) s.keepNow();
+            }
+        }
+
+        /** The values {@link #share} names; null for none. */
+        private java.util.List<Shared<?>> shared;
+
+        /** A text or stacks other plugins of the server set too; {@link #stage} writes it back. */
+        final <T> Shared<T> share(Shared<T> value) {
+            if (shared == null) {
+                shared = new java.util.ArrayList<>(2);
+            }
+            shared.add(value);
+            return value;
         }
 
         /** The values {@link #follow} names; null for none. */
@@ -578,7 +596,7 @@ final class Events {
             case SoulEvents.EVENT_PLAYER_CHANGE_WORLD ->
                 ChangedWorld.of(header.reinterpret(SoulEvents.PlayerWorldEvent.SIZE));
             case SoulEvents.EVENT_PLAYER_PLUGIN_MESSAGE ->
-                PluginMessage.of(header.reinterpret(SoulEvents.PluginMessageEvent.SIZE));
+                PluginMessages.of(header.reinterpret(SoulEvents.PluginMessageEvent.SIZE));
             default -> WorldEvents.create(kind, header);
         };
     }
@@ -676,6 +694,8 @@ final class Events {
         /** A pre-login event refused the player: final, the later stages run no listener. */
         private boolean preDenied;
 
+        private Shared<Component> message;
+
         Login(MemorySegment e) {
             super(e);
             UUID id = uuid(e, SoulEvents.LoginEvent.player);
@@ -722,6 +742,13 @@ final class Events {
             player.loginAddress(socket);
             String hostname = PreLogin.hostname(e);
             login = new PlayerLoginEvent(player, hostname.isEmpty() ? address : hostname, inet, inet);
+            message = share(Shared.message(
+                    e,
+                    SoulEvents.LoginEvent.message,
+                    SoulEvents.LoginEvent.message_out,
+                    login::kickMessage,
+                    c -> login.kickMessage(c == null ? Component.empty() : c),
+                    login.kickMessage()));
             if (preDenied) {
                 // On Paper a refused pre-login ends the login: no later check or event lets it in.
                 return;
@@ -758,7 +785,6 @@ final class Events {
                 return;
             }
             boolean wasAllowed = login.getResult() == PlayerLoginEvent.Result.ALLOWED;
-            Component before = login.kickMessage();
             Layer.server.pluginManager.call(login, p);
             // As Paper: the configuration phase's events come after the whole login event.
             if (p == EventPriority.MONITOR && login.getResult() == PlayerLoginEvent.Result.ALLOWED) {
@@ -786,14 +812,13 @@ final class Events {
                 }
             }
             boolean allowed = login.getResult() == PlayerLoginEvent.Result.ALLOWED;
-            if (allowed != wasAllowed || (!allowed && !before.equals(login.kickMessage()))) {
+            if (allowed != wasAllowed) {
                 cancel(!allowed);
                 if (!allowed) {
-                    setText(
-                            header.get(ADDRESS, SoulEvents.LoginEvent.message_out),
-                            Texts.json(login.kickMessage()),
-                            SoulCore.TEXT_FORMAT_JSON);
+                    message.send(login.kickMessage());
                 }
+            } else if (!allowed) {
+                message.write();
             }
         }
 
@@ -810,7 +835,7 @@ final class Events {
     private static final class Join extends State {
         private final PlayerJoinEvent event;
         private final Component denied;
-        private Component message;
+        private final Shared<Component> message;
 
         Join(MemorySegment e) {
             super(e);
@@ -826,8 +851,14 @@ final class Events {
                 // not readable here; the first move tells it
             }
             player.resetCompassTarget();
-            message = fromJson(str(e, SoulEvents.PlayerJoinEvent.message));
-            event = new PlayerJoinEvent(player, message);
+            event = new PlayerJoinEvent(player, fromJson(str(e, SoulEvents.PlayerJoinEvent.message)));
+            message = share(Shared.message(
+                    e,
+                    SoulEvents.PlayerJoinEvent.message,
+                    SoulEvents.PlayerJoinEvent.message_out,
+                    event::joinMessage,
+                    event::joinMessage,
+                    event.joinMessage()));
             player.registerChannels();
             Layer.server.sendLinks(player);
         }
@@ -846,14 +877,7 @@ final class Events {
                 }
             }
             Layer.server.pluginManager.call(event, p);
-            Component now = event.joinMessage();
-            if (now != message) {
-                message = now;
-                setText(
-                        header.get(ADDRESS, SoulEvents.PlayerJoinEvent.message_out),
-                        now == null ? "" : Texts.json(now),
-                        SoulCore.TEXT_FORMAT_JSON);
-            }
+            message.write();
         }
 
         @Override
@@ -873,70 +897,6 @@ final class Events {
         }
     }
 
-    /** A plugin message from a client: to the plugins registered for its channel (Bukkit's {@code Messenger}). */
-    private static final class PluginMessage extends State {
-        private final Player player;
-        private final String channel;
-        private final byte[] data;
-
-        private PluginMessage(MemorySegment e, Player player, String channel, byte[] data) {
-            super(e);
-            this.player = player;
-            this.channel = channel;
-            this.data = data;
-        }
-
-        static PluginMessage of(MemorySegment e) {
-            Player player = Layer.server.getPlayer(uuid(e, SoulEvents.PluginMessageEvent.player));
-            if (player == null) {
-                return null;
-            }
-            MemorySegment bytes = e.asSlice(SoulEvents.PluginMessageEvent.data, SoulCore.Bytes.SIZE);
-            long len = bytes.get(JAVA_LONG, SoulCore.Bytes.len);
-            byte[] data = bytes.get(ADDRESS, SoulCore.Bytes.ptr)
-                    .reinterpret(len)
-                    .toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
-            return new PluginMessage(e, player, str(e, SoulEvents.PluginMessageEvent.channel), data);
-        }
-
-        @Override
-        void stage(EventPriority p) {
-            if (p != EventPriority.LOWEST) {
-                return;
-            }
-            boolean register = channel.equals("minecraft:register");
-            if (register || channel.equals("minecraft:unregister")) {
-                // As CraftBukkit: the client names the channels it listens on, NUL-separated; a
-                // name that is no channel or one past the limit ends the connection.
-                if (!(player instanceof org.bukkit.craftbukkit.entity.CraftPlayer cp)) {
-                    return;
-                }
-                for (String c : new String(data, java.nio.charset.StandardCharsets.UTF_8).split("\0")) {
-                    if (c.isEmpty()) {
-                        continue;
-                    }
-                    try {
-                        if (register) {
-                            cp.addChannel(c);
-                        } else {
-                            cp.removeChannel(c);
-                        }
-                    } catch (RuntimeException ex) {
-                        String what = register ? "REGISTER" : "UNREGISTER";
-                        Layer.server
-                                .getLogger()
-                                .warning("Couldn't " + what.toLowerCase(java.util.Locale.ROOT) + " a plugin channel of "
-                                        + player.getName() + ": " + ex.getMessage());
-                        player.kick(net.kyori.adventure.text.Component.text("Invalid payload " + what + "!"));
-                        return;
-                    }
-                }
-                return;
-            }
-            Layer.server.getMessenger().dispatchIncomingMessage(player, channel, data);
-        }
-    }
-
     /** Only the quit listeners on the callback thread still have the player's live world view. */
     private static final ScopedValue<VPlayer> QUITTING = ScopedValue.newInstance();
 
@@ -947,7 +907,7 @@ final class Events {
     private static final class Quit extends State {
         private final PlayerQuitEvent event;
         private final VPlayer player;
-        private Component message;
+        private final Shared<Component> message;
 
         private Quit(MemorySegment e, VPlayer player) {
             super(e);
@@ -957,10 +917,17 @@ final class Events {
                 NmsMode.dropPluginMenu(
                         player.getUniqueId(), org.bukkit.event.inventory.InventoryCloseEvent.Reason.CANT_USE, false);
             }
-            message = fromJson(str(e, SoulEvents.PlayerJoinEvent.message));
+            Component left = fromJson(str(e, SoulEvents.PlayerJoinEvent.message));
             event = player.kicked
                     ? new PlayerQuitEvent(player, player.kickLeaveMessage, PlayerQuitEvent.QuitReason.KICKED)
-                    : new PlayerQuitEvent(player, message, PlayerQuitEvent.QuitReason.DISCONNECTED);
+                    : new PlayerQuitEvent(player, left, PlayerQuitEvent.QuitReason.DISCONNECTED);
+            message = share(Shared.message(
+                    e,
+                    SoulEvents.PlayerJoinEvent.message,
+                    SoulEvents.PlayerJoinEvent.message_out,
+                    event::quitMessage,
+                    event::quitMessage,
+                    left));
             player.beginQuit();
             player.quitCalled = true;
             player.leaving = true;
@@ -975,14 +942,7 @@ final class Events {
         void stage(EventPriority p) {
             try {
                 ScopedValue.where(QUITTING, player).run(() -> Layer.server.pluginManager.call(event, p));
-                Component now = event.quitMessage();
-                if (now != message) {
-                    message = now;
-                    setText(
-                            header.get(ADDRESS, SoulEvents.PlayerJoinEvent.message_out),
-                            now == null ? "" : Texts.json(now),
-                            SoulCore.TEXT_FORMAT_JSON);
-                }
+                message.write();
             } catch (Throwable failure) {
                 done();
                 throw failure;
@@ -1022,11 +982,15 @@ final class Events {
 
         private final VPlayer player;
         private final AsyncChatEvent event;
-        private final Component original;
+        /** The message as the server's event holds it, as far as the layer knows. */
+        private Component sent;
         /** The viewers the event started with: every player and the console. */
         private Set<Audience> everyone;
 
         private Set<Player> legacyRecipients;
+        /** The format of the old chat events, when they changed the line; else null. */
+        private String legacyFormat;
+
         private String legacyLine;
 
         /** The line is input for the player's conversation: no chat event, nobody sees it (as on Bukkit). */
@@ -1040,7 +1004,6 @@ final class Events {
             if (conversing) {
                 cancel(true);
                 Layer.server.scheduler.onMain(() -> player.conversations.accept(text));
-                original = null;
                 event = null;
                 return;
             }
@@ -1053,6 +1016,7 @@ final class Events {
                     message = decorate.result();
                 }
             }
+            sent = message;
             // As Paper: a player's line comes asynchronously, a plugin's (Player.chat) on its thread.
             boolean async = API.get() == null;
             boolean asyncLegacy = listens(AsyncPlayerChatEvent.class);
@@ -1088,6 +1052,7 @@ final class Events {
                 if (!format.equals("<%1$s> %2$s")
                         || !line.equals(text)
                         || recipients.size() != Layer.server.players.size()) {
+                    legacyFormat = format;
                     legacyLine = String.format(format, player.getDisplayName(), line);
                     legacyRecipients = recipients;
                 }
@@ -1095,7 +1060,6 @@ final class Events {
                     message = Component.text(line);
                 }
             }
-            original = message;
             Set<Audience> viewers = new LinkedHashSet<>(Layer.server.joinOrder);
             viewers.add(Layer.server.console);
             everyone = Set.copyOf(viewers);
@@ -1108,6 +1072,31 @@ final class Events {
                     message,
                     new PlayerSignedMessage(player.getUniqueId(), text));
             event.setCancelled(cancelled());
+            follow(e, JAVA_LONG, SoulEvents.PlayerTextEvent.text, start -> changed());
+        }
+
+        /** Another plugin of the server set the text, which the server hands on without its style. */
+        private void changed() {
+            String now = str(header, SoulEvents.PlayerTextEvent.text);
+            if (now.equals(PLAIN.serialize(sent))) {
+                return;
+            }
+            sent = Component.text(now);
+            event.message(sent);
+            if (legacyLine != null) {
+                legacyLine = String.format(legacyFormat, player.getDisplayName(), now);
+            }
+        }
+
+        private static final net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer PLAIN =
+                net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
+
+        private void sendMessage() {
+            sent = event.message();
+            setText(
+                    header.get(ADDRESS, SoulEvents.PlayerTextEvent.text_out),
+                    Texts.json(sent),
+                    SoulCore.TEXT_FORMAT_JSON);
         }
 
         static Chat of(MemorySegment e) {
@@ -1141,6 +1130,9 @@ final class Events {
                 finish();
             } else if (p != EventPriority.MONITOR) {
                 cancel(event.isCancelled());
+                if (!event.message().equals(sent)) {
+                    sendMessage();
+                }
             }
         }
 
@@ -1170,17 +1162,14 @@ final class Events {
             // Viewers removed or added (shadow mutes, ignore lists, staff chat): each viewer
             // gets its own line, only the ones that are left.
             boolean allViewers = event.viewers().size() == everyone.size() && everyone.containsAll(event.viewers());
-            if (!rendered && legacyLine == null && allViewers && event.message().equals(original)) {
+            if (!rendered && legacyLine == null && allViewers && event.message().equals(sent)) {
                 cancel(false);
                 return;
             }
             if (!rendered && legacyLine == null && allViewers) {
                 // Only the text changed: the server shows it in the player's own chat line.
                 cancel(false);
-                setText(
-                        header.get(ADDRESS, SoulEvents.PlayerTextEvent.text_out),
-                        Texts.json(event.message()),
-                        SoulCore.TEXT_FORMAT_JSON);
+                sendMessage();
                 return;
             }
             Set<Audience> viewers = new LinkedHashSet<>(event.viewers());
@@ -1232,13 +1221,21 @@ final class Events {
     private static final class CommandLine extends State {
         private final VPlayer player;
         private final PlayerCommandPreprocessEvent event;
-        private String line;
+        /** The command line without its slash. */
+        private final Shared<String> line;
 
         private CommandLine(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
-            line = "/" + str(e, SoulEvents.PlayerTextEvent.text);
-            event = new PlayerCommandPreprocessEvent(player, line, new HashSet<>(Layer.server.players.values()));
+            String text = str(e, SoulEvents.PlayerTextEvent.text);
+            event = new PlayerCommandPreprocessEvent(player, "/" + text, new HashSet<>(Layer.server.players.values()));
+            line = share(Shared.text(
+                    e,
+                    SoulEvents.PlayerTextEvent.text,
+                    SoulEvents.PlayerTextEvent.text_out,
+                    this::commandLine,
+                    now -> event.setMessage("/" + now),
+                    text));
             event.setCancelled(cancelled());
         }
 
@@ -1262,26 +1259,16 @@ final class Events {
             if (event.isCancelled()) {
                 return;
             }
-            if (!event.getMessage().equals(line)) {
-                line = event.getMessage();
-                setText(
-                        header.get(ADDRESS, SoulEvents.PlayerTextEvent.text_out),
-                        line.startsWith("/") ? line.substring(1) : line,
-                        SoulCore.TEXT_FORMAT_PLAIN);
-            }
+            line.write();
             if (p == EventPriority.HIGHEST) {
-                String commandLine = line.startsWith("/") ? line.substring(1) : line;
+                String commandLine = commandLine();
                 String label = commandLine.split(" ", 2)[0].toLowerCase(Locale.ROOT);
                 Command command = Layer.server.commandMap.getCommand(label);
                 // A command the player may not use is not in its tree, as on Paper: the server
                 // answers it as an unknown command.
                 String blocked = VanillaDispatch.blockedLabel(label);
                 if (blocked != null) {
-                    line = "/" + VanillaDispatch.relabel(commandLine, blocked);
-                    setText(
-                            header.get(ADDRESS, SoulEvents.PlayerTextEvent.text_out),
-                            line.substring(1),
-                            SoulCore.TEXT_FORMAT_PLAIN);
+                    line.send(VanillaDispatch.relabel(commandLine, blocked));
                 } else if (command != null && command.testPermissionSilent(player)) {
                     cancel(true);
                     Commands.runAsPlayer(player, commandLine);
@@ -1299,9 +1286,13 @@ final class Events {
         private void decorate(String commandLine) {
             String now = decorateCommand(player, commandLine);
             if (now != null) {
-                line = "/" + now;
-                setText(header.get(ADDRESS, SoulEvents.PlayerTextEvent.text_out), now, SoulCore.TEXT_FORMAT_PLAIN);
+                line.send(now);
             }
+        }
+
+        private String commandLine() {
+            String message = event.getMessage();
+            return message.startsWith("/") ? message.substring(1) : message;
         }
     }
 

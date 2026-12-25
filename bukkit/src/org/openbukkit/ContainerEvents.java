@@ -90,20 +90,6 @@ final class ContainerEvents {
         return stack == null || stack.isEmpty() ? null : stack;
     }
 
-    /** Writes a changed stack into a stack handle field (a new handle the host takes). */
-    static Runnable stackBack(
-            MemorySegment e, long offset, java.util.function.Supplier<ItemStack> now, ItemStack first) {
-        ItemStack[] written = {first == null ? ItemStack.empty() : first.clone()};
-        return () -> {
-            ItemStack s = now.get();
-            ItemStack v = s == null ? ItemStack.empty() : s;
-            if (!VItemStack.unchanged(v, written[0])) {
-                written[0] = v.clone();
-                e.set(JAVA_LONG, offset, v.isEmpty() ? SoulCore.ITEM_STACK_EMPTY : Api.stack(VItemStack.snbt(v)));
-            }
-        };
-    }
-
     private static Events.State smelt(MemorySegment e) {
         VWorld w = world(e, SoulEvents.SmeltEvent.world);
         if (w == null || !Events.listens(FurnaceSmeltEvent.class)) {
@@ -113,7 +99,8 @@ final class ContainerEvents {
         ItemStack result = WorldEvents.stack(e, SoulEvents.SmeltEvent.result);
         FurnaceSmeltEvent event = new FurnaceSmeltEvent(
                 block, WorldEvents.stack(e, SoulEvents.SmeltEvent.input), result, CookEvents.cooking(e));
-        return EventStates.Fire.of(e, event, stackBack(e, SoulEvents.SmeltEvent.result, event::getResult, result));
+        return EventStates.Fire.of(e, event)
+                .shares(Shared.stack(e, SoulEvents.SmeltEvent.result, event::getResult, event::setResult, result));
     }
 
     private static Events.State burn(MemorySegment e) {
@@ -180,23 +167,30 @@ final class ContainerEvents {
         if (!(block.getState() instanceof org.bukkit.block.BrewingStand stand)) {
             return null;
         }
+        List<ItemStack> results = results(e);
+        BrewerInventory inventory = stand.getInventory();
+        BrewEvent event = new BrewEvent(block, inventory, results, stand.getFuelLevel());
+        return EventStates.Fire.of(e, event)
+                .shares(Shared.stacks(
+                        e,
+                        SoulEvents.BrewEvent.results,
+                        new Shared.Ends<>(
+                                () -> results(e),
+                                event::getResults,
+                                now -> Shared.replace(event.getResults(), now),
+                                now -> WorldEvents.setStacks(
+                                        e.get(ADDRESS, SoulEvents.BrewEvent.results_out), now, true))));
+    }
+
+    /** The results of the three slots. */
+    private static List<ItemStack> results(MemorySegment e) {
         List<ItemStack> results = new ArrayList<>();
         int n = WorldEvents.count(e, SoulEvents.BrewEvent.results);
         MemorySegment data = WorldEvents.items(e, SoulEvents.BrewEvent.results, 8);
         for (int i = 0; i < n; i++) {
             results.add(VItemStack.fromSnbt(Api.snbt(data.getAtIndex(JAVA_LONG, i))));
         }
-        List<ItemStack> before = new ArrayList<>();
-        results.forEach(r -> before.add(r.clone()));
-        BrewerInventory inventory = stand.getInventory();
-        BrewEvent event = new BrewEvent(block, inventory, results, stand.getFuelLevel());
-        return EventStates.Fire.of(e, event, () -> {
-            if (!VItemStack.unchanged(event.getResults(), before)) {
-                WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BrewEvent.results_out), event.getResults(), true);
-                before.clear();
-                event.getResults().forEach(r -> before.add(r == null ? null : r.clone()));
-            }
-        });
+        return results;
     }
 
     /** The inventory at a position: a container block's, else that of the cart or boat there, else the hopper minecart's. */
@@ -318,7 +312,8 @@ final class ContainerEvents {
         if (!NativeProps.hasEvents53()) {
             return EventStates.Fire.of(e, move);
         }
-        return EventStates.Fire.of(e, move, stackBack(e, SoulEvents.ItemMoveEvent.item, move::getItem, item));
+        return EventStates.Fire.of(e, move)
+                .shares(Shared.stack(e, SoulEvents.ItemMoveEvent.item, move::getItem, move::setItem, item));
     }
 
     /** The first slot of an inventory holding a stack like this one; -1 for none. */
@@ -407,13 +402,14 @@ final class ContainerEvents {
     private static final class AnvilPrepare extends Events.State {
         private final VMenuViews.Anvil view;
         private final PrepareAnvilEvent event;
-        private final Runnable result;
+        private final Shared<ItemStack> result;
 
         private AnvilPrepare(MemorySegment e, VMenuViews.Anvil view, ItemStack result) {
             super(e);
             this.view = view;
             this.event = new PrepareAnvilEvent(view, result);
-            this.result = stackBack(e, SoulEvents.AnvilPrepareEvent.result, event::getResult, result);
+            this.result = share(Shared.stack(
+                    e, SoulEvents.AnvilPrepareEvent.result, event::getResult, s -> event.setResult(result(s)), result));
         }
 
         static AnvilPrepare of(MemorySegment e) {
@@ -437,7 +433,7 @@ final class ContainerEvents {
                 Events.inMenuEvent = was;
             }
             if (p != EventPriority.MONITOR) {
-                result.run();
+                result.write();
             }
         }
     }

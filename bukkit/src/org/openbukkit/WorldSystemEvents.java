@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
@@ -165,7 +164,6 @@ final class WorldSystemEvents {
         var context =
                 new org.bukkit.loot.LootContext.Builder(at).lootedEntity(player).build();
         List<ItemStack> loot = WorldEvents.stacks(e, SoulEvents.LootEvent.drops);
-        List<ItemStack> before = BlockSystemEvents.copy(loot);
         var event = new LootGenerateEvent(
                 w,
                 player,
@@ -174,11 +172,9 @@ final class WorldSystemEvents {
                 context,
                 loot,
                 false);
-        return EventStates.Fire.of(e, event, () -> {
-            if (!VItemStack.unchanged(event.getLoot(), before)) {
-                WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.LootEvent.drops_out), event.getLoot());
-            }
-        });
+        return EventStates.Fire.of(e, event)
+                .shares(Shared.stacks(
+                        e, SoulEvents.LootEvent.drops, SoulEvents.LootEvent.drops_out, event::getLoot, event::setLoot));
     }
 
     /** Set while Server.setRespawnWorld moves the respawn world: Paper fires no SpawnChangeEvent there. */
@@ -224,14 +220,14 @@ final class WorldSystemEvents {
         CommandSender sender = player != null ? player : Layer.server.getConsoleSender();
         String value = str(e, SoulEvents.GameRuleEvent.value);
         var event = new WorldGameRuleChangeEvent(w, sender, rule, value);
-        return EventStates.Fire.of(e, event, () -> {
-            if (!value.equals(event.getValue())) {
-                Events.setText(
-                        e.get(ADDRESS, SoulEvents.GameRuleEvent.value_out),
-                        event.getValue(),
-                        org.openbukkit.abi.SoulCore.TEXT_FORMAT_PLAIN);
-            }
-        });
+        return EventStates.Fire.of(e, event)
+                .shares(Shared.text(
+                        e,
+                        SoulEvents.GameRuleEvent.value,
+                        SoulEvents.GameRuleEvent.value_out,
+                        event::getValue,
+                        event::setValue,
+                        value));
     }
 
     /** {@code /whitelist on|off}, or another plugin; {@code Server.setWhitelist} fires its own. */

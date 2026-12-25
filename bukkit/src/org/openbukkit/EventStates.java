@@ -191,6 +191,9 @@ final class EventStates {
         private final boolean cancellable;
 
         private final Runnable after;
+        /** What {@link #shares} names, written after each stage before {@code MONITOR}; null for none. */
+        private List<Shared<?>> written;
+
         private Runnable done;
         /** Whether an event after a cancelled one is not fired any further (Paper fires it only after one that went through). */
         private boolean chain;
@@ -265,6 +268,15 @@ final class EventStates {
             return follows(java.lang.foreign.ValueLayout.JAVA_INT, at, v -> set.accept(v != 0));
         }
 
+        /** {@link #share}, written back after each stage. */
+        Fire shares(Shared<?> value) {
+            if (written == null) {
+                written = new java.util.ArrayList<>(2);
+            }
+            written.add(share(value));
+            return this;
+        }
+
         /** The events each speak for a part of the action: one that is cancelled leaves the others and the header. */
         Fire apart() {
             this.apart = true;
@@ -316,7 +328,7 @@ final class EventStates {
          */
         @Override
         void allStages() {
-            if (inTurn && after == null && events.size() > 1) {
+            if (inTurn && after == null && written == null && events.size() > 1) {
                 boolean cancelled = false;
                 for (int i = 0; i < events.size(); i++) {
                     if (chain && cancelled) {
@@ -338,7 +350,7 @@ final class EventStates {
                 done();
                 return;
             }
-            if (events.size() != 1 || after != null) {
+            if (events.size() != 1 || after != null || written != null) {
                 super.allStages();
                 return;
             }
@@ -411,6 +423,9 @@ final class EventStates {
                 }
                 if (after != null) {
                     after.run();
+                }
+                if (written != null) {
+                    for (Shared<?> s : written) s.write();
                 }
             }
         }

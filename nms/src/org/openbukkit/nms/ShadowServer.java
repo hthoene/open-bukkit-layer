@@ -493,6 +493,27 @@ final class ShadowServer extends DedicatedServer {
         return range;
     }
 
+    /** As Mojang's, with Soulshale's operators and spawn protection ({@code ServerLevel.mayInteract}). */
+    @Override
+    public boolean isUnderSpawnProtection(
+            net.minecraft.server.level.ServerLevel level,
+            net.minecraft.core.BlockPos pos,
+            net.minecraft.world.entity.player.Player player) {
+        var spawn = level.getRespawnData();
+        if (!level.dimension().equals(spawn.dimension())) {
+            return false;
+        }
+        org.bukkit.Server server = (org.bukkit.Server) Nms.host().bukkitServer();
+        int radius = server.getSpawnRadius();
+        return radius > 0
+                && Math.max(
+                                Math.abs(pos.getX() - spawn.pos().getX()),
+                                Math.abs(pos.getZ() - spawn.pos().getZ()))
+                        <= radius
+                && Nms.host().opLevel(player.getUUID()) == 0
+                && !server.getOperators().isEmpty();
+    }
+
     /** There is no {@code WorldData}: the respawn dimension is the overworld ({@code createCommandSourceStack}). */
     @Override
     public net.minecraft.server.level.ServerLevel findRespawnDimension() {

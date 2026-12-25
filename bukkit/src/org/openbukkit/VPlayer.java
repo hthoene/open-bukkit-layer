@@ -929,33 +929,6 @@ public abstract class VPlayer extends VPlayerDisplay
         set(SoulEntities.PROP_PLAYER_SLEEPING_IGNORED, ignored ? 1 : 0);
     }
 
-    /** Bukkit's compass target; null: the world spawn. Kept by the layer, not sent to the client. */
-    private volatile org.bukkit.Location compassTarget;
-
-    /** A block position, as Paper keeps it. */
-    @Override
-    public void setCompassTarget(org.bukkit.Location target) {
-        compassTarget = target == null
-                ? null
-                : new org.bukkit.Location(
-                        target.getWorld(), target.getBlockX(), target.getBlockY(), target.getBlockZ());
-    }
-
-    /** As Paper: the compass points to the world spawn of the player's join or last respawn until a plugin sets it. */
-    void resetCompassTarget() {
-        try {
-            setCompassTarget(getWorld().getSpawnLocation());
-        } catch (RuntimeException e) {
-            compassTarget = null;
-        }
-    }
-
-    @Override
-    public org.bukkit.Location getCompassTarget() {
-        org.bukkit.Location target = compassTarget;
-        return target != null ? target.clone() : getWorld().getSpawnLocation();
-    }
-
     @Override
     public boolean isSleepingIgnored() {
         return get(SoulEntities.PROP_PLAYER_SLEEPING_IGNORED) != 0;

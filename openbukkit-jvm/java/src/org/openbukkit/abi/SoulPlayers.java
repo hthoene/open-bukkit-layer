@@ -8,19 +8,19 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 1.30: its constants, records and functions. */
+/** Interface soulshale.players 1.31: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulPlayers extends SoulPlayersPart1 {
     private SoulPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 30;
+    public static final int VERSION_MINOR = 31;
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 1;
-    public static final int MINOR = 30;
+    public static final int MINOR = 31;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1093,6 +1093,51 @@ public final class SoulPlayers extends SoulPlayersPart1 {
         Native.bump();
         try {
             return (int) H_told_by_others.H.invokeExact(plugin, viewer, entity, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_compass_target {
+        static final MethodHandle H = Native.link(T.TABLE, "players.compass_target", 552, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** players.compass_target [global] -> Location (normal). */
+    public static int compass_target(int plugin, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_compass_target.H.invokeExact(plugin, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_compass_target {
+        static final MethodHandle H = Native.link(T.TABLE, "players.set_compass_target", 560, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** players.set_compass_target [global] (normal). */
+    public static int set_compass_target(int plugin, MemorySegment player, MemorySegment to) {
+        Native.bump();
+        try {
+            return (int) H_set_compass_target.H.invokeExact(plugin, player, to);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_reset_compass_target {
+        static final MethodHandle H = Native.link(T.TABLE, "players.reset_compass_target", 568, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT), false);
+    }
+    /** players.reset_compass_target [global] (normal). */
+    public static int reset_compass_target(int plugin, MemorySegment player) {
+        Native.bump();
+        try {
+            return (int) H_reset_compass_target.H.invokeExact(plugin, player);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

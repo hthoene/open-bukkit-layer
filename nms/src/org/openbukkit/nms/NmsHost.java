@@ -662,6 +662,16 @@ public interface NmsHost {
         return false;
     }
 
+    /** How far a chunk is loaded, what ticks in it included; never loads it, from any thread. */
+    default net.minecraft.server.level.FullChunkStatus chunkStatus(String dimension, int chunkX, int chunkZ) {
+        return net.minecraft.server.level.FullChunkStatus.INACCESSIBLE;
+    }
+
+    /** Whether a loaded chunk's stored entities are in the world ({@code Chunk.isEntitiesLoaded}). */
+    default boolean entitiesLoaded(String dimension, int chunkX, int chunkZ) {
+        return false;
+    }
+
     /** Sends a block as it is now to the players who see its chunk ({@code ServerChunkCache.blockChanged}). */
     default void resendBlock(String dimension, int x, int y, int z) {}
 

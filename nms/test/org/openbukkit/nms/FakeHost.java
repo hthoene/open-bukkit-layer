@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.world.level.block.Block;
 
 /** A host with three worlds and one player at (1.5, 70, 1.5); records sent packets. */
@@ -27,6 +28,24 @@ final class FakeHost implements LayerStartSelfTest.CommandHost {
     @Override
     public boolean chunkLoaded(String dimension, int chunkX, int chunkZ) {
         return chunks.running;
+    }
+
+    /** From chunk 0, 0 eastwards: entities tick, blocks tick, loaded, then nothing is loaded. */
+    @Override
+    public FullChunkStatus chunkStatus(String dimension, int chunkX, int chunkZ) {
+        return chunkZ != 0
+                ? FullChunkStatus.INACCESSIBLE
+                : switch (chunkX) {
+                    case 0 -> FullChunkStatus.ENTITY_TICKING;
+                    case 1 -> FullChunkStatus.BLOCK_TICKING;
+                    case 2 -> FullChunkStatus.FULL;
+                    default -> FullChunkStatus.INACCESSIBLE;
+                };
+    }
+
+    @Override
+    public boolean entitiesLoaded(String dimension, int chunkX, int chunkZ) {
+        return chunkStatus(dimension, chunkX, chunkZ) != FullChunkStatus.INACCESSIBLE;
     }
 
     private int nextId = 1_000_000;

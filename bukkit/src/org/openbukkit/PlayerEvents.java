@@ -159,6 +159,18 @@ final class PlayerEvents {
             case SoulEvents.KICK_CAUSE_FLYING -> PlayerKickEvent.Cause.FLYING_PLAYER;
             case SoulEvents.KICK_CAUSE_FLYING_VEHICLE -> PlayerKickEvent.Cause.FLYING_VEHICLE;
             case SoulEvents.KICK_CAUSE_SPAM -> PlayerKickEvent.Cause.SPAM;
+            // Since soulshale.events 1.88, newer than the pinned ABI.
+            case 10 -> PlayerKickEvent.Cause.TIMEOUT;
+            case 11 -> PlayerKickEvent.Cause.RESOURCE_PACK_REJECTION;
+            case 12 -> PlayerKickEvent.Cause.DUPLICATE_LOGIN;
+            case 13 -> PlayerKickEvent.Cause.INVALID_PLAYER_MOVEMENT;
+            case 14 -> PlayerKickEvent.Cause.INVALID_VEHICLE_MOVEMENT;
+            case 15 -> PlayerKickEvent.Cause.ILLEGAL_ACTION;
+            case 16 -> PlayerKickEvent.Cause.ILLEGAL_CHARACTERS;
+            case 17 -> PlayerKickEvent.Cause.CHAT_VALIDATION_FAILED;
+            case 18 -> PlayerKickEvent.Cause.EXPIRED_PROFILE_PUBLIC_KEY;
+            case 19 -> PlayerKickEvent.Cause.INVALID_PUBLIC_KEY_SIGNATURE;
+            case 20 -> PlayerKickEvent.Cause.INVALID_COOKIE;
             default -> PlayerKickEvent.Cause.UNKNOWN;
         };
     }

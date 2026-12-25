@@ -22,6 +22,7 @@ import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Marker;
 import org.bukkit.entity.Pig;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.entity.Zombie;
 import org.bukkit.entity.minecart.StorageMinecart;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
@@ -58,6 +59,9 @@ final class ChunkEvents implements Listener {
     private static final int BACK = 120;
     /** A chunk whose entities are changed once it is not loaded. */
     private static final int CHANGED = 150;
+
+    /** A chunk whose entities are teleported and ride once it is not loaded. */
+    private static final int MOVED = 180;
 
     private static ChunkEvents active;
 
@@ -96,6 +100,8 @@ final class ChunkEvents implements Listener {
                 now.close(true);
                 open();
             }
+            case "moves" -> now.moves();
+            case "moves-back" -> now.movesBack();
             case "end" -> now.close(false);
             default -> {
                 Map<String, Object> out = new TreeMap<>(now.seen);
@@ -115,9 +121,10 @@ final class ChunkEvents implements Listener {
 
     private void close(boolean save) {
         HandlerList.unregisterAll(this);
+        active = null;
+        if (Bukkit.getWorld(world.getUID()) == null) return;
         world.removePluginChunkTickets(plugin);
         if (!Bukkit.unloadWorld(world, save)) throw new IllegalStateException("the world stayed");
-        active = null;
     }
 
     private void fill() {
@@ -246,6 +253,93 @@ final class ChunkEvents implements Listener {
         note(CHANGED, "back " + back);
     }
 
+    /**
+     * Teleports and rides of entities whose chunk just left: the zombie to the main world and the cart a block
+     * further (Paper refuses both), one stand gets off its cart and one on it.
+     */
+    private void moves() {
+        world.addPluginChunkTicket(MOVED + 8, 0, plugin);
+        world.addPluginChunkTicket(MOVED, 0, plugin);
+        Location at = new Location(world, MOVED * 16 + 8.5, 100, 8.5);
+        Zombie zombie = world.spawn(at, Zombie.class, z -> {
+            z.setAI(false);
+            z.setRemoveWhenFarAway(false);
+            z.getEquipment().setItemInMainHand(new ItemStack(Material.DIAMOND_SWORD));
+            z.addScoreboardTag("bh_moved");
+        });
+        List<StorageMinecart> carts = new ArrayList<>();
+        List<ArmorStand> stands = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            StorageMinecart cart = world.spawn(at, StorageMinecart.class, c -> c.setGravity(false));
+            cart.setCustomName("cart " + i);
+            cart.getInventory().setItem(3, new ItemStack(Material.DIAMOND, 7));
+            ArmorStand stand = world.spawn(at, ArmorStand.class, s -> s.setGravity(false));
+            stand.setCustomName("stand " + i);
+            if (i < 2) cart.addPassenger(stand);
+            carts.add(cart);
+            stands.add(stand);
+        }
+        world.removePluginChunkTicket(MOVED, 0, plugin);
+        Bukkit.getScheduler()
+                .runTaskLater(
+                        plugin,
+                        () -> {
+                            note(MOVED, "before " + zombie.isValid() + " " + rides(carts, stands));
+                            Location there = Bukkit.getWorlds().get(0).getSpawnLocation();
+                            boolean moved = zombie.teleport(there);
+                            note(
+                                    MOVED,
+                                    "world " + moved + " " + zombie.isValid() + " "
+                                            + zombie.getWorld().equals(there.getWorld()));
+                            moved = carts.get(0).teleport(at.clone().add(1, 0, 0));
+                            note(
+                                    MOVED,
+                                    "within " + moved + " " + carts.get(0).isValid() + " "
+                                            + (carts.get(0).getLocation().getX() - at.getX()) + " "
+                                            + rides(carts, stands));
+                            note(MOVED, "off " + stands.get(1).leaveVehicle() + " " + rides(carts, stands));
+                            note(MOVED, "on " + carts.get(2).addPassenger(stands.get(2)) + " " + rides(carts, stands));
+                        },
+                        3);
+        held.put(MOVED, List.of(zombie, carts.get(0), stands.get(0)));
+    }
+
+    private static String rides(List<StorageMinecart> carts, List<ArmorStand> stands) {
+        List<String> all = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            Entity vehicle = stands.get(i).getVehicle();
+            all.add((vehicle == null ? null : vehicle.getCustomName()) + " "
+                    + stands.get(i).isInsideVehicle() + " "
+                    + carts.get(i).getPassengers().size());
+        }
+        return all.toString();
+    }
+
+    /** The chunk loads again and the world goes: what was held takes changes without an exception. */
+    private void movesBack() {
+        world.addPluginChunkTicket(MOVED, 0, plugin);
+        List<String> back = new ArrayList<>();
+        for (Entity e : world.getChunkAt(MOVED, 0).getEntities())
+            back.add(changed(e) + " rides " + e.isInsideVehicle() + " x "
+                    + (e.getLocation().getX() - MOVED * 16 - 8.5));
+        back.sort(null);
+        note(MOVED, "back " + back);
+        List<String> main = new ArrayList<>();
+        for (Entity e : Bukkit.getWorlds().get(0).getEntitiesByClass(Zombie.class)) {
+            if (!e.getScoreboardTags().contains("bh_moved")) continue;
+            main.add(((Zombie) e).getEquipment().getItemInMainHand().getType() + " same "
+                    + held.get(MOVED).get(0).isValid());
+            e.remove();
+        }
+        note(MOVED, "main " + main);
+        Entity cart = held.get(MOVED).get(1);
+        // Paper's isValid() is still true then, ours false
+        note(MOVED, "unloads " + Bukkit.unloadWorld(world, false));
+        cart.setCustomName("late");
+        ((StorageMinecart) cart).getInventory().setItem(5, new ItemStack(Material.STONE));
+        note(MOVED, "late " + cart.getCustomName());
+    }
+
     private void remove(int x) {
         note(x, "loaded " + world.isChunkLoaded(x, 0));
         for (Entity e : held.get(x)) {
@@ -273,7 +367,7 @@ final class ChunkEvents implements Listener {
 
     private void note(int x, Object what) {
         // When a chunk without a ticket unloads is a setting of the server.
-        if (x >= LEFT && what.toString().startsWith("Chunk")) return;
+        if ((x >= LEFT || x == 0) && what.toString().startsWith("Chunk")) return;
         seen.computeIfAbsent("chunk " + x, k -> new ArrayList<>()).add(what);
     }
 

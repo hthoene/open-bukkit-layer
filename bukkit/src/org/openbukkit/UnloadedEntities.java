@@ -4,7 +4,10 @@ package org.openbukkit;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import org.bukkit.entity.Entity;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEntities;
 import org.openbukkit.jvm.Native;
@@ -25,6 +28,7 @@ final class UnloadedEntities {
         VEntityCommon last = kept(e);
         if (last == null) return;
         PaperRefusals.syncEvent("EntityRemoveEvent");
+        rides(last, null, List.of());
         last.removeAsked = true;
         ApiEvents.removedOutsideWorld(e);
         if (SoulEntities.hostMinor() >= 35 && !removeStored(last)) {
@@ -54,7 +58,7 @@ final class UnloadedEntities {
     }
 
     /** Whether {@code e} left with its chunk and was not removed: what it holds is still in it, not dropped. */
-    static boolean left(org.bukkit.entity.Entity e) {
+    static boolean left(Entity e) {
         return e instanceof VEntity v && v.removedData != null && kept(v) != null;
     }
 
@@ -80,6 +84,8 @@ final class UnloadedEntities {
         e.life = 0;
         e.removedGoals = null;
         e.removedRiders = null;
+        e.removedVehicle = null;
+        e.leftFirst = null;
         e.lastEpoch = -1;
         VEntityCommon.REMOVED.remove(e.uuid, e);
         e.removedData = null;
@@ -134,14 +140,100 @@ final class UnloadedEntities {
         if (e != last) {
             e.removedGoals = null;
             e.removedRiders = null;
+            e.removedVehicle = null;
             e.lastEpoch = -1;
             e.removedData = null;
         }
         return true;
     }
 
+    /**
+     * The entity {@code self}, stored with its chunk, gets on, off or takes a rider: the stored one does
+     * it, and {@code self} answers with whom it is then. False when it is not stored any more.
+     */
+    static boolean act(VEntityCommon self, java.util.function.Predicate<VEntity> what) {
+        VEntity e = (VEntity) self;
+        VEntityCommon last = e.removedData == null ? null : kept(e);
+        VEntity live = open(e);
+        if (live == null) return last != null && e.removedData == null && what.test(e);
+        boolean done = false;
+        Entity vehicle = null;
+        List<Entity> riders = List.of();
+        try {
+            done = what.test(live);
+            if (done) {
+                vehicle = live.getVehicle();
+                riders = live.getPassengers();
+            }
+        } finally {
+            if (!close(e) && done) rides(last, vehicle, riders);
+        }
+        return done;
+    }
+
+    /** {@code passenger}, in the world or stored too, gets on the stored {@code vehicle}. */
+    static boolean mount(VEntityCommon vehicle, Entity passenger) {
+        VEntity rider = open(passenger);
+        try {
+            return act(vehicle, live -> live.addPassenger(rider != null ? rider : passenger));
+        } finally {
+            // after the vehicle, with which it is stored
+            if (rider != null) close(passenger);
+        }
+    }
+
+    /**
+     * What {@code e}, out of its world, rides: as on Paper what it rode when its chunk was hidden, until
+     * the chunk leaves memory, where everyone gets off. Its riders are settled with it.
+     */
+    static Entity vehicle(VEntityCommon e) {
+        VEntityCommon last = kept(e);
+        if (last == null || last.removedVehicle == null) return null;
+        if (Ctx.mine() && !inMemory(last)) rides(last, null, List.of());
+        return last.removedVehicle[0];
+    }
+
+    /** Keeps what the unloaded {@code last} rides and what rides it, on both sides. */
+    static void rides(VEntityCommon last, Entity vehicle, List<Entity> riders) {
+        if (last.removedVehicle == null) last.removedVehicle = new Entity[1];
+        Entity before = last.removedVehicle[0];
+        if (before != null && !before.equals(vehicle)) seats(before).remove(last);
+        last.removedVehicle[0] = vehicle == null ? null : held(vehicle);
+        if (last.removedVehicle[0] instanceof VEntity v && !seats(v).contains(last)) {
+            if (v.removedRiders != null) {
+                v.removedRiders.add(last);
+            } else { // it leaves after its riders
+                if (v.leftFirst == null) v.leftFirst = new ArrayList<>();
+                v.leftFirst.add(last);
+            }
+        }
+        for (Entity r : seats(last)) {
+            if (!riders.contains(r) && r instanceof VEntity v && v.removedVehicle != null) v.removedVehicle[0] = null;
+        }
+        List<Entity> now = riders.stream().map(UnloadedEntities::held).toList();
+        for (Entity r : now) {
+            if (!(r instanceof VEntity v) || v.removedVehicle == null) continue;
+            Entity old = v.removedVehicle[0];
+            if (old != null && !old.equals(last)) seats(old).remove(r);
+            v.removedVehicle[0] = last;
+        }
+        seats(last).clear();
+        seats(last).addAll(now);
+    }
+
+    /** The kept riders of {@code e}; of one in the world a list nobody reads. */
+    private static List<Entity> seats(Entity e) {
+        List<Entity> riders = e instanceof VEntity v ? v.removedRiders : null;
+        return riders != null ? riders : new ArrayList<>();
+    }
+
+    /** The facade that keeps the state of {@code e} when it is out of the world, else {@code e}. */
+    private static Entity held(Entity e) {
+        return VEntityCommon.REMOVED.get(e.getUniqueId()) instanceof VEntity v && v.removedData != null ? v : e;
+    }
+
     /** A write of {@code e}'s equipment, inventory, attributes or persistent data: also to the stored entity. */
-    static void change(org.bukkit.entity.Entity e, java.util.function.Consumer<VEntity> write) {
+    static void change(Entity e, java.util.function.Consumer<VEntity> write) {
         VEntity live = open(e);
         if (live == null) return;
         try {

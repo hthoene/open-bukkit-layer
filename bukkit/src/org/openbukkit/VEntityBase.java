@@ -38,6 +38,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     long lastEpoch = -1;
     /** The passengers a plugin gave this entity after it removed it, as Paper's removed vehicle takes them. */
     volatile List<Entity> removedRiders;
+
+    /** What it rides while it is stored with its chunk ({@link UnloadedEntities#vehicle}), shared like the riders; else null. */
+    volatile Entity[] removedVehicle;
+
+    /** Its riders that left the world before it, with the same chunk. */
+    List<Entity> leftFirst;
     /** The goals a removed mob left with ({@link VMobGoals}); null for none. */
     volatile VMobGoals.Draft removedGoals;
 
@@ -584,6 +590,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (LoginPlayer.of(this) != null) return List.of();
         checkReadable();
         if (VWorldGaps.Unspawned.isUnspawned(this)) return List.of();
+        if (this instanceof VEntity v && v.removedData != null) UnloadedEntities.vehicle(v); // settles who rides it
         List<Entity> riders = removedRiders;
         if (riders != null) {
             return new ArrayList<>(riders);
@@ -874,6 +881,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         kept = from.kept;
         detached = from.detached;
         removedRiders = from.removedRiders;
+        removedVehicle = from.removedVehicle;
         removedGoals = from.removedGoals;
         if (from.lastWorld != null) {
             lastWorld = from.lastWorld;

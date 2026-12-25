@@ -935,10 +935,10 @@ public final class Impl {
         code.labelBinding(here);
     }
 
-    private static final java.util.regex.Pattern WRITES = java.util.regex.Pattern.compile(
-            "(set|add|clear|damage|heal|eject|leaveVehicle|teleport$|registerAttribute|remove(?=.)).*");
+    private static final java.util.regex.Pattern WRITES =
+            java.util.regex.Pattern.compile("(set|add|clear|damage|heal|registerAttribute|remove(?=.))(?!Passenger).*");
 
-    /** Whether {@code m} changes the entity ({@code remove()} has its own way, {@link UnloadedEntities#remove}). */
+    /** Whether {@code m} changes the entity; {@code remove()} and rides have their own way ({@link UnloadedEntities}), teleports Paper refuses. */
     private static boolean writes(Method m) {
         return detachedSetter(m) != null || WRITES.matcher(m.getName()).matches();
     }

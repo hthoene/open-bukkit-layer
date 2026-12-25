@@ -974,7 +974,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     @Override
     public void setFallDistance(float distance) {
-        setProp(SoulEntities.PROP_FALL_DISTANCE, Math.max(0, distance), "Entity.setFallDistance");
+        setProp(SoulEntities.PROP_FALL_DISTANCE, distance, "Entity.setFallDistance");
     }
 
     /**

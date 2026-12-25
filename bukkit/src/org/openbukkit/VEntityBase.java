@@ -63,6 +63,17 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
     }
 
+    /** Another facade of the entity of {@code e}, of the same class, which no lookup answers. */
+    static VEntity another(VEntity e) {
+        try {
+            VEntity other = (VEntity) (e.knownType == null ? NEW : typed(e.knownType)).invokeExact(e.world, e.uuid);
+            other.knownType = e.knownType;
+            return other;
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+    }
+
     private static final java.util.Map<EntityType, MethodHandle> TYPED = new java.util.concurrent.ConcurrentHashMap<>();
     /** Whether its removal is watched, or never is ({@link Facades#watch}). */
     volatile boolean watched;
@@ -983,6 +994,16 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     static IllegalStateException answer(String message) {
         assert ANSWERS.contains(message) : message;
         return new IllegalStateException(message);
+    }
+
+    /** Before a write of the API ({@link Impl}): {@link UnloadedEntities#open}. */
+    public static Object openUnloaded(Object self) {
+        return UnloadedEntities.open(self);
+    }
+
+    /** After it: {@link UnloadedEntities#close}. */
+    public static boolean closeUnloaded(Object self) {
+        return UnloadedEntities.close(self);
     }
 
     /** What plugins set while the entity was gone (property -> value), as Paper's detached entity keeps it; null when nothing. */

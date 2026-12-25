@@ -11,8 +11,11 @@ import org.openbukkit.jvm.Native;
 
 /**
  * Entities plugins hold that left the world with their chunk. As on Paper they are the same ones
- * while the chunk is in memory (entities 1.35): a removal counts, and once the chunk loads again
- * the object is valid again. After that an entity loaded again is another one.
+ * while the chunk is in memory (entities 1.35): a removal counts, what a plugin changes is saved with
+ * the chunk (1.36, {@link #open}), and once the chunk loads again the object is valid again. After that
+ * an entity loaded again is another one.
+ *
+ * <p>Not saved: a change by another thread, and one in an event whose place does not let go of the world.
  */
 final class UnloadedEntities {
     private UnloadedEntities() {}
@@ -48,6 +51,11 @@ final class UnloadedEntities {
     private static VEntityCommon kept(VEntityCommon e) {
         VEntityCommon last = e.life != 0 ? e : VEntityCommon.REMOVED.get(e.uuid);
         return last != null && last.removedData == e.removedData && last.life != 0 && !last.removeAsked ? last : null;
+    }
+
+    /** Whether {@code e} left with its chunk and was not removed: what it holds is still in it, not dropped. */
+    static boolean left(org.bukkit.entity.Entity e) {
+        return e instanceof VEntity v && v.removedData != null && kept(v) != null;
     }
 
     /** Whether the server has the entity as the same one, stored with its chunk or in the world again. */
@@ -87,5 +95,59 @@ final class UnloadedEntities {
                         && sameAgain(v)
                 ? v
                 : null;
+    }
+
+    /**
+     * Before a plugin's write to {@code self} ({@link Impl}): when it is stored with its chunk, it is in
+     * the world until {@link #close}, and the write goes to the facade returned too. Null for any other
+     * entity; one that is in the world again is valid from here on.
+     */
+    static VEntity open(Object self) {
+        if (!(self instanceof VEntity e) || e.removedData == null || SoulEntities.hostMinor() < 36 || !Ctx.mine()) {
+            return null;
+        }
+        VEntityCommon last = kept(e);
+        if (last == null || again(e, last)) return null;
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        int status = SoulEntities.open_unloaded(Ctx.current(), e.world.nativeWorld(), s.uuid(e.uuid), out);
+        return status == SoulCore.STATUS_OK && out.get(JAVA_INT, 0) != 0 ? VEntityBase.another(e) : null;
+    }
+
+    /**
+     * Ends {@link #open}: the entity is stored as the write left it. True when it is in the world now
+     * (moved into a loaded chunk): its own facade has the write already.
+     */
+    static boolean close(Object self) {
+        VEntity e = (VEntity) self;
+        var s = Native.scratch();
+        SoulEntities.close_unloaded(Ctx.current(), e.world.nativeWorld(), s.uuid(e.uuid));
+        // what the write's events handed out answers as the stored entity
+        Facades.removing(e.uuid);
+        VEntityCommon last = kept(e);
+        return last != null && again(e, last);
+    }
+
+    /** {@link #sameAgain} of {@code last}, which keeps the state for the facade {@code e} too. */
+    private static boolean again(VEntity e, VEntityCommon last) {
+        if (!sameAgain(last)) return false;
+        if (e != last) {
+            e.removedGoals = null;
+            e.removedRiders = null;
+            e.lastEpoch = -1;
+            e.removedData = null;
+        }
+        return true;
+    }
+
+    /** A write of {@code e}'s equipment, inventory, attributes or persistent data: also to the stored entity. */
+    static void change(org.bukkit.entity.Entity e, java.util.function.Consumer<VEntity> write) {
+        VEntity live = open(e);
+        if (live == null) return;
+        try {
+            write.accept(live);
+        } finally {
+            close(e);
+        }
     }
 }

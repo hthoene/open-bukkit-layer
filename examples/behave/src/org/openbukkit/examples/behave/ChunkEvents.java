@@ -11,15 +11,18 @@ import java.util.TreeMap;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Marker;
 import org.bukkit.entity.Pig;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.entity.minecart.StorageMinecart;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -29,8 +32,10 @@ import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.event.world.WorldSaveEvent;
 import org.bukkit.generator.ChunkGenerator;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.EulerAngle;
 
 /**
  * What plugins find and may do in the events of a chunk that loads and unloads, in an empty world
@@ -41,7 +46,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * it from its files, {@code open} does that after a restart, {@code end} drops the world. {@code removes}
  * puts entities into a chunk {@code World.loadChunk} loaded and into one whose ticket goes at once, and
  * removes those of the second three ticks later, when one of a third is needed again; {@code removes-kept} removes those of the first, and
- * {@code removes-back} loads both chunks again.
+ * {@code removes-back} loads both chunks again. {@code changes} changes entities in a chunk that is not
+ * loaded any more, {@code changes-back} loads it again.
  */
 final class ChunkEvents implements Listener {
     private static final int[] CHUNKS = {10, 20, 30};
@@ -50,6 +56,9 @@ final class ChunkEvents implements Listener {
 
     private static final int LEFT = 90;
     private static final int BACK = 120;
+    /** A chunk whose entities are changed once it is not loaded. */
+    private static final int CHANGED = 150;
+
     private static ChunkEvents active;
 
     private final JavaPlugin plugin = JavaPlugin.getPlugin(BehavePlugin.class);
@@ -79,6 +88,8 @@ final class ChunkEvents implements Listener {
             case "raise" -> now.raise(Integer.parseInt(a[1]));
             case "moved" -> now.moved = true;
             case "removes" -> now.removes();
+            case "changes" -> now.changes();
+            case "changes-back" -> now.changesBack();
             case "removes-kept" -> now.remove(KEPT);
             case "removes-back" -> now.removesBack();
             case "reopen" -> {
@@ -170,6 +181,69 @@ final class ChunkEvents implements Listener {
                             note(BACK, "left " + world.getChunkAt(BACK, 0).getEntities().length);
                         },
                         3);
+    }
+
+    /**
+     * Changes entities three ticks after their chunk lost its ticket, near a loaded one: in every way
+     * plugins write, on the entity, its equipment, inventory, attributes and data.
+     */
+    private void changes() {
+        world.addPluginChunkTicket(CHANGED + 8, 0, plugin);
+        world.addPluginChunkTicket(CHANGED, 0, plugin);
+        Location at = new Location(world, CHANGED * 16 + 8.5, 100, 8.5);
+        ArmorStand stand = world.spawn(at, ArmorStand.class, s -> s.setGravity(false));
+        ArmorStand rider = world.spawn(at, ArmorStand.class);
+        StorageMinecart cart = world.spawn(at, StorageMinecart.class, c -> c.setGravity(false));
+        cart.getInventory().setItem(3, new ItemStack(Material.DIAMOND, 7));
+        cart.addPassenger(rider);
+        held.put(CHANGED, List.of(stand, cart, rider));
+        world.removePluginChunkTicket(CHANGED, 0, plugin);
+        Bukkit.getScheduler()
+                .runTaskLater(
+                        plugin,
+                        () -> {
+                            note(CHANGED, "valid " + stand.isValid() + " dead " + stand.isDead());
+                            stand.setCustomName("changed");
+                            stand.setCustomNameVisible(true);
+                            stand.setSmall(true);
+                            stand.setHeadPose(new EulerAngle(1, 0, 0));
+                            stand.addScoreboardTag("tagged");
+                            stand.getPersistentDataContainer().set(key, PersistentDataType.STRING, "kept");
+                            stand.getEquipment().setHelmet(new ItemStack(Material.STONE));
+                            stand.getAttribute(Attribute.MAX_HEALTH).setBaseValue(30);
+                            stand.setHealth(25);
+                            cart.setCustomName("cart");
+                            cart.getInventory().setItem(3, null);
+                            cart.getInventory().setItem(4, new ItemStack(Material.EMERALD, 2));
+                            rider.setGlowing(true);
+                            note(CHANGED, "read " + changed(stand) + " " + changed(cart) + " " + changed(rider));
+                            note(CHANGED, "still valid " + stand.isValid() + " " + cart.isValid());
+                        },
+                        3);
+    }
+
+    private static String changed(Entity e) {
+        String all = e.getType() + " " + e.getCustomName() + " " + e.isCustomNameVisible() + " "
+                + new ArrayList<>(e.getScoreboardTags()) + " glows " + e.isGlowing();
+        if (e instanceof ArmorStand s) {
+            all += " small " + s.isSmall() + " " + s.getHeadPose().getX() + " "
+                    + s.getEquipment().getHelmet().getType() + " " + s.getHealth() + "/"
+                    + s.getAttribute(Attribute.MAX_HEALTH).getBaseValue() + " data "
+                    + s.getPersistentDataContainer().getKeys().size();
+        }
+        if (e instanceof StorageMinecart c)
+            all += " " + Arrays.toString(c.getInventory().getContents());
+        return all;
+    }
+
+    /** Everything in the chunk once it loads again: each entity once, with what was changed. */
+    private void changesBack() {
+        world.addPluginChunkTicket(CHANGED, 0, plugin);
+        List<String> back = new ArrayList<>();
+        for (Entity e : world.getChunkAt(CHANGED, 0).getEntities())
+            back.add(changed(e) + " rides " + e.isInsideVehicle());
+        back.sort(null);
+        note(CHANGED, "back " + back);
     }
 
     private void remove(int x) {

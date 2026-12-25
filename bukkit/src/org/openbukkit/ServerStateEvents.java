@@ -161,13 +161,15 @@ final class ServerStateEvents {
         boolean signing = e.get(JAVA_INT, SoulEvents.EditBookEvent.signing) != 0;
         int slot = e.get(JAVA_INT, SoulEvents.EditBookEvent.slot);
         var event = new PlayerEditBookEvent(player, slot == 40 ? -1 : slot, before, after, signing);
-        BookMeta sent = after.clone();
+        BookMeta[] sent = {after.clone()};
         boolean[] signs = {signing};
         return EventStates.Fire.of(e, event, () -> {
                     e.set(JAVA_INT, SoulEvents.EditBookEvent.signing, event.isSigning() ? 1 : 0);
-                    if (event.getNewBookMeta().equals(sent) && event.isSigning() == signs[0]) {
+                    if (event.getNewBookMeta().equals(sent[0]) && event.isSigning() == signs[0]) {
                         return;
                     }
+                    sent[0] = event.getNewBookMeta();
+                    signs[0] = event.isSigning();
                     // The book the server keeps: the plugin's pages and title, as written or writable book.
                     ItemStack out = new ItemStack(event.isSigning() ? Material.WRITTEN_BOOK : Material.WRITABLE_BOOK);
                     out.setItemMeta(event.getNewBookMeta());
@@ -176,6 +178,14 @@ final class ServerStateEvents {
                 .followsFlag(SoulEvents.EditBookEvent.signing, v -> {
                     event.setSigning(v);
                     signs[0] = v;
+                })
+                .follows(JAVA_LONG, SoulEvents.EditBookEvent.book, handle -> {
+                    // Another plugin of the server set the book.
+                    if (WorldEvents.stack(e, SoulEvents.EditBookEvent.book).getItemMeta() instanceof BookMeta now
+                            && !now.equals(sent[0])) {
+                        sent[0] = now.clone();
+                        event.setNewBookMeta(now);
+                    }
                 });
     }
 
@@ -186,17 +196,13 @@ final class ServerStateEvents {
             return null;
         }
         List<ItemStack> drops = WorldEvents.stacks(e, SoulEvents.HarvestBlockEvent.drops);
-        List<ItemStack> before = BlockSystemEvents.copy(drops);
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.HarvestBlockEvent.pos));
         EquipmentSlot hand =
                 e.get(JAVA_INT, SoulEvents.HarvestBlockEvent.hand) == 0 ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
         var event = new PlayerHarvestBlockEvent(player, block, hand, drops);
-        return EventStates.Fire.of(e, event, () -> {
-            if (!VItemStack.unchanged(event.getItemsHarvested(), before)) {
-                WorldEvents.setStacks(
-                        e.get(ADDRESS, SoulEvents.HarvestBlockEvent.drops_out), event.getItemsHarvested());
-            }
-        });
+        return EventStates.Fire.of(e, event)
+                .shares(Shared.stacks(
+                        e, SoulEvents.HarvestBlockEvent.drops, SoulEvents.HarvestBlockEvent.drops_out, drops));
     }
 
     private static Events.State itemFrame(MemorySegment e) {
@@ -214,13 +220,15 @@ final class ServerStateEvents {
             default -> PlayerItemFrameChangeEvent.ItemFrameChangeAction.ROTATE;
         };
         ItemStack item = WorldEvents.stack(e, SoulEvents.ItemFrameChangeEvent.item);
-        ItemStack before = item.clone();
         var event = new PlayerItemFrameChangeEvent(player, frame, item, action);
-        return EventStates.Fire.of(e, event, () -> {
-            if (!VItemStack.unchanged(event.getItemStack(), before)) {
-                WorldEvents.setStacks(
-                        e.get(ADDRESS, SoulEvents.ItemFrameChangeEvent.item_out), List.of(event.getItemStack()));
-            }
-        });
+        return EventStates.Fire.of(e, event)
+                .shares(Shared.stack(
+                        e,
+                        SoulEvents.ItemFrameChangeEvent.item,
+                        event::getItemStack,
+                        event::setItemStack,
+                        s -> WorldEvents.setStacks(
+                                e.get(ADDRESS, SoulEvents.ItemFrameChangeEvent.item_out), List.of(s)),
+                        item));
     }
 }

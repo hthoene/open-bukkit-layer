@@ -159,17 +159,8 @@ final class WorldStateEvents {
             return null;
         }
         int[] origin = WorldEvents.pos(e, SoulEvents.StructuresLocateEvent.origin);
-        long list = SoulEvents.StructuresLocateEvent.structures;
-        long count = e.get(JAVA_LONG, list + SoulCore.Items.len);
-        MemorySegment keys = e.get(ADDRESS, list + SoulCore.Items.ptr).reinterpret(count * JAVA_INT.byteSize());
-        List<Structure> structures = new ArrayList<>((int) count);
-        for (long i = 0; i < count; i++) {
-            Structure st = structure(Api.keyName(keys.getAtIndex(JAVA_INT, i)));
-            if (st != null) {
-                structures.add(st);
-            }
-        }
-        List<Structure> before = List.copyOf(structures);
+        List<Structure> structures = structures(e);
+        List<Structure> known = new ArrayList<>(structures);
         StructuresLocateEvent.Result[] written = {null};
         var event = new StructuresLocateEvent(
                 w,
@@ -183,7 +174,8 @@ final class WorldStateEvents {
                             JAVA_INT,
                             SoulEvents.StructuresLocateEvent.find_unexplored,
                             event.shouldFindUnexplored() ? 1 : 0);
-                    if (!event.getStructures().equals(before)) {
+                    if (!event.getStructures().equals(known)) {
+                        Shared.replace(known, event.getStructures());
                         StringBuilder ids = new StringBuilder();
                         for (Structure st : event.getStructures()) {
                             ids.append(ids.isEmpty() ? "" : " ").append(st.getKey());
@@ -210,8 +202,31 @@ final class WorldStateEvents {
                                 Api.key(result.structure().getKey().toString()));
                     }
                 })
+                .follows(JAVA_LONG, SoulEvents.StructuresLocateEvent.structures, start -> {
+                    // Another plugin of the server set them.
+                    List<Structure> now = structures(e);
+                    if (!now.equals(known)) {
+                        Shared.replace(known, now);
+                        event.setStructures(now);
+                    }
+                })
                 .followsFlag(SoulEvents.StructuresLocateEvent.find_unexplored, event::setFindUnexplored)
                 .follows(JAVA_INT, SoulEvents.StructuresLocateEvent.radius, v -> event.setRadius((int) v));
+    }
+
+    /** The structures looked for that the registry knows. */
+    private static List<Structure> structures(MemorySegment e) {
+        long list = SoulEvents.StructuresLocateEvent.structures;
+        long count = e.get(JAVA_LONG, list + SoulCore.Items.len);
+        MemorySegment keys = e.get(ADDRESS, list + SoulCore.Items.ptr).reinterpret(count * JAVA_INT.byteSize());
+        List<Structure> structures = new ArrayList<>((int) count);
+        for (long i = 0; i < count; i++) {
+            Structure st = structure(Api.keyName(keys.getAtIndex(JAVA_INT, i)));
+            if (st != null) {
+                structures.add(st);
+            }
+        }
+        return structures;
     }
 
     private static Structure structure(String key) {

@@ -127,7 +127,7 @@ final class Facades {
 
     /** Ends the server's watch of an entity's removal, unless a hide still needs it. */
     private static void unwatch(UUID uuid) {
-        if (!VPlayerViews.inverted(uuid)) {
+        if (!VPlayerViews.told(uuid)) {
             var s = Native.scratch();
             SoulEntities.watch_removal(Native.plugin, s.uuid(uuid), 0);
         }

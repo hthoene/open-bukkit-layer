@@ -50,8 +50,36 @@ final class SelfTestEvents {
                 "the modifiers' values answer allMatch and the other stream operations from the map");
     }
 
+    /** Bukkit plugins among themselves as on Paper; a hide outlasts a native plugin's change of the default. */
+    private static void sightOfSeveralPlugins() {
+        Sight hidden = Sight.with(null, "a", true, true, true);
+        Sight both = Sight.with(hidden, "b", true, true, true);
+        check(
+                Sight.say(Sight.with(both, "a", false, true, true)) == 0
+                        && Sight.with(hidden, "a", false, true, true) == null
+                        && Sight.with(null, "a", false, true, true) == null,
+                "an entity stays hidden until every plugin that hid it shows it");
+        Sight shown = Sight.with(hidden, "b", false, false, true);
+        check(
+                Sight.sees(shown, false, -1)
+                        && Sight.sees(Sight.with(shown, "a", true, false, true), false, -1)
+                        && !Sight.sees(Sight.with(shown, "b", true, false, true), false, -1),
+                "one hidden by default is seen while a plugin shows it");
+        check(
+                !Sight.sees(Sight.current(hidden, false), false, -1)
+                        && !Sight.sees(Sight.current(hidden, true), true, -1)
+                        && Sight.say(Sight.with(null, "a", true, false, true)) == 0
+                        && Sight.with(null, "a", true, false, false) == null
+                        && Sight.current(shown, true) == null,
+                "a hide outlasts a native plugin's change of the default, a show does not");
+        check(
+                !Sight.sees(null, true, 0) && Sight.sees(null, false, 1) && !Sight.sees(hidden, true, 1),
+                "what native plugins say counts too");
+    }
+
     /** The force of a shot as Paper has it, from a server that reports a bow's draw and from an older one. */
     static void shotForce() {
+        sightOfSeveralPlugins();
         check(
                 LivingEvents.force(false, true, 0.5f, true) == 0.5f
                         && LivingEvents.force(false, false, 1f, true) == 1f

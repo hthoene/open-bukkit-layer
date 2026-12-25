@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.81, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.82, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -256,6 +256,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_STRUCTURE_GENERATE = 1814;
     public static final int EVENT_STRUCTURES_LOCATE = 1815;
     public static final int EVENT_WORLD_INIT = 1818;
+    public static final int EVENT_WORLD_LOAD_FAILED = 1819;
+    public static final int EVENT_WORLD_UNLOAD_FAILED = 1820;
     public static final int EVENT_RAID_TRIGGER = 2049;
     public static final int EVENT_RAID_SPAWN_WAVE = 2050;
     public static final int EVENT_RAID_FINISH = 2051;

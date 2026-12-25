@@ -91,7 +91,12 @@ final class Teleports {
             flags &= VELOCITY;
         }
         List<Entity> riders = new ArrayList<>();
-        riderEvents(e, from, to, cause, flags, crossWorld, riders);
+        // Within a world the riders come along by themselves: only their events need them
+        if (crossWorld
+                || Events.listens(PlayerTeleportEvent.class)
+                || Events.listens(org.bukkit.event.entity.EntityTeleportEvent.class)) {
+            riderEvents(e, from, to, cause, flags, crossWorld, riders);
+        }
         var s = Native.scratch();
         MemorySegment loc = EntityApi.location(s, to, ((VWorld) from.getWorld()).id);
         int status = crossWorld ? moveNow(s, e, loc, flags) : within(s, e, loc, flags);

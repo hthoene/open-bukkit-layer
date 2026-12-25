@@ -86,7 +86,24 @@ public interface VPlayerViews extends Player {
 
     /** What the Bukkit plugins say about the entity to this player; null for nothing. */
     private Sight sight(UUID target, boolean byDefault) {
-        return Sight.current(TOLD.getOrDefault(getUniqueId(), Map.of()).get(target), byDefault);
+        Map<UUID, Sight> mine = TOLD.getOrDefault(getUniqueId(), Map.of());
+        Sight said = Sight.current(mine.get(target), byDefault);
+        if (said == null || !said.shows() || SoulPlayers.hostMinor() < 30) {
+            return said;
+        }
+        Sight checked = Sight.checked(said, toldByOthers(target), seesNow(target));
+        if (checked != null && checked.arrived() != said.arrived()) {
+            mine.replace(target, said, checked);
+        }
+        return checked;
+    }
+
+    /** Whether the server lets this player see an entity that is hidden by default. */
+    private boolean seesNow(UUID entity) {
+        var s = Native.scratch();
+        var out = s.alloc(4);
+        int status = SoulPlayers.can_see(Native.plugin, s.uuid(getUniqueId()), s.uuid(entity), out);
+        return Ctx.found(status, "Player visibility") && out.get(JAVA_INT, 0) != 0;
     }
 
     private void tell(Object plugin, Entity entity, boolean hide) {
@@ -108,10 +125,15 @@ public interface VPlayerViews extends Player {
             boolean byDefault = entity.isVisibleByDefault();
             Sight before = sight(id, byDefault);
             Sight after = Sight.with(before, key, hide, byDefault, SoulPlayers.hostMinor() >= 33);
-            if (Objects.equals(before, after)) {
+            boolean same = Sight.same(before, after);
+            if (same && (after == null || !after.shows())) {
                 return;
             }
             int others = toldByOthers(id);
+            boolean known = SoulPlayers.hostMinor() < 30 || Sight.known(before, others);
+            if (same && known) {
+                return;
+            }
             boolean saw = Sight.sees(before, byDefault, others);
             boolean sees = Sight.sees(after, byDefault, others);
             boolean shown = Sight.sees(after, byDefault, -1);
@@ -121,7 +143,7 @@ public interface VPlayerViews extends Player {
                     NmsMode.syncProfile(player);
                 }
             }
-            if (Sight.say(before) != Sight.say(after)) {
+            if (Sight.say(before) != Sight.say(after) || !known) {
                 Ctx.check(send(getUniqueId(), id, Sight.say(after), byDefault), "Player visibility");
             }
             if (after == null) {
@@ -129,6 +151,7 @@ public interface VPlayerViews extends Player {
             } else {
                 TOLD.computeIfAbsent(getUniqueId(), k -> new ConcurrentHashMap<>())
                         .put(id, after);
+                sight(id, byDefault); // notes whether the server has it already
                 if (endsWithEntity()) {
                     Facades.watchHidden(entity);
                 }

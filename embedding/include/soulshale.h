@@ -10009,7 +10009,8 @@ struct SoulSpawnSpec {
      */
     float pitch;
     /**
-     * Data as `/summon` takes it (SNBT); empty for none.
+     * Data as `/summon` takes it (SNBT); empty for none. A `Motion` above 10 is kept
+     * as `set_velocity` takes it.
      */
     SoulStr nbt;
 };
@@ -15932,7 +15933,7 @@ struct SoulServer {
 /* Tier: common. */
 #define SOUL_ENTITIES_NAME "soulshale.entities"
 #define SOUL_ENTITIES_MAJOR 1
-#define SOUL_ENTITIES_MINOR 36
+#define SOUL_ENTITIES_MINOR 38
 struct SoulEntities {
     uint32_t size;
     uint16_t major;
@@ -15947,11 +15948,12 @@ struct SoulEntities {
     SoulStatus (*kind)(SoulContext *ctx, SoulUuid entity, SoulKey *out);
     /**
      * Teleports the entity (`teleport_with` without flags); players may go to another
-     * world, other entities only within theirs (`move_now` takes them to another).
+     * world, other entities only within theirs (`move_to` and `move_now` take them to
+     * another).
      */
     SoulStatus (*teleport)(SoulContext *ctx, SoulUuid entity, const SoulLocation *to);
     /**
-     * Sets the entity's motion in blocks per tick (at most 10 per axis).
+     * Sets the entity's motion in blocks per tick; above 1024 per axis it counts as 1024.
      */
     SoulStatus (*set_velocity)(SoulContext *ctx, SoulUuid entity, SoulVec3 velocity);
     /**
@@ -16202,8 +16204,10 @@ struct SoulEntities {
     /**
      * Since 1.23. Moves the entity (a player too) and what rides it to another loaded
      * world before returning, with `flags` as for `teleport_with`. Where `players.move_now`
-     * may be called; `status::DENIED` when it cannot leave, which changes nothing. Its
-     * UUID stays, its network id changes.
+     * may be called; `status::DENIED` when it cannot leave. That changes nothing, unless a
+     * handler of the events on the way makes it impossible: then who rode it has got off.
+     * Its UUID stays, its network id changes. Every riding player gets `PLAYER_TELEPORT`,
+     * and one whose event is cancelled stays behind.
      */
     SoulStatus (*move_now)(SoulContext *ctx, SoulUuid entity, const SoulLocation *to, uint32_t flags);
     /**
@@ -16329,6 +16333,27 @@ struct SoulEntities {
      * was not ended. Nothing happens for another entity.
      */
     SoulStatus (*close_unloaded)(SoulContext *ctx, SoulWorldHandle world, SoulUuid entity);
+    /**
+     * Since 1.37. Sends an entity and what rides it to another loaded world, with `flags` as
+     * for `move_now`, but without an exclusive task: it is queued, and `status::OK` says
+     * no more than that. All stay where they are until the chunks around `to` are loaded;
+     * then the entity gets off its own vehicle and moves in one step with who rides it at
+     * that moment, players too. Who got off or logged out stays behind, and so does what
+     * rides a player.
+     *
+     * Nothing moves when the entity is dead, removed or unloaded by then, one that rides it
+     * is dead, the target world is unloaded, or an entity there has one of the UUIDs. Every
+     * riding player gets `PLAYER_TELEPORT` (cause `PLUGIN`) before anything changes; when a
+     * handler cancels one or changes its destination, nothing moves either. No call or event
+     * reports a dropped move, `ENTITY_WORLD_CHANGE` shows the arrival. A newer move of the
+     * entity, also through a portal, replaces one that waits; a stop of the server drops it.
+     * UUIDs stay, network ids change.
+     *
+     * `status::INVALID_ARGUMENT` for a player (`players.move_to`) and for the world the
+     * entity is in; `status::NOT_FOUND` for a world that is not loaded; `status::DENIED`
+     * for a dead entity.
+     */
+    SoulStatus (*move_to)(SoulContext *ctx, SoulUuid entity, const SoulLocation *to, uint32_t flags);
 };
 
 /**
@@ -16478,7 +16503,8 @@ struct SoulWorlds {
     uint16_t major;
     uint16_t minor;
     /**
-     * The worlds, loaded or not, in index order.
+     * The worlds, loaded or not, in index order: the `flags` of `WorldInfo` (`info`) have
+     * `world_flag::LOADED` for the loaded ones.
      */
     SoulStatus (*list)(SoulPluginId plugin, const SoulListSink_WorldHandle *out);
     /**
@@ -17208,7 +17234,8 @@ struct SoulChunks {
      * Loads a chunk without waiting, from any thread (1.1): the world loads it, or
      * generates it with `chunk_request_flag::GENERATE`, in its parallel chunk pipeline
      * like the chunks of its players, and `spec.run` runs on the chunk's owner once the
-     * request ended. Writes the request's id. `status::INVALID_ARGUMENT` outside the
+     * request ended. When the world unloads first, the request ends without the chunk and
+     * `spec.run` runs on the global owner. Writes the request's id. `status::INVALID_ARGUMENT` outside the
      * world's coordinate limits, `status::LIMIT` for a hold beyond
      * `chunk_limits::MAX_HOLDS`; when refused, `spec.drop` does not run. A chunk that is
      * requested again before the world let it go was never unloaded: its entities are still
@@ -18035,7 +18062,7 @@ struct SoulScheduler {
     /**
      * Schedules a task; writes its id. From any thread. An `owner::ENTITY` task runs in
      * the world its entity is in when it is due, for every kind of entity; the owner's
-     * `world` may be `WorldHandle::NONE`. `status::INVALID_ARGUMENT` for
+     * `world` may be `WorldHandle::NONE`. Such a task keeps no world from unloading. `status::INVALID_ARGUMENT` for
      * an unknown owner kind or flag, or a flag on a task it does not allow.
      */
     SoulStatus (*schedule)(SoulPluginId plugin, const SoulTaskSpec *spec, uint64_t *out);
@@ -20886,7 +20913,10 @@ struct SoulInterop {
 /**
  * Properties of entities for `get` and `set` (players too; the `PLAYER_*` ones only
  * players). Flags are `value_tag::BOOL`, counts `value_tag::INT`, the others
- * `value_tag::FLOAT` unless they say otherwise; `set` converts numbers.
+ * `value_tag::FLOAT` unless they say otherwise; `set` converts numbers. Before 1.38
+ * the flags `GLIDING`, `SWIMMING`, `TAMED`, `PLAYING_DEAD`, `SHIVERING` and `CHARGING`
+ * (0 or 1) and the counts `SPELL` and `ANGER_END` were `value_tag::FLOAT`: a plugin that
+ * asked for an older version of this interface still gets them so.
  */
 #define SOUL_PROP_HEALTH 1u
 #define SOUL_PROP_MAX_HEALTH 2u

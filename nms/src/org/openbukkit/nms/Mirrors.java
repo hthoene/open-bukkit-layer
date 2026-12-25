@@ -90,7 +90,7 @@ final class Mirrors {
         PlayerMirror m = PLAYERS.remove(uuid);
         if (m == null) {
             if (login != null) {
-                login.channel().close();
+                login.close();
             }
             return;
         }
@@ -111,6 +111,9 @@ final class Mirrors {
         io.netty.channel.Channel channel = connection == null
                 ? null
                 : (io.netty.channel.Channel) Fields.get(connection, Connection.class, "channel");
+        if (connection instanceof ShadowConnection shadow) {
+            shadow.left();
+        }
         if (channel != null) {
             channel.close();
         }

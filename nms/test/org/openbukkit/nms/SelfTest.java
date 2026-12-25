@@ -244,6 +244,11 @@ public final class SelfTest {
         check(!host.placed.containsKey(id), "PlayerList.remove lets it quit");
         Nms.quit(id);
         check(Nms.server().getPlayerList().getPlayer(id) == null, "out of the player list");
+        for (int i = 0; i < 3; i++) {
+            // The channel closes and tells its connection in tasks of its loop.
+            VirtualChannel.loop().submit(() -> {}).syncUninterruptibly();
+        }
+        check(!host.kicked.contains(id), "its channel's end kicks nobody: the player may be back already");
     }
 
     /**

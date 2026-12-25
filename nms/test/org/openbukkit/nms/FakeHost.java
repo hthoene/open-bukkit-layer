@@ -97,8 +97,13 @@ final class FakeHost implements LayerStartSelfTest.CommandHost {
         SelfTest.SENT.computeIfAbsent(player, k -> new CopyOnWriteArrayList<>()).add(body);
     }
 
+    /** The players {@link #kick} was called for. */
+    final List<UUID> kicked = new CopyOnWriteArrayList<>();
+
     @Override
-    public void kick(UUID player, String reasonJson) {}
+    public void kick(UUID player, String reasonJson) {
+        kicked.add(player);
+    }
 
     @Override
     public boolean receiveConnection(long connection, byte[] body) {

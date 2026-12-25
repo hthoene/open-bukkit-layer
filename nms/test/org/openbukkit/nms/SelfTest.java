@@ -1267,6 +1267,14 @@ public final class SelfTest {
             AttributeMaxima.tick();
         }
         check(health.sanitizeValue(5000) == 1024, "a maximum changed on the server reaches Java");
+        // written in onLoad, before the bootstrap ended
+        host.maxima.remove("minecraft:max_health");
+        field.setDouble(health, 50_000);
+        AttributeMaxima.start(host);
+        check(
+                health.sanitizeValue(1e9) == 50_000 && host.maxima.get("minecraft:max_health") == 50_000,
+                "a highest value written during the bootstrap stays and reaches the server");
+        check(damage.sanitizeValue(1e9) == 4000, "the others start with the server's");
     }
 
     private static long used() {

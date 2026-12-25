@@ -13,7 +13,7 @@ import sys
 
 import plugin_test as pt
 
-CHECKS = 24
+CHECKS = 25
 # What the native handler after the listeners reads.
 HEARD = [r'join:  \|', r'death: .*"java".* \| 3$', r'death: .*"java".* \|$', r'death: .*"java".* \|$',
          r'death: .*"java".* \| 2 3$', r'leave: .*"java".* \|']

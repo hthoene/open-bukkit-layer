@@ -174,6 +174,17 @@ final class Events {
     /** The user value of the {@code SOLE} first stage (the others pass their priority's ordinal). */
     private static final int SOLE_STAGE = PRIORITIES.length;
 
+    /** The user value of the stage after every handler of the server ({@link #ends}). */
+    private static final int END_STAGE = SOLE_STAGE + 1;
+
+    /**
+     * Whether {@link State#done} of a kind runs in a stage of its own after the monitors of every
+     * plugin: they still read and may change drops that go into the world there.
+     */
+    private static boolean ends(int kind) {
+        return kind == SoulEvents.EVENT_BLOCK_DROP;
+    }
+
     /** Whether a kind's first stage is subscribed as a {@link #SOLE} pair (not the physics batches). */
     private static boolean paired(int kind) {
         return SOLE && !(kind == SoulEvents.EVENT_BLOCK_PHYSICS && BATCHES);
@@ -317,10 +328,12 @@ final class Events {
                 boolean pair = paired(kind);
                 // With a pair the SOLE first stage comes first: where it runs it runs every stage,
                 // so a dispatch while the others are being added is whole or has no first stage.
-                long[] handles = new long[PRIORITIES.length + (pair ? 1 : 0)];
+                int first = PRIORITIES.length + (pair ? 1 : 0);
+                long[] handles = new long[first + (ends(kind) ? 1 : 0)];
                 for (int i = handles.length - 1; i >= 0; i--) {
-                    boolean sole = i == SOLE_STAGE;
-                    EventPriority p = PRIORITIES[sole ? 0 : i];
+                    boolean end = i == first;
+                    boolean sole = i == SOLE_STAGE && !end;
+                    EventPriority p = end ? EventPriority.MONITOR : PRIORITIES[sole ? 0 : i];
                     spec.set(
                             JAVA_INT,
                             SoulEvents.SubscribeSpec.flags,
@@ -329,11 +342,14 @@ final class Events {
                                     : pair && p == EventPriority.LOWEST
                                             ? flags | SoulEvents.SUBSCRIBE_FLAG_NOT_SOLE
                                             : flags);
-                    spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, nativePriority(kind, p));
+                    spec.set(
+                            JAVA_INT,
+                            SoulEvents.SubscribeSpec.priority,
+                            end ? Integer.MAX_VALUE : nativePriority(kind, p));
                     spec.set(
                             ADDRESS,
                             SoulEvents.SubscribeSpec.user,
-                            MemorySegment.ofAddress(sole ? SOLE_STAGE : p.ordinal()));
+                            MemorySegment.ofAddress(end ? END_STAGE : sole ? SOLE_STAGE : p.ordinal()));
                     int status = SoulEvents.subscribe(Native.plugin, spec, out);
                     if (status != SoulCore.STATUS_OK && i == handles.length - 1) {
                         // An event of a newer server than this one, or one the server never fires
@@ -465,7 +481,7 @@ final class Events {
         /** Another plugin of the server cancelled the event between two stages, or took that back. */
         void adopt(boolean cancelled) {}
 
-        /** After the {@code MONITOR} stage. */
+        /** After the {@code MONITOR} stage, of some kinds after every handler ({@link #ends}). */
         void done() {}
 
         /**
@@ -503,7 +519,7 @@ final class Events {
         Ctx.set(lentByCaller(previous, kind, header) ? previous : ctx.address());
         int stage = (int) user.address();
         boolean sole = stage == SOLE_STAGE;
-        EventPriority priority = PRIORITIES[sole ? 0 : stage];
+        EventPriority priority = stage == END_STAGE ? EventPriority.MONITOR : PRIORITIES[sole ? 0 : stage];
         long key = header.address();
         depth++;
         try {
@@ -539,8 +555,8 @@ final class Events {
                 }
                 STATES.put(key, state);
             }
-            state.run(priority);
-            if (priority == EventPriority.MONITOR) {
+            if (stage != END_STAGE) state.run(priority);
+            if (priority == EventPriority.MONITOR && (stage == END_STAGE || !ends(kind))) {
                 STATES.remove(key);
                 state.done();
             }

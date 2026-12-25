@@ -74,6 +74,17 @@ static SoulStatus drop(void *user, SoulContext *ctx, SoulEventHeader *header) {
     return SOUL_STATUS_OK;
 }
 
+/* Every drop of the highest blocks, after the listeners of every priority. */
+static SoulStatus last_drop(void *user, SoulContext *ctx, SoulEventHeader *header) {
+    (void)user;
+    (void)ctx;
+    SoulBlockDropEvent *e = (SoulBlockDropEvent *)header;
+    if (e->pos.y >= 210) {
+        set_items(e->drops_out, NULL, 0);
+    }
+    return SOUL_STATUS_OK;
+}
+
 static void heard(const char *what, SoulStr message, SoulItems_ItemStack drops) {
     char text[512];
     int at = snprintf(text, sizeof text, "%s: %.*s |", what, (int)(message.len < 300 ? message.len : 300),
@@ -159,7 +170,10 @@ static SoulStatus load(const SoulHostRoot *host, SoulPluginId plugin) {
             }
         }
     }
-    return SOUL_STATUS_OK;
+    SoulSubscribeSpec last = {
+        .size = sizeof last, .kind = SOUL_EVENT_BLOCK_DROP, .priority = SOUL_PRIORITY_MONITOR, .run = last_drop};
+    uint64_t handler;
+    return events->subscribe(plugin, &last, &handler);
 }
 
 static SoulStatus lifecycle(SoulContext *ctx) {

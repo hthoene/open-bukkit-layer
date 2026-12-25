@@ -1062,7 +1062,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public Set<String> getIPBans() {
         Set<String> ips = new java.util.LinkedHashSet<>();
-        for (var entry : VBanList.IPS.read()) ips.add(entry.getBanTarget().getHostAddress());
+        for (var entry : VBanList.IPS.read()) ips.add(entry.getTarget());
         return ips;
     }
 

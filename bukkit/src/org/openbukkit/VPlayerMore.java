@@ -218,15 +218,34 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         VPlayer player = (VPlayer) this;
         player.requireSession();
         PaperRefusals.syncEvent("PlayerSpawnChangeEvent");
+        if (location != null) {
+            if (location.getWorld() == null) {
+                throw new NullPointerException("Location has no world"); // as Paper, which reads its world
+            }
+            location = new Location(
+                    location.getWorld(),
+                    location.getBlockX(),
+                    location.getBlockY(),
+                    location.getBlockZ(),
+                    Location.normalizeYaw(location.getYaw()),
+                    Math.clamp(location.getPitch(), -90f, 90f));
+        }
+        SpawnPointEvents events = SpawnPointEvents.call(this, location, location != null && force);
+        if (events == null) {
+            return;
+        }
+        if (events.location() != null) {
+            location = events.location();
+            force = events.forced();
+            if (events.told() != null) {
+                sendMessage(events.told());
+            }
+        }
         if (location == null) {
             setRespawn(Map.of());
             return;
         }
-        if (location.getWorld() == null) {
-            throw new NullPointerException("Location has no world"); // as Paper, which reads its world
-        }
-        location = ApiEvents.respawn(this, location, force);
-        if (location == null || !(location.getWorld() instanceof VWorld world)) {
+        if (!(location.getWorld() instanceof VWorld world)) {
             return;
         }
         // Vanilla's RespawnConfig, set at once; without force it holds only with a bed or anchor there

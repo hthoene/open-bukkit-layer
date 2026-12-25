@@ -118,10 +118,10 @@ public final class NativeAccess {
     }
 
     /**
-     * {@link #setState} as Bukkit's {@code BlockState.update}: a replaced block entity is removed
-     * without dropping its contents.
+     * {@link #setState} as Vanilla places a structure: a replaced block entity is removed without
+     * dropping its contents.
      */
-    static boolean setBukkitState(World world, int x, int y, int z, int state, boolean physics) {
+    static boolean setStructureState(World world, int x, int y, int z, int state, boolean physics) {
         return setState(world, x, y, z, state, physics, NativeProps.skipBlockEntityDrops());
     }
 

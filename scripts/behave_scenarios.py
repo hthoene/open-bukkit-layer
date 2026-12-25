@@ -692,10 +692,11 @@ def look_ends(how, steps):
 
 
 def look_dies(before=(), after=()):
-    """playerB dies and respawns while playerA looks into its inventory; only events and the state after it."""
+    """playerB dies and respawns while playerA looks into its inventory; only events and the state after it. What
+    falls is removed at once: which of it lies in reach once it can be picked up (40 ticks) is chance."""
     return ["bh call playerA setCanPickupItems false", survival(), *LOOKED, *FILLED, *before,
             "bh call playerA openInventory @tag:looked", "wait 0.5", "a !click 0", "wait 0.3",
-            "bh call playerB setHealth 0", "wait 2", "a !click 8", "wait 0.3", "a !close", "wait 0.5",
+            QUIET_ITEM_KILL[0], "bh call playerB setHealth 0", QUIET_ITEM_KILL[1], "wait 2", QUIET_ITEM_KILL[2], "a !click 8", "wait 0.3", "a !close", "wait 0.5",
             "bh call playerB removeScoreboardTag looked", *QUIET_ITEM_KILL, *after,
             "bh call playerA setCanPickupItems true"]
 
@@ -1695,7 +1696,7 @@ SCENARIOS = [
         "a !click 40", "wait 0.3", "bh call view getType",
         end=("a !close", "wait 0.5", "con execute in minecraft:overworld run tp pt00001 0.5 200 0.5", "wait 1",
              "con advancement revoke pt00001 only minecraft:story/enter_the_nether"))},
-    {"name": "look-dies", "events": ("InventoryClickEvent", *MENU_EVENTS), "steps": look_dies()},
+    {"name": "look-dies", "events": ("InventoryClickEvent", "PlayerDeathEvent", *MENU_EVENTS), "steps": look_dies()},
     {"name": "look-far-dies", "events": ("InventoryClickEvent", *MENU_EVENTS), "steps": look_dies(FAR, HOME_AGAIN)},
     {"name": "look-far-view", "events": MENU_EVENTS, "steps": [*looks_at(
         "other", "bh seq " + ";".join([*(f"view {m}" for m in LOOKED_VIEW), "top getViewers", "top getSize", "top getLocation"]),
@@ -2916,7 +2917,8 @@ SCENARIOS = [
         "bh call playerB teleport 0.5,120,0.5,world_nether", survival(), "bh call playerA setFoodLevel 10",
         give("BREADx3"), "wait 1", "bh policy PlayerItemConsumeEvent call:playerB:getLocation", "a !useitem",
         "wait 2.5", "bh policy PlayerItemConsumeEvent call:playerB:getFoodLevel", "a !useitem", "wait 2.5",
-        "bh call playerB teleport 3.5,200,0.5,world", "wait 1"]},
+        # Until the 60 ticks the client has to load the world are over.
+        "bh call playerB teleport 3.5,200,0.5,world", "wait 4"]},
     {"name": "gamemode", "steps": ["bh call playerA setGameMode SURVIVAL", "con gamemode adventure pt00000",
                                    "bh call playerA setGameMode SPECTATOR", "bh call playerA setGameMode CREATIVE"]},
     {"name": "gamemode-cancel", "steps": ["bh policy PlayerGameModeChangeEvent cancel",

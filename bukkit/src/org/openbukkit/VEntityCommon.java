@@ -687,7 +687,7 @@ public abstract class VEntityCommon extends VEntityBase {
         }
     }
 
-    /** The data, default gravity, no-damage ticks, size, max health, absorption, spawn reason and goals of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
+    /** The data, default gravity, no-damage ticks, size, max health, absorption, spawn reason, goals and age of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
     final Object[] dataNow() {
         if (removedData != null || this instanceof org.bukkit.entity.Player) return null;
         var before = readLater();
@@ -707,8 +707,18 @@ public abstract class VEntityCommon extends VEntityBase {
             living ? prop(SoulEntities.PROP_MAX_HEALTH, 20) : 0.0,
             living ? prop(SoulEntities.PROP_ABSORPTION, 0) : 0.0,
             VEntityTraits.on() ? VEntityTraits.spawnReasonCode(this) : 0.0,
-            this instanceof org.bukkit.entity.Mob mob ? VMobGoals.last(mob) : null
+            this instanceof org.bukkit.entity.Mob mob ? VMobGoals.last(mob) : null,
+            ageNow()
         };
+    }
+
+    /** The entity's age; 0 from a server that has none for its kind (projectiles, before Soulshale kept it). */
+    private double ageNow() {
+        try {
+            return prop(SoulEntities.PROP_TICKS_LIVED, 0);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            return 0;
+        }
     }
 
     /**
@@ -787,6 +797,7 @@ public abstract class VEntityCommon extends VEntityBase {
         var before = (java.util.Map<String, Object>) data[0];
         keep(KEPT_DEFAULT_GRAVITY, (Double) data[1]);
         keep(VEntityTraits.SPAWN_REASON, (Double) data[8]);
+        keep(SoulEntities.PROP_TICKS_LIVED, (Double) data[10]);
         if (this instanceof org.bukkit.entity.LivingEntity) {
             // Paper's removed entity keeps its no-damage ticks and attributes
             keep(SoulEntities.PROP_NO_DAMAGE_TICKS, (Double) data[2]);

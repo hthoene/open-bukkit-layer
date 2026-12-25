@@ -152,6 +152,7 @@ final class EntityEvents {
                 entity(e, SoulEvents.PickupEvent.entity),
                 uuid(e, SoulEvents.PickupEvent.item_entity),
                 true,
+                amount,
                 Math.max(0, amount - count),
                 animated ? SoulEvents.PickupEvent.animation : -1);
     }
@@ -165,12 +166,14 @@ final class EntityEvents {
         if (fits == 0 ? !Events.listens(org.bukkit.event.player.PlayerAttemptPickupItemEvent.class) : !pickupHeard()) {
             return null;
         }
+        int amount = e.get(JAVA_INT, SoulEvents.PickupAttemptEvent.amount);
         return pickup(
                 e,
                 entity(e, SoulEvents.PickupAttemptEvent.player),
                 uuid(e, SoulEvents.PickupAttemptEvent.item_entity),
                 fits > 0,
-                Math.max(0, e.get(JAVA_INT, SoulEvents.PickupAttemptEvent.amount) - fits),
+                amount,
+                Math.max(0, amount - fits),
                 SoulEvents.PickupAttemptEvent.animation);
     }
 
@@ -188,10 +191,11 @@ final class EntityEvents {
      * The pickup events of {@code picker} in Paper's order.
      *
      * @param fits whether some of the item fits: else only the attempt is called
+     * @param total how many items the entity holds, {@code remaining} of which do not fit
      * @param animation where the record holds the animation, negative if it has none
      */
     private static Events.State pickup(
-            MemorySegment e, Entity picker, UUID itemId, boolean fits, int remaining, long animation) {
+            MemorySegment e, Entity picker, UUID itemId, boolean fits, int total, int remaining, long animation) {
         boolean attempt = Events.listens(org.bukkit.event.player.PlayerAttemptPickupItemEvent.class);
         @SuppressWarnings("deprecation")
         boolean legacy = Events.listens(org.bukkit.event.player.PlayerPickupItemEvent.class);
@@ -229,11 +233,17 @@ final class EntityEvents {
         // the attempt start cancelled for a player that may not pick up items when they are called.
         // A delay the attempt sets ends the pickup, one the others set does nothing.
         int delays = PICKUP_DELAYS.get();
+        ItemMirror.Pickup shown = who instanceof Player ? new ItemMirror.Pickup(item, total) : null;
         BooleanSupplier delayed = () -> PICKUP_DELAYS.get() != delays && item.isValid() && item.getPickupDelay() > 0;
         return new EventStates.Fire(e, events, null)
                 .chain()
                 .inTurn()
                 .beginning(event -> {
+                    if (event instanceof org.bukkit.event.player.PlayerAttemptPickupItemEvent) {
+                        shown.attempt();
+                    } else if (shown != null) {
+                        shown.fix();
+                    }
                     if (pickupsBlocked
                             && who instanceof Player p
                             && !p.getCanPickupItems()
@@ -244,6 +254,7 @@ final class EntityEvents {
                 .stopping(event ->
                         event instanceof org.bukkit.event.player.PlayerAttemptPickupItemEvent && delayed.getAsBoolean())
                 .then(() -> {
+                    if (shown != null) shown.end();
                     animate(e, events, animation);
                     if (fits && e.get(JAVA_INT, SoulCore.EventHeader.cancelled) == 0 && delayed.getAsBoolean()) {
                         item.setPickupDelay(0);

@@ -485,6 +485,18 @@ final class SelfTestKinds {
         check(
                 stand.getLeftArmRotations().equals(io.papermc.paper.math.Rotations.ofDegrees(-10, 0, -10)),
                 "armor stand default pose");
+        for (Runnable body : new Runnable[] {
+            () -> stand.getItem(org.bukkit.inventory.EquipmentSlot.BODY),
+            () -> stand.setItem(org.bukkit.inventory.EquipmentSlot.BODY, null)
+        }) {
+            String refused = "";
+            try {
+                body.run();
+            } catch (IllegalArgumentException e) {
+                refused = e.getMessage();
+            }
+            check(refused.matches("Cannot [gs]et body item"), "an armor stand has no body item: " + refused);
+        }
         stand.setHeadRotations(io.papermc.paper.math.Rotations.ofDegrees(45, 0, 0));
         stand.setDisabledSlots(org.bukkit.inventory.EquipmentSlot.HEAD);
         stand.addEquipmentLock(org.bukkit.inventory.EquipmentSlot.FEET, org.bukkit.entity.ArmorStand.LockType.ADDING);

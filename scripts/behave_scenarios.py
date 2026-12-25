@@ -738,12 +738,13 @@ LOOK_ENDS = {
     "comes": ("bh call playerB teleport 3.5,200,0.5,world", "wait 1"),
     "follows": ("con forceload add 0 0", "bh call playerA teleport 2.5,200,0.5,world_nether", "wait 1"),
     "viewer-dies": ("bh call playerA setHealth 0", "wait 2"),
-    "viewer-leaves": ("a !leave", "wait 1"),
+    # Nothing on the cursor: on Paper it is chance whether a leaving player keeps or drops it (cursor-leave-menu).
+    "viewer-leaves": ("a !click 0", "wait 0.3", "a !leave", "wait 1"),
 }
 
 
 def look_ends(how, steps):
-    return [*(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB")),
+    return [*(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB")), *QUIET_ITEM_KILL,
             *looks_at("other", "a !click 0", "wait 0.3", *steps, "a !click 8", "wait 0.3", "bh call view getType",
                       "bh call playerInventory getViewers", before=FAR,
                       # Who joins again picks items up, so they are counted before.

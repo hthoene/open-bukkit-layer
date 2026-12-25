@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.85, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.86, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
@@ -152,13 +152,15 @@ public abstract class SoulEventsPart4 {
     /** Record VehicleSteerEvent: layout, size and field offsets. */
     public static final class VehicleSteerEvent {
         private VehicleSteerEvent() {}
-        public static final long SIZE = 136;
+        public static final long SIZE = 176;
         public static final long header = 0;
         public static final long player = 16;
         public static final long vehicle = 32;
         public static final long from = 48;
         public static final long to = 88;
         public static final long flags = 128;
+        public static final long teleport = 132;
+        public static final long placed = 136;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -167,7 +169,8 @@ public abstract class SoulEventsPart4 {
             SoulCore.Location.LAYOUT.withName("from"),
             SoulCore.Location.LAYOUT.withName("to"),
             JAVA_INT.withName("flags"),
-            MemoryLayout.paddingLayout(4)).withName("VehicleSteerEvent");
+            JAVA_INT.withName("teleport"),
+            SoulCore.Location.LAYOUT.withName("placed")).withName("VehicleSteerEvent");
     }
 
     /** Record VehicleBlockEvent: layout, size and field offsets. */

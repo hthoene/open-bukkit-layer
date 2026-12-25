@@ -2911,6 +2911,11 @@ struct SoulPlayerBlockEvent {
      * the other kinds.
      */
     const SoulTextOut *spawn_message_out;
+    /**
+     * Since 1.86. `PLAYER_SPAWN_CHANGE`: the point is cleared and `spawn` is the old one;
+     * changeable. A handler that sets a point instead sets it to 0.
+     */
+    SoulBool spawn_cleared;
 };
 
 /**
@@ -5294,6 +5299,11 @@ struct SoulSignChangeEvent {
      * earlier handler set when it is the text read here.
      */
     const SoulTextOut *lines_out;
+    /**
+     * Since 1.86. The four lines as JSON text components with the formatting they get.
+     * Later handlers read what earlier ones set.
+     */
+    SoulItems_Str lines_json;
 };
 
 /**
@@ -7423,6 +7433,17 @@ struct SoulVehicleSteerEvent {
      * What the client's packet claims (`worlds::move_flag`: `ON_GROUND`).
      */
     uint32_t flags;
+    /**
+     * Since 1.86. The number of the last teleport the server sent the player, as in its
+     * packet: another one than at the last step tells that the player got on or was
+     * teleported since.
+     */
+    int32_t teleport;
+    /**
+     * Since 1.86. Where that teleport put the player and how it looked then: its seat
+     * after getting on.
+     */
+    SoulLocation placed;
 };
 
 /**
@@ -14686,7 +14707,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 85
+#define SOUL_EVENTS_MINOR 86
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -14964,7 +14985,7 @@ struct SoulCommands {
 /* Tier: core. */
 #define SOUL_PLAYERS_NAME "soulshale.players"
 #define SOUL_PLAYERS_MAJOR 1
-#define SOUL_PLAYERS_MINOR 33
+#define SOUL_PLAYERS_MINOR 32
 struct SoulPlayers {
     uint32_t size;
     uint16_t major;
@@ -15079,10 +15100,7 @@ struct SoulPlayers {
      * as in Bukkit: the entity stays hidden while any plugin hides it, so showing it ends
      * only the caller's hide, and one hidden by default is seen while any plugin shows it.
      * (Servers with a minor below 30 keep only the last call of all plugins.) What a plugin
-     * said ends when it is turned off or reloaded, or with `clear_entity_hidden`. When a
-     * plugin changes `VISIBLE_BY_DEFAULT`, what it said itself about the entity ends and so
-     * does every show; the hides of the other plugins stay, also those said while the entity
-     * was hidden by default. (Before 1.33 all of them ended.) Kept with the player while it
+     * said ends when it is turned off or reloaded. Kept with the player while it
      * is online, and since 1.25 no longer than the entity: it ends when a hidden player
      * quits and when another entity leaves its world (unloaded and moved to another world
      * included). Hidden, the entity leaves the player's view at once (before 1.25 with the
@@ -15443,14 +15461,6 @@ struct SoulPlayers {
      * `status::NOT_FOUND` for a player that is not online.
      */
     SoulStatus (*reset_compass_target)(SoulPluginId plugin, SoulUuid player);
-    /**
-     * Since 1.33. Takes back what the caller told the player about `entity` with
-     * `set_entity_hidden`; nothing to take back is fine. The player then sees it as the
-     * other plugins and its default say. For a plugin that only ends its own hide, such as
-     * an area protection when somebody leaves the area: `set_entity_hidden` with 0 would
-     * show the player also somebody whom another plugin hides by default.
-     */
-    SoulStatus (*clear_entity_hidden)(SoulContext *ctx, SoulUuid player, SoulUuid entity);
 };
 
 /**
@@ -19876,6 +19886,7 @@ struct SoulInterop {
 #define SOUL_SPAWN_CHANGE_CAUSE_BED 1u
 #define SOUL_SPAWN_CHANGE_CAUSE_RESPAWN_ANCHOR 2u
 #define SOUL_SPAWN_CHANGE_CAUSE_COMMAND 3u
+#define SOUL_SPAWN_CHANGE_CAUSE_RESPAWN 4u
 
 /**
  * What a player does with an item frame (`ItemFrameChangeEvent::action`). Since 1.30.

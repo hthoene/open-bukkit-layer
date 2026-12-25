@@ -195,6 +195,14 @@ final class VehicleEvents {
         return entity.equals(s.vehicle) ? s.vehicleAt : entity.equals(s.player.uuid) ? s.riderAt : null;
     }
 
+    /** Where a listener of a step finds the seat of its rider, as {@link #steppedTo}; null for any other entity. */
+    static Location seated(UUID entity) {
+        Steer s = steering;
+        return s == null || s.riderAt == null || !entity.equals(s.player.uuid)
+                ? null
+                : s.riderAt.clone().add(s.player.seat);
+    }
+
     /** A listener moved {@code entity}, or took it off its vehicle: it is where the server says. */
     static void moved(UUID entity) {
         VPlayer player = Layer.server.players.get(entity);
@@ -246,15 +254,20 @@ final class VehicleEvents {
             UUID vehicle = Events.uuid(e, SoulEvents.VehicleSteerEvent.vehicle);
             Location at = Events.location(e, SoulEvents.VehicleSteerEvent.from);
             // Getting on is a teleport as well. A ridden vehicle moves with its rider's steps only.
-            if (from == null
-                    || player.movePacketTo != null
-                    || !vehicle.equals(player.steered)
-                    || at.toVector().distanceSquared(player.steeredTo.toVector()) > 1.0E-6) {
+            boolean placed = NativeProps.hasEvents86();
+            int teleport = placed ? e.get(JAVA_INT, SoulEvents.VehicleSteerEvent.teleport) : 0;
+            if (placed
+                    ? from == null || teleport != player.steerTeleport
+                    : from == null
+                            || player.movePacketTo != null
+                            || !vehicle.equals(player.steered)
+                            || at.toVector().distanceSquared(player.steeredTo.toVector()) > 1.0E-6) {
                 rider = player.getLocation();
-                from = rider.clone();
+                from = placed ? Events.location(e, SoulEvents.VehicleSteerEvent.placed) : rider.clone();
                 player.moveEventAt = from;
                 player.steered = vehicle;
             }
+            player.steerTeleport = teleport;
             player.steeredTo = to;
             // Its next move on foot starts where it got off.
             player.movePacketTo = null;
@@ -262,8 +275,23 @@ final class VehicleEvents {
                 return null;
             }
             if (rider == null) rider = player.getLocation();
+            seat(player, rider, at, to);
             rider.set(to.getX(), to.getY(), to.getZ());
             return new Steer(e, player, vehicle, from, to, rider);
+        }
+
+        /**
+         * Notes the seat of the rider at {@code rider} on its vehicle, which turns with it from {@code
+         * at} to {@code to}. The rider follows in the vehicle's tick: further steps of a tick go on
+         * from the seat of the first.
+         */
+        private static void seat(VPlayer player, Location rider, Location at, Location to) {
+            int tick = Layer.server.getCurrentTick();
+            if (player.seat == null || player.seatTick != tick) {
+                player.seat = rider.toVector().subtract(at.toVector());
+                player.seatTick = tick;
+            }
+            player.seat.rotateAroundY(Math.toRadians(at.getYaw() - to.getYaw()));
         }
 
         @Override

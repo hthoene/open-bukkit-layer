@@ -1317,6 +1317,12 @@ public abstract class VPlayer extends VPlayerDisplay
     UUID steered;
     /** Where that step left the vehicle. */
     Location steeredTo;
+    /** The last teleport the server had sent it at its last step (events 1.86). */
+    int steerTeleport = Integer.MIN_VALUE;
+    /** Where it sits above the place of the vehicle it steers, and the tick that was read in. */
+    org.bukkit.util.Vector seat;
+
+    int seatTick;
     /** The last right click on a block {@code PlayerInteractEvent} told of; null once the item's use after it came. */
     Clicks.Last lastClick;
 

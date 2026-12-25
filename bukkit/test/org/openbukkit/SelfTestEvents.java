@@ -73,11 +73,8 @@ final class SelfTestEvents {
                         && Sight.current(shown, true) == null,
                 "a hide outlasts a native plugin's change of the default, a show does not");
         check(
-                Sight.without(hidden, "a") == null
-                        && !Sight.sees(null, true, 0)
-                        && Sight.sees(null, false, 1)
-                        && !Sight.sees(hidden, true, 1),
-                "a disabled plugin says nothing, and the native plugins count too");
+                !Sight.sees(null, true, 0) && Sight.sees(null, false, 1) && !Sight.sees(hidden, true, 1),
+                "what native plugins say counts too");
     }
 
     /** The force of a shot as Paper has it, from a server that reports a bow's draw and from an older one. */
@@ -1060,6 +1057,7 @@ final class SelfTestEvents {
      */
     static void entityMore(VWorld world) {
         SelfTestPortals.run(world);
+        SelfTestSmallThings.run();
         VPlayer distant = VPlayer.create(world, UUID.randomUUID(), "Distant");
         check(
                 SelfTest.refuses(distant::getViewDistance, IllegalStateException.class)

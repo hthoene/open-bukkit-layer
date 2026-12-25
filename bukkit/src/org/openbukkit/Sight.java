@@ -9,7 +9,8 @@ import java.util.Set;
  * is visible by default the plugins that hide it, else those that show it. A hide is also kept
  * while the entity is hidden by default and nobody shows it: on Paper it says nothing, as only
  * Bukkit plugins change the default and that forgets it; here a native plugin may, and then the
- * entity stays hidden. Null stands for nothing said.
+ * entity stays hidden. {@code by} holds the keys of the plugins ({@link VPlayerViews#KEYS}). Null
+ * stands for nothing said.
  */
 record Sight(boolean shows, Set<Object> by) {
     /** {@code said} with this default: a show ends when the entity is visible by default again. */
@@ -38,7 +39,7 @@ record Sight(boolean shows, Set<Object> by) {
     }
 
     /** {@code said} without what the plugin said. */
-    static Sight without(Sight said, Object plugin) {
+    private static Sight without(Sight said, Object plugin) {
         if (said == null || !said.by.contains(plugin)) {
             return said;
         }

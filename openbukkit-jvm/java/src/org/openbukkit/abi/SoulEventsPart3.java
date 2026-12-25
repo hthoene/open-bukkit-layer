@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.85, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.86, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
@@ -148,7 +148,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record SignChangeEvent: layout, size and field offsets. */
     public static final class SignChangeEvent {
         private SignChangeEvent() {}
-        public static final long SIZE = 80;
+        public static final long SIZE = 96;
         public static final long header = 0;
         public static final long world = 12;
         public static final long player = 24;
@@ -156,6 +156,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
         public static final long front = 52;
         public static final long lines = 56;
         public static final long lines_out = 72;
+        public static final long lines_json = 80;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -164,7 +165,8 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.BlockPos.LAYOUT.withName("pos"),
             JAVA_INT.withName("front"),
             SoulCore.Items.LAYOUT.withName("lines"),
-            ADDRESS.withName("lines_out")).withName("SignChangeEvent");
+            ADDRESS.withName("lines_out"),
+            SoulCore.Items.LAYOUT.withName("lines_json")).withName("SignChangeEvent");
     }
 
     /** Record DispenseEvent: layout, size and field offsets. */

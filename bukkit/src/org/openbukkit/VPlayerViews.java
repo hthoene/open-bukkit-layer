@@ -10,12 +10,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
-import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.jvm.Native;
 
@@ -32,6 +30,12 @@ public interface VPlayerViews extends Player {
     Map<UUID, Set<UUID>> UNLISTED = new ConcurrentHashMap<>();
     /** The plugin key of the deprecated methods without a plugin. */
     Object NO_PLUGIN = new Object();
+    /**
+     * The keys of the plugins, as Paper's weak references to them: what a plugin hid stays when it is
+     * disabled, and the key does not keep its classes. A new instance has the key of the old one
+     * (plugins are equal by name) while that one is still in memory.
+     */
+    Map<Plugin, Object> KEYS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     /**
      * Whether the server ends a hide with the hidden player's session, or when another entity
@@ -92,13 +96,10 @@ public interface VPlayerViews extends Player {
         if (plugin instanceof Plugin p && !p.isEnabled()) {
             throw new IllegalArgumentException("Plugin (" + p.getName() + ") cannot change visibility while disabled");
         }
-        if (!entity.getUniqueId().equals(getUniqueId())) {
-            applyTold(plugin, entity, hide);
+        if (entity.getUniqueId().equals(getUniqueId())) {
+            return;
         }
-    }
-
-    /** The plugin hides the entity from this player, shows it, or ({@code hide} null) says nothing any more. */
-    private void applyTold(Object plugin, Entity entity, Boolean hide) {
+        Object key = plugin instanceof Plugin p ? KEYS.computeIfAbsent(p, k -> new Object()) : plugin;
         ((VPlayer) this).change(() -> {
             if (entity instanceof VPlayer target) {
                 target.requireSession();
@@ -106,9 +107,7 @@ public interface VPlayerViews extends Player {
             UUID id = entity.getUniqueId();
             boolean byDefault = entity.isVisibleByDefault();
             Sight before = sight(id, byDefault);
-            Sight after = hide == null
-                    ? Sight.without(before, plugin)
-                    : Sight.with(before, plugin, hide, byDefault, SoulPlayers.hostMinor() >= 33);
+            Sight after = Sight.with(before, key, hide, byDefault, SoulPlayers.hostMinor() >= 33);
             if (Objects.equals(before, after)) {
                 return;
             }
@@ -147,9 +146,8 @@ public interface VPlayerViews extends Player {
     /** Tells the server the say of the Bukkit plugins as {@link #toldByOthers} has it for the others. */
     private static int send(UUID viewer, UUID entity, int say, boolean byDefault) {
         var s = Native.scratch();
-        if (say < 0 && SoulPlayers.hostMinor() >= 33) {
-            return SoulPlayers.clear_entity_hidden(Ctx.current(), s.uuid(viewer), s.uuid(entity));
-        }
+        // Nothing said: showing what is visible by default takes a hide back, and before players 1.33
+        // hiding what is hidden by default takes a show back.
         boolean hidden = say < 0 ? !byDefault : say == 0;
         return SoulPlayers.set_entity_hidden(Ctx.current(), s.uuid(viewer), s.uuid(entity), hidden ? 1 : 0);
     }
@@ -166,27 +164,6 @@ public interface VPlayerViews extends Player {
         var out = s.alloc(4);
         int status = SoulPlayers.told_by_others(Native.plugin, s.uuid(getUniqueId()), s.uuid(entity), out);
         return Ctx.found(status, "Player visibility") ? out.get(JAVA_INT, 0) : -1;
-    }
-
-    /** A plugin was disabled: what it hid (or showed) is as without it. */
-    static void disabled(Plugin plugin) {
-        TOLD.forEach((viewer, mine) -> mine.forEach((target, said) -> {
-            if (!said.by().contains(plugin)) {
-                return;
-            }
-            try {
-                Entity entity = Bukkit.getEntity(target);
-                if (entity == null || !(Bukkit.getPlayer(viewer) instanceof VPlayer player)) {
-                    mine.computeIfPresent(target, (k, v) -> Sight.without(v, plugin));
-                    return;
-                }
-                ((VPlayerViews) player).applyTold(plugin, entity, null);
-            } catch (RuntimeException e) {
-                Native.log(
-                        SoulCore.LOG_LEVEL_WARN,
-                        "What " + plugin.getName() + " hid from " + viewer + " stays: " + Native.trace(e));
-            }
-        }));
     }
 
     @Override

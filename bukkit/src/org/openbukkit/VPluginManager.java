@@ -251,6 +251,9 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         }
         Layer.server.scheduler.cancelTasks(plugin);
         ChunkLoads.dropPlugin(null, plugin);
+        if (!Layer.server.isStopping()) {
+            VPlayerViews.disabled(plugin); // not at the end: it would show who is vanished
+        }
         Layer.server.services.unregisterAll(plugin);
         HandlerList.unregisterAll(plugin);
         Layer.server.messenger.unregisterIncomingPluginChannel(plugin);

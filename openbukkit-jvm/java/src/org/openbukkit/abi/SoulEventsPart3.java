@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.84, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.85, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
@@ -1045,7 +1045,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record ItemMoveEvent: layout, size and field offsets. */
     public static final class ItemMoveEvent {
         private ItemMoveEvent() {}
-        public static final long SIZE = 152;
+        public static final long SIZE = 160;
         public static final long header = 0;
         public static final long world = 12;
         public static final long from = 24;
@@ -1056,6 +1056,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
         public static final long entity = 104;
         public static final long from_entity = 120;
         public static final long to_entity = 136;
+        public static final long item_out = 152;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -1068,7 +1069,8 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("entity"),
             SoulCore.Uuid.LAYOUT.withName("from_entity"),
-            SoulCore.Uuid.LAYOUT.withName("to_entity")).withName("ItemMoveEvent");
+            SoulCore.Uuid.LAYOUT.withName("to_entity"),
+            ADDRESS.withName("item_out")).withName("ItemMoveEvent");
     }
 
     /** Record EnchantEvent: layout, size and field offsets. */
@@ -1248,18 +1250,20 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record CrafterCraftEvent: layout, size and field offsets. */
     public static final class CrafterCraftEvent {
         private CrafterCraftEvent() {}
-        public static final long SIZE = 56;
+        public static final long SIZE = 64;
         public static final long header = 0;
         public static final long world = 12;
         public static final long pos = 20;
         public static final long recipe = 32;
         public static final long result = 48;
+        public static final long result_out = 56;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
             SoulCore.BlockPos.LAYOUT.withName("pos"),
             SoulCore.Str.LAYOUT.withName("recipe"),
-            JAVA_LONG.withName("result")).withName("CrafterCraftEvent");
+            JAVA_LONG.withName("result"),
+            ADDRESS.withName("result_out")).withName("CrafterCraftEvent");
     }
 
     /** Record CreativeSlotEvent: layout, size and field offsets. */

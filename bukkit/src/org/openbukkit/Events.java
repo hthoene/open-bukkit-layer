@@ -1384,11 +1384,7 @@ final class Events {
                 case SoulEvents.TELEPORT_CAUSE_END_GATEWAY -> PlayerTeleportEvent.TeleportCause.END_GATEWAY;
                 case SoulEvents.TELEPORT_CAUSE_DISMOUNT -> PlayerTeleportEvent.TeleportCause.DISMOUNT;
                 case SoulEvents.TELEPORT_CAUSE_NETHER_PORTAL -> PlayerTeleportEvent.TeleportCause.NETHER_PORTAL;
-                // as Paper: a player leaves the End by a respawn, whose teleport names no cause
-                case SoulEvents.TELEPORT_CAUSE_END_PORTAL ->
-                    RespawnEvents.isEnd(from)
-                            ? PlayerTeleportEvent.TeleportCause.UNKNOWN
-                            : PlayerTeleportEvent.TeleportCause.END_PORTAL;
+                case SoulEvents.TELEPORT_CAUSE_END_PORTAL -> RespawnEvents.endPortal(player, from);
                 default -> PlayerTeleportEvent.TeleportCause.UNKNOWN;
             };
             // Vanilla's dismount and portal teleports keep the player's velocity (their delta flags)

@@ -675,7 +675,7 @@ public abstract class VEntityCommon extends VEntityBase {
     private static final java.util.Map<UUID, Leaving> LEAVING = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** {@link #keepData}, and the health as it was at the removal (a converted entity's left with it before); once for the same {@code data}. */
-    private void keepAtRemoval(Object[] data) {
+    void keepAtRemoval(Object[] data) {
         synchronized (data) {
             if (data[0] == null) return; // another thread's read found it gone and kept it
             if (kept(KEPT_CONVERTED, 0) == 0
@@ -684,6 +684,8 @@ public abstract class VEntityCommon extends VEntityBase {
                 keep(SoulEntities.PROP_HEALTH, n.doubleValue());
             }
             keepData(data);
+            // as Paper: the removal ended them
+            if (removedData != null) removedData.remove("active_effects");
             data[0] = null;
         }
     }

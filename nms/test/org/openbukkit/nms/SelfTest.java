@@ -407,6 +407,28 @@ public final class SelfTest {
                 "Paper's ServerLoginPacketListenerImpl.startClientVerification");
     }
 
+    /** Mojang's neighbour updates of a level (WorldEdit) reach the server's world. */
+    private static void neighbourUpdates(ServerLevel level) {
+        var updates = ((FakeHost) Nms.host()).chunks.updates;
+        updates.clear();
+        var pos = new net.minecraft.core.BlockPos(1, 64, 2);
+        var stone = net.minecraft.world.level.block.Blocks.STONE;
+        var lamp = net.minecraft.world.level.block.Blocks.REDSTONE_LAMP.defaultBlockState();
+        level.updateNeighborsAt(pos, stone);
+        level.updateNeighborsAt(pos, stone, null);
+        level.updateNeighborsAtExceptFromFacing(pos, stone, net.minecraft.core.Direction.EAST, null);
+        level.neighborChanged(pos, stone, null);
+        level.neighborChanged(lamp, pos, stone, null, true);
+        check(
+                updates.equals(java.util.List.of(
+                        "around 1 64 2 stone -1",
+                        "around 1 64 2 stone -1",
+                        "around 1 64 2 stone 5",
+                        "at 1 64 2 stone - false",
+                        "at 1 64 2 stone redstone_lamp true")),
+                "a level's neighbour updates go to the server: " + updates);
+    }
+
     /** What plugins read of the shadow level and the server around it. */
     private static void levelMembers(ServerLevel level, ServerPlayer player) throws Throwable {
         check(
@@ -418,6 +440,7 @@ public final class SelfTest {
                         net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
                         3),
                 "A refused block write fails in the shadow level");
+        neighbourUpdates(level);
         check(level.getWaypointManager() != null, "the shadow level has a waypoint manager (sit plugins)");
         check(
                 ((net.minecraft.server.dedicated.DedicatedServer) Nms.server()).getProperties() != null,

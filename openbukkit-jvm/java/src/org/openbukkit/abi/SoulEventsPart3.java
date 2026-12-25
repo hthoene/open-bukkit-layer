@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.82, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.84, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
@@ -899,12 +899,13 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     /** Record CraftPrepareEvent: layout, size and field offsets. */
     public static final class CraftPrepareEvent {
         private CraftPrepareEvent() {}
-        public static final long SIZE = 64;
+        public static final long SIZE = 80;
         public static final long header = 0;
         public static final long player = 16;
         public static final long recipe = 32;
         public static final long result = 48;
         public static final long flags = 56;
+        public static final long menu_type = 64;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -912,13 +913,14 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Str.LAYOUT.withName("recipe"),
             JAVA_LONG.withName("result"),
             JAVA_INT.withName("flags"),
-            MemoryLayout.paddingLayout(4)).withName("CraftPrepareEvent");
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("menu_type")).withName("CraftPrepareEvent");
     }
 
     /** Record CraftEvent: layout, size and field offsets. */
     public static final class CraftEvent {
         private CraftEvent() {}
-        public static final long SIZE = 72;
+        public static final long SIZE = 88;
         public static final long header = 0;
         public static final long player = 16;
         public static final long recipe = 32;
@@ -926,6 +928,7 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
         public static final long click = 56;
         public static final long button = 60;
         public static final long action = 64;
+        public static final long menu_type = 72;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -935,7 +938,8 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             JAVA_INT.withName("click"),
             JAVA_INT.withName("button"),
             JAVA_INT.withName("action"),
-            MemoryLayout.paddingLayout(4)).withName("CraftEvent");
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("menu_type")).withName("CraftEvent");
     }
 
     /** Record AnvilPrepareEvent: layout, size and field offsets. */
@@ -1372,27 +1376,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Str.LAYOUT.withName("recipe"),
             JAVA_INT.withName("notify"),
             MemoryLayout.paddingLayout(4)).withName("RecipeDiscoverEvent");
-    }
-
-    /** Record MenuSelectEvent: layout, size and field offsets. */
-    public static final class MenuSelectEvent {
-        private MenuSelectEvent() {}
-        public static final long SIZE = 80;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long menu_type = 32;
-        public static final long index = 48;
-        public static final long key = 56;
-        public static final long key_out = 72;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.Str.LAYOUT.withName("menu_type"),
-            JAVA_INT.withName("index"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Str.LAYOUT.withName("key"),
-            ADDRESS.withName("key_out")).withName("MenuSelectEvent");
     }
 
 }

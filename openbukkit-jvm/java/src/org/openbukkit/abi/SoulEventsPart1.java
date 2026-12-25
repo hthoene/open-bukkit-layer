@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.82, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.84, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -305,6 +305,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int SUBSCRIBE_FLAG_GENUINE = 256;
     public static final int SUBSCRIBE_FLAG_RESTED = 512;
     public static final int SUBSCRIBE_FLAG_BATCH_OWN = 1024;
+    public static final int SUBSCRIBE_FLAG_SKIP_OWN = 2048;
 
     // Constants kick_cause.
     public static final int KICK_CAUSE_OTHER = 0;

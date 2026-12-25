@@ -67,7 +67,9 @@ class Services:
                                "--auth-root-authentication-method=normal", "--skip-test-db"],
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         if made.returncode:
-            raise RuntimeError(f"service mariadb: mariadb-install-db: exit {made.returncode}: {made.stdout[-600:]}")
+            # The cause stands above the general help it ends with.
+            lines = [x for x in made.stdout.splitlines() if "ERROR" in x or "rror:" in x] or made.stdout.splitlines()
+            raise RuntimeError(f"service mariadb: mariadb-install-db: exit {made.returncode}: {' | '.join(lines[:8])}")
         mariadbd = shutil.which("mariadbd") or "/usr/sbin/mariadbd"
         self.spawn("mariadb", [mariadbd, "--no-defaults", f"--datadir={data}", f"--socket={sock}",
                                f"--port={self.ports['mysql_port']}", "--bind-address=127.0.0.1",

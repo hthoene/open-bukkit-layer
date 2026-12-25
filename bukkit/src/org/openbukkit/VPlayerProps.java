@@ -115,6 +115,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     final void beginQuit() {
         try {
             quitting = capture();
+            getCompassTarget(); // the last one: the layer keeps it
         } catch (IllegalStateException e) {
             // not readable any more: other threads' reads fail as before, the quit goes on
         }

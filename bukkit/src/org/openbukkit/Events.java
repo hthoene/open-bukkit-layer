@@ -850,7 +850,7 @@ final class Events {
             } catch (RuntimeException ex) {
                 // not readable here; the first move tells it
             }
-            player.resetCompassTarget();
+            player.joinCompass();
             event = new PlayerJoinEvent(player, fromJson(str(e, SoulEvents.PlayerJoinEvent.message)));
             message = share(Shared.message(
                     e,
@@ -886,6 +886,7 @@ final class Events {
             NmsMode.afterJoin(event.getPlayer().getUniqueId());
             if (event.getPlayer() instanceof VPlayer p) {
                 FakeSpawn.joined(p);
+                p.compassJoined();
             }
             VirtualStorage.joined(event.getPlayer().getUniqueId());
             // The command tree of the login went out before the player was known here: Paper sends

@@ -734,6 +734,16 @@ final class NmsBridge extends NmsWorldHost {
     }
 
     @Override
+    public double attributeMax(String attribute) {
+        return VEntityCore.attributeMax(attribute);
+    }
+
+    @Override
+    public boolean attributeMax(String attribute, double max) {
+        return VEntityCore.setAttributeMax(attribute, max);
+    }
+
+    @Override
     public void registerAttribute(UUID entity, String attribute) {
         org.bukkit.attribute.Attribute a =
                 org.bukkit.Registry.ATTRIBUTE.get(org.bukkit.NamespacedKey.fromString(attribute));

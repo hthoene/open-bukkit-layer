@@ -1907,6 +1907,15 @@ static SoulStatus conf_call_Data_upgrade_chunk(ConfCall *c, const void *table) {
     return conf_done(c, t->upgrade_chunk(c->plugin, a1, a2, a3, out));
 }
 
+static SoulStatus conf_call_Data_set_attribute_max(ConfCall *c, const void *table) {
+    const SoulData *t = (const SoulData *)table;
+    SoulKey a1;
+    a1 = conf_key(c);
+    double a2;
+    a2 = (double)conf_float(c);
+    return conf_done(c, t->set_attribute_max(c->plugin, a1, a2));
+}
+
 static SoulStatus conf_call_Events_subscribe(ConfCall *c, const void *table) {
     const SoulEvents *t = (const SoulEvents *)table;
     const SoulSubscribeSpec *a1;
@@ -2212,6 +2221,22 @@ static SoulStatus conf_call_Commands_grant_many(ConfCall *c, const void *table) 
     uint64_t *out = &o.v;
     conf_out(c, out, sizeof o.v, o.canary, CONF_OUT_VALUE);
     return conf_done(c, t->grant_many(c->plugin, a1, a2, a3, a4, out));
+}
+
+static SoulStatus conf_call_Commands_permission_states(ConfCall *c, const void *table) {
+    const SoulCommands *t = (const SoulCommands *)table;
+    SoulUuid a1;
+    a1 = conf_uuid(c);
+    SoulItems_Str a2;
+    { SoulStr *e3 = (SoulStr *)conf_alloc(c, 1 * sizeof *e3);
+    e3[0] = conf_str(c);
+    a2.ptr = e3; a2.len = conf_count(c, 1); }
+    uint32_t a3;
+    a3 = (uint32_t)conf_uint(c, sizeof(uint32_t));
+    SoulItemsMut_u32 a4;
+    { uint32_t *e9 = (uint32_t *)conf_alloc(c, 4 * sizeof *e9);
+    a4.ptr = e9; a4.len = conf_count(c, 4); }
+    return conf_done(c, t->permission_states(c->plugin, a1, a2, a3, a4));
 }
 
 static SoulStatus conf_call_Players_online(ConfCall *c, const void *table) {
@@ -9334,6 +9359,7 @@ static const ConfFunction conf_functions[] = {
     {1, "defer_data_pack", offsetof(SoulData, defer_data_pack), CONF_TIER_CORE, CONF_OWNER_HOST, CONF_F_STR_IN, conf_call_Data_defer_data_pack},
     {1, "block_state_facts", offsetof(SoulData, block_state_facts), CONF_TIER_CORE, CONF_OWNER_GLOBAL, 0, conf_call_Data_block_state_facts},
     {1, "upgrade_chunk", offsetof(SoulData, upgrade_chunk), CONF_TIER_CORE, CONF_OWNER_GLOBAL, CONF_F_STR_IN | CONF_F_BYTES_OUT, conf_call_Data_upgrade_chunk},
+    {1, "set_attribute_max", offsetof(SoulData, set_attribute_max), CONF_TIER_CORE, CONF_OWNER_GLOBAL, 0, conf_call_Data_set_attribute_max},
     {2, "subscribe", offsetof(SoulEvents, subscribe), CONF_TIER_CORE, CONF_OWNER_HOST, 0, conf_call_Events_subscribe},
     {2, "unsubscribe", offsetof(SoulEvents, unsubscribe), CONF_TIER_CORE, CONF_OWNER_HOST, 0, conf_call_Events_unsubscribe},
     {2, "kind_of", offsetof(SoulEvents, kind_of), CONF_TIER_CORE, CONF_OWNER_HOST, CONF_F_STR_IN, conf_call_Events_kind_of},
@@ -9364,6 +9390,7 @@ static const ConfFunction conf_functions[] = {
     {3, "taken_commands", offsetof(SoulCommands, taken_commands), CONF_TIER_CORE, CONF_OWNER_HOST, CONF_F_LIST_OUT, conf_call_Commands_taken_commands},
     {3, "permissions_changed", offsetof(SoulCommands, permissions_changed), CONF_TIER_CORE, CONF_OWNER_HOST, 0, conf_call_Commands_permissions_changed},
     {3, "grant_many", offsetof(SoulCommands, grant_many), CONF_TIER_CORE, CONF_OWNER_GLOBAL, 0, conf_call_Commands_grant_many},
+    {3, "permission_states", offsetof(SoulCommands, permission_states), CONF_TIER_CORE, CONF_OWNER_HOST, 0, conf_call_Commands_permission_states},
     {4, "online", offsetof(SoulPlayers, online), CONF_TIER_CORE, CONF_OWNER_GLOBAL, CONF_F_LIST_OUT, conf_call_Players_online},
     {4, "find", offsetof(SoulPlayers, find), CONF_TIER_CORE, CONF_OWNER_GLOBAL, CONF_F_STR_IN, conf_call_Players_find},
     {4, "name", offsetof(SoulPlayers, name), CONF_TIER_CORE, CONF_OWNER_GLOBAL, CONF_F_STR_OUT, conf_call_Players_name},

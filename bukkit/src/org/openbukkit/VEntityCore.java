@@ -112,6 +112,26 @@ final class VEntityCore {
         return info;
     }
 
+    /** The highest value of an attribute, as the server limits it now; NaN for an unknown one. */
+    static double attributeMax(String name) {
+        var s = Native.scratch();
+        MemorySegment info = s.alloc(SoulData.AttributeInfo.SIZE);
+        info.set(JAVA_INT, SoulData.AttributeInfo.size, (int) SoulData.AttributeInfo.SIZE);
+        int key = Api.key(name);
+        return key != 0 && SoulData.attribute(Native.plugin, key, info) == SoulCore.STATUS_OK
+                ? info.get(JAVA_DOUBLE, SoulData.AttributeInfo.max)
+                : Double.NaN;
+    }
+
+    /** Sets the highest value of an attribute for the whole server; false when it refuses the value. */
+    static boolean setAttributeMax(String name, double max) {
+        if (SoulData.hostMinor() < 13) {
+            return false;
+        }
+        int key = Api.key(name);
+        return key != 0 && SoulData.set_attribute_max(Native.plugin, key, max) == SoulCore.STATUS_OK;
+    }
+
     /** The value of an attribute with this base and these modifiers ({@code AttributeInstance.calculateValue}). */
     static double attributeValue(String attribute, double base, java.util.List<VEntity.Modifier> modifiers) {
         double value = base;

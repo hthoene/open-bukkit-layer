@@ -700,6 +700,19 @@ public interface NmsHost {
      */
     default void registerAttribute(UUID entity, String attribute) {}
 
+    /** The highest value of an attribute on the server; NaN when the server does not say it. */
+    default double attributeMax(String attribute) {
+        return Double.NaN;
+    }
+
+    /**
+     * Sets the highest value of an attribute for the whole server ({@link AttributeMaxima}, any
+     * thread); false when the server cannot or does not take it.
+     */
+    default boolean attributeMax(String attribute, double max) {
+        return false;
+    }
+
     /**
      * A recipe a plugin adds to Mojang's recipe manager ({@code RecipeManager.addRecipe},
      * Paper): true when Soulshale took it as a Bukkit recipe.

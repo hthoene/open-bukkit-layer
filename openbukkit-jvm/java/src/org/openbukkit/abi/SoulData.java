@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.data 1.12: its constants, records and functions. */
+/** Interface soulshale.data 1.13: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulData {
     private SoulData() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 12;
+    public static final int VERSION_MINOR = 13;
 
     // Constants block_type_flag.
     public static final int BLOCK_TYPE_FLAG_AIR = 1;
@@ -269,7 +269,7 @@ public final class SoulData {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.data";
     public static final int MAJOR = 1;
-    public static final int MINOR = 12;
+    public static final int MINOR = 13;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -714,6 +714,21 @@ public final class SoulData {
         Native.bump();
         try {
             return (int) H_upgrade_chunk.H.invokeExact(plugin, dimension, generator, nbt, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_attribute_max {
+        static final MethodHandle H = Native.link(T.TABLE, "data.set_attribute_max", 240, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_DOUBLE), false);
+    }
+    /** data.set_attribute_max [global] (normal). */
+    public static int set_attribute_max(int plugin, int attribute, double max) {
+        Native.bump();
+        try {
+            return (int) H_set_attribute_max.H.invokeExact(plugin, attribute, max);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

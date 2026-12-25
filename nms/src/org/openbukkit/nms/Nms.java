@@ -106,6 +106,7 @@ public final class Nms {
             // and discards the result. A plugin that fixes old data builds it when it asks.
             SharedConstants.CHECK_DATA_FIXER_SCHEMA = false;
             Bootstrap.bootStrap();
+            AttributeMaxima.start(host);
         } finally {
             // Mojang's bootstrap routes System.out/err to its logger; the layer keeps its own.
             System.setOut(out);

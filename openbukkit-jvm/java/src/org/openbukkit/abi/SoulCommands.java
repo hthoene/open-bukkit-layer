@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.commands 1.14: its constants, records and functions. */
+/** Interface soulshale.commands 1.15: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulCommands {
     private SoulCommands() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 14;
+    public static final int VERSION_MINOR = 15;
 
     // Constants node.
     public static final int NODE_LITERAL = 0;
@@ -84,6 +84,9 @@ public final class SoulCommands {
     public static final int PERMISSION_UNDEFINED = 2;
     public static final int PERMISSION_ALLOW_BY_DEFAULT = 3;
     public static final int PERMISSION_DENY_BY_DEFAULT = 4;
+
+    // Constants permission_flag.
+    public static final int PERMISSION_FLAG_WITHOUT_OWN_GRANTS = 1;
 
     // Constants command_flag.
     public static final int COMMAND_FLAG_ASYNC_SUGGEST = 1;
@@ -303,7 +306,7 @@ public final class SoulCommands {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.commands";
     public static final int MAJOR = 1;
-    public static final int MINOR = 14;
+    public static final int MINOR = 15;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -615,6 +618,21 @@ public final class SoulCommands {
         Native.bump();
         try {
             return (int) H_grant_many.H.invokeExact(plugin, player, nodes, value, ticks, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_permission_states {
+        static final MethodHandle H = Native.link(T.TABLE, "commands.permission_states", 168, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Items.LAYOUT, JAVA_INT, SoulCore.Items.LAYOUT), false);
+    }
+    /** commands.permission_states [host] (normal). */
+    public static int permission_states(int plugin, MemorySegment player, MemorySegment nodes, int flags, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_permission_states.H.invokeExact(plugin, player, nodes, flags, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

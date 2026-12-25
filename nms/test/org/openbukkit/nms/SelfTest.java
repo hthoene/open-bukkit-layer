@@ -58,6 +58,7 @@ public final class SelfTest {
                 (heap1 - heap0) >> 20,
                 ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
 
+        attributeMaxima(host);
         UUID uuid = UUID.randomUUID();
         ServerPlayer player = Nms.player(uuid);
         check(player != null && player.getId() == 42, "player mirror with the server's id");
@@ -1242,6 +1243,30 @@ public final class SelfTest {
                         net.minecraft.network.protocol.configuration.ConfigurationProtocols.CLIENTBOUND.codec())
                 .encode(buf, packet);
         return io.netty.buffer.ByteBufUtil.getBytes(buf);
+    }
+
+    /** A plugin writes {@code RangedAttribute.maxValue} by reflection, as EliteMobs does. */
+    private static void attributeMaxima(FakeHost host) throws ReflectiveOperationException {
+        var health = net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH.value();
+        var damage = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE.value();
+        check(damage.sanitizeValue(1e9) == 4000, "attributes start with the server's highest values");
+        var field = net.minecraft.world.entity.ai.attributes.RangedAttribute.class.getDeclaredField("maxValue");
+        AttributeMaxima.sync();
+        check(!host.maxima.containsKey("minecraft:max_health"), "an unchanged maximum is not sent");
+        field.setDouble(health, 100_000);
+        AttributeMaxima.sync();
+        check(host.maxima.get("minecraft:max_health") == 100_000, "a plugin's highest health reaches the server");
+        field.setDouble(health, Double.POSITIVE_INFINITY);
+        AttributeMaxima.sync();
+        check(host.maxima.get("minecraft:max_health") == Double.MAX_VALUE, "no limit is the highest number");
+        field.setDouble(health, Double.NaN);
+        AttributeMaxima.sync();
+        check(host.maxima.get("minecraft:max_health") == Double.MAX_VALUE, "a value that is no maximum stays out");
+        host.maxima.put("minecraft:max_health", 1024.0);
+        for (int i = 0; i < 40; i++) {
+            AttributeMaxima.tick();
+        }
+        check(health.sanitizeValue(5000) == 1024, "a maximum changed on the server reaches Java");
     }
 
     private static long used() {

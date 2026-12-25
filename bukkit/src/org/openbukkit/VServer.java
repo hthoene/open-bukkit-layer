@@ -282,7 +282,7 @@ public abstract class VServer extends VServerWorlds {
 
     // ----- Server
 
-    private String property(String key, String fallback) {
+    String property(String key, String fallback) {
         return properties.getProperty(key, fallback).strip();
     }
 
@@ -1391,19 +1391,6 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public boolean forcesDefaultGameMode() {
         return Boolean.parseBoolean(property("force-gamemode", "false"));
-    }
-
-    @Override
-    public int getPauseWhenEmptyTime() {
-        int set = PAUSE_WHEN_EMPTY.get();
-        if (set >= 0) {
-            return set;
-        }
-        try {
-            return Integer.parseInt(property("pause-when-empty-seconds", "60"));
-        } catch (NumberFormatException e) {
-            return 60;
-        }
     }
 
     @Override

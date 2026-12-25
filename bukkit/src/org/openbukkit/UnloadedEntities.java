@@ -18,6 +18,9 @@ import org.openbukkit.jvm.Native;
  * the chunk (1.36, {@link #open}), and once the chunk loads again the object is valid again. After that
  * an entity loaded again is another one.
  *
+ * <p>An entity whose whole world was unloaded stays valid, as on Paper, until a plugin removes it
+ * ({@link #worldLeft}): what a plugin does with it stays in the object and reaches no world and no file.
+ *
  * <p>Not saved: a change by another thread, and one in an event whose place does not let go of the world.
  */
 final class UnloadedEntities {
@@ -31,6 +34,7 @@ final class UnloadedEntities {
         rides(last, null, List.of());
         last.removeAsked = true;
         ApiEvents.removedOutsideWorld(e);
+        if (worldLeft(e)) return;
         if (SoulEntities.hostMinor() >= 35 && !removeStored(last)) {
             // An event whose place does not let go of the world: once it is over.
             Layer.server.scheduler.onMain(() -> {
@@ -75,7 +79,67 @@ final class UnloadedEntities {
     static boolean alive(VEntityCommon e) {
         return kept(e) != null
                 && !(e instanceof org.bukkit.entity.LivingEntity living && !(living.getHealth() > 0))
-                && inMemory(e);
+                && (worldLeft(e) || inMemory(e));
+    }
+
+    /** Whether the entity was in its world when that was unloaded. */
+    static boolean worldLeft(VEntityBase e) {
+        return e instanceof VEntity v && v.removedData != null && v.kept(VEntityBase.KEPT_WORLD_LEFT, 0) != 0;
+    }
+
+    /** {@code world} is about to be unloaded: reads what the entities plugins hold keep if it is ({@link #left}). */
+    static void leaving(VWorld world) {
+        List<VEntityCommon> hidden;
+        synchronized (VEntityCommon.REMOVED) {
+            hidden = new ArrayList<>(VEntityCommon.REMOVED.values());
+        }
+        for (VEntityCommon e : hidden) {
+            if (e.world == world && e.removedData != null) sameAgain(e); // nobody asked since its chunk loaded again
+        }
+        List<Runnable> keeps = new ArrayList<>();
+        var seen = new java.util.HashSet<UUID>();
+        boolean more = true;
+        while (more) { // a read may hand out who rides whom
+            more = false;
+            for (VEntity e : Facades.of(world)) {
+                if (!seen.add(e.uuid)) continue;
+                more = true;
+                Runnable keep = leaving(e);
+                if (keep != null) keeps.add(keep);
+            }
+        }
+        world.leaving = keeps;
+    }
+
+    private static Runnable leaving(VEntity e) {
+        try {
+            if (e instanceof org.bukkit.entity.Player || e.goneNow()) return null;
+            e.getLocation();
+            boolean living = e instanceof org.bukkit.entity.LivingEntity;
+            double health = living ? e.prop(SoulEntities.PROP_HEALTH, 0) : 0;
+            Object[] now = e.dataNow();
+            Entity vehicle = e.getVehicle();
+            List<Entity> riders = e.getPassengers();
+            return () -> {
+                if (e.removedData != null) return; // a plugin removed it meanwhile
+                if (living) e.keep(SoulEntities.PROP_HEALTH, health);
+                e.keep(VEntityBase.KEPT_WORLD_LEFT, 1);
+                e.keepData(now, true);
+                rides(e, vehicle, riders);
+            };
+        } catch (IllegalStateException gone) {
+            return null;
+        }
+    }
+
+    /** The unloaded {@code world} is gone: the entities plugins hold answer from what {@link #leaving(VWorld)} read. */
+    static void left(VWorld world) {
+        List<Runnable> keeps;
+        synchronized (world) {
+            keeps = world.leaving;
+            world.leaving = null;
+        }
+        if (keeps != null) keeps.forEach(Runnable::run);
     }
 
     /** Whether the entity is in the world again before its chunk left memory; its facade is valid again from now on. */
@@ -189,7 +253,7 @@ final class UnloadedEntities {
     static Entity vehicle(VEntityCommon e) {
         VEntityCommon last = kept(e);
         if (last == null || last.removedVehicle == null) return null;
-        if (Ctx.mine() && !inMemory(last)) rides(last, null, List.of());
+        if (Ctx.mine() && !worldLeft(last) && !inMemory(last)) rides(last, null, List.of());
         return last.removedVehicle[0];
     }
 

@@ -104,6 +104,7 @@ public abstract class VServerWorlds extends VServerAccess {
             return;
         }
         NmsMode.closeData(world);
+        UnloadedEntities.leaving(world);
         synchronized (this) {
             List<VWorld> next = new ArrayList<>(leaving);
             next.add(world);
@@ -111,6 +112,7 @@ public abstract class VServerWorlds extends VServerAccess {
         }
         ((VServer) this).scheduler.onMain(() -> {
             current();
+            world.leaving = null; // it stayed
             synchronized (this) {
                 List<VWorld> next = new ArrayList<>(leaving);
                 next.remove(world);
@@ -133,6 +135,7 @@ public abstract class VServerWorlds extends VServerAccess {
     private void forget(VWorld world) {
         Api.forgetWorld(world.handle);
         ChunkLoads.forget(world);
+        UnloadedEntities.left(world);
         synchronized (this) {
             if (world(world.id) == world) {
                 list(world.id, null);

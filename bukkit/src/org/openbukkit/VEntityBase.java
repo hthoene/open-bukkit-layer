@@ -669,6 +669,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     @Override
     public boolean isValid() {
         if (leavingWorld()) return false;
+        if (UnloadedEntities.worldLeft(this)) return UnloadedEntities.alive((VEntity) this);
         if (staying && !Ctx.mine()) return true;
         if (!(this instanceof org.bukkit.entity.LivingEntity)) return there();
         if (Ctx.mine()) return there() && healthy();
@@ -937,6 +938,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     static final int KEPT_PERSISTENT_INVISIBLE = -5;
     /** A kept mark of an entity a plugin converted (a villager it zombified): no snapshot is made of it any more. */
     static final int KEPT_CONVERTED = -6;
+
+    /** Its world was unloaded with it ({@link UnloadedEntities#worldLeft}). */
+    static final int KEPT_WORLD_LEFT = -12;
 
     public final void keep(int prop, double value) {
         java.util.Map<Integer, Double> k = kept;

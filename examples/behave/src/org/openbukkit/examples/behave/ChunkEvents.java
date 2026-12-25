@@ -333,11 +333,22 @@ final class ChunkEvents implements Listener {
         }
         note(MOVED, "main " + main);
         Entity cart = held.get(MOVED).get(1);
-        // Paper's isValid() is still true then, ours false
         note(MOVED, "unloads " + Bukkit.unloadWorld(world, false));
+        note(MOVED, "after it: valid " + cart.isValid() + " dead " + cart.isDead() + " " + changed(cart));
         cart.setCustomName("late");
         ((StorageMinecart) cart).getInventory().setItem(5, new ItemStack(Material.STONE));
-        note(MOVED, "late " + cart.getCustomName());
+        note(MOVED, "late " + cart.getCustomName() + " valid " + cart.isValid());
+        cart.remove();
+        note(MOVED, "removed: valid " + cart.isValid() + " dead " + cart.isDead());
+        // what was done to the held one is in no world
+        World again = Bukkit.createWorld(new WorldCreator("bh_chunkevents").generator(new ChunkGenerator() {}));
+        again.addPluginChunkTicket(MOVED, 0, plugin);
+        long late = Arrays.stream(again.getChunkAt(MOVED, 0).getEntities())
+                .filter(e -> changed(e).contains("late") || changed(e).contains("STONE"))
+                .count();
+        note(MOVED, "stored " + late + " held valid " + cart.isValid());
+        again.removePluginChunkTicket(MOVED, 0, plugin);
+        note(MOVED, "unloads " + Bukkit.unloadWorld(again, false));
     }
 
     private void remove(int x) {

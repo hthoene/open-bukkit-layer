@@ -19,4 +19,5 @@ RUN=("$JAVA" --enable-native-access=ALL-UNNAMED
 # With small hosts of their own, so in JVMs of their own.
 "${RUN[@]}" org.openbukkit.SelfTestProtection
 "${RUN[@]}" org.openbukkit.SelfTestPrograms
+"${RUN[@]}" org.openbukkit.SelfTestDirectReads
 exec "${RUN[@]}" org.openbukkit.SelfTest "$BUILD/dist/plugins" "$CLASSPATH_MC"

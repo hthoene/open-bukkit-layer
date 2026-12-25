@@ -158,6 +158,16 @@ final class Facades {
         return ref == null ? null : ref.get();
     }
 
+    /** The facades of entities in {@code world} that plugins may hold. */
+    static java.util.List<VEntity> of(VWorld world) {
+        java.util.List<VEntity> all = new java.util.ArrayList<>();
+        for (Ref ref : BY_UUID.values()) {
+            VEntity e = ref.get();
+            if (e != null && e.world == world && e.removedData == null && e.draft == null) all.add(e);
+        }
+        return all;
+    }
+
     /** Whether plugins may hold a facade of the entity. */
     static boolean held(UUID uuid) {
         Ref ref = BY_UUID.get(uuid);

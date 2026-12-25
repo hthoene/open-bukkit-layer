@@ -74,7 +74,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     /** Asleep in a bed: the entity's data has its {@code sleeping_pos} (living entities). */
     public boolean isSleeping() {
-        return nbt().containsKey("sleeping_pos");
+        return this instanceof VPlayer player ? EntityReads.sleeping(player) : nbt().containsKey("sleeping_pos");
     }
 
     @Override
@@ -799,7 +799,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     /** {@link #keepData(Object[])}; {@code unloaded}: the entity is saved with its chunk and may come back as another object. */
     @SuppressWarnings("unchecked")
-    private void keepData(Object[] data, boolean unloaded) {
+    void keepData(Object[] data, boolean unloaded) {
         var before = (java.util.Map<String, Object>) data[0];
         keep(KEPT_DEFAULT_GRAVITY, (Double) data[1]);
         keep(VEntityTraits.SPAWN_REASON, (Double) data[8]);
@@ -1438,8 +1438,8 @@ public abstract class VEntityCommon extends VEntityBase {
 
     /** A baby: NBT IsBaby for zombies and piglins, a negative age for animals and villagers. */
     public boolean isBaby() {
-        Object flag = nbt().get("IsBaby");
-        if (flag != null) {
+        if (ageless()) {
+            Object flag = nbt().get("IsBaby");
             return Boolean.TRUE.equals(flag) || number(flag) != 0;
         }
         return prop(SoulEntities.PROP_AGE, 0) < 0;
@@ -1449,7 +1449,7 @@ public abstract class VEntityCommon extends VEntityBase {
         if (!baby && Ctx.offMain() && isBaby()) growing(GROWN_WIDTH);
         // The ageless keep IsBaby; a prepared mob's data leaves it out, so the flag is written
         // even where it is not seen (Vanilla makes a spawned zombie a baby at random)
-        if (ageless() || nbt().containsKey("IsBaby")) {
+        if (ageless()) {
             mergeNbt("{IsBaby:" + baby + "}");
         } else if (baby != isBaby()) {
             setProp(SoulEntities.PROP_AGE, baby ? -24000 : 0, "Ageable.setAge");

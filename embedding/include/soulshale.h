@@ -2912,7 +2912,7 @@ struct SoulPlayerBlockEvent {
      */
     const SoulTextOut *spawn_message_out;
     /**
-     * Since 1.86. `PLAYER_SPAWN_CHANGE`: the point is cleared and `spawn` is the old one;
+     * Since 1.87. `PLAYER_SPAWN_CHANGE`: the point is cleared and `spawn` is the old one;
      * changeable. A handler that sets a point instead sets it to 0.
      */
     SoulBool spawn_cleared;
@@ -3023,6 +3023,11 @@ struct SoulPlayerDeathEvent {
      * otherwise.
      */
     const SoulTextOut *screen_message_out;
+    /**
+     * Since 1.86. The text an earlier handler set for the death screen, as a JSON text
+     * component; empty when none did: the screen shows `full_message` then.
+     */
+    SoulStr screen_message;
 };
 
 /**
@@ -5300,7 +5305,7 @@ struct SoulSignChangeEvent {
      */
     const SoulTextOut *lines_out;
     /**
-     * Since 1.86. The four lines as JSON text components with the formatting they get.
+     * Since 1.87. The four lines as JSON text components with the formatting they get.
      * Later handlers read what earlier ones set.
      */
     SoulItems_Str lines_json;
@@ -7434,13 +7439,13 @@ struct SoulVehicleSteerEvent {
      */
     uint32_t flags;
     /**
-     * Since 1.86. The number of the last teleport the server sent the player, as in its
+     * Since 1.87. The number of the last teleport the server sent the player, as in its
      * packet: another one than at the last step tells that the player got on or was
      * teleported since.
      */
     int32_t teleport;
     /**
-     * Since 1.86. Where that teleport put the player and how it looked then: its seat
+     * Since 1.87. Where that teleport put the player and how it looked then: its seat
      * after getting on.
      */
     SoulLocation placed;
@@ -14469,7 +14474,7 @@ struct SoulLifecycle {
 /* Tier: core. */
 #define SOUL_DATA_NAME "soulshale.data"
 #define SOUL_DATA_MAJOR 1
-#define SOUL_DATA_MINOR 11
+#define SOUL_DATA_MINOR 12
 struct SoulData {
     uint32_t size;
     uint16_t major;
@@ -14622,10 +14627,13 @@ struct SoulData {
      * data out: nothing enters a world, and UUIDs stay.
      *
      * OK means that every fix the server knows was applied, not that it knows the content:
-     * unknown ids and fields, e.g. of mods, come back unchanged.
+     * unknown ids and fields, e.g. of mods, come back unchanged. Below 704 (block entities)
+     * and 705 (entities) that includes everything in a record whose `id` is of a later
+     * version (`minecraft:chest`, then `Chest`): pass the version that saved it.
      *
-     * `status::UNSUPPORTED`: an unknown kind, or a data version below 1139 (Minecraft
-     * 1.12) or above the server's. `status::INVALID_ARGUMENT`: no NBT, no `id`, or an
+     * `status::UNSUPPORTED`: an unknown kind, or a data version below 165 (Minecraft 1.9
+     * has 169; before 1.12 of this interface 1139, Minecraft 1.12) or above the server's.
+     * `status::INVALID_ARGUMENT`: no NBT, no `id`, or an
      * item stack from before 1.20.5 without `Count`. `status::LIMIT`: more than
      * `upgrade_limits::MAX_NBT` bytes, more than 32 MiB in memory (estimated as Vanilla
      * does), or nested deeper than 512 levels; also for the result's depth, and when the
@@ -14644,7 +14652,8 @@ struct SoulData {
      * Since 1.9. The name a biome of an older data version has now, always with its
      * namespace (`plains` is `minecraft:plains`). A name no version renamed stays, also
      * one the server does not know. `status::INVALID_ARGUMENT` for text that is no valid
-     * name, `status::UNSUPPORTED` as for `upgrade_nbt`. Any thread; also in `load`.
+     * name, `status::UNSUPPORTED` for a data version below 1139 (Minecraft 1.12) or above
+     * the server's. Any thread; also in `load`.
      */
     SoulStatus (*upgrade_biome)(SoulPluginId plugin, int32_t data_version, SoulStr biome, SoulStrBuf *out);
     /**
@@ -14707,7 +14716,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 86
+#define SOUL_EVENTS_MINOR 87
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -14985,7 +14994,7 @@ struct SoulCommands {
 /* Tier: core. */
 #define SOUL_PLAYERS_NAME "soulshale.players"
 #define SOUL_PLAYERS_MAJOR 1
-#define SOUL_PLAYERS_MINOR 32
+#define SOUL_PLAYERS_MINOR 33
 struct SoulPlayers {
     uint32_t size;
     uint16_t major;
@@ -15100,7 +15109,10 @@ struct SoulPlayers {
      * as in Bukkit: the entity stays hidden while any plugin hides it, so showing it ends
      * only the caller's hide, and one hidden by default is seen while any plugin shows it.
      * (Servers with a minor below 30 keep only the last call of all plugins.) What a plugin
-     * said ends when it is turned off or reloaded. Kept with the player while it
+     * said ends when it is turned off or reloaded, or with `clear_entity_hidden`. When a
+     * plugin changes `VISIBLE_BY_DEFAULT`, what it said itself about the entity ends and so
+     * does every show; the hides of the other plugins stay, also those said while the entity
+     * was hidden by default. (Before 1.33 all of them ended.) Kept with the player while it
      * is online, and since 1.25 no longer than the entity: it ends when a hidden player
      * quits and when another entity leaves its world (unloaded and moved to another world
      * included). Hidden, the entity leaves the player's view at once (before 1.25 with the
@@ -15461,6 +15473,14 @@ struct SoulPlayers {
      * `status::NOT_FOUND` for a player that is not online.
      */
     SoulStatus (*reset_compass_target)(SoulPluginId plugin, SoulUuid player);
+    /**
+     * Since 1.33. Takes back what the caller told the player about `entity` with
+     * `set_entity_hidden`; nothing to take back is fine. The player then sees it as the
+     * other plugins and its default say. For a plugin that only ends its own hide, such as
+     * an area protection when somebody leaves the area: `set_entity_hidden` with 0 would
+     * show the player also somebody whom another plugin hides by default.
+     */
+    SoulStatus (*clear_entity_hidden)(SoulContext *ctx, SoulUuid player, SoulUuid entity);
 };
 
 /**
@@ -15640,7 +15660,7 @@ struct SoulBossBars {
 /* Tier: core. */
 #define SOUL_SERVER_NAME "soulshale.server"
 #define SOUL_SERVER_MAJOR 1
-#define SOUL_SERVER_MINOR 13
+#define SOUL_SERVER_MINOR 15
 struct SoulServer {
     uint32_t size;
     uint16_t major;
@@ -15858,6 +15878,20 @@ struct SoulServer {
      * tells no operator and leaves `ops.json` alone.
      */
     SoulStatus (*reload_whitelist)(SoulPluginId plugin);
+    /**
+     * Since 1.14. The offset from UTC in seconds (east is positive) at `unix_ms`
+     * milliseconds since the Unix epoch, in the server's time zone: `schedule.timezone` of
+     * `soulshale.toml`, else the system's. Daylight saving time is part of it, so ask again
+     * for another moment. `status::INVALID_ARGUMENT` for a time beyond the years -9999
+     * to 9999.
+     */
+    SoulStatus (*utc_offset)(SoulPluginId plugin, int64_t unix_ms, int32_t *out);
+    /**
+     * Since 1.15. How long the server has been running, in milliseconds since its start
+     * began, on a clock that a change of the system time does not touch. It does not depend
+     * on when the plugin was loaded. Also in `load`.
+     */
+    SoulStatus (*uptime)(SoulPluginId plugin, uint64_t *out);
 };
 
 /**
@@ -15866,7 +15900,7 @@ struct SoulServer {
 /* Tier: common. */
 #define SOUL_ENTITIES_NAME "soulshale.entities"
 #define SOUL_ENTITIES_MAJOR 1
-#define SOUL_ENTITIES_MINOR 34
+#define SOUL_ENTITIES_MINOR 35
 struct SoulEntities {
     uint32_t size;
     uint16_t major;
@@ -16234,6 +16268,22 @@ struct SoulEntities {
      * `status::INVALID_ARGUMENT` for an entity that is not living.
      */
     SoulStatus (*effects)(SoulContext *ctx, SoulUuid entity, const SoulListSink_ActiveEffect *out);
+    /**
+     * Since 1.35. Whether `entity` left the world with its chunk while its removal was
+     * watched (`watch_removal`) and is still the same entity: the chunk stayed in memory
+     * since. Either it is stored there, where `remove_unloaded` removes it, or the chunk
+     * loaded again and it is back in the world. The chunk of an entity a plugin made stays
+     * in memory for at least 10 seconds and as long as it is within 11 chunks of a loaded
+     * one; `chunks.unload` ends that.
+     */
+    SoulStatus (*is_unloaded)(SoulContext *ctx, SoulWorldHandle world, SoulUuid entity, SoulBool *out);
+    /**
+     * Since 1.35. Removes an entity of `is_unloaded` from its chunk's saved entities without
+     * loading the chunk: it does not come back with it. Its passengers stay, what it holds
+     * drops. No event is fired. Writes 0 when there is no such entity (any more), also when
+     * it is loaded again: it is another one then.
+     */
+    SoulStatus (*remove_unloaded)(SoulContext *ctx, SoulWorldHandle world, SoulUuid entity, SoulBool *out);
 };
 
 /**
@@ -16377,7 +16427,7 @@ struct SoulAi {
 /* Tier: core. */
 #define SOUL_WORLDS_NAME "soulshale.worlds"
 #define SOUL_WORLDS_MAJOR 1
-#define SOUL_WORLDS_MINOR 24
+#define SOUL_WORLDS_MINOR 25
 struct SoulWorlds {
     uint32_t size;
     uint16_t major;
@@ -17034,7 +17084,7 @@ struct SoulBlocks {
 /* Tier: common. */
 #define SOUL_CHUNKS_NAME "soulshale.chunks"
 #define SOUL_CHUNKS_MAJOR 1
-#define SOUL_CHUNKS_MINOR 12
+#define SOUL_CHUNKS_MINOR 13
 struct SoulChunks {
     uint32_t size;
     uint16_t major;
@@ -17320,6 +17370,14 @@ struct SoulChunks {
      * the world's coordinate limits.
      */
     SoulStatus (*entities_loaded)(SoulContext *ctx, SoulWorldHandle world, int32_t x, int32_t z, SoulBool *out);
+    /**
+     * Since 1.13. Keeps a chunk loaded for `ticks` ticks of the world from now on (Paper's
+     * `World.loadChunk` does so for 600), its blocks ticking but not its entities. It counts
+     * for all plugins together: another call sets the time anew, 0 ends it, and so does
+     * `unload`, after which the chunk unloads when nothing else keeps it. It is not saved. To
+     * have the chunk at once, `load` it first.
+     */
+    SoulStatus (*keep_loaded)(SoulContext *ctx, SoulWorldHandle world, int32_t x, int32_t z, uint32_t ticks);
 };
 
 /**
@@ -21296,6 +21354,7 @@ struct SoulInterop {
 #define SOUL_WORLD_CREATE_FLAG_FLAT_BASE 16u
 #define SOUL_WORLD_CREATE_FLAG_AMPLIFIED_BASE 32u
 #define SOUL_WORLD_CREATE_FLAG_LARGE_BIOMES_BASE 64u
+#define SOUL_WORLD_CREATE_FLAG_BONUS_CHEST 128u
 
 /**
  * Flags of `WorldInfo`.

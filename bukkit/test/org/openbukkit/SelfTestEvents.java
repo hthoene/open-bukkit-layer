@@ -72,6 +72,16 @@ final class SelfTestEvents {
                         && Sight.with(null, "a", true, false, false) == null
                         && Sight.current(shown, true) == null,
                 "a hide outlasts a native plugin's change of the default, a show does not");
+        Sight seen = Sight.checked(shown, -1, true);
+        check(
+                Sight.checked(shown, -1, false) == shown
+                        && Sight.checked(seen, -1, true).equals(seen)
+                        && Sight.checked(seen, -1, false) == null
+                        && Sight.checked(seen, 0, false) == seen,
+                "a show the server had ends when a native plugin showed and hid the entity by default");
+        check(
+                Sight.known(seen, -1) && !Sight.known(seen, 0) && !Sight.known(shown, -1) && Sight.known(hidden, 0),
+                "a show the server may not have any more is said again");
         check(
                 !Sight.sees(null, true, 0) && Sight.sees(null, false, 1) && !Sight.sees(hidden, true, 1),
                 "what native plugins say counts too");

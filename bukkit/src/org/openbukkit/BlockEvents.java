@@ -179,7 +179,7 @@ final class BlockEvents {
                         Shared.replace(sent, event.lines());
                         JsonArray out = new JsonArray();
                         for (Component c : event.lines()) {
-                            out.add(signLine(c == null ? Component.empty() : c, NativeProps.hasEvents86()));
+                            out.add(signLine(c == null ? Component.empty() : c, NativeProps.hasEvents87()));
                         }
                         Events.setText(
                                 e.get(ADDRESS, SoulEvents.SignChangeEvent.lines_out),
@@ -188,12 +188,12 @@ final class BlockEvents {
                     }
                 })
                 .follows(JAVA_LONG, SoulEvents.SignChangeEvent.lines, start -> {
-                    // Another plugin of the server set the lines; before events 1.86 they come
+                    // Another plugin of the server set the lines; before events 1.87 they come
                     // without their style.
                     List<Component> now = lines(e);
                     for (int i = 0; i < now.size(); i++) {
                         String line = PLAIN.serialize(now.get(i));
-                        boolean same = NativeProps.hasEvents86()
+                        boolean same = NativeProps.hasEvents87()
                                 ? i < sent.size() && now.get(i).equals(sent.get(i))
                                 : i < sent.size() && line.equals(PLAIN.serialize(sent.get(i)));
                         if (i < sent.size() && !same) {
@@ -224,9 +224,9 @@ final class BlockEvents {
         return plain;
     }
 
-    /** The four lines of a sign's event, since events 1.86 in the style the sign has. */
+    /** The four lines of a sign's event, since events 1.87 in the style the sign has. */
     private static List<Component> lines(MemorySegment e) {
-        boolean styled = NativeProps.hasEvents86();
+        boolean styled = NativeProps.hasEvents87();
         long at = styled ? SoulEvents.SignChangeEvent.lines_json : SoulEvents.SignChangeEvent.lines;
         List<Component> lines = new ArrayList<>();
         int n = WorldEvents.count(e, at);

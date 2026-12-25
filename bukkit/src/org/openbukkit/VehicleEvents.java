@@ -254,7 +254,7 @@ final class VehicleEvents {
             UUID vehicle = Events.uuid(e, SoulEvents.VehicleSteerEvent.vehicle);
             Location at = Events.location(e, SoulEvents.VehicleSteerEvent.from);
             // Getting on is a teleport as well. A ridden vehicle moves with its rider's steps only.
-            boolean placed = NativeProps.hasEvents86();
+            boolean placed = NativeProps.hasEvents87();
             int teleport = placed ? e.get(JAVA_INT, SoulEvents.VehicleSteerEvent.teleport) : 0;
             if (placed
                     ? from == null || teleport != player.steerTeleport

@@ -15,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiFunction;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -593,9 +594,20 @@ public final class NativeServices {
         /**
          * One of {@code SoulServices.protection_answer} for {@code player} (null: none) doing
          * {@code action} ({@code SoulServices.protection_action}) at a block; {@code target} is the
-         * entity a damage hits (null otherwise).
+         * entity that is hit or used, {@code block} the block that is used, broken or placed and
+         * {@code type} the kind of the entity ({@code UNKNOWN}: one the API does not have), each null
+         * when the asking plugin does not name it.
          */
-        int check(UUID player, int action, World world, int x, int y, int z, UUID target);
+        int check(
+                UUID player,
+                int action,
+                World world,
+                int x,
+                int y,
+                int z,
+                UUID target,
+                Material block,
+                EntityType type);
     }
 
     private static volatile Protection protection;
@@ -683,6 +695,10 @@ public final class NativeServices {
             int answer = SoulServices.PROTECTION_ANSWER_ABSTAIN;
             if (p != null && world != null) {
                 long pos = SoulServices.ProtectionQuery.pos;
+                // a host before services 1.3 passes a shorter record
+                boolean named = q.get(JAVA_INT, SoulServices.ProtectionQuery.size) >= SoulServices.ProtectionQuery.SIZE;
+                int state = named ? q.get(JAVA_INT, SoulServices.ProtectionQuery.state) : SoulCore.BLOCK_STATE_NONE;
+                int type = named ? q.get(JAVA_INT, SoulServices.ProtectionQuery.entity_type) : 0;
                 answer = p.check(
                         nonZero(Native.uuid(q.asSlice(SoulServices.ProtectionQuery.player, SoulCore.Uuid.SIZE))),
                         q.get(JAVA_INT, SoulServices.ProtectionQuery.action),
@@ -690,7 +706,9 @@ public final class NativeServices {
                         q.get(JAVA_INT, pos + SoulCore.BlockPos.x),
                         q.get(JAVA_INT, pos + SoulCore.BlockPos.y),
                         q.get(JAVA_INT, pos + SoulCore.BlockPos.z),
-                        nonZero(Native.uuid(q.asSlice(SoulServices.ProtectionQuery.target, SoulCore.Uuid.SIZE))));
+                        nonZero(Native.uuid(q.asSlice(SoulServices.ProtectionQuery.target, SoulCore.Uuid.SIZE))),
+                        state == SoulCore.BLOCK_STATE_NONE ? null : Materials.of(state),
+                        type == 0 ? null : VEntityBase.typeOfKind(type));
             }
             out.reinterpret(4).set(JAVA_INT, 0, answer);
             return SoulCore.STATUS_OK;

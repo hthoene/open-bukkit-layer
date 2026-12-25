@@ -114,7 +114,8 @@ final class Mirrors {
         if (connection instanceof ShadowConnection shadow) {
             shadow.left();
         }
-        if (channel != null) {
+        // A tapped one closes in Taps.quit.
+        if (channel != null && !(channel instanceof TapChannel)) {
             channel.close();
         }
     }

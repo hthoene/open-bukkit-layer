@@ -9,13 +9,36 @@ import java.util.Set;
  * is visible by default the plugins that hide it, else those that show it. A hide is also kept
  * while the entity is hidden by default and nobody shows it: on Paper it says nothing, as only
  * Bukkit plugins change the default and that forgets it; here a native plugin may, and then the
- * entity stays hidden. {@code by} holds the keys of the plugins ({@link VPlayerViews#KEYS}). Null
+ * entity stays hidden. {@code by} holds the keys of the plugins ({@link VPlayerViews#KEYS}).
+ * {@code arrived}: the server had this show; it may have to wait for the player's world. Null
  * stands for nothing said.
  */
-record Sight(boolean shows, Set<Object> by) {
+record Sight(boolean shows, Set<Object> by, boolean arrived) {
     /** {@code said} with this default: a show ends when the entity is visible by default again. */
     static Sight current(Sight said, boolean byDefault) {
         return said != null && said.shows && byDefault ? null : said;
+    }
+
+    /**
+     * A show of what is hidden by default, once the server told what the native plugins say
+     * ({@code others}) and whether the player {@code sees} the entity: null when a native plugin
+     * made the entity visible by default and hid it again since, which ended the show.
+     */
+    static Sight checked(Sight show, int others, boolean sees) {
+        if (others >= 0) {
+            return show; // what the player sees is theirs
+        }
+        return sees ? new Sight(true, show.by, true) : show.arrived ? null : show;
+    }
+
+    /** Whether the same plugins say the same. */
+    static boolean same(Sight a, Sight b) {
+        return a == null || b == null ? a == b : a.shows == b.shows && a.by.equals(b.by);
+    }
+
+    /** Whether the server has what the plugins say for sure: saying it again changes nothing. */
+    static boolean known(Sight said, int others) {
+        return said == null || !said.shows || said.arrived && others < 0;
     }
 
     /**
@@ -35,7 +58,7 @@ record Sight(boolean shows, Set<Object> by) {
         }
         Set<Object> by = said == null ? new HashSet<>() : new HashSet<>(said.by);
         by.add(plugin);
-        return new Sight(!hide, Set.copyOf(by));
+        return new Sight(!hide, Set.copyOf(by), false);
     }
 
     /** {@code said} without what the plugin said. */
@@ -45,7 +68,7 @@ record Sight(boolean shows, Set<Object> by) {
         }
         Set<Object> by = new HashSet<>(said.by);
         by.remove(plugin);
-        return by.isEmpty() ? null : new Sight(said.shows, Set.copyOf(by));
+        return by.isEmpty() ? null : new Sight(said.shows, Set.copyOf(by), said.arrived);
     }
 
     /** 0: not to see it, 1: to see it, -1: nothing. */

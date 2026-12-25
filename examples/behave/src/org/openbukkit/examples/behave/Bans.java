@@ -50,6 +50,8 @@ final class Bans {
         return bans.said;
     }
 
+    // Null on purpose: the errors have to be those of Paper.
+    @SuppressWarnings("NullArgumentForNonNullParameter")
     private void made() {
         Date hour = new Date(System.currentTimeMillis() + 3_600_000);
         Duration day = Duration.ofDays(1);

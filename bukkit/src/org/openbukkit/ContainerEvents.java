@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.Container;
@@ -243,7 +244,7 @@ final class ContainerEvents {
                     (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.x)),
                     (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.y)),
                     (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.z)));
-            if (b.getType() != org.bukkit.Material.COMPOSTER) return null;
+            if (b.getType() != Material.COMPOSTER) return null;
             Inventory inventory = new Composter(b).inventory;
             if (holds != null) inventory.setItem(0, holds);
             return inventory;
@@ -284,6 +285,9 @@ final class ContainerEvents {
             return null; // Paper has no event for what a copper golem carries
         }
         UUID cart = uuid(e, SoulEvents.ItemMoveEvent.minecart);
+        if (cart.equals(WorldEvents.NIL) && jukeboxSwaps(e, w::getType)) {
+            return null; // Paper has no event for a jukebox that swaps discs with the container above
+        }
         Entity minecart = cart.equals(WorldEvents.NIL) ? null : WorldEvents.entity(w, cart, null);
         ItemStack item = WorldEvents.stack(e, SoulEvents.ItemMoveEvent.item);
         Inventory from = movedAt(w, e, SoulEvents.ItemMoveEvent.from, minecart, item);
@@ -314,6 +318,29 @@ final class ContainerEvents {
         }
         return EventStates.Fire.of(e, move)
                 .shares(Shared.stack(e, SoulEvents.ItemMoveEvent.item, move::getItem, move::setItem, item));
+    }
+
+    /** The block type at a position. */
+    interface Types {
+        Material at(int x, int y, int z);
+    }
+
+    /**
+     * Whether a jukebox is the side that moves the item: the source of a push, else the target. At a jukebox a
+     * hopper or dropper moves items, the jukebox is the other side.
+     */
+    static boolean jukeboxSwaps(MemorySegment e, Types types) {
+        if (e.get(JAVA_INT, SoulCore.EventHeader.size) <= SoulEvents.ItemMoveEvent.pushed) {
+            return false;
+        }
+        long moves = e.get(JAVA_INT, SoulEvents.ItemMoveEvent.pushed) != 0
+                ? SoulEvents.ItemMoveEvent.from
+                : SoulEvents.ItemMoveEvent.to;
+        return types.at(
+                        (int) Math.floor(e.get(JAVA_DOUBLE, moves + SoulCore.Vec3.x)),
+                        (int) Math.floor(e.get(JAVA_DOUBLE, moves + SoulCore.Vec3.y)),
+                        (int) Math.floor(e.get(JAVA_DOUBLE, moves + SoulCore.Vec3.z)))
+                == Material.JUKEBOX;
     }
 
     /** The first slot of an inventory holding a stack like this one; -1 for none. */

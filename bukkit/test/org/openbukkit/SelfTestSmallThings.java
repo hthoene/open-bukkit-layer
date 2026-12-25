@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
+import java.lang.foreign.Arena;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.Material;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.server.ServerListPingEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredListener;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 
-/** The names of the server list while a plugin reloads, and the lines of a sign. */
+/** The names of the server list while a plugin reloads, the lines of a sign, and the discs a jukebox swaps. */
 final class SelfTestSmallThings {
     private SelfTestSmallThings() {}
 
@@ -24,6 +31,7 @@ final class SelfTestSmallThings {
     static void run() {
         pingWhileReloading();
         noticeLook();
+        jukeboxDiscs();
         check(
                 BlockEvents.signLine(Component.text("a"), true).toString().equals("{\"text\":\"a\"}"),
                 "an unformatted sign line takes the old style off");
@@ -34,6 +42,25 @@ final class SelfTestSmallThings {
                 BlockEvents.signLine(Component.text("a", NamedTextColor.RED), true)
                         .isJsonObject(),
                 "a formatted sign line has its own style");
+    }
+
+    /** Only a jukebox's own swap with the chest above has no event: hoppers at a jukebox keep theirs. */
+    private static void jukeboxDiscs() {
+        check(jukeboxSwaps(Material.CHEST, Material.JUKEBOX, 0), "a disc from the chest into the jukebox");
+        check(jukeboxSwaps(Material.JUKEBOX, Material.CHEST, 1), "a disc from the jukebox back into the chest");
+        check(!jukeboxSwaps(Material.HOPPER, Material.JUKEBOX, 1), "a hopper pushes into a jukebox");
+        check(!jukeboxSwaps(Material.JUKEBOX, Material.HOPPER, 0), "a hopper pulls out of a jukebox");
+    }
+
+    private static boolean jukeboxSwaps(Material from, Material to, int pushed) {
+        try (Arena arena = Arena.ofConfined()) {
+            var e = arena.allocate(SoulEvents.ItemMoveEvent.SIZE, 8);
+            e.set(JAVA_INT, SoulCore.EventHeader.size, (int) SoulEvents.ItemMoveEvent.SIZE);
+            e.set(JAVA_INT, SoulEvents.ItemMoveEvent.pushed, pushed);
+            e.set(JAVA_DOUBLE, SoulEvents.ItemMoveEvent.from + SoulCore.Vec3.y, 70.5);
+            e.set(JAVA_DOUBLE, SoulEvents.ItemMoveEvent.to + SoulCore.Vec3.y, 69.5);
+            return ContainerEvents.jukeboxSwaps(e, (x, y, z) -> y == 70 ? from : to);
+        }
     }
 
     private static void noticeLook() {

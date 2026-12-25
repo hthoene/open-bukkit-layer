@@ -122,6 +122,7 @@ public abstract class VServerWorlds extends VServerAccess {
     /** Takes an unloaded world off the list, unless its place has a newer one. */
     private void forget(VWorld world) {
         Api.forgetWorld(world.handle);
+        ChunkLoads.forget(world);
         synchronized (this) {
             if (world(world.id) == world) {
                 list(world.id, null);

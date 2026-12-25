@@ -1147,6 +1147,7 @@ public abstract class VServer extends VServerWorlds {
     public boolean dispatchCommand(CommandSender sender, String line) {
         if (sender == null || line == null) throw new IllegalArgumentException("Sender and command are required");
         PaperRefusals.DISPATCH_COMMAND.check(line);
+        if (sender instanceof VProgram p) return p.dispatch(line.strip());
         String label = line.strip().split(" ", 2)[0];
         if (commandMap.getCommand(label.toLowerCase(java.util.Locale.ROOT)) == null && !VanillaDispatch.knows(label)) {
             return false;

@@ -20,4 +20,5 @@ RUN=("$JAVA" --enable-native-access=ALL-UNNAMED
 "${RUN[@]}" org.openbukkit.SelfTestProtection
 "${RUN[@]}" org.openbukkit.SelfTestPrograms
 "${RUN[@]}" org.openbukkit.SelfTestDirectReads
+"${RUN[@]}" org.openbukkit.SelfTestChat
 exec "${RUN[@]}" org.openbukkit.SelfTest "$BUILD/dist/plugins" "$CLASSPATH_MC"

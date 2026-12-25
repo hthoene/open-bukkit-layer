@@ -2462,6 +2462,14 @@ struct SoulPlayerTextEvent {
      * stays signed). `user` must stay valid until the plugin is disabled.
      */
     const SoulChatRendererOut *renderer_out;
+    /**
+     * Since 1.93. `PLAYER_CHAT`: the message's 256-byte signature, for
+     * `Players::delete_chat` once the message was sent;
+     * empty for an unsigned message and for commands. It signs what the player wrote
+     * and stays with the message when a handler replaces `text`. Nobody gets a
+     * cancelled message, so there is nothing to delete then.
+     */
+    SoulBytes signature;
 };
 
 /**
@@ -15394,7 +15402,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 92
+#define SOUL_EVENTS_MINOR 93
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -17897,7 +17905,12 @@ struct SoulBlocks {
     SoulStatus (*merge_entity_nbt_bytes)(SoulContext *ctx, SoulWorldHandle world, SoulBlockPos pos, SoulBytes nbt);
     /**
      * Since 1.12. Commit state and block entity together before physics. False for
-     * a type or identity mismatch. A later physics change does not undo success.
+     * a type or identity mismatch and outside the world's height. A later physics change does not
+     * undo success. `id`, `x`, `y` and `z` in the data are ignored, so data that were read
+     * can be written back. `status::INVALID_ARGUMENT` with a message that names the entry,
+     * and nothing set, for data the block would not keep as given; what an entry leaves out
+     * gets its default (a sign with only its lines). Servers before `soulshale.events` 1.93
+     * answer false for both.
      */
     SoulStatus (*update_state)(SoulContext *ctx, SoulWorldHandle world, SoulBlockPos pos, const SoulBlockUpdate *spec, SoulBool *out);
     /**
@@ -19324,11 +19337,12 @@ struct SoulHosting {
     SoulStatus (*set_child_rights)(SoulPluginId plugin, SoulPluginId child, const SoulChildRights *rights);
     /**
      * Since 1.8. Sets the join gate of a child, which replaces its earlier one (whose `drop`
-     * runs); null clears it. From any thread. For a child that listens to `PLAYER_JOIN` and
-     * can be busy outside the ticks.
+     * runs); null clears it. From any thread. For a child that listens to `PLAYER_JOIN` or
+     * `ENTITY_WORLD_CHANGE`, which tells of a joining player too, and can be busy outside the
+     * ticks.
      *
      * Before a world places a joining player, it asks the gate of every enabled child that
-     * has a handler of `PLAYER_JOIN` then, or whose hosting plugin has one. While one says 0,
+     * has a handler of one of the two then, or whose hosting plugin has one. While one says 0,
      * that player waits and the gates are asked again in the next tick; the world goes on.
      * The wait ends 10 seconds after the player arrived: then it is placed as without a gate,
      * and the event waits for the child. A waiting player is in no world: it cannot be hit,

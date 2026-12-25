@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.92, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.93, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -961,7 +961,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     /** Record PlayerTextEvent: layout, size and field offsets. */
     public static final class PlayerTextEvent {
         private PlayerTextEvent() {}
-        public static final long SIZE = 112;
+        public static final long SIZE = 128;
         public static final long header = 0;
         public static final long player = 16;
         public static final long name = 32;
@@ -970,6 +970,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final long recipients = 72;
         public static final long receives = 88;
         public static final long renderer_out = 104;
+        public static final long signature = 112;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -979,7 +980,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             ADDRESS.withName("text_out"),
             SoulCore.Items.LAYOUT.withName("recipients"),
             SoulCore.Items.LAYOUT.withName("receives"),
-            ADDRESS.withName("renderer_out")).withName("PlayerTextEvent");
+            ADDRESS.withName("renderer_out"),
+            SoulCore.Bytes.LAYOUT.withName("signature")).withName("PlayerTextEvent");
     }
 
     /** Record ChatRendererOut: layout, size and field offsets. */

@@ -944,8 +944,9 @@ final class Events {
     }
 
     // ----- Chat: AsyncPlayerChatEvent (whole, first), then AsyncChatEvent per priority. A message
-    // whose format plugins changed stays the player's chat message with the whole line (like Paper)
-    // when every player sees the same line; otherwise it is sent as system messages to its recipients.
+    // whose format or viewers plugins changed stays the player's chat message (like Paper). From a
+    // server before events 1.93, or without the console among its viewers, it does only when every player
+    // sees the same line; otherwise it is sent as system messages to its recipients.
 
     static final class Chat extends State {
         /** {@code SoulEvents.CHAT_FORMAT_CHAT_LINE}: a whole chat line, sent with a raw chat type. */
@@ -994,6 +995,9 @@ final class Events {
                 }
             }
             sent = message;
+            PlayerSignedMessage signed = API.get() == null
+                    ? PlayerSignedMessage.of(player.getUniqueId(), text, ChatLines.signature(e), message)
+                    : PlayerSignedMessage.system(text);
             // As Paper: a player's line comes asynchronously, a plugin's (Player.chat) on its thread.
             boolean async = API.get() == null;
             boolean asyncLegacy = listens(AsyncPlayerChatEvent.class);
@@ -1041,13 +1045,7 @@ final class Events {
             viewers.add(Layer.server.console);
             everyone = Set.copyOf(viewers);
             event = new AsyncChatEvent(
-                    async,
-                    player,
-                    viewers,
-                    ChatRenderer.defaultRenderer(),
-                    message,
-                    message,
-                    new PlayerSignedMessage(player.getUniqueId(), text));
+                    async, player, viewers, ChatRenderer.defaultRenderer(), message, message, signed);
             event.setCancelled(cancelled());
             follow(e, JAVA_LONG, SoulEvents.PlayerTextEvent.text, start -> changed());
         }
@@ -1149,6 +1147,7 @@ final class Events {
                 sendMessage();
                 return;
             }
+            boolean signed = ChatLines.signed() && event.viewers().contains(Layer.server.console);
             Set<Audience> viewers = new LinkedHashSet<>(event.viewers());
             if (legacyRecipients != null) {
                 viewers.removeIf(v -> v instanceof Player q && !legacyRecipients.contains(q));
@@ -1160,6 +1159,10 @@ final class Events {
                         rendered || legacyLine == null
                                 ? event.renderer().render(player, player.displayName(), event.message(), viewer)
                                 : LegacyComponentSerializer.legacySection().deserialize(legacyLine));
+            }
+            if (signed) {
+                sendSigned(lines, rendered || legacyLine != null);
+                return;
             }
             Set<Component> playerLines = new HashSet<>();
             int players = 0;
@@ -1180,15 +1183,33 @@ final class Events {
                 return;
             }
             cancel(true);
-            for (Map.Entry<Audience, Component> e : lines.entrySet()) {
-                Audience viewer = e.getKey();
-                Component line = e.getValue();
-                if (viewer instanceof VConsole) {
-                    Native.log(SoulCore.LOG_LEVEL_INFO, Texts.console(line));
-                } else {
-                    viewer.sendMessage(line);
+            ChatLines.sendSystem(lines);
+        }
+
+        /**
+         * Lets the server send the lines as the player's message; {@code whole}: they are not the
+         * player's own chat line. Audiences the server does not know get theirs from here.
+         */
+        private void sendSigned(Map<Audience, Component> lines, boolean whole) {
+            Map<Audience, Component> others = new LinkedHashMap<>(lines);
+            others.keySet().removeIf(v -> v instanceof VPlayer || v instanceof VConsole);
+            lines.keySet().removeAll(others.keySet());
+            cancel(false);
+            ChatLines.only(header, lines.keySet());
+            Set<Component> different = new HashSet<>(lines.values());
+            if (!whole) {
+                if (!event.message().equals(sent)) {
+                    sendMessage();
                 }
+            } else if (different.size() == 1) {
+                setText(
+                        header.get(ADDRESS, SoulEvents.PlayerTextEvent.text_out),
+                        Texts.json(different.iterator().next()),
+                        CHAT_LINE);
+            } else {
+                ChatLines.render(header, lines);
             }
+            ChatLines.sendSystem(others);
         }
     }
 

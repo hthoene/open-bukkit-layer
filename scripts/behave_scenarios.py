@@ -746,19 +746,21 @@ def look_ends(how, steps):
     return [*(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB")),
             *looks_at("other", "a !click 0", "wait 0.3", *steps, "a !click 8", "wait 0.3", "bh call view getType",
                       "bh call playerInventory getViewers", before=FAR,
-                      end=("a !close", "wait 0.3", *(["rejoin", "wait 1"] if "leaves" in how else []))),
+                      # Who joins again picks items up, so they are counted before.
+                      end=("a !close", "wait 0.3", *([f"bh call lying look-far-{how}", *QUIET_ITEM_KILL, "rejoin", "wait 1"]
+                                                     if "leaves" in how else []))),
             "bh death count", *QUIET_ITEM_KILL, *HOME_AGAIN, *(["con forceload remove 0 0"] if how == "follows" else []),
             *(f"bh call {p} setCanPickupItems true" for p in ("playerA", "playerB"))]
 
 
 def look_dies(before=(), after=()):
     """playerB dies and respawns while playerA looks into its inventory; only events and the state after it. What
-    falls is removed at once: which of it lies in reach once it can be picked up (40 ticks) is chance."""
-    return ["bh call playerA setCanPickupItems false", survival(), *LOOKED, *FILLED, *before,
+    falls is removed at once, and nobody picks it up before: which of it lies in reach is chance."""
+    return [*(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB")), survival(), *LOOKED, *FILLED, *before,
             "bh call playerA openInventory @tag:looked", "wait 0.5", "a !click 0", "wait 0.3",
             QUIET_ITEM_KILL[0], "bh call playerB setHealth 0", QUIET_ITEM_KILL[1], "wait 2", QUIET_ITEM_KILL[2], "a !click 8", "wait 0.3", "a !close", "wait 0.5",
             "bh call playerB removeScoreboardTag looked", *QUIET_ITEM_KILL, *after,
-            "bh call playerA setCanPickupItems true"]
+            *(f"bh call {p} setCanPickupItems true" for p in ("playerA", "playerB"))]
 
 
 # Every click a client can send beside the slots: outside the window and on its border, with and without a stack on the
@@ -2614,7 +2616,9 @@ SCENARIOS = [
           ("key-none", inside("BlockExpEvent", "event setExpToDrop 0"), ["a !number 2 3"]),
           ("key-writes", inside("BlockExpEvent", "dugItems setItem 1 COALx5", "playerInventory setItem 0 STONEx5"), ["a !number 2 3"]),
           ("throw", "wait 0", ["a !press throw 2 1"]),
-          ("broken", inside("BlockExpEvent", "event getExpToDrop", "dug getType", "event setExpToDrop 30"), ["con setblock 1 200 1 air destroy", "con kill @e[type=item]"]))),
+          ("broken", inside("BlockExpEvent", "event getExpToDrop", "dug getType", "event setExpToDrop 30"), [
+              *(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB")), "con setblock 1 200 1 air destroy", "con kill @e[type=item]",
+              *(f"bh call {p} setCanPickupItems true" for p in ("playerA", "playerB"))]))),
     {"name": "block-exp-grindstone", "events": BLOCK_EXP, "steps": [
         survival(), "bh call playerInventory clear", "con kill @e[type=experience_orb]", "con setblock 1 200 1 grindstone[face=floor]",
         "a !use 1 200 1 1", "wait 0.5", 'con item replace entity pt00000 hotbar.0 with diamond_sword[enchantments={"minecraft:sharpness":5}]',
@@ -3136,8 +3140,9 @@ SCENARIOS = [
     {"name": "hurts-anchor", "events": ("EntityDamageEvent", "EntityDamageByBlockEvent", "BlockExplodeEvent"), "distinct": True, "steps": [
         *APART, "con setblock 16 230 -10 respawn_anchor[charges=1]",
         'con summon cow 18.5 230 -9.5 {Tags:["bbolt"],NoAI:1b,Silent:1b,DeathLootTable:"minecraft:empty"}',
-        "bh call playerA setFlying true", "con tp pt00000 16.5 230 -12.5", "wait 1", give("AIR"), "a !use 16 230 -10 2", "wait 0.2",  # before the drops can be picked up
-        "con tp pt00000 0.5 200 0.5", *QUIET_BOLT_KILL, *APART_AFTER, "wait 1"]},
+        "bh call playerA setCanPickupItems false",
+        "bh call playerA setFlying true", "con tp pt00000 16.5 230 -12.5", "wait 1", give("AIR"), "a !use 16 230 -10 2", "wait 0.2",
+        "con tp pt00000 0.5 200 0.5", *QUIET_BOLT_KILL, *APART_AFTER, "wait 1", "bh call playerA setCanPickupItems true"]},
     # Explosions: the damage comes first, then the event, only where blocks are touched.
     blast("tnt", "con " + IN_BLAST.format("tnt", ",fuse:1")),
     blast("tnt-inside", inside("EntityExplodeEvent", "@tag:bbolt getHealth", "event getYield"), "con " + IN_BLAST.format("tnt", ",fuse:1")),

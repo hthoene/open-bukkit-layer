@@ -995,6 +995,9 @@ SET_ON_ARRIVAL = ("setHealth 15", "setFoodLevel 17", "setSaturation 3", "setExha
 # A world change of playerA: what a listener reads and writes in its events, and what is left after it.
 CHANGE_EVENTS = ("PlayerTeleportEvent", "PlayerChangedWorldEvent", "PlayerQuitEvent", "PlayerDeathEvent", "PlayerRespawnEvent",
                  "PlayerPostRespawnEvent", "InventoryCloseEvent")
+# A listener of the arrival also shows its place among the join and the change of world.
+ARRIVAL_EVENTS = {"EntityAddToWorldEvent": ("PlayerJoinEvent", "EntityAddToWorldEvent")}
+ON_ARRIVAL = ("event getEntity", "playerA getWorld", "playerA isOnline", "playerA isValid", "playerB getWorld")
 GO_NETHER, GO_HOME = "bh call playerA teleport 0.5,200,0.5,world_nether", "bh call playerA teleport 0.5,200,0.5,world"
 TO_NETHER_READY = ("con advancement grant pt00000 only minecraft:story/enter_the_nether", f"{NETHER} forceload add 0 0", "wait 1",
                    f"{NETHER} fill -1 199 -1 4 199 1 glass")
@@ -2970,9 +2973,9 @@ SCENARIOS = [
         "wait 4", "bh seq " + ";".join(GOT_ON_ARRIVAL)]} for mode in ("creative", "survival")),
     # A player that changes worlds has its real health, levels and items in every event of the change, and what a
     # listener writes there reaches its one inventory. Also one that is kicked in the middle of it.
-    *({"name": f"change-world-{name}", "events": CHANGE_EVENTS, "steps": [
+    *({"name": f"change-world-{name}", "events": CHANGE_EVENTS + ARRIVAL_EVENTS.get(event, ()), "steps": [
         survival(), "bh call playerA setFoodLevel 10", "bh call playerA setLevel 3", *FILLED, *TO_NETHER_READY,
-        inside(event, *IN_CHANGE), *step, "wait 2", *AFTER_CHANGE,
+        inside(event, *(ON_ARRIVAL if event in ARRIVAL_EVENTS else ()), *IN_CHANGE), *step, "wait 2", *AFTER_CHANGE,
         *(() if back is None else (inside(event, *IN_CHANGE), *back, "wait 2", *AFTER_CHANGE)), *HOME_FROM_NETHER]}
       for name, event, step, back in (
           ("teleport", "PlayerTeleportEvent", (GO_NETHER,), (GO_HOME,)),
@@ -2980,6 +2983,9 @@ SCENARIOS = [
           ("async", "PlayerChangedWorldEvent", ("bh call playerA teleportAsync 0.5,200,0.5,world_nether",), None),
           ("menu", "InventoryCloseEvent", ("bh call playerA openInventory @inventory", "wait 0.3", GO_NETHER), None),
           ("leaves", "EntityRemoveFromWorldEvent", (GO_NETHER,), None),
+          ("arrives", "EntityAddToWorldEvent", (GO_NETHER,), None),
+          # The chunks stay loaded: the first arrival is the player's, not that of the entities there.
+          ("joins", "EntityAddToWorldEvent", ("con forceload add -16 -16 15 15", "rejoin", "con forceload remove all"), None),
           ("respawn", "PlayerPostRespawnEvent", (GO_NETHER, "wait 1", f"{NETHER} gamerule keep_inventory true", "bh call playerA setHealth 0"), None))),
     {"name": "change-world-kick", "events": CHANGE_EVENTS, "steps": [
         survival(), "bh call playerA setFoodLevel 10", *FILLED, *TO_NETHER_READY,

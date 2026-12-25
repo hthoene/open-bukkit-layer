@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.openbukkit.Events.str;
 import static org.openbukkit.Events.uuid;
@@ -34,7 +33,6 @@ import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.event.player.PlayerToggleSprintEvent;
 import org.bukkit.inventory.EquipmentSlot;
-import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
 
 /**
@@ -181,14 +179,14 @@ final class PlayerEvents {
         }
         Component reason = Events.fromJson(str(e, SoulEvents.KickEvent.reason));
         PlayerKickEvent event = new PlayerKickEvent(p, reason, leave, kickCause(e));
-        return EventStates.Fire.of(e, event, () -> {
-                    if (!event.reason().equals(reason)) {
-                        Events.setText(
-                                e.get(ADDRESS, SoulEvents.KickEvent.reason_out),
-                                Texts.json(event.reason()),
-                                SoulCore.TEXT_FORMAT_JSON);
-                    }
-                })
+        return EventStates.Fire.of(e, event)
+                .shares(Shared.message(
+                        e,
+                        SoulEvents.KickEvent.reason,
+                        SoulEvents.KickEvent.reason_out,
+                        event::reason,
+                        now -> event.reason(now == null ? Component.empty() : now),
+                        reason))
                 .then(() -> {
                     if (!event.isCancelled()) {
                         kicked(p, event.leaveMessage());
@@ -396,15 +394,14 @@ final class PlayerEvents {
         String json = str(e, SoulEvents.AdvancementEvent.message);
         Component message = json.isEmpty() ? null : Events.fromJson(json);
         var event = new PlayerAdvancementDoneEvent(p, a, message);
-        return EventStates.Fire.of(e, event, () -> {
-            Component now = event.message();
-            if (!java.util.Objects.equals(now, message)) {
-                Events.setText(
-                        e.get(java.lang.foreign.ValueLayout.ADDRESS, SoulEvents.AdvancementEvent.message_out),
-                        now == null ? "" : Texts.json(now),
-                        SoulCore.TEXT_FORMAT_JSON);
-            }
-        });
+        return EventStates.Fire.of(e, event)
+                .shares(Shared.message(
+                        e,
+                        SoulEvents.AdvancementEvent.message,
+                        SoulEvents.AdvancementEvent.message_out,
+                        event::message,
+                        event::message,
+                        message));
     }
 
     /** A dialog's custom action: a callback of the layer's, or {@code PlayerCustomClickEvent}. */

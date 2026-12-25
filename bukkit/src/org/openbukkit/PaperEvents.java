@@ -178,9 +178,18 @@ final class PaperEvents {
         void stage(EventPriority priority) {
             MemorySegment add = WorldEvents.items(header, SoulEvents.BlockDropEvent.add, 1);
             others(add);
+            boolean was = event.isCancelled();
+            int dropping = 0;
+            for (int i = 0; i < made.size(); i++) {
+                if (add.get(java.lang.foreign.ValueLayout.JAVA_BYTE, i) != 0) dropping++;
+            }
             Layer.server.pluginManager.call(event, priority);
             // A cancelled list leaves the native event's experience; only taking a cancel back goes there.
             if (!event.isCancelled()) cancel(false);
+            // Nor does it drop what another plugin of the server added without an item entity.
+            if (!was && event.isCancelled() && WorldEvents.count(header, SoulEvents.BlockDropEvent.drops) > dropping) {
+                WorldEvents.setStacks(header.get(ADDRESS, SoulEvents.BlockDropEvent.drops_out), List.of());
+            }
             for (int i = 0; i < made.size(); i++) {
                 boolean kept = !event.isCancelled() && event.getItems().contains(made.get(i));
                 Followed.keep(add, i, kept, taken);

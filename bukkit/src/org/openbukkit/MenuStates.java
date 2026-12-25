@@ -388,7 +388,8 @@ final class MenuStates {
 
     static final class Drag extends Menu {
         private final VPlayer player;
-        private final Runnable back;
+        /** What stays on the cursor; null before events 1.53. */
+        private final Shared<ItemStack> back;
         /** The player's cursor while the event runs: Paper puts the rest there first and the event's afterwards. */
         private ItemStack live;
 
@@ -398,8 +399,8 @@ final class MenuStates {
             ItemStack rest = event.getCursor();
             live = rest == null ? ItemStack.empty() : rest.clone();
             back = NativeProps.hasEvents53()
-                    ? ContainerEvents.stackBack(e, SoulEvents.DragEvent.rest, event::getCursor, rest)
-                    : () -> {};
+                    ? share(Shared.stack(e, SoulEvents.DragEvent.rest, event::getCursor, event::setCursor, rest))
+                    : null;
         }
 
         @Override
@@ -412,7 +413,7 @@ final class MenuStates {
                 live = player.dragCursor;
                 player.dragCursor = outer;
             }
-            back.run();
+            if (back != null) back.write();
         }
 
         static Drag of(MemorySegment e) {

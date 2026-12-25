@@ -168,6 +168,42 @@ final class BlockEvents {
             return null;
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.SignChangeEvent.pos));
+        List<Component> lines = lines(e);
+        List<Component> sent = new ArrayList<>(lines);
+        Side side = e.get(JAVA_INT, SoulEvents.SignChangeEvent.front) != 0 ? Side.FRONT : Side.BACK;
+        SignChangeEvent event = new SignChangeEvent(block, player, lines, side);
+        return EventStates.Fire.of(e, event, () -> {
+                    if (!event.lines().equals(sent)) {
+                        Shared.replace(sent, event.lines());
+                        JsonArray out = new JsonArray();
+                        for (Component c : event.lines()) {
+                            out.add(net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                                    .serializeToTree(c == null ? Component.empty() : c));
+                        }
+                        Events.setText(
+                                e.get(ADDRESS, SoulEvents.SignChangeEvent.lines_out),
+                                out.toString(),
+                                SoulCore.TEXT_FORMAT_JSON);
+                    }
+                })
+                .follows(JAVA_LONG, SoulEvents.SignChangeEvent.lines, start -> {
+                    // Another plugin of the server set the lines, which come without their style.
+                    List<Component> now = lines(e);
+                    for (int i = 0; i < now.size(); i++) {
+                        String line = PLAIN.serialize(now.get(i));
+                        if (i < sent.size() && !line.equals(PLAIN.serialize(sent.get(i)))) {
+                            sent.set(i, now.get(i));
+                            event.line(i, now.get(i));
+                        }
+                    }
+                });
+    }
+
+    private static final net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer PLAIN =
+            net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
+
+    /** The four lines of a sign's event. */
+    private static List<Component> lines(MemorySegment e) {
         List<Component> lines = new ArrayList<>();
         int n = WorldEvents.count(e, SoulEvents.SignChangeEvent.lines);
         MemorySegment data = WorldEvents.items(e, SoulEvents.SignChangeEvent.lines, SoulCore.Str.SIZE);
@@ -178,22 +214,7 @@ final class BlockEvents {
         while (lines.size() < 4) {
             lines.add(Component.empty());
         }
-        List<Component> before = List.copyOf(lines);
-        Side side = e.get(JAVA_INT, SoulEvents.SignChangeEvent.front) != 0 ? Side.FRONT : Side.BACK;
-        SignChangeEvent event = new SignChangeEvent(block, player, lines, side);
-        return EventStates.Fire.of(e, event, () -> {
-            if (!event.lines().equals(before)) {
-                JsonArray out = new JsonArray();
-                for (Component c : event.lines()) {
-                    out.add(net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
-                            .serializeToTree(c == null ? Component.empty() : c));
-                }
-                Events.setText(
-                        e.get(ADDRESS, SoulEvents.SignChangeEvent.lines_out),
-                        out.toString(),
-                        SoulCore.TEXT_FORMAT_JSON);
-            }
-        });
+        return lines;
     }
 
     private static Events.State dispense(MemorySegment e) {
@@ -203,15 +224,10 @@ final class BlockEvents {
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.DispenseEvent.pos));
         ItemStack item = WorldEvents.stack(e, SoulEvents.DispenseEvent.item);
-        ItemStack[] written = {item.clone()};
         // Servers before events 1.67 say no velocity.
         boolean moves = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.DispenseEvent.SIZE;
         BlockDispenseEvent event = new BlockDispenseEvent(block, item, moves ? velocity(e) : new Vector());
         EventStates.Fire fire = EventStates.Fire.of(e, event, () -> {
-            if (!VItemStack.unchanged(event.getItem(), written[0])) {
-                written[0] = event.getItem().clone();
-                e.set(JAVA_LONG, SoulEvents.DispenseEvent.item, Api.stack(VItemStack.snbt(written[0])));
-            }
             if (moves) {
                 Vector now = event.getVelocity();
                 e.set(JAVA_DOUBLE, VELOCITY + SoulCore.Vec3.x, now.getX());
@@ -219,6 +235,7 @@ final class BlockEvents {
                 e.set(JAVA_DOUBLE, VELOCITY + SoulCore.Vec3.z, now.getZ());
             }
         });
+        fire.shares(Shared.stack(e, SoulEvents.DispenseEvent.item, event::getItem, event::setItem, item));
         if (moves) {
             for (long at : new long[] {SoulCore.Vec3.x, SoulCore.Vec3.y, SoulCore.Vec3.z}) {
                 fire.follows(JAVA_DOUBLE, VELOCITY + at, v -> event.setVelocity(velocity(e)));

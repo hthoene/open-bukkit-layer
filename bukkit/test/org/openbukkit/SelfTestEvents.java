@@ -1029,6 +1029,7 @@ final class SelfTestEvents {
      */
     static void entityMore(VWorld world) {
         SelfTestPortals.run(world);
+        SelfTestSmallThings.run();
         VPlayer distant = VPlayer.create(world, UUID.randomUUID(), "Distant");
         check(
                 SelfTest.refuses(distant::getViewDistance, IllegalStateException.class)

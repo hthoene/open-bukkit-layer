@@ -636,6 +636,27 @@ public final class NmsMode {
         }
     }
 
+    /** A world is saved: with it what plugins keep in {@code getDataStorage()}. */
+    static void saveData(VWorld world) {
+        if (running()) {
+            org.openbukkit.nms.Nms.saveData(world.dimensionKey());
+        }
+    }
+
+    /** {@link #saveData} at once: the world unloads, its folder may be deleted right after. */
+    static void closeData(VWorld world) {
+        if (running()) {
+            org.openbukkit.nms.Nms.closeData(world.dimensionKey());
+        }
+    }
+
+    /** {@link #saveData} of all worlds at once: the layer stops, its plugins are disabled. */
+    static void saveAllData() {
+        if (running()) {
+            org.openbukkit.nms.Nms.saveAllData();
+        }
+    }
+
     /** Ends NMS mode's threads (the layer is unloaded). */
     static void unload() {
         if (attached) {

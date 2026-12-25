@@ -1329,6 +1329,7 @@ public final class Layer implements JvmPlugin {
         try {
             server.stopping = true;
             server.pluginManager.disablePlugins();
+            NmsMode.saveAllData();
             SparkStats.disable();
             server.scheduler.cancelTasks(null);
             org.openbukkit.jvm.Leftovers.runShutdownHooks(Layer.class.getClassLoader());

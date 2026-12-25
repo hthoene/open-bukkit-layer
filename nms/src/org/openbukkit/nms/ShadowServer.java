@@ -167,7 +167,7 @@ final class ShadowServer extends DedicatedServer {
         return Nms.resourceManager();
     }
 
-    private volatile net.minecraft.world.level.storage.SavedDataStorage dataStorage;
+    private volatile PluginDataStorage dataStorage;
 
     /**
      * Saved data of plugins' own types in the world's {@code data} folder; it takes Mojang's data
@@ -187,41 +187,9 @@ final class ShadowServer extends DedicatedServer {
         return d;
     }
 
-    /**
-     * Mojang's saved data store for plugins' own types only: the game's ({@code minecraft:} map
-     * ids, raids, world border) are Soulshale's files, which a second writer would overwrite.
-     */
-    private static final class PluginDataStorage extends net.minecraft.world.level.storage.SavedDataStorage {
-        PluginDataStorage(java.nio.file.Path dir, net.minecraft.core.HolderGetter.Provider registries) {
-            super(dir, LAZY_FIXER, registries);
-        }
-
-        private static void own(net.minecraft.world.level.saveddata.SavedDataType<?> type) {
-            if ("minecraft".equals(type.id().getNamespace())) {
-                throw new UnsupportedOperationException("the game's saved data " + type.id() + " is the server's own");
-            }
-        }
-
-        @Override
-        public <T extends net.minecraft.world.level.saveddata.SavedData> T computeIfAbsent(
-                net.minecraft.world.level.saveddata.SavedDataType<T> type) {
-            own(type);
-            return super.computeIfAbsent(type);
-        }
-
-        @Override
-        public <T extends net.minecraft.world.level.saveddata.SavedData> T get(
-                net.minecraft.world.level.saveddata.SavedDataType<T> type) {
-            own(type);
-            return super.get(type);
-        }
-
-        @Override
-        public <T extends net.minecraft.world.level.saveddata.SavedData> void set(
-                net.minecraft.world.level.saveddata.SavedDataType<T> type, T data) {
-            own(type);
-            super.set(type, data);
-        }
+    /** {@link #getDataStorage} when a plugin used it, else null. */
+    PluginDataStorage openedDataStorage() {
+        return dataStorage;
     }
 
     private volatile HostCommandStorage commandStorage;
@@ -376,7 +344,7 @@ final class ShadowServer extends DedicatedServer {
     }
 
     /** Mojang's data fixer, looked up on each use so the lease can release it. */
-    private static final com.mojang.datafixers.DataFixer LAZY_FIXER = new com.mojang.datafixers.DataFixer() {
+    static final com.mojang.datafixers.DataFixer LAZY_FIXER = new com.mojang.datafixers.DataFixer() {
         @Override
         public <T> com.mojang.serialization.Dynamic<T> update(
                 com.mojang.datafixers.DSL.TypeReference type,

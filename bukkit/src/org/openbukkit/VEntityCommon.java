@@ -839,7 +839,9 @@ public abstract class VEntityCommon extends VEntityBase {
 
     /** Whether the state {@code from} keeps is of this facade's entity, not of the same one before it loaded again. */
     private boolean sameLife(VEntityCommon from) {
-        return from.life == 0 || madeIn < from.life || System.nanoTime() - from.unloadedAt < 1_000_000_000L;
+        return from.life == 0
+                || madeIn < from.life
+                || System.nanoTime() - from.unloadedAt < 1_000_000_000L && goneNow();
     }
 
     /**

@@ -117,6 +117,8 @@ public final class SelfTest {
 
         SelfTestChunkViews.run((ShadowLevel) level, host.chunks);
         SelfTestChunkViews.viewers(host, player);
+        host.worldFolder = packs;
+        SelfTestData.run(level);
         valuesAndPaperMembers();
         // Method handles: reflection would resolve every method's types, also getBukkitEntity()'s CraftBukkit ones.
         var lookup = java.lang.invoke.MethodHandles.publicLookup();

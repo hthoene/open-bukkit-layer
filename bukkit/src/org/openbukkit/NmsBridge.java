@@ -791,6 +791,11 @@ final class NmsBridge extends NmsWorldHost {
     }
 
     @Override
+    public java.nio.file.Path dimensionFolder(String dimension) {
+        return world(dimension).getWorldPath();
+    }
+
+    @Override
     public long seed(String dimension) {
         return world(dimension).getSeed();
     }

@@ -71,6 +71,7 @@ final class NativeProps {
         static final boolean EVENTS_65 = on(SoulEvents.NAME, SoulEvents.MAJOR, 65);
         static final boolean EVENTS_75 = on(SoulEvents.NAME, SoulEvents.MAJOR, 75);
         static final boolean EVENTS_81 = on(SoulEvents.NAME, SoulEvents.MAJOR, 81);
+        static final boolean EVENTS_86 = on(SoulEvents.NAME, SoulEvents.MAJOR, 86);
         static final boolean ENTITIES_27 = on(SoulEntities.NAME, SoulEntities.MAJOR, 27);
         static final boolean ENTITIES_28 = on(SoulEntities.NAME, SoulEntities.MAJOR, 28);
         static final boolean BLOCKS_16 = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 16);
@@ -290,6 +291,14 @@ final class NativeProps {
     /** Events 1.81: what sets a respawn point, and its place, whether it is forced and what the player is told. */
     static boolean hasEvents81() {
         return Has.EVENTS_81;
+    }
+
+    /**
+     * Events 1.86: a respawn point cleared at a respawn, the lines of a sign with their style, and
+     * where the last teleport put the rider of a steered vehicle.
+     */
+    static boolean hasEvents86() {
+        return Has.EVENTS_86;
     }
 
     /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */

@@ -344,7 +344,7 @@ final class EntityEvents {
                 .follows(JAVA_INT, SoulEvents.BreedEvent.experience, v -> event.setExperience((int) v));
     }
 
-    private static Events.State portal(MemorySegment e) {
+    static Events.State portal(MemorySegment e) {
         Entity who = entity(e, SoulEvents.PortalEvent.entity);
         if (who == null) {
             return null;
@@ -352,6 +352,9 @@ final class EntityEvents {
         Location from = Events.location(e, SoulEvents.PortalEvent.from);
         Location to = Events.location(e, SoulEvents.PortalEvent.to);
         int portal = e.get(JAVA_INT, SoulEvents.PortalEvent.portal);
+        if (portal == SoulEvents.PORTAL_KIND_END_GATEWAY) {
+            return null; // as Paper: a gateway only teleports
+        }
         if (who instanceof Player p) {
             // as Paper: a player leaves the End by a respawn, which has PlayerRespawnEvent
             if (!Events.listens(PlayerPortalEvent.class)
@@ -365,11 +368,9 @@ final class EntityEvents {
 
     /** {@code CraftEventFactory.callPlayerPortalEvent}. */
     static Events.State playerPortal(MemorySegment e, Player player, int portal, Location from, Location to) {
-        PlayerTeleportEvent.TeleportCause cause = switch (portal) {
-            case SoulEvents.PORTAL_KIND_END -> PlayerTeleportEvent.TeleportCause.END_PORTAL;
-            case SoulEvents.PORTAL_KIND_END_GATEWAY -> PlayerTeleportEvent.TeleportCause.END_GATEWAY;
-            default -> PlayerTeleportEvent.TeleportCause.NETHER_PORTAL;
-        };
+        PlayerTeleportEvent.TeleportCause cause = portal == SoulEvents.PORTAL_KIND_END
+                ? PlayerTeleportEvent.TeleportCause.END_PORTAL
+                : PlayerTeleportEvent.TeleportCause.NETHER_PORTAL;
         var event = new PlayerPortalEvent(
                 player,
                 from,
@@ -390,11 +391,7 @@ final class EntityEvents {
 
     /** {@code CraftEventFactory.callEntityPortalEvent}. */
     static Events.State entityPortal(MemorySegment e, Entity entity, int portal, Location from, Location to) {
-        PortalType type = switch (portal) {
-            case SoulEvents.PORTAL_KIND_END -> PortalType.ENDER;
-            case SoulEvents.PORTAL_KIND_END_GATEWAY -> PortalType.END_GATEWAY;
-            default -> PortalType.NETHER;
-        };
+        PortalType type = portal == SoulEvents.PORTAL_KIND_END ? PortalType.ENDER : PortalType.NETHER;
         var event = new EntityPortalEvent(
                 entity,
                 from,

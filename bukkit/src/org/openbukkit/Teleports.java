@@ -120,7 +120,8 @@ final class Teleports {
             boolean crossWorld,
             List<Entity> riders) {
         for (Entity rider : vehicle.getPassengers()) {
-            Location at = rider.getLocation();
+            Location seat = VehicleEvents.seated(rider.getUniqueId());
+            Location at = seat != null ? seat : rider.getLocation();
             Location goes = to.clone().add(at.getX() - from.getX(), at.getY() - from.getY(), at.getZ() - from.getZ());
             goes.setYaw(to.getYaw() + (at.getYaw() - from.getYaw()));
             goes.setPitch(to.getPitch() + (at.getPitch() - from.getPitch()));

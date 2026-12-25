@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.84, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.86, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -324,6 +324,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int SPAWN_CHANGE_CAUSE_BED = 1;
     public static final int SPAWN_CHANGE_CAUSE_RESPAWN_ANCHOR = 2;
     public static final int SPAWN_CHANGE_CAUSE_COMMAND = 3;
+    public static final int SPAWN_CHANGE_CAUSE_RESPAWN = 4;
 
     // Constants item_frame_action.
     public static final int ITEM_FRAME_ACTION_PLACE = 0;
@@ -1337,7 +1338,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     /** Record PlayerBlockEvent: layout, size and field offsets. */
     public static final class PlayerBlockEvent {
         private PlayerBlockEvent() {}
-        public static final long SIZE = 152;
+        public static final long SIZE = 160;
         public static final long header = 0;
         public static final long world = 12;
         public static final long player = 24;
@@ -1353,6 +1354,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final long spawn_notify = 96;
         public static final long spawn = 104;
         public static final long spawn_message_out = 144;
+        public static final long spawn_cleared = 152;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -1370,7 +1372,9 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             JAVA_INT.withName("spawn_notify"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Location.LAYOUT.withName("spawn"),
-            ADDRESS.withName("spawn_message_out")).withName("PlayerBlockEvent");
+            ADDRESS.withName("spawn_message_out"),
+            JAVA_INT.withName("spawn_cleared"),
+            MemoryLayout.paddingLayout(4)).withName("PlayerBlockEvent");
     }
 
 }

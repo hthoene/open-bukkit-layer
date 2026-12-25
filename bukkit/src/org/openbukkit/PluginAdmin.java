@@ -276,6 +276,10 @@ final class PluginAdmin {
 
     /** Disables the plugins (in reverse order), forgets them and loads and enables their jars again in order. */
     private static void reloadChain(List<JavaPlugin> chain, CommandSender who) {
+        ServerPing.reloading(List.copyOf(chain), () -> reloadNow(chain, who));
+    }
+
+    private static void reloadNow(List<JavaPlugin> chain, CommandSender who) {
         for (JavaPlugin p : chain.reversed()) {
             manager().disablePlugin(p);
         }

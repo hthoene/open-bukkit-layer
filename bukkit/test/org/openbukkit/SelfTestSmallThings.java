@@ -3,7 +3,9 @@ package org.openbukkit;
 
 import java.util.List;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.server.ServerListPingEvent;
 import org.bukkit.plugin.Plugin;
@@ -21,6 +23,7 @@ final class SelfTestSmallThings {
 
     static void run() {
         pingWhileReloading();
+        noticeLook();
         check(
                 BlockEvents.signLine(Component.text("a"), true).toString().equals("{\"text\":\"a\"}"),
                 "an unformatted sign line takes the old style off");
@@ -31,6 +34,20 @@ final class SelfTestSmallThings {
                 BlockEvents.signLine(Component.text("a", NamedTextColor.RED), true)
                         .isJsonObject(),
                 "a formatted sign line has its own style");
+    }
+
+    private static void noticeLook() {
+        var message = Notice.message(Notice.text("Type "), Notice.command("/soulshale plugins"));
+        var parts = message.children();
+        check(
+                parts.size() == 4
+                        && parts.get(0).equals(Component.text("Soulshale", TextColor.color(0xe6b04a)))
+                        && parts.get(1).equals(Component.text(" » ", NamedTextColor.DARK_GRAY)),
+                "the name stands in front of the layer's own messages: " + message);
+        check(
+                ClickEvent.suggestCommand("/soulshale plugins")
+                        .equals(parts.get(3).clickEvent()),
+                "a command only goes into the chat field: " + message);
     }
 
     private static Plugin plugin(String name) {

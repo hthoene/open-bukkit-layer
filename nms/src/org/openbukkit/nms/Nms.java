@@ -417,6 +417,44 @@ public final class Nms {
         return h == null ? resolver : h.selection(resolver);
     }
 
+    /**
+     * Writes the saved data of plugins ({@link PluginDataStorage}) in the world {@code dimension},
+     * which is saved; the server's own with every world.
+     */
+    public static void saveData(String dimension) {
+        ShadowLevel level = LEVELS.get(dimension);
+        if (level != null) {
+            save(((ShadowChunkCache) level.getChunkSource()).openedDataStorage(false), false);
+        }
+        if (server instanceof ShadowServer s) {
+            save(s.openedDataStorage(), false);
+        }
+    }
+
+    /** {@link #saveData} of a world that unloads, at once: a world of that name that loads later reads the files. */
+    public static void closeData(String dimension) {
+        ShadowLevel level = LEVELS.get(dimension);
+        if (level != null) {
+            save(((ShadowChunkCache) level.getChunkSource()).openedDataStorage(true), true);
+        }
+    }
+
+    /** {@link #saveData} of all worlds and the server, at once: the layer stops. */
+    public static void saveAllData() {
+        for (ShadowLevel level : LEVELS.values()) {
+            save(((ShadowChunkCache) level.getChunkSource()).openedDataStorage(false), true);
+        }
+        if (server instanceof ShadowServer s) {
+            save(s.openedDataStorage(), true);
+        }
+    }
+
+    private static void save(PluginDataStorage data, boolean wait) {
+        if (data != null) {
+            data.save(wait);
+        }
+    }
+
     /** Ends the threads of NMS mode (the layer is unloaded): the mirror channels' loop, Mojang's executors. */
     public static void shutdown() {
         MinecraftServer s = server;

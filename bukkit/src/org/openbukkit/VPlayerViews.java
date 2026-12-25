@@ -10,12 +10,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
-import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.jvm.Native;
 
@@ -33,6 +31,12 @@ public interface VPlayerViews extends Player {
     Map<UUID, Set<UUID>> UNLISTED = new ConcurrentHashMap<>();
     /** The plugin key of the deprecated methods without a plugin. */
     Object NO_PLUGIN = new Object();
+    /**
+     * The keys of the plugins, as Paper's weak references to them: what a plugin hid stays when it is
+     * disabled, and the key does not keep its classes. A new instance has the key of the old one
+     * (plugins are equal by name) while that one is still in memory.
+     */
+    Map<Plugin, Object> KEYS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     /**
      * Whether the server ends a hide with the hidden player's session, or when another entity
@@ -97,19 +101,17 @@ public interface VPlayerViews extends Player {
         if (plugin instanceof Plugin p && !p.isEnabled()) {
             throw new IllegalArgumentException("Plugin (" + p.getName() + ") cannot change visibility while disabled");
         }
-        if (!entity.getUniqueId().equals(getUniqueId())) {
-            applyInvert(plugin, entity, hide);
+        if (entity.getUniqueId().equals(getUniqueId())) {
+            return;
         }
-    }
-
-    private void applyInvert(Object plugin, Entity entity, boolean hide) {
+        Object key = plugin instanceof Plugin p ? KEYS.computeIfAbsent(p, k -> new Object()) : plugin;
         ((VPlayer) this).change(() -> {
             if (entity instanceof VPlayer target) {
                 target.requireSession();
             }
             boolean add = hide == entity.isVisibleByDefault();
             Set<Object> by = inverters(entity.getUniqueId(), add);
-            if (add == by.contains(plugin)) {
+            if (add == by.contains(key)) {
                 return;
             }
             boolean changed = add ? by.isEmpty() : by.size() == 1;
@@ -121,12 +123,12 @@ public interface VPlayerViews extends Player {
                 Ctx.check(send(getUniqueId(), entity.getUniqueId(), hide), "Player visibility");
             }
             if (add) {
-                by.add(plugin);
+                by.add(key);
                 if (endsWithEntity()) {
                     Facades.watchHidden(entity);
                 }
             } else {
-                by.remove(plugin);
+                by.remove(key);
             }
             if (changed) {
                 if (by.isEmpty()) {
@@ -161,27 +163,6 @@ public interface VPlayerViews extends Player {
         var out = s.alloc(4);
         int status = SoulPlayers.told_by_others(Native.plugin, s.uuid(getUniqueId()), s.uuid(entity), out);
         return Ctx.found(status, "Player visibility") ? out.get(JAVA_INT, 0) : -1;
-    }
-
-    /** A plugin was disabled: what it hid (or showed) is as without it. */
-    static void disabled(Plugin plugin) {
-        INVERTED.forEach((viewer, mine) -> mine.forEach((target, by) -> {
-            if (!by.contains(plugin)) {
-                return;
-            }
-            try {
-                Entity entity = Bukkit.getEntity(target);
-                if (entity == null || !(Bukkit.getPlayer(viewer) instanceof VPlayer player)) {
-                    by.remove(plugin);
-                    return;
-                }
-                ((VPlayerViews) player).applyInvert(plugin, entity, !entity.isVisibleByDefault());
-            } catch (RuntimeException e) {
-                Native.log(
-                        SoulCore.LOG_LEVEL_WARN,
-                        "What " + plugin.getName() + " hid from " + viewer + " stays: " + Native.trace(e));
-            }
-        }));
     }
 
     @Override

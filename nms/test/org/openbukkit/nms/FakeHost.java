@@ -116,6 +116,13 @@ final class FakeHost implements LayerStartSelfTest.CommandHost {
         return true;
     }
 
+    java.nio.file.Path worldFolder;
+
+    @Override
+    public java.nio.file.Path dimensionFolder(String dimension) {
+        return worldFolder.resolve(dimension.replace(':', '/'));
+    }
+
     @Override
     public List<World> worlds() {
         return List.of(

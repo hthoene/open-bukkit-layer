@@ -9,6 +9,8 @@ import static org.openbukkit.Events.uuid;
 import static org.openbukkit.Events.world;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -177,8 +179,7 @@ final class BlockEvents {
                         Shared.replace(sent, event.lines());
                         JsonArray out = new JsonArray();
                         for (Component c : event.lines()) {
-                            out.add(net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
-                                    .serializeToTree(c == null ? Component.empty() : c));
+                            out.add(signLine(c == null ? Component.empty() : c, NativeProps.hasEvents86()));
                         }
                         Events.setText(
                                 e.get(ADDRESS, SoulEvents.SignChangeEvent.lines_out),
@@ -187,11 +188,15 @@ final class BlockEvents {
                     }
                 })
                 .follows(JAVA_LONG, SoulEvents.SignChangeEvent.lines, start -> {
-                    // Another plugin of the server set the lines, which come without their style.
+                    // Another plugin of the server set the lines; before events 1.86 they come
+                    // without their style.
                     List<Component> now = lines(e);
                     for (int i = 0; i < now.size(); i++) {
                         String line = PLAIN.serialize(now.get(i));
-                        if (i < sent.size() && !line.equals(PLAIN.serialize(sent.get(i)))) {
+                        boolean same = NativeProps.hasEvents86()
+                                ? i < sent.size() && now.get(i).equals(sent.get(i))
+                                : i < sent.size() && line.equals(PLAIN.serialize(sent.get(i)));
+                        if (i < sent.size() && !same) {
                             sent.set(i, now.get(i));
                             event.line(i, now.get(i));
                         }
@@ -202,14 +207,33 @@ final class BlockEvents {
     private static final net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer PLAIN =
             net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
 
-    /** The four lines of a sign's event. */
+    private static final net.kyori.adventure.text.serializer.gson.GsonComponentSerializer GSON =
+            net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson();
+
+    /**
+     * A line of a sign for the server, which gives a bare string the style the line had. With {@code
+     * styled} listeners read that style: a text without one is meant to have none.
+     */
+    static JsonElement signLine(Component line, boolean styled) {
+        JsonElement json = GSON.serializeToTree(line);
+        if (!styled || !json.isJsonPrimitive()) {
+            return json;
+        }
+        JsonObject plain = new JsonObject();
+        plain.add("text", json);
+        return plain;
+    }
+
+    /** The four lines of a sign's event, since events 1.86 in the style the sign has. */
     private static List<Component> lines(MemorySegment e) {
+        boolean styled = NativeProps.hasEvents86();
+        long at = styled ? SoulEvents.SignChangeEvent.lines_json : SoulEvents.SignChangeEvent.lines;
         List<Component> lines = new ArrayList<>();
-        int n = WorldEvents.count(e, SoulEvents.SignChangeEvent.lines);
-        MemorySegment data = WorldEvents.items(e, SoulEvents.SignChangeEvent.lines, SoulCore.Str.SIZE);
+        int n = WorldEvents.count(e, at);
+        MemorySegment data = WorldEvents.items(e, at, SoulCore.Str.SIZE);
         for (int i = 0; i < n; i++) {
-            lines.add(Component.text(
-                    org.openbukkit.jvm.Native.string(data.asSlice(i * SoulCore.Str.SIZE, SoulCore.Str.SIZE))));
+            String line = org.openbukkit.jvm.Native.string(data.asSlice(i * SoulCore.Str.SIZE, SoulCore.Str.SIZE));
+            lines.add(styled ? GSON.deserialize(line) : Component.text(line));
         }
         while (lines.size() < 4) {
             lines.add(Component.empty());

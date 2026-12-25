@@ -103,7 +103,7 @@ public class StructureModifier<T> {
         if (generic instanceof net.kyori.adventure.text.Component text) {
             generic = com.comphenix.protocol.wrappers.WrappedChatComponent.fromHandle(text);
         }
-        fields.set(slot(index), generic);
+        fields.set(slot(index), org.openbukkit.compat.protocollib.Handles.wrap(generic));
         return this;
     }
 

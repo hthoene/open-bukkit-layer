@@ -17,6 +17,7 @@ import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.event.server.ServerListPingEvent;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
 import org.openbukkit.jvm.Native;
@@ -33,6 +34,46 @@ final class ServerPing {
     /** Whether the server fires the ping itself. */
     static boolean supported() {
         return ServerStateEvents.NATIVE;
+    }
+
+    /**
+     * Counts the starts and ends of reloads of plugins that listen to the ping: odd while one runs.
+     * Written on the server's thread.
+     */
+    private static volatile int reloads;
+
+    /**
+     * Reloads the plugins {@code chain} with {@code reload}. While their listeners are gone the
+     * server list would name players they leave out: until it ends nobody is named.
+     */
+    static void reloading(java.util.Collection<? extends org.bukkit.plugin.Plugin> chain, Runnable reload) {
+        boolean listens = java.util.Arrays.stream(
+                        ServerListPingEvent.getHandlerList().getRegisteredListeners())
+                .anyMatch(l -> chain.contains(l.getPlugin()));
+        if (!listens || isReloading(reloads)) {
+            reload.run();
+            return;
+        }
+        reloads++;
+        try {
+            reload.run();
+        } finally {
+            reloads++;
+        }
+    }
+
+    private static boolean isReloading(int reloads) {
+        return (reloads & 1) != 0;
+    }
+
+    /** {@link #reloads} for {@link #withheld}. */
+    static int begun() {
+        return reloads;
+    }
+
+    /** Whether a reload ran at any time since a ping that began at {@code before}. */
+    static boolean withheld(int before) {
+        return isReloading(before) || reloads != before;
     }
 
     /** Subscribes the concurrent handler; whether the server took it. */
@@ -62,6 +103,7 @@ final class ServerPing {
     }
 
     private static void ping(MemorySegment e) {
+        int before = begun();
         String motdJson = Events.str(e, SoulEvents.ServerListPingEvent.motd);
         Component motd = motdJson.isEmpty()
                 ? Component.empty()
@@ -130,7 +172,8 @@ final class ServerPing {
             entry.addProperty("id", info.id().toString());
             listed.add(entry);
         }
-        String newSample = listed.toString();
+        // A reload that ran meanwhile may have taken the listener that leaves players out.
+        String newSample = withheld(before) ? "[]" : listed.toString();
         if (!newSample.equals(
                 sample.isEmpty() ? "[]" : JsonParser.parseString(sample).toString())) {
             Events.setText(

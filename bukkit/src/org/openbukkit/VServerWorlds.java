@@ -84,6 +84,15 @@ public abstract class VServerWorlds extends VServerAccess {
         }
     }
 
+    /** The server saves the world {@code handle}: plugins' data follows once its listeners are through. */
+    void saving(long handle) {
+        VWorld world = world(Native.index(handle));
+        // At the end the layer saves them itself, once its plugins are disabled.
+        if (world != null && world.handle == handle && !Layer.server.isStopping()) {
+            ((VServer) this).scheduler.onMain(() -> NmsMode.saveData(world));
+        }
+    }
+
     /**
      * The server is about to unload a world ({@code WORLD_UNLOAD}), whoever asked for it. A
      * listener may still cancel it and saving may fail, and no event tells how it ended: the
@@ -94,6 +103,7 @@ public abstract class VServerWorlds extends VServerAccess {
         if (world == null || world.handle != handle) {
             return;
         }
+        NmsMode.closeData(world);
         synchronized (this) {
             List<VWorld> next = new ArrayList<>(leaving);
             next.add(world);

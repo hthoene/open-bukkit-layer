@@ -36,7 +36,11 @@ final class SpawnPointEvents {
 
     private SpawnPointEvents(
             Player player, PlayerSetSpawnEvent.Cause cause, Location at, boolean forced, boolean notify) {
-        change = new PlayerSpawnChangeEvent(player, at, forced, PlayerSpawnChangeEvent.Cause.valueOf(cause.name()));
+        // the older event calls a respawn without its bed a reset
+        var why = cause == PlayerSetSpawnEvent.Cause.PLAYER_RESPAWN
+                ? PlayerSpawnChangeEvent.Cause.RESET
+                : PlayerSpawnChangeEvent.Cause.valueOf(cause.name());
+        change = new PlayerSpawnChangeEvent(player, at, forced, why);
         set = new PlayerSetSpawnEvent(player, cause, at, forced, notify, notify ? TOLD : null);
         handed = copy(at);
         handedForced = forced;
@@ -82,14 +86,20 @@ final class SpawnPointEvents {
         return events.set.isCancelled() ? null : events;
     }
 
-    /** {@code PLAYER_SPAWN_CHANGE}: the player uses a bed or anchor, or a command sets its point. */
+    /**
+     * {@code PLAYER_SPAWN_CHANGE}: the player uses a bed or anchor, a command sets its point, or it
+     * respawns without the bed or anchor of its point, which is cleared (no location).
+     */
     static Events.State create(MemorySegment e, VPlayer player, VWorld world) {
         List<Event> fired = new ArrayList<>(2);
         boolean known = NativeProps.hasEvents81();
-        Location at = known
-                ? Events.location(e, SoulEvents.PlayerBlockEvent.spawn)
-                : WorldEvents.block(world, WorldEvents.pos(e, SoulEvents.PlayerBlockEvent.pos))
-                        .getLocation();
+        boolean cleared = NativeProps.hasEvents86() && e.get(JAVA_INT, SoulEvents.PlayerBlockEvent.spawn_cleared) != 0;
+        Location at = cleared
+                ? null
+                : known
+                        ? Events.location(e, SoulEvents.PlayerBlockEvent.spawn)
+                        : WorldEvents.block(world, WorldEvents.pos(e, SoulEvents.PlayerBlockEvent.pos))
+                                .getLocation();
         PlayerSetSpawnEvent.Cause cause =
                 switch (known ? e.get(JAVA_INT, SoulEvents.PlayerBlockEvent.spawn_cause) : -1) {
                     case -1 ->
@@ -99,9 +109,10 @@ final class SpawnPointEvents {
                     case SoulEvents.SPAWN_CHANGE_CAUSE_BED -> PlayerSetSpawnEvent.Cause.BED;
                     case SoulEvents.SPAWN_CHANGE_CAUSE_RESPAWN_ANCHOR -> PlayerSetSpawnEvent.Cause.RESPAWN_ANCHOR;
                     case SoulEvents.SPAWN_CHANGE_CAUSE_COMMAND -> PlayerSetSpawnEvent.Cause.COMMAND;
+                    case SoulEvents.SPAWN_CHANGE_CAUSE_RESPAWN -> PlayerSetSpawnEvent.Cause.PLAYER_RESPAWN;
                     default -> PlayerSetSpawnEvent.Cause.UNKNOWN;
                 };
-        boolean forced = known && e.get(JAVA_INT, SoulEvents.PlayerBlockEvent.spawn_forced) != 0;
+        boolean forced = known && !cleared && e.get(JAVA_INT, SoulEvents.PlayerBlockEvent.spawn_forced) != 0;
         boolean notify = !known || e.get(JAVA_INT, SoulEvents.PlayerBlockEvent.spawn_notify) != 0;
         var events = new SpawnPointEvents(player, cause, at, forced, notify);
         if (Events.listens(PlayerSpawnChangeEvent.class)) {
@@ -113,7 +124,7 @@ final class SpawnPointEvents {
         if (fired.isEmpty()) {
             return null;
         }
-        Location first = at.clone();
+        Location first = copy(at);
         var fire = new EventStates.Fire(e, fired, null).inTurn().lastDecides().beginning(event -> {
             if (event == events.set && fired.size() > 1) {
                 events.hand();
@@ -133,11 +144,14 @@ final class SpawnPointEvents {
                     Texts.json(told),
                     SoulCore.TEXT_FORMAT_JSON);
         }
+        if (NativeProps.hasEvents86() && (to == null) != (first == null)) {
+            e.set(JAVA_INT, SoulEvents.PlayerBlockEvent.spawn_cleared, to == null ? 1 : 0);
+        }
         if (to == null) {
             return;
         }
-        if (forced() != was) {
-            e.set(JAVA_INT, SoulEvents.PlayerBlockEvent.spawn_forced, was ? 0 : 1);
+        if (first == null || forced() != was) {
+            e.set(JAVA_INT, SoulEvents.PlayerBlockEvent.spawn_forced, forced() ? 1 : 0);
         }
         if (!to.equals(first) && to.getWorld() instanceof VWorld) {
             Events.writeLocation(e, SoulEvents.PlayerBlockEvent.spawn, to);

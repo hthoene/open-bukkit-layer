@@ -477,6 +477,9 @@ public interface NmsHost {
         return vanilla;
     }
 
+    /** The folder of a world's dimension, which has its {@code data} folder. */
+    java.nio.file.Path dimensionFolder(String dimension);
+
     /** A world's seed. */
     default long seed(String dimension) {
         return 0;

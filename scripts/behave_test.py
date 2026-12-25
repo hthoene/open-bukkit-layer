@@ -267,8 +267,11 @@ class Side(st.Side):
             if self.args.aborted.is_set():
                 raise Aborted(OTHER_DEAD)
             self.start()
-            if self.ready():
-                return
+            try:
+                if self.ready():
+                    return
+            except st.pt.LayerReplaced as e:
+                self.error = str(e)
         self.args.aborted.set()
         raise Aborted(self.error)
 

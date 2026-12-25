@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.chunks 1.9: its constants, records and functions. */
+/** Interface soulshale.chunks 1.10: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulChunks {
     private SoulChunks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 9;
+    public static final int VERSION_MINOR = 10;
 
     // Constants chunk_state.
     public static final int CHUNK_STATE_UNLOADED = 0;
@@ -32,6 +32,7 @@ public final class SoulChunks {
     public static final int CHUNK_LIMITS_MAX_CAPTURE_BATCH = 4096;
     public static final int CHUNK_LIMITS_MAX_HOLDS = 512;
     public static final int CHUNK_LIMITS_MAX_UPDATE_BLOCKS = 65536;
+    public static final int CHUNK_LIMITS_MAX_ON_DISK_BATCH = 1024;
 
     // Constants block_update_flag.
     public static final int BLOCK_UPDATE_FLAG_SHAPES = 1;
@@ -132,7 +133,7 @@ public final class SoulChunks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.chunks";
     public static final int MAJOR = 1;
-    public static final int MINOR = 9;
+    public static final int MINOR = 10;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -554,6 +555,23 @@ public final class SoulChunks {
         Native.bump();
         try {
             return (int) H_update_blocks.H.invokeExact(ctx, world, x, z, sections, flags, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_on_disk {
+        static final MethodHandle H = Native.link(T.TABLE, "chunks.on_disk", 208, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, SoulCore.Items.LAYOUT, SoulCore.Items.LAYOUT), false);
+    }
+    /** chunks.on_disk [read(world)] (normal). */
+    public static int on_disk(MemorySegment ctx, MemorySegment world, MemorySegment chunks, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("chunks.on_disk");
+        Native.bump();
+        try {
+            return (int) H_on_disk.H.invokeExact(ctx, world, chunks, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

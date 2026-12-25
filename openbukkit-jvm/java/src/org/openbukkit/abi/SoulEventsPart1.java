@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.79, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.82, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -256,6 +256,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_STRUCTURE_GENERATE = 1814;
     public static final int EVENT_STRUCTURES_LOCATE = 1815;
     public static final int EVENT_WORLD_INIT = 1818;
+    public static final int EVENT_WORLD_LOAD_FAILED = 1819;
+    public static final int EVENT_WORLD_UNLOAD_FAILED = 1820;
     public static final int EVENT_RAID_TRIGGER = 2049;
     public static final int EVENT_RAID_SPAWN_WAVE = 2050;
     public static final int EVENT_RAID_FINISH = 2051;
@@ -315,6 +317,12 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int KICK_CAUSE_FLYING = 7;
     public static final int KICK_CAUSE_SPAM = 8;
     public static final int KICK_CAUSE_FLYING_VEHICLE = 9;
+
+    // Constants spawn_change_cause.
+    public static final int SPAWN_CHANGE_CAUSE_OTHER = 0;
+    public static final int SPAWN_CHANGE_CAUSE_BED = 1;
+    public static final int SPAWN_CHANGE_CAUSE_RESPAWN_ANCHOR = 2;
+    public static final int SPAWN_CHANGE_CAUSE_COMMAND = 3;
 
     // Constants item_frame_action.
     public static final int ITEM_FRAME_ACTION_PLACE = 0;
@@ -1328,7 +1336,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     /** Record PlayerBlockEvent: layout, size and field offsets. */
     public static final class PlayerBlockEvent {
         private PlayerBlockEvent() {}
-        public static final long SIZE = 88;
+        public static final long SIZE = 152;
         public static final long header = 0;
         public static final long world = 12;
         public static final long player = 24;
@@ -1339,6 +1347,11 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final long item = 72;
         public static final long experience = 80;
         public static final long drop_items = 84;
+        public static final long spawn_cause = 88;
+        public static final long spawn_forced = 92;
+        public static final long spawn_notify = 96;
+        public static final long spawn = 104;
+        public static final long spawn_message_out = 144;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -1350,7 +1363,13 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             JAVA_INT.withName("hand"),
             JAVA_LONG.withName("item"),
             JAVA_INT.withName("experience"),
-            JAVA_INT.withName("drop_items")).withName("PlayerBlockEvent");
+            JAVA_INT.withName("drop_items"),
+            JAVA_INT.withName("spawn_cause"),
+            JAVA_INT.withName("spawn_forced"),
+            JAVA_INT.withName("spawn_notify"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Location.LAYOUT.withName("spawn"),
+            ADDRESS.withName("spawn_message_out")).withName("PlayerBlockEvent");
     }
 
 }

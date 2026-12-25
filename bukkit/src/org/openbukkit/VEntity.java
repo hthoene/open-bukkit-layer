@@ -1169,10 +1169,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public void startUsingItem(org.bukkit.inventory.EquipmentSlot hand) {
+        if (hand == null) throw new IllegalArgumentException("hand must not be null");
         int code = switch (hand) {
             case HAND -> SoulCore.HAND_MAIN;
             case OFF_HAND -> SoulCore.HAND_OFF;
-            default -> throw new IllegalArgumentException(hand + " is not a hand");
+            default -> throw new IllegalArgumentException("EquipmentSlot." + hand + " is not a hand");
         };
         // Vanilla sets the remaining ticks anew (and stopUsingItem to 0): a kept value is gone
         keep(KEPT_ITEM_USE_TICKS, 0);

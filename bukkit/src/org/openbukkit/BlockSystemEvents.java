@@ -597,21 +597,22 @@ final class BlockSystemEvents {
             if (!(entity instanceof LivingEntity l)) {
                 return null;
             }
-            ItemStack[] written = {item.clone()};
             var event = new BlockDispenseArmorEvent(block, item, l);
-            return EventStates.Fire.of(e, event, () -> {
-                if (!VItemStack.unchanged(event.getItem(), written[0])) {
-                    written[0] = event.getItem().clone();
-                    e.set(JAVA_LONG, SoulEvents.DispenseEntityEvent.item, Api.stack(VItemStack.snbt(written[0])));
-                }
-            });
+            return EventStates.Fire.of(e, event)
+                    .shares(Shared.stack(e, SoulEvents.DispenseEntityEvent.item, event::getItem, event::setItem, item));
         }
-        return entity == null
-                ? null
-                : EventStates.Fire.of(
+        if (entity == null) {
+            return null;
+        }
+        var event = new BlockShearEntityEvent(
+                block, entity, item, WorldEvents.stacks(e, SoulEvents.DispenseEntityEvent.drops));
+        return EventStates.Fire.of(e, event)
+                .shares(Shared.stacks(
                         e,
-                        new BlockShearEntityEvent(
-                                block, entity, item, WorldEvents.stacks(e, SoulEvents.DispenseEntityEvent.drops)));
+                        SoulEvents.DispenseEntityEvent.drops,
+                        SoulEvents.DispenseEntityEvent.drops_out,
+                        event::getDrops,
+                        event::setDrops));
     }
 
     private static Events.State dispenseLoot(MemorySegment e) {
@@ -622,23 +623,14 @@ final class BlockSystemEvents {
         Block block = block(w, pos(e, SoulEvents.LootEvent.pos));
         Player player = Layer.server.players.get(uuid(e, SoulEvents.LootEvent.player));
         List<ItemStack> loot = WorldEvents.stacks(e, SoulEvents.LootEvent.drops);
-        List<ItemStack> before = copy(loot);
         var event = new BlockDispenseLootEvent(player, block, loot, lootTable(str(e, SoulEvents.LootEvent.loot_table)));
-        return EventStates.Fire.of(e, event, () -> {
-            if (!VItemStack.unchanged(event.getDispensedLoot(), before)) {
-                WorldEvents.setStacks(
-                        e.get(java.lang.foreign.ValueLayout.ADDRESS, SoulEvents.LootEvent.drops_out),
-                        event.getDispensedLoot());
-            }
-        });
-    }
-
-    static List<ItemStack> copy(List<ItemStack> stacks) {
-        List<ItemStack> out = new ArrayList<>(stacks.size());
-        for (ItemStack s : stacks) {
-            out.add(s == null ? null : s.clone());
-        }
-        return out;
+        return EventStates.Fire.of(e, event)
+                .shares(Shared.stacks(
+                        e,
+                        SoulEvents.LootEvent.drops,
+                        SoulEvents.LootEvent.drops_out,
+                        event::getDispensedLoot,
+                        event::setDispensedLoot));
     }
 
     static org.bukkit.loot.LootTable lootTable(String key) {
@@ -687,15 +679,14 @@ final class BlockSystemEvents {
             return null;
         }
         ItemStack item = WorldEvents.stack(e, SoulEvents.BlockItemEvent.item);
-        ItemStack[] written = {item == null ? null : item.clone()};
         var event = new VaultDisplayItemEvent(block(w, pos(e, SoulEvents.BlockItemEvent.pos)), item);
-        return EventStates.Fire.of(e, event, () -> {
-            ItemStack now = event.getDisplayItem();
-            if (now != null && !VItemStack.unchanged(now, written[0])) {
-                written[0] = now.clone();
-                e.set(JAVA_LONG, SoulEvents.BlockItemEvent.item, Api.stack(VItemStack.snbt(now)));
-            }
-        });
+        return EventStates.Fire.of(e, event)
+                .shares(Shared.stack(
+                        e,
+                        SoulEvents.BlockItemEvent.item,
+                        () -> event.getDisplayItem() == null ? item : event.getDisplayItem(),
+                        event::setDisplayItem,
+                        item));
     }
 
     private static Vault.State vault(int state) {

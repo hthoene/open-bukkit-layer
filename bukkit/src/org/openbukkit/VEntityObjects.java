@@ -231,12 +231,18 @@ final class VEntityObjects {
 
         @Override
         default ItemStack getItem(EquipmentSlot slot) {
-            return getEquipment().getItem(VEntityKinds.notNull(slot, "Slot"));
+            return getEquipment().getItem(slot(slot, "Cannot get body item"));
         }
 
         @Override
         default void setItem(EquipmentSlot slot, ItemStack item) {
-            getEquipment().setItem(VEntityKinds.notNull(slot, "Slot"), item);
+            getEquipment().setItem(slot(slot, "Cannot set body item"), item);
+        }
+
+        private static EquipmentSlot slot(EquipmentSlot slot, String body) {
+            if (slot == null) throw new IllegalArgumentException("slot cannot be null");
+            if (slot == EquipmentSlot.BODY) throw new IllegalArgumentException(body);
+            return slot;
         }
 
         @Override
@@ -891,20 +897,13 @@ final class VEntityObjects {
     public interface KItem extends Item {
         @Override
         default ItemStack getItemStack() {
-            return VEntityKinds.item(nbt(this).get("Item"));
+            return ItemMirror.of(this);
         }
 
         @Override
         default void setItemStack(ItemStack item) {
-            if (item == null || item.isEmpty()) {
-                // Paper empties the item entity; it goes with its next tick.
-                merge(this, "Item", new java.util.LinkedHashMap<String, Object>());
-                if (this instanceof VEntity v && v.queuedSpawn() instanceof Map<String, Object> spawn) {
-                    spawn.put("Item", Map.of());
-                }
-                return;
-            }
-            VEntityKinds.setItem(this, "Item", item);
+            ItemMirror.Pickup.replaced(this);
+            ItemMirror.set(this, item);
         }
 
         @Override

@@ -1028,6 +1028,7 @@ final class SelfTestEvents {
      * entity data as Vanilla saves them, and a player's input keys.
      */
     static void entityMore(VWorld world) {
+        SelfTestPortals.run(world);
         VPlayer distant = VPlayer.create(world, UUID.randomUUID(), "Distant");
         check(
                 SelfTest.refuses(distant::getViewDistance, IllegalStateException.class)
@@ -1291,6 +1292,9 @@ final class SelfTestEvents {
                                 () -> player.openInventory(other.getOpenInventory()), IllegalArgumentException.class)
                         && SelfTest.refuses(
                                 () -> ((VPlayer) player).startRiptideAttack(0, 1, null), IllegalArgumentException.class)
+                        && SelfTest.refuses(
+                                () -> player.openSign(null, org.bukkit.block.sign.Side.FRONT),
+                                IllegalArgumentException.class)
                         && SelfTest.refuses(() -> player.listPlayer(null), NullPointerException.class),
                 "#692 argument checks");
         player.openInventory((org.bukkit.inventory.InventoryView) null);

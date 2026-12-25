@@ -375,17 +375,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             return false;
         }
         org.bukkit.potion.PotionEffect after = getPotionEffect(effect.getType());
-        return after != null && !sameShown(after, before);
-    }
-
-    /** Whether both are the same but for what is hidden behind them: Vanilla does not count a new hidden one as added. */
-    private static boolean sameShown(org.bukkit.potion.PotionEffect a, org.bukkit.potion.PotionEffect b) {
-        return b != null
-                && a.getDuration() == b.getDuration()
-                && a.getAmplifier() == b.getAmplifier()
-                && a.isAmbient() == b.isAmbient()
-                && a.hasParticles() == b.hasParticles()
-                && a.hasIcon() == b.hasIcon();
+        return after != null && !PotionEffects.sameShown(after, before);
     }
 
     public boolean addPotionEffects(java.util.Collection<org.bukkit.potion.PotionEffect> effects) {
@@ -434,7 +424,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     public java.util.Collection<org.bukkit.potion.PotionEffect> getActivePotionEffects() {
         List<org.bukkit.potion.PotionEffect> live = liveEffects(0);
-        return live != null ? live : effects(nbt().get("active_effects"));
+        return live != null ? live : PotionEffects.saved(nbt().get("active_effects"));
     }
 
     /**
@@ -450,87 +440,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             return null;
         }
         checkReadable();
-        var s = Native.scratch();
-        List<int[]> found = new ArrayList<>();
-        int status = Native.forEach(sink -> SoulEntities.effects(Ctx.current(), s.uuid(uuid), sink), e -> {
-            int effect = e.get(JAVA_INT, SoulEntities.ActiveEffect.effect);
-            if (key == 0 || key == effect) {
-                found.add(new int[] {
-                    effect,
-                    e.get(JAVA_INT, SoulEntities.ActiveEffect.duration_ticks),
-                    e.get(JAVA_INT, SoulEntities.ActiveEffect.amplifier),
-                    e.get(JAVA_INT, SoulEntities.ActiveEffect.flags),
-                    e.get(JAVA_INT, SoulEntities.ActiveEffect.hidden)
-                });
-            }
-        });
-        if (status != SoulCore.STATUS_OK) return null; // left while the read waited, or a spawn the server queued
-        List<org.bukkit.potion.PotionEffect> out = new ArrayList<>(found.size());
-        org.bukkit.potion.PotionEffect hidden = null;
-        for (int i = found.size() - 1; i >= 0; i--) {
-            int[] e = found.get(i);
-            org.bukkit.potion.PotionEffectType type = effectType(e[0]);
-            if (type == null) continue;
-            var effect = new org.bukkit.potion.PotionEffect(
-                    type,
-                    e[1],
-                    e[2],
-                    (e[3] & SoulEntities.EFFECT_FLAG_AMBIENT) != 0,
-                    (e[3] & SoulEntities.EFFECT_FLAG_HIDE_PARTICLES) == 0,
-                    (e[3] & SoulEntities.EFFECT_FLAG_HIDE_ICON) == 0,
-                    hidden);
-            hidden = e[4] == 0 ? null : effect;
-            if (e[4] == 0) out.add(effect);
-        }
-        java.util.Collections.reverse(out);
-        return out;
-    }
-
-    private static final java.util.Map<Integer, org.bukkit.potion.PotionEffectType> EFFECT_TYPES =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** The effect type of a key of the server; null for one the API does not know. */
-    private static org.bukkit.potion.PotionEffectType effectType(int key) {
-        return EFFECT_TYPES.computeIfAbsent(key, k -> {
-            String name = Api.keyName(k);
-            NamespacedKey id = name == null ? null : NamespacedKey.fromString(name);
-            return id == null ? null : org.bukkit.Registry.EFFECT.get(id);
-        });
-    }
-
-    /** The {@code MobEffectInstance} list {@code effects} (NBT) as Bukkit effects. */
-    private static List<org.bukkit.potion.PotionEffect> effects(Object effects) {
-        List<org.bukkit.potion.PotionEffect> out = new ArrayList<>();
-        if (effects instanceof List<?> list) {
-            for (Object o : list) {
-                if (o instanceof java.util.Map<?, ?> m) {
-                    NamespacedKey key = NamespacedKey.fromString(String.valueOf(m.get("id")));
-                    org.bukkit.potion.PotionEffectType type = key == null ? null : org.bukkit.Registry.EFFECT.get(key);
-                    if (type != null) out.add(effect(type, m));
-                }
-            }
-        }
-        return out;
-    }
-
-    /** One saved effect with those hidden behind it, which are saved without their type. */
-    private static org.bukkit.potion.PotionEffect effect(
-            org.bukkit.potion.PotionEffectType type, java.util.Map<?, ?> m) {
-        return new org.bukkit.potion.PotionEffect(
-                type,
-                (int) number(m.get("duration")),
-                (int) number(m.get("amplifier")) & 0xff,
-                flag(m.get("ambient"), false),
-                flag(m.get("show_particles"), true),
-                flag(m.get("show_icon"), true),
-                m.get("hidden_effect") instanceof java.util.Map<?, ?> hidden ? effect(type, hidden) : null);
-    }
-
-    private static boolean flag(Object o, boolean fallback) {
-        if (o instanceof Boolean b) {
-            return b;
-        }
-        return o instanceof Number n ? n.intValue() != 0 : fallback;
+        return PotionEffects.read(uuid, key);
     }
 
     public org.bukkit.potion.PotionEffect getPotionEffect(org.bukkit.potion.PotionEffectType type) {
@@ -580,7 +490,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public List<org.bukkit.potion.PotionEffect> getCustomEffects() {
-        return potionContents() instanceof java.util.Map<?, ?> m ? effects(m.get("custom_effects")) : List.of();
+        return potionContents() instanceof java.util.Map<?, ?> m
+                ? PotionEffects.saved(m.get("custom_effects"))
+                : List.of();
     }
 
     /**

@@ -150,10 +150,9 @@ final class SelfTestKinds {
         ((org.bukkit.entity.LivingEntity) zombie).getEquipment().setHelmet(null);
         // as Vanilla's canUseSlot, a removed pig's saddle slot is closed, its other slots stay open
         VEntity pig = (VEntity) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.PIG);
-        pig.keepData(
-                new Object[] {
-                    new java.util.HashMap<String, Object>(), 0.08, 0.0, 0.9, 0.9, -1.0, 10.0, 0.0, 0.0, null, 0.0
-                });
+        pig.keepData(new Object[] {
+            new java.util.HashMap<String, Object>(), 0.08, 0.0, 0.9, 0.9, -1.0, 10.0, 0.0, 0.0, null, 0.0
+        });
         org.bukkit.entity.LivingEntity gone = (org.bukkit.entity.LivingEntity) pig;
         boolean slots = !gone.canUseEquipmentSlot(org.bukkit.inventory.EquipmentSlot.SADDLE)
                 && gone.canUseEquipmentSlot(org.bukkit.inventory.EquipmentSlot.HEAD);

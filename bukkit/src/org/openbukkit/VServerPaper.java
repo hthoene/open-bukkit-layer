@@ -34,7 +34,9 @@ interface VServerPaper extends Server {
     @Override
     default void restart() {
         var s = Native.scratch();
-        Ctx.check(SoulServer.schedule_restart(Native.plugin, 0, s.str("")), "Server.restart");
+        int status = SoulServer.schedule_restart(Native.plugin, 0, s.str(""));
+        // Blocked by the operator (commands.blocked): the server's console says so.
+        if (status != SoulCore.STATUS_DENIED) Ctx.check(status, "Server.restart");
     }
 
     /**

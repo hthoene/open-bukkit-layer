@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.86, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.87, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -13,7 +13,7 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     /** Record PlayerDeathEvent: layout, size and field offsets. */
     public static final class PlayerDeathEvent {
         private PlayerDeathEvent() {}
-        public static final long SIZE = 192;
+        public static final long SIZE = 208;
         public static final long header = 0;
         public static final long world = 12;
         public static final long player = 24;
@@ -37,6 +37,7 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
         public static final long revive_health = 160;
         public static final long full_message = 168;
         public static final long screen_message_out = 184;
+        public static final long screen_message = 192;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -63,7 +64,8 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             MemoryLayout.paddingLayout(4),
             JAVA_DOUBLE.withName("revive_health"),
             SoulCore.Str.LAYOUT.withName("full_message"),
-            ADDRESS.withName("screen_message_out")).withName("PlayerDeathEvent");
+            ADDRESS.withName("screen_message_out"),
+            SoulCore.Str.LAYOUT.withName("screen_message")).withName("PlayerDeathEvent");
     }
 
     /** Record PlayerWorldEvent: layout, size and field offsets. */

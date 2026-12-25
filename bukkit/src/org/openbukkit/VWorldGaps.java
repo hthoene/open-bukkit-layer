@@ -427,6 +427,7 @@ interface VWorldGaps extends World {
                 VEntity v = (VEntity) e;
                 v.world = destination;
                 v.draft = null;
+                Facades.added(v);
                 v.spawned(target, data);
                 v.addUnsavedModifiers();
                 if (state.goals != null) state.goals.spawned((org.bukkit.entity.Mob) v);

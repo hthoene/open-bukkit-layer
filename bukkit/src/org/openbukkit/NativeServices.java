@@ -22,6 +22,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.abi.SoulInterop;
 import org.openbukkit.abi.SoulServices;
 import org.openbukkit.jvm.Native;
 
@@ -642,6 +643,7 @@ public final class NativeServices {
      * The entity a protection question is about, for its type and what plugins noted on it; null when
      * it is unknown or cannot be read now. The question may come in the middle of another plugin's
      * callback, whose context reads nothing meanwhile: this thread's own context asks the server then.
+     * That may wait for the entity's world, so a question that must not wait ends here.
      */
     public static Entity entity(World world, UUID id) {
         Player player = Layer.server.players.get(id);
@@ -651,6 +653,9 @@ public final class NativeServices {
         Entity npc = Npcs.facade(id);
         if (npc != null) {
             return npc;
+        }
+        if (!Ctx.mine() && PluginCalls.mustNotWait()) {
+            throw new MustNotWait();
         }
         var s = Native.scratch();
         MemorySegment entity = s.uuid(id);
@@ -662,6 +667,15 @@ public final class NativeServices {
         String name = Api.keyName(kind.get(JAVA_INT, 0));
         EntityType type = name == null ? null : VEntity.typeOf(name);
         return type == null ? null : VEntity.create((VWorld) world, id, type);
+    }
+
+    /** The answer needs a world this thread must not wait for. */
+    private static final class MustNotWait extends RuntimeException {
+        private static final long serialVersionUID = 1;
+
+        MustNotWait() {
+            super("the answer needs a world this thread must not wait for", null, false, false);
+        }
     }
 
     /** Withdraws the layer's protection. */
@@ -698,6 +712,8 @@ public final class NativeServices {
             }
             out.reinterpret(4).set(JAVA_INT, 0, answer);
             return SoulCore.STATUS_OK;
+        } catch (MustNotWait e) {
+            return SoulInterop.INTEROP_STATUS_BUSY;
         } catch (Throwable t) {
             return failed("A protection check", t);
         }

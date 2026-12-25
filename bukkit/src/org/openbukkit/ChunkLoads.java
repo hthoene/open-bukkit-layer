@@ -130,6 +130,9 @@ final class ChunkLoads {
             holders = new HashSet<>(2);
             holders.add(plugin);
             loads.pluginTickets.put(key, holders);
+            // As on Paper the chunk is there when the call returns; where an event cannot wait for
+            // it, the ticket loads it.
+            if (!world.isChunkLoaded(x, z)) NativeAccess.loadChunk(world.id, x, z);
             return true;
         }
         if (!loads.release(key, holders, plugin)) return false;
@@ -183,6 +186,23 @@ final class ChunkLoads {
                     if (e.getValue().isEmpty()) it.remove();
                 }
             }
+        }
+    }
+
+    /** The ticks a chunk stays loaded after a plugin loaded it: Paper's {@code plugin-loaded-chunk-timeout}. */
+    private static final int KEPT_TICKS = 600;
+
+    /** A plugin loaded the chunk ({@code World.loadChunk}): nothing else has to keep it for a while. */
+    static void keep(VWorld world, int x, int z) {
+        if (SoulChunks.hostMinor() < 13 || !Ctx.mine()) return;
+        org.openbukkit.jvm.Native.scratch();
+        int status = SoulChunks.keep_loaded(Ctx.current(), Api.world(world.id), x, z, KEPT_TICKS);
+        if (status == SoulCore.STATUS_WRONG_OWNER) {
+            // An event that only reads its world: once it is over.
+            Layer.server.scheduler.onMain(() -> {
+                org.openbukkit.jvm.Native.scratch();
+                SoulChunks.keep_loaded(Ctx.current(), Api.world(world.id), x, z, KEPT_TICKS);
+            });
         }
     }
 

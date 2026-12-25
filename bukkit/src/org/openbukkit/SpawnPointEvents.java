@@ -93,7 +93,7 @@ final class SpawnPointEvents {
     static Events.State create(MemorySegment e, VPlayer player, VWorld world) {
         List<Event> fired = new ArrayList<>(2);
         boolean known = NativeProps.hasEvents81();
-        boolean cleared = NativeProps.hasEvents86() && e.get(JAVA_INT, SoulEvents.PlayerBlockEvent.spawn_cleared) != 0;
+        boolean cleared = NativeProps.hasEvents87() && e.get(JAVA_INT, SoulEvents.PlayerBlockEvent.spawn_cleared) != 0;
         Location at = cleared
                 ? null
                 : known
@@ -144,7 +144,7 @@ final class SpawnPointEvents {
                     Texts.json(told),
                     SoulCore.TEXT_FORMAT_JSON);
         }
-        if (NativeProps.hasEvents86() && (to == null) != (first == null)) {
+        if (NativeProps.hasEvents87() && (to == null) != (first == null)) {
             e.set(JAVA_INT, SoulEvents.PlayerBlockEvent.spawn_cleared, to == null ? 1 : 0);
         }
         if (to == null) {

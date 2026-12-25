@@ -8,19 +8,19 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 1.32: its constants, records and functions. */
+/** Interface soulshale.players 1.33: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulPlayers extends SoulPlayersPart1 {
     private SoulPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 32;
+    public static final int VERSION_MINOR = 33;
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 1;
-    public static final int MINOR = 32;
+    public static final int MINOR = 33;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1141,6 +1141,23 @@ public final class SoulPlayers extends SoulPlayersPart1 {
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_clear_entity_hidden {
+        static final MethodHandle H = Native.link(T.TABLE, "players.clear_entity_hidden", 576, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Uuid.LAYOUT), false);
+    }
+    /** players.clear_entity_hidden [write(player)] (normal). */
+    public static int clear_entity_hidden(MemorySegment ctx, MemorySegment player, MemorySegment entity) {
+        if (Native.CHECKS) WaitGuard.enter("players.clear_entity_hidden");
+        Native.bump();
+        try {
+            return (int) H_clear_entity_hidden.H.invokeExact(ctx, player, entity);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
             Native.bump();
         }
     }

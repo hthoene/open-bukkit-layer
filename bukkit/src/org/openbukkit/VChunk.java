@@ -124,11 +124,13 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         return VChunkSnapshot.take(world, x, z).contains(biome);
     }
 
-    /** Loads the chunk now, generating it when it never was. */
+    /** Loads the chunk now, generating it when it never was, and keeps it loaded for 30 seconds. */
     @Override
     public boolean load() {
         PaperRefusals.CHUNK_LOAD.check();
-        return isLoaded() || (NativeAccess.loadChunk(world.id, x, z) && isLoaded());
+        if (!isLoaded() && !(NativeAccess.loadChunk(world.id, x, z) && isLoaded())) return false;
+        ChunkLoads.keep(world, x, z);
+        return true;
     }
 
     /** Loads the chunk now; without {@code generate} only a chunk that was generated in full. */

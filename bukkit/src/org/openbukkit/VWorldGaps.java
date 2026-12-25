@@ -60,7 +60,7 @@ interface VWorldGaps extends World {
         if (material == null || !material.isBlock()) {
             throw new IllegalArgumentException("Material " + material + " is not a block");
         }
-        ((VBlock) self().getBlockAt(x, y, z)).setDropping(Materials.state(material), "World.setType");
+        self().getBlockAt(x, y, z).setType(material);
     }
 
     @Override
@@ -72,7 +72,7 @@ interface VWorldGaps extends World {
     default void setBlockData(int x, int y, int z, org.bukkit.block.data.BlockData data) {
         // as Paper's world: no argument check, a missing data fails as it is used
         java.util.Objects.requireNonNull(data, "blockData");
-        ((VBlock) self().getBlockAt(x, y, z)).setDropping(((VBlockData) data).state, "World.setBlockData");
+        self().getBlockAt(x, y, z).setBlockData(data);
     }
 
     @Override

@@ -123,6 +123,18 @@ BLAST = "con summon tnt 1.5 201 1.5 {fuse:1s,explosion_power:1.5f,NoGravity:1b}"
 IRON_USED = '"minecraft:iron_ingot_from_smelting_raw_iron":10'
 STONE_TRADE = ('{VillagerData:{profession:"minecraft:farmer",level:1},Offers:{Recipes:[{buy:{id:"minecraft:stone",count:1},'
                'sell:{id:"minecraft:emerald",count:2},maxUses:9,uses:0,xp:0,rewardExp:0b}]}}')
+# What a block entity holds when a plugin sets another block in its place.
+HOLDING = {**{k: f'{k}{{Items:[{{Slot:0b,id:"minecraft:stone",count:3}}]}}' for k in ("chest", "barrel", "hopper", "shulker_box")},
+           "furnace": 'furnace{Items:[{Slot:2b,id:"minecraft:stone",count:3}]}',
+           "double": 'chest[type=left]{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}',
+           "lectern": 'lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}',
+           "jukebox": 'jukebox[has_record=true]{RecordItem:{id:"minecraft:music_disc_cat",count:1}}'}
+SET_FULL = {"set": ("bh call @block:1,200,1 setType AIR",), "quiet": ("bh call @block:1,200,1 setType BARREL false",),
+            "update": ("bh call @state:1,200,1 setType AIR", "bh call @last update true"),
+            "natural": ("bh call @block:1,200,1 breakNaturally",),
+            "event": (inside("BlockBreakEvent", "@block=1,200,1 setType AIR", at="1,200,1"), "a !dig 1 200 1"),
+            "cancel": (inside("BlockBreakEvent", "@block=1,200,1 setType AIR", "cancel", at="1,200,1"), "a !dig 1 200 1"),
+            "restore": ("bh call @state:1,200,1 getType", "bh call @block:1,200,1 setType AIR", "bh call @last update true")}
 # Entities that keep a fire of their own: the kind and the data that holds it still in the air.
 BURNING = (("tnt", "fuse:200"), ("falling_block", 'BlockState:{Name:"minecraft:sand"},Time:1'), ("experience_orb", "Value:1"),
            ("fireball", "acceleration_power:0d"), ("small_fireball", "acceleration_power:0d"), ("wither_skull", "acceleration_power:0d"),
@@ -2450,6 +2462,14 @@ SCENARIOS = [
           ("cancel", "bh policy PlayerLecternPageChangeEvent cancel"),
           ("other", inside("PlayerLecternPageChangeEvent", "event setNewPage 0")),
           ("removed", inside("PlayerLecternPageChangeEvent", "dugItems setItem 0 AIR", "dugItems getItem 0")))),
+    # The contents of a replaced block entity drop once, whatever replaces it.
+    *({"name": f"set-full-{kind}", "events": ("ItemSpawnEvent", "BlockDropItemEvent"), "steps": [
+        *(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB")),
+        "con setblock 2 200 1 chest[type=right]" if kind == "double" else "con setblock 2 200 1 air",
+        *(step for steps in SET_FULL.values() for step in (
+            f"con setblock 1 200 1 {block}", *steps, "wait 0.3", "con data get block 1 200 1", *QUIET_ITEM_KILL,
+            "con setblock 1 200 1 air strict")),
+        *(f"bh call {p} setCanPickupItems true" for p in ("playerA", "playerB"))]} for kind, block in HOLDING.items()),
     # What a listener takes out of a block or an entity that is about to go is not dropped as well.
     *({"name": f"goes-{how}", "events": GOES_EVENTS, "steps": [
         "con gamemode spectator @a", "con kill @e[type=item]", *steps, "bh call dug getType", "bh call dugItems getItem 0", "con setblock 1 200 1 air",

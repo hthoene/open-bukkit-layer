@@ -10,7 +10,8 @@ import net.minecraft.world.entity.ai.attributes.RangedAttribute;
  * The highest value of every attribute, in Mojang's {@link RangedAttribute}s as in the server. The
  * fields start with the server's values. Plugins raise them by writing {@code maxValue} (public on
  * Paper; EliteMobs does so for the maximum health), which nothing tells: the fields are compared
- * once per tick and before the layer writes an attribute, so reading one costs nothing.
+ * once per tick, after a plugin loaded or enabled and before the layer writes an attribute, so
+ * reading one costs nothing.
  *
  * <p>Not seen: a write until then, when the plugin only reads values in that time; one in {@code
  * onLoad} while Mojang's bootstrap still runs, which the server's value replaces; and a maximum the

@@ -903,6 +903,7 @@ public final class Layer implements JvmPlugin {
         org.openbukkit.registry.VTag.readBeforePacks();
         try {
             plugin.onLoad();
+            NmsMode.syncAttributeMaxima();
             if (org.openbukkit.registry.VTag.readBeforePacks() && (c.bootstrapper == null || packsOnly.contains(c))) {
                 // Paper has the data packs' tags before plugins load (GSit reads its seat
                 // blocks then); here they come with the worlds.

@@ -224,24 +224,32 @@ public final class SelfTestProtection {
         return SoulCore.STATUS_OK;
     }
 
+    /**
+     * Puts a function into a table. The generated classes name no offsets of functions, they are in their
+     * {@code Native.link} calls; a stale one here ends the test.
+     */
+    private static void put(MemorySegment table, long offset, MemorySegment function) {
+        // abi-literal: this test's host makes the tables, the bindings have no constants for their functions
+        table.set(ADDRESS, offset, function);
+    }
+
     private static void host() {
         FunctionDescriptor two = FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS);
         FunctionDescriptor three = FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS);
         services = table(200);
-        services.set(ADDRESS, 152, stub("register", two));
-        services.set(ADDRESS, 168, stub("may", three));
-        services.set(
-                ADDRESS,
+        put(services, 152, stub("register", two));
+        put(services, 168, stub("may", three));
+        put(
+                services,
                 192,
                 stub("mayArea", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, SoulCore.Items.LAYOUT, ADDRESS)));
         interop = table(80);
-        interop.set(ADDRESS, 64, stub("noWait", two));
-        interop.set(ADDRESS, 72, stub("mustNotWait", two));
+        put(interop, 64, stub("noWait", two));
+        put(interop, 72, stub("mustNotWait", two));
         hosting = table(8);
         events = table(32);
-        events.set(ADDRESS, 8, stub("subscribe", three));
-        events.set(
-                ADDRESS, 24, stub("kindOf", FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS)));
+        put(events, 8, stub("subscribe", three));
+        put(events, 24, stub("kindOf", FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS)));
         MemorySegment root = table(SoulCore.HostRoot.SIZE);
         root.set(
                 ADDRESS,
@@ -340,8 +348,8 @@ public final class SelfTestProtection {
                                 == SoulServices.PROTECTION_ACTION_BREAK
                         && asked.get(JAVA_LONG, SoulServices.ProtectionQuery.player) == 1
                         && asked.get(JAVA_INT, SoulServices.ProtectionQuery.pos) == 1
-                        && asked.get(JAVA_INT, SoulServices.ProtectionQuery.pos + 4) == 64
-                        && asked.get(JAVA_INT, SoulServices.ProtectionQuery.pos + 8) == -2
+                        && asked.get(JAVA_INT, SoulServices.ProtectionQuery.pos + SoulCore.BlockPos.y) == 64
+                        && asked.get(JAVA_INT, SoulServices.ProtectionQuery.pos + SoulCore.BlockPos.z) == -2
                         && asked.get(JAVA_INT, SoulServices.ProtectionQuery.state) == SoulCore.BLOCK_STATE_NONE
                         && asked.get(JAVA_INT, SoulServices.ProtectionQuery.entity_type) == 0,
                 "protection: allowed, on " + where);

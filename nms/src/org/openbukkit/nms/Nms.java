@@ -455,6 +455,11 @@ public final class Nms {
         }
     }
 
+    /** The plugins are about to be disabled: their handlers see the end of the connections closed so far. */
+    public static void awaitCloses() {
+        Taps.awaitCloses();
+    }
+
     /** Ends the threads of NMS mode (the layer is unloaded): the mirror channels' loop, Mojang's executors. */
     public static void shutdown() {
         MinecraftServer s = server;
@@ -465,6 +470,9 @@ public final class Nms {
             } catch (ReflectiveOperationException e) {
                 // a server without NMS mode's additions
             }
+        }
+        if (!InlineLoop.shutdownThreads(1000)) {
+            host.log(NmsHost.WARN, "A plugin's network handler still runs while the plugins unload");
         }
         VirtualChannel.shutdown();
         net.minecraft.util.Util.shutdownExecutors();

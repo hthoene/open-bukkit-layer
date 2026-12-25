@@ -657,6 +657,13 @@ public final class NmsMode {
         }
     }
 
+    /** The plugins' network handlers see the end of the connections closed so far, for a moment at most. */
+    static void awaitCloses() {
+        if (running()) {
+            org.openbukkit.nms.Nms.awaitCloses();
+        }
+    }
+
     /** Ends NMS mode's threads (the layer is unloaded). */
     static void unload() {
         if (attached) {

@@ -167,6 +167,7 @@ public final class SelfTest {
         channelListeners();
         LoginSelfTest.loginWhileATimerWaits();
         objectHandlers();
+        TapCloseSelfTest.run(host);
         fakePlayers(host, level);
         fakePlayersLater(host, level);
         System.gc();

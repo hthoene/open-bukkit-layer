@@ -1328,6 +1328,7 @@ public final class Layer implements JvmPlugin {
         Ctx.set(ctx);
         try {
             server.stopping = true;
+            NmsMode.awaitCloses();
             server.pluginManager.disablePlugins();
             NmsMode.saveAllData();
             SparkStats.disable();

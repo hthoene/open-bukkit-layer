@@ -95,8 +95,7 @@ final class NativeProps {
     }
 
     /**
-     * The set mode bit that removes a replaced block entity without drops as Bukkit's
-     * {@code Block.setType} (blocks 1.8); 0 on older servers, which drop as Vanilla.
+     * The set mode bit that removes a replaced block entity without drops (blocks 1.8); 0 on older servers, which drop as Vanilla.
      */
     static int skipBlockEntityDrops() {
         return Has.BLOCKS_8 ? SoulBlocks.SET_MODE_SKIP_BLOCK_ENTITY_DROPS : 0;

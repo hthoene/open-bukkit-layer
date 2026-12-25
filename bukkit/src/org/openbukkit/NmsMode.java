@@ -776,7 +776,12 @@ public final class NmsMode {
      * mode, for anything else than a packet and for a packet the play protocol cannot encode.
      */
     public static WirePacket wire(Object packet) {
-        return attached() && packet != null ? NmsBridge.wire(packet) : null;
+        return attached() && packet != null ? NmsPackets.wire(packet) : null;
+    }
+
+    /** Mojang's packet object of a play packet's wire body ({@code PacketContainer.getHandle()}); null when it has none. */
+    public static Object packet(boolean clientbound, byte[] body) {
+        return attached() ? NmsPackets.packet(clientbound, body) : null;
     }
 
     /** The shadow server ({@code CraftServer.getServer()}). */

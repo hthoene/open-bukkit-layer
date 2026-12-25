@@ -573,14 +573,15 @@ public final class Nms {
         }
     }
 
-    /** One of Mojang's clientbound play packets from its wire body ({@link #encode}'s); null when it does not decode. */
-    static net.minecraft.network.protocol.Packet<?> decodeClientbound(byte[] body) {
-        if (clientbound == null) {
+    /** One of Mojang's play packets from its wire body ({@link #encode}'s); null when it does not decode. */
+    public static net.minecraft.network.protocol.Packet<?> decode(boolean toClient, byte[] body) {
+        ProtocolInfo<?> info = toClient ? clientbound : serverbound;
+        if (info == null) {
             return null;
         }
         io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.wrappedBuffer(body);
         try {
-            return clientbound.codec().decode(buf);
+            return info.codec().decode(buf);
         } catch (RuntimeException e) {
             return null;
         } finally {

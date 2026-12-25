@@ -1932,6 +1932,10 @@ SCENARIOS = [
         "bh chunkevents load", "wait 1", "bh chunkevents said back", "bh chunkevents unload", "wait 12", "bh chunkevents said left",
         "bh chunkevents flush", "wait 1", "bh chunkevents said flush",
         "bh chunkevents reopen", "bh chunkevents load", "wait 1", "bh chunkevents said reopened", "bh chunkevents end"]},
+    # Entities a plugin removes stay removed: in a chunk only World.loadChunk keeps, and in one that is not loaded any more.
+    {"name": "chunk-removes", "events": (), "steps": [
+        "bh chunkevents open", "bh chunkevents removes", "wait 8", "bh chunkevents removes-kept", "bh chunkevents said removed", "wait 12",
+        "bh chunkevents removes-back", "bh chunkevents said back", "bh chunkevents end"]},
     # What an entity a plugin made and did not add yet answers, takes, and is once it is added.
     *[{"name": f"draft-{kind.lower()}", "events": (), "steps": [f"bh draft {what} {kind}" for what in ("reads", "writes", "adds")]}
       for kind in DRAFTS],

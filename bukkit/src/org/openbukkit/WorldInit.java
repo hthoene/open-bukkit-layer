@@ -46,7 +46,8 @@ final class WorldInit {
         MemorySegment previous = Ctx.callback();
         Ctx.set(ctx);
         try {
-            if (header.get(JAVA_INT, SoulCore.EventHeader.kind) == SoulEvents.EVENT_WORLD_SAVE) {
+            if (header.reinterpret(SoulCore.EventHeader.SIZE).get(JAVA_INT, SoulCore.EventHeader.kind)
+                    == SoulEvents.EVENT_WORLD_SAVE) {
                 Layer.server.saving(
                         Native.handle(header.reinterpret(SoulEvents.WorldEvent.SIZE), SoulEvents.WorldEvent.world));
                 return SoulCore.STATUS_OK;

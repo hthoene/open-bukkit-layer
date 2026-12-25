@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.chunks 1.12: its constants, records and functions. */
+/** Interface soulshale.chunks 1.13: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulChunks {
     private SoulChunks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 12;
+    public static final int VERSION_MINOR = 13;
 
     // Constants chunk_state.
     public static final int CHUNK_STATE_UNLOADED = 0;
@@ -133,7 +133,7 @@ public final class SoulChunks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.chunks";
     public static final int MAJOR = 1;
-    public static final int MINOR = 12;
+    public static final int MINOR = 13;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -606,6 +606,23 @@ public final class SoulChunks {
         Native.bump();
         try {
             return (int) H_entities_loaded.H.invokeExact(ctx, world, x, z, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_keep_loaded {
+        static final MethodHandle H = Native.link(T.TABLE, "chunks.keep_loaded", 232, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT), false);
+    }
+    /** chunks.keep_loaded [write(world)] (normal). */
+    public static int keep_loaded(MemorySegment ctx, MemorySegment world, int x, int z, int ticks) {
+        if (Native.CHECKS) WaitGuard.enter("chunks.keep_loaded");
+        Native.bump();
+        try {
+            return (int) H_keep_loaded.H.invokeExact(ctx, world, x, z, ticks);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

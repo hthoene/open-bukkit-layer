@@ -35,7 +35,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     double lastZ;
     float lastYaw;
     float lastPitch;
-    private long lastEpoch = -1;
+    long lastEpoch = -1;
     /** The passengers a plugin gave this entity after it removed it, as Paper's removed vehicle takes them. */
     volatile List<Entity> removedRiders;
     /** The goals a removed mob left with ({@link VMobGoals}); null for none. */
@@ -52,6 +52,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return npc;
         }
         VEntity cached = Facades.cached(world, uuid, null);
+        if (cached == null) cached = UnloadedEntities.backAgain(world, uuid);
         if (cached != null) {
             return cached;
         }
@@ -87,6 +88,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return create(world, uuid);
         }
         VEntity cached = Facades.cached(world, uuid, type);
+        if (cached == null) cached = UnloadedEntities.backAgain(world, uuid);
         if (cached != null) {
             return cached;
         }
@@ -680,7 +682,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return unadded
                 || awaitsSpawn()
                 || VWorldGaps.Unspawned.isUnspawned(this)
-                || this instanceof VEntity v && v.removedData != null;
+                || this instanceof VEntity v && v.removedData != null && !UnloadedEntities.sameAgain(v);
     }
 
     /** Whether the entity is in its world, dead or alive. */
@@ -722,7 +724,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
      */
     final boolean removed() {
         if (this instanceof VEntity v) {
-            if (v.removedData != null || v.removedInSpawnEvent || v.kept(VEntity.KEPT_CONVERTED, 0) != 0) return true;
+            if (v.removedData != null && !UnloadedEntities.sameAgain(v)
+                    || v.removedInSpawnEvent
+                    || v.kept(VEntity.KEPT_CONVERTED, 0) != 0) return true;
             var state = VWorldGaps.Unspawned.state(v);
             if (state != null) return state.removed;
             if (VEntityKinds.detached(v) != null) return false;

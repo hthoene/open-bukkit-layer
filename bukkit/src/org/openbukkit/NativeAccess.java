@@ -535,7 +535,7 @@ public final class NativeAccess {
             }
         }
         if (spawned.status() == SoulCore.STATUS_OK) {
-            return VEntity.create((VWorld) world, spawned.uuid());
+            return Facades.watch(VEntity.create((VWorld) world, spawned.uuid()));
         }
         return null;
     }

@@ -70,12 +70,16 @@ final class ApiEvents {
 
     // ----- Potion effects
 
+    /** Whether a plugin's removal of an effect fires its event here ({@link #potionRemoved}); a player's comes from the server. */
+    static boolean asksPotionRemoval(Entity entity) {
+        return entity instanceof LivingEntity
+                && !(entity instanceof Player)
+                && Events.listens(EntityPotionEffectEvent.class);
+    }
+
     /** A plugin removes an effect; false when the event is cancelled. */
     static boolean potionRemoved(Entity entity, PotionEffect before) {
-        if (before == null
-                || !(entity instanceof LivingEntity living)
-                || entity instanceof Player
-                || !Events.listens(EntityPotionEffectEvent.class)) {
+        if (before == null || !asksPotionRemoval(entity) || !(entity instanceof LivingEntity living)) {
             return true;
         }
         return call(new EntityPotionEffectEvent(
@@ -85,7 +89,7 @@ final class ApiEvents {
                 null,
                 EntityPotionEffectEvent.Cause.PLUGIN,
                 EntityPotionEffectEvent.Action.REMOVED,
-                false));
+                true));
     }
 
     /** A plugin clears the effects: one event each; the effects whose event was not cancelled. */
@@ -101,7 +105,7 @@ final class ApiEvents {
                 null,
                 EntityPotionEffectEvent.Cause.PLUGIN,
                 EntityPotionEffectEvent.Action.CLEARED,
-                false)));
+                true)));
         return out;
     }
 

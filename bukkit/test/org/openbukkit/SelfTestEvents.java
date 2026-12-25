@@ -51,7 +51,7 @@ final class SelfTestEvents {
     }
 
     /** Bukkit plugins among themselves as on Paper; a hide outlasts a native plugin's change of the default. */
-    static void sightOfSeveralPlugins() {
+    private static void sightOfSeveralPlugins() {
         Sight hidden = Sight.with(null, "a", true, true, true);
         Sight both = Sight.with(hidden, "b", true, true, true);
         check(
@@ -82,6 +82,7 @@ final class SelfTestEvents {
 
     /** The force of a shot as Paper has it, from a server that reports a bow's draw and from an older one. */
     static void shotForce() {
+        sightOfSeveralPlugins();
         check(
                 LivingEvents.force(false, true, 0.5f, true) == 0.5f
                         && LivingEvents.force(false, false, 1f, true) == 1f

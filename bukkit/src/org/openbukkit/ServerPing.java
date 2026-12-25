@@ -20,6 +20,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.event.server.ServerListPingEvent;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.abi.SoulServer;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -30,6 +31,21 @@ import org.openbukkit.jvm.Native;
  */
 final class ServerPing {
     private ServerPing() {}
+
+    /**
+     * Sets the server list's message of the day; whether the server took it. One it refuses as too
+     * long for clients is logged: Paper takes any text, so the plugin gets no exception.
+     */
+    static boolean setMotd(Component motd) {
+        var s = Native.scratch();
+        int status = SoulServer.set_motd(Native.plugin, s.text(Texts.json(motd), SoulCore.TEXT_FORMAT_JSON));
+        if (status == SoulCore.STATUS_INVALID_ARGUMENT) {
+            Bukkit.getLogger().warning("The server list keeps its text: " + Native.lastError());
+            return false;
+        }
+        Ctx.check(status, "Server.motd");
+        return true;
+    }
 
     /** Whether the server fires the ping itself. */
     static boolean supported() {

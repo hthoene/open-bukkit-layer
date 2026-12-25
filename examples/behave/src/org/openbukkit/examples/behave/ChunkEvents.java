@@ -4,6 +4,7 @@ package org.openbukkit.examples.behave;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -15,7 +16,10 @@ import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
+import org.bukkit.entity.Marker;
 import org.bukkit.entity.Pig;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -34,16 +38,25 @@ import org.bukkit.plugin.java.JavaPlugin;
  * load} gets them back (each with a save in its load event), {@code flush} too with a save that waits for the disk, {@code raise <x>} makes a chunk that
  * is only a neighbour's border full and reads it at once, {@code moved} has a pig load one in its
  * own tick, {@code said} answers what was seen since the last answer, {@code reopen} saves and drops the world and opens
- * it from its files, {@code open} does that after a restart, {@code end} drops the world.
+ * it from its files, {@code open} does that after a restart, {@code end} drops the world. {@code removes}
+ * puts entities into a chunk {@code World.loadChunk} loaded and into one whose ticket goes at once, and
+ * removes those of the second three ticks later, when one of a third is needed again; {@code removes-kept} removes those of the first, and
+ * {@code removes-back} loads both chunks again.
  */
 final class ChunkEvents implements Listener {
     private static final int[] CHUNKS = {10, 20, 30};
+    /** A chunk only {@code World.loadChunk} loads, and one that leaves two ticks before its entities are removed. */
+    private static final int KEPT = 60;
+
+    private static final int LEFT = 90;
+    private static final int BACK = 120;
     private static ChunkEvents active;
 
     private final JavaPlugin plugin = JavaPlugin.getPlugin(BehavePlugin.class);
     private final NamespacedKey key = new NamespacedKey(plugin, "chunkevents");
     private final World world;
     private final Map<String, List<Object>> seen = new TreeMap<>();
+    private final Map<Integer, List<Entity>> held = new HashMap<>();
     private boolean saves;
     private boolean flush;
     private boolean moved;
@@ -65,6 +78,9 @@ final class ChunkEvents implements Listener {
             case "flush" -> now.load(true);
             case "raise" -> now.raise(Integer.parseInt(a[1]));
             case "moved" -> now.moved = true;
+            case "removes" -> now.removes();
+            case "removes-kept" -> now.remove(KEPT);
+            case "removes-back" -> now.removesBack();
             case "reopen" -> {
                 now.close(true);
                 open();
@@ -117,6 +133,63 @@ final class ChunkEvents implements Listener {
         saves = false;
     }
 
+    private void removes() {
+        world.loadChunk(KEPT, 0);
+        world.addPluginChunkTicket(LEFT, 0, plugin);
+        for (int x : new int[] {KEPT, LEFT}) {
+            Location at = new Location(world, x * 16 + 8.5, 100, 8.5);
+            held.put(
+                    x,
+                    List.of(
+                            world.spawn(at, ArmorStand.class, s -> s.setGravity(false)),
+                            world.spawn(at, TextDisplay.class),
+                            world.spawn(at, Interaction.class),
+                            world.spawn(at, Marker.class)));
+        }
+        world.removePluginChunkTicket(LEFT, 0, plugin);
+        world.addPluginChunkTicket(BACK, 0, plugin);
+        Entity back = world.spawn(new Location(world, BACK * 16 + 8.5, 100, 8.5), ArmorStand.class);
+        world.removePluginChunkTicket(BACK, 0, plugin);
+        Bukkit.getScheduler()
+                .runTaskLater(
+                        plugin,
+                        () -> {
+                            remove(LEFT);
+                            // The chunk is needed again before it left memory, and its entity is the same one.
+                            note(BACK, "hidden: valid " + back.isValid() + " dead " + back.isDead());
+                            world.addPluginChunkTicket(BACK, 0, plugin);
+                            boolean same = Arrays.asList(
+                                            world.getChunkAt(BACK, 0).getEntities())
+                                    .contains(back);
+                            note(BACK, "back: valid " + back.isValid() + " dead " + back.isDead() + " same " + same);
+                            note(
+                                    BACK,
+                                    "teleport "
+                                            + back.teleport(back.getLocation().add(1, 0, 0)));
+                            back.remove();
+                            note(BACK, "left " + world.getChunkAt(BACK, 0).getEntities().length);
+                        },
+                        3);
+    }
+
+    private void remove(int x) {
+        note(x, "loaded " + world.isChunkLoaded(x, 0));
+        for (Entity e : held.get(x)) {
+            String before = "valid " + e.isValid() + " dead " + e.isDead();
+            e.remove();
+            note(x, e.getType() + " " + before + ", removed: valid " + e.isValid() + " dead " + e.isDead());
+        }
+    }
+
+    private void removesBack() {
+        for (int x : new int[] {KEPT, LEFT}) {
+            world.addPluginChunkTicket(x, 0, plugin);
+            note(x, "ticket loads it " + world.isChunkLoaded(x, 0));
+            note(x, "back " + world.getChunkAt(x, 0).getEntities().length);
+            for (Entity e : held.get(x)) note(x, e.getType() + " valid " + e.isValid() + " dead " + e.isDead());
+        }
+    }
+
     private void raise(int x) {
         note(x, "loaded before " + world.isChunkLoaded(x, 0));
         world.addPluginChunkTicket(x, 0, plugin);
@@ -125,6 +198,8 @@ final class ChunkEvents implements Listener {
     }
 
     private void note(int x, Object what) {
+        // When a chunk without a ticket unloads is a setting of the server.
+        if (x >= LEFT && what.toString().startsWith("Chunk")) return;
         seen.computeIfAbsent("chunk " + x, k -> new ArrayList<>()).add(what);
     }
 

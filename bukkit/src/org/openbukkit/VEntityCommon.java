@@ -342,7 +342,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     /** Whether a world has the entity on Paper too: not before the end of its spawn event, nor once it left. */
     final boolean inWorld() {
-        return removedData == null && !VWorldGaps.Unspawned.isUnspawned(this) && !hidden(uuid) && !removed();
+        return !VWorldGaps.Unspawned.isUnspawned(this) && !hidden(uuid) && !removed();
     }
 
     /** As Paper's {@code spawnAt} of an entity a world has: it is there now, without a teleport event. */
@@ -609,11 +609,12 @@ public abstract class VEntityCommon extends VEntityBase {
             return;
         }
         if (ApiEvents.announcing(this)) return;
-        if (removedData != null) {
+        if (removedData != null && !UnloadedEntities.sameAgain(this)) {
             // Another listener of the same event: the server checks what each one drops after its removal.
             if (Ctx.mine() && removedIn == Ctx.outermost) {
                 SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid));
             }
+            UnloadedEntities.remove(this);
             return;
         }
         PaperRefusals.syncEvent("EntityRemoveEvent");
@@ -831,9 +832,11 @@ public abstract class VEntityCommon extends VEntityBase {
     private static volatile int lives;
 
     /** Of a facade that keeps an unloaded entity's state: its number in {@link #lives} (0: removed for good) and when. */
-    private int life;
+    int life;
 
     private long unloadedAt;
+    /** Whether a plugin removed the unloaded entity ({@link UnloadedEntities#remove}). */
+    volatile boolean removeAsked;
     /** {@link #lives} when this facade was made. */
     private final int madeIn = lives;
 
@@ -849,7 +852,7 @@ public abstract class VEntityCommon extends VEntityBase {
      * has one object per entity, so another facade of a removed entity (the one its event holds)
      * answers from the same kept state ({@link #adoptRemoved}).
      */
-    private static final java.util.Map<UUID, VEntityCommon> REMOVED =
+    static final java.util.Map<UUID, VEntityCommon> REMOVED =
             java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>() {
                 @Override
                 protected boolean removeEldestEntry(java.util.Map.Entry<UUID, VEntityCommon> eldest) {
@@ -1468,7 +1471,10 @@ public abstract class VEntityCommon extends VEntityBase {
     public boolean isDead() {
         if (dying || outside) return true;
         if (staying && !Ctx.mine()) return false;
-        if (removed()) return true;
+        if (removed()) {
+            // Paper's is not dead while its chunk is only hidden
+            return removedData == null || !UnloadedEntities.alive(this);
+        }
         return this instanceof org.bukkit.entity.LivingEntity
                 && !unadded
                 && !awaitsSpawn()

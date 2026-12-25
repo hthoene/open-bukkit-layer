@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.server 1.13: its constants, records and functions. */
+/** Interface soulshale.server 1.15: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulServer {
     private SoulServer() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 13;
+    public static final int VERSION_MINOR = 15;
 
     // Constants tick_flag.
     public static final int TICK_FLAG_FROZEN = 1;
@@ -140,7 +140,7 @@ public final class SoulServer {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.server";
     public static final int MAJOR = 1;
-    public static final int MINOR = 13;
+    public static final int MINOR = 15;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -752,6 +752,36 @@ public final class SoulServer {
         Native.bump();
         try {
             return (int) H_reload_whitelist.H.invokeExact(plugin);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_utc_offset {
+        static final MethodHandle H = Native.link(T.TABLE, "server.utc_offset", 328, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
+    }
+    /** server.utc_offset [global] -> i32 (normal). */
+    public static int utc_offset(int plugin, long unix_ms, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_utc_offset.H.invokeExact(plugin, unix_ms, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_uptime {
+        static final MethodHandle H = Native.link(T.TABLE, "server.uptime", 336, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.uptime [global] -> u64 (normal). */
+    public static int uptime(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_uptime.H.invokeExact(plugin, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

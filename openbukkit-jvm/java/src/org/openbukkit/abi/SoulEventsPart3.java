@@ -5,10 +5,57 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 3 of the constants and records of {@link SoulEvents} 1.94, reached through {@code SoulEvents}. */
+/** Part 3 of the constants and records of {@link SoulEvents} 1.96, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart3 extends SoulEventsPart4 {
     SoulEventsPart3() {}
+
+    /** Record ActionEvent: layout, size and field offsets. */
+    public static final class ActionEvent {
+        private ActionEvent() {}
+        public static final long SIZE = 224;
+        public static final long header = 0;
+        public static final long action = 12;
+        public static final long entity = 16;
+        public static final long kind = 32;
+        public static final long other = 40;
+        public static final long other_kind = 56;
+        public static final long holder = 64;
+        public static final long cause = 80;
+        public static final long key = 84;
+        public static final long item = 88;
+        public static final long other_item = 96;
+        public static final long pos = 104;
+        public static final long from = 120;
+        public static final long to = 160;
+        public static final long amount = 200;
+        public static final long value = 208;
+        public static final long extra = 212;
+        public static final long flags = 216;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            JAVA_INT.withName("action"),
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("kind"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("other"),
+            JAVA_INT.withName("other_kind"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("holder"),
+            JAVA_INT.withName("cause"),
+            JAVA_INT.withName("key"),
+            JAVA_LONG.withName("item"),
+            JAVA_LONG.withName("other_item"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Location.LAYOUT.withName("from"),
+            SoulCore.Location.LAYOUT.withName("to"),
+            JAVA_DOUBLE.withName("amount"),
+            JAVA_INT.withName("value"),
+            JAVA_INT.withName("extra"),
+            JAVA_INT.withName("flags"),
+            MemoryLayout.paddingLayout(4)).withName("ActionEvent");
+    }
 
     /** Record BlockDropEvent: layout, size and field offsets. */
     public static final class BlockDropEvent {
@@ -1344,48 +1391,6 @@ public abstract class SoulEventsPart3 extends SoulEventsPart4 {
             SoulCore.Str.LAYOUT.withName("trade"),
             JAVA_INT.withName("reward_exp"),
             JAVA_INT.withName("increase_uses")).withName("PlayerTradeEvent");
-    }
-
-    /** Record TradeEvent: layout, size and field offsets. */
-    public static final class TradeEvent {
-        private TradeEvent() {}
-        public static final long SIZE = 64;
-        public static final long header = 0;
-        public static final long merchant = 16;
-        public static final long kind = 32;
-        public static final long index = 36;
-        public static final long trade = 40;
-        public static final long trade_out = 56;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("merchant"),
-            JAVA_INT.withName("kind"),
-            JAVA_INT.withName("index"),
-            SoulCore.Str.LAYOUT.withName("trade"),
-            ADDRESS.withName("trade_out")).withName("TradeEvent");
-    }
-
-    /** Record SlotChangeEvent: layout, size and field offsets. */
-    public static final class SlotChangeEvent {
-        private SlotChangeEvent() {}
-        public static final long SIZE = 64;
-        public static final long header = 0;
-        public static final long player = 16;
-        public static final long slot = 32;
-        public static final long old_item = 40;
-        public static final long new_item = 48;
-        public static final long advancements = 56;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("slot"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("old_item"),
-            JAVA_LONG.withName("new_item"),
-            JAVA_INT.withName("advancements"),
-            MemoryLayout.paddingLayout(4)).withName("SlotChangeEvent");
     }
 
 }

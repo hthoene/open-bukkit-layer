@@ -5,10 +5,52 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.94, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.96, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record TradeEvent: layout, size and field offsets. */
+    public static final class TradeEvent {
+        private TradeEvent() {}
+        public static final long SIZE = 64;
+        public static final long header = 0;
+        public static final long merchant = 16;
+        public static final long kind = 32;
+        public static final long index = 36;
+        public static final long trade = 40;
+        public static final long trade_out = 56;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("merchant"),
+            JAVA_INT.withName("kind"),
+            JAVA_INT.withName("index"),
+            SoulCore.Str.LAYOUT.withName("trade"),
+            ADDRESS.withName("trade_out")).withName("TradeEvent");
+    }
+
+    /** Record SlotChangeEvent: layout, size and field offsets. */
+    public static final class SlotChangeEvent {
+        private SlotChangeEvent() {}
+        public static final long SIZE = 64;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long slot = 32;
+        public static final long old_item = 40;
+        public static final long new_item = 48;
+        public static final long advancements = 56;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("slot"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("old_item"),
+            JAVA_LONG.withName("new_item"),
+            JAVA_INT.withName("advancements"),
+            MemoryLayout.paddingLayout(4)).withName("SlotChangeEvent");
+    }
 
     /** Record RecipeDiscoverEvent: layout, size and field offsets. */
     public static final class RecipeDiscoverEvent {
@@ -845,20 +887,23 @@ public abstract class SoulEventsPart4 {
     /** Record ServerCommandEvent: layout, size and field offsets. */
     public static final class ServerCommandEvent {
         private ServerCommandEvent() {}
-        public static final long SIZE = 64;
+        public static final long SIZE = 72;
         public static final long header = 0;
         public static final long sender = 12;
         public static final long command = 16;
         public static final long command_out = 32;
         public static final long address = 40;
         public static final long answer = 56;
+        public static final long typed = 64;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             JAVA_INT.withName("sender"),
             SoulCore.Str.LAYOUT.withName("command"),
             ADDRESS.withName("command_out"),
             SoulCore.Str.LAYOUT.withName("address"),
-            JAVA_LONG.withName("answer")).withName("ServerCommandEvent");
+            JAVA_LONG.withName("answer"),
+            JAVA_INT.withName("typed"),
+            MemoryLayout.paddingLayout(4)).withName("ServerCommandEvent");
     }
 
     /** Record BlockCommandEvent: layout, size and field offsets. */
@@ -1115,6 +1160,43 @@ public abstract class SoulEventsPart4 {
             SoulCore.Str.LAYOUT.withName("name"),
             JAVA_INT.withName("add"),
             MemoryLayout.paddingLayout(4)).withName("WhitelistChangeEvent");
+    }
+
+    /** Record LogLine: layout, size and field offsets. */
+    public static final class LogLine {
+        private LogLine() {}
+        public static final long SIZE = 64;
+        public static final long size = 0;
+        public static final long level = 4;
+        public static final long flags = 8;
+        public static final long time = 16;
+        public static final long seq = 24;
+        public static final long plugin = 32;
+        public static final long text = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("level"),
+            JAVA_INT.withName("flags"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("time"),
+            JAVA_LONG.withName("seq"),
+            SoulCore.Str.LAYOUT.withName("plugin"),
+            SoulCore.Str.LAYOUT.withName("text")).withName("LogLine");
+    }
+
+    /** Record ServerLogEvent: layout, size and field offsets. */
+    public static final class ServerLogEvent {
+        private ServerLogEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long lines = 16;
+        public static final long dropped = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Items.LAYOUT.withName("lines"),
+            JAVA_INT.withName("dropped"),
+            MemoryLayout.paddingLayout(4)).withName("ServerLogEvent");
     }
 
     /** Record ReloadEvent: layout, size and field offsets. */

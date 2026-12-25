@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.commands 1.16: its constants, records and functions. */
+/** Interface soulshale.commands 1.17: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulCommands {
     private SoulCommands() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 16;
+    public static final int VERSION_MINOR = 17;
 
     // Constants node.
     public static final int NODE_LITERAL = 0;
@@ -78,6 +78,11 @@ public final class SoulCommands {
     public static final int SENDER_COMMAND_BLOCK = 2;
     public static final int SENDER_ENTITY = 3;
     public static final int SENDER_PROGRAM = 4;
+
+    // Constants typed.
+    public static final int TYPED_UNKNOWN = 0;
+    public static final int TYPED_YES = 1;
+    public static final int TYPED_NO = 2;
 
     // Constants permission.
     public static final int PERMISSION_DENY = 0;
@@ -169,20 +174,23 @@ public final class SoulCommands {
     /** Record Sender: layout, size and field offsets. */
     public static final class Sender {
         private Sender() {}
-        public static final long SIZE = 64;
+        public static final long SIZE = 72;
         public static final long size = 0;
         public static final long kind = 4;
         public static final long entity = 8;
         public static final long world = 24;
         public static final long pos = 32;
         public static final long answer = 56;
+        public static final long typed = 64;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("kind"),
             SoulCore.Uuid.LAYOUT.withName("entity"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
             SoulCore.Vec3.LAYOUT.withName("pos"),
-            JAVA_LONG.withName("answer")).withName("Sender");
+            JAVA_LONG.withName("answer"),
+            JAVA_INT.withName("typed"),
+            MemoryLayout.paddingLayout(4)).withName("Sender");
     }
 
     /** Record CommandArg: layout, size and field offsets. */
@@ -362,7 +370,7 @@ public final class SoulCommands {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.commands";
     public static final int MAJOR = 1;
-    public static final int MINOR = 16;
+    public static final int MINOR = 17;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

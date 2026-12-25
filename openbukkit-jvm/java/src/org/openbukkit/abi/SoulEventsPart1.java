@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.94, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.96, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -294,6 +294,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_HANDLERS_CHANGED = 2574;
     public static final int EVENT_WHITELIST_TOGGLE = 2575;
     public static final int EVENT_WHITELIST_CHANGE = 2576;
+    public static final int EVENT_SERVER_LOG = 2577;
     public static final int EVENT_FIRST_CUSTOM = 65536;
 
     // Constants subscribe_flag.
@@ -321,6 +322,19 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int KICK_CAUSE_FLYING = 7;
     public static final int KICK_CAUSE_SPAM = 8;
     public static final int KICK_CAUSE_FLYING_VEHICLE = 9;
+    public static final int KICK_CAUSE_TIMEOUT = 10;
+    public static final int KICK_CAUSE_RESOURCE_PACK = 11;
+    public static final int KICK_CAUSE_DUPLICATE_LOGIN = 12;
+    public static final int KICK_CAUSE_INVALID_PLAYER_MOVEMENT = 13;
+    public static final int KICK_CAUSE_INVALID_VEHICLE_MOVEMENT = 14;
+    public static final int KICK_CAUSE_ILLEGAL_ACTION = 15;
+    public static final int KICK_CAUSE_ILLEGAL_CHARACTERS = 16;
+    public static final int KICK_CAUSE_CHAT_VALIDATION = 17;
+    public static final int KICK_CAUSE_EXPIRED_PUBLIC_KEY = 18;
+    public static final int KICK_CAUSE_INVALID_PUBLIC_KEY = 19;
+    public static final int KICK_CAUSE_INVALID_COOKIE = 20;
+    public static final int KICK_CAUSE_INVALID_PAYLOAD = 21;
+    public static final int KICK_CAUSE_TOO_MANY_PENDING_CHATS = 22;
 
     // Constants spawn_change_cause.
     public static final int SPAWN_CHANGE_CAUSE_OTHER = 0;
@@ -829,6 +843,11 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     // Constants reload_cause.
     public static final int RELOAD_CAUSE_COMMAND = 0;
     public static final int RELOAD_CAUSE_PLUGIN = 1;
+
+    // Constants log_flag.
+    public static final int LOG_FLAG_COMMAND = 1;
+    public static final int LOG_FLAG_ADDRESS = 2;
+    public static final int LOG_FLAG_CUT = 4;
 
     /** Record SubscribeSpec: layout, size and field offsets. */
     public static final class SubscribeSpec {
@@ -1352,48 +1371,6 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             JAVA_INT.withName("hand"),
             JAVA_INT.withName("experience"),
             JAVA_LONG.withName("item")).withName("FishEvent");
-    }
-
-    /** Record PlayerBlockEvent: layout, size and field offsets. */
-    public static final class PlayerBlockEvent {
-        private PlayerBlockEvent() {}
-        public static final long SIZE = 160;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long player = 24;
-        public static final long pos = 40;
-        public static final long state = 52;
-        public static final long against = 56;
-        public static final long hand = 68;
-        public static final long item = 72;
-        public static final long experience = 80;
-        public static final long drop_items = 84;
-        public static final long spawn_cause = 88;
-        public static final long spawn_forced = 92;
-        public static final long spawn_notify = 96;
-        public static final long spawn = 104;
-        public static final long spawn_message_out = 144;
-        public static final long spawn_cleared = 152;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("player"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("state"),
-            SoulCore.BlockPos.LAYOUT.withName("against"),
-            JAVA_INT.withName("hand"),
-            JAVA_LONG.withName("item"),
-            JAVA_INT.withName("experience"),
-            JAVA_INT.withName("drop_items"),
-            JAVA_INT.withName("spawn_cause"),
-            JAVA_INT.withName("spawn_forced"),
-            JAVA_INT.withName("spawn_notify"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Location.LAYOUT.withName("spawn"),
-            ADDRESS.withName("spawn_message_out"),
-            JAVA_INT.withName("spawn_cleared"),
-            MemoryLayout.paddingLayout(4)).withName("PlayerBlockEvent");
     }
 
 }

@@ -258,6 +258,8 @@ typedef struct SoulPluginApiEvent SoulPluginApiEvent;
 typedef struct SoulHandlersEvent SoulHandlersEvent;
 typedef struct SoulWhitelistToggleEvent SoulWhitelistToggleEvent;
 typedef struct SoulWhitelistChangeEvent SoulWhitelistChangeEvent;
+typedef struct SoulLogLine SoulLogLine;
+typedef struct SoulServerLogEvent SoulServerLogEvent;
 typedef struct SoulReloadEvent SoulReloadEvent;
 typedef struct SoulCommandNode SoulCommandNode;
 typedef struct SoulCommandSpec SoulCommandSpec;
@@ -572,6 +574,9 @@ typedef struct SoulItems_ItemStack { const SoulItemStack *ptr; size_t len; } Sou
 
 /** An array the caller passes. */
 typedef struct SoulItems_Key { const SoulKey *ptr; size_t len; } SoulItems_Key;
+
+/** An array the caller passes. */
+typedef struct SoulItems_LogLine { const SoulLogLine *ptr; size_t len; } SoulItems_LogLine;
 
 /** An array the caller passes. */
 typedef struct SoulItems_MapCursor { const SoulMapCursor *ptr; size_t len; } SoulItems_MapCursor;
@@ -2836,7 +2841,7 @@ struct SoulItemHeldEvent {
  */
 struct SoulKickEvent {
     /**
-     * Header; cancellable.
+     * Header; cancellable, except where `kick_cause` says otherwise.
      */
     SoulEventHeader header;
     /**
@@ -8678,6 +8683,12 @@ struct SoulServerCommandEvent {
      * only when the header's size covers it.
      */
     uint64_t answer;
+    /**
+     * Since 1.95. Whether the line was typed at the server console, one of
+     * `typed`; read it only when the header's size covers it.
+     * Once a handler set a line, the later handlers and the command get `NO`.
+     */
+    uint32_t typed;
 };
 
 /**
@@ -9067,6 +9078,62 @@ struct SoulWhitelistChangeEvent {
 };
 
 /**
+ * A console line of `ServerLogEvent::lines`. Since 1.96.
+ */
+struct SoulLogLine {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * One of `log_level`.
+     */
+    uint32_t level;
+    /**
+     * Bits of `log_flag`.
+     */
+    uint32_t flags;
+    /**
+     * When it was logged, in milliseconds since 1970 (UTC).
+     */
+    int64_t time;
+    /**
+     * Counts the lines while a handler is armed. A gap means lines this plugin does not
+     * get: they did not fit, or are its own.
+     */
+    uint64_t seq;
+    /**
+     * The id of the plugin that logged it, empty for the server. The lines of Java
+     * plugins come from `openbukkit`, with `[Name]` in the text.
+     */
+    SoulStr plugin;
+    /**
+     * The text as the console shows it, without time, thread, level, `[id]` and colours;
+     * may hold line breaks.
+     */
+    SoulStr text;
+};
+
+/**
+ * `SERVER_LOG`. Since 1.96.
+ */
+struct SoulServerLogEvent {
+    /**
+     * Header (not cancellable).
+     */
+    SoulEventHeader header;
+    /**
+     * The lines since the last batch, the oldest first, `size` bytes apart. A line may
+     * arrive before it is in `logs/latest.log`.
+     */
+    SoulItems_LogLine lines;
+    /**
+     * How many lines for this plugin did not fit since its last batch.
+     */
+    uint32_t dropped;
+};
+
+/**
  * `RESOURCES_RELOADED`. Since 1.30.
  */
 struct SoulReloadEvent {
@@ -9206,6 +9273,13 @@ struct SoulSender {
      * the program's sender (`Commands::open_sender`), for `Commands::answer` too.
      */
     uint64_t answer;
+    /**
+     * Since 1.17 (a smaller record has none). Whether the line was typed at the server
+     * console, one of `typed`. `Commands::run` ignores it: a plugin's line is never
+     * typed. It holds against operators and against plugins that use this interface; a
+     * native plugin runs in the server's process and can get around it.
+     */
+    uint32_t typed;
 };
 
 /**
@@ -15448,7 +15522,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 94
+#define SOUL_EVENTS_MINOR 96
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -15545,7 +15619,7 @@ struct SoulEvents {
 /* Tier: core. */
 #define SOUL_COMMANDS_NAME "soulshale.commands"
 #define SOUL_COMMANDS_MAJOR 1
-#define SOUL_COMMANDS_MINOR 16
+#define SOUL_COMMANDS_MINOR 17
 struct SoulCommands {
     uint32_t size;
     uint16_t major;
@@ -21137,6 +21211,7 @@ struct SoulInterop {
 #define SOUL_EVENT_HANDLERS_CHANGED 2574u
 #define SOUL_EVENT_WHITELIST_TOGGLE 2575u
 #define SOUL_EVENT_WHITELIST_CHANGE 2576u
+#define SOUL_EVENT_SERVER_LOG 2577u
 #define SOUL_EVENT_FIRST_CUSTOM 65536u
 
 /**
@@ -21168,6 +21243,19 @@ struct SoulInterop {
 #define SOUL_KICK_CAUSE_FLYING 7u
 #define SOUL_KICK_CAUSE_SPAM 8u
 #define SOUL_KICK_CAUSE_FLYING_VEHICLE 9u
+#define SOUL_KICK_CAUSE_TIMEOUT 10u
+#define SOUL_KICK_CAUSE_RESOURCE_PACK 11u
+#define SOUL_KICK_CAUSE_DUPLICATE_LOGIN 12u
+#define SOUL_KICK_CAUSE_INVALID_PLAYER_MOVEMENT 13u
+#define SOUL_KICK_CAUSE_INVALID_VEHICLE_MOVEMENT 14u
+#define SOUL_KICK_CAUSE_ILLEGAL_ACTION 15u
+#define SOUL_KICK_CAUSE_ILLEGAL_CHARACTERS 16u
+#define SOUL_KICK_CAUSE_CHAT_VALIDATION 17u
+#define SOUL_KICK_CAUSE_EXPIRED_PUBLIC_KEY 18u
+#define SOUL_KICK_CAUSE_INVALID_PUBLIC_KEY 19u
+#define SOUL_KICK_CAUSE_INVALID_COOKIE 20u
+#define SOUL_KICK_CAUSE_INVALID_PAYLOAD 21u
+#define SOUL_KICK_CAUSE_TOO_MANY_PENDING_CHATS 22u
 
 /**
  * Since 1.81. What sets a player's respawn point (`PlayerBlockEvent::spawn_cause`).
@@ -21804,6 +21892,14 @@ struct SoulInterop {
 #define SOUL_RELOAD_CAUSE_PLUGIN 1u
 
 /**
+ * Since 1.96. What a console line is (`LogLine::flags`). A help to leave lines out, not
+ * a guarantee: plugins log what they like.
+ */
+#define SOUL_LOG_FLAG_COMMAND 1u
+#define SOUL_LOG_FLAG_ADDRESS 2u
+#define SOUL_LOG_FLAG_CUT 4u
+
+/**
  * Command node kinds (`CommandNode::kind`).
  */
 #define SOUL_NODE_LITERAL 0u
@@ -21872,6 +21968,13 @@ struct SoulInterop {
 #define SOUL_SENDER_COMMAND_BLOCK 2u
 #define SOUL_SENDER_ENTITY 3u
 #define SOUL_SENDER_PROGRAM 4u
+
+/**
+ * Since 1.17. Whether a command line was typed at the server console (`Sender::typed`).
+ */
+#define SOUL_TYPED_UNKNOWN 0u
+#define SOUL_TYPED_YES 1u
+#define SOUL_TYPED_NO 2u
 
 /**
  * Answers of a permission provider and of `Commands::permission_state`.

@@ -1147,7 +1147,8 @@ final class Events {
                 sendMessage();
                 return;
             }
-            boolean signed = ChatLines.signed() && event.viewers().contains(Layer.server.console);
+            boolean logged = event.viewers().contains(Layer.server.console);
+            boolean signed = logged ? ChatLines.signed() : ChatLines.unlogged(header);
             Set<Audience> viewers = new LinkedHashSet<>(event.viewers());
             if (legacyRecipients != null) {
                 viewers.removeIf(v -> v instanceof Player q && !legacyRecipients.contains(q));

@@ -43,7 +43,7 @@ final class SelfTestChat {
     private static MemorySegment find(int plugin, MemorySegment name, short major, short minor, MemorySegment found) {
         String n = Native.string(name);
         MemorySegment t = n.equals(SoulPlayers.NAME) ? players : others;
-        found.reinterpret(2).set(JAVA_SHORT, 0, (short) 99);
+        found.reinterpret(2).set(JAVA_SHORT, 0, (short) 101);
         return t;
     }
 
@@ -238,6 +238,24 @@ final class SelfTestChat {
         check(
                 deleted.size() == 3 && all.stream().allMatch(p -> deleted.contains(p.getUniqueId() + " 256 7")),
                 "every player's client deletes the message: " + deleted);
+
+        check(e.get(JAVA_INT, SoulEvents.PlayerTextEvent.unlogged) == 0, "the console is a viewer: logged");
+        Listener quiet = new Listener() {};
+        Layer.server.pluginManager.registerEvent(
+                AsyncChatEvent.class,
+                quiet,
+                EventPriority.HIGH,
+                (l, event) -> ((AsyncChatEvent) event).viewers().remove(Layer.server.console),
+                plugin);
+        MemorySegment unlogged = said(all.get(0), all, receives, signature);
+        Events.Chat.of(unlogged).allStages();
+        check(
+                unlogged.get(JAVA_INT, SoulCore.EventHeader.cancelled) == 0
+                        && unlogged.get(JAVA_INT, SoulEvents.PlayerTextEvent.unlogged) == 1,
+                "without the console the server still sends the message signed, and does not log it");
+        check(Arrays.equals(receives.toArray(JAVA_INT), new int[] {1, 1, 0}), "the players still see it");
+        check(line(all.get(1).getUniqueId()).contains("them: "), "the reader's line of an unlogged message");
+        HandlerList.unregisterAll(quiet);
 
         deleted.clear();
         Events.Chat.of(said(all.get(0), all, receives, new byte[0])).allStages();

@@ -43,6 +43,18 @@ final class ChatLines {
         return SoulEvents.hostMinor() >= 93;
     }
 
+    /**
+     * Lets the server send the message without a line in its log, for the console is no viewer; false
+     * where it always logs (before soulshale.events 1.101).
+     */
+    static boolean unlogged(MemorySegment e) {
+        if (SoulEvents.hostMinor() < 101) {
+            return false;
+        }
+        e.set(JAVA_INT, SoulEvents.PlayerTextEvent.unlogged, 1);
+        return true;
+    }
+
     /** What {@code player} wrote, with its signature unless it is unsigned or the server is older. */
     static PlayerSignedMessage message(MemorySegment e, UUID player, String text, Component decorated) {
         long at = SoulEvents.PlayerTextEvent.signature;

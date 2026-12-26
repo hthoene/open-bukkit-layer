@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.98, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.100, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -651,6 +651,36 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             JAVA_INT.withName("reason"),
             SoulCore.Location.LAYOUT.withName("at"),
             SoulCore.Uuid.LAYOUT.withName("parent")).withName("EntitySpawnEvent");
+    }
+
+    /** Record EntityMoved: layout, size and field offsets. */
+    public static final class EntityMoved {
+        private EntityMoved() {}
+        public static final long SIZE = 48;
+        public static final long entity = 0;
+        public static final long kind = 16;
+        public static final long from = 20;
+        public static final long to = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("kind"),
+            SoulCore.BlockPos.LAYOUT.withName("from"),
+            SoulCore.BlockPos.LAYOUT.withName("to"),
+            MemoryLayout.paddingLayout(4)).withName("EntityMoved");
+    }
+
+    /** Record EntitiesMovedEvent: layout, size and field offsets. */
+    public static final class EntitiesMovedEvent {
+        private EntitiesMovedEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long moves = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Items.LAYOUT.withName("moves")).withName("EntitiesMovedEvent");
     }
 
     /** Record EntityDropsEvent: layout, size and field offsets. */
@@ -1335,47 +1365,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             SoulCore.BlockPos.LAYOUT.withName("spawner"),
             JAVA_INT.withName("abort"),
             MemoryLayout.paddingLayout(4)).withName("PreSpawnEvent");
-    }
-
-    /** Record PotionEffectEvent: layout, size and field offsets. */
-    public static final class PotionEffectEvent {
-        private PotionEffectEvent() {}
-        public static final long SIZE = 104;
-        public static final long header = 0;
-        public static final long entity = 16;
-        public static final long kind = 32;
-        public static final long effect = 36;
-        public static final long action = 40;
-        public static final long cause = 44;
-        public static final long source = 48;
-        public static final long had_old = 64;
-        public static final long old_amplifier = 68;
-        public static final long old_duration = 72;
-        public static final long old_flags = 76;
-        public static final long has_new = 80;
-        public static final long new_amplifier = 84;
-        public static final long new_duration = 88;
-        public static final long new_flags = 92;
-        public static final long replace = 96;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            MemoryLayout.paddingLayout(4),
-            SoulCore.Uuid.LAYOUT.withName("entity"),
-            JAVA_INT.withName("kind"),
-            JAVA_INT.withName("effect"),
-            JAVA_INT.withName("action"),
-            JAVA_INT.withName("cause"),
-            SoulCore.Uuid.LAYOUT.withName("source"),
-            JAVA_INT.withName("had_old"),
-            JAVA_INT.withName("old_amplifier"),
-            JAVA_INT.withName("old_duration"),
-            JAVA_INT.withName("old_flags"),
-            JAVA_INT.withName("has_new"),
-            JAVA_INT.withName("new_amplifier"),
-            JAVA_INT.withName("new_duration"),
-            JAVA_INT.withName("new_flags"),
-            JAVA_INT.withName("replace"),
-            MemoryLayout.paddingLayout(4)).withName("PotionEffectEvent");
     }
 
 }

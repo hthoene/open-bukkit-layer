@@ -100,6 +100,8 @@ typedef struct SoulEntityDamageEvent SoulEntityDamageEvent;
 typedef struct SoulEntityDeathEvent SoulEntityDeathEvent;
 typedef struct SoulEntityDyingEvent SoulEntityDyingEvent;
 typedef struct SoulEntitySpawnEvent SoulEntitySpawnEvent;
+typedef struct SoulEntityMoved SoulEntityMoved;
+typedef struct SoulEntitiesMovedEvent SoulEntitiesMovedEvent;
 typedef struct SoulEntityDropsEvent SoulEntityDropsEvent;
 typedef struct SoulEntityTargetEvent SoulEntityTargetEvent;
 typedef struct SoulExplodeEvent SoulExplodeEvent;
@@ -347,6 +349,7 @@ typedef struct SoulChunkSection SoulChunkSection;
 typedef struct SoulChunkData SoulChunkData;
 typedef struct SoulChunkRequestSpec SoulChunkRequestSpec;
 typedef struct SoulStructureRef SoulStructureRef;
+typedef struct SoulChunkHold SoulChunkHold;
 typedef struct SoulSectionMask SoulSectionMask;
 typedef struct SoulHolder SoulHolder;
 typedef struct SoulMerchantOffer SoulMerchantOffer;
@@ -428,6 +431,7 @@ typedef struct SoulTrimArea SoulTrimArea;
 typedef struct SoulTrimRemoved SoulTrimRemoved;
 typedef struct SoulTrimRestored SoulTrimRestored;
 typedef struct SoulTrimRun SoulTrimRun;
+typedef struct SoulBackupInfo SoulBackupInfo;
 typedef struct SoulPlaceholderSpec SoulPlaceholderSpec;
 typedef struct SoulEconomySpec SoulEconomySpec;
 typedef struct SoulEconomyResult SoulEconomyResult;
@@ -487,6 +491,7 @@ typedef struct SoulWorldgen SoulWorldgen;
 typedef struct SoulClient SoulClient;
 typedef struct SoulStructures SoulStructures;
 typedef struct SoulTrim SoulTrim;
+typedef struct SoulBackups SoulBackups;
 typedef struct SoulServices SoulServices;
 typedef struct SoulAudio SoulAudio;
 typedef struct SoulFakePlayers SoulFakePlayers;
@@ -553,6 +558,9 @@ typedef struct SoulItems_CommandNode { const SoulCommandNode *ptr; size_t len; }
 
 /** An array the caller passes. */
 typedef struct SoulItems_EditedChunk { const SoulEditedChunk *ptr; size_t len; } SoulItems_EditedChunk;
+
+/** An array the caller passes. */
+typedef struct SoulItems_EntityMoved { const SoulEntityMoved *ptr; size_t len; } SoulItems_EntityMoved;
 
 /** An array the caller passes. */
 typedef struct SoulItems_EquipmentChange { const SoulEquipmentChange *ptr; size_t len; } SoulItems_EquipmentChange;
@@ -708,10 +716,16 @@ typedef struct SoulListSink_AreaUpdate { uint32_t size; void *state; void (*push
 typedef struct SoulListSink_AttributeModifier { uint32_t size; void *state; void (*push)(void *state, const SoulAttributeModifier *item); } SoulListSink_AttributeModifier;
 
 /** Receives a list one element after another. */
+typedef struct SoulListSink_BackupInfo { uint32_t size; void *state; void (*push)(void *state, const SoulBackupInfo *item); } SoulListSink_BackupInfo;
+
+/** Receives a list one element after another. */
 typedef struct SoulListSink_BedrockPlayer { uint32_t size; void *state; void (*push)(void *state, const SoulBedrockPlayer *item); } SoulListSink_BedrockPlayer;
 
 /** Receives a list one element after another. */
 typedef struct SoulListSink_BossBarInfo { uint32_t size; void *state; void (*push)(void *state, const SoulBossBarInfo *item); } SoulListSink_BossBarInfo;
+
+/** Receives a list one element after another. */
+typedef struct SoulListSink_ChunkHold { uint32_t size; void *state; void (*push)(void *state, const SoulChunkHold *item); } SoulListSink_ChunkHold;
 
 /** Receives a list one element after another. */
 typedef struct SoulListSink_ClientInfo { uint32_t size; void *state; void (*push)(void *state, const SoulClientInfo *item); } SoulListSink_ClientInfo;
@@ -4084,6 +4098,48 @@ struct SoulEntitySpawnEvent {
 };
 
 /**
+ * Since 1.99. One entity of `EntitiesMovedEvent`.
+ */
+struct SoulEntityMoved {
+    /**
+     * The entity.
+     */
+    SoulUuid entity;
+    /**
+     * Its type.
+     */
+    SoulKey kind;
+    /**
+     * The block its feet were in at the last tick; for a new entity the one it was added
+     * in.
+     */
+    SoulBlockPos from;
+    /**
+     * The block they are in now. It can be any number of blocks away.
+     */
+    SoulBlockPos to;
+};
+
+/**
+ * Since 1.99. `ENTITIES_MOVED`: all entities of one world that changed their block in one
+ * tick, each once.
+ */
+struct SoulEntitiesMovedEvent {
+    /**
+     * Header (not cancellable).
+     */
+    SoulEventHeader header;
+    /**
+     * The world.
+     */
+    SoulWorldHandle world;
+    /**
+     * The entities, in no particular order. A handler before may have removed one since.
+     */
+    SoulItems_EntityMoved moves;
+};
+
+/**
  * `ENTITY_DROPS`.
  */
 struct SoulEntityDropsEvent {
@@ -6957,7 +7013,8 @@ struct SoulItemMoveEvent {
     /**
      * The stack moved. Since 1.53 changeable: write another stack, which the host
      * copies and puts into the target. A hopper gives one item for it; a dropper keeps
-     * its item then. Not changeable for a copper golem.
+     * its item then, so there is one item more, unless `takes_own` says otherwise. Not
+     * changeable for a copper golem.
      * Later handlers read what earlier ones set.
      */
     SoulItemStack item;
@@ -6986,6 +7043,14 @@ struct SoulItemMoveEvent {
      * call, or an empty one for no item. The effect is that of another stack in `item`.
      */
     const SoulItemsOut *item_out;
+    /**
+     * Since 1.100. Changeable. Whether a dropper gives one item for another stack in
+     * `item`, as a hopper always does: the other stack is its own item changed. It gives
+     * nothing when that stack does not fit whole, and with no item in `item` its own is
+     * gone. 0 at first: the dropper keeps its item. Without another stack, and for all
+     * other sources, it has no effect. The Rust SDK's `set_item` sets it.
+     */
+    SoulBool takes_own;
 };
 
 /**
@@ -11922,6 +11987,29 @@ struct SoulStructureRef {
 };
 
 /**
+ * Since 1.17. What keeps chunks of a world loaded (`holds`).
+ */
+struct SoulChunkHold {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * The kind, from `chunk_hold`.
+     */
+    uint32_t kind;
+    /**
+     * The id of the plugin for `chunk_hold::PLUGIN`, else empty.
+     */
+    SoulStr plugin;
+    /**
+     * How many chunks it asks for, each counted once. The chunks around them that load
+     * with them are not counted.
+     */
+    uint64_t chunks;
+};
+
+/**
  * Since 1.9. The blocks of one section that `update_blocks` updates.
  */
 struct SoulSectionMask {
@@ -12748,6 +12836,10 @@ struct SoulHttpEvent {
      * `http_event::REQUEST`: the head; `http_event::DATA`: the bytes; else empty.
      */
     SoulBytes data;
+    /**
+     * Since 1.8. `http_event_flag` bits. Read it only when `size` reaches over it.
+     */
+    uint32_t flags;
 };
 
 /**
@@ -14547,6 +14639,42 @@ struct SoulTrimRun {
 };
 
 /**
+ * A backup of the server (`Backups::list`).
+ */
+struct SoulBackupInfo {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * One of `backup_format`; later versions may add others.
+     */
+    uint32_t format;
+    /**
+     * When it was made, in seconds since 1970.
+     */
+    uint64_t created;
+    /**
+     * Bytes of the worlds in it; of the archive for `backup_format::ZIP`.
+     */
+    uint64_t bytes;
+    /**
+     * Bytes it added to the backup folder.
+     */
+    uint64_t added_bytes;
+    /**
+     * What `Backups::open` takes. Unique among the backups there are; its form is no
+     * promise.
+     */
+    SoulStr id;
+    /**
+     * The name it was given; empty for one without a name, which the server deletes when
+     * there are enough newer ones (`backup.keep`).
+     */
+    SoulStr label;
+};
+
+/**
  * A placeholder namespace.
  */
 struct SoulPlaceholderSpec {
@@ -15745,7 +15873,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 98
+#define SOUL_EVENTS_MINOR 100
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -17666,7 +17794,7 @@ struct SoulAi {
 /* Tier: core. */
 #define SOUL_WORLDS_NAME "soulshale.worlds"
 #define SOUL_WORLDS_MAJOR 1
-#define SOUL_WORLDS_MINOR 32
+#define SOUL_WORLDS_MINOR 33
 struct SoulWorlds {
     uint32_t size;
     uint16_t major;
@@ -18411,7 +18539,7 @@ struct SoulBlocks {
 /* Tier: common. */
 #define SOUL_CHUNKS_NAME "soulshale.chunks"
 #define SOUL_CHUNKS_MAJOR 1
-#define SOUL_CHUNKS_MINOR 16
+#define SOUL_CHUNKS_MINOR 17
 struct SoulChunks {
     uint32_t size;
     uint16_t major;
@@ -18788,6 +18916,21 @@ struct SoulChunks {
      * the border. `status::NOT_LOADED` for a chunk that is not loaded.
      */
     SoulStatus (*save_from_first_change)(SoulContext *ctx, SoulWorldHandle world, int32_t x, int32_t z, SoulBool *out);
+    /**
+     * Since 1.17. What keeps chunks of the world loaded besides its players: at most one entry
+     * each for `chunk_hold::FORCED`, `chunk_hold::KEPT` and `chunk_hold::TRAVEL`, and one
+     * for each plugin (`chunk_hold::PLUGIN`), in the order of their ids. What holds nothing
+     * has no entry. A chunk that several of them hold counts for each. Loads nothing.
+     *
+     * Only `chunk_hold::PLUGIN` has a name: the server does not know who forced a chunk or
+     * called `keep_loaded`. Not in the answer: the chunks around players and around the spawn
+     * of players who are joining, and what the game itself loads for a moment. Chunks also
+     * stay for the world's unload delay after the last hold is gone.
+     *
+     * Ask in a task. `status::WRONG_OWNER` in an event or a command that lends only the
+     * world's level.
+     */
+    SoulStatus (*holds)(SoulContext *ctx, SoulWorldHandle world, const SoulListSink_ChunkHold *out);
 };
 
 /**
@@ -19445,7 +19588,7 @@ struct SoulScheduler {
 /* Tier: common. */
 #define SOUL_NETWORK_NAME "soulshale.network"
 #define SOUL_NETWORK_MAJOR 1
-#define SOUL_NETWORK_MINOR 7
+#define SOUL_NETWORK_MINOR 8
 struct SoulNetwork {
     uint32_t size;
     uint16_t major;
@@ -20622,6 +20765,64 @@ struct SoulTrim {
 };
 
 /**
+ * The server's backups, only to read. A plugin gets chunks, never the files of a backup, and
+ * changes nothing.
+ *
+ * Every function but `Backups::close` reads the disk and works only where a plugin may
+ * wait: in a background task or on a thread of its own. Inside any other call into a plugin
+ * it answers `status::WRONG_OWNER`. None of them holds up a world.
+ */
+/* Tier: extension. */
+#define SOUL_BACKUPS_NAME "soulshale.backups"
+#define SOUL_BACKUPS_MAJOR 1
+#define SOUL_BACKUPS_MINOR 0
+struct SoulBackups {
+    uint32_t size;
+    uint16_t major;
+    uint16_t minor;
+    /**
+     * The backups of the server's worlds, newest first, as `/soulshale backup list` shows
+     * them. `status::DENIED` where the server's owner blocked that command, as for
+     * `Backups::open`.
+     */
+    SoulStatus (*list)(SoulPluginId plugin, const SoulListSink_BackupInfo *out);
+    /**
+     * Opens the backup `id` (`BackupInfo::id`) and writes its handle. The server does not
+     * delete an open backup. It is open until `Backups::close`, the end of the plugin, or
+     * `backup_limits::IDLE_SECONDS` without a call on it. `status::NOT_FOUND` for an
+     * unknown one, `status::LIMIT` with `backup_limits::OPEN` open, `status::ERROR` for a
+     * damaged one.
+     */
+    SoulStatus (*open)(SoulPluginId plugin, SoulStr id, uint64_t *out);
+    /**
+     * Closes a backup, from any thread. A call on it that still runs is not cut off.
+     * `status::NOT_FOUND` when it is not open (any more).
+     */
+    SoulStatus (*close)(SoulPluginId plugin, uint64_t backup);
+    /**
+     * The chunk at `x`, `z` of the world `dimension` (its key, e.g. `minecraft:overworld`) as
+     * it is in the backup: Vanilla's chunk NBT, as a region file holds it (a named root with
+     * an empty name, uncompressed), brought to the server's version. Empty for a chunk that
+     * is not in the backup, because it was not generated then.
+     *
+     * The world has to be loaded. `status::NOT_FOUND` when it is not, when the backup does
+     * not hold it, and when the backup is not open (any more). `status::ERROR` when the
+     * chunk cannot be read, e.g. a damaged one or with too little free disk space: it is never
+     * taken for one that is not there.
+     *
+     * The first chunk of a region (32 by 32 chunks) takes longest, so read chunk after chunk
+     * of one region. Calls on the same handle wait for each other.
+     */
+    SoulStatus (*chunk_nbt)(SoulPluginId plugin, uint64_t backup, SoulStr dimension, int32_t x, int32_t z, const SoulByteSink *out);
+    /**
+     * The entities of a chunk, like `Backups::chunk_nbt`: NBT with `DataVersion`, `Position`
+     * and the list `Entities`. Empty where none were saved. They have the UUIDs they had, so
+     * one that is still in the world has to go before its copy comes, or it is there twice.
+     */
+    SoulStatus (*entities_nbt)(SoulPluginId plugin, uint64_t backup, SoulStr dimension, int32_t x, int32_t z, const SoulByteSink *out);
+};
+
+/**
  * Standard contracts between plugins: placeholders, economy, groups, protection.
  */
 /* Tier: common. */
@@ -21444,6 +21645,7 @@ struct SoulInterop {
 #define SOUL_EVENT_ENTITY_DYING 556u
 #define SOUL_EVENT_ENTITY_LOAD_CROSSBOW 557u
 #define SOUL_EVENT_EXPLOSION_BLOCKS 558u
+#define SOUL_EVENT_ENTITIES_MOVED 559u
 #define SOUL_EVENT_PROJECTILE_LAUNCH 769u
 #define SOUL_EVENT_PROJECTILE_HIT 770u
 #define SOUL_EVENT_POTION_SPLASH 771u
@@ -21660,6 +21862,8 @@ struct SoulInterop {
 #define SOUL_KICK_CAUSE_INVALID_COOKIE 20u
 #define SOUL_KICK_CAUSE_INVALID_PAYLOAD 21u
 #define SOUL_KICK_CAUSE_TOO_MANY_PENDING_CHATS 22u
+#define SOUL_KICK_CAUSE_SELF_INTERACTION 23u
+#define SOUL_KICK_CAUSE_INVALID_ENTITY_ATTACKED 24u
 
 /**
  * Since 1.81. What sets a player's respawn point (`PlayerBlockEvent::spawn_cause`).
@@ -23141,6 +23345,7 @@ struct SoulInterop {
 #define SOUL_WORLD_CREATE_FLAG_LARGE_BIOMES_BASE 64u
 #define SOUL_WORLD_CREATE_FLAG_BONUS_CHEST 128u
 #define SOUL_WORLD_CREATE_FLAG_REPLACE_GENERATOR 256u
+#define SOUL_WORLD_CREATE_FLAG_ONLY_NEW 512u
 
 /**
  * Flags of `WorldInfo`.
@@ -23337,6 +23542,14 @@ struct SoulInterop {
 #define SOUL_BLOCK_UPDATE_FLAG_NEIGHBORS 2u
 
 /**
+ * Since 1.17. What keeps chunks of a world loaded (`ChunkHold::kind`).
+ */
+#define SOUL_CHUNK_HOLD_FORCED 1u
+#define SOUL_CHUNK_HOLD_PLUGIN 2u
+#define SOUL_CHUNK_HOLD_KEPT 3u
+#define SOUL_CHUNK_HOLD_TRAVEL 4u
+
+/**
  * Options of `request`.
  */
 #define SOUL_CHUNK_REQUEST_FLAG_GENERATE 1u
@@ -23489,6 +23702,11 @@ struct SoulInterop {
 #define SOUL_HTTP_EVENT_DATA 1u
 #define SOUL_HTTP_EVENT_WRITABLE 2u
 #define SOUL_HTTP_EVENT_CLOSED 3u
+
+/**
+ * Since 1.8. Flags of `HttpEvent`.
+ */
+#define SOUL_HTTP_EVENT_FLAG_TLS 1u
 
 /**
  * Since 1.5. Limits of HTTP connections on the game port.
@@ -23829,6 +24047,18 @@ struct SoulInterop {
  */
 #define SOUL_TRIM_FORMAT_ANVIL 0u
 #define SOUL_TRIM_FORMAT_SOULSHALE 1u
+
+/**
+ * How a backup is stored (`BackupInfo::format`). Both are read alike.
+ */
+#define SOUL_BACKUP_FORMAT_INCREMENTAL 0u
+#define SOUL_BACKUP_FORMAT_ZIP 1u
+
+/**
+ * Limits of open backups (`Backups::open`).
+ */
+#define SOUL_BACKUP_LIMITS_OPEN 4u
+#define SOUL_BACKUP_LIMITS_IDLE_SECONDS 600u
 
 /**
  * The order of providers of a contract, as Bukkit's `ServicePriority`: the highest

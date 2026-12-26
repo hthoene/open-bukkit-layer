@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.chunks 1.16: its constants, records and functions. */
+/** Interface soulshale.chunks 1.17: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulChunks {
     private SoulChunks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 16;
+    public static final int VERSION_MINOR = 17;
 
     // Constants chunk_state.
     public static final int CHUNK_STATE_UNLOADED = 0;
@@ -38,6 +38,12 @@ public final class SoulChunks {
     // Constants block_update_flag.
     public static final int BLOCK_UPDATE_FLAG_SHAPES = 1;
     public static final int BLOCK_UPDATE_FLAG_NEIGHBORS = 2;
+
+    // Constants chunk_hold.
+    public static final int CHUNK_HOLD_FORCED = 1;
+    public static final int CHUNK_HOLD_PLUGIN = 2;
+    public static final int CHUNK_HOLD_KEPT = 3;
+    public static final int CHUNK_HOLD_TRAVEL = 4;
 
     // Constants chunk_request_flag.
     public static final int CHUNK_REQUEST_FLAG_GENERATE = 1;
@@ -118,6 +124,21 @@ public final class SoulChunks {
             SoulCore.BlockPos.LAYOUT.withName("max")).withName("StructureRef");
     }
 
+    /** Record ChunkHold: layout, size and field offsets. */
+    public static final class ChunkHold {
+        private ChunkHold() {}
+        public static final long SIZE = 32;
+        public static final long size = 0;
+        public static final long kind = 4;
+        public static final long plugin = 8;
+        public static final long chunks = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("kind"),
+            SoulCore.Str.LAYOUT.withName("plugin"),
+            JAVA_LONG.withName("chunks")).withName("ChunkHold");
+    }
+
     /** Record SectionMask: layout, size and field offsets. */
     public static final class SectionMask {
         private SectionMask() {}
@@ -134,7 +155,7 @@ public final class SoulChunks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.chunks";
     public static final int MAJOR = 1;
-    public static final int MINOR = 16;
+    public static final int MINOR = 17;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -722,6 +743,23 @@ public final class SoulChunks {
         Native.bump();
         try {
             return (int) H_save_from_first_change.H.invokeExact(ctx, world, x, z, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_holds {
+        static final MethodHandle H = Native.link(T.TABLE, "chunks.holds", 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** chunks.holds [read(world)] -> Each<ChunkHold> (normal). */
+    public static int holds(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        if (Native.CHECKS) WaitGuard.enter("chunks.holds");
+        Native.bump();
+        try {
+            return (int) H_holds.H.invokeExact(ctx, world, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

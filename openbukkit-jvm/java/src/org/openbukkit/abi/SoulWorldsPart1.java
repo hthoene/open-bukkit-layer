@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulWorlds} 1.32, reached through {@code SoulWorlds}. */
+/** Part 1 of the constants and records of {@link SoulWorlds} 1.33, reached through {@code SoulWorlds}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulWorldsPart1 {
     SoulWorldsPart1() {}
@@ -73,6 +73,7 @@ public abstract class SoulWorldsPart1 {
     public static final int WORLD_CREATE_FLAG_LARGE_BIOMES_BASE = 64;
     public static final int WORLD_CREATE_FLAG_BONUS_CHEST = 128;
     public static final int WORLD_CREATE_FLAG_REPLACE_GENERATOR = 256;
+    public static final int WORLD_CREATE_FLAG_ONLY_NEW = 512;
 
     // Constants world_flag.
     public static final int WORLD_FLAG_LOADED = 1;

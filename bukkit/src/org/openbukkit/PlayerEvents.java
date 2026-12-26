@@ -171,6 +171,8 @@ final class PlayerEvents {
             case 20 -> PlayerKickEvent.Cause.INVALID_COOKIE;
             case 21 -> PlayerKickEvent.Cause.INVALID_PAYLOAD;
             case 22 -> PlayerKickEvent.Cause.TOO_MANY_PENDING_CHATS;
+            case 23 -> PlayerKickEvent.Cause.SELF_INTERACTION;
+            case 24 -> PlayerKickEvent.Cause.INVALID_ENTITY_ATTACKED;
             default -> PlayerKickEvent.Cause.UNKNOWN;
         };
     }

@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.98, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.100, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -124,6 +124,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int EVENT_ENTITY_DYING = 556;
     public static final int EVENT_ENTITY_LOAD_CROSSBOW = 557;
     public static final int EVENT_EXPLOSION_BLOCKS = 558;
+    public static final int EVENT_ENTITIES_MOVED = 559;
     public static final int EVENT_PROJECTILE_LAUNCH = 769;
     public static final int EVENT_PROJECTILE_HIT = 770;
     public static final int EVENT_POTION_SPLASH = 771;
@@ -336,6 +337,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int KICK_CAUSE_INVALID_COOKIE = 20;
     public static final int KICK_CAUSE_INVALID_PAYLOAD = 21;
     public static final int KICK_CAUSE_TOO_MANY_PENDING_CHATS = 22;
+    public static final int KICK_CAUSE_SELF_INTERACTION = 23;
+    public static final int KICK_CAUSE_INVALID_ENTITY_ATTACKED = 24;
 
     // Constants spawn_change_cause.
     public static final int SPAWN_CHANGE_CAUSE_OTHER = 0;

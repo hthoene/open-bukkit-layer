@@ -190,9 +190,10 @@ Functions per interface; `all` when the plugin reaches every function the layer 
 | `advancements` | common | 5 of 6 | 0 of 52 |
 | `ai` | common | 20 of 22 | 17 of 52 |
 | `audio` | common | 11 of 13 | 0 of 52 |
+| `backups` | common | 0 of 5 | 0 of 52 |
 | `blocks` | common | 34 of 47 | 44 of 52 |
 | `bossbars` | common | 12 of 12 | 13 of 52 |
-| `chunks` | common | 23 of 35 | 33 of 52 |
+| `chunks` | common | 23 of 36 | 33 of 52 |
 | `client` | common | 34 of 44 | 21 of 52 |
 | `entities` | common | 65 of 70 | 48 of 52 |
 | `fakeplayers` | common | 3 of 3 | 0 of 52 |

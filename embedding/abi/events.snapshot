@@ -1,4 +1,4 @@
-abi 1.98
+abi 1.100
 type EventFn = unsafeextern"C"fn(user:*mutc_void,ctx:Ctx,event:*mutEventHeader)->Status
 type ChatRenderFn = unsafeextern"C"fn(user:*mutc_void,ctx:Ctx,request:*constChatRenderRequest,out:*constTextOut,)->Status
 type ChatRendererSetFn = unsafeextern"C"fn(state:*mutc_void,ctx:Ctx,render:Option<ChatRenderFn>,user:*mutc_void,)
@@ -116,6 +116,7 @@ const event::PLAYER_NATURAL_SPAWN: u32 = 555
 const event::ENTITY_DYING: u32 = 556
 const event::ENTITY_LOAD_CROSSBOW: u32 = 557
 const event::EXPLOSION_BLOCKS: u32 = 558
+const event::ENTITIES_MOVED: u32 = 559
 const event::PROJECTILE_LAUNCH: u32 = 769
 const event::PROJECTILE_HIT: u32 = 770
 const event::POTION_SPLASH: u32 = 771
@@ -324,6 +325,8 @@ const kick_cause::INVALID_PUBLIC_KEY: u32 = 19
 const kick_cause::INVALID_COOKIE: u32 = 20
 const kick_cause::INVALID_PAYLOAD: u32 = 21
 const kick_cause::TOO_MANY_PENDING_CHATS: u32 = 22
+const kick_cause::SELF_INTERACTION: u32 = 23
+const kick_cause::INVALID_ENTITY_ATTACKED: u32 = 24
 const spawn_change_cause::OTHER: u32 = 0
 const spawn_change_cause::BED: u32 = 1
 const spawn_change_cause::RESPAWN_ANCHOR: u32 = 2
@@ -1124,6 +1127,15 @@ struct EntitySpawnEvent size=96 align=8
   reason: u32 @36
   at: Location @40
   parent: Uuid @80
+struct EntityMoved size=48 align=8
+  entity: Uuid @0
+  kind: Key @16
+  from: BlockPos @20
+  to: BlockPos @32
+struct EntitiesMovedEvent size=40 align=8
+  header: EventHeader @0
+  world: WorldHandle @12
+  moves: Items<EntityMoved> @24
 struct EntityDropsEvent size=104 align=8
   header: EventHeader @0
   world: WorldHandle @12
@@ -1768,7 +1780,7 @@ struct BlockExpEvent size=56 align=8
   pos: BlockPos @20
   player: Uuid @32
   experience: i32 @48
-struct ItemMoveEvent size=160 align=8
+struct ItemMoveEvent size=168 align=8
   header: EventHeader @0
   world: WorldHandle @12
   from: Vec3 @24
@@ -1780,6 +1792,7 @@ struct ItemMoveEvent size=160 align=8
   from_entity: Uuid @120
   to_entity: Uuid @136
   item_out: *constItemsOut @152
+  takes_own: Bool @160
 struct EnchantEvent size=96 align=8
   header: EventHeader @0
   player: Uuid @16

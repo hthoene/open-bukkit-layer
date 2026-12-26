@@ -5,10 +5,50 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.98, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.100, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
+
+    /** Record TradeSelectEvent: layout, size and field offsets. */
+    public static final class TradeSelectEvent {
+        private TradeSelectEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long merchant = 32;
+        public static final long index = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Uuid.LAYOUT.withName("merchant"),
+            JAVA_INT.withName("index"),
+            MemoryLayout.paddingLayout(4)).withName("TradeSelectEvent");
+    }
+
+    /** Record PlayerTradeEvent: layout, size and field offsets. */
+    public static final class PlayerTradeEvent {
+        private PlayerTradeEvent() {}
+        public static final long SIZE = 80;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long merchant = 32;
+        public static final long index = 48;
+        public static final long trade = 56;
+        public static final long reward_exp = 72;
+        public static final long increase_uses = 76;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Uuid.LAYOUT.withName("merchant"),
+            JAVA_INT.withName("index"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("trade"),
+            JAVA_INT.withName("reward_exp"),
+            JAVA_INT.withName("increase_uses")).withName("PlayerTradeEvent");
+    }
 
     /** Record TradeEvent: layout, size and field offsets. */
     public static final class TradeEvent {

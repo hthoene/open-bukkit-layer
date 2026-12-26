@@ -79,7 +79,7 @@ final class SelfTestFindings {
             var e = arena.allocate(SoulEvents.KickEvent.SIZE, 8);
             UUID id = player.getUniqueId();
             boolean kept = true;
-            for (int cause = 10; cause <= 22; cause++) {
+            for (int cause = 10; cause <= 24; cause++) {
                 e.fill((byte) 0);
                 e.set(JAVA_LONG, SoulEvents.KickEvent.player + SoulCore.Uuid.hi, id.getMostSignificantBits());
                 e.set(JAVA_LONG, SoulEvents.KickEvent.player + SoulCore.Uuid.lo, id.getLeastSignificantBits());
@@ -104,7 +104,9 @@ final class SelfTestFindings {
                                     PlayerKickEvent.Cause.INVALID_PUBLIC_KEY_SIGNATURE,
                                     PlayerKickEvent.Cause.INVALID_COOKIE,
                                     PlayerKickEvent.Cause.INVALID_PAYLOAD,
-                                    PlayerKickEvent.Cause.TOO_MANY_PENDING_CHATS)),
+                                    PlayerKickEvent.Cause.TOO_MANY_PENDING_CHATS,
+                                    PlayerKickEvent.Cause.SELF_INTERACTION,
+                                    PlayerKickEvent.Cause.INVALID_ENTITY_ATTACKED)),
                     "a plugin hears the cause of the server's kicks and keeps the player: " + heard);
         } finally {
             HandlerList.unregisterAll(listener);

@@ -67,7 +67,7 @@ def on_cursor(*steps):
     return ("bh call playerA setItemOnCursor STONEx8", "wait 0.3", *steps)
 
 
-NO_MACHINE = ("con setblock 0 200 1 air", "con setblock 1 200 1 air", "con fill 1 201 1 1 202 1 air", "con setblock 1 199 1 smooth_stone")
+NO_MACHINE = ("con setblock 0 200 1 air", "con setblock 1 200 1 air", "con fill 1 201 1 1 203 1 air", "con setblock 1 199 1 smooth_stone")
 GONE_FROM = {"block": ("take@block", "chest@block", "swap@block"), "slot": ("take", "move", "chest", "take@current"),
              "cursor": ("take@cursor", "move@cursor", "chest@cursor", "take@held"), "top": ("take@top", "move@top", "chest@top"),
              "far": ("take@far", "move@far"), "other": ("take@other", "move@other", "take@current"), "into-far": ("take@cursor", "move@cursor", "send@cursor"),
@@ -76,7 +76,8 @@ MOVED_ITEMS = (
     *((f"dispense-{item}", item.upper(), (*before, filled("dispenser[facing=up]", item)), PULSE, NO_MACHINE, "block", events)
       for item, before, events in (
           ("stone", (), ("BlockPreDispenseEvent", "BlockDispenseEvent", "ItemSpawnEvent")),
-          ("arrow", (), ("BlockDispenseEvent", "ProjectileLaunchEvent")),
+          # It sticks to the stone above, else it falls back and may hit a player.
+          ("arrow", ("con setblock 1 203 1 stone",), ("BlockDispenseEvent", "ProjectileLaunchEvent")),
           ("snowball", (), ("BlockDispenseEvent", "ProjectileLaunchEvent")),
           ("pig_spawn_egg", (), ("BlockDispenseEvent", "CreatureSpawnEvent")),
           ("bone_meal", ("con setblock 1 200 1 stone", "con setblock 1 201 1 cherry_sapling"), ("BlockDispenseEvent",)),

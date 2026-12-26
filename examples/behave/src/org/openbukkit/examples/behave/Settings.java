@@ -136,7 +136,11 @@ final class Settings implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     void kick(PlayerKickEvent e) {
-        told.add("kick " + e.getPlayer().getName() + " " + e.getCause() + " whitelist " + Bukkit.hasWhitelist());
+        String kick = "kick " + e.getPlayer().getName() + " " + e.getCause() + " whitelist " + Bukkit.hasWhitelist();
+        // An idle player is kicked again each tick: how many times until the next question is timing.
+        boolean idle = e.getCause() == PlayerKickEvent.Cause.IDLING;
+        if (idle && told.contains(kick)) kick += " again";
+        if (!idle || !told.contains(kick)) told.add(kick);
         e.setCancelled(true);
     }
 }

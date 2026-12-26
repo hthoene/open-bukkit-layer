@@ -467,15 +467,9 @@ final class WorldSystemEvents {
         });
     }
 
-    /** The world a nether portal leads to from {@code from}: the nether or the overworld. */
+    /** The world a nether portal leads to from {@code from}: the overworld or the Nether, null when that is closed. */
     private static World portalTarget(World from) {
-        World.Environment env = from == null ? World.Environment.NORMAL : from.getEnvironment();
-        World.Environment want = env == World.Environment.NETHER ? World.Environment.NORMAL : World.Environment.NETHER;
-        for (World w : Layer.server.getWorlds()) {
-            if (w.getEnvironment() == want) {
-                return w;
-            }
-        }
-        return from;
+        boolean back = from != null && from.getEnvironment() == World.Environment.NETHER;
+        return Layer.server.getWorld(NamespacedKey.minecraft(back ? "overworld" : "the_nether"));
     }
 }

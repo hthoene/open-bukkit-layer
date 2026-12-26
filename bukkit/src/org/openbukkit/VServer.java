@@ -797,14 +797,28 @@ public abstract class VServer extends VServerWorlds {
         return Boolean.parseBoolean(property("allow-flight", "false"));
     }
 
+    /** Read once, as the host reads the files at the start. */
+    private volatile ClosedDimensions closed;
+
+    private ClosedDimensions closed() {
+        ClosedDimensions read = closed;
+        if (read == null) {
+            closed = read = ClosedDimensions.of(
+                    ConfigFiles.load(BUKKIT_YML),
+                    ConfigFiles.load(new File("config/paper-global.yml")),
+                    property("allow-nether", "true"));
+        }
+        return read;
+    }
+
     @Override
     public boolean getAllowEnd() {
-        return true;
+        return !closed().end();
     }
 
     @Override
     public boolean getAllowNether() {
-        return true;
+        return !closed().nether();
     }
 
     @Override

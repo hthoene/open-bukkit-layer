@@ -43,4 +43,5 @@ soulshale.services.*
 soulshale.audio.*
 soulshale.fakeplayers.*
 soulshale.translations.*
+soulshale.backups.*
 soulshale.interop.*

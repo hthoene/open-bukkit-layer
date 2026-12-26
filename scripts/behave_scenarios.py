@@ -1591,8 +1591,9 @@ SCENARIOS = [
         survival(), "bh call playerInventory clear", "con setblock 1 200 1 crafting_table", "a !use 1 200 1 1", "wait 0.5",
         *(f"bh call view setItem {i} {m}" for i, m in enumerate(("MILK_BUCKET",) * 3 + ("SUGAR", "EGG", "SUGAR") + ("WHEAT",) * 3, 1)),
         "wait 0.3", "a !shift 0", *CRAFTED, "a !close", "wait 0.5", "bh call playerInventory getContents"]},
+    # Paper counts the result of trade-menu-closes as crafted air, so the count of air starts anew.
     {"name": "crafted-stations", "events": CRAFTS, "steps": [
-        "con recipe take pt00000 *", survival(), "bh call playerInventory clear", give("STONEx4"), "con setblock 1 200 1 stonecutter",
+        "bh call playerA setStatistic CRAFT_ITEM AIR 0", "con recipe take pt00000 *", survival(), "bh call playerInventory clear", give("STONEx4"), "con setblock 1 200 1 stonecutter",
         "a !use 1 200 1 1", "wait 0.5", "a !shift 29", "wait 0.3", "a !button 0", "wait 0.3", "a !shift 1", *CRAFTED, "a !close",
         "bh call playerInventory clear", give("NETHERITE_UPGRADE_SMITHING_TEMPLATEx2"), give("DIAMOND_SWORD", 1), give("NETHERITE_INGOTx2", 2),
         "con setblock 1 200 1 smithing_table", "a !use 1 200 1 1", "wait 0.5", "a !shift 31", "a !shift 32", "a !shift 33", "wait 0.3",
@@ -2584,7 +2585,9 @@ SCENARIOS = [
         *(f"bh call {p} setCanPickupItems true" for p in ("playerA", "playerB"))]} for kind, block in HOLDING.items()),
     # What a listener takes out of a block or an entity that is about to go is not dropped as well.
     *({"name": f"goes-{how}", "events": GOES_EVENTS, "steps": [
-        "con gamemode spectator @a", "con kill @e[type=item]", *steps, "bh call dug getType", "bh call dugItems getItem 0", "con setblock 1 200 1 air",
+        # The other chest stands at the edge of the explosion, whose random strength decides whether it goes with it.
+        "con setblock 2 200 2 air", "con gamemode spectator @a", "con kill @e[type=item]", *steps, "bh call dug getType",
+        "bh call dugItems getItem 0", "con setblock 1 200 1 air",
         "con kill @e[type=item]"]}
       for how, steps in (
           ("explosion", [FULL_CHEST, inside("EntityExplodeEvent", "dugItems setItem 0 AIR"), BLAST, "wait 0.3"]),

@@ -71,6 +71,9 @@ final class ChunkEvents implements Listener {
     private final Map<String, List<Object>> seen = new TreeMap<>();
     private final Map<Integer, List<Entity>> held = new HashMap<>();
     private boolean saves;
+    /** Whether a save was asked for whose event did not come yet: the server saves the world by itself, too. */
+    private boolean asked;
+
     private boolean flush;
     private boolean moved;
 
@@ -420,10 +423,12 @@ final class ChunkEvents implements Listener {
         if (x % 10 != 0) return;
         note(x, "ChunkLoad new " + e.isNewChunk() + " " + state(e.getChunk()));
         if (!saves) return;
+        asked = true;
         try {
             world.save(flush);
             note(x, "saved");
         } catch (RuntimeException t) {
+            asked = false;
             note(x, "refused " + t.getClass().getSimpleName());
         }
     }
@@ -466,7 +471,9 @@ final class ChunkEvents implements Listener {
     @EventHandler
     void on(WorldSaveEvent e) {
         // One save here may answer all that were asked for in one tick.
-        if (e.getWorld() == world) seen.put("saves", List.of("WorldSave"));
+        if (e.getWorld() != world || !asked) return;
+        asked = false;
+        seen.put("saves", List.of("WorldSave"));
     }
 
     /** A chunk that loads in the middle of a pig's own tick. */

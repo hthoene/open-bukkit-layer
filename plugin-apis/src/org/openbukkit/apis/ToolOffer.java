@@ -38,8 +38,8 @@ public final class ToolOffer {
     private static final int[] VERSION = {1, 4};
     /** The field of a request that says who asks. */
     private static final String BY = "_by";
-    /** The fields of it that bound nothing. */
-    private static final Set<String> NO_BOUNDS = Set.of("agent", "confirmed", "preview");
+    /** The field of it that holds the bounds of later versions. */
+    private static final String BOUNDS = "bounds";
 
     /** A tool that answers at once, on the main thread. */
     @FunctionalInterface
@@ -220,7 +220,7 @@ public final class ToolOffer {
         Objects.requireNonNull(run, "run");
         boolean open = tool.isOpen();
         ApiOffer.Now now = raw -> {
-            Reply refusal = refusal(raw, tool.heeds, open, tool.preview);
+            Reply refusal = refusal(raw, tool.heeds, tool.preview);
             return (refusal != null ? refusal : run.run(Call.read(raw, open))).data(tool.orders);
         };
         if (open) {
@@ -239,7 +239,7 @@ public final class ToolOffer {
         boolean open = tool.isOpen();
         ApiOffer.Later later = (raw, sender) -> {
             Answer answer = new Answer(sender, tool.orders);
-            Reply refusal = refusal(raw, tool.heeds, open, tool.preview);
+            Reply refusal = refusal(raw, tool.heeds, tool.preview);
             if (refusal != null) {
                 answer.send(refusal);
             } else {
@@ -256,27 +256,24 @@ public final class ToolOffer {
     }
 
     /**
-     * The refusal of a call that asks for something the tool would pass over, or null. What is not known here
-     * may be a bound of a later version, so only a tool that every plugin may call passes over it.
+     * The refusal of a call that asks for something the tool would pass over, or null. What later versions add
+     * to the bounds stands in {@code bounds}, and none of it is known here; every other new field is information.
      */
-    static Reply refusal(ApiOffer.Call call, Set<Bound> heeds, boolean open, boolean preview) {
+    static Reply refusal(ApiOffer.Call call, Set<Bound> heeds, boolean preview) {
         Data by = Call.by(call);
-        for (String name : by.fields().keySet()) {
-            if (by.get(name) == null || NO_BOUNDS.contains(name)) {
-                continue;
-            }
-            Bound bound = null;
-            for (Bound one : Bound.values()) {
-                bound = one.word.equals(name) ? one : bound;
-            }
-            if (bound == null ? !open : !heeds.contains(bound)) {
-                return notHeeded(name);
+        for (Bound bound : Bound.values()) {
+            if (by.get(bound.word) != null && !heeds.contains(bound)) {
+                return notHeeded(bound.word);
             }
         }
-        if (!open && by.get("area") instanceof Data area) {
-            for (String name : area.fields().keySet()) {
-                if (area.get(name) != null && !Set.of("world", "from", "to").contains(name)) {
-                    return notHeeded("area." + name);
+        if (by.get(BOUNDS) != null) {
+            if (!(by.get(BOUNDS) instanceof Data later)) {
+                throw new PluginCallException(
+                        Code.INVALID_ARGUMENT, "the field " + BY + "." + BOUNDS + ": it has no fields");
+            }
+            for (String word : later.fields().keySet()) {
+                if (later.get(word) != null) {
+                    return notHeeded(BOUNDS + "." + word);
                 }
             }
         }
@@ -302,7 +299,7 @@ public final class ToolOffer {
     public ToolOffer orders(Orders run) {
         Objects.requireNonNull(run, "run");
         offer.restricted(Tool.ORDER, raw -> {
-            Reply refusal = refusal(raw, Set.of(), false, false);
+            Reply refusal = refusal(raw, Set.of(), false);
             if (refusal != null) {
                 return refusal.data(false);
             }

@@ -225,21 +225,32 @@ final class SelfTestPluginApis {
             check(
                     refused(limit.getValue(), java.util.Set.of(), false).equals("not-heeded")
                             && refused(limit.getValue(), others, false).equals("not-heeded")
-                            && refused(limit.getValue(), others, true).equals("not-heeded")
                             && refused(limit.getValue(), java.util.Set.of(bound), false)
                                     .isEmpty(),
                     "plugin apis: a call is bound only where the tool heeds it: " + bound);
         }
         var all = java.util.EnumSet.allOf(Bound.class);
-        Data later = new Data().with("height", 5);
-        Data round = new Data().with("area", new Data().with("shape", "ball"));
+        for (String word : List.of("height", "blocks")) {
+            check(
+                    refused(new Data().with("bounds", new Data().with(word, 5)), all, false)
+                            .equals("not-heeded"),
+                    "plugin apis: a limit of a later version is refused: " + word);
+        }
         check(
-                refused(later, all, false).equals("not-heeded")
-                        && refused(later, all, true).isEmpty()
-                        && refused(round, all, false).equals("not-heeded")
+                refused(new Data().with("model", "x"), java.util.Set.of(), false)
+                                .isEmpty()
+                        && refused(new Data().with("bounds", new Data()), java.util.Set.of(), false)
+                                .isEmpty()
                         && refused(new Data().with("area", null), java.util.Set.of(), false)
                                 .isEmpty(),
-                "plugin apis: a limit of a later version is refused");
+                "plugin apis: every other field that is not known is information");
+        boolean wrong = false;
+        try {
+            refused(new Data().with("bounds", 5), all, false);
+        } catch (InvocationTargetException e) {
+            wrong = e.getCause() instanceof PluginCallException why && why.code() == Code.INVALID_ARGUMENT;
+        }
+        check(wrong, "plugin apis: limits without fields are an error");
         check(
                 refused(new Data().with("agent", "Claude").with("confirmed", true), java.util.Set.of(), false)
                                 .isEmpty()
@@ -277,10 +288,9 @@ final class SelfTestPluginApis {
     }
 
     /** The reason of the refusal; empty when the tool gets the call. */
-    private static String refused(Data by, java.util.Set<Bound> heeds, boolean open) throws Exception {
-        Method refusal = hidden(
-                ToolOffer.class, "refusal", ApiOffer.Call.class, java.util.Set.class, boolean.class, boolean.class);
-        Object reply = refusal.invoke(null, asked(by), heeds, open, false);
+    private static String refused(Data by, java.util.Set<Bound> heeds, boolean preview) throws Exception {
+        Method refusal = hidden(ToolOffer.class, "refusal", ApiOffer.Call.class, java.util.Set.class, boolean.class);
+        Object reply = refusal.invoke(null, asked(by), heeds, preview);
         return reply == null
                 ? ""
                 : ((Data) hidden(Reply.class, "data", boolean.class).invoke(reply, false)).text("refused");

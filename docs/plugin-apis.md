@@ -284,6 +284,12 @@ PluginApis.of(this).offerTools()
 - **Work that takes time:** `toolLater` for up to 30 seconds. For longer work `Tool.givesOrders()`,
   `Reply.order(id)` and `orders(..)`, which tells how far it is.
 - **Text written by players,** such as chat or signs: `Tool.foreign()`, and put it into fields of its own.
+- **Limits:** an agent may be bound to a player, an area or a number of blocks. Name with
+  `Tool.heeds(Bound.AREA, Bound.BLOCKS)` what your tool looks at (`call.player()`, `call.area()`,
+  `call.blocks()`). A call with any other limit is refused before your tool runs. `Tool.read` keeps to an area
+  and a number of blocks by itself. A tool that names `Bound.PLAYER` is always restricted. More:
+  [Limits](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md#limits).
+- **A field that names a world** stands at the top of `input` with `"format": "world"`.
 
 What makes a good tool, and what never to offer:
 [Tools for AI agents](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-agents.md#tools-for-ai-agents).

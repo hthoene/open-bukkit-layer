@@ -2,6 +2,8 @@
 package org.openbukkit.apis;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -26,6 +28,8 @@ import org.openbukkit.apis.PluginCallException.Code;
 public final class Tool {
     static final String DESCRIBE = "describe";
     static final String ORDER = "order";
+    /** The function that would tell events. It is not offered here, but no tool may have its name. */
+    static final String HAPPENED = "happened";
     /** The fields of an answer that say it is none. */
     static final List<String> TAKEN = List.of("refused", "ask", ORDER);
 
@@ -62,6 +66,7 @@ public final class Tool {
     private Data input;
     private Data output;
     private final List<String> needs = new ArrayList<>();
+    final Set<Bound> heeds = EnumSet.noneOf(Bound.class);
     private boolean isPrivate;
     private boolean foreign;
     private boolean undo;
@@ -73,6 +78,11 @@ public final class Tool {
         this.name = Objects.requireNonNull(name, "name");
         this.text = Objects.requireNonNull(text, "text");
         this.kind = kind;
+        if (kind.equals("read")) {
+            // What changes nothing changes nothing outside an area, either.
+            heeds.add(Bound.AREA);
+            heeds.add(Bound.BLOCKS);
+        }
     }
 
     /** A function that <b>changes nothing</b>: ask for a price. */
@@ -99,7 +109,8 @@ public final class Tool {
     /**
      * The fields of the request, as a <a href="https://json-schema.org">JSON Schema</a> of the type {@code
      * object}. Without it the function takes nothing. Give each field a {@code description} with its unit
-     * and an example.
+     * and an example. A field that names a world stands at the top and has {@code "format": "world"}, so that
+     * an agent can be kept to some worlds; it may hold the name or the id of the world.
      */
     public Tool input(Data schema) {
         input = schema;
@@ -163,8 +174,22 @@ public final class Tool {
         return this;
     }
 
+    /**
+     * The function <b>keeps to these limits</b> when a call has them: it <b>must</b> look at {@link
+     * ToolOffer.Call#player}, {@link ToolOffer.Call#area} or {@link ToolOffer.Call#blocks}. A call with another
+     * limit is refused and never reaches it. A tool that changes no blocks can name {@link Bound#BLOCKS}; one
+     * that only reads has it and {@link Bound#AREA} already.
+     *
+     * <p>With {@link Bound#PLAYER} the function is restricted, also when it only reads: otherwise nobody would
+     * vouch for the player. No field of the request may be called {@code for} then.
+     */
+    public Tool heeds(Bound... bounds) {
+        heeds.addAll(Arrays.asList(bounds));
+        return this;
+    }
+
     boolean isOpen() {
-        return kind.equals("read") && !isPrivate;
+        return kind.equals("read") && !isPrivate && !heeds.contains(Bound.PLAYER);
     }
 
     private Data describe() {
@@ -178,6 +203,10 @@ public final class Tool {
         some(all, "input", input);
         some(all, "output", output);
         some(all, "needs", needs.isEmpty() ? null : needs);
+        some(
+                all,
+                "heeds",
+                heeds.isEmpty() ? null : heeds.stream().map(b -> b.word).toList());
         return all;
     }
 
@@ -229,13 +258,17 @@ public final class Tool {
                 NAME.matcher(name).matches(),
                 "name",
                 "it has at most 40 of a-z, 0-9, ., - and _ and begins with a letter");
-        check(!name.equals(DESCRIBE) && !name.equals(ORDER), "name", "describe and order are taken");
+        check(!List.of(DESCRIBE, ORDER, HAPPENED).contains(name), "name", "describe, order and happened are taken");
         text("text", text, 600);
         if (title != null) {
             text("title", title, 64);
         }
         check(hasOrders || !orders, "givesOrders", "ToolOffer.orders is missing, which tells how far an order is");
         top("input", sent.get("input"), field -> field.startsWith("_"), "names with _ in front are taken");
+        if (heeds.contains(Bound.PLAYER)) {
+            top("input", sent.get("input"), "for"::equals, "for is taken in a tool that heeds Bound.PLAYER");
+        }
+        worlds(sent.get("input"));
         top("output", sent.get("output"), TAKEN::contains, "refused, ask and order are taken");
     }
 
@@ -251,6 +284,37 @@ public final class Tool {
                 check(!taken.test(name), field + ".properties." + name, why);
             }
         }
+    }
+
+    /** Checks that fields that name a world are where the plugin that calls looks for them. */
+    private static void worlds(Object input) {
+        if (input instanceof Data schema && schema.get("properties") instanceof Data properties) {
+            properties.fields().forEach((name, one) -> {
+                boolean good = isWorld(one) ? "string".equals(((Data) one).get("type")) : !hidesWorld(one);
+                check(
+                        good,
+                        "input.properties." + name,
+                        "a world is a text at the top of input; anywhere else its limits are not seen");
+            });
+        }
+    }
+
+    private static boolean isWorld(Object schema) {
+        return schema instanceof Data one && "world".equals(one.get("format"));
+    }
+
+    /** Whether a schema inside of this one names a world. */
+    private static boolean hidesWorld(Object of) {
+        if (!(of instanceof Data schema)) {
+            return false;
+        }
+        List<Object> inner = new ArrayList<>();
+        inner.add(schema.get("items"));
+        inner.add(schema.get("additionalProperties"));
+        if (schema.get("properties") instanceof Data properties) {
+            inner.addAll(properties.fields().values());
+        }
+        return inner.stream().anyMatch(one -> isWorld(one) || hidesWorld(one));
     }
 
     private static void schema(String at, Object value, int level) {

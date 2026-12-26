@@ -260,6 +260,7 @@ typedef struct SoulWhitelistToggleEvent SoulWhitelistToggleEvent;
 typedef struct SoulWhitelistChangeEvent SoulWhitelistChangeEvent;
 typedef struct SoulLogLine SoulLogLine;
 typedef struct SoulServerLogEvent SoulServerLogEvent;
+typedef struct SoulPlayersSavedEvent SoulPlayersSavedEvent;
 typedef struct SoulReloadEvent SoulReloadEvent;
 typedef struct SoulCommandNode SoulCommandNode;
 typedef struct SoulCommandSpec SoulCommandSpec;
@@ -398,6 +399,9 @@ typedef struct SoulRaidInfo SoulRaidInfo;
 typedef struct SoulMapInfo SoulMapInfo;
 typedef struct SoulAreaSpec SoulAreaSpec;
 typedef struct SoulAreaFeature SoulAreaFeature;
+typedef struct SoulStructureSpec SoulStructureSpec;
+typedef struct SoulStructurePlan SoulStructurePlan;
+typedef struct SoulAreaStructure SoulAreaStructure;
 typedef struct SoulAreaProgress SoulAreaProgress;
 typedef struct SoulAreaUpdate SoulAreaUpdate;
 typedef struct SoulStructureTransformer SoulStructureTransformer;
@@ -427,6 +431,8 @@ typedef struct SoulTrimRun SoulTrimRun;
 typedef struct SoulPlaceholderSpec SoulPlaceholderSpec;
 typedef struct SoulEconomySpec SoulEconomySpec;
 typedef struct SoulEconomyResult SoulEconomyResult;
+typedef struct SoulEconomyPayment SoulEconomyPayment;
+typedef struct SoulEconomyPaymentsSpec SoulEconomyPaymentsSpec;
 typedef struct SoulGroupsSpec SoulGroupsSpec;
 typedef struct SoulGroupsListener SoulGroupsListener;
 typedef struct SoulProtectionQuery SoulProtectionQuery;
@@ -1248,6 +1254,23 @@ typedef SoulStatus (*SoulEconomyBalanceFn)(void *user, SoulUuid account, SoulStr
  * does not offer.
  */
 typedef SoulStatus (*SoulEconomyChangeFn)(void *user, uint32_t kind, SoulUuid account, SoulUuid other, SoulStr currency, double amount, SoulEconomyResult *result);
+
+/**
+ * Since 1.4. Makes the payment with the number `EconomyPayment::id` unless it is made
+ * already, and writes the outcome to `result` (see `EconomyPaymentsSpec`).
+ * `status::OK` also for a refused payment; `status::INVALID_ARGUMENT` when a payment
+ * with this number is made and differs, `status::UNSUPPORTED` for a kind the provider
+ * cannot make under a number, `BUSY` when it must
+ * not wait. These three only when nothing changed. Any other status tells the caller that
+ * the payment may be made.
+ */
+typedef SoulStatus (*SoulEconomyPayFn)(void *user, const SoulEconomyPayment *payment, SoulEconomyResult *result);
+
+/**
+ * Since 1.4. Writes what became of the payment with the number `id`, one of
+ * `payment_state`, to `out`.
+ */
+typedef SoulStatus (*SoulEconomyPaymentStateFn)(void *user, SoulUuid id, uint32_t *out);
 
 /**
  * Writes a text (`kind`, one of `economy_text`) to `out`: `amount` is read by
@@ -8612,6 +8635,12 @@ struct SoulConnectionCloseEvent {
      * Its IP address.
      */
     SoulStr address;
+    /**
+     * Since 1.98. Whether the player joined with this login (`PLAYER_JOIN`). Without it the
+     * same player can still be online through another connection. Read it only when the
+     * header's size covers it: before 1.98 the event came only for players who joined.
+     */
+    SoulBool joined;
 };
 
 /**
@@ -9131,6 +9160,21 @@ struct SoulServerLogEvent {
      * How many lines for this plugin did not fit since its last batch.
      */
     uint32_t dropped;
+};
+
+/**
+ * `PLAYERS_SAVED`. Since 1.97.
+ */
+struct SoulPlayersSavedEvent {
+    /**
+     * Header (not cancellable).
+     */
+    SoulEventHeader header;
+    /**
+     * Every number `players.save_soon` returned up to this one is done: that state or a
+     * newer one is on disk. Numbers may be left out, so compare with `>=`.
+     */
+    uint64_t upto;
 };
 
 /**
@@ -11895,7 +11939,7 @@ struct SoulHolder {
      */
     uint32_t kind;
     /**
-     * The entity (`ENTITY`) or the player (`MENU`, `OWN_MENU`).
+     * The entity (`ENTITY`) or the player (`MENU`, `OWN_MENU`, `PLAYER`).
      */
     SoulUuid entity;
     /**
@@ -13634,6 +13678,92 @@ struct SoulAreaFeature {
 };
 
 /**
+ * Since 1.3. A structure to lay out (`structure_start`).
+ */
+struct SoulStructureSpec {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * 0.
+     */
+    uint32_t flags;
+    /**
+     * The structure's key (`minecraft:worldgen/structure`).
+     */
+    SoulStr structure;
+    /**
+     * The X of the chunk it starts in.
+     */
+    int32_t x;
+    /**
+     * The Z of that chunk.
+     */
+    int32_t z;
+};
+
+/**
+ * Since 1.3. A structure laid out (`structure_start`).
+ */
+struct SoulStructurePlan {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Bits of `structure_plan_flag`.
+     */
+    uint32_t flags;
+    /**
+     * The start's handle, for `area_structure` or `structure_release`.
+     */
+    uint64_t start;
+    /**
+     * The number of its pieces.
+     */
+    uint32_t pieces;
+    /**
+     * The lowest block of the box around them.
+     */
+    SoulBlockPos min;
+    /**
+     * The highest block of that box.
+     */
+    SoulBlockPos max;
+};
+
+/**
+ * Since 1.3. How a structure is placed on an area (`area_structure`).
+ */
+struct SoulAreaStructure {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * `area_feature_flag::DISCARD` or 0.
+     */
+    uint32_t flags;
+    /**
+     * The seed of its random.
+     */
+    int64_t seed;
+    /**
+     * Blocks the pieces are moved up (negative: down).
+     */
+    int32_t offset_y;
+    /**
+     * As `AreaFeature::block_entities_out`.
+     */
+    const SoulByteSink *block_entities_out;
+    /**
+     * As `AreaFeature::entities_out`.
+     */
+    const SoulByteSink *entities_out;
+};
+
+/**
  * Since 1.1. How far an area is (`area_generate`).
  */
 struct SoulAreaProgress {
@@ -14494,6 +14624,80 @@ struct SoulEconomyResult {
      * The balance of `account` afterwards; NaN when unknown.
      */
     double balance;
+};
+
+/**
+ * Since 1.4. A payment with a number.
+ */
+struct SoulEconomyPayment {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * One of `economy_change`.
+     */
+    uint32_t kind;
+    /**
+     * The number, which the payer chose. It counts for one economy, whoever pays there.
+     */
+    SoulUuid id;
+    /**
+     * The account.
+     */
+    SoulUuid account;
+    /**
+     * Who receives a transfer. For the other kinds the provider gets all zero, whatever
+     * the caller gave.
+     */
+    SoulUuid other;
+    /**
+     * The currency; empty: the default.
+     */
+    SoulStr currency;
+    /**
+     * The amount. The provider gets only finite ones that are not negative.
+     */
+    double amount;
+};
+
+/**
+ * Since 1.4. Payments with a number, of a plugin that is an economy provider
+ * (`economy_payments_register`). The provider keeps the numbers, the host does not. It
+ * promises:
+ *
+ * - A payment is made once. Finding the number, changing the balances and noting the
+ *   number are one step, also for two threads with the same number.
+ * - The number is saved in the same write as the balances: after a kill both are there or
+ *   neither is.
+ * - Kind, accounts, currency and amount are kept with the number, for at least 30 days.
+ *   The same number with others is refused.
+ * - A refused payment keeps no number, so it can be tried again.
+ * - A transfer is one step, or `status::UNSUPPORTED`.
+ * - A registration that is replaced or removed finishes the payments that run in it: a new
+ *   one of the same plugin works on the same books.
+ */
+struct SoulEconomyPaymentsSpec {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Passed to every function.
+     */
+    void *user;
+    /**
+     * Frees `user` when the payments go away; null: nothing to free.
+     */
+    SoulDropFn drop;
+    /**
+     * Makes a payment.
+     */
+    SoulEconomyPayFn pay;
+    /**
+     * What became of a payment.
+     */
+    SoulEconomyPaymentStateFn state;
 };
 
 /**
@@ -15522,7 +15726,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 96
+#define SOUL_EVENTS_MINOR 98
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -15861,7 +16065,7 @@ struct SoulCommands {
 /* Tier: core. */
 #define SOUL_PLAYERS_NAME "soulshale.players"
 #define SOUL_PLAYERS_MAJOR 1
-#define SOUL_PLAYERS_MINOR 35
+#define SOUL_PLAYERS_MINOR 36
 struct SoulPlayers {
     uint32_t size;
     uint16_t major;
@@ -16381,6 +16585,37 @@ struct SoulPlayers {
      * none, such as a fake player.
      */
     SoulStatus (*locale)(SoulPluginId plugin, SoulUuid player, SoulStrBuf *out);
+    /**
+     * Since 1.36. Saves the player soon, without waiting, for a plugin that must know that
+     * a change is on disk (a payment in items). Returns a number: once the event
+     * `PLAYERS_SAVED` has it or a higher one in
+     * `upto`, the player as it was at the call, or newer, survives a kill of the server.
+     *
+     * Always all worlds and players are saved together, as they are at one moment, so an
+     * item that went from a chest to the player is in one of them. The save begins after
+     * the tick and at most once a second for all plugins; calls in between share the next
+     * one and may get the same number. It works after `/save-off` too. When the disk
+     * refuses the write no event comes: the server tries again in growing steps up to 32
+     * seconds, and a later number answers for this one. Statistics, advancements and the
+     * saved data of worlds are not part of it.
+     *
+     * From any thread. What a plugin changed on the player's or chest's world before the
+     * call is saved with it, not what still waits for its turn in another world or in a
+     * task. A player that just left is saved as it left; the call does not check that the
+     * player exists. On another thread than the server's the event may come before the
+     * call returns: keep the highest `upto` and compare with it as well.
+     *
+     * With a `player-data` store of a plugin there is no save at one moment: every world
+     * and player is saved on its own, and the event comes once the worlds are written and
+     * the store took the players. A kill before it can then leave an item twice or not at all.
+     *
+     * The numbers count from 1 at each start of the server and mean nothing after it. If
+     * the server stops or is killed before the event, the plugin sees none: a stop saves
+     * everything, after a kill the change may be there or not. So keep a note of your own
+     * before the change, a mark with the player (its persistent data), and compare both
+     * at the next start.
+     */
+    SoulStatus (*save_soon)(SoulPluginId plugin, SoulUuid player, uint64_t *out);
 };
 
 /**
@@ -16560,7 +16795,7 @@ struct SoulBossBars {
 /* Tier: core. */
 #define SOUL_SERVER_NAME "soulshale.server"
 #define SOUL_SERVER_MAJOR 1
-#define SOUL_SERVER_MINOR 18
+#define SOUL_SERVER_MINOR 20
 struct SoulServer {
     uint32_t size;
     uint16_t major;
@@ -16815,6 +17050,31 @@ struct SoulServer {
      * it applies, with the next tick.
      */
     SoulStatus (*planned_restart)(SoulPluginId plugin, const SoulListSink_PlannedRestart *out);
+    /**
+     * Since 1.19. Shows `text` to whoever sits at the server's console and writes `log`
+     * everywhere else the console's lines go: `logs/latest.log`, `SERVER_LOG`, the control
+     * socket. Both are lines at level `INFO` with the plugin's id in front, and control
+     * characters are escaped as in every message. The console gets `text` also when its
+     * output goes into a pipe or a file, where something else may record it (Docker, systemd,
+     * a panel). A program that runs the server inside itself (`embed`) only gets `log`.
+     * `status::INVALID_ARGUMENT` when `log` has nothing to read in it,
+     * `status::UNSUPPORTED` when the console leaves out lines at `INFO`; nothing is shown
+     * or written then.
+     */
+    SoulStatus (*show_on_console)(SoulPluginId plugin, SoulStr text, SoulStr log);
+    /**
+     * Since 1.20. The latest performance report of a `report_kind` as a JSON object:
+     * `schema` (1 now; new fields do not raise it), `kind`, `uptime_millis` (what
+     * `Server::uptime` was when it was made) and the figures the command shows.
+     *
+     * Never waits, so it may be called anywhere. `LAG` and `PROFILE` are the last finished
+     * measurement, which a command starts. `MEMORY` returns what was gathered last and, when
+     * that is over ten seconds old, has the server gather it anew: the first call of any
+     * plugin finds none, one a moment later does. `status::NOT_FOUND` while there is no
+     * report, `status::INVALID_ARGUMENT` for an unknown kind, `status::WRONG_PHASE`
+     * while the server does not run.
+     */
+    SoulStatus (*report)(SoulPluginId plugin, uint32_t kind, SoulStrBuf *out);
 };
 
 /**
@@ -17387,7 +17647,7 @@ struct SoulAi {
 /* Tier: core. */
 #define SOUL_WORLDS_NAME "soulshale.worlds"
 #define SOUL_WORLDS_MAJOR 1
-#define SOUL_WORLDS_MINOR 29
+#define SOUL_WORLDS_MINOR 31
 struct SoulWorlds {
     uint32_t size;
     uint16_t major;
@@ -17808,6 +18068,26 @@ struct SoulWorlds {
      * `status::INVALID_ARGUMENT` when both names are the same world.
      */
     SoulStatus (*move_world)(SoulPluginId plugin, SoulStr name, SoulStr to);
+    /**
+     * Since 1.30. `respawn_position` without loading a chunk, so it never waits: the same
+     * answers while the chunks within 2 blocks (x and z) of the block of `at` are
+     * loaded, `status::NOT_LOADED` while one of them is not. Request those first
+     * (`chunks.request`).
+     */
+    SoulStatus (*respawn_position_loaded)(SoulContext *ctx, SoulWorldHandle world, const SoulLocation *at, SoulBool forced, SoulLocation *out);
+    /**
+     * Since 1.31. How long the ticks of the loaded world `world` take: the mean milliseconds
+     * of its last 100 ticks, or of those since it last rested or was loaded. 0 before the
+     * first of them and while it rests, with nobody and nothing in it. Never waits for the
+     * world's tick.
+     *
+     * Worlds can tick at the same time (`performance.tick.parallel-dimensions`) and the
+     * server works outside of them too, so the values do not add up to `mspt` of the server's
+     * information. While the server is paused they stay as they were.
+     *
+     * `status::NOT_FOUND` for a world that is not loaded.
+     */
+    SoulStatus (*tick_time)(SoulPluginId plugin, SoulWorldHandle world, double *out);
 };
 
 /**
@@ -18146,7 +18426,7 @@ struct SoulChunks {
     /**
      * Completes a capture: the chunk as Vanilla's chunk NBT, as a region file holds it (a
      * named root with an empty name, uncompressed); `status::NOT_FOUND` for a chunk
-     * that was never saved or an unknown handle. Frees the handle, also on failure. From
+     * that was never saved, an unknown handle or another plugin's. Frees the handle, also on failure. From
      * any thread but a world's owner: it may wait for storage.
      */
     /* Tier: extension. */
@@ -18261,7 +18541,8 @@ struct SoulChunks {
     /* Tier: extension. */
     SoulStatus (*capture_queued)(SoulPluginId plugin, SoulWorldHandle world, SoulItems_i64 chunks, SoulItemsMut_u64 out);
     /**
-     * Since 1.4. Frees a capture without completing it; nothing for an unknown handle.
+     * Since 1.4. Frees a capture without completing it; nothing for an unknown handle,
+     * `status::NOT_FOUND` for another plugin's.
      */
     /* Tier: extension. */
     SoulStatus (*release_capture)(SoulPluginId plugin, uint64_t capture);
@@ -18637,7 +18918,7 @@ struct SoulItems {
 /* Tier: common. */
 #define SOUL_INVENTORIES_NAME "soulshale.inventories"
 #define SOUL_INVENTORIES_MAJOR 1
-#define SOUL_INVENTORIES_MINOR 15
+#define SOUL_INVENTORIES_MINOR 16
 struct SoulInventories {
     uint32_t size;
     uint16_t major;
@@ -18672,13 +18953,16 @@ struct SoulInventories {
      */
     SoulStatus (*set_menu_slot)(SoulContext *ctx, SoulUuid player, uint32_t slot, SoulItemStack stack);
     /**
-     * Closes the player's open menu.
+     * Closes the player's open menu. Without one it closes the player's own inventory, as
+     * Vanilla's `closeContainer` does: the stack on the cursor and the crafting grid go back
+     * into the inventory, and what has no room there drops.
      */
     SoulStatus (*close_menu)(SoulContext *ctx, SoulUuid player);
     /**
      * Since 1.1. Creates a container of `size` empty slots (at most 54) that plugin menus
      * show (`MenuSpec::container`): every viewer's menu shows and changes the same slots,
-     * and they stay when the menus close. Returns its handle; it lives until released.
+     * and they stay when the menus close. Returns its handle; it lives until released and is
+     * this plugin's alone (`status::NOT_FOUND` for another one).
      */
     SoulStatus (*create_container)(SoulPluginId plugin, uint32_t size, uint64_t *out);
     /**
@@ -18852,9 +19136,9 @@ struct SoulInventories {
      * slot are equal stacks, so a plugin that keeps a copy of them reads only the slots
      * whose stamp changed. `out[0..41]` are the slots of the inventory (`container.0` to
      * `35`, the armour from the feet up, the off hand), then the cursor, the 4 slots of the
-     * crafting grid and the 27 of the ender chest; `out` may be shorter. 0 for a slot that
-     * a queued write changes (read it with `slot`). `status::INVALID_ARGUMENT` for a
-     * longer `out`.
+     * crafting grid and the 27 of the ender chest (`holder::PLAYER`); `out` may be shorter.
+     * 0 for a slot that a queued write changes (read it with `slot`).
+     * `status::INVALID_ARGUMENT` for a longer `out`.
      */
     SoulStatus (*player_stamps)(SoulContext *ctx, SoulUuid player, SoulItemsMut_u64 out);
     /**
@@ -18894,6 +19178,12 @@ struct SoulInventories {
      * which such a use leaves alone. For a dead player as `set_slot`.
      */
     SoulStatus (*change_slot)(SoulContext *ctx, SoulUuid holder, SoulStr slot, SoulItemStack stack);
+    /**
+     * Since 1.16. The type of the menu the player has open, as `INVENTORY_OPEN` names it (such as
+     * `minecraft:generic_9x3`); empty without one. A client does not tell that it opened its own
+     * inventory, so that counts as none. `status::NOT_FOUND` for a player not in this world.
+     */
+    SoulStatus (*open_menu_type)(SoulContext *ctx, SoulUuid player, SoulStrBuf *out);
 };
 
 /**
@@ -19618,16 +19908,18 @@ struct SoulMaps {
  * is unloaded, its areas are gone before its generator is.
  *
  * Since 1.2 an area can also be a copy of loaded chunks (`area_copy`), and features can be
- * planned on either kind (`area_feature`).
+ * planned on either kind (`area_feature`); since 1.3 structures too (`structure_start`,
+ * `area_structure`).
  *
- * The answers of the `area_` functions mean the same in each of them, so that a plugin can
+ * The answers of the functions for areas and structure starts mean the same in each of them, so that a plugin can
  * tell people what to do:
  *
  * - `status::UNSUPPORTED`: the server is too old for the function. Nothing else.
  * - `area_status::WORLD_UNSUPPORTED`: the server has the function, but not for this
  *   world.
- * - `status::NOT_FOUND`: the world or the area is not there (any more).
+ * - `status::NOT_FOUND`: the world, the area or the start is not there (any more).
  * - `area_status::UNKNOWN_KEY`: the world is there, the data packs have no such key.
+ * - `area_status::CANNOT_START`: a structure cannot start in the chunk; another may do.
  * - `status::LIMIT`: too much for one call; it never succeeds as it is.
  * - `area_status::BUSY`: too much together with what is open or working now; try later.
  * - `status::NOT_LOADED`: chunks or contents the call needs are missing: those of the world
@@ -19638,7 +19930,7 @@ struct SoulMaps {
 /* Tier: common. */
 #define SOUL_WORLDGEN_NAME "soulshale.worldgen"
 #define SOUL_WORLDGEN_MAJOR 1
-#define SOUL_WORLDGEN_MINOR 2
+#define SOUL_WORLDGEN_MINOR 3
 struct SoulWorldgen {
     uint32_t size;
     uint16_t major;
@@ -19758,6 +20050,66 @@ struct SoulWorldgen {
      */
     /* Tier: extension. */
     SoulStatus (*area_feature)(SoulPluginId plugin, uint64_t area, const SoulAreaFeature *spec, const SoulListSink_FeatureBlock *out);
+    /**
+     * Since 1.3. Lays out any structure of the data packs with the generator of `world`, as
+     * `/place structure` does in the chunk (`spec.x`, `spec.z`) and in every biome, and gives
+     * its box and a start for `area_structure`. Thread-safe; the world is not touched, no
+     * event fires, and `/locate` will not find it.
+     *
+     * It cannot be broken off: a village or a trial chamber takes a few milliseconds, the
+     * first use of a world's generator and very large ones of data packs longer. Call it on a
+     * thread of the plugin or in a background task, never in a tick.
+     *
+     * A start belongs to the plugin and the world and holds the structure's pieces in memory
+     * until it is placed or released, and at the latest until the plugin's `disable` or the
+     * world's unloading.
+     *
+     * `area_status::UNKNOWN_KEY` for a structure the data packs do not have,
+     * `area_status::CANNOT_START` when it cannot start in this chunk (an end city without
+     * land, a fossil without room): try another one. `area_status::WORLD_UNSUPPORTED` in a
+     * world without a built-in generator (debug worlds, plugins' generators without built-in
+     * parts) and where the built-in parts ask a plugin's generator without
+     * `crate::slots::generator_flag::AREAS` for biomes or heights. Where it has the flag,
+     * `status::WRONG_OWNER` in a plugin callback, as `area_generate`.
+     * `area_status::BUSY` beyond `area_limits::MAX_STARTS` or, where the starts need tables
+     * of their own, `area_limits::MAX_SERVER_SEEDS`. `status::NOT_FOUND` for an unknown
+     * world, `status::INVALID_ARGUMENT` for a flag or a chunk outside the world's coordinate
+     * limits, `status::ERROR` when the layout failed.
+     */
+    /* Tier: extension. */
+    SoulStatus (*structure_start)(SoulPluginId plugin, SoulWorldHandle world, const SoulStructureSpec *spec, SoulStructurePlan *out);
+    /**
+     * Since 1.3. Places a structure on a finished area of its world, on the calling thread,
+     * moved up by `spec.offset_y`, and gives each block it changed once, with its state after.
+     * The start is used up by every call, also by one that fails: lay it out again. The area
+     * keeps the changes; after an error it is unchanged. The world is not touched.
+     *
+     * The area must hold every chunk of the structure's box, moved as asked. Pieces read and
+     * decorate up to 2 chunks around it as far as the area has them: with one chunk more on
+     * each side a structure is the same as in the world. Blocks beyond the area or the
+     * world's height are dropped. The water of a moved ocean monument still ends at the world's
+     * sea level; above it the monument is dry. Mobs have their start values already.
+     *
+     * It cannot be broken off either; a woodland mansion takes some ten milliseconds. The
+     * list can be long: an empty sink is allowed, `area_read` then gives the result.
+     *
+     * `status::INVALID_ARGUMENT` for an unknown flag, a box that is not in the area, a
+     * start of another world, an `offset_y` that moves the whole box out of the world's
+     * height, and any but 0 for a structure with `structure_plan_flag::SETTLES`, which
+     * looks for the ground itself. `status::NOT_FOUND` for a start that was used or
+     * released and for an unknown area. `status::WRONG_PHASE` before the area is finished,
+     * `area_status::BUSY` while another call uses it. `status::NOT_LOADED` when the
+     * structure reads a chunk the area does not have: a larger area helps. `status::ERROR`
+     * when placing it failed.
+     */
+    /* Tier: extension. */
+    SoulStatus (*area_structure)(SoulPluginId plugin, uint64_t area, uint64_t start, const SoulAreaStructure *spec, const SoulListSink_FeatureBlock *out);
+    /**
+     * Since 1.3. Frees a structure start that is not placed. `status::NOT_FOUND` for an
+     * unknown one.
+     */
+    /* Tier: extension. */
+    SoulStatus (*structure_release)(SoulPluginId plugin, uint64_t start);
 };
 
 /**
@@ -20004,7 +20356,8 @@ struct SoulClient {
 };
 
 /**
- * Structure templates: loading, capturing, placing and saving.
+ * Structure templates: loading, capturing, placing and saving. A handle is the plugin's that
+ * got it: `status::NOT_FOUND` for another one.
  */
 /* Tier: common. */
 #define SOUL_STRUCTURES_NAME "soulshale.structures"
@@ -20255,7 +20608,7 @@ struct SoulTrim {
 /* Tier: common. */
 #define SOUL_SERVICES_NAME "soulshale.services"
 #define SOUL_SERVICES_MAJOR 1
-#define SOUL_SERVICES_MINOR 3
+#define SOUL_SERVICES_MINOR 4
 struct SoulServices {
     uint32_t size;
     uint16_t major;
@@ -20408,6 +20761,37 @@ struct SoulServices {
      * thread, never on a tick.
      */
     SoulStatus (*may_area)(SoulPluginId plugin, const SoulProtectionAreaQuery *query, SoulItemsMut_u64 denied, uint32_t *out);
+    /**
+     * Since 1.4. Adds payments with a number to the plugin's economy provider; replaces its
+     * earlier ones. They go away with the provider, also when `economy_register` replaces it.
+     * `status::DENIED` without an economy provider of the plugin.
+     */
+    SoulStatus (*economy_payments_register)(SoulPluginId plugin, const SoulEconomyPaymentsSpec *spec);
+    /**
+     * Since 1.4. `economy_change` with a number the caller chose, which makes the payment at
+     * most once: again with the same number it changes nothing and is refused with
+     * `economy_reason::ALREADY_DONE`. A refused payment leaves its number free.
+     *
+     * `economy` is the id of the plugin whose economy pays, usually the first of `providers`.
+     * Only this one is asked, for one step, also when another one answers `economy_change` by
+     * now: another economy does not know the number and would pay again.
+     *
+     * - `status::NOT_FOUND`: the plugin has no economy now. Nothing changed.
+     * - `status::UNSUPPORTED`: it has no numbers, or not for this kind. Nothing changed; the
+     *   host never makes a payment without a number instead, nor a transfer in two steps.
+     * - `status::INVALID_ARGUMENT`: a payment with this number is made and has another
+     *   kind, account, currency or amount. Nothing changed.
+     * - `UNCLEAR`: the economy failed, maybe after
+     *   the payment. Ask `economy_payment`, or pay again with the same number.
+     */
+    SoulStatus (*economy_change_once)(SoulPluginId plugin, SoulStr economy, const SoulEconomyPayment *payment, SoulEconomyResult *out);
+    /**
+     * Since 1.4. What became of the payment with the number `id` in the economy of the plugin
+     * `economy` (one of `payment_state`). `payment_state::UNKNOWN` also when that plugin
+     * has no economy now, has no numbers or fails. Providers keep numbers for at least 30
+     * days: do not ask for older ones.
+     */
+    SoulStatus (*economy_payment)(SoulPluginId plugin, SoulStr economy, SoulUuid id, uint32_t *out);
 };
 
 /**
@@ -21212,6 +21596,7 @@ struct SoulInterop {
 #define SOUL_EVENT_WHITELIST_TOGGLE 2575u
 #define SOUL_EVENT_WHITELIST_CHANGE 2576u
 #define SOUL_EVENT_SERVER_LOG 2577u
+#define SOUL_EVENT_PLAYERS_SAVED 2578u
 #define SOUL_EVENT_FIRST_CUSTOM 65536u
 
 /**
@@ -22203,6 +22588,13 @@ struct SoulInterop {
 #define SOUL_SERVER_SETTING_DEFAULT_GAME_MODE 4u
 
 /**
+ * Since 1.20. The performance reports of `Server::report`.
+ */
+#define SOUL_REPORT_KIND_LAG 0u
+#define SOUL_REPORT_KIND_PROFILE 1u
+#define SOUL_REPORT_KIND_MEMORY 2u
+
+/**
  * Properties of entities for `get` and `set` (players too; the `PLAYER_*` ones only
  * players). Flags are `value_tag::BOOL`, counts `value_tag::INT`, the others
  * `value_tag::FLOAT` unless they say otherwise; `set` converts numbers. Before 1.38
@@ -22939,6 +23331,7 @@ struct SoulInterop {
 #define SOUL_HOLDER_CONTAINER 4u
 #define SOUL_HOLDER_MENU 5u
 #define SOUL_HOLDER_OWN_MENU 6u
+#define SOUL_HOLDER_PLAYER 7u
 
 /**
  * Since 1.13. What giving stacks to a player would do (`give_outcome`), as bits.
@@ -23216,12 +23609,25 @@ struct SoulInterop {
 #define SOUL_AREA_STATUS_BUSY 13
 #define SOUL_AREA_STATUS_WORLD_UNSUPPORTED 16
 #define SOUL_AREA_STATUS_UNKNOWN_KEY 17
+#define SOUL_AREA_STATUS_CANNOT_START 18
+
+/**
+ * Since 1.3. Bits of `StructurePlan::flags`.
+ */
+#define SOUL_STRUCTURE_PLAN_FLAG_SETTLES 1u
 
 /**
  * Since 1.1. The limits of areas. An area that is beyond one by itself is never possible
  * (`crate::status::LIMIT`); one that is beyond it with the areas there are is possible
- * once some are released (`area_status::BUSY`). How many of the server's `area_generate` calls work at the
- * same time is limited too: at most half as many as it has chunk workers, at least one.
+ * once some are released (`area_status::BUSY`).
+ *
+ * The memory of all areas together is limited too, by an eighth of the server's memory
+ * limit, but at least 64 and at most 256 MiB (`area_status::BUSY`). An area counts from
+ * `area_open` with what it needs while it generates, about 9 MiB for one chunk, 24 MiB for
+ * 16 × 16 and 57 MiB for 32 × 32; finished or copied with 36 KiB per chunk.
+ *
+ * How many of the server's `area_generate` calls work at the same time is limited as well:
+ * at most half as many as it has chunk workers, at least one.
  */
 #define SOUL_AREA_LIMITS_MAX_SIDE 32u
 #define SOUL_AREA_LIMITS_MAX_OPEN 64u
@@ -23231,6 +23637,7 @@ struct SoulInterop {
 #define SOUL_AREA_LIMITS_MAX_MILLIS 1000u
 #define SOUL_AREA_LIMITS_MAX_COPY 400u
 #define SOUL_AREA_LIMITS_MAX_COPY_BLOCK_ENTITIES 4096u
+#define SOUL_AREA_LIMITS_MAX_STARTS 64u
 
 /**
  * Since 1.1. What a finished chunk of an area leaves to the live world
@@ -23442,6 +23849,15 @@ struct SoulInterop {
 #define SOUL_ECONOMY_REASON_INVALID_AMOUNT 3u
 #define SOUL_ECONOMY_REASON_LIMIT 4u
 #define SOUL_ECONOMY_REASON_FAILED 5u
+#define SOUL_ECONOMY_REASON_ALREADY_DONE 6u
+
+/**
+ * Since 1.4. What became of a payment with a number.
+ */
+#define SOUL_PAYMENT_STATE_UNKNOWN 0u
+#define SOUL_PAYMENT_STATE_NO 1u
+#define SOUL_PAYMENT_STATE_PENDING 2u
+#define SOUL_PAYMENT_STATE_SAVED 3u
 
 /**
  * Texts of an economy.

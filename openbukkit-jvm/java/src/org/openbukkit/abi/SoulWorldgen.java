@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worldgen 1.2: its constants, records and functions. */
+/** Interface soulshale.worldgen 1.3: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulWorldgen {
     private SoulWorldgen() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 2;
+    public static final int VERSION_MINOR = 3;
 
     // Constants area_flag.
     public static final int AREA_FLAG_SEED = 1;
@@ -31,6 +31,10 @@ public final class SoulWorldgen {
     public static final int AREA_STATUS_BUSY = 13;
     public static final int AREA_STATUS_WORLD_UNSUPPORTED = 16;
     public static final int AREA_STATUS_UNKNOWN_KEY = 17;
+    public static final int AREA_STATUS_CANNOT_START = 18;
+
+    // Constants structure_plan_flag.
+    public static final int STRUCTURE_PLAN_FLAG_SETTLES = 1;
 
     // Constants area_limits.
     public static final int AREA_LIMITS_MAX_SIDE = 32;
@@ -41,6 +45,7 @@ public final class SoulWorldgen {
     public static final int AREA_LIMITS_MAX_MILLIS = 1000;
     public static final int AREA_LIMITS_MAX_COPY = 400;
     public static final int AREA_LIMITS_MAX_COPY_BLOCK_ENTITIES = 4096;
+    public static final int AREA_LIMITS_MAX_STARTS = 64;
 
     // Constants area_update.
     public static final int AREA_UPDATE_MARK = 0;
@@ -88,6 +93,63 @@ public final class SoulWorldgen {
             JAVA_LONG.withName("seed"),
             ADDRESS.withName("block_entities_out"),
             ADDRESS.withName("entities_out")).withName("AreaFeature");
+    }
+
+    /** Record StructureSpec: layout, size and field offsets. */
+    public static final class StructureSpec {
+        private StructureSpec() {}
+        public static final long SIZE = 32;
+        public static final long size = 0;
+        public static final long flags = 4;
+        public static final long structure = 8;
+        public static final long x = 24;
+        public static final long z = 28;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("flags"),
+            SoulCore.Str.LAYOUT.withName("structure"),
+            JAVA_INT.withName("x"),
+            JAVA_INT.withName("z")).withName("StructureSpec");
+    }
+
+    /** Record StructurePlan: layout, size and field offsets. */
+    public static final class StructurePlan {
+        private StructurePlan() {}
+        public static final long SIZE = 48;
+        public static final long size = 0;
+        public static final long flags = 4;
+        public static final long start = 8;
+        public static final long pieces = 16;
+        public static final long min = 20;
+        public static final long max = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("flags"),
+            JAVA_LONG.withName("start"),
+            JAVA_INT.withName("pieces"),
+            SoulCore.BlockPos.LAYOUT.withName("min"),
+            SoulCore.BlockPos.LAYOUT.withName("max"),
+            MemoryLayout.paddingLayout(4)).withName("StructurePlan");
+    }
+
+    /** Record AreaStructure: layout, size and field offsets. */
+    public static final class AreaStructure {
+        private AreaStructure() {}
+        public static final long SIZE = 40;
+        public static final long size = 0;
+        public static final long flags = 4;
+        public static final long seed = 8;
+        public static final long offset_y = 16;
+        public static final long block_entities_out = 24;
+        public static final long entities_out = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("flags"),
+            JAVA_LONG.withName("seed"),
+            JAVA_INT.withName("offset_y"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("block_entities_out"),
+            ADDRESS.withName("entities_out")).withName("AreaStructure");
     }
 
     /** Record AreaProgress: layout, size and field offsets. */
@@ -144,7 +206,7 @@ public final class SoulWorldgen {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worldgen";
     public static final int MAJOR = 1;
-    public static final int MINOR = 2;
+    public static final int MINOR = 3;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -291,6 +353,51 @@ public final class SoulWorldgen {
         Native.bump();
         try {
             return (int) H_area_feature.H.invokeExact(plugin, area, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_structure_start {
+        static final MethodHandle H = Native.link(T.TABLE, "worldgen.structure_start", 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.WorldHandle.LAYOUT, ADDRESS, ADDRESS), false);
+    }
+    /** worldgen.structure_start [host] -> StructurePlan (normal). */
+    public static int structure_start(int plugin, MemorySegment world, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_structure_start.H.invokeExact(plugin, world, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_area_structure {
+        static final MethodHandle H = Native.link(T.TABLE, "worldgen.area_structure", 88, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_LONG, ADDRESS, ADDRESS), false);
+    }
+    /** worldgen.area_structure [host] -> Each<FeatureBlock> (normal). */
+    public static int area_structure(int plugin, long area, long start, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_area_structure.H.invokeExact(plugin, area, start, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_structure_release {
+        static final MethodHandle H = Native.link(T.TABLE, "worldgen.structure_release", 96, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG), false);
+    }
+    /** worldgen.structure_release [host] (normal). */
+    public static int structure_release(int plugin, long start) {
+        Native.bump();
+        try {
+            return (int) H_structure_release.H.invokeExact(plugin, start);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

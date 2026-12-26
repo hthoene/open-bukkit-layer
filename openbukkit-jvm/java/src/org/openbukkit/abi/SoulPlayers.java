@@ -8,19 +8,19 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 1.35: its constants, records and functions. */
+/** Interface soulshale.players 1.36: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulPlayers extends SoulPlayersPart1 {
     private SoulPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 35;
+    public static final int VERSION_MINOR = 36;
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 1;
-    public static final int MINOR = 35;
+    public static final int MINOR = 36;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1221,6 +1221,21 @@ public final class SoulPlayers extends SoulPlayersPart1 {
         Native.bump();
         try {
             return (int) H_locale.H.invokeExact(plugin, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_save_soon {
+        static final MethodHandle H = Native.link(T.TABLE, "players.save_soon", 616, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** players.save_soon [global] -> u64 (normal). */
+    public static int save_soon(int plugin, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_save_soon.H.invokeExact(plugin, player, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

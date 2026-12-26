@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.96, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.98, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
@@ -847,17 +847,20 @@ public abstract class SoulEventsPart4 {
     /** Record ConnectionCloseEvent: layout, size and field offsets. */
     public static final class ConnectionCloseEvent {
         private ConnectionCloseEvent() {}
-        public static final long SIZE = 64;
+        public static final long SIZE = 72;
         public static final long header = 0;
         public static final long player = 16;
         public static final long name = 32;
         public static final long address = 48;
+        public static final long joined = 64;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("player"),
             SoulCore.Str.LAYOUT.withName("name"),
-            SoulCore.Str.LAYOUT.withName("address")).withName("ConnectionCloseEvent");
+            SoulCore.Str.LAYOUT.withName("address"),
+            JAVA_INT.withName("joined"),
+            MemoryLayout.paddingLayout(4)).withName("ConnectionCloseEvent");
     }
 
     /** Record SpawnLocationEvent: layout, size and field offsets. */
@@ -1197,6 +1200,18 @@ public abstract class SoulEventsPart4 {
             SoulCore.Items.LAYOUT.withName("lines"),
             JAVA_INT.withName("dropped"),
             MemoryLayout.paddingLayout(4)).withName("ServerLogEvent");
+    }
+
+    /** Record PlayersSavedEvent: layout, size and field offsets. */
+    public static final class PlayersSavedEvent {
+        private PlayersSavedEvent() {}
+        public static final long SIZE = 24;
+        public static final long header = 0;
+        public static final long upto = 16;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("upto")).withName("PlayersSavedEvent");
     }
 
     /** Record ReloadEvent: layout, size and field offsets. */

@@ -230,6 +230,27 @@ a question changes nothing.
 You may ask on every thread. Off the main thread a question never waits for another thread, so the server
 does not hang when the main thread waits for yours.
 
+## Edits of native plugins
+
+A native world editor changes many blocks at once, without a Bukkit event for each. The layer tells these
+Java plugins about it. It costs nothing when they are not installed.
+
+- **WorldGuard** answers for a whole box at once: refused are exactly the blocks where the player may not
+  build. When it cannot answer, the whole box is refused.
+- **CoreProtect** records each changed block as removed and placed, by the player the editor names. Without
+  a player the name is `#` and the id of the editor, for example `/co rollback u:#my-editor t:1h r:#global`.
+
+CoreProtect's API takes blocks, not everything in them. A rollback brings back shulker boxes with their items,
+banners with their patterns, heads, spawners and command blocks. **It does not bring back:**
+
+- the items of chests, barrels, furnaces and other containers: they come back empty
+- the text of signs, and other data of a block
+- changes inside a container or sign whose block stays the same, containers that are only turned, and biomes:
+  they are not recorded
+
+Use the undo of the editor for these. Edits that Java plugins make themselves are not recorded this way:
+CoreProtect has its own link to WorldEdit and FastAsyncWorldEdit.
+
 ## Functions for AI agents
 
 A server owner may let an AI agent help on the server: "What does a diamond cost in the shop? Make it

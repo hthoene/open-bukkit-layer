@@ -555,6 +555,10 @@ def run_side(side, args, scenarios, stories=(), rest=True):
         until = time.time() + 60
         while (side.behave("call floor getLightFromSky") or {}).get("r") != 0 and time.time() < until:
             side.wait(0.5)
+        # The first scenario needs entities that tick and, in the Nether, chunks that load within a second.
+        until = time.time() + 60
+        while side.behave("settled") is not True and time.time() < until:
+            side.wait(0.5)
         if not args.only_fuzz and not args.no_scenarios:
             for sc in scenarios:
                 try:

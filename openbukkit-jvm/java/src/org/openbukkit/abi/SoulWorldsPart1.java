@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulWorlds} 1.31, reached through {@code SoulWorlds}. */
+/** Part 1 of the constants and records of {@link SoulWorlds} 1.32, reached through {@code SoulWorlds}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulWorldsPart1 {
     SoulWorldsPart1() {}
@@ -72,6 +72,7 @@ public abstract class SoulWorldsPart1 {
     public static final int WORLD_CREATE_FLAG_AMPLIFIED_BASE = 32;
     public static final int WORLD_CREATE_FLAG_LARGE_BIOMES_BASE = 64;
     public static final int WORLD_CREATE_FLAG_BONUS_CHEST = 128;
+    public static final int WORLD_CREATE_FLAG_REPLACE_GENERATOR = 256;
 
     // Constants world_flag.
     public static final int WORLD_FLAG_LOADED = 1;
@@ -128,7 +129,7 @@ public abstract class SoulWorldsPart1 {
     /** Record WorldCreate: layout, size and field offsets. */
     public static final class WorldCreate {
         private WorldCreate() {}
-        public static final long SIZE = 128;
+        public static final long SIZE = 144;
         public static final long size = 0;
         public static final long name = 8;
         public static final long environment = 24;
@@ -139,6 +140,7 @@ public abstract class SoulWorldsPart1 {
         public static final long spawn = 80;
         public static final long spawn_yaw = 104;
         public static final long generator_settings = 112;
+        public static final long replaces = 128;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -153,7 +155,8 @@ public abstract class SoulWorldsPart1 {
             SoulCore.Vec3.LAYOUT.withName("spawn"),
             JAVA_FLOAT.withName("spawn_yaw"),
             MemoryLayout.paddingLayout(4),
-            SoulCore.Str.LAYOUT.withName("generator_settings")).withName("WorldCreate");
+            SoulCore.Str.LAYOUT.withName("generator_settings"),
+            SoulCore.Str.LAYOUT.withName("replaces")).withName("WorldCreate");
     }
 
     /** Record WorldInfo: layout, size and field offsets. */

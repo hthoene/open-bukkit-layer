@@ -181,7 +181,7 @@ Functions per interface; `all` when the plugin reaches every function the layer 
 |---|---|---|---|
 | `commands` | core | 15 of 25 | 44 of 52 |
 | `data` | core | 20 of 30 | 50 of 52 |
-| `events` | core | 6 of 10 | 50 of 52 |
+| `events` | core | 7 of 10 | 50 of 52 |
 | `lifecycle` | core | 1 of 10 | 0 of 52 |
 | `players` | core | 60 of 77 | 48 of 52 |
 | `scheduler` | core | 4 of 5 | 31 of 52 |
@@ -192,7 +192,7 @@ Functions per interface; `all` when the plugin reaches every function the layer 
 | `audio` | common | 11 of 13 | 0 of 52 |
 | `blocks` | common | 34 of 47 | 44 of 52 |
 | `bossbars` | common | 12 of 12 | 13 of 52 |
-| `chunks` | common | 20 of 35 | 33 of 52 |
+| `chunks` | common | 23 of 35 | 33 of 52 |
 | `client` | common | 34 of 44 | 21 of 52 |
 | `entities` | common | 65 of 70 | 48 of 52 |
 | `fakeplayers` | common | 3 of 3 | 0 of 52 |
@@ -207,7 +207,7 @@ Functions per interface; `all` when the plugin reaches every function the layer 
 | `raids` | common | 4 of 4 | 0 of 52 |
 | `recipes` | common | 9 of 9 | 6 of 52 |
 | `scoreboard` | common | 22 of 22 | 11 of 52 |
-| `services` | common | 20 of 27 | 0 of 52 |
+| `services` | common | 21 of 27 | 0 of 52 |
 | `slots` | common | 3 of 7 | 0 of 52 |
 | `structures` | common | 8 of 12 | 0 of 52 |
 | `translations` | common | 0 of 7 | 0 of 52 |
@@ -511,6 +511,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `set_armed` | 22 | PluginManager.clearPlugins, PluginManager.disablePlugin, PluginManager.disablePlugins, PluginManager.enablePlugin, PluginManager.failedEnable |
 | `subscribe` | 50 | AbstractArrow.addAttributeModifier, AbstractArrow.addPassenger, AbstractArrow.addPotionEffect, AbstractArrow.addPotionEffects, AbstractArrow.addUnsavedModifiers, AbstractArrow.ageNow, AbstractArrow.attribute, AbstractArrow.checkReadable and 6435 more |
 | `take_stages` | 0 |  |
+| `unsubscribe` | 0 |  |
 
 ### `lifecycle` (core)
 
@@ -798,6 +799,8 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 |---|---|---|
 | `capture` | 0 |  |
 | `capture_nbt` | 0 |  |
+| `capture_read` | 0 |  |
+| `capture_share` | 0 |  |
 | `force_loaded` | 0 |  |
 | `is_force_loaded` | 0 |  |
 | `keep_loaded` | 0 |  |
@@ -808,6 +811,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `read` | 0 | ChunkSnapshot.empty, ChunkSnapshot.sections, ChunkSnapshot.take, World.getEmptyChunkSnapshot |
 | `read_queued` | 0 | ChunkSnapshot.empty, ChunkSnapshot.sections, ChunkSnapshot.take, World.getEmptyChunkSnapshot |
 | `refresh` | 0 |  |
+| `release_capture` | 0 |  |
 | `set_force_loaded` | 0 |  |
 | `set_inhabited_time` | 0 |  |
 | `set_ticket` | 0 |  |
@@ -1136,6 +1140,7 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `placeholder_register` | 0 |  |
 | `placeholder_unregister` | 0 |  |
 | `placeholder_value` | 0 |  |
+| `protection_area_register` | 0 |  |
 | `protection_register` | 0 |  |
 | `protection_unregister` | 0 |  |
 | `providers` | 0 |  |

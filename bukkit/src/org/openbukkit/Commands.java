@@ -299,7 +299,7 @@ final class Commands {
     private static void onMain(CommandSender who, Runnable run) {
         Runnable done = VRemoteConsole.hold(who);
         try {
-            Layer.server.scheduler.onMain(() -> {
+            Layer.server.scheduler.betweenTicks(() -> {
                 try {
                     run.run();
                 } finally {
@@ -345,10 +345,13 @@ final class Commands {
         COMMAND_LOG.info(player.getName() + " issued server command: " + line);
     }
 
-    /** A player's Bukkit command: runs on the main thread at the start of the next tick. */
+    /**
+     * A player's Bukkit command: runs on the main thread right after the packets the server handles now,
+     * with every world at hand and before the tasks of the next tick, as on Paper.
+     */
     static void runAsPlayer(VPlayer player, String line) {
         logged(player, "/" + line);
-        Layer.server.scheduler.onMain(() -> {
+        Layer.server.scheduler.betweenTicks(() -> {
             if (player.isOnline()) {
                 dispatch(player, line);
             }

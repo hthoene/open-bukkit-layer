@@ -47,9 +47,9 @@ final class PlayerRecords {
         this.others = others;
     }
 
-    /** The saved statistics of a player that is in no world; they stay as they are in its file. */
+    /** The saved statistics of a player that is in no world; they stay as they are in its record. */
     static PlayerRecords saved(UUID player) {
-        return new PlayerRecords(null, criteria -> VOfflinePlayer.savedStatistic(player, criteria));
+        return new PlayerRecords(null, criteria -> OfflineStats.get(player, criteria));
     }
 
     /** Looks whether a plugin's class file names one of the methods. */

@@ -18,6 +18,14 @@ final class FakeHost implements LayerStartSelfTest.CommandHost {
         throw new UnsupportedOperationException();
     }
 
+    /** The entities of the server for their mirrors; null for none. */
+    EntityHost entityData;
+
+    @Override
+    public EntityHost entityData() {
+        return entityData;
+    }
+
     /** Entities a new attribute was registered on, and which one ({@code null minecraft:luck}). */
     final java.util.List<String> registered = new java.util.concurrent.CopyOnWriteArrayList<>();
 

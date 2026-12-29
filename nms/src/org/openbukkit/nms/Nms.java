@@ -876,6 +876,18 @@ public final class Nms {
         Mirrors.numbered(uuid, entityId);
     }
 
+    /** Mojang's {@code Entity.setLevel}, which is not public, of an entity in no world. */
+    public static void setLevel(net.minecraft.world.entity.Entity e, net.minecraft.server.level.ServerLevel level) {
+        Fields.set(e, net.minecraft.world.entity.Entity.class, "level", level);
+    }
+
+    /** The entities only sent as packets that ride an entity of the server ({@link PacketRiders}). */
+    public static java.util.List<net.minecraft.world.entity.Entity> packetRiders(UUID uuid) {
+        net.minecraft.world.entity.Entity vehicle = Mirrors.byUuid(uuid);
+        EntityHost data = vehicle == null ? null : host.entityData();
+        return data == null ? java.util.List.of() : PacketRiders.of(vehicle, data);
+    }
+
     /** An entity was removed. */
     public static void removed(UUID uuid) {
         Mirrors.removed(uuid);

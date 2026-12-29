@@ -307,6 +307,7 @@ public abstract class VEntityCommon extends VEntityBase {
         java.util.Objects.requireNonNull(reason, "Spawn reason");
         java.util.Objects.requireNonNull(location.getWorld(), "Location has no world");
         if (removed()) PaperRefusals.ENTITY_ADD.check();
+        if (packetOnly()) return PacketEntities.spawnAt((VEntity) this, location);
         if (inWorld() && !(this instanceof VPlayer)) {
             place(location);
             return false;

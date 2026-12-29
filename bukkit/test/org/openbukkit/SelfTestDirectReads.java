@@ -147,6 +147,20 @@ final class SelfTestDirectReads {
         stats = null;
     }
 
+    /** Scoreboard tags and the name of the player in the login events, before the server has it. */
+    private static void loginValues(VPlayer player, VWorld world) {
+        player.beginLogin(world);
+        check(player.addScoreboardTag("a") && player.addScoreboardTag("b") && !player.addScoreboardTag("a"), "tags");
+        check(
+                player.removeScoreboardTag("a") && player.getScoreboardTags().equals(java.util.Set.of("b")),
+                "the tags of a login");
+        var name = net.kyori.adventure.text.Component.text("Named");
+        player.customName(name);
+        check(name.equals(player.customName()), "the name of a login");
+        player.customName(null);
+        check(player.customName() == null && player.getHealth() == 20, "and none again");
+    }
+
     @SuppressWarnings("unused")
     private static int spawnSilently(MemorySegment ctx, MemorySegment world, MemorySegment to) {
         silentSpawns++;
@@ -292,6 +306,7 @@ final class SelfTestDirectReads {
         VWorld world = (VWorld) VWorld.NEW.invokeExact(0L, "minecraft:overworld", "world");
         Layer.server.worlds = List.of(world);
         VPlayer player = VPlayer.create(world, new UUID(5, 6), "Awake");
+        VPlayer arriving = VPlayer.create(world, new UUID(9, 10), "New");
         host();
         Ctx.set(ARENA.allocate(8));
 
@@ -299,6 +314,7 @@ final class SelfTestDirectReads {
         check(world.setSpawnLocation(1, 64, 2) && silentSpawns == 1, "a spawn no client is told");
 
         offlineStatistics();
+        loginValues(arriving, world);
 
         check(Layer.server.getPauseWhenEmptyTime() == 60, "the pause of the empty server");
         pause = 5; // a native plugin

@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.108, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.109, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -479,6 +479,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int TARGET_REASON_FORGET = 6;
     public static final int TARGET_REASON_ANGER = 7;
     public static final int TARGET_REASON_PLUGIN = 8;
+    public static final int TARGET_REASON_TEMPT = 9;
 
     // Constants portal_kind.
     public static final int PORTAL_KIND_NETHER = 0;

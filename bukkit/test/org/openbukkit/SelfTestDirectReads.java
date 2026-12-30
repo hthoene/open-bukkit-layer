@@ -15,6 +15,7 @@ import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulData;
 import org.openbukkit.abi.SoulEntities;
 import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.abi.SoulScheduler;
 import org.openbukkit.abi.SoulServer;
 import org.openbukkit.abi.SoulWorlds;
 import org.openbukkit.jvm.Native;
@@ -37,6 +38,7 @@ final class SelfTestDirectReads {
     private static MemorySegment data;
     private static MemorySegment worlds;
     private static MemorySegment players;
+    private static MemorySegment scheduler;
     /** The record of statistics the server has: with what still waits to be saved. */
     private static String stats;
     /** Whether the server lists the player. */
@@ -59,7 +61,11 @@ final class SelfTestDirectReads {
                         ? server
                         : n.equals(SoulData.NAME)
                                 ? data
-                                : n.equals(SoulWorlds.NAME) ? worlds : n.equals(SoulPlayers.NAME) ? players : null;
+                                : n.equals(SoulWorlds.NAME)
+                                        ? worlds
+                                        : n.equals(SoulPlayers.NAME)
+                                                ? players
+                                                : n.equals(SoulScheduler.NAME) ? scheduler : null;
         if (t == null) return MemorySegment.NULL;
         found.reinterpret(2).set(JAVA_SHORT, 0, (short) 99);
         return t;
@@ -88,7 +94,10 @@ final class SelfTestDirectReads {
         check(record == org.openbukkit.abi.SoulSlots.PLAYER_RECORD_STATS, "the statistics");
         if (stats == null) return SoulCore.STATUS_NOT_FOUND;
         if (stats.isEmpty()) return SoulCore.STATUS_ERROR;
-        byte[] b = stats.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return sink(out, stats.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static int sink(MemorySegment out, byte[] b) throws Throwable {
         MemorySegment bytes = ARENA.allocate(SoulCore.Bytes.SIZE, 8);
         bytes.set(ADDRESS, SoulCore.Bytes.ptr, ARENA.allocateFrom(JAVA_BYTE, b));
         bytes.set(JAVA_LONG, SoulCore.Bytes.len, b.length);
@@ -98,6 +107,24 @@ final class SelfTestDirectReads {
                         sink.get(ADDRESS, SoulCore.ByteSink.write),
                         FunctionDescriptor.ofVoid(ADDRESS, SoulCore.Bytes.LAYOUT))
                 .invoke(sink.get(ADDRESS, SoulCore.ByteSink.state), bytes);
+        return SoulCore.STATUS_OK;
+    }
+
+    /** The player's data the server has. */
+    private static java.util.Map<String, Object> saved;
+
+    @SuppressWarnings("unused")
+    private static int savedData(int plugin, MemorySegment player, MemorySegment out) throws Throwable {
+        return saved == null ? SoulCore.STATUS_NOT_FOUND : sink(out, BinaryNbt.write(saved));
+    }
+
+    @SuppressWarnings("unused")
+    private static int saveData(int plugin, MemorySegment player, MemorySegment data) {
+        if (listed) return SoulCore.STATUS_WRONG_PHASE;
+        long n = data.get(JAVA_LONG, SoulCore.Bytes.len);
+        saved = new java.util.HashMap<>(saved);
+        saved.putAll(BinaryNbt.read(
+                data.get(ADDRESS, SoulCore.Bytes.ptr).reinterpret(n).toArray(JAVA_BYTE)));
         return SoulCore.STATUS_OK;
     }
 
@@ -112,8 +139,14 @@ final class SelfTestDirectReads {
         return replaced;
     }
 
+    /** This host has no ticks: the test makes the waiting changes itself. */
+    @SuppressWarnings("unused")
+    private static int schedule(int a0, MemorySegment a1, MemorySegment a2) {
+        return SoulCore.STATUS_OK;
+    }
+
     /** The statistics of a player who is not online are the server's record, whole and never an older one. */
-    private static void offlineStatistics() {
+    private static void offlineStatistics(VPlayer leaver, VWorld world) {
         var player = VOfflinePlayer.create(new UUID(7, 8), "Away");
         var jump = org.bukkit.Statistic.JUMP;
         check(player.getStatistic(jump) == 0, "a player without a record");
@@ -128,14 +161,7 @@ final class SelfTestDirectReads {
         check(
                 SelfTest.refuses(() -> player.decrementStatistic(jump, 8), IllegalArgumentException.class),
                 "no statistic below zero");
-        String before = stats;
-        listed = true;
-        check(!OfflineStats.changed(player.getUniqueId(), "minecraft.custom:minecraft.jump", v -> 1), "it leaves");
-        listed = false;
-        replaced = SoulCore.STATUS_WRONG_PHASE;
-        check(!OfflineStats.changed(player.getUniqueId(), "minecraft.custom:minecraft.jump", v -> 1), "it joins");
-        replaced = SoulCore.STATUS_OK;
-        check(stats.equals(before), "neither changes the record");
+        leavingPlayer(player, leaver, world);
         for (String unreadable : new String[] {"", "{\"stat.jump\":4}"}) {
             stats = unreadable;
             check(player.getStatistic(jump) == 0, "an unreadable record has no statistics");
@@ -145,6 +171,101 @@ final class SelfTestDirectReads {
                     "and is not written over");
         }
         stats = null;
+    }
+
+    /**
+     * Between a quit and the end of its save another thread reads what it changed, on top of what the
+     * player is saved with, and neither that save nor a join at once loses the change.
+     */
+    private static void leavingPlayer(VOfflinePlayer player, VPlayer leaver, VWorld world) {
+        var jump = org.bukkit.Statistic.JUMP;
+        UUID id = player.getUniqueId();
+        String older = "{\"stats\":{\"minecraft:custom\":{\"minecraft:jump\":5}},\"DataVersion\":4000}";
+        String last = older.replace(":5}", ":50}");
+        for (boolean rejoins : new boolean[] {false, true}) {
+            stats = older; // the last autosave
+            leaver.left = new VPlayerProps.Left(
+                    new PlayerRecords("{\"stats\":{\"minecraft.custom:minecraft.jump\":50},\"advancements\":{}}"),
+                    java.util.Map.of("a:b", 7),
+                    "{XpLevel:3}",
+                    world);
+            Layer.server.left(leaver);
+            listed = true;
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+                        check(player.getStatistic(jump) == 50, "what it is saved with");
+                        check(
+                                player.getPersistentDataContainer()
+                                                .get(
+                                                        new org.bukkit.NamespacedKey("a", "b"),
+                                                        org.bukkit.persistence.PersistentDataType.INTEGER)
+                                        == 7,
+                                "also its persistent data");
+                        player.incrementStatistic(jump, 2);
+                        check(player.getStatistic(jump) == 52, "its own change at once");
+                        check(
+                                SelfTest.refuses(
+                                        () -> player.decrementStatistic(jump, 53), IllegalArgumentException.class),
+                                "no statistic below zero");
+                    })
+                    .join();
+            check(stats.equals(older), "the server still saves it");
+            stats = last;
+            listed = false;
+            if (rejoins) {
+                replaced = SoulCore.STATUS_WRONG_PHASE;
+                check(!OfflineStats.made(id) && player.getStatistic(jump) == 52, "it joins");
+                replaced = SoulCore.STATUS_OK;
+            }
+            player.incrementStatistic(jump);
+            check(
+                    stats.equals(last.replace(":50}", ":53}")) && player.getStatistic(jump) == 53,
+                    "every change is on the last save: " + stats);
+        }
+    }
+
+    /**
+     * What a plugin loads right after a quit is what the player is saved with, so saving it later
+     * brings back nothing older; a player that is back keeps its own state.
+     */
+    private static void loadedWhileLeaving(VPlayer leaver, VWorld world) {
+        UUID id = leaver.getUniqueId();
+        for (boolean rejoins : new boolean[] {false, true}) {
+            saved = java.util.Map.of(
+                    "XpLevel", 1, "active_effects", java.util.List.of(), "Kept", 4, "Paper", 5); // the autosave
+            leaver.left = new VPlayerProps.Left(null, java.util.Map.of("a:b", 7), "{XpLevel:3}", world);
+            Layer.server.left(leaver);
+            listed = true;
+            byte[] loaded = java.util.concurrent.CompletableFuture.supplyAsync(() -> SavedPlayer.read(id))
+                    .join();
+            var state = BinaryNbt.read(loaded);
+            check(
+                    state.get("XpLevel").equals(3)
+                            && !state.containsKey("active_effects")
+                            && state.get("Paper").equals(5)
+                            && state.get("BukkitValues").equals(java.util.Map.of("a:b", 7)),
+                    "what it is saved with: " + state);
+            check(!SavedPlayer.merge(id, loaded) && saved.get("XpLevel").equals(1), "the server still saves it");
+            saved = java.util.Map.of("XpLevel", 3, "Kept", 4);
+            if (rejoins) {
+                leaver.left = null; // as its login does
+                saved = java.util.Map.of("XpLevel", 9, "Kept", 4); // its next autosave
+                check(
+                        !SavedPlayer.merge(id, loaded)
+                                && BinaryNbt.read(SavedPlayer.read(id))
+                                        .get("XpLevel")
+                                        .equals(9),
+                        "a player that is back keeps its state");
+                listed = false;
+            } else {
+                listed = false;
+                check(
+                        SavedPlayer.merge(id, loaded)
+                                && saved.get("XpLevel").equals(3)
+                                && saved.get("Kept").equals(4),
+                        "a later save has the last state: " + saved);
+            }
+        }
+        saved = null;
     }
 
     /** Scoreboard tags and the name of the player in the login events, before the server has it. */
@@ -262,6 +383,13 @@ final class SelfTestDirectReads {
                 stub("spawnSilently", FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS)));
         players = table();
         put(players, 32, stub("playerInfo", FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS)));
+        put(players, 128, stub("savedData", FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS)));
+        put(
+                players,
+                136,
+                stub(
+                        "saveData",
+                        FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Bytes.LAYOUT)));
         put(
                 players,
                 640,
@@ -275,6 +403,8 @@ final class SelfTestDirectReads {
                         "replaceRecord",
                         FunctionDescriptor.of(
                                 JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, JAVA_INT, SoulCore.Bytes.LAYOUT)));
+        scheduler = table();
+        put(scheduler, 8, stub("schedule", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS)));
         MemorySegment root = ARENA.allocate(SoulCore.HostRoot.SIZE, 8);
         root.set(
                 ADDRESS,
@@ -307,13 +437,15 @@ final class SelfTestDirectReads {
         Layer.server.worlds = List.of(world);
         VPlayer player = VPlayer.create(world, new UUID(5, 6), "Awake");
         VPlayer arriving = VPlayer.create(world, new UUID(9, 10), "New");
+        VPlayer leaver = VPlayer.create(world, new UUID(7, 8), "Away");
         host();
         Ctx.set(ARENA.allocate(8));
 
         // This host has no set_spawn, which moves the compasses of the players online.
         check(world.setSpawnLocation(1, 64, 2) && silentSpawns == 1, "a spawn no client is told");
 
-        offlineStatistics();
+        offlineStatistics(leaver, world);
+        loadedWhileLeaving(leaver, world);
         loginValues(arriving, world);
 
         check(Layer.server.getPauseWhenEmptyTime() == 60, "the pause of the empty server");

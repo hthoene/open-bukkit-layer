@@ -10,7 +10,11 @@ import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.IntUnaryOperator;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulPlayers;
@@ -26,14 +30,54 @@ import org.openbukkit.jvm.Native;
 final class OfflineStats {
     private OfflineStats() {}
 
-    /** How often a change that meets a joining or leaving player is tried again, once a tick. */
-    private static final int TRIES = 100;
-
     /** One change at a time: each replaces the whole record it read. */
     private static final Object CHANGE = new Object();
 
+    private record Change(String criteria, IntUnaryOperator by) {}
+
+    /**
+     * The changes the server does not take yet, as it saves or loads the player's live state ({@link
+     * #change}); every read has them already. Written under {@link #CHANGE}.
+     */
+    private static final Map<UUID, List<Change>> WAITING = new ConcurrentHashMap<>();
+
     /** A statistic, 0 for one the record does not name or a record nobody can read, as on Paper. */
     static int get(UUID player, String criteria) {
+        if (!WAITING.containsKey(player)) {
+            return saved(player, criteria);
+        }
+        synchronized (CHANGE) {
+            return withWaiting(player, criteria);
+        }
+    }
+
+    private static int withWaiting(UUID player, String criteria) {
+        int value = saved(player, criteria);
+        for (Change c : WAITING.getOrDefault(player, List.of())) {
+            if (c.criteria.equals(criteria)) value = c.by.applyAsInt(value);
+        }
+        return value;
+    }
+
+    /**
+     * What a player that just left is saved with, while the server still saves it: its record is the
+     * one of the last save until then. Null for every other player.
+     */
+    static VPlayerProps.Left leaving(UUID id) {
+        VPlayer player = Layer.server.leaver(id);
+        VPlayerProps.Left left = player == null ? null : player.left;
+        if (left != null && !listed(id)) {
+            player.left = left = null;
+        }
+        return left;
+    }
+
+    /** The statistic a player that leaves is saved with, else the one of its record. */
+    private static int saved(UUID player, String criteria) {
+        VPlayerProps.Left left = leaving(player);
+        if (left != null && left.records() != null) {
+            return left.records().statistic(criteria);
+        }
         JsonObject root;
         try {
             root = read(player);
@@ -47,48 +91,98 @@ final class OfflineStats {
     /**
      * Changes a statistic. While the player joins or leaves, the server refuses it, as the player's live
      * state is saved over it: then it is made as soon as that is over, on the player if it is online.
+     * Reads have it at once, as on Paper, whose record is changed when this returns.
      */
-    static void change(UUID player, String criteria, IntUnaryOperator change) {
-        if (!changed(player, criteria, change)) {
-            later(player, criteria, change, TRIES);
+    static void change(UUID player, String criteria, IntUnaryOperator by) {
+        VPlayer online;
+        synchronized (CHANGE) {
+            if (made(player) && changed(player, List.of(new Change(criteria, by)))) {
+                return;
+            }
+            online = Layer.server.players.get(player);
+            if (online == null) {
+                var _ = by.applyAsInt(withWaiting(player, criteria)); // refuses what Paper refuses
+                boolean first = !WAITING.containsKey(player);
+                WAITING.computeIfAbsent(player, p -> new CopyOnWriteArrayList<>())
+                        .add(new Change(criteria, by));
+                if (first) later(player);
+            }
         }
+        // Not under the lock: another thread waits for the world here.
+        if (online != null) online.changeStatistic(criteria, by);
     }
 
-    private static void later(UUID player, String criteria, IntUnaryOperator change, int tries) {
+    private static void later(UUID player) {
         Layer.server.scheduler.onMain(() -> {
-            try {
-                if (Layer.server.players.get(player) instanceof VPlayer online) {
-                    online.changeStatistic(criteria, change);
-                } else if (!changed(player, criteria, change)) {
-                    if (tries <= 0) throw new IllegalStateException("the server did not take it");
-                    later(player, criteria, change, tries - 1);
-                }
-            } catch (RuntimeException e) {
-                Native.log(
-                        SoulCore.LOG_LEVEL_WARN,
-                        "Could not change the statistic " + criteria + " of " + player + ": " + e.getMessage());
+            VPlayer online = Layer.server.players.get(player);
+            if (online != null) {
+                joined(online);
+            } else if (!made(player)) {
+                later(player);
             }
         });
     }
 
-    /** Whether the change is made; false while the server has the player. */
-    static boolean changed(UUID player, String criteria, IntUnaryOperator change) {
+    /** Makes the waiting changes of a player on its record; false while the server refuses them. */
+    static boolean made(UUID player) {
         synchronized (CHANGE) {
-            // Before the record is read: a player that leaves is saved until the server lets go of it, and
-            // a record read earlier would undo that save.
-            if (served() && listed(player)) {
-                return false;
-            }
-            JsonObject root;
+            List<Change> all = WAITING.get(player);
+            if (all == null) return true;
             try {
-                root = read(player);
-            } catch (IOException | JsonParseException e) {
-                throw new IllegalStateException(
-                        "Could not read the statistics of " + player + ": " + e.getMessage(), e);
+                if (!changed(player, all)) return false;
+            } catch (RuntimeException e) {
+                failed(player, e);
             }
-            root = with(root, criteria, change.applyAsInt(root == null ? 0 : value(root, criteria)));
-            return write(player, root.toString());
+            WAITING.remove(player);
+            return true;
         }
+    }
+
+    /** The player is in the world, on its thread: it takes the changes that met its join. */
+    static void joined(VPlayer player) {
+        if (!WAITING.containsKey(player.getUniqueId())) return;
+        synchronized (CHANGE) {
+            List<Change> all = WAITING.get(player.getUniqueId());
+            if (all == null) return;
+            for (Change c : all) {
+                try {
+                    player.changeStatistic(c.criteria, c.by);
+                } catch (RuntimeException e) {
+                    failed(player.getUniqueId(), e);
+                }
+            }
+            WAITING.remove(player.getUniqueId());
+        }
+    }
+
+    /** The server stops: no tick comes that would make the waiting changes. */
+    static void stop() {
+        for (UUID player : WAITING.keySet()) {
+            if (!made(player)) failed(player, new IllegalStateException("the server did not take them"));
+        }
+    }
+
+    private static void failed(UUID player, RuntimeException e) {
+        Native.log(SoulCore.LOG_LEVEL_WARN, "Could not change the statistics of " + player + ": " + e.getMessage());
+    }
+
+    /** Whether the changes are made; false while the server has the player. */
+    private static boolean changed(UUID player, List<Change> changes) {
+        // Before the record is read: a player that leaves is saved until the server lets go of it, and
+        // a record read earlier would undo that save.
+        if (served() && listed(player)) {
+            return false;
+        }
+        JsonObject root;
+        try {
+            root = read(player);
+        } catch (IOException | JsonParseException e) {
+            throw new IllegalStateException("Could not read the statistics of " + player + ": " + e.getMessage(), e);
+        }
+        for (Change c : changes) {
+            root = with(root, c.criteria, c.by.applyAsInt(root == null ? 0 : value(root, c.criteria)));
+        }
+        return write(player, root.toString());
     }
 
     private static boolean served() {

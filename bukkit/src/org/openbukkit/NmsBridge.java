@@ -1123,29 +1123,12 @@ final class NmsBridge extends NmsWorldHost {
 
     @Override
     public byte[] playerData(UUID player) {
-        var s = Native.scratch();
-        int status = SoulPlayers.saved_data(Native.plugin, s.uuid(player), Native.sink(s));
-        if (status == SoulCore.STATUS_NOT_FOUND) {
-            return null;
-        }
-        Ctx.check(status, "saved_data");
-        return Native.sunkBytes();
+        return SavedPlayer.read(player);
     }
 
     @Override
     public boolean savePlayerData(UUID player, byte[] nbt) {
-        var s = Native.scratch();
-        MemorySegment data = s.alloc(Math.max(nbt.length, 1));
-        MemorySegment.copy(nbt, 0, data, JAVA_BYTE, 0, nbt.length);
-        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
-        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, SoulCore.Bytes.len, nbt.length);
-        int status = SoulPlayers.save_data(Native.plugin, s.uuid(player), bytes);
-        if (status == SoulCore.STATUS_WRONG_PHASE) {
-            return false;
-        }
-        Ctx.check(status, "save_data");
-        return true;
+        return SavedPlayer.merge(player, nbt);
     }
 
     // ----- Inventories and menus of plugins (#369)

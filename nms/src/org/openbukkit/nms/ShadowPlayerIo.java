@@ -37,8 +37,18 @@ final class ShadowPlayerIo extends PlayerDataStorage {
             return Optional.empty();
         }
         try {
-            return Optional.of(
-                    NbtIo.read(new DataInputStream(new ByteArrayInputStream(nbt)), NbtAccounter.unlimitedHeap()));
+            CompoundTag data =
+                    NbtIo.read(new DataInputStream(new ByteArrayInputStream(nbt)), NbtAccounter.unlimitedHeap());
+            // As in Paper's files: plugins (OpenInv) look for the player's world by its UUID and take a
+            // player without one for a player whose world is gone. Soulshale's files name the dimension.
+            var dimension = org.bukkit.NamespacedKey.fromString(data.getStringOr("Dimension", "minecraft:overworld"));
+            if (dimension != null
+                    && Nms.host().bukkitServer() instanceof org.bukkit.Server server
+                    && server.getWorld(dimension) instanceof org.bukkit.World world) {
+                data.putLong("WorldUUIDMost", world.getUID().getMostSignificantBits());
+                data.putLong("WorldUUIDLeast", world.getUID().getLeastSignificantBits());
+            }
+            return Optional.of(data);
         } catch (IOException e) {
             Nms.host().log(NmsHost.WARN, "Cannot read the player data of " + nameAndId.name() + ": " + e);
             return Optional.empty();
@@ -50,10 +60,15 @@ final class ShadowPlayerIo extends PlayerDataStorage {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, player.registryAccess());
         player.saveWithoutId(output);
         CompoundTag data = output.buildResult();
-        // Mojang leaves them out when empty, and a key left out keeps what the file has: worn items
-        // a plugin took would stay there.
-        if (!data.contains("equipment")) data.put("equipment", new CompoundTag());
-        if (!data.contains("active_effects")) data.put("active_effects", new ListTag());
+        // Mojang leaves these out when there is nothing, and a key left out keeps what the file has: the
+        // last worn item, effect or shoulder parrot a plugin took would stay there. RootVehicle and
+        // ender_pearls stay on purpose: a loaded offline player never has them.
+        for (String key : new String[] {"equipment", "ShoulderEntityLeft", "ShoulderEntityRight"}) {
+            if (!data.contains(key)) data.put(key, new CompoundTag());
+        }
+        for (String key : new String[] {"active_effects", "Tags"}) {
+            if (!data.contains(key)) data.put(key, new ListTag());
+        }
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try {
             NbtIo.write(data, new DataOutputStream(bytes));

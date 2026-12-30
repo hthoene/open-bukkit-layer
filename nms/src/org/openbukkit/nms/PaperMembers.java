@@ -150,6 +150,17 @@ public final class PaperMembers {
         return chunkNow(level, x, z);
     }
 
+    /** Paper's {@code AbstractContainerMenu.broadcastCarriedItem()}: the client gets the stack on its cursor, changed or not. */
+    public static void broadcastCarriedItem(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+        Class<?> type = net.minecraft.world.inventory.AbstractContainerMenu.class;
+        net.minecraft.world.item.ItemStack carried = menu.getCarried().copy();
+        ((net.minecraft.world.inventory.RemoteSlot) Fields.get(menu, type, "remoteCarried")).force(carried);
+        var synchronizer = (net.minecraft.world.inventory.ContainerSynchronizer) Fields.get(menu, type, "synchronizer");
+        if (synchronizer != null) {
+            synchronizer.sendCarriedChange(menu, carried);
+        }
+    }
+
     /** Paper's {@code BlockGetter.getBlockStateIfLoaded(pos)}: null where no chunk is loaded. */
     public static BlockState blockStateIfLoaded(BlockGetter getter, BlockPos pos) {
         if (getter instanceof Level level && chunkIfLoaded(level, pos) == null) {

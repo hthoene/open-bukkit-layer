@@ -329,6 +329,13 @@ final class SelfTestChat {
         check(Ctx.callbackAddress() == callback, "this thread's callback is untouched");
         HandlerList.unregisterAll(listener);
 
+        // Its player quit before the layer heard of it.
+        MemorySegment late = said(all.get(1), all, receives, new byte[0]);
+        Layer.server.players.remove(all.get(1).getUniqueId());
+        chatThread(late).join();
+        Layer.server.players.put(all.get(1).getUniqueId(), all.get(1));
+        check(late.get(JAVA_INT, SoulCore.EventHeader.cancelled) == 1, "a message no listener saw is dropped");
+
         // The synchronous chat events wait for the main thread; when the server stops before, their
         // listeners cannot refuse the message, so nobody gets it.
         Layer.server.pluginManager.registerEvent(

@@ -1739,6 +1739,10 @@ synchronization:
     attributes: true
 """
 
+# The first bot loads much of the plugin and holds the server's tick for seconds on a busy machine:
+# the steps after it count from the moment it is there. How long that took is in the report.
+VEXBOT_SPAWN = ("timed 60 a /vexbot spawn ScenBot ~ 'ScenBot' spawned at", "wait 6")
+
 FLOWS = [
     # A listener reads back what it just changed on an entity, itself and in a thread it waits for;
     # and what calls off the main thread that Paper refuses answer. What is left after a refusal
@@ -1765,7 +1769,7 @@ FLOWS = [
         "log enable (?i)error enabling|NoClassDefFoundError|NoSuchMethodError|threw exception",
         "con fill -12 199 -12 20 199 20 stone", "con fill -12 200 -12 20 203 20 air",
         "con gamemode survival pt00001", "con tp pt00001 14.5 200 0.5",
-        "a /vexbot spawn ScenBot", "wait 6", "probe watch bot ScenBot", "con give ScenBot diamond 3",
+        *VEXBOT_SPAWN, "probe watch bot ScenBot", "con give ScenBot diamond 3",
         "a /vexbot attack pt00001 ScenBot", "wait 12", "probe fought bot_result",
         "con damage ScenBot 4 minecraft:player_attack by pt00001", "wait 2",
         "con damage ScenBot 1000 minecraft:player_attack by pt00001", "wait 4", "probe died bot_result",
@@ -1775,18 +1779,18 @@ FLOWS = [
     # is there twice after it was removed (VexBot empties a bot that comes back) and after a restart.
     {"name": "Flow: VexBot bot items", "plugins": ["VexBot"], "mask": NUMBERS, "drop": [r"stats server"], "steps": [
         "con fill -12 199 -12 20 199 20 stone", "con fill -12 200 -12 20 203 20 air", "con tp pt00001 14.5 200 14.5",
-        "con tp pt00000 -10.5 200 0.5", "a /vexbot spawn ScenBot", "wait 6", "probe watch bot ScenBot",
+        "con tp pt00000 -10.5 200 0.5", *VEXBOT_SPAWN, "probe watch bot ScenBot",
         "con give ScenBot golden_apple 5", "con give ScenBot snowball 5", "con give ScenBot bow",
         "con give ScenBot arrow 10", "con give ScenBot diamond 7", "con give ScenBot iron_helmet",
         "a /vexbot control ScenBot look 90 -20",
-        "a /vexbot control ScenBot hotbar 1", "a /vexbot control ScenBot use continuous", "wait 1.4",
+        "a /vexbot control ScenBot hotbar 1", "a /vexbot control ScenBot use continuous", "await 10 bot_result ~ GOLDEN_APPLE x4",
         "a /vexbot control ScenBot use stop", "wait 1", "probe ate bot_result",
         "a /vexbot control ScenBot hotbar 2", "a /vexbot control ScenBot use once", "wait 1", "probe threw bot_result",
         "a /vexbot control ScenBot hotbar 3", "a /vexbot control ScenBot use continuous", "wait 1",
         "a /vexbot control ScenBot use stop", "wait 1", "probe shot bot_result",
         "a /vexbot control ScenBot hotbar 5", "a /vexbot control ScenBot drop once", "wait 1", "probe drop bot_result",
-        "a /vexbot kill ScenBot", "wait 2", "a /vexbot spawn ScenBot", "wait 6", "probe back bot_result",
-        "restart", "probe again bot ScenBot", "a /vexbot spawn ScenBot", "wait 6", "probe restarted bot_result",
+        "a /vexbot kill ScenBot", "wait 2", *VEXBOT_SPAWN, "probe back bot_result",
+        "restart", "probe again bot ScenBot", *VEXBOT_SPAWN, "probe restarted bot_result",
         "log ticks (?i)threw exception|tick crashed",
     ]},
     # Effects a command and a plugin give such a bot (VexBot: ServerPlayer.addEffect), its own
@@ -1794,7 +1798,7 @@ FLOWS = [
     {"name": "Flow: VexBot bot rules", "plugins": ["VexBot"], "mask": NUMBERS, "drop": [r"stats server"], "steps": [
         "con fill -12 199 -12 60 199 20 stone", "con fill -12 200 -12 60 205 20 air",
         "con gamemode creative pt00001", "con tp pt00001 -10.5 200 -10.5",
-        "a /vexbot spawn ScenBot", "wait 6",
+        *VEXBOT_SPAWN,
         "probe watch bot ScenBot", "probe walk_plain bot_walk", "wait 2", "probe plain bot_effects",
         "con effect give ScenBot speed 60 4", "con effect give ScenBot jump_boost 60 2",
         "wait 1", "probe walk_fast bot_walk", "wait 2", "probe given bot_effects",
@@ -1807,7 +1811,7 @@ FLOWS = [
         "con execute at ScenBot run summon arrow ~ ~4 ~ {Motion:[0.0,-1.0,0.0]}", "wait 2", "probe arrow bot_hits",
         "con give ScenBot diamond 7", "con give ScenBot iron_helmet", "wait 1", "probe filled bot_result",
         "con kick ScenBot bye", "wait 1", "run kicked list", "wait 6", "run later list", "probe kicked bot_result",
-        "a /vexbot spawn ScenBot", "wait 6", "run back list", "probe back bot_result",
+        *VEXBOT_SPAWN, "run back list", "probe back bot_result",
         "log ticks (?i)threw exception|tick crashed",
     ]},
     # The full setup wizard creates a new plot world; then a plot is claimed and built on.
@@ -2024,7 +2028,9 @@ FLOWS = [
         "con execute in minecraft:the_nether run tp Al00001 0.5 200 0.5", "con execute in minecraft:the_end run tp Zed00001 0.5 200 0.5",
         "wait 4", "tablist worlds", "con execute in minecraft:overworld run tp Al00001 0.5 200 0.5", "wait 4", "tablist world_back",
         "con gamemode spectator pt00002", "wait 2", "tablist spectator", "con gamemode creative pt00002", "wait 2",
-        "con tab reload", "wait 5", "tablist reloaded", "view reloaded_teams",
+        "con tab reload", "wait 5", "tablist reloaded",
+        # The dragon's bar comes once the End's chunks around it are loaded.
+        "await 60 dragon_bar ~ Zed00001", "view reloaded_teams",
     ]},
     # The same with other settings of TAB's sorting, each after a reload: the missing group listed,
     # names without case, names from Z to A, and TAB's teams switched off and on again. Without its

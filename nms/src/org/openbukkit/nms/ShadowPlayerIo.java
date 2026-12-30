@@ -8,6 +8,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.Optional;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.players.NameAndId;
@@ -48,9 +49,14 @@ final class ShadowPlayerIo extends PlayerDataStorage {
     public void save(Player player) {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, player.registryAccess());
         player.saveWithoutId(output);
+        CompoundTag data = output.buildResult();
+        // Mojang leaves them out when empty, and a key left out keeps what the file has: worn items
+        // a plugin took would stay there.
+        if (!data.contains("equipment")) data.put("equipment", new CompoundTag());
+        if (!data.contains("active_effects")) data.put("active_effects", new ListTag());
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try {
-            NbtIo.write(output.buildResult(), new DataOutputStream(bytes));
+            NbtIo.write(data, new DataOutputStream(bytes));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

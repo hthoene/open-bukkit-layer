@@ -149,8 +149,7 @@ public abstract class VServer extends VServerWorlds {
         long now = System.nanoTime();
         pending.values().removeIf(e -> now - e.since() > PENDING_NANOS);
         pending.put(id, new Pending(p, now));
-        VPlayer before = leavers.get(id);
-        if (before != null) before.left = null; // it was saved, or it could not come back
+        SavedPlayer.closed(id);
         return p;
     }
 
@@ -209,6 +208,7 @@ public abstract class VServer extends VServerWorlds {
         connectOrder.add(p);
         p.endLogin();
         OfflineStats.joined(p);
+        SavedPlayer.joined(id);
         offline.remove(id);
         offline.put(id, VOfflinePlayer.create(id, name));
         NmsMode.joined(id);

@@ -1173,7 +1173,9 @@ REMOVED = (
     ("lost-item_frame", "item_frame 8.5 230 8.5 {Facing:3b}", 6),
     ("spit-in-water", "llama_spit 6.5 200.5 6.5", 1),
     *((f"{kind}-in-water", f"{kind} 6.5 200.5 6.5 {data}", 1) for kind, data in (
-        ("fireball", ""), ("small_fireball", ""), ("dragon_fireball", ""), ("wither_skull", ""), ("wind_charge", ""), ("shulker_bullet", ""), ("eye_of_ender", ""))),
+        ("fireball", ""), ("small_fireball", ""), ("dragon_fireball", ""), ("wither_skull", ""), ("wind_charge", ""), ("shulker_bullet", ""))),
+    # It lives 80 ticks: well before its end.
+    ("eye_of_ender-in-water", "eye_of_ender 6.5 200.5 6.5", 0.5),
     ("spit-in-stone", "llama_spit 6.5 199.5 6.5", 1),
     ("ominous-spawner", "ominous_item_spawner 8.5 204 8.5 {spawn_item_after_ticks:3l,item:{id:stone}}", 1),
 )
@@ -1449,7 +1451,9 @@ SCENARIOS = [
         "bh call playerA setCanPickupItems false",
         survival(), "bh call playerB teleport 0.5,120,0.5,world_nether", "con kill @e[type=item]", "bh call playerInventory clear",
         give("GOLD_INGOTx5", 3), *first, "wait 0.5",
-        inside(event, "playerA setHealth 0", "playerA isDead", "playerInventory getItem 3", *more), does, "wait 1", "bh death count",
+        inside(event, "playerA setHealth 0", "playerA isDead", "playerInventory getItem 3", *more,
+               # not the damage of the world's own mobs, which comes first by chance
+               at="pt00000" if how == "damage" else None), does, "wait 1", "bh death count",
         "con kill @e[type=item]", "bh call playerInventory clear",
         "bh call playerA setCanPickupItems true"]}
       for how, event, first, does, more in (

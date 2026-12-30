@@ -434,6 +434,7 @@ final class ScenarioProbe implements CommandExecutor {
                 bot = new BotProbe(plugin, a[0]);
                 yield "started";
             }
+            case "dragon_bar" -> dragonBar();
             case "bot_result" -> bot.result();
             case "bot_effects" -> bot.effects();
             case "bot_hits" -> bot.hits();
@@ -587,6 +588,16 @@ final class ScenarioProbe implements CommandExecutor {
         out.put("scale_added", after == null ? null : after.getBaseValue());
         added.remove();
         return out;
+    }
+
+    /** Who sees the bar of the End's dragon. */
+    private static List<String> dragonBar() {
+        return Bukkit.getWorlds().stream()
+                .filter(w -> w.getEnderDragonBattle() != null)
+                .flatMap(w -> w.getEnderDragonBattle().getBossBar().getPlayers().stream())
+                .map(Player::getName)
+                .sorted()
+                .toList();
     }
 
     private static Object player(String name) {

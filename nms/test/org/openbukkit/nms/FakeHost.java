@@ -29,6 +29,9 @@ final class FakeHost implements LayerStartSelfTest.CommandHost {
     /** The player data plugins saved last. */
     byte[] savedPlayer;
 
+    /** The keys that left the data with it. */
+    java.util.List<String> goneKeys;
+
     /** What every player's data is; null for none. */
     byte[] storedPlayer;
 
@@ -38,8 +41,9 @@ final class FakeHost implements LayerStartSelfTest.CommandHost {
     }
 
     @Override
-    public boolean savePlayerData(java.util.UUID player, byte[] nbt) {
+    public boolean savePlayerData(java.util.UUID player, byte[] nbt, java.util.List<String> gone) {
         savedPlayer = nbt;
+        goneKeys = gone;
         return true;
     }
 

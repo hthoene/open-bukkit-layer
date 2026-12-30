@@ -173,7 +173,7 @@ public final class SelfTest {
         fakePlayers(host, level);
         fakePlayersLater(host, level);
         PacketRidersSelfTest.run(host, level, Nms.player(uuid));
-        lastWornItemTaken(host, npc);
+        OfflineSaveSelfTest.run(host, npc);
         bukkitKeysSaved(host, npc);
         carriedItemSent(npc);
         LeftPlayerSelfTest.run(host, npc);
@@ -358,29 +358,6 @@ public final class SelfTest {
         check(
                 values.equals(saved.get("BukkitValues")) && saved.getIntOr("Bukkit.MaxAirSupply", 0) == 450,
                 "plugins' data of a saved offline player: " + saved.keySet());
-    }
-
-    /** A plugin that takes the last worn item of an offline player: the save names the worn items as none. */
-    private static void lastWornItemTaken(FakeHost host, ServerPlayer offline) throws java.io.IOException {
-        for (boolean worn : new boolean[] {true, false}) {
-            offline.setItemSlot(
-                    net.minecraft.world.entity.EquipmentSlot.HEAD,
-                    worn
-                            ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET)
-                            : net.minecraft.world.item.ItemStack.EMPTY);
-            Nms.playerIo().save(offline);
-            var saved = net.minecraft.nbt.NbtIo.read(
-                    new java.io.DataInputStream(new java.io.ByteArrayInputStream(host.savedPlayer)),
-                    net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-            check(
-                    saved.contains("equipment")
-                            && saved.getCompoundOrEmpty("equipment").contains("head") == worn,
-                    "worn items of a saved offline player: " + saved.get("equipment"));
-            check(
-                    java.util.stream.Stream.of("ShoulderEntityLeft", "ShoulderEntityRight", "active_effects", "Tags")
-                            .allMatch(saved::contains),
-                    "what an offline player has none of is saved as none: " + saved.keySet());
-        }
     }
 
     /**

@@ -141,12 +141,15 @@ final class SelfTestDirectReads {
 
     @SuppressWarnings("unused")
     private static int replaceRecord(int plugin, MemorySegment player, int record, MemorySegment data) {
-        if (replaced == SoulCore.STATUS_OK) {
-            long n = data.get(JAVA_LONG, SoulCore.Bytes.len);
-            stats = new String(
-                    data.get(ADDRESS, SoulCore.Bytes.ptr).reinterpret(n).toArray(JAVA_BYTE),
-                    java.nio.charset.StandardCharsets.UTF_8);
+        byte[] nbt = data.get(ADDRESS, SoulCore.Bytes.ptr)
+                .reinterpret(data.get(JAVA_LONG, SoulCore.Bytes.len))
+                .toArray(JAVA_BYTE);
+        if (record == org.openbukkit.abi.SoulSlots.PLAYER_RECORD_DATA) {
+            if (listed || joins) return SoulCore.STATUS_WRONG_PHASE;
+            saved = BinaryNbt.read(nbt);
+            return SoulCore.STATUS_OK;
         }
+        if (replaced == SoulCore.STATUS_OK) stats = new String(nbt, java.nio.charset.StandardCharsets.UTF_8);
         return replaced;
     }
 
@@ -260,7 +263,7 @@ final class SelfTestDirectReads {
                 leaver.left = null; // as its login does
                 saved = java.util.Map.of("XpLevel", 9, "Kept", 4); // its next autosave
                 check(
-                        !SavedPlayer.merge(id, loaded)
+                        !SavedPlayer.merge(id, loaded, List.of())
                                 && BinaryNbt.read(SavedPlayer.read(id))
                                         .get("XpLevel")
                                         .equals(9),
@@ -269,7 +272,7 @@ final class SelfTestDirectReads {
             } else {
                 listed = false;
                 check(
-                        SavedPlayer.merge(id, loaded)
+                        SavedPlayer.merge(id, loaded, List.of())
                                 && saved.get("XpLevel").equals(3)
                                 && saved.get("Kept").equals(4),
                         "a later save has the last state: " + saved);
@@ -309,8 +312,14 @@ final class SelfTestDirectReads {
         UUID id = leaver.getUniqueId();
         leaves(leaver, world);
         java.util.concurrent.CompletableFuture.runAsync(() -> {
-                    check(SavedPlayer.merge(id, level(5)) && savedLevel(id).equals(5), "read back at once");
-                    check(SavedPlayer.merge(id, level(6)) && savedLevel(id).equals(6), "a second plugin's is the last");
+                    check(
+                            SavedPlayer.merge(id, level(5), List.of())
+                                    && savedLevel(id).equals(5),
+                            "read back at once");
+                    check(
+                            SavedPlayer.merge(id, level(6), List.of())
+                                    && savedLevel(id).equals(6),
+                            "a second plugin's is the last");
                 })
                 .join();
         check(saved.get("XpLevel").equals(1) && !SavedPlayer.closed(id), "the server still saves it");
@@ -318,40 +327,54 @@ final class SelfTestDirectReads {
         check(SavedPlayer.closed(id) && saved.get("XpLevel").equals(6), "after the server's save: " + saved);
         check(saved.get("Kept").equals(4) && leaver.left == null, "the rest of the record stays");
         joins = true;
-        check(!SavedPlayer.merge(id, level(7)) && saved.get("XpLevel").equals(6), "a player that joins refuses it");
+        check(
+                !SavedPlayer.merge(id, level(7), List.of())
+                        && saved.get("XpLevel").equals(6),
+                "a player that joins refuses it");
         joins = false;
 
         leaves(leaver, world);
-        SavedPlayer.merge(id, level(5));
+        SavedPlayer.merge(id, level(5), List.of());
         serverSaves();
-        check(SavedPlayer.merge(id, level(6)) && saved.get("XpLevel").equals(6), "a later save stays the last");
+        check(
+                SavedPlayer.merge(id, level(6), List.of())
+                        && saved.get("XpLevel").equals(6),
+                "a later save stays the last");
         check(SavedPlayer.closed(id) && saved.get("XpLevel").equals(6), "and nothing follows it: " + saved);
 
         leaves(leaver, world);
-        SavedPlayer.merge(id, level(5));
+        SavedPlayer.merge(id, level(5), List.of("Kept", "Never"));
+        check(!BinaryNbt.read(SavedPlayer.read(id)).containsKey("Kept"), "a key that leaves is read as gone");
+        serverSaves();
+        check(
+                SavedPlayer.closed(id) && saved.equals(java.util.Map.of("XpLevel", 5)),
+                "and is gone after the save: " + saved);
+
+        leaves(leaver, world);
+        SavedPlayer.merge(id, level(5), List.of());
         serverSaves();
         check(savedLevel(id).equals(5) && saved.get("XpLevel").equals(5), "a read makes it too: " + saved);
 
         leaves(leaver, world);
-        SavedPlayer.merge(id, level(5));
+        SavedPlayer.merge(id, level(5), List.of());
         serverSaves();
         SavedPlayer.joined(leaver);
         check(saved.get("XpLevel").equals(3) && warnings.size() == 1, "one that missed the join is told: " + warnings);
 
         leaves(leaver, world);
-        SavedPlayer.merge(id, level(5));
+        SavedPlayer.merge(id, level(5), List.of());
         serverSaves();
         failing = true;
         check(SavedPlayer.closed(id) && warnings.size() == 1, "a save that fails is told: " + warnings);
         failing = false;
 
         leaves(leaver, world);
-        SavedPlayer.merge(id, level(5));
+        SavedPlayer.merge(id, level(5), List.of());
         serverSaves();
         SavedPlayer.stop();
         check(saved.get("XpLevel").equals(5) && warnings.isEmpty(), "a stop makes it: " + saved);
         leaves(leaver, world);
-        check(!SavedPlayer.merge(id, level(5)), "nothing is kept after a stop");
+        check(!SavedPlayer.merge(id, level(5), List.of()), "nothing is kept after a stop");
         serverSaves();
         leaver.left = null;
         saved = null;

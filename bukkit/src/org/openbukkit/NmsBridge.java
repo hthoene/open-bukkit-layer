@@ -636,6 +636,11 @@ final class NmsBridge extends NmsWorldHost {
     }
 
     @Override
+    public boolean loadChunk(String dimension, int x, int z) {
+        return world(dimension).getChunkAt(x, z).isLoaded();
+    }
+
+    @Override
     public double[] border(String dimension) {
         org.bukkit.WorldBorder b = world(dimension).getWorldBorder();
         org.bukkit.Location center = b.getCenter();
@@ -1130,13 +1135,13 @@ final class NmsBridge extends NmsWorldHost {
     }
 
     @Override
-    public boolean savePlayerData(UUID player, byte[] nbt) {
-        return SavedPlayer.merge(player, nbt);
+    public boolean savePlayerData(UUID player, byte[] nbt, List<String> gone) {
+        return SavedPlayer.merge(player, nbt, gone);
     }
 
     @Override
-    public boolean playerFileReplaced(UUID player, byte[] nbt) {
-        return SavedPlayer.replaced(player, nbt);
+    public boolean playerFileReplaced(UUID player, byte[] nbt, List<String> gone) {
+        return SavedPlayer.replaced(player, nbt, gone);
     }
 
     @Override

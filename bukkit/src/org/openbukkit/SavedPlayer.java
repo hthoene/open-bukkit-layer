@@ -14,13 +14,17 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.abi.SoulSlots;
 import org.openbukkit.jvm.Native;
 
 /** The saved data of a player as uncompressed NBT with a named root, in the current format. */
 final class SavedPlayer {
     private SavedPlayer() {}
 
-    /** Orders the saves of plugins and their end. Under it nothing waits for a file: worlds take it too. */
+    /**
+     * Orders the saves of plugins and their end. Worlds take it too: under it, only a change with
+     * keys that leave the data reads the player's file.
+     */
     private static final Object SAVES = new Object();
 
     /**
@@ -28,7 +32,16 @@ final class SavedPlayer {
      * them, and its own save would undo them. They follow that save ({@link #closed}); every read has
      * them already. Changed under {@link #SAVES}.
      */
-    private static final Map<UUID, List<byte[]>> WAITING = new ConcurrentHashMap<>();
+    private static final Map<UUID, List<Change>> WAITING = new ConcurrentHashMap<>();
+
+    /** Top-level keys of a player's data that replace those it has, and keys that leave it. */
+    private record Change(byte[] nbt, List<String> gone) {
+        /** Makes it in {@code data}. */
+        void in(Map<String, Object> data) {
+            data.keySet().removeAll(gone);
+            data.putAll(BinaryNbt.read(nbt));
+        }
+    }
 
     /** The server took what waited for the last time ({@link #stop}). */
     private static boolean stopped;
@@ -54,7 +67,7 @@ final class SavedPlayer {
     /** The data of a player the server still saves; null for every other one. */
     private static Map<String, Object> leaving(UUID player) {
         VPlayerProps.Left left;
-        List<byte[]> later;
+        List<Change> later;
         synchronized (SAVES) {
             settled(player);
             left = OfflineStats.leaving(player);
@@ -68,8 +81,8 @@ final class SavedPlayer {
         for (String key : SERVER_KEYS) {
             if (last.get(key) instanceof Object value) data.putIfAbsent(key, value);
         }
-        for (byte[] nbt : later) {
-            data.putAll(BinaryNbt.read(nbt));
+        for (Change change : later) {
+            change.in(data);
         }
         return data;
     }
@@ -85,18 +98,19 @@ final class SavedPlayer {
     }
 
     /**
-     * Replaces the top-level keys of an offline player's data by those of {@code nbt}, for one that is
-     * still being saved right after that save. False when the player is online or joins, or the server
-     * has stopped.
+     * Replaces the top-level keys of an offline player's data by those of {@code nbt} and removes the
+     * keys {@code gone}, for one that is still being saved right after that save. False when the player
+     * is online or joins, or the server has stopped.
      */
-    static boolean merge(UUID player, byte[] nbt) {
+    static boolean merge(UUID player, byte[] nbt, List<String> gone) {
+        Change change = new Change(nbt, gone);
         synchronized (SAVES) {
             // Twice: the server may let go of the player between its refusal and the look at it.
             for (int i = 0; i < 2; i++) {
-                if (settled(player) && store(player, nbt)) return true;
+                if (settled(player) && store(player, change)) return true;
                 if (!stopped && OfflineStats.leaving(player) != null) {
-                    List<byte[]> all = WAITING.computeIfAbsent(player, p -> new ArrayList<>());
-                    all.add(nbt);
+                    List<Change> all = WAITING.computeIfAbsent(player, p -> new ArrayList<>());
+                    all.add(change);
                     if (all.size() == 1) later(player);
                     return true;
                 }
@@ -112,8 +126,8 @@ final class SavedPlayer {
      * A plugin replaces the player's file itself ({@code NmsHost.playerFileReplaced}). True when the
      * server took the data: a save of the player it may still write would undo a change of the file.
      */
-    static boolean replaced(UUID player, byte[] nbt) {
-        if (merge(player, nbt)) return true;
+    static boolean replaced(UUID player, byte[] nbt, List<String> gone) {
+        if (merge(player, nbt, gone)) return true;
         if (!Layer.server.players.containsKey(player) && Layer.server.joining(player) != null) REPLACED.add(player);
         return false;
     }
@@ -138,7 +152,7 @@ final class SavedPlayer {
 
     /** Whether no save waits any more, after trying to make them in their order. */
     private static boolean settled(UUID player) {
-        List<byte[]> all = WAITING.get(player);
+        List<Change> all = WAITING.get(player);
         if (all == null) return true;
         while (!all.isEmpty()) {
             try {
@@ -176,19 +190,63 @@ final class SavedPlayer {
         Native.log(SoulCore.LOG_LEVEL_WARN, "Player data a plugin changed of " + player + " not saved: " + why);
     }
 
+    /** What a server without {@code replace_record} takes for none of a key that leaves the data. */
+    private static final Map<String, Object> NONE = Map.of(
+            "equipment", Map.of(),
+            "ShoulderEntityLeft", Map.of(),
+            "ShoulderEntityRight", Map.of(),
+            "active_effects", List.of(),
+            "Tags", List.of());
+
     /** Whether the server took the change of the player's data. */
-    private static boolean store(UUID player, byte[] nbt) {
+    private static boolean store(UUID player, Change change) {
+        if (change.gone.isEmpty()) return saved(player, change.nbt);
+        Map<String, Object> data = before(player);
+        if (data != null && java.util.Collections.disjoint(data.keySet(), change.gone)) {
+            return saved(player, change.nbt);
+        }
+        if (data != null && SoulPlayers.hostMinor() >= 39) {
+            change.in(data);
+            var s = Native.scratch();
+            int status = SoulPlayers.replace_record(
+                    Native.plugin, s.uuid(player), SoulSlots.PLAYER_RECORD_DATA, bytes(s, BinaryNbt.write(data)));
+            if (status == SoulCore.STATUS_WRONG_PHASE) return false;
+            if (status == SoulCore.STATUS_OK) return true;
+            // a record that is not whole: its keys can still be replaced
+        }
+        Map<String, Object> keys = BinaryNbt.read(change.nbt);
+        for (String key : change.gone) {
+            if (NONE.get(key) instanceof Object none) keys.put(key, none);
+        }
+        return saved(player, BinaryNbt.write(keys));
+    }
+
+    /** The data a change is made to; null for none and for one that cannot be read. */
+    private static Map<String, Object> before(UUID player) {
+        try {
+            byte[] stored = stored(player);
+            return stored == null ? null : BinaryNbt.read(stored);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static boolean saved(UUID player, byte[] nbt) {
         var s = Native.scratch();
-        MemorySegment data = s.alloc(Math.max(nbt.length, 1));
-        MemorySegment.copy(nbt, 0, data, JAVA_BYTE, 0, nbt.length);
-        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
-        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, SoulCore.Bytes.len, nbt.length);
-        int status = SoulPlayers.save_data(Native.plugin, s.uuid(player), bytes);
+        int status = SoulPlayers.save_data(Native.plugin, s.uuid(player), bytes(s, nbt));
         if (status == SoulCore.STATUS_WRONG_PHASE) {
             return false;
         }
         Ctx.check(status, "save_data");
         return true;
+    }
+
+    private static MemorySegment bytes(Native.Scratch s, byte[] nbt) {
+        MemorySegment data = s.alloc(Math.max(nbt.length, 1));
+        MemorySegment.copy(nbt, 0, data, JAVA_BYTE, 0, nbt.length);
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SoulCore.Bytes.len, nbt.length);
+        return bytes;
     }
 }

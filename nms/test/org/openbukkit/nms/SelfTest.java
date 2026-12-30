@@ -174,13 +174,15 @@ public final class SelfTest {
         fakePlayersLater(host, level);
         PacketRidersSelfTest.run(host, level, Nms.player(uuid));
         lastWornItemTaken(host, npc);
+        bukkitKeysSaved(host, npc);
         carriedItemSent(npc);
+        LeftPlayerSelfTest.run(host, npc);
         System.gc();
         System.out.printf(
                 "NMS self test passed; heap now +%d MiB, classes %d%n",
                 (used() - heap0) >> 20,
                 ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
-        Nms.quit(uuid);
+        Nms.quit(uuid, null);
         System.exit(0);
     }
 
@@ -252,7 +254,7 @@ public final class SelfTest {
         check(Nms.player(id) == bot && bot.getX() == 100.5 && bot.getZ() == 7.5, "a teleport of Soulshale reaches it");
         Nms.server().getPlayerList().remove(bot);
         check(!host.placed.containsKey(id), "PlayerList.remove lets it quit");
-        Nms.quit(id);
+        Nms.quit(id, null);
         check(Nms.server().getPlayerList().getPlayer(id) == null, "out of the player list");
         for (int i = 0; i < 3; i++) {
             // The channel closes and tells its connection in tasks of its loop.
@@ -287,7 +289,7 @@ public final class SelfTest {
         check(Nms.player(id) == bot && list.getPlayer(id) == bot, "it is the placed player once it joined");
         list.remove(bot);
         check(!host.placed.containsKey(id), "PlayerList.remove lets it quit");
-        Nms.quit(id);
+        Nms.quit(id, null);
 
         UUID gone = UUID.randomUUID();
         ServerPlayer removed = new ServerPlayer(
@@ -300,7 +302,7 @@ public final class SelfTest {
         host.placed.put(gone, host.waiting.remove(gone));
         Nms.tick();
         check(!host.placed.containsKey(gone), "a player removed while it waited quits once it joined");
-        Nms.quit(gone);
+        Nms.quit(gone, null);
 
         UUID never = UUID.randomUUID();
         ServerPlayer lost = new ServerPlayer(
@@ -340,6 +342,22 @@ public final class SelfTest {
         check(
                 sent.size() == 1 && sent.getFirst().is(net.minecraft.world.item.Items.DIAMOND),
                 "the stack on the cursor is sent: " + sent);
+    }
+
+    /** A plugin's own Bukkit object of an offline player: what Bukkit keeps of the player is saved with it. */
+    private static void bukkitKeysSaved(FakeHost host, ServerPlayer offline) throws java.io.IOException {
+        var values = new net.minecraft.nbt.CompoundTag();
+        values.putString("plugin:key", "value");
+        host.playerKeys.put("BukkitValues", values);
+        host.playerKeys.putInt("Bukkit.MaxAirSupply", 450);
+        Nms.playerIo().save(offline);
+        var saved = net.minecraft.nbt.NbtIo.read(
+                new java.io.DataInputStream(new java.io.ByteArrayInputStream(host.savedPlayer)),
+                net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+        host.playerKeys = new net.minecraft.nbt.CompoundTag();
+        check(
+                values.equals(saved.get("BukkitValues")) && saved.getIntOr("Bukkit.MaxAirSupply", 0) == 450,
+                "plugins' data of a saved offline player: " + saved.keySet());
     }
 
     /** A plugin that takes the last worn item of an offline player: the save names the worn items as none. */

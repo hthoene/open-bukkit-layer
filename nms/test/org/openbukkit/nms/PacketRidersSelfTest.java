@@ -87,7 +87,7 @@ final class PacketRidersSelfTest {
             SelfTest.check(rode && other.getVehicle() == null, "a removed vehicle leaves it behind");
             other.startRiding(player, true, true);
             rode = shows(player, other);
-            Nms.quit(player.getUUID());
+            Nms.quit(player.getUUID(), null);
             SelfTest.check(rode && other.getVehicle() == null, "it does not ride a player who left");
         } finally {
             host.entityData = null;

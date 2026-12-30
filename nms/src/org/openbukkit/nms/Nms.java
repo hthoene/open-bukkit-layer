@@ -793,12 +793,16 @@ public final class Nms {
         return LoginConnections.list(uuid, address);
     }
 
-    /** A player left. */
-    public static void quit(UUID uuid) {
+    /** A player left; {@code bukkit}: its Bukkit object, which plugins may still hold. Its mirror; null for none. */
+    public static ServerPlayer quit(UUID uuid, Object bukkit) {
+        Entity mirror = Mirrors.byUuid(uuid);
         ShadowMenus.quit(uuid);
-        ShadowInventories.quit(uuid);
+        boolean used = ShadowInventories.quit(uuid);
         Taps.quit(uuid);
         Mirrors.quit(uuid);
+        if (!(mirror instanceof ServerPlayer player)) return null;
+        if (bukkit != null) LeftPlayers.left(player, bukkit, used);
+        return player;
     }
 
     private static int ticks;

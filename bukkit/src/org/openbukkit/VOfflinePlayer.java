@@ -236,15 +236,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
 
     /** The player's saved data, null for a player without any. */
     private Map<String, Object> saved() {
-        VPlayerProps.Left left = OfflineStats.leaving(uuid);
-        if (left != null && left.nbt() != null) {
-            return left.saved();
-        }
-        var s = Native.scratch();
-        if (!Ctx.found(SoulPlayers.saved_data(Native.plugin, s.uuid(uuid), Native.sink(s)), "saved player data")) {
-            return null;
-        }
-        return BinaryNbt.read(Native.sunkBytes());
+        return SavedPlayer.data(uuid);
     }
 
     /** Where the player is or was last ({@code Pos}, {@code Rotation}, {@code Dimension} of its data). */

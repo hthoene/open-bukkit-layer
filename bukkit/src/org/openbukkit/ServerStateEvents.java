@@ -98,6 +98,7 @@ final class ServerStateEvents {
 
     private static Events.State reloaded(MemorySegment e) {
         VAdvancements.changed();
+        WarmUp.dataReloaded();
         if (!Events.listens(ServerResourcesReloadedEvent.class)) {
             return null;
         }

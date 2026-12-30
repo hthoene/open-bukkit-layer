@@ -169,6 +169,7 @@ public final class SelfTest {
         LoginSelfTest.loginWhileATimerWaits();
         objectHandlers();
         TapCloseSelfTest.run(host);
+        LootSelfTest.run();
         fakePlayers(host, level);
         fakePlayersLater(host, level);
         System.gc();

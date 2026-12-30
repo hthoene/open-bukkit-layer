@@ -65,6 +65,13 @@ public final class SelfTest {
         check(player.level() instanceof ServerLevel && player.getX() == 1.5, "mirror position");
         check(Nms.server().getPlayerList().getPlayer(uuid) == player, "player list");
 
+        for (var loop : List.of(VirtualChannel.loop(), VirtualChannel.timers())) {
+            loop.execute(() -> {
+                throw new IllegalStateException("a plugin's task fails (expected here)");
+            });
+            check(loop.submit(() -> true).syncUninterruptibly().getNow(), "the loop goes on after a task failed");
+        }
+
         // What hologram plugins do: packet-only entities.
         ServerLevel level = player.level();
         Display.TextDisplay text = new Display.TextDisplay(EntityTypes.TEXT_DISPLAY, level);
@@ -994,8 +1001,8 @@ public final class SelfTest {
                         && Taps.channel(uuid) != null
                         && channel(player) == Taps.channel(uuid)
                         && Taps.channel(uuid).pipeline().get("selftest-late-write") != null
-                        // The tap closes the mirror's own channel on its event loop.
-                        && own.closeFuture().awaitUninterruptibly(1000)
+                        // The tap closes the mirror's own channel on its event loop, some seconds later.
+                        && own.closeFuture().awaitUninterruptibly(8000)
                         && !own.isOpen()
                         && Taps.channel(uuid).pipeline().get(io.netty.handler.flow.FlowControlHandler.class) == null,
                 "handlers added to a player's channel in play see the server's packets from then on " + seen);

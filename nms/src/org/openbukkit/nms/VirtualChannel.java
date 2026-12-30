@@ -40,10 +40,16 @@ final class VirtualChannel extends AbstractChannel {
     private final UUID player;
     private final SocketAddress remote;
     private volatile boolean open = true;
-    /** How long a channel whose handlers moved still takes packets. */
-    private static final long MOVED_MILLIS = 500;
-    /** How often it looks for handlers added since. */
+    /**
+     * How long a channel whose handlers moved still takes packets: the first joins after the start can
+     * hold a plugin's thread that has the channel for a second.
+     */
+    private static final long MOVED_MILLIS = 5_000;
+    /** How often it looks for handlers added since, at first and once {@link #SOON_MILLIS} are over. */
     private static final long MOVE_AGAIN_MILLIS = 10;
+
+    private static final long MOVE_LATER_MILLIS = 100;
+    private static final long SOON_MILLIS = 500;
     /** The names Mojang gives its handlers ({@code HandlerNames}); any other handler is a plugin's. */
     private static final java.util.Set<String> MOJANG = java.util.Set.of(
             "decompress",
@@ -110,6 +116,7 @@ final class VirtualChannel extends AbstractChannel {
 
     /** Not on the shared event loop: moving waits for the tapped channel's loop. */
     private void moveLater(Channel to, Consumer<Runnable> onLoop, Map<String, String> last, long end) {
+        long left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime());
         timers().schedule(
                         () -> {
                             if (to.isOpen()) {
@@ -124,7 +131,7 @@ final class VirtualChannel extends AbstractChannel {
                             }
                             close();
                         },
-                        MOVE_AGAIN_MILLIS,
+                        left > MOVED_MILLIS - SOON_MILLIS ? MOVE_AGAIN_MILLIS : MOVE_LATER_MILLIS,
                         TimeUnit.MILLISECONDS);
     }
 
@@ -221,11 +228,32 @@ final class VirtualChannel extends AbstractChannel {
     }
 
     private static DefaultEventLoop start(String name) {
-        return new DefaultEventLoop(r -> {
+        return new Loop(r -> {
             Thread t = new Thread(r, name);
             t.setDaemon(true);
             return t;
         });
+    }
+
+    /**
+     * Netty's default loop ends for good with the first task that throws, and with it the packets of
+     * every player. A server's network loop reports the exception of a plugin's task and goes on.
+     */
+    private static final class Loop extends DefaultEventLoop {
+        Loop(java.util.concurrent.ThreadFactory threads) {
+            super(threads);
+        }
+
+        @Override
+        protected void run() {
+            do {
+                Runnable task = takeTask();
+                if (task != null) {
+                    safeExecute(task);
+                    updateLastExecutionTime();
+                }
+            } while (!confirmShutdown());
+        }
     }
 
     @Override

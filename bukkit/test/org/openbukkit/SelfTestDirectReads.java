@@ -90,7 +90,11 @@ final class SelfTestDirectReads {
 
     @SuppressWarnings("unused")
     private static int playerInfo(int plugin, MemorySegment player, MemorySegment out) {
-        return listed ? SoulCore.STATUS_OK : SoulCore.STATUS_NOT_FOUND;
+        if (!listed) return SoulCore.STATUS_NOT_FOUND;
+        out.reinterpret(SoulPlayers.PlayerInfo.SIZE)
+                .asSlice(SoulPlayers.PlayerInfo.world, SoulCore.WorldHandle.SIZE)
+                .copyFrom(Native.scratchKept().world(Api.handle(0)));
+        return SoulCore.STATUS_OK;
     }
 
     @SuppressWarnings("unused")
@@ -415,7 +419,13 @@ final class SelfTestDirectReads {
                     .copyFrom(Native.scratchKept().uuid(leash));
             return SoulCore.STATUS_OK;
         }
-        long value = prop == SoulEntities.PROP_POSE ? pose : prop == SoulEntities.PROP_AGE ? age : 0;
+        long value = prop == SoulEntities.PROP_POSE
+                ? pose
+                : prop == SoulEntities.PROP_AGE
+                        ? age
+                        : prop == SoulEntities.PROP_NETWORK_ID
+                                ? Native.uuid(entity).getLeastSignificantBits()
+                                : 0;
         v.set(JAVA_INT, SoulCore.Value.tag, SoulCore.VALUE_TAG_INT);
         v.set(JAVA_LONG, SoulCore.Value.i, value);
         v.set(JAVA_DOUBLE, SoulCore.Value.f, value);
@@ -458,6 +468,85 @@ final class SelfTestDirectReads {
         }
     }
 
+    /** The entity sounds this host was asked for: who hears it (or the world), the entity's network id. */
+    private static final List<String> sounds = new java.util.ArrayList<>();
+
+    @SuppressWarnings("unused")
+    private static int playerSound(int plugin, MemorySegment player, int entity, MemorySegment spec) {
+        sounds.add(Native.uuid(player) + " " + entity);
+        return SoulCore.STATUS_OK;
+    }
+
+    @SuppressWarnings("unused")
+    private static int worldSound(
+            int plugin, MemorySegment world, int entity, MemorySegment spec, MemorySegment broadcast) {
+        MemorySegment pos = spec.reinterpret(SoulPlayers.SoundSpec.SIZE).asSlice(SoulPlayers.SoundSpec.pos);
+        sounds.add("world " + entity + " " + pos.get(JAVA_DOUBLE, SoulCore.Vec3.x));
+        return SoulCore.STATUS_OK;
+    }
+
+    /** The host's pig is seen by the players {@code viewers}. */
+    private static UUID[] viewers = {};
+
+    @SuppressWarnings("unused")
+    private static int viewers(MemorySegment ctx, MemorySegment entity, MemorySegment out) throws Throwable {
+        MemorySegment sink = out.reinterpret(SoulCore.ListSink.SIZE);
+        var push = java.lang.foreign.Linker.nativeLinker()
+                .downcallHandle(sink.get(ADDRESS, SoulCore.ListSink.push), SoulCore.ListSink.PUSH);
+        for (UUID viewer : viewers) {
+            MemorySegment id = ARENA.allocate(SoulCore.Uuid.LAYOUT);
+            id.copyFrom(Native.scratchKept().uuid(viewer));
+            push.invoke(sink.get(ADDRESS, SoulCore.ListSink.state), id);
+        }
+        return SoulCore.STATUS_OK;
+    }
+
+    /** Sounds of an entity move along with it, for the players Paper sends them to. */
+    private static void entitySounds(VPlayer a, VPlayer b, VWorld world) {
+        var adventure = net.kyori.adventure.sound.Sound.sound()
+                .type(net.kyori.adventure.key.Key.key("entity.pig.ambient"))
+                .build();
+        var self = net.kyori.adventure.sound.Sound.Emitter.self();
+        var voice = org.bukkit.SoundCategory.VOICE;
+        VEntity pig = (VEntity) VEntity.create(world, new UUID(3, 5), EntityType.PIG);
+        pig.networkIdIs(42);
+        Layer.server.players.put(a.getUniqueId(), a);
+        Layer.server.players.put(b.getUniqueId(), b);
+        viewers = new UUID[] {b.getUniqueId()};
+        listed = true;
+
+        a.playSound(pig, "my:voice", voice, 1, 1);
+        a.playSound(adventure, pig);
+        a.playSound(adventure, self);
+        heard("one player", a.getUniqueId() + " 42", a.getUniqueId() + " 42", a.getUniqueId() + " 6");
+        world.playSound(pig, "my:voice", voice, 1, 1);
+        heard("who tracks the pig", b.getUniqueId() + " 42");
+        world.playSound(a, "my:voice", voice, 1, 1);
+        heard("who tracks the player, and itself", b.getUniqueId() + " 6", a.getUniqueId() + " 6");
+        a.playSound((org.bukkit.entity.Entity) null, "my:voice", voice, 1, 1);
+        world.playSound(pig, "my:voice", null, 1, 1);
+        heard("nobody without an entity or a category");
+        pig.leftWorld(new org.bukkit.Location(world, 1.5, 64, 2));
+        world.playSound(adventure, pig);
+        heard("in range of where it is", "world 42 1.5");
+        check(
+                SelfTest.refuses(
+                                () -> a.playSound(adventure, new net.kyori.adventure.sound.Sound.Emitter() {}),
+                                IllegalArgumentException.class)
+                        && SelfTest.refuses(
+                                () -> world.playSound(adventure, new net.kyori.adventure.sound.Sound.Emitter() {}),
+                                IllegalArgumentException.class),
+                "no other emitter");
+        listed = false;
+        Layer.server.players.remove(a.getUniqueId());
+        Layer.server.players.remove(b.getUniqueId());
+    }
+
+    private static void heard(String what, String... expected) {
+        check(sounds.equals(List.of(expected)), what + ": " + sounds);
+        sounds.clear();
+    }
+
     private static MemorySegment stub(String method, FunctionDescriptor type) {
         return Native.upcall(SelfTestDirectReads.class, method, type);
     }
@@ -479,6 +568,7 @@ final class SelfTestDirectReads {
                 entities,
                 72,
                 stub("get", FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS)));
+        put(entities, 240, stub("viewers", FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS)));
         server = table();
         put(server, 344, stub("pauseWhenEmpty", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS)));
         data = table();
@@ -493,7 +583,20 @@ final class SelfTestDirectReads {
                 worlds,
                 544,
                 stub("spawnSilently", FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS)));
+        put(
+                worlds,
+                552,
+                stub(
+                        "worldSound",
+                        FunctionDescriptor.of(
+                                JAVA_INT, JAVA_INT, SoulCore.WorldHandle.LAYOUT, JAVA_INT, ADDRESS, ADDRESS)));
         players = table();
+        put(
+                players,
+                656,
+                stub(
+                        "playerSound",
+                        FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS)));
         put(players, 32, stub("playerInfo", FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS)));
         put(players, 128, stub("savedData", FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS)));
         put(
@@ -560,6 +663,7 @@ final class SelfTestDirectReads {
         loadedWhileLeaving(leaver, world);
         savedWhileLeaving(leaver, world);
         loginValues(arriving, world);
+        entitySounds(player, leaver, world);
 
         check(Layer.server.getPauseWhenEmptyTime() == 60, "the pause of the empty server");
         pause = 5; // a native plugin

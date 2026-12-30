@@ -14,6 +14,7 @@ import org.bukkit.entity.Pig;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulData;
 import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.abi.SoulServer;
 import org.openbukkit.abi.SoulWorlds;
 import org.openbukkit.jvm.Native;
@@ -35,6 +36,13 @@ final class SelfTestDirectReads {
     private static MemorySegment server;
     private static MemorySegment data;
     private static MemorySegment worlds;
+    private static MemorySegment players;
+    /** The record of statistics the server has: with what still waits to be saved. */
+    private static String stats;
+    /** Whether the server lists the player. */
+    private static boolean listed;
+
+    private static int replaced = SoulCore.STATUS_OK;
     private static int silentSpawns;
     private static String proxyOnline = "true";
     private static int pause = 60;
@@ -49,7 +57,9 @@ final class SelfTestDirectReads {
                 ? entities
                 : n.equals(SoulServer.NAME)
                         ? server
-                        : n.equals(SoulData.NAME) ? data : n.equals(SoulWorlds.NAME) ? worlds : null;
+                        : n.equals(SoulData.NAME)
+                                ? data
+                                : n.equals(SoulWorlds.NAME) ? worlds : n.equals(SoulPlayers.NAME) ? players : null;
         if (t == null) return MemorySegment.NULL;
         found.reinterpret(2).set(JAVA_SHORT, 0, (short) 99);
         return t;
@@ -66,6 +76,89 @@ final class SelfTestDirectReads {
     @SuppressWarnings("unused")
     private static int worldInfo(int plugin, MemorySegment world, MemorySegment sink) {
         return SoulCore.STATUS_OK; // nothing to tell
+    }
+
+    @SuppressWarnings("unused")
+    private static int playerInfo(int plugin, MemorySegment player, MemorySegment out) {
+        return listed ? SoulCore.STATUS_OK : SoulCore.STATUS_NOT_FOUND;
+    }
+
+    @SuppressWarnings("unused")
+    private static int savedRecord(int plugin, MemorySegment player, int record, MemorySegment out) throws Throwable {
+        check(record == org.openbukkit.abi.SoulSlots.PLAYER_RECORD_STATS, "the statistics");
+        if (stats == null) return SoulCore.STATUS_NOT_FOUND;
+        if (stats.isEmpty()) return SoulCore.STATUS_ERROR;
+        byte[] b = stats.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        MemorySegment bytes = ARENA.allocate(SoulCore.Bytes.SIZE, 8);
+        bytes.set(ADDRESS, SoulCore.Bytes.ptr, ARENA.allocateFrom(JAVA_BYTE, b));
+        bytes.set(JAVA_LONG, SoulCore.Bytes.len, b.length);
+        MemorySegment sink = out.reinterpret(SoulCore.ByteSink.SIZE);
+        java.lang.foreign.Linker.nativeLinker()
+                .downcallHandle(
+                        sink.get(ADDRESS, SoulCore.ByteSink.write),
+                        FunctionDescriptor.ofVoid(ADDRESS, SoulCore.Bytes.LAYOUT))
+                .invoke(sink.get(ADDRESS, SoulCore.ByteSink.state), bytes);
+        return SoulCore.STATUS_OK;
+    }
+
+    @SuppressWarnings("unused")
+    private static int replaceRecord(int plugin, MemorySegment player, int record, MemorySegment data) {
+        if (replaced == SoulCore.STATUS_OK) {
+            long n = data.get(JAVA_LONG, SoulCore.Bytes.len);
+            stats = new String(
+                    data.get(ADDRESS, SoulCore.Bytes.ptr).reinterpret(n).toArray(JAVA_BYTE),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        }
+        return replaced;
+    }
+
+    /** The statistics of a player who is not online are the server's record, whole and never an older one. */
+    private static void offlineStatistics() {
+        var player = VOfflinePlayer.create(new UUID(7, 8), "Away");
+        var jump = org.bukkit.Statistic.JUMP;
+        check(player.getStatistic(jump) == 0, "a player without a record");
+        player.setStatistic(jump, 3);
+        check(player.getStatistic(jump) == 3 && stats.contains("\"DataVersion\":"), "a new record: " + stats);
+        stats = "{\"stats\":{\"minecraft:custom\":{\"minecraft:jump\":5,\"x:y\":1}},\"DataVersion\":4000,\"z\":2}";
+        player.incrementStatistic(jump, 2);
+        check(
+                stats.equals(
+                        "{\"stats\":{\"minecraft:custom\":{\"minecraft:jump\":7,\"x:y\":1}},\"DataVersion\":4000,\"z\":2}"),
+                "the rest of the record stays: " + stats);
+        check(
+                SelfTest.refuses(() -> player.decrementStatistic(jump, 8), IllegalArgumentException.class),
+                "no statistic below zero");
+        String before = stats;
+        listed = true;
+        check(!OfflineStats.changed(player.getUniqueId(), "minecraft.custom:minecraft.jump", v -> 1), "it leaves");
+        listed = false;
+        replaced = SoulCore.STATUS_WRONG_PHASE;
+        check(!OfflineStats.changed(player.getUniqueId(), "minecraft.custom:minecraft.jump", v -> 1), "it joins");
+        replaced = SoulCore.STATUS_OK;
+        check(stats.equals(before), "neither changes the record");
+        for (String unreadable : new String[] {"", "{\"stat.jump\":4}"}) {
+            stats = unreadable;
+            check(player.getStatistic(jump) == 0, "an unreadable record has no statistics");
+            check(
+                    SelfTest.refuses(() -> player.setStatistic(jump, 1), IllegalStateException.class)
+                            && stats.equals(unreadable),
+                    "and is not written over");
+        }
+        stats = null;
+    }
+
+    /** Scoreboard tags and the name of the player in the login events, before the server has it. */
+    private static void loginValues(VPlayer player, VWorld world) {
+        player.beginLogin(world);
+        check(player.addScoreboardTag("a") && player.addScoreboardTag("b") && !player.addScoreboardTag("a"), "tags");
+        check(
+                player.removeScoreboardTag("a") && player.getScoreboardTags().equals(java.util.Set.of("b")),
+                "the tags of a login");
+        var name = net.kyori.adventure.text.Component.text("Named");
+        player.customName(name);
+        check(name.equals(player.customName()), "the name of a login");
+        player.customName(null);
+        check(player.customName() == null && player.getHealth() == 20, "and none again");
     }
 
     @SuppressWarnings("unused")
@@ -167,6 +260,21 @@ final class SelfTestDirectReads {
                 worlds,
                 544,
                 stub("spawnSilently", FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS)));
+        players = table();
+        put(players, 32, stub("playerInfo", FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS)));
+        put(
+                players,
+                640,
+                stub(
+                        "savedRecord",
+                        FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS)));
+        put(
+                players,
+                648,
+                stub(
+                        "replaceRecord",
+                        FunctionDescriptor.of(
+                                JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, JAVA_INT, SoulCore.Bytes.LAYOUT)));
         MemorySegment root = ARENA.allocate(SoulCore.HostRoot.SIZE, 8);
         root.set(
                 ADDRESS,
@@ -187,7 +295,9 @@ final class SelfTestDirectReads {
         MemorySegment none = Native.host;
         host();
         proxy();
-        check(SoulWorlds.available(), "the worlds, looked up once: before the server starts");
+        check(
+                SoulWorlds.available() && SoulPlayers.available(),
+                "the interfaces, looked up once: before the server starts");
         Native.host = none; // the server and its player are made without one
         Layer.server = Impl.create(org.bukkit.craftbukkit.CraftServerBase.class);
         org.bukkit.Bukkit.setServer(Layer.server);
@@ -196,11 +306,15 @@ final class SelfTestDirectReads {
         VWorld world = (VWorld) VWorld.NEW.invokeExact(0L, "minecraft:overworld", "world");
         Layer.server.worlds = List.of(world);
         VPlayer player = VPlayer.create(world, new UUID(5, 6), "Awake");
+        VPlayer arriving = VPlayer.create(world, new UUID(9, 10), "New");
         host();
         Ctx.set(ARENA.allocate(8));
 
         // This host has no set_spawn, which moves the compasses of the players online.
         check(world.setSpawnLocation(1, 64, 2) && silentSpawns == 1, "a spawn no client is told");
+
+        offlineStatistics();
+        loginValues(arriving, world);
 
         check(Layer.server.getPauseWhenEmptyTime() == 60, "the pause of the empty server");
         pause = 5; // a native plugin

@@ -18,8 +18,14 @@ import java.util.Set;
 final class SelfTestNmsClasses {
     private static final String LAYER = "org/openbukkit/";
     /** They ask {@link NmsMode} before each use. */
-    private static final Set<String> ASK_FIRST =
-            Set.of("ClientEvents", "Events$Login", "HttpPort", "VMojangInventory", "WarmUp", "WorldEvents$Damage");
+    private static final Set<String> ASK_FIRST = Set.of(
+            "ClientEvents",
+            "Events$Login",
+            "HttpPort",
+            "PacketEntities",
+            "VMojangInventory",
+            "WarmUp",
+            "WorldEvents$Damage");
 
     private SelfTestNmsClasses() {}
 

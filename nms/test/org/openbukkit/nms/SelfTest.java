@@ -169,8 +169,10 @@ public final class SelfTest {
         LoginSelfTest.loginWhileATimerWaits();
         objectHandlers();
         TapCloseSelfTest.run(host);
+        LootSelfTest.run();
         fakePlayers(host, level);
         fakePlayersLater(host, level);
+        PacketRidersSelfTest.run(host, level, Nms.player(uuid));
         System.gc();
         System.out.printf(
                 "NMS self test passed; heap now +%d MiB, classes %d%n",

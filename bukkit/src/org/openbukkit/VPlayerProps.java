@@ -298,6 +298,11 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         }
     }
 
+    /** Changes a statistic of the player in the world from the value it has. */
+    final void changeStatistic(String criteria, java.util.function.IntUnaryOperator change) {
+        statistic(criteria, change.applyAsInt(statistic(criteria)));
+    }
+
     /** What the login's data (SNBT) says changed: its effects or its velocity. */
     final void loginChanged() {
         LoginPlayer changes = login;

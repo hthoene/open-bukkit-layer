@@ -53,6 +53,36 @@ public abstract class DetachedPlayer extends org.bukkit.craftbukkit.entity.Craft
         return false;
     }
 
+    private VPersistentData values;
+
+    /** Its own, from the player's saved data: it is saved with the handle, as on Paper. */
+    @Override
+    public org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer getPersistentDataContainer() {
+        if (values == null) {
+            values = new VPersistentData();
+            values.putAll(saved().getCompoundOrEmpty("BukkitValues"));
+        }
+        return values;
+    }
+
+    private net.minecraft.nbt.CompoundTag saved() {
+        return org.openbukkit.nms.Nms.playerIo()
+                .load(((net.minecraft.server.level.ServerPlayer) entity).nameAndId())
+                .orElseGet(net.minecraft.nbt.CompoundTag::new);
+    }
+
+    /** What Paper saves of a player besides Mojang's keys: these stay as they are, the persistent data is its own. */
+    net.minecraft.nbt.CompoundTag savedKeys() {
+        var keys = new net.minecraft.nbt.CompoundTag();
+        saved().forEach((key, value) -> {
+            if (key.startsWith("Bukkit.") || key.startsWith("Paper.") || key.startsWith("Spigot.")) {
+                keys.put(key, value);
+            }
+        });
+        keys.put("BukkitValues", getPersistentDataContainer().toTagCompound());
+        return keys;
+    }
+
     /** The handle's own inventory: what a plugin changes is saved with {@link #saveData}. */
     @Override
     public org.bukkit.inventory.PlayerInventory getInventory() {

@@ -831,10 +831,11 @@ public final class MojangLoader extends URLClassLoader {
                                             "bukkitEntity",
                                             false),
                                     nextContainerCounter(),
-                                    then(SERVER_PLAYER, "resetSentInfo", "resetSentInfo")),
+                                    then(SERVER_PLAYER, "resetSentInfo", "resetSentInfo"),
+                                    PlayerDataMembers.saved(SERVER_PLAYER)),
                             List.of(new Field("listName", "Lnet/minecraft/network/chat/Component;")),
                             List.of("initMenu"),
-                            List.of("resetSentInfo"))),
+                            List.of("resetSentInfo", PlayerDataMembers.SAVE))),
             add(
                     "net/minecraft/world/level/storage/PlayerDataStorage",
                     List.of(getter(

@@ -468,6 +468,14 @@ public interface NmsHost {
         return false;
     }
 
+    /**
+     * What Bukkit's part of a player saves with it, for a plugin's own Bukkit object of the player: its
+     * persistent data and Paper's keys. Empty for every other object.
+     */
+    default net.minecraft.nbt.CompoundTag playerKeys(Object bukkit) {
+        return new net.minecraft.nbt.CompoundTag();
+    }
+
     /** The block entity at a position as SNBT with its id and position ({@code /data get block}); null without one. */
     default String blockEntity(String dimension, int x, int y, int z) {
         return null;

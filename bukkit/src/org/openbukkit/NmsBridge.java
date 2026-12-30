@@ -1148,6 +1148,11 @@ final class NmsBridge extends NmsWorldHost {
         return true;
     }
 
+    @Override
+    public net.minecraft.nbt.CompoundTag playerKeys(Object bukkit) {
+        return bukkit instanceof DetachedPlayer d ? d.savedKeys() : new net.minecraft.nbt.CompoundTag();
+    }
+
     // ----- Inventories and menus of plugins (#369)
 
     @Override

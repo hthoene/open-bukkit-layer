@@ -172,6 +172,7 @@ public final class SelfTest {
         fakePlayers(host, level);
         fakePlayersLater(host, level);
         lastWornItemTaken(host, npc);
+        bukkitKeysSaved(host, npc);
         carriedItemSent(npc);
         System.gc();
         System.out.printf(
@@ -338,6 +339,22 @@ public final class SelfTest {
         check(
                 sent.size() == 1 && sent.getFirst().is(net.minecraft.world.item.Items.DIAMOND),
                 "the stack on the cursor is sent: " + sent);
+    }
+
+    /** A plugin's own Bukkit object of an offline player: what Bukkit keeps of the player is saved with it. */
+    private static void bukkitKeysSaved(FakeHost host, ServerPlayer offline) throws java.io.IOException {
+        var values = new net.minecraft.nbt.CompoundTag();
+        values.putString("plugin:key", "value");
+        host.playerKeys.put("BukkitValues", values);
+        host.playerKeys.putInt("Bukkit.MaxAirSupply", 450);
+        Nms.playerIo().save(offline);
+        var saved = net.minecraft.nbt.NbtIo.read(
+                new java.io.DataInputStream(new java.io.ByteArrayInputStream(host.savedPlayer)),
+                net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+        host.playerKeys = new net.minecraft.nbt.CompoundTag();
+        check(
+                values.equals(saved.get("BukkitValues")) && saved.getIntOr("Bukkit.MaxAirSupply", 0) == 450,
+                "plugins' data of a saved offline player: " + saved.keySet());
     }
 
     /** A plugin that takes the last worn item of an offline player: the save names the worn items as none. */

@@ -369,6 +369,7 @@ final class VAdvancements {
         /** Each criterion: obtained (epoch milliseconds) or not (null). */
         private Map<String, Long> criteria() {
             PlayerRecords.asked();
+            player.settleQuit();
             PlayerRecords last = player.finalRecords();
             if (last == null) {
                 last = player.copiedRecords();
@@ -432,6 +433,15 @@ final class VAdvancements {
                         getAdvancement.getKey().toString(), criterion, granted ? System.currentTimeMillis() : null);
                 return true;
             }
+            Long at = granted ? System.currentTimeMillis() : null;
+            String key = getAdvancement.getKey().toString();
+            if (!player.changeCriterionInQuit(key, criterion, at, () -> store(criterion, granted))) {
+                store(criterion, granted);
+            }
+            return true;
+        }
+
+        private void store(String criterion, boolean granted) {
             var s = Native.scratch();
             Ctx.check(
                     SoulPlayers.set_advancement(
@@ -442,7 +452,6 @@ final class VAdvancements {
                             granted ? 1 : 0),
                     "advancement criterion");
             player.sharedRecords.changed();
-            return true;
         }
 
         @Override

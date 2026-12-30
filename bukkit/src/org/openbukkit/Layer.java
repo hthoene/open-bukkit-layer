@@ -1373,6 +1373,7 @@ public final class Layer implements JvmPlugin {
             server.stopping = true;
             NmsMode.awaitCloses();
             server.pluginManager.disablePlugins();
+            OfflineStats.stop();
             NmsMode.saveAllData();
             SparkStats.disable();
             server.scheduler.cancelTasks(null);

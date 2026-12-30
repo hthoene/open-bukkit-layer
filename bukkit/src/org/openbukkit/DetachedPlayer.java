@@ -15,6 +15,8 @@ public abstract class DetachedPlayer extends org.bukkit.craftbukkit.entity.Craft
     /** Paper's {@code CraftEntity.entity}: the Mojang player. */
     protected net.minecraft.world.entity.Entity entity;
 
+    private org.bukkit.inventory.PlayerInventory inventory;
+
     /** {@code server}: Paper's {@code CraftServer}, kept by the generated subclass. */
     protected DetachedPlayer(Object server, net.minecraft.server.level.ServerPlayer handle) {
         super(Detached.world(handle), handle.getUUID());
@@ -28,6 +30,17 @@ public abstract class DetachedPlayer extends org.bukkit.craftbukkit.entity.Craft
                 .name();
     }
 
+    @Override
+    public net.kyori.adventure.text.Component displayName() {
+        return net.kyori.adventure.text.Component.text(getName());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public String getDisplayName() {
+        return getName();
+    }
+
     private final org.bukkit.entity.Player.Spigot spigot = new org.bukkit.entity.Player.Spigot() {};
 
     @Override
@@ -38,6 +51,16 @@ public abstract class DetachedPlayer extends org.bukkit.craftbukkit.entity.Craft
     @Override
     public boolean isOnline() {
         return false;
+    }
+
+    /** The handle's own inventory: what a plugin changes is saved with {@link #saveData}. */
+    @Override
+    public org.bukkit.inventory.PlayerInventory getInventory() {
+        if (inventory == null) {
+            inventory =
+                    DetachedInventory.create(this, ((net.minecraft.server.level.ServerPlayer) entity).getInventory());
+        }
+        return inventory;
     }
 
     @Override

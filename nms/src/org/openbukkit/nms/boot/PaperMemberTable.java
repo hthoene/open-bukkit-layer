@@ -727,7 +727,11 @@ final class PaperMemberTable {
                                 javaValue("equipmentSlotsByIndex", "()[Lnet/minecraft/world/entity/EquipmentSlot;")))),
                 add(
                         "net/minecraft/world/inventory/AbstractContainerMenu",
-                        List.of(),
+                        List.of(java(
+                                "net/minecraft/world/inventory/AbstractContainerMenu",
+                                "broadcastCarriedItem",
+                                "()V",
+                                "broadcastCarriedItem")),
                         List.of(new Field("checkReachable", "Z")),
                         List.of(init("checkReachable", "Z", CodeBuilder::iconst_1))),
                 add(

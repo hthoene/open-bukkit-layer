@@ -39,6 +39,7 @@ final class BotProbe implements Listener {
 
     BotProbe(Plugin plugin, String name) {
         this.name = name;
+        look(); // what spawns in this tick counts too
         Bukkit.getPluginManager().registerEvents(this, plugin);
         Bukkit.getScheduler().runTaskTimer(plugin, this::look, 1, 1);
     }

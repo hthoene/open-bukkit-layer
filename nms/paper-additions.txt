@@ -1336,7 +1336,6 @@ method net/minecraft/world/entity/vehicle/minecart/MinecartCommandBlock$Minecart
 method net/minecraft/world/entity/vehicle/minecart/MinecartHopper immunize()V
 method net/minecraft/world/entity/vehicle/minecart/MinecartTNT primeFuse(Lnet/minecraft/world/damagesource/DamageSource;I)V
 method net/minecraft/world/food/FoodData eat(Lnet/minecraft/world/food/FoodProperties;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/server/level/ServerPlayer;)V
-method net/minecraft/world/inventory/AbstractContainerMenu broadcastCarriedItem()V
 method net/minecraft/world/inventory/AbstractContainerMenu createBlockHolder(Lnet/minecraft/world/inventory/ContainerLevelAccess;)Ljava/util/function/Supplier;
 method net/minecraft/world/inventory/AbstractContainerMenu forceHeldSlot(Lnet/minecraft/world/InteractionHand;)V
 method net/minecraft/world/inventory/AbstractContainerMenu forceHeldSlotAndArmor(Lnet/minecraft/world/InteractionHand;)V

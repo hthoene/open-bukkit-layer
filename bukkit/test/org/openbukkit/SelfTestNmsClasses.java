@@ -17,9 +17,10 @@ import java.util.Set;
  */
 final class SelfTestNmsClasses {
     private static final String LAYER = "org/openbukkit/";
-    /** They ask {@link NmsMode} before each use. */
+    /** They ask {@link NmsMode} before each use, or only NMS mode makes them ({@link DetachedInventory}). */
     private static final Set<String> ASK_FIRST = Set.of(
             "ClientEvents",
+            "DetachedInventory",
             "Events$Login",
             "HttpPort",
             "PacketEntities",

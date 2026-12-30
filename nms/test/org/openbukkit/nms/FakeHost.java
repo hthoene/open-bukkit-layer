@@ -26,6 +26,15 @@ final class FakeHost implements LayerStartSelfTest.CommandHost {
         return entityData;
     }
 
+    /** The player data plugins saved last. */
+    byte[] savedPlayer;
+
+    @Override
+    public boolean savePlayerData(java.util.UUID player, byte[] nbt) {
+        savedPlayer = nbt;
+        return true;
+    }
+
     /** Entities a new attribute was registered on, and which one ({@code null minecraft:luck}). */
     final java.util.List<String> registered = new java.util.concurrent.CopyOnWriteArrayList<>();
 

@@ -975,6 +975,19 @@ public final class SelfTest {
         check(
                 SENT.getOrDefault(uuid, List.of()).size() == 1,
                 "a packet sent through the connection the tap just replaced still reaches the client");
+        // TAB's thread adds its handler to the channel it took before the tap replaced it.
+        own.pipeline().addBefore("packet_handler", "selftest-late-1", new io.netty.channel.ChannelDuplexHandler());
+        own.pipeline().addBefore("packet_handler", "selftest-late-2", new io.netty.channel.ChannelDuplexHandler());
+        List<String> names = List.of();
+        for (int i = 0; i < 100 && !names.contains("selftest-late-2"); i++) {
+            Thread.sleep(10);
+            names = Taps.channel(uuid).pipeline().names();
+        }
+        check(
+                names.contains("selftest-late-1")
+                        && names.indexOf("selftest-late-1") < names.indexOf("selftest-late-2")
+                        && names.indexOf("selftest-late-2") < names.indexOf("packet_handler"),
+                "a handler added to the channel the tap just replaced moves to the tapped one " + names);
         check(
                 passed == Taps.CANCEL
                         && seen.equals(List.of("radius 10"))

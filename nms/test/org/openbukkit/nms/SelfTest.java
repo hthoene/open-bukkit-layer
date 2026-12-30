@@ -171,6 +171,7 @@ public final class SelfTest {
         TapCloseSelfTest.run(host);
         fakePlayers(host, level);
         fakePlayersLater(host, level);
+        lastWornItemTaken(host, npc);
         System.gc();
         System.out.printf(
                 "NMS self test passed; heap now +%d MiB, classes %d%n",
@@ -313,6 +314,25 @@ public final class SelfTest {
                 "a player that never joins is no mirror any more");
         host.waiting.clear();
         host.later = false;
+    }
+
+    /** A plugin that takes the last worn item of an offline player: the save names the worn items as none. */
+    private static void lastWornItemTaken(FakeHost host, ServerPlayer offline) throws java.io.IOException {
+        for (boolean worn : new boolean[] {true, false}) {
+            offline.setItemSlot(
+                    net.minecraft.world.entity.EquipmentSlot.HEAD,
+                    worn
+                            ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET)
+                            : net.minecraft.world.item.ItemStack.EMPTY);
+            Nms.playerIo().save(offline);
+            var saved = net.minecraft.nbt.NbtIo.read(
+                    new java.io.DataInputStream(new java.io.ByteArrayInputStream(host.savedPlayer)),
+                    net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            check(
+                    saved.contains("equipment")
+                            && saved.getCompoundOrEmpty("equipment").contains("head") == worn,
+                    "worn items of a saved offline player: " + saved.get("equipment"));
+        }
     }
 
     /**

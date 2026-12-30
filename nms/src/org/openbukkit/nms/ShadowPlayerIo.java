@@ -48,9 +48,13 @@ final class ShadowPlayerIo extends PlayerDataStorage {
     public void save(Player player) {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, player.registryAccess());
         player.saveWithoutId(output);
+        CompoundTag data = output.buildResult();
+        // Mojang leaves it out when nothing is worn, and a key left out keeps what the file has: the
+        // last worn item a plugin took would stay there.
+        if (!data.contains("equipment")) data.put("equipment", new CompoundTag());
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try {
-            NbtIo.write(output.buildResult(), new DataOutputStream(bytes));
+            NbtIo.write(data, new DataOutputStream(bytes));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

@@ -316,7 +316,11 @@ final class Events {
                                 | SoulEvents.SUBSCRIBE_FLAG_BATCH
                                 | (BATCH_ONCE ? SoulEvents.SUBSCRIBE_FLAG_BATCH_ONCE : 0)
                                 | BlockSystemEvents.BATCH_STOPS
-                        : SoulEvents.SUBSCRIBE_FLAG_NESTED;
+                        : kind == SoulEvents.EVENT_PLAYER_CHAT && CHAT_BESIDE
+                                ? SoulEvents.SUBSCRIBE_FLAG_NESTED
+                                        | SoulEvents.SUBSCRIBE_FLAG_CONCURRENT
+                                        | SoulEvents.SUBSCRIBE_FLAG_BESIDE_TICKS
+                                : SoulEvents.SUBSCRIBE_FLAG_NESTED;
                 boolean pair = paired(kind);
                 // With a pair the SOLE first stage comes first: where it runs it runs every stage,
                 // so a dispatch while the others are being added is whole or has no first stage.
@@ -330,7 +334,7 @@ final class Events {
                             JAVA_INT,
                             SoulEvents.SubscribeSpec.flags,
                             sole
-                                    ? SoulEvents.SUBSCRIBE_FLAG_NESTED | SoulEvents.SUBSCRIBE_FLAG_SOLE
+                                    ? flags | SoulEvents.SUBSCRIBE_FLAG_SOLE
                                     : pair && p == EventPriority.LOWEST
                                             ? flags | SoulEvents.SUBSCRIBE_FLAG_NOT_SOLE
                                             : flags);
@@ -479,9 +483,67 @@ final class Events {
 
     private static final Map<Long, State> STATES = new HashMap<>();
 
+    /**
+     * Whether chat may run beside the ticks (soulshale.events 1.110), on a thread of the server
+     * without the layer's lock ({@link #chatBeside}), as Paper's asynchronous chat events do.
+     */
+    private static final boolean CHAT_BESIDE = SoulEvents.hostMinor() >= 110;
+
+    /** The chat message this thread handles beside the ticks, between its stages. */
+    private static final ThreadLocal<State> BESIDE = new ThreadLocal<>();
+
+    /**
+     * A stage of a chat message beside the ticks. Other callbacks of the layer run meanwhile, so
+     * nothing here touches their state ({@link Ctx#set}, {@link #STATES}, {@link #depth}): the
+     * listeners run as on any thread of a plugin.
+     */
+    private static int chatBeside(int stage, MemorySegment ctx, MemorySegment header) {
+        boolean sole = stage == SOLE_STAGE;
+        EventPriority priority = PRIORITIES[sole ? 0 : stage];
+        try {
+            State state;
+            if (priority == EventPriority.LOWEST) {
+                BESIDE.remove();
+                state = create(header);
+                boolean takes = !sole && !paired(SoulEvents.EVENT_PLAYER_CHAT) && take(ctx);
+                if (state == null) {
+                    // The player quit before its message was handled: no listener could refuse it
+                    // (a mute), so nobody gets it.
+                    header.reinterpret(SoulCore.EventHeader.SIZE)
+                            .set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
+                    return SoulCore.STATUS_OK;
+                }
+                if (sole || takes) {
+                    state.allStages();
+                    return SoulCore.STATUS_OK;
+                }
+                BESIDE.set(state);
+            } else {
+                state = BESIDE.get();
+                if (state == null || state.header.address() != header.address()) {
+                    return SoulCore.STATUS_OK;
+                }
+            }
+            state.run(priority);
+            if (priority == EventPriority.MONITOR) {
+                BESIDE.remove();
+                state.done();
+            }
+        } catch (Throwable t) {
+            BESIDE.remove();
+            Native.log(SoulCore.LOG_LEVEL_ERROR, "Event dispatch failed: " + Native.trace(t));
+        }
+        return SoulCore.STATUS_OK;
+    }
+
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
-        long previous = Ctx.callbackAddress();
         int kind = ALL.get(JAVA_INT, header.address() + SoulCore.EventHeader.kind);
+        if (kind == SoulEvents.EVENT_PLAYER_CHAT
+                && CHAT_BESIDE
+                && ALL.get(JAVA_INT, header.address() + SoulEvents.PlayerTextEvent.beside) != 0) {
+            return chatBeside((int) user.address(), ctx, header);
+        }
+        long previous = Ctx.callbackAddress();
         Ctx.set(lentByCaller(previous, kind, header) ? previous : ctx.address());
         int stage = (int) user.address();
         boolean sole = stage == SOLE_STAGE;
@@ -1021,8 +1083,7 @@ final class Events {
                     @SuppressWarnings("deprecation")
                     var sync = new org.bukkit.event.player.PlayerChatEvent(player, line, format, recipients);
                     sync.setCancelled(refused);
-                    Layer.server.pluginManager.fire(sync);
-                    refused = sync.isCancelled();
+                    refused = !fireOnMain(sync) || sync.isCancelled();
                     format = sync.getFormat();
                     line = sync.getMessage();
                     recipients = sync.getRecipients();
@@ -1121,10 +1182,53 @@ final class Events {
                     event.originalMessage(),
                     event.signedMessage());
             chat.setCancelled(event.isCancelled());
-            Layer.server.pluginManager.fire(chat);
+            boolean fired = fireOnMain(chat);
             event.renderer(chat.renderer());
             event.message(chat.message());
-            event.setCancelled(chat.isCancelled());
+            event.setCancelled(!fired || chat.isCancelled());
+        }
+
+        /**
+         * Fires a synchronous chat event and waits for its listeners: from a thread beside the ticks
+         * on the main thread as soon as it is between ticks, as Paper does; a server that stops still
+         * runs them. False when it did not come to that: they could not refuse the message, so
+         * nobody gets it.
+         */
+        private static boolean fireOnMain(Event event) {
+            if (Ctx.primary()) {
+                Layer.server.pluginManager.fire(event);
+                return true;
+            }
+            var claimed = new java.util.concurrent.atomic.AtomicBoolean();
+            var ran = new java.util.concurrent.CountDownLatch(1);
+            Layer.server.scheduler.betweenTicks(() -> {
+                if (claimed.compareAndSet(false, true)) {
+                    try {
+                        Layer.server.pluginManager.fire(event);
+                    } finally {
+                        ran.countDown();
+                    }
+                }
+            });
+            boolean interrupted = false;
+            try {
+                while (true) {
+                    try {
+                        if (ran.await(50, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                            return true;
+                        }
+                    } catch (InterruptedException e) {
+                        interrupted = true;
+                    }
+                    if (Layer.server.isStopping() && claimed.compareAndSet(false, true)) {
+                        return false;
+                    }
+                }
+            } finally {
+                if (interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
         }
 
         /** After the last stage that may change the event: decides how the message is shown. */

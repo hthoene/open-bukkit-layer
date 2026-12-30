@@ -468,6 +468,22 @@ public interface NmsHost {
         return false;
     }
 
+    /**
+     * A plugin replaces a player's data file itself, by {@code nbt} (as in {@link #savePlayerData}).
+     * False when the server does not take it: then the file is replaced, as on Paper.
+     */
+    default boolean playerFileReplaced(UUID player, byte[] nbt) {
+        return false;
+    }
+
+    /**
+     * What Bukkit's part of a player saves with it, for a plugin's own Bukkit object of the player: its
+     * persistent data and Paper's keys. Empty for every other object.
+     */
+    default net.minecraft.nbt.CompoundTag playerKeys(Object bukkit) {
+        return new net.minecraft.nbt.CompoundTag();
+    }
+
     /** The block entity at a position as SNBT with its id and position ({@code /data get block}); null without one. */
     default String blockEntity(String dimension, int x, int y, int z) {
         return null;

@@ -29,10 +29,26 @@ final class FakeHost implements LayerStartSelfTest.CommandHost {
     /** The player data plugins saved last. */
     byte[] savedPlayer;
 
+    /** What every player's data is; null for none. */
+    byte[] storedPlayer;
+
+    @Override
+    public byte[] playerData(java.util.UUID player) {
+        return storedPlayer;
+    }
+
     @Override
     public boolean savePlayerData(java.util.UUID player, byte[] nbt) {
         savedPlayer = nbt;
         return true;
+    }
+
+    /** What Bukkit's part of a player is saved with. */
+    net.minecraft.nbt.CompoundTag playerKeys = new net.minecraft.nbt.CompoundTag();
+
+    @Override
+    public net.minecraft.nbt.CompoundTag playerKeys(Object bukkit) {
+        return playerKeys;
     }
 
     /** Entities a new attribute was registered on, and which one ({@code null minecraft:luck}). */

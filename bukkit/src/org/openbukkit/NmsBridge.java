@@ -239,7 +239,10 @@ final class NmsBridge extends NmsWorldHost {
     }
 
     static void quit(UUID player) {
-        Nms.quit(player);
+        VPlayer left = Layer.server.leaver(player);
+        net.minecraft.server.level.ServerPlayer mirror = Nms.quit(player, left);
+        // As on Paper, plugins can still ask the player for it.
+        if (left != null && mirror != null) left.nmsHandle = mirror;
         RESENT.remove(player);
     }
 
@@ -1129,6 +1132,16 @@ final class NmsBridge extends NmsWorldHost {
     @Override
     public boolean savePlayerData(UUID player, byte[] nbt) {
         return SavedPlayer.merge(player, nbt);
+    }
+
+    @Override
+    public boolean playerFileReplaced(UUID player, byte[] nbt) {
+        return SavedPlayer.replaced(player, nbt);
+    }
+
+    @Override
+    public net.minecraft.nbt.CompoundTag playerKeys(Object bukkit) {
+        return bukkit instanceof DetachedPlayer d ? d.savedKeys() : new net.minecraft.nbt.CompoundTag();
     }
 
     // ----- Inventories and menus of plugins (#369)

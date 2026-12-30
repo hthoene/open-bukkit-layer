@@ -105,6 +105,19 @@ final class SavedPlayer {
         }
     }
 
+    /** Players whose file a plugin replaced while they join: the server may have read it already. */
+    private static final java.util.Set<UUID> REPLACED = ConcurrentHashMap.newKeySet();
+
+    /**
+     * A plugin replaces the player's file itself ({@code NmsHost.playerFileReplaced}). True when the
+     * server took the data: a save of the player it may still write would undo a change of the file.
+     */
+    static boolean replaced(UUID player, byte[] nbt) {
+        if (merge(player, nbt)) return true;
+        if (!Layer.server.players.containsKey(player) && Layer.server.joining(player) != null) REPLACED.add(player);
+        return false;
+    }
+
     /** Makes the waiting saves as soon as they can be made, if no {@link #closed} comes for the player. */
     private static void later(UUID player) {
         Layer.server.scheduler.betweenTicks(() -> {
@@ -140,7 +153,9 @@ final class SavedPlayer {
     }
 
     /** The player is in the world with the data it joined with, which would be saved over what waits. */
-    static void joined(UUID player) {
+    static void joined(VPlayer joined) {
+        UUID player = joined.getUniqueId();
+        if (REPLACED.remove(player)) joined.loadData();
         if (!WAITING.containsKey(player)) return;
         synchronized (SAVES) {
             if (WAITING.remove(player) != null) lost(player, "the player joined before the server took it");

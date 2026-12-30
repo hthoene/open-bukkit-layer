@@ -208,7 +208,7 @@ public abstract class VServer extends VServerWorlds {
         connectOrder.add(p);
         p.endLogin();
         OfflineStats.joined(p);
-        SavedPlayer.joined(id);
+        SavedPlayer.joined(p);
         offline.remove(id);
         offline.put(id, VOfflinePlayer.create(id, name));
         NmsMode.joined(id);

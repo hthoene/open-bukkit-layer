@@ -335,7 +335,7 @@ final class SelfTestDirectReads {
         leaves(leaver, world);
         SavedPlayer.merge(id, level(5));
         serverSaves();
-        SavedPlayer.joined(id);
+        SavedPlayer.joined(leaver);
         check(saved.get("XpLevel").equals(3) && warnings.size() == 1, "one that missed the join is told: " + warnings);
 
         leaves(leaver, world);

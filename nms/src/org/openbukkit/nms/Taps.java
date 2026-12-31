@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket;
 import net.minecraft.network.protocol.login.LoginProtocols;
@@ -238,19 +239,26 @@ public final class Taps {
      * writes or reads it).
      *
      * @param player the player, null before the login
+     * @param address its address, asked for only when the connection's channel opens
      * @param around where packets the plugins send while a clientbound packet passes go (in
      *     order around it, as on a Netty channel), null to send them after it
      * @return null to leave it, {@link #CANCEL} to drop it, else the new body
      */
     public static byte[] packet(
-            int direction, int state, long connection, UUID player, String address, byte[] body, Around around) {
+            int direction,
+            int state,
+            long connection,
+            UUID player,
+            Supplier<String> address,
+            byte[] body,
+            Around around) {
         if (!tapping || connection == 0) {
             return null;
         }
         TapChannel c = BY_CONNECTION.get(connection);
         if (c == null) {
             if (state == PLAY && player != null && late.contains(player)) {
-                c = late(connection, address, player);
+                c = late(connection, address.get(), player);
             } else if (state == HANDSHAKE
                     && direction == SERVERBOUND
                     && Nms.awaitClientbound(START_WAIT_MILLIS) != null) {
@@ -258,7 +266,7 @@ public final class Taps {
                 // channel, the shadow server has no registries yet) waits for them: on Paper the
                 // server listens only once they are loaded, and the plugins see every connection.
                 // Without a shadow server it stays untapped.
-                c = open(connection, address);
+                c = open(connection, address.get());
             }
             // Other connections that started before the tap stay untapped.
             if (c == null) {

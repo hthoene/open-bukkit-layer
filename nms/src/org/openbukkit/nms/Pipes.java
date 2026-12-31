@@ -9,7 +9,10 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
 import net.minecraft.network.Connection;
+import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.PacketEncoder;
+import net.minecraft.network.ProtocolInfo;
+import net.minecraft.network.protocol.PacketFlow;
 
 /**
  * What the tap reads of a pipeline for every packet, without Netty's own way: iterating a pipeline
@@ -18,7 +21,7 @@ import net.minecraft.network.PacketEncoder;
 final class Pipes {
     private Pipes() {}
 
-    private static final VarHandle NEXT, PREVIOUS, CHANNEL;
+    private static final VarHandle NEXT, PREVIOUS, CHANNEL, PROTOCOL;
     /** {@code PacketEncoder.encode(ctx, packet, buf)}, which only the encoder's own write calls. */
     private static final MethodHandle ENCODE;
 
@@ -34,6 +37,8 @@ final class Pipes {
             PREVIOUS = netty.findVarHandle(context, "prev", context);
             CHANNEL = MethodHandles.privateLookupIn(Connection.class, lookup)
                     .findVarHandle(Connection.class, "channel", Channel.class);
+            PROTOCOL = MethodHandles.privateLookupIn(PacketEncoder.class, lookup)
+                    .findVarHandle(PacketEncoder.class, "protocolInfo", ProtocolInfo.class);
             ENCODE = MethodHandles.privateLookupIn(PacketEncoder.class, lookup)
                     .findVirtual(
                             PacketEncoder.class,
@@ -58,6 +63,12 @@ final class Pipes {
     /** The channel a connection holds, which a plugin may have replaced. */
     static Channel channel(Connection connection) {
         return (Channel) CHANNEL.get(connection);
+    }
+
+    /** Whether {@code encoder} is for the clientbound packets of the play state. */
+    static boolean encodesPlay(PacketEncoder<?> encoder) {
+        ProtocolInfo<?> info = (ProtocolInfo<?>) PROTOCOL.get(encoder);
+        return info.id() == ConnectionProtocol.PLAY && info.flow() == PacketFlow.CLIENTBOUND;
     }
 
     /** What {@code encoder} makes of {@code packet}, into {@code out}. */

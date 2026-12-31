@@ -51,6 +51,7 @@ final class TapCloseSelfTest {
         sentBeforeTheLogin();
         heldInOrder();
         TapEncodeSelfTest.run();
+        PlainTextsSelfTest.run();
         ChannelInitializeListenerHolder.removeListener(key);
         check(InlineLoop.shutdownThreads(1000), "the handlers' threads end");
     }

@@ -31,6 +31,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.SharedConstants;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.FriendlyByteBuf;
@@ -41,12 +42,14 @@ import net.minecraft.network.PacketListener;
 import net.minecraft.network.ProtocolInfo;
 import net.minecraft.network.SkipPacketDecoderException;
 import net.minecraft.network.UnconfiguredPipelineHandler;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.BundlePacket;
 import net.minecraft.network.protocol.BundlerInfo;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
+import net.minecraft.network.protocol.game.ClientboundTabListPacket;
 import net.minecraft.network.protocol.handshake.ClientIntent;
 import net.minecraft.network.protocol.handshake.ClientIntentionPacket;
 import net.minecraft.network.protocol.handshake.HandshakeProtocols;
@@ -838,8 +841,58 @@ final class TapChannel extends AbstractChannel {
                     return;
                 }
                 encoding = true;
+            } else if (msg instanceof ClientboundTabListPacket list) {
+                ByteBuf body = plainTabList(ctx, list);
+                if (body != null) {
+                    ctx.write(body, promise);
+                    return;
+                }
             }
             ctx.write(msg, promise);
+        }
+    }
+
+    /** The packet id of a tab list's header and footer; null until one was sent. */
+    private static volatile byte[] tabListId;
+
+    /**
+     * The body Mojang's encoder below {@code ctx} makes of a header and footer a plugin sends, which
+     * passes that encoder as it is; null when the encoder has to do it ({@link PlainTexts}).
+     */
+    private static ByteBuf plainTabList(ChannelHandlerContext ctx, ClientboundTabListPacket packet) {
+        ChannelHandlerContext below = Pipes.previous(ctx);
+        if (below.handler().getClass() == PacketBundleUnpacker.class) {
+            below = Pipes.previous(below);
+        }
+        if (!(below.handler() instanceof PacketEncoder<?> encoder)
+                || encoder.getClass() != PacketEncoder.class
+                || !Pipes.encodesPlay(encoder)) {
+            return null;
+        }
+        byte[] id = tabListId;
+        if (id == null) {
+            // Its two empty texts are an NBT string without letters, three bytes each.
+            byte[] sample = Nms.encode(new ClientboundTabListPacket(Component.empty(), Component.empty()));
+            if (sample == null) {
+                return null;
+            }
+            tabListId = id = Arrays.copyOf(sample, sample.length - 6);
+        }
+        Tag header = PlainTexts.tag(packet.header());
+        Tag footer = header == null ? null : PlainTexts.tag(packet.footer());
+        if (footer == null) {
+            return null;
+        }
+        ByteBuf body = ctx.alloc().ioBuffer();
+        try {
+            body.writeBytes(id);
+            FriendlyByteBuf.writeNbt(body, header);
+            FriendlyByteBuf.writeNbt(body, footer);
+            return body;
+        } catch (RuntimeException e) {
+            // Mojang's encoder fails on it, too, and says so.
+            body.release();
+            return null;
         }
     }
 

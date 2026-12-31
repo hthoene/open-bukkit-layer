@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "openbukkit-jvm"
-version = "0.1.57"
+version = "0.1.61"
 dependencies = [
  "jni-sys",
  "libc",

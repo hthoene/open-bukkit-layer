@@ -295,13 +295,19 @@ def server_list(port):
         return {"error": str(e)}
 
 
+def scenario_dir(args, scenario):
+    """The folder of a scenario's servers. With SCENARIO_DROP_PASSED=1 it goes once the scenario
+    passed: those of all flows together take 4 GB."""
+    return os.path.join(args.out, "run", re.sub(r"[^\w.-]", "_", scenario["name"]))
+
+
 class Side:
     """One server of a scenario (Paper or Soulshale), its bots and its recorded results."""
 
     def __init__(self, kind, args, scenario, jars, port):
         self.kind, self.args, self.scenario, self.port = kind, args, scenario, port
         # Paper refuses directories with ! or + in their path (InvSee++, ClearLag++).
-        self.work = os.path.join(args.out, "run", re.sub(r"[^\w.-]", "_", scenario["name"]), kind)
+        self.work = os.path.join(scenario_dir(args, scenario), kind)
         self.results = {}
         # Seconds of the `timed` steps by step, in their order (reported, not compared).
         self.times = {}
@@ -1147,6 +1153,8 @@ def main():
         if "retest_of" in s:
             r["retest_of"] = s["retest_of"]
         log(f"{r['status']:>10}  {s['name']}")
+        if r["status"] == "pass" and os.environ.get("SCENARIO_DROP_PASSED") == "1":
+            shutil.rmtree(scenario_dir(a, s), ignore_errors=True)
         return r
 
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:

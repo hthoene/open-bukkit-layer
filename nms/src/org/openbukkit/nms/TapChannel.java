@@ -81,7 +81,7 @@ import net.minecraft.server.network.ServerLoginPacketListenerImpl;
  * after {@code packet_handler} too) down through the encoder, so the bytes handlers below see what
  * became of it. Without such a handler the bodies pass as bytes only.
  */
-final class TapChannel extends AbstractChannel {
+public final class TapChannel extends AbstractChannel {
     private static final ChannelMetadata METADATA = new ChannelMetadata(false);
     static final String DECODER = "decoder";
     static final String COLLECTOR = "openbukkit_tap";
@@ -688,7 +688,7 @@ final class TapChannel extends AbstractChannel {
      * inbound protocol in the {@code PacketDecoder} of the pipeline and passes the packets of a
      * protocol it does not know to the server unseen, so its listeners could not cancel them.
      */
-    private final class Inbound extends PacketDecoder<PacketListener> implements ChannelOutboundHandler {
+    public final class Inbound extends PacketDecoder<PacketListener> implements ChannelOutboundHandler {
         @SuppressWarnings("unchecked")
         Inbound(ProtocolInfo<?> info) {
             super((ProtocolInfo<PacketListener>) info);
@@ -969,7 +969,7 @@ final class TapChannel extends AbstractChannel {
     }
 
     /** The connection of a tapped channel; a player mirror takes it over at join. */
-    static final class TapConnection extends Connection {
+    public static final class TapConnection extends Connection {
         final TapChannel channel;
 
         TapConnection(TapChannel channel) {
@@ -1139,7 +1139,7 @@ final class TapChannel extends AbstractChannel {
      * add their handlers to it, and every new Soulshale connection arrives on it as a child
      * channel ({@code channelRead}), as on a Netty server.
      */
-    static final class Server extends AbstractServerChannel {
+    public static final class Server extends AbstractServerChannel {
         final InlineLoop loop = new InlineLoop();
         private final ChannelConfig config = new DefaultChannelConfig(this);
         private volatile boolean open = true;

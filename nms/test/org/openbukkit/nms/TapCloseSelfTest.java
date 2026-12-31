@@ -65,7 +65,7 @@ final class TapCloseSelfTest {
                 Taps.HANDSHAKE,
                 connection,
                 null,
-                "127.0.0.1:" + (5100 + connection),
+                () -> "127.0.0.1:" + (5100 + connection),
                 handshake,
                 null);
         Taps.packet(Taps.SERVERBOUND, Taps.PLAY, connection, player, null, KEEP, null);

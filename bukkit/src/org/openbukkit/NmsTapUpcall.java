@@ -12,8 +12,8 @@ import org.openbukkit.jvm.Native;
 import org.openbukkit.nms.Taps;
 
 /** Where the server's packets enter the network tap of NMS mode ({@link NmsBridge#packetTap}). */
-final class TapUpcall {
-    private TapUpcall() {}
+final class NmsTapUpcall {
+    private NmsTapUpcall() {}
 
     /**
      * The network tap's packet listener: the packet through its connection's Netty pipeline.

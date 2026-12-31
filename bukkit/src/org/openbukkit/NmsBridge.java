@@ -380,7 +380,7 @@ final class NmsBridge extends NmsWorldHost {
                 .dispatchIncomingMessage((io.papermc.paper.connection.PlayerConnection) connection, channel, data);
     }
 
-    /** The states and directions of the network tap ({@link TapUpcall}): every packet a connection has. */
+    /** The states and directions of the network tap ({@link NmsTapUpcall}): every packet a connection has. */
     private static final int[][] TAPPED = {
         {SoulNetwork.PACKET_STATE_HANDSHAKE, SoulNetwork.PACKET_DIRECTION_SERVERBOUND},
         {SoulNetwork.PACKET_STATE_STATUS, SoulNetwork.PACKET_DIRECTION_SERVERBOUND},
@@ -433,7 +433,7 @@ final class NmsBridge extends NmsWorldHost {
             return true;
         }
         if (tapUpcall == null) {
-            tapUpcall = Native.upcall(TapUpcall.class, "tap", SoulNetwork.Fn.PacketFn);
+            tapUpcall = Native.upcall(NmsTapUpcall.class, "tap", SoulNetwork.Fn.PacketFn);
         }
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SoulNetwork.PacketSpec.SIZE);

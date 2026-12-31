@@ -316,6 +316,8 @@ gets the real version.
 - **Limits:** it helps only plugins that refuse a newer version although what they use still
   works on it. A plugin whose own internal code is made per Minecraft version (an adapter for each
   release) is not fixed by it: it then runs its code for the older version, which may fail.
+  Do not use it for a plugin with PacketEvents inside (AntiPopup, for example): the plugin starts,
+  but reads the network's packets wrongly, and players cannot join.
 - An entry you set applies on every server version. A known entry applies only on a server newer
   than the version it tells.
 

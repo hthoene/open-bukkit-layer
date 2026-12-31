@@ -35,7 +35,7 @@ Interface functions each plugin reaches, per tier, and the event kinds it listen
 | FancyNpcs | 2.13.0 | 31 | 36 | 2 | 10 |
 | FastAsyncWorldEdit | 2.16.3 | 24 | 31 | 1 | 28 |
 | floodgate | 2.2.5-b141 | 18 | 16 | 0 | 3 |
-| GrimAC | 2.3.75-62963a7 | 32 | 42 | 2 | 6 |
+| GrimAC | 2.3.76-6fa07ea | 32 | 42 | 2 | 6 |
 | HuskSync | 4.2.0 | built from source, not analysed | | | |
 | InteractiveChat | 2026.1.3 | 35 | 69 | 3 | 15 |
 | InvSee++ | 0.31.25 | 20 | 42 | 0 | 8 |

@@ -184,6 +184,7 @@ public final class SelfTest {
         bukkitKeysSaved(host, npc);
         carriedItemSent(npc);
         LeftPlayerSelfTest.run(host, npc);
+        PacketQueueSelfTest.run(host, uuid);
         System.gc();
         System.out.printf(
                 "NMS self test passed; heap now +%d MiB, classes %d%n",

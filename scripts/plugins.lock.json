@@ -144,9 +144,9 @@
   },
   "GrimAC": {
     "source": "modrinth:LJNGWSvH",
-    "url": "https://cdn.modrinth.com/data/LJNGWSvH/versions/GDeF9QUi/grimac-bukkit-2.3.75-62963a7.jar",
-    "version": "2.3.75-62963a7",
-    "sha256": "6ceb9745aa74bdbe687fc86798aecf436c565d0aacd830fcdd926cf6a35495cc"
+    "url": "https://cdn.modrinth.com/data/LJNGWSvH/versions/jBzOzsEO/grimac-bukkit-2.3.76-6fa07ea.jar",
+    "version": "2.3.76-6fa07ea",
+    "sha256": "aa2f0944714178b5cbe3e4a6e02f6c48e990d845cb94abcc1f42ec88b05f191c"
   },
   "HuskSync": {
     "source": "build",

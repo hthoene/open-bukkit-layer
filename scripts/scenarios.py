@@ -866,8 +866,7 @@ SCENARIOS = [
         "chat spawn",
     ]},
     {"name": "InvSee++", "plugins": ["InvSee++"],
-     "unsupported": {"why": "InvSee++ 0.31.24 refuses Paper 26.4.1 (its own version check)",
-                     "log": r"is not supported by this release of InvSee\+\+"}, "steps": [
+     "steps": [
         "con give pt00001 iron_ingot 7", "wait 1", "a /invsee pt00001", "wait 2", "probe open player pt00000",
         "chat open", "a !close", "wait 1", "b /invsee pt00000", "wait 1", "chat nonop",
     ]},
@@ -1743,7 +1742,84 @@ synchronization:
 # the steps after it count from the moment it is there. How long that took is in the report.
 VEXBOT_SPAWN = ("timed 60 a /vexbot spawn ScenBot ~ 'ScenBot' spawned at", "wait 6")
 
+
+
+def inventory_views(plugin, view, ender, item, helmet, stop_once=True):
+    """The flow of a plugin that shows admins the inventory (command view) and the ender chest (ender)
+    of any player, online or not. item and helmet: where the view shows the first slot above the
+    hotbar and the helmet. Each case has a player and items of its own, and every item is in exactly
+    one inventory afterwards, the admin's or the player's: also when the player leaves, or leaves and
+    joins again, while the view is open, and when the server stops with it open (stop_once False: there
+    the plugin doubles what the admin took, on Paper too, so that case is only compared)."""
+    # player: the items it starts with (inventory, helmet, ender chest) and what the admin puts in.
+    players = {"on": ("diamond", "iron_helmet", "emerald", "gold_ingot"),
+               "off": ("coal", "golden_helmet", "quartz", "iron_ingot"),
+               "left": ("arrow", "leather_helmet", "paper", "brick"),
+               "back": ("bone", "diamond_helmet", "sugar", "clay_ball"),
+               "stop": ("feather", "turtle_helmet", "book", "flint")}
+    # The first slot of the admin's own part of the view, below the player's.
+    own = 54
+    steps, expect = ["con gamemode survival pt00000", "wait 1"], {}
+
+    def name(p):
+        return p + "00000"
+
+    def put(p):
+        return f"con item replace entity pt00000 container.9 with {players[p][3]}"
+
+    def opened(p, command=view):
+        return [f"a /{command} {name(p)}", "wait 1"]
+
+    def moved(p, admin, places=("Inventory", "equipment.head", "EnderItems")):
+        """The steps that record a player's items, and what the admin and the player must have then."""
+        *taken, given = players[p]
+        for key, there, gone in ((f"data:{admin}", taken[:len(places)], [given]), (f"data:{p}_Inventory", [given], taken)):
+            expect.setdefault(key, []).extend(
+                [f'^(?=.*"minecraft:{i}")(?!(.*"minecraft:{i}"){{2}})' for i in there] + [f'^(?!.*"minecraft:{i}")' for i in gone])
+        for place in places[1:]:
+            expect[f"data:{p}_{place}"] = [f'^(?!.*"minecraft:{i}")' for i in taken]
+        return [f"data {p}_{place} entity {name(p)} {place}" for place in places]
+
+    for p, (inventory, helm, chest, _) in players.items():
+        steps += [f"join {p} 1", f"con item replace entity {name(p)} container.9 with {inventory}",
+                  f"con item replace entity {name(p)} armor.head with {helm}",
+                  f"con item replace entity {name(p)} enderchest.0 with {chest}"]
+    # The mobs around the world's spawn do not kill them.
+    steps += ["con effect give @a minecraft:resistance infinite 4 true"]
+    # Online, then a player who left: takes from all three places and puts one item in.
+    for p in ("on", "off"):
+        if p == "off":
+            steps += ["leave off", "wait 3"]
+        steps += [put(p), *opened(p), f"a !shift {item}", f"a !shift {helmet}", f"a !shift {own}", "a !close", "wait 1",
+                  *opened(p, ender), "a !shift 0", "a !close", "wait 1"]
+    # The player leaves while the view is open, then the admin takes and puts.
+    steps += [put("left"), *opened("left"), "leave left", "wait 2", f"a !shift {item}", f"a !shift {helmet}",
+              f"a !shift {own}", "a !close", "wait 2", "join left 1", *opened("left", ender), "leave left", "wait 2",
+              "a !shift 0", "a !close", "wait 2"]
+    # The player leaves and joins again while the view is open.
+    steps += [put("back"), *opened("back"), "leave back", "wait 2", "join back 1", "wait 1", f"a !shift {item}",
+              f"a !shift {helmet}", f"a !shift {own}", "a !close", "wait 1", *opened("back", ender), "leave back", "wait 2",
+              "join back 1", "wait 1", "a !shift 0", "a !close", "wait 1"]
+    steps += ["join off 1", "join left 1", "wait 1", "chat views", "b /" + view + " pt00000", "wait 1", "chat nonop",
+              "data admin entity pt00000 Inventory"]
+    for p in ("on", "off", "left", "back"):
+        steps += moved(p, "admin")
+    # The server stops while the view of a player who left is open.
+    steps += [put("stop"), *opened("stop"), "leave stop", "wait 2", f"a !shift {item}", f"a !shift {helmet}",
+              f"a !shift {own}", "restart_online", "join stop 1", "wait 1", "data admin_restarted entity pt00000 Inventory",
+              *moved("stop", "admin_restarted", ("Inventory", "equipment.head"))]
+    if not stop_once:
+        for label in ("admin_restarted", "stop_Inventory", "stop_equipment.head"):
+            del expect[f"data:{label}"]
+    # No helmet: with InvSee++ Paper keeps an empty equipment compound, Soulshale none.
+    return {"name": f"Flow: {plugin}", "plugins": [plugin], "drop": [r"chat\.type\.(advancement|admin)"],
+            "mask": [r"(?<=Found no elements matching )equipment(\.head)?"],
+            "steps": steps, "expect": expect}
+
+
 FLOWS = [
+    inventory_views("OpenInv", "openinv", "openender", item=0, helmet=36),
+    inventory_views("InvSee++", "invsee", "endersee", item=9, helmet=39, stop_once=False),
     # A listener reads back what it just changed on an entity, itself and in a thread it waits for;
     # and what calls off the main thread that Paper refuses answer. What is left after a refusal
     # differs on purpose (scripts/flows-known.txt): the layer refuses before it changes anything.

@@ -33,6 +33,9 @@ Step syntax (strings):
   leave <prefix>           those bots disconnect
   edit <file> <old> => <new>  replaces a text in a server file (a plugin's config before its reload)
   more <n>                 more bots connect, n in all (they need not get in)
+  restart [path]           the bots disconnect, the server stops and starts again (without the folder
+                           path in its directory), the bots join again
+  restart_online           the same, with the bots still in the game as the server stops
   wait <seconds>
   until <a|b> <regex> [s]  waits until the bot got a matching chat line (at most s seconds, 20)
   await <s> <query> ~ <regex>
@@ -534,13 +537,17 @@ def step(side, s, masks, drop=()):
         older.quit()
         if not joined:
             raise RuntimeError(side.error)
-    elif word == "restart":
+    elif word in ("restart", "restart_online"):
         # The server saves, stops and starts again on the same folder (the bots join again): what
         # plugins load at the next start (Multiverse's worlds). A path given is deleted while the
         # server is stopped, as an admin removes a world folder. The earlier starts' logs stay in
         # server.log.1 and count for the errors of the run.
-        side.bots.quit()
+        # restart_online: the bots are still in the game as the server stops.
+        if word == "restart":
+            side.bots.quit()
         side.server.stop()
+        if word == "restart_online":
+            side.bots.quit()
         if rest:
             shutil.rmtree(os.path.join(side.work, rest))
         with open(side.server.logpath + ".1", "a") as out, open(side.server.logpath, errors="replace") as fh:
@@ -648,6 +655,7 @@ LOG_NOISE = re.compile(r"issued server command|logged in|lost connection|UUID of
                        r"|^\s+at |^\s*$|moved too quickly|Disconnecting|dropped \d+s after joining"
                        r"|synchronous chunk loads blocked the tick|stopped every world (for|\d+ more times)"
                        r"|ms on the server thread; further slow ones|more slow tasks of "
+                       r"|^\*\*\* (Currently you are \d+ builds behind|It is highly recommended to download)"
                        r"|Map color cache build successfully|is overloaded \(|entity movement updates every")
 RUN_WAIT = 4.0
 

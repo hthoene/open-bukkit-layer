@@ -215,7 +215,7 @@ A `PluginCallException` has a `code()`:
 | `NOT_FOUND`, `DISABLED` | No | The other plugin is not there |
 | `LIMIT`, `INVALID_ARGUMENT`, `WRONG_PHASE` | No | Change your call |
 | `NOT_AVAILABLE` | No | This server does not connect plugins, for example Paper |
-| `UNCLEAR` | **Maybe** | **Do not call again.** Ask the other plugin what happened |
+| `UNCLEAR` | **Maybe**, or yes but you cannot read its answer | **Do not call again.** Ask the other plugin what happened |
 | `FAILED` | Yes | The function answered an error; the message says why |
 
 **Money and items must never arrive twice.** Neither the server nor this library repeats a call, and after
@@ -414,10 +414,19 @@ methods read what another plugin sent you:
 | `data(name)` | `Data`, the fields inside the field | Exception | Exception |
 | `fields()` | `Map<String, Object>` with all fields | An empty map when there are no fields | – |
 
-- The exception is a `PluginCallException` with the code `INVALID_ARGUMENT`. Its message names the field.
-- **In your own function** you need not catch it: the caller gets `FAILED` with that message.
-- **When you read an answer,** it is thrown in your code, after the function ran. Do not take it for a call
-  that did not happen, and do not call again.
+- The exception is a `PluginCallException`. Its message names the field, and its code says where you read:
+
+| You read | Code | What it means |
+|---|---|---|
+| The answer of a call | `UNCLEAR` | The function ran, but its answer is not what you expect. **Do not call again** |
+| A request, in your own function | `INVALID_ARGUMENT` | You need not catch it: the caller gets `FAILED` with that message |
+| An event | `INVALID_ARGUMENT` | The event does not have this field |
+
+- **Read the whole request before you change something.** The caller never learns from the code how far your
+  function came: `FAILED` only says that it ran.
+- **With the library of 0.1.61 and older** a field you cannot read in an answer has the code
+  `INVALID_ARGUMENT`, too. Do not take it for a call that did not happen. Build your plugin with a newer library
+  to get `UNCLEAR`.
 - `get`, `list` and `fields` give whole numbers as `Long`, numbers with a fraction as `Double`, a UUID as
   `String` and fields inside a field as `Data`. For bytes: `if (data.get("image") instanceof byte[] image)`.
 - `with` takes every value. One that cannot be sent, such as a `Player`, fails with `INVALID_ARGUMENT` when

@@ -1812,9 +1812,7 @@ def inventory_views(plugin, view, ender, item, helmet, stop_once=True):
     if not stop_once:
         for label in ("admin_restarted", "stop_Inventory", "stop_equipment.head"):
             del expect[f"data:{label}"]
-    # No helmet: with InvSee++ Paper keeps an empty equipment compound, Soulshale none.
-    return {"name": f"Flow: {plugin}", "plugins": [plugin], "drop": [r"chat\.type\.(advancement|admin)"],
-            "mask": [r"(?<=Found no elements matching )equipment(\.head)?"],
+    return {"name": f"Flow: {plugin}", "plugins": [plugin], "drop": [r"chat\.type\.admin"],
             "steps": steps, "expect": expect}
 
 

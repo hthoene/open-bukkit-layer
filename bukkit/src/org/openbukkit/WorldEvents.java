@@ -200,6 +200,11 @@ final class WorldEvents {
         return world(owner, SoulCore.Owner.world);
     }
 
+    /** Whether the event has the whole record of {@code size} bytes: an older server's ends earlier. */
+    static boolean whole(MemorySegment e, long size) {
+        return e.byteSize() >= size && e.get(JAVA_INT, SoulCore.EventHeader.size) >= size;
+    }
+
     /** The name of a {@code Key} field, e.g. {@code minecraft:zombie}; empty for none. */
     static String key(MemorySegment e, long offset) {
         String name = Api.keyName(e.get(JAVA_INT, offset));
@@ -744,7 +749,7 @@ final class WorldEvents {
             UUID attackerId = uuid(e, SoulEvents.EntityDamageEvent.attacker);
             UUID directId = uuid(e, SoulEvents.EntityDamageEvent.direct);
             // An older server does not name its type: then it is asked of the world, where an end crystal is gone.
-            String directKey = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.EntityDamageEvent.SIZE
+            String directKey = WorldEvents.whole(e, SoulEvents.EntityDamageEvent.SIZE)
                     ? key(e, SoulEvents.EntityDamageEvent.direct_kind)
                     : null;
             Entity direct = entity(w, directId, directKey);

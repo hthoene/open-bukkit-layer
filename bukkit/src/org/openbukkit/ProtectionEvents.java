@@ -287,7 +287,7 @@ final class ProtectionEvents {
         if (typeKey.equals("minecraft:out_of_world")) {
             return blockDamage(null, null, victim, cause, source, amount, m);
         }
-        if (e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.EntityDamageEvent.SIZE) {
+        if (WorldEvents.whole(e, SoulEvents.EntityDamageEvent.SIZE)) {
             if (e.get(JAVA_INT, SoulEvents.EntityDamageEvent.has_source) == 0) return null;
             int[] p = WorldEvents.pos(e, SoulEvents.EntityDamageEvent.source);
             if (typeKey.equals("minecraft:bad_respawn_point")) {

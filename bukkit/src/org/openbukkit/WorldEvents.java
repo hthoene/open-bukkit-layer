@@ -49,6 +49,7 @@ import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.RegisteredListener;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
@@ -810,6 +811,20 @@ final class WorldEvents {
         @Override
         void adopt(boolean cancelled) {
             event.setCancelled(cancelled);
+        }
+
+        /** Between two stages nobody else changes the event here: one without a listener does nothing. */
+        @Override
+        boolean idle(EventPriority p) {
+            if (p == EventPriority.MONITOR) {
+                return false;
+            }
+            for (RegisteredListener l : event.getHandlers().getRegisteredListeners()) {
+                if (l.getPriority() == p) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         @Override

@@ -1325,6 +1325,30 @@ SCENARIOS = [
     # A random-teleport plugin's search: an async task reads the highest block of columns in
     # chunks never generated, one after another. The world goes on ticking while each chunk
     # generates (Paper loads it off the main thread): at least a quarter of the ticks the reads take.
+    # Entities a plugin teleports to another world (local:worldtrips): a pig, a chest minecart whose menu
+    # a player has open, carts and a boat with riders, a stack, a player's cart and a lying item. Each is
+    # there once after every trip with its UUID, items, health, name and riders: there and back, both in
+    # one tick, every tick for two seconds, from a damage listener, after a restart, with the target's
+    # chunks not loaded, and after a kill before and after the next save. Before it either world is right
+    # (a periodic save may have come in between), as long as all are in the same one.
+    {"name": "Entities between worlds", "plugins": ["local:worldtrips"], "steps": [
+        "con wt setup", "wait 3", "run sit wt sit pt00001", "run start wt report", "con wt open pt00000", "wait 1",
+        "run go wt go nether", "run gone wt report", "run sheep wt sheep nether",
+        "run back wt go world", "run sheep_back wt sheep world", "run home wt report",
+        "run twice wt twice nether", "run after_twice wt report", "con wt many", "wait 6", "run after_many wt report",
+        "run go_restart wt go nether", "restart", "wait 3", "run restarted wt report",
+        "con wt stand pt00001", "wait 1", "run go_far wt go world far", "con wt hold world", "wait 3", "run far wt report",
+        "run go_far_nether wt go nether far", "con wt release world", "wait 20", "restart", "con wt hold nether", "wait 3",
+        "run far_restarted wt report", "run from_far wt go world", "con wt release nether", "run near wt report",
+        "run sit_again wt sit pt00001", "con save-all flush", "wait 3", "run go_unsaved wt go nether", "crash", "wait 3", "run crash_unsaved wt report anywhere",
+        "run go_saved wt go nether", "con save-all flush", "wait 3", "crash", "wait 3", "run crash_saved wt report",
+    ], "expect": {
+        **{f"console:{label}": [r"moved, target loaded \w+: pig=true cart=true ride=true boat=true nest=true pcart=true item=true"]
+           for label in ("go", "back", "go_far", "go_far_nether", "from_far", "go_unsaved", "go_saved")},
+        **{f"console:{label}": [r"doubled 0 names twice 0 named 15 loose items 0 worlds 1"]
+           for label in ("gone", "home", "after_twice", "after_many", "restarted", "far", "far_restarted", "near",
+                         "crash_unsaved", "crash_saved")},
+    }},
     {"name": "Async heights", "plugins": ["local:serverapi"], "steps": [
         "con sa heights", "wait 40", "run heights sa searched",
     ], "mask": [r"\(\d+ of \d+ ticks\)"],
@@ -1691,7 +1715,7 @@ SUITE = [
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "Internals cursor", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm", "PerWorlds",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "Multiverse-NetherPortals", "VillagersRemember",
-    "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Leaving a vehicle", "Players leaving a vehicle", "Respawn event world", "Bundle contents",
+    "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Leaving a vehicle", "Players leaving a vehicle", "Entities between worlds", "Respawn event world", "Bundle contents",
     "GrimAC", "GrimAC NPC push", "CoreProtect in a created world", "InteractiveChat", "TPort",
     "CommandAPI", "PlugManX", "Dialog responses", "Resource packs while connecting",
     "Resource packs while connecting (server pack)", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",

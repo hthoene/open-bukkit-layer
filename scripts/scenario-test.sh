@@ -75,6 +75,9 @@ cp -r examples/connectpacks/resources/. "$BUILD/classes/connectpacks/"
 compile_java "$BUILD/classes/serverapi" "$CLASSPATH_LIBS" examples/serverapi/src
 cp -r examples/serverapi/resources/. "$BUILD/classes/serverapi/"
 "$JAR" --create --file "$BUILD/local-plugins/serverapi.jar" -C "$BUILD/classes/serverapi" .
+compile_java "$BUILD/classes/worldtrips" "$CLASSPATH_LIBS" examples/worldtrips/src
+cp -r examples/worldtrips/resources/. "$BUILD/classes/worldtrips/"
+"$JAR" --create --file "$BUILD/local-plugins/worldtrips.jar" -C "$BUILD/classes/worldtrips" .
 # Links Paper's internals (CraftBukkit's event factory, CraftContainer) and Mojang's classes like
 # plugins built against Paper's server: compiled against the layer's CraftBukkit classes.
 fetch_minecraft

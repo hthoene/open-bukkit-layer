@@ -1,0 +1,13 @@
+name: OpenBukkitWorldTrips
+version: 1.0.0
+main: org.openbukkit.examples.worldtrips.WorldTripsPlugin
+api-version: '26.3'
+description: Test helper of scripts/scenario-test.sh. /wt <step> teleports entities with riders and items to another world and reports what every world holds.
+commands:
+  wt:
+    description: Runs a world trip step (console).
+    usage: /wt <step>
+    permission: openbukkit.worldtrips
+permissions:
+  openbukkit.worldtrips:
+    default: op

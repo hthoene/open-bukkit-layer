@@ -108,6 +108,8 @@ import snbt  # noqa: E402
 
 BOTS = {"a": "pt00000", "b": "pt00001"}
 STEP_PAUSE = 1.2
+# How long a busy machine may take until every bot has printed what its client has.
+ANSWER_WAIT = 10
 FILL_WAIT = 30
 # The answers to a fill: group 1 when a chunk of the box was not loaded.
 FILL_ANSWER = re.compile(r"(That position is not loaded)|Successfully filled|No blocks were filled")
@@ -202,6 +204,11 @@ def mask(text, extra=()):
 
 # ---------------------------------------------------------------- servers and bots
 
+# What `!players` prints: one line per player the client has, then the bot's own.
+OWN_LINE = re.compile(r"view: self invisible=")
+PLAYERS_LINE = re.compile(r"view: (player .* |self )invisible=")
+
+
 class Bots:
     """The load bot with --log-chat: two bots, their chat lines by bot name."""
 
@@ -240,6 +247,17 @@ class Bots:
         with self.lock:
             out, self.lines = self.lines, []
         return out
+
+    def ask(self, word):
+        """Lets every bot print what its client has (`!word`). `!players` after it always prints a
+        last line of its own, by which answered() knows that the bot is done."""
+        self.send("say !" + word)
+        if word != "players":
+            self.send("say !players")
+
+    def answered(self):
+        with self.lock:
+            return len({m["bot"] for m in self.lines if OWN_LINE.match(chat_text(m))}) >= self.joined
 
     def quit(self):
         self.send("quit")
@@ -592,9 +610,14 @@ def step(side, s, masks, drop=()):
         everyone = [side.bots, *side.guests.values()]
         if word != "chat":
             for bots in everyone:
-                bots.send("say !" + word)
+                bots.ask(word)
             time.sleep(STEP_PAUSE)
+            end = time.time() + ANSWER_WAIT
+            while not all(bots.answered() for bots in everyone) and time.time() < end:
+                time.sleep(0.1)
         lines = [l for bots in everyone for l in bots.take()]
+        if word != "players":
+            lines = [l for l in lines if not PLAYERS_LINE.match(chat_text(l))]
         got = {}
         for l in lines:
             if l["kind"] == "tablist":
@@ -607,6 +630,9 @@ def step(side, s, masks, drop=()):
                 # An action bar a plugin refreshes every few ticks: how often is timing.
                 if not (text.startswith("actionbar:") and seen and seen[-1] == text):
                     seen.append(text)
+        apart = side.scenario.get("apart", [])
+        if apart:
+            got = {bot: sorted(seen, key=lambda t: any(re.search(rx, t) for rx in apart)) for bot, seen in got.items()}
         return word + ":" + rest, got
     elif word == "probe":
         label, _, query = rest.partition(" ")

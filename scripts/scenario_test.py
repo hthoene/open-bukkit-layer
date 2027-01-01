@@ -36,6 +36,7 @@ Step syntax (strings):
   restart [path]           the bots disconnect, the server stops and starts again (without the folder
                            path in its directory), the bots join again
   restart_online           the same, with the bots still in the game as the server stops
+  crash                    the server is killed (SIGKILL) as it runs and starts again, the bots join again
   wait <seconds>
   until <a|b> <regex> [s]  waits until the bot got a matching chat line (at most s seconds, 20)
   await <s> <query> ~ <regex>
@@ -558,7 +559,7 @@ def step(side, s, masks, drop=()):
         older.quit()
         if not joined:
             raise RuntimeError(side.error)
-    elif word in ("restart", "restart_online"):
+    elif word in ("restart", "restart_online", "crash"):
         # The server saves, stops and starts again on the same folder (the bots join again): what
         # plugins load at the next start (Multiverse's worlds). A path given is deleted while the
         # server is stopped, as an admin removes a world folder. The earlier starts' logs stay in
@@ -566,8 +567,11 @@ def step(side, s, masks, drop=()):
         # restart_online: the bots are still in the game as the server stops.
         if word == "restart":
             side.bots.quit()
+        if word == "crash":
+            side.server.proc.kill()
+            side.server.proc.wait()
         side.server.stop()
-        if word == "restart_online":
+        if word != "restart":
             side.bots.quit()
         if rest:
             shutil.rmtree(os.path.join(side.work, rest))

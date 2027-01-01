@@ -433,7 +433,7 @@ final class NmsBridge extends NmsWorldHost {
             return true;
         }
         if (tapUpcall == null) {
-            tapUpcall = Native.upcall(NmsTapUpcall.class, "tap", SoulNetwork.Fn.PacketFn);
+            tapUpcall = Native.upcall(NmsTapUpcall.class, "tap", NmsTapUpcall.TAP);
         }
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SoulNetwork.PacketSpec.SIZE);

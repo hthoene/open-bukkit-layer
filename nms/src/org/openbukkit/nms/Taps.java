@@ -238,7 +238,7 @@ public final class Taps {
      * One of Soulshale's packets through its connection's pipeline (on the network thread that
      * writes or reads it).
      *
-     * @param player the player, null before the login
+     * @param hi the player's UUID, 0 and 0 before the login
      * @param address its address, asked for only when the connection's channel opens
      * @param around where packets the plugins send while a clientbound packet passes go (in
      *     order around it, as on a Netty channel), null to send them after it
@@ -248,7 +248,8 @@ public final class Taps {
             int direction,
             int state,
             long connection,
-            UUID player,
+            long hi,
+            long lo,
             Supplier<String> address,
             byte[] body,
             Around around) {
@@ -256,6 +257,8 @@ public final class Taps {
             return null;
         }
         TapChannel c = BY_CONNECTION.get(connection);
+        // Asked for until the channel knows its player.
+        UUID player = (c == null || c.player == null) && (hi != 0 || lo != 0) ? new UUID(hi, lo) : null;
         if (c == null) {
             if (state == PLAY && player != null && late.contains(player)) {
                 c = late(connection, address.get(), player);
@@ -335,6 +338,20 @@ public final class Taps {
             return null;
         }
         return out;
+    }
+
+    /** {@link #packet(int, int, long, long, long, Supplier, byte[], Around)} for a player, null before the login. */
+    static byte[] packet(
+            int direction,
+            int state,
+            long connection,
+            UUID player,
+            Supplier<String> address,
+            byte[] body,
+            Around around) {
+        long hi = player == null ? 0 : player.getMostSignificantBits();
+        long lo = player == null ? 0 : player.getLeastSignificantBits();
+        return packet(direction, state, connection, hi, lo, address, body, around);
     }
 
     /** The profile of a login's {@code login_finished} body; null for other bodies. */

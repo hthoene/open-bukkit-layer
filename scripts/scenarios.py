@@ -5,6 +5,7 @@ are in creative mode on a smooth stone platform at y 199 from (-4, -4) to (8, 4)
 (0.5, 200, 0.5), b at (3.5, 200, 0.5). Plugin names as on Hangar or Modrinth (catalogue titles).
 "mask": regular expressions replaced by "#" in recorded texts (random or timing values).
 "drop": regular expressions of chat and console lines left out (lines only timing produces).
+"apart": regular expressions of chat lines compared after all others (only their place is timing).
 "reference_gap": why a plugin of the scenario cannot run on the Paper reference (the plugin's own
 incompatibility with that Minecraft version, or a Paper bug, see gap_when). Only while Paper really leaves a plugin disabled or
 unloaded: then the Soulshale side runs alone (it must start, its bots join, every plugin enables,
@@ -1875,12 +1876,12 @@ FLOWS = [
         "con fill -12 199 -12 60 199 20 stone", "con fill -12 200 -12 60 205 20 air",
         "con gamemode creative pt00001", "con tp pt00001 -10.5 200 -10.5",
         *VEXBOT_SPAWN,
-        "probe watch bot ScenBot", "probe walk_plain bot_walk", "wait 2", "probe plain bot_effects",
+        "probe watch bot ScenBot", "probe walk_plain bot_walk", 'await 20 bot_now ~ "walking": false', "probe plain bot_effects",
         "con effect give ScenBot speed 60 4", "con effect give ScenBot jump_boost 60 2",
-        "wait 1", "probe walk_fast bot_walk", "wait 2", "probe given bot_effects",
+        "wait 1", "probe walk_fast bot_walk", 'await 20 bot_now ~ "walking": false', "probe given bot_effects",
         "con effect clear ScenBot", "wait 1", "probe cleared bot_effects",
         "probe gave bot_effect STRENGTH 60 1", "wait 1", "probe direct bot_effects",
-        "wait 4", "probe ended bot_effects",
+        "wait 4", r'await 20 bot_now ~ "effects": \[\]', "probe ended bot_effects",
         "con tp ScenBot 0.5 200 0.5", "wait 1", "probe before bot_hits",
         "con summon snowball 8 204 8 {NoGravity:1b}",
         "run refused damage ScenBot 3 minecraft:thrown by @e[type=snowball,limit=1]", "wait 2", "probe snowball bot_hits", "run taken damage ScenBot 3 minecraft:thrown", "wait 1", "probe thrown bot_hits",
@@ -2206,7 +2207,9 @@ FLOWS = [
     # HuskSync (Redis and MariaDB) saves a player's data when they leave and applies it when they
     # join again: inventory, ender chest, level, effects, maximum health, and their persistent data
     # through NBT-API (cleared, then the saved compound merged into it).
+    # A player's data comes from its thread: whether before or after the next player joins is timing.
     {"name": "Flow: HuskSync", "plugins": ["HuskSync"], "services": ["redis", "mariadb"], "mask": NUMBERS,
+     "apart": [r"^actionbar: .*Data synchronized"],
      "files": {"plugins/HuskSync/config.yml": HUSKSYNC_CONFIG},
      "expect": {"synced": ['"number": 42', r'kept \\"quoted', '"nested": "1.5 inner"', '"ender": "minecraft:emerald 3"',
                            '"level": 7', "minecraft:speed 1", '"max_health": 30'],

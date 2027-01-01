@@ -69,7 +69,7 @@ Interface functions each plugin reaches, per tier, and the event kinds it listen
 | VillagerInABukkit | 1.6.4 | 18 | 29 | 0 | 5 |
 | VillagersRemember | 0.14.1-beta | 2 | 1 | 1 | 19 |
 | Vystorm-Core | 0.89.0 | 56 | 97 | 1 | 80 |
-| WorldEdit | 7.4.6 | 20 | 29 | 0 | 7 |
+| WorldEdit | 7.4.7-beta-01 | 20 | 29 | 0 | 7 |
 | WorldGuard | 7.0.22 | 26 | 38 | 1 | 71 |
 
 ### Interfaces each plugin needs

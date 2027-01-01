@@ -73,6 +73,7 @@ Step syntax (strings):
                            straight:walk, ...), e.g. a walk for an anti-cheat plugin to watch
 In a bot step {eid:<world> <x> <y> <z> <r> <TYPE or player>} is the entity id of the entity of that
 type (or that player) nearest to the place on that server (for !attack and !interact).
+A scenario's "not_on_older_host" (regular expressions) leaves matching steps out with --older-host.
 A scenario's "services" (redis, mariadb) start per side before its server (scripts/scenario_services.py).
 
 --flows runs the release gate (scenarios.FLOWS, the jars pinned in --lock): besides the
@@ -117,6 +118,8 @@ PAPER_PROPERTIES_EXTRA = ""
 PAPER_BUILDS = "https://fill.papermc.io/v3/projects/paper/versions/{}/builds"
 # The statuses of a scenario whose marker (reference_gap, unsupported) holds.
 GAP_STATUSES = ("no-reference", "unsupported")
+# The statuses of a re-test whose version lookup or download failed.
+NOT_COMPARED = ("gone", "unreachable")
 
 
 def log(*a):
@@ -717,6 +720,9 @@ PRELUDE = [
     "con tp pt00001 3.5 200 0.5",
     "wait 3",
     "fill -4 199 -4 8 199 4 smooth_stone",
+    # While the chunks were not there yet the bots may have fallen below the platform.
+    "con tp pt00000 0.5 200 0.5",
+    "con tp pt00001 3.5 200 0.5",
     "con effect give @a minecraft:saturation 1 20 true",
     "wait 5",
     "chat _prelude",
@@ -732,7 +738,11 @@ def run_side(side):
             return
         masks = side.scenario.get("mask", [])
         drop = side.scenario.get("drop", [])
-        for s in PRELUDE + side.scenario["steps"] + ["chat _end"]:
+        steps = side.scenario["steps"]
+        if os.environ.get("OPENBUKKIT_OLDER_HOST"):
+            left_out = side.scenario.get("not_on_older_host", [])
+            steps = [s for s in steps if not any(re.search(rx, s) for rx in left_out)]
+        for s in PRELUDE + steps + ["chat _end"]:
             if side.server.proc.poll() is not None:
                 side.error = "server stopped"
                 return
@@ -1009,6 +1019,17 @@ def soulshale_template(args):
 
 # ---------------------------------------------------------------- re-test of the known gaps
 
+def unreachable(name, scenario, what, e):
+    """The result of a re-test whose version lookup or download failed: nothing was compared. "gone"
+    when the address is no more (the source in the lock file must be changed), else "unreachable"."""
+    gone = getattr(e, "code", None) in (404, 410)
+    out = {"name": name, "plugins": scenario["plugins"] if scenario else [], "status": "gone" if gone else "unreachable",
+           "error": f"not compared, {what}: {e}"}
+    if scenario:
+        out["retest_of"] = scenario["name"]
+    return out
+
+
 def newest_paper(args):
     """Paper's newest build of --paper-version if it is newer than --paper-build: (build, verified jar)."""
     builds = [b for b in pt.http_json(PAPER_BUILDS.format(args.paper_version)) if isinstance(b.get("id"), int)]
@@ -1025,15 +1046,14 @@ def retests(args, catalogue, gaps, results):
     """The scenarios whose reference_gap or unsupported marker held, once more with Paper's newest
     build and their plugins' newest versions (the hangar and modrinth pins, as --pin would renew
     them) where these are newer than the pins: [(scenario, jars, args)]. What cannot be looked up
-    becomes a broken result."""
+    becomes a result of its own (unreachable)."""
     if not gaps:
         return []
     ns = args
     try:
         paper = newest_paper(args)
-    except Exception as e:  # noqa: BLE001 - reported as a broken result, the plugin re-tests go on
-        results.append({"name": "Re-test with the newest Paper build", "plugins": [], "status": "broken",
-                        "error": f"Paper {args.paper_version}: {e}"})
+    except Exception as e:  # noqa: BLE001 - reported, the plugin re-tests go on
+        results.append(unreachable("Re-test with the newest Paper build", None, f"Paper {args.paper_version}", e))
         paper = None
     if paper:
         ns = argparse.Namespace(**vars(args))
@@ -1046,8 +1066,7 @@ def retests(args, catalogue, gaps, results):
         try:
             newer = plugin_lock.pin(copy.deepcopy(lock), names)
         except Exception as e:  # noqa: BLE001 - reported, the other scenarios go on
-            results.append({"name": f"{s['name']} (newest)", "plugins": s["plugins"], "status": "broken",
-                            "retest_of": s["name"], "error": f"newest plugin versions: {e}"})
+            results.append(unreachable(f"{s['name']} (newest)", s, "newest plugin versions", e))
             continue
         what = ([f"Paper build {paper[0]}"] if paper else []) + [
             f"{k} {e.get('version', '')}" for k, e in sorted(newer.items()) if e.get("url") != lock.get(k, {}).get("url")]
@@ -1208,8 +1227,14 @@ def main():
             log(f"no reference for {r['name']} ({r['reference_gap']}): Soulshale side checked alone")
         elif r["status"] == "unsupported":
             log(f"unsupported: {r['name']} ({r['unsupported']}): nothing to compare")
+    for r in results:
+        if r["status"] == "gone":
+            log(f"FAILED {r['name']}: {r['error']}: change the source in {os.path.basename(args.lock)}")
+        elif r["status"] == "unreachable":
+            log(f"NOT COMPARED {r['name']}: {r['error']}")
     # A marker that no longer holds with newer versions: renew the pins, then adjust the marker.
-    closed = [r for r in results if "retest_of" in r and r["status"] not in GAP_STATUSES]
+    closed = [r for r in results
+              if "retest_of" in r and r["status"] not in GAP_STATUSES + NOT_COMPARED + ("broken",)]
     for r in closed:
         log(f"FAILED {r['name']}: the known gap of {r['retest_of']} no longer holds ({r['status']}): renew the pins "
             "(scripts/scenario-test.sh --pin, nms/paper.txt) and adjust its marker in scripts/scenarios.py")
@@ -1223,7 +1248,8 @@ def main():
         if any(r["status"] not in ("pass", "known") + GAP_STATUSES for r in results):
             sys.exit(1)
         return
-    if broken or closed or args.suite and any(r["status"] not in ("pass",) + GAP_STATUSES for r in results):
+    # A re-test that a passing outage kept from running is named above; the pinned versions were compared.
+    if broken or closed or args.suite and any(r["status"] not in ("pass", "unreachable") + GAP_STATUSES for r in results):
         sys.exit(1)
 
 
@@ -1245,7 +1271,7 @@ def report(args, results, stale=()):
     for r in results:
         if r["status"] == "skip":
             detail = r["skip"]
-        elif r["status"] == "broken":
+        elif r["status"] in ("broken",) + NOT_COMPARED:
             detail = r["error"]
         else:
             detail = ", ".join(sorted(r.get("diffs", {})))

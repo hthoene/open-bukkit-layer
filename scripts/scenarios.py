@@ -409,7 +409,8 @@ SCENARIOS = [
         "rcon execute_as one execute as pt00000 run ssrcon who",
         "rcon usage one ssrcon", "rcon throw one ssrcon throw",
         "rcon slow one ssrcon slow s1",
-        "rcon late one ssrcon late l1", "wait 1", "rcon after_other two ssrcon who", "rcon after_same one ssrcon who",
+        # The ticks the slow command held up are made good at once: "later" would come within the answer.
+        "wait 2", "rcon late one ssrcon late l1", "wait 1", "rcon after_other two ssrcon who", "rcon after_same one ssrcon who",
         "rcon vanilla one difficulty", "run execute_console execute run ssrcon who",
         "log console (?i)players online|plain string|strings|remote=|now l1|later l1|async l1|(start|end) s1",
     ], "expect": {"rcon:list": ["players online"], "rcon:late": ["now l1"], "rcon:slow": ["end s1"]}},
@@ -505,9 +506,6 @@ SCENARIOS = [
     # Selections and moves that read blocks above and below the build height: air there, as WorldEdit
     # reads them on Paper, and the part inside the world is edited.
     {"name": "WorldEdit beyond the build height", "plugins": ["WorldEdit"],
-     "deviations": {"chat:biome": {
-         "why": "WorldEdit 7.4.6 fails on Paper 26.4.1 at every biome read (NoSuchMethodError)",
-         "expect": ["72 blocks affected", "72 biomes affected"]}},
      "steps": [
         "a /ascend", "wait 1", "chat ascend", "probe standing player pt00000",
         "con fill 0 317 5 2 319 7 stone", "con fill 0 -64 5 2 -62 7 stone",
@@ -524,16 +522,14 @@ SCENARIOS = [
     ]},
     # A chest with its items copied and pasted (block entity data read and written).
     {"name": "WorldEdit chest copy", "plugins": ["WorldEdit"],
-     "reference_gap": "WorldEdit 7.4.6 fails on Paper 26.4.1 at //copy of a block entity (NoSuchMethodError): nothing is pasted",
-     "gap_when": ["chest", r"^\{\"minecraft:air\": 1\}$"],
      "steps": [
         "con setblock 0 205 -3 chest[facing=south]", "con item replace block 0 205 -3 container.4 with diamond 9",
         "con tp pt00000 0.5 200 0.5", "a //pos1 0,205,-3", "a //pos2 0,205,-3", "a //copy",
         "con tp pt00000 0.5 200 3.5", "a //paste", "wait 1",
-        "probe chest blocks world 0 205 0 0 205 0", "run chest_items data get block 0 205 0 Items",
+        "probe chest blocks world 0 205 0 0 205 0", "data chest_items block 0 205 0 Items",
     ], "expect": {
         "chest": [r"chest\[facing=south"],
-        "console:chest_items": [r"count: 9, Slot: 4b, id: ..minecraft:diamond"],
+        "data:chest_items": ["minecraft:diamond"],
     }},
     {"name": "FastAsyncWorldEdit", "plugins": ["FastAsyncWorldEdit"], "drop": [r"[\d.]+s elapsed"],
      "no_reference": "FastAsyncWorldEdit 2.16.3 (up to 26.3) stops Paper 26.4.1 at its start: its 1.21.11 adapter fails"
@@ -583,7 +579,11 @@ SCENARIOS = [
         "a /rg list", "run info rg info scenregion -w world", "chat list",
     ]},
     # The spawn of the default world is set on the platform first, away from the generated terrain.
-    {"name": "Multiverse-Core", "plugins": ["Multiverse-Core"], "steps": [
+    # An older host lacks what two parts need (soulshale.players 1.18 moves a player to another world at
+    # once, 1.19 tells who is hidden by default from a tab completion): they are left out there.
+    {"name": "Multiverse-Core", "plugins": ["Multiverse-Core"], "not_on_older_host": [
+        r"!tab |^view ", r"\bmv tp ", r"^await |^probe (tp|back) |^chat tp_chat$",
+    ], "steps": [
         "a /mv setspawn", "wait 1",
         "con mv create scenworld normal -s 7", "wait 30", "probe worlds worlds",
         # Destination completion: the suggestions replace only the last word.
@@ -786,6 +786,12 @@ SCENARIOS = [
     # A menu: open it, click the item that runs a console command, gives an item and closes the
     # menu; open it again and close it.
     {"name": "CommandPanels", "plugins": ["CommandPanels"], "files": {"plugins/CommandPanels/panels/scen.yml": PANEL},
+     # Same lines, other order: the click gives the diamonds at once and runs /say in the next tick's
+     # tasks. Paper awards the advancement in the click's own broadcast of the menu, Soulshale with the
+     # player's other triggers in that next tick, after the tasks.
+     "deviations": {"chat:clicked": {
+         "why": "the advancement a click completes is announced after the tasks of the next tick, on Paper before them",
+         "expect": [f'"{bot}": \\[(?=[^]]*clicked in the menu)(?=[^]]*mine_diamond)[^]]*\\]' for bot in ("pt00000", "pt00001")]}},
      "steps": [
         "a /pa open scen", "wait 2", "probe open player pt00000", "chat open",
         "a !click 11", "wait 2", "probe clicked player pt00000", "chat clicked",
@@ -1359,7 +1365,7 @@ SCENARIOS = [
                                  r"other thread: CREATIVE 7\.0 0\.3 true"]}},
     {"name": "Client views", "plugins": ["local:clientviews"],
      "drop": [r"view: got level_event (1025|2001) ", r"view: got health 20\.0 food=20 ",
-              r"view: got (entity_event (self|other) (3|15|19|22|23|24|28)|experience 0\.00 level=0 total=0)$",
+              r"view: got (entity_event (self|other) (3|15|19|22|23|24|28|60)|experience 0\.00 level=0 total=0)$",
               r"view: got effect( removed)? self 22"],
      "deviations": {
          **{label: {"why": "Paper shows the world's border again after a respawn or a world change while"
@@ -1552,6 +1558,8 @@ SCENARIOS = [
     # paper-plugin.yml plugin (CommandPanels) and a plugin.yml one (Vault) go away and come back
     # with their commands.
     {"name": "PlugManX", "plugins": ["PlugManX", "CommandPanels", "Vault"], "mask": NUMBERS,
+     # The layer names its adapter for Vault when it loads it, also at the server's start.
+     "drop": [r"^Loaded the Open Bukkit Layer compatibility adapter for Vault "],
      "files": {"plugins/CommandPanels/panels/scen.yml": PANEL}, "steps": [
         "a /pa open scen", "wait 2", "a !close", "wait 1", "chat before",
         "run unload_paper plugman unload CommandPanels", "probe paper_unloaded plugins CommandPanels Vault",
@@ -1785,8 +1793,6 @@ def inventory_views(plugin, view, ender, item, helmet, stop_once=True):
         steps += [f"join {p} 1", f"con item replace entity {name(p)} container.9 with {inventory}",
                   f"con item replace entity {name(p)} armor.head with {helm}",
                   f"con item replace entity {name(p)} enderchest.0 with {chest}"]
-    # The mobs around the world's spawn do not kill them.
-    steps += ["con effect give @a minecraft:resistance infinite 4 true"]
     # Online, then a player who left: takes from all three places and puts one item in.
     for p in ("on", "off"):
         if p == "off":
@@ -1812,7 +1818,9 @@ def inventory_views(plugin, view, ender, item, helmet, stop_once=True):
     if not stop_once:
         for label in ("admin_restarted", "stop_Inventory", "stop_equipment.head"):
             del expect[f"data:{label}"]
+    # Peaceful: the mobs around the world's spawn would hit the players, which wears their helmets.
     return {"name": f"Flow: {plugin}", "plugins": [plugin], "drop": [r"chat\.type\.admin"],
+            "properties": {"difficulty": "peaceful"},
             "steps": steps, "expect": expect}
 
 

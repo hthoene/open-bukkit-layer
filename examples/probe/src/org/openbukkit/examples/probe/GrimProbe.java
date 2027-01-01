@@ -40,7 +40,9 @@ final class GrimProbe {
         Map<String, Object> out = new TreeMap<>();
         out.put("own_team", team(teamClass.getMethod("getPlayerTeam").invoke(teams)));
         List<Map<String, Object>> near = new ArrayList<>();
-        double px = p.getLocation().getX(), py = p.getLocation().getY(), pz = p.getLocation().getZ();
+        double px = p.getLocation().getX(),
+                py = p.getLocation().getY(),
+                pz = p.getLocation().getZ();
         for (Object e : map.values()) {
             Object pos = field(e, "trackedServerPosition")
                     .getClass()

@@ -3,6 +3,7 @@ package org.openbukkit.nms;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
@@ -31,6 +32,8 @@ final class PlainTexts {
 
     private static final VarHandle COLOR, SHADOW, BOLD, ITALIC, UNDERLINED, STRIKETHROUGH, OBFUSCATED;
     private static final VarHandle CLICK, HOVER, INSERTION, FONT;
+    /** The name of a color that has one. */
+    private static final VarHandle COLOR_NAME;
 
     static {
         try {
@@ -45,6 +48,8 @@ final class PlainTexts {
             CLICK = style.findVarHandle(Style.class, "clickEvent", ClickEvent.class);
             HOVER = style.findVarHandle(Style.class, "hoverEvent", HoverEvent.class);
             INSERTION = style.findVarHandle(Style.class, "insertion", String.class);
+            COLOR_NAME = MethodHandles.privateLookupIn(TextColor.class, MethodHandles.lookup())
+                    .findVarHandle(TextColor.class, "name", String.class);
             FONT = style.findVarHandle(Style.class, "font", FontDescription.class);
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
@@ -95,7 +100,7 @@ final class PlainTexts {
         }
         TextColor color = (TextColor) COLOR.get(style);
         if (color != null) {
-            tag.put("color", StringTag.valueOf(color.serialize()));
+            tag.put("color", StringTag.valueOf(name(color)));
         }
         put(tag, "bold", (Boolean) BOLD.get(style));
         put(tag, "italic", (Boolean) ITALIC.get(style));
@@ -103,6 +108,19 @@ final class PlainTexts {
         put(tag, "strikethrough", (Boolean) STRIKETHROUGH.get(style));
         put(tag, "obfuscated", (Boolean) OBFUSCATED.get(style));
         return tag;
+    }
+
+    /** {@link TextColor#serialize}, whose formatter costs more than the rest of a text. */
+    private static String name(TextColor color) {
+        int value = color.getValue();
+        if ((String) COLOR_NAME.get(color) != null || value >>> 24 != 0) {
+            return color.serialize();
+        }
+        byte[] hex = {'#', 0, 0, 0, 0, 0, 0};
+        for (int i = 6; i > 0; i--, value >>>= 4) {
+            hex[i] = (byte) "0123456789ABCDEF".charAt(value & 15);
+        }
+        return new String(hex, StandardCharsets.ISO_8859_1);
     }
 
     private static void put(CompoundTag tag, String name, Boolean value) {

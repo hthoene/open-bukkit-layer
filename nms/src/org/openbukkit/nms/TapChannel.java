@@ -896,6 +896,11 @@ public final class TapChannel extends AbstractChannel {
         }
     }
 
+    /** The buffer a network thread encodes into again and again ({@link #encoded}); larger ones are not kept. */
+    private static final ThreadLocal<ByteBuf[]> ENCODED = ThreadLocal.withInitial(() -> new ByteBuf[1]);
+
+    private static final int ENCODED_MAX = 64 << 10;
+
     /**
      * Encodes the fed clientbound packet as Mojang's encoder below {@code ctx} does and keeps the body
      * for {@link #feed}, without the pipeline's buffers and promises; false when a handler between that
@@ -915,7 +920,11 @@ public final class TapChannel extends AbstractChannel {
             return false;
         }
         byte[] body = fedBody;
-        ByteBuf buf = Unpooled.buffer(body.length + 16);
+        ByteBuf[] kept = ENCODED.get();
+        ByteBuf buf = kept[0];
+        // Taken while in use, should encoding a packet encode another one.
+        kept[0] = null;
+        buf = buf == null ? Unpooled.buffer(Math.max(body.length + 16, 1024)) : buf.clear();
         try {
             Pipes.encode(encoder, below, packet, buf);
             int length = buf.readableBytes();
@@ -927,7 +936,11 @@ public final class TapChannel extends AbstractChannel {
             encoding = true;
             throw e instanceof EncoderException known ? known : new EncoderException(e);
         } finally {
-            buf.release();
+            if (buf.refCnt() == 1 && buf.capacity() <= ENCODED_MAX) {
+                kept[0] = buf;
+            } else {
+                buf.release();
+            }
             ReferenceCountUtil.release(packet);
         }
         return true;

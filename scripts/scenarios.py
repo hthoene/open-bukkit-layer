@@ -833,6 +833,9 @@ SCENARIOS = [
             for label in ("console:cancel_cart_disp", "console:cancel_boat_disp")},
      },
      "steps": [
+        # At this height the biome is cold enough for the water to freeze at random, on both servers;
+        # a dispenser over ice drops the boat as an item. Without random ticks it stays water.
+        "con gamerule random_tick_speed 0",
         "con gamemode survival pt00001", "con setblock 3 200 2 rail",
         "con fill 7 198 -3 7 198 3 stone", "con setblock 7 199 -3 water", "con setblock 7 199 3 water",
         "con setblock 4 200 -3 rail", "con setblock 4 200 3 rail", "wait 1",

@@ -38,7 +38,7 @@ Interface functions each plugin reaches, per tier, and the event kinds it listen
 | GrimAC | 2.3.76-6fa07ea | 32 | 42 | 2 | 6 |
 | HuskSync | 4.2.0 | built from source, not analysed | | | |
 | InteractiveChat | 2026.1.3 | 35 | 69 | 3 | 15 |
-| InvSee++ | 0.31.25 | 20 | 42 | 0 | 8 |
+| InvSee++ | 0.32.0 | 20 | 42 | 0 | 8 |
 | LagFixer | 1.7.2 | 33 | 52 | 1 | 19 |
 | LuckPerms | v5.5.95-bukkit | 13 | 14 | 2 | 8 |
 | Multiverse-Core | 5.8.2 | 25 | 37 | 2 | 18 |
@@ -200,7 +200,7 @@ Functions per interface; `all` when the plugin reaches every function the layer 
 | `backups` | common | 0 of 6 | 0 of 54 |
 | `blocks` | common | 34 of 47 | 45 of 54 |
 | `bossbars` | common | 12 of 12 | 13 of 54 |
-| `chunks` | common | 23 of 37 | 34 of 54 |
+| `chunks` | common | 25 of 37 | 34 of 54 |
 | `client` | common | 34 of 44 | 22 of 54 |
 | `entities` | common | 67 of 72 | 50 of 54 |
 | `fakeplayers` | common | 3 of 3 | 0 of 54 |
@@ -827,7 +827,9 @@ Every function the layer calls, the Bukkit API methods that reach it (up to eigh
 | `read` | 0 | ChunkSnapshot.empty, ChunkSnapshot.sections, ChunkSnapshot.take, World.getEmptyChunkSnapshot |
 | `read_queued` | 0 | ChunkSnapshot.empty, ChunkSnapshot.sections, ChunkSnapshot.take, World.getEmptyChunkSnapshot |
 | `refresh` | 0 |  |
+| `release` | 0 |  |
 | `release_capture` | 0 |  |
+| `request` | 0 |  |
 | `set_force_loaded` | 0 |  |
 | `set_inhabited_time` | 0 |  |
 | `set_ticket` | 0 |  |

@@ -164,9 +164,9 @@
   },
   "InvSee++": {
     "source": "url",
-    "url": "https://github.com/Jannyboy11/InvSee-plus-plus/releases/download/v0.31.25/InvSee%2B%2B.jar",
-    "version": "0.31.25",
-    "sha256": "e5abb4de313a3a34de13d9365546a8071064c853ded637e482a502b618753009"
+    "url": "https://github.com/Jannyboy11/InvSee-plus-plus/releases/download/v0.32.0/InvSee%2B%2B.jar",
+    "version": "0.32.0",
+    "sha256": "870efdc6c2a5eddadd8ce3b15e3f33d52d70065485441ef3d3f346f0b554759f"
   },
   "LagFixer": {
     "source": "modrinth:lagfixer",

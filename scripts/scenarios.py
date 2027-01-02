@@ -625,8 +625,11 @@ SCENARIOS = [
     # Worlds creates its worlds through Paper's ServerLevel constructor and the server's level
     # methods (Mojang's classes); a world of its key worlds:scen is named worlds_scen, and the
     # list shows the loaded worlds by their dimension folders (World.getWorldPath).
-    {"name": "Worlds", "plugins": ["Worlds"], "steps": [
-        "run create world create scen type flat", "wait 20", "probe worlds worlds",
+    {"name": "Worlds", "plugins": ["Worlds"],
+     # What each server itself logs about a new world.
+     "drop": [r"^(Selecting spawn point|Loading \d+ persistent chunks|Prepar(ing|ed) spawn area|New world |World \S+: created|Loaded world )",
+              r"^\[spark\] Timed out waiting for world statistics$"], "steps": [
+        "finished create 90 world create scen type flat ~ Successfully created the world", "probe worlds worlds",
         "run list world list", "a /world teleport worlds:scen", "wait 3", "probe tp player pt00000", "chat tp",
     ]},
     # PerWorlds keeps a player's items, ender chest and level for each group of worlds in files of its

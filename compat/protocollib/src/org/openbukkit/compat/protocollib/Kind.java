@@ -6,7 +6,10 @@ import com.comphenix.protocol.wrappers.MinecraftKey;
 import com.comphenix.protocol.wrappers.MovingObjectPositionBlock;
 import com.comphenix.protocol.wrappers.WrappedBlockData;
 import com.comphenix.protocol.wrappers.WrappedChatComponent;
+import com.comphenix.protocol.wrappers.WrappedPositionMoveRotation;
+import com.comphenix.protocol.wrappers.WrappedPositionPath;
 import com.comphenix.protocol.wrappers.WrappedRemoteChatSessionData;
+import com.comphenix.protocol.wrappers.WrappedVecDelta;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.damage.DamageType;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffectType;
@@ -59,6 +63,10 @@ public enum Kind {
     EFFECT(PotionEffectType.class),
     MATERIAL(Material.class),
     CHAT_SESSION(WrappedRemoteChatSessionData.class),
+    DAMAGE_TYPE(DamageType.class),
+    POSITION_MOVE_ROTATION(WrappedPositionMoveRotation.class),
+    POSITION_PATH(WrappedPositionPath.class),
+    VEC_DELTA(WrappedVecDelta.class),
     /** A constant of a Vanilla enum ({@link Constant}); accessors give it as their enum. */
     ENUM(Enum.class),
     /** An optional value ({@code Optional} of one of the types above). */

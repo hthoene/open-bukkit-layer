@@ -40,6 +40,14 @@ public interface NmsHost {
         return false;
     }
 
+    /**
+     * Runs {@code body} once as the server thread, waiting for plugins' code that runs now; on
+     * the calling thread as it is where the server cannot.
+     */
+    default <T> T asServerThread(java.util.function.Supplier<T> body) {
+        return body.get();
+    }
+
     /** {@link #httpWrite}: written. */
     int HTTP_OK = 0;
     /** {@link #httpWrite}: the connection's buffer is full; an event tells when it has room. */

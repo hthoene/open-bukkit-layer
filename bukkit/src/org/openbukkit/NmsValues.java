@@ -8,17 +8,25 @@ import com.mojang.authlib.properties.PropertyMap;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.protocol.game.VecDelta;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializer;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.PositionPath;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.openbukkit.nms.Nms;
 
 /** The part of {@link MojangValues} that names Mojang's classes. */
@@ -38,6 +46,11 @@ final class NmsValues {
             case EntityDataSerializer<?> s -> MojangValues.Kind.SERIALIZER;
             case EntityDataAccessor<?> a -> MojangValues.Kind.ACCESSOR;
             case SynchedEntityData.DataValue<?> v -> MojangValues.Kind.DATA_VALUE;
+            case Vec3 v -> MojangValues.Kind.VEC3;
+            case Holder<?> h when h.isBound() && h.value() instanceof DamageType -> MojangValues.Kind.DAMAGE_TYPE;
+            case PositionMoveRotation p -> MojangValues.Kind.POSITION_MOVE_ROTATION;
+            case PositionPath p -> MojangValues.Kind.POSITION_PATH;
+            case VecDelta d -> MojangValues.Kind.VEC_DELTA;
             default -> null;
         };
     }
@@ -51,7 +64,55 @@ final class NmsValues {
             case SERIALIZER -> EntityDataSerializer.class;
             case ACCESSOR -> EntityDataAccessor.class;
             case DATA_VALUE -> SynchedEntityData.DataValue.class;
+            case VEC3 -> Vec3.class;
+            case DAMAGE_TYPE -> Holder.class;
+            case POSITION_MOVE_ROTATION -> PositionMoveRotation.class;
+            case POSITION_PATH -> PositionPath.class;
+            case VEC_DELTA -> VecDelta.class;
         };
+    }
+
+    static Object decode(MojangValues.Kind kind, byte[] wire) {
+        return read(wire, buf -> switch (kind) {
+            case VEC3 -> Vec3.STREAM_CODEC.decode(buf);
+            case DAMAGE_TYPE -> DamageType.STREAM_CODEC.decode(buf);
+            case POSITION_MOVE_ROTATION -> PositionMoveRotation.STREAM_CODEC.decode(buf);
+            case POSITION_PATH -> PositionPath.STREAM_CODEC.decode(buf);
+            case VEC_DELTA -> VecDelta.read(buf, buf.readVarInt());
+            default -> throw new IllegalArgumentException(kind.name());
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    static byte[] encode(Object value) {
+        return write(buf -> {
+            switch (value) {
+                case Vec3 v -> Vec3.STREAM_CODEC.encode(buf, v);
+                case Holder<?> h -> DamageType.STREAM_CODEC.encode(buf, (Holder<DamageType>) h);
+                case PositionMoveRotation p -> PositionMoveRotation.STREAM_CODEC.encode(buf, p);
+                case PositionPath p -> PositionPath.STREAM_CODEC.encode(buf, p);
+                case VecDelta d -> VecDelta.write(buf.writeVarInt(d.stepCount()), d);
+                default -> throw new IllegalArgumentException(value.getClass().getName());
+            }
+        });
+    }
+
+    static Object holder(Object value) {
+        return Nms.registries()
+                .registries()
+                .map(r -> holder(r.value(), value))
+                .flatMap(Optional::stream)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("No registry has " + value));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> Optional<Holder<T>> holder(Registry<T> registry, Object value) {
+        return registry.getResourceKey((T) value).flatMap(registry::get);
+    }
+
+    static Object held(Object holder) {
+        return holder instanceof Holder<?> h ? h.value() : holder;
     }
 
     /** Null for bytes that do not decode. */

@@ -1524,9 +1524,14 @@ SCENARIOS = [
         "probe kept player pt00000",
         # Every packet type ProtocolLib knows resolves to a packet of this release as on Paper.
         "a /pltypes", "wait 2", "chat types",
+        # Movement wrappers, converters, packets sent after another one (ProtocolLib 5.5).
+        "a /plmoves", "wait 2", "chat moves",
         "run version protocol version",
         # ProtocolLib's particles convert through CraftParticle.
         "run plparticles it plparticles",
+        # A listener on the server thread does not move its packet behind later ones: the client
+        # got a new world's chunks before its respawn and disconnected (NoCheatPlus).
+        "a /plworld", "wait 5", "chat world",
     ], "mask": [r"(?<=ProtocolLib )\d\S*"]},
     # The layer's own ProtocolLib (NMS mode off, so it replaces the real jar) against the real one
     # on Paper: the same listeners, cancelled and built packets and inventory hiding.
@@ -1540,6 +1545,8 @@ SCENARIOS = [
         "probe kept player pt00000",
         # The same packet types as the real ProtocolLib, its old names (BLOCK_PLACE) as aliases.
         "a /pltypes", "wait 2", "chat types",
+        # Movement wrappers, converters, packets sent after another one (ProtocolLib 5.5).
+        "a /plmoves", "wait 2", "chat moves",
     ]},
     {"name": "Citizens", "plugins": ["Citizens"],
      "reference_gap": "Citizens 2.0.44 b4278 disables itself on Minecraft 26.4 (not compatible)",

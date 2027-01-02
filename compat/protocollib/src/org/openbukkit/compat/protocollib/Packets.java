@@ -9,9 +9,11 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.events.ListenerPriority;
 import com.comphenix.protocol.events.ListeningWhitelist;
+import com.comphenix.protocol.events.NetworkMarker;
 import com.comphenix.protocol.events.PacketContainer;
 import com.comphenix.protocol.events.PacketEvent;
 import com.comphenix.protocol.events.PacketListener;
+import com.comphenix.protocol.events.PacketPostListener;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
@@ -301,10 +303,35 @@ public final class Packets {
             if (!pe.isCancelled() && (pe.isReplaced() || result.isChanged())) {
                 replace(ev, result.encode());
             }
+            if (!pe.isCancelled()) {
+                after(pe);
+            }
         } catch (Throwable t) {
             failed("ProtocolLib", "the packet listener", null, t);
         }
         return SoulCore.STATUS_OK;
+    }
+
+    /** What listeners added to happen after the packet; packets sent now come behind it. */
+    private static void after(PacketEvent event) {
+        NetworkMarker marker = NetworkMarker.getNetworkMarker(event);
+        if (marker == null) {
+            return;
+        }
+        for (PacketPostListener listener : List.copyOf(marker.getPostListeners())) {
+            try {
+                listener.onPostEvent(event);
+            } catch (Throwable t) {
+                String plugin = listener.getPlugin() == null
+                        ? "?"
+                        : listener.getPlugin().getName();
+                failed(plugin, "onPostEvent(PacketEvent)", event.getPacketType(), t);
+            }
+        }
+        var scheduled = NetworkMarker.readScheduledPackets(marker);
+        while (scheduled != null && !scheduled.isEmpty()) {
+            scheduled.poll().schedule();
+        }
     }
 
     private static void replace(MemorySegment ev, byte[] body) throws Throwable {

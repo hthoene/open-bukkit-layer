@@ -1,21 +1,340 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.comphenix.protocol.wrappers;
 
+import com.google.common.collect.ImmutableMap;
 import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import org.bukkit.entity.Entity;
 import org.bukkit.inventory.ItemStack;
 import org.openbukkit.MojangValues;
 import org.openbukkit.compat.protocollib.Handles;
 
 /**
- * Entity metadata types. On Soulshale only the serializer registry is used: metadata travels as
- * {@link WrappedDataValue} lists ({@code ENTITY_METADATA}); a whole data watcher is not available.
+ * Entity metadata values by index, and the serializers of their types. It is a collection of its
+ * own: packets take it as {@link #toDataValueCollection}. The metadata of a living entity is not
+ * available on Soulshale.
  */
-public class WrappedDataWatcher {
-    public WrappedDataWatcher() {
-        throw new UnsupportedOperationException(
-                "Open Bukkit Layer: WrappedDataWatcher is not supported; use WrappedDataValue lists (ENTITY_METADATA)");
+public class WrappedDataWatcher implements Iterable<WrappedWatchableObject> {
+    private final Map<Integer, WrappedWatchableObject> entries = new HashMap<>();
+    private Entity entity;
+
+    public WrappedDataWatcher() {}
+
+    public WrappedDataWatcher(List<WrappedWatchableObject> objects) {
+        objects.forEach(o -> entries.put(o.getIndex(), o));
+    }
+
+    /** Another data watcher's objects. */
+    public WrappedDataWatcher(Object handle) {
+        if (!(handle instanceof WrappedDataWatcher other)) {
+            throw unsupported();
+        }
+        other.entries.forEach((index, o) -> entries.put(index, new WrappedWatchableObject(o)));
+        this.entity = other.entity;
+    }
+
+    public WrappedDataWatcher(Entity entity) {
+        throw unsupported();
+    }
+
+    private static UnsupportedOperationException unsupported() {
+        return new UnsupportedOperationException("Open Bukkit Layer: a WrappedDataWatcher cannot read an entity's"
+                + " metadata; use its WrappedDataValue lists (ENTITY_METADATA)");
+    }
+
+    public static WrappedDataWatcher getEntityWatcher(Entity entity) {
+        return new WrappedDataWatcher(entity);
+    }
+
+    public Object getHandle() {
+        return this;
+    }
+
+    public Entity getEntity() {
+        return entity;
+    }
+
+    public void setEntity(Entity entity) {
+        this.entity = entity;
+    }
+
+    public Map<Integer, WrappedWatchableObject> asMap() {
+        return ImmutableMap.copyOf(entries);
+    }
+
+    public Set<Integer> getIndexes() {
+        return entries.keySet();
+    }
+
+    public Set<Integer> indexSet() {
+        return entries.keySet();
+    }
+
+    public List<WrappedWatchableObject> getWatchableObjects() {
+        return new ArrayList<>(entries.values());
+    }
+
+    @Override
+    public Iterator<WrappedWatchableObject> iterator() {
+        return entries.values().iterator();
+    }
+
+    /** The values as a metadata packet takes them. */
+    public List<WrappedDataValue> toDataValueCollection() {
+        List<WrappedDataValue> out = new ArrayList<>(entries.size());
+        entries.values().forEach(o -> out.add(o.toDataValue()));
+        return out;
+    }
+
+    public int size() {
+        return entries.size();
+    }
+
+    public boolean hasIndex(int index) {
+        return entries.containsKey(index);
+    }
+
+    public WrappedWatchableObject getWatchableObject(int index) {
+        return entries.get(index);
+    }
+
+    public WrappedWatchableObject removeObject(int index) {
+        return remove(index);
+    }
+
+    public WrappedWatchableObject remove(int index) {
+        return entries.remove(index);
+    }
+
+    public void clear() {
+        entries.clear();
+    }
+
+    public Object getObject(int index) {
+        WrappedWatchableObject o = entries.get(index);
+        return o == null ? null : o.getValue();
+    }
+
+    public Object getObject(WrappedDataWatcherObject object) {
+        return getObject(object.getIndex());
+    }
+
+    public void setObject(int index, Object value) {
+        setObject(index, value, false);
+    }
+
+    /** A new value of an index that has one. */
+    public void setObject(int index, Object value, boolean update) {
+        if (!hasIndex(index)) {
+            throw new IllegalArgumentException("You cannot register objects without a watcher object!");
+        }
+        entries.get(index).setValue(value, update);
+    }
+
+    public void setObject(int index, Serializer serializer, Object value) {
+        setObject(index, serializer, value, false);
+    }
+
+    public void setObject(int index, Serializer serializer, Object value, boolean update) {
+        setObject(new WrappedDataWatcherObject(index, serializer), value, update);
+    }
+
+    public void setObject(int index, WrappedWatchableObject value) {
+        setObject(index, value, false);
+    }
+
+    public void setObject(int index, WrappedWatchableObject value, boolean update) {
+        setObject(index, value.getRawValue(), update);
+    }
+
+    public void setObject(WrappedDataWatcherObject object, WrappedWatchableObject value) {
+        setObject(object, value, false);
+    }
+
+    public void setObject(WrappedDataWatcherObject object, WrappedWatchableObject value, boolean update) {
+        setObject(object, value.getRawValue(), update);
+    }
+
+    public void setObject(WrappedDataWatcherObject object, Object value) {
+        setObject(object, value, false);
+    }
+
+    public void setObject(WrappedDataWatcherObject object, Object value, boolean update) {
+        WrappedWatchableObject old = entries.get(object.getIndex());
+        if (old != null) {
+            old.setValue(value, update);
+            return;
+        }
+        WrappedWatchableObject added = new WrappedWatchableObject(object, value);
+        added.setDirtyState(update);
+        entries.put(object.getIndex(), added);
+    }
+
+    public Byte getByte(int index) {
+        return (Byte) getObject(index);
+    }
+
+    public void setByte(int index, byte value, boolean update) {
+        setObject(index, Registry.get(Byte.class), value, update);
+    }
+
+    public Integer getInteger(int index) {
+        return (Integer) getObject(index);
+    }
+
+    public void setInteger(int index, Integer value, boolean update) {
+        setObject(index, Registry.get(Integer.class), value, update);
+    }
+
+    public Long getLong(int index) {
+        return (Long) getObject(index);
+    }
+
+    public void setLong(int index, Long value, boolean update) {
+        setObject(index, Registry.get(Long.class), value, update);
+    }
+
+    public Float getFloat(int index) {
+        return (Float) getObject(index);
+    }
+
+    public void setFloat(int index, Float value, boolean update) {
+        setObject(index, Registry.get(Float.class), value, update);
+    }
+
+    public String getString(int index) {
+        return (String) getObject(index);
+    }
+
+    public void setString(int index, String value, boolean update) {
+        setObject(index, Registry.get(String.class), value, update);
+    }
+
+    public Boolean getBoolean(int index) {
+        return (Boolean) getObject(index);
+    }
+
+    public void setBoolean(int index, Boolean value, boolean update) {
+        setObject(index, Registry.get(Boolean.class), value, update);
+    }
+
+    public WrappedChatComponent getChatComponent(int index) {
+        return (WrappedChatComponent) getObject(index);
+    }
+
+    public void setChatComponent(int index, WrappedChatComponent value, boolean update) {
+        setObject(index, Registry.getChatComponentSerializer(false), value, update);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Optional<WrappedChatComponent> getOptionalChatComponent(int index) {
+        return (Optional<WrappedChatComponent>) getObject(index);
+    }
+
+    public void setOptionalChatComponent(int index, Optional<WrappedChatComponent> value, boolean update) {
+        setObject(index, Registry.getChatComponentSerializer(true), value, update);
+    }
+
+    public ItemStack getItemStack(int index) {
+        return (ItemStack) getObject(index);
+    }
+
+    public void setItemStack(int index, ItemStack value, boolean update) {
+        setObject(index, Registry.getItemStackSerializer(false), value, update);
+    }
+
+    public BlockPosition getPosition(int index) {
+        return (BlockPosition) getObject(index);
+    }
+
+    public void setPosition(int index, BlockPosition value, boolean update) {
+        setObject(index, Registry.getBlockPositionSerializer(false), value, update);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Optional<BlockPosition> getOptionalPosition(int index) {
+        return (Optional<BlockPosition>) getObject(index);
+    }
+
+    public void setOptionalPosition(int index, Optional<BlockPosition> value, boolean update) {
+        setObject(index, Registry.getBlockPositionSerializer(true), value, update);
+    }
+
+    public EnumWrappers.Direction getDirection(int index) {
+        return (EnumWrappers.Direction) getObject(index);
+    }
+
+    public void setDirection(int index, EnumWrappers.Direction value, boolean update) {
+        setObject(index, Registry.getDirectionSerializer(), value, update);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Optional<UUID> getOptionalUUID(int index) {
+        return (Optional<UUID>) getObject(index);
+    }
+
+    public void setOptionalUUID(int index, Optional<UUID> value, boolean update) {
+        setObject(index, Registry.getUUIDSerializer(true), value, update);
+    }
+
+    public WrappedBlockData getBlockState(int index) {
+        return (WrappedBlockData) getObject(index);
+    }
+
+    public void setBlockState(int index, WrappedBlockData value, boolean update) {
+        setObject(index, Registry.getBlockDataSerializer(false), value, update);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Optional<WrappedBlockData> getOptionalBlockState(int index) {
+        return (Optional<WrappedBlockData>) getObject(index);
+    }
+
+    public void setOptionalBlockState(int index, Optional<WrappedBlockData> value, boolean update) {
+        setObject(index, Registry.getBlockDataSerializer(true), value, update);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Optional<Integer> getOptionalInteger(int index) {
+        return (Optional<Integer>) getObject(index);
+    }
+
+    public void setOptionalInteger(int index, Optional<Integer> value, boolean update) {
+        setObject(index, Registry.get(Integer.class, true), value, update);
+    }
+
+    public EnumWrappers.EntityPose getPose(int index) {
+        return (EnumWrappers.EntityPose) getObject(index);
+    }
+
+    public void setPose(int index, EnumWrappers.EntityPose value, boolean update) {
+        setObject(index, Registry.get(EnumWrappers.EntityPose.class), value, update);
+    }
+
+    public WrappedDataWatcher deepClone() {
+        return new WrappedDataWatcher((Object) this);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof WrappedDataWatcher w && w.entries.equals(entries);
+    }
+
+    @Override
+    public int hashCode() {
+        return entries.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "WrappedDataWatcher[objects=" + entries.values() + "]";
     }
 
     /** The type of a metadata value; outside NMS mode its handle is the serializer's network id. */

@@ -56,6 +56,7 @@ final class LayerStartSelfTest {
             SelfTest.check(
                     context.get(commands) instanceof net.minecraft.commands.CommandBuildContext,
                     "PaperCommands.buildContext in the COMMANDS event (MonkeyLib538)");
+            ProtocolLibSelfTest.run();
         } finally {
             running.set(null, false);
             attached.set(null, false);

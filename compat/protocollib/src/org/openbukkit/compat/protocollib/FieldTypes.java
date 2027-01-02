@@ -44,6 +44,10 @@ public final class FieldTypes {
     private org.bukkit.potion.PotionEffectType effect;
     private org.bukkit.Material material;
     private com.comphenix.protocol.wrappers.WrappedRemoteChatSessionData chatSession;
+    private org.bukkit.damage.DamageType damageType;
+    private com.comphenix.protocol.wrappers.WrappedPositionMoveRotation positionMoveRotation;
+    private com.comphenix.protocol.wrappers.WrappedPositionPath positionPath;
+    private com.comphenix.protocol.wrappers.WrappedVecDelta vecDelta;
     private Enum<?> constant;
     private java.util.Optional<?> optional;
     private Object raw;

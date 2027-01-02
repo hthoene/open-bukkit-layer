@@ -84,9 +84,6 @@ final class PlayPackets {
 
     // ----- Formats of nested structures, to measure them
 
-    /** {@code PositionMoveRotation}: position, delta movement, yRot, xRot. */
-    static final Skip POSITION_MOVE_ROTATION = bytes(8 * 6 + 4 + 4);
-
     /** {@code LastSeenMessages.Update}: offset, acknowledged bits (20), checksum. */
     static final Skip LAST_SEEN_UPDATE = seq(VARINT, bytes(3), bytes(1));
 
@@ -118,16 +115,6 @@ final class PlayPackets {
             optional(seq(STRING, BLOCK_POS)), // last death location
             VARINT, // portal cooldown
             VARINT); // sea level
-
-    /** {@code PositionPath}: its type, then the end position (linear) or the steps and whether they start at once. */
-    static final Skip POSITION_PATH = in -> {
-        if (in.varInt() == 0) {
-            in.skip(24);
-        } else {
-            list(seq(bytes(24), VARINT)).skip(in);
-            in.skip(1);
-        }
-    };
 
     /** An equipment list: slot bytes (bit 7: more follow) and stacks. */
     private static Part equipment() {
@@ -161,6 +148,7 @@ final class PlayPackets {
         cb("award_stats", kept("Object2IntMap<Stat<?>>", list(seq(VARINT, VARINT, VARINT)), ZERO));
         cb("animate", varInt(), u8Int());
         cb("add_entity", varInt(), uuid(), entityType(), f64(), f64(), f64(), lpVec3(), i8(), i8(), i8(), varInt());
+        cb("add_entity_motion", varInt(), lpVec3());
         cb("block_update", blockPos(), blockState());
         cb("block_event", blockPos(), u8Int(), u8Int(), block());
         cb("block_entity_data", blockPos(), kept("BlockEntityType<?>", VARINT, ZERO), kept("CompoundTag", NBT, ZERO));
@@ -195,13 +183,7 @@ final class PlayPackets {
         cb("debug/entity_value", varInt(), rest(null, rawSlot("DebugSubscription$Update<?>")));
         cb("debug/chunk_value", chunkPos(), rest(null, rawSlot("DebugSubscription$Update<?>")));
         cb("debug/block_value", blockPos(), rest(null, rawSlot("DebugSubscription$Update<?>")));
-        cb(
-                "damage_event",
-                varInt(),
-                kept("Holder<DamageType>", VARINT, ZERO),
-                varIntPlusOne(),
-                varIntPlusOne(),
-                optVec3());
+        cb("damage_event", varInt(), damageType(), varIntPlusOne(), varIntPlusOne(), optVec3());
         cb("disconnect", component());
         cb("delete_chat", kept("MessageSignature$Packed", PACKED_SIGNATURE, new byte[] {1}));
         cb("debug_sample", longArray(), enumVarInt("RemoteDebugSampleType", "TICK_TIME"));
@@ -216,14 +198,7 @@ final class PlayPackets {
                         rawSlot("Optional<ParticleOptions>"),
                         rawSlot("Optional<Holder<SoundEvent>>"),
                         rawSlot("WeightedList<ExplosionParticleInfo>")));
-        cb(
-                "entity_position_sync",
-                varInt(),
-                kept("PositionPath", POSITION_PATH, new byte[25]),
-                f32(),
-                f32(),
-                f32(),
-                bool());
+        cb("entity_position_sync", varInt(), positionPath(), f32(), f32(), f32(), bool());
         cb("entity_event", int32(), i8());
         cb("disguised_chat", component(), rest(null, rawSlot("ChatType$Bound")));
         cb("game_rule_values", rest(ZERO, rawSlot("Map<ResourceKey<GameRule<?>>,String>")));

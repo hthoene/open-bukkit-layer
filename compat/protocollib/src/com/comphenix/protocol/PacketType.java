@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.openbukkit.MojangValues;
 import org.openbukkit.compat.protocollib.Packets;
 
 /**
@@ -180,16 +181,23 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
         return byVanillaName(protocol, sender, name);
     }
 
+    /**
+     * The type with a name: its constant, its Vanilla name or the name of its class without
+     * {@code Clientbound} and {@code Packet} (AddEntityMotion).
+     */
     public static PacketType findCurrent(Protocol protocol, Sender sender, String name) {
         loadAll();
+        String snake = name.replaceAll("([a-z0-9])([A-Z])", "$1_$2");
         for (PacketType t : ALL) {
-            if (t.protocol == protocol
-                    && t.sender == sender
-                    && (t.constant.equalsIgnoreCase(name) || t.vanilla.equalsIgnoreCase(name))) {
+            if (t.protocol == protocol && t.sender == sender && (t.named(name) || t.named(snake))) {
                 return t;
             }
         }
         return null;
+    }
+
+    private boolean named(String name) {
+        return constant.equalsIgnoreCase(name) || vanilla.equalsIgnoreCase(name);
     }
 
     /** The type of a Vanilla packet name; a new dynamic type when no constant names it. */
@@ -217,15 +225,30 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
     }
 
     public static PacketType fromClass(Class<?> packetClass) {
-        throw new IllegalArgumentException(
-                "Open Bukkit Layer: packets have no Minecraft classes (" + packetClass + ")");
+        for (MojangValues.PacketClass c : MojangValues.packetClasses()) {
+            if (c.type() == packetClass) {
+                return byVanillaName(
+                        protocolOf(c.protocol()), c.clientbound() ? Sender.SERVER : Sender.CLIENT, c.name());
+            }
+        }
+        throw new IllegalArgumentException("Class " + packetClass + " is not a registered packet.");
+    }
+
+    /** The protocol with one of Mojang's names; play for a packet several protocols share. */
+    private static Protocol protocolOf(String mojangName) {
+        for (Protocol p : Protocol.values()) {
+            if (!mojangName.isEmpty() && p.getMojangName().equals(mojangName)) {
+                return p;
+            }
+        }
+        return Protocol.PLAY;
     }
 
     public static Collection<PacketType> fromName(String name) {
         loadAll();
         List<PacketType> out = new ArrayList<>();
         for (PacketType t : ALL) {
-            if (t.constant.equalsIgnoreCase(name) || t.vanilla.equalsIgnoreCase(name)) {
+            if (t.named(name)) {
                 out.add(t);
             }
         }
@@ -233,7 +256,7 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
     }
 
     public static boolean hasClass(Class<?> packetClass) {
-        return false;
+        return MojangValues.packetClasses().stream().anyMatch(c -> c.type() == packetClass);
     }
 
     public static void scheduleRegister(PacketType type, String name) {}
@@ -290,8 +313,19 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
         return classNames;
     }
 
+    /** Mojang's class of the packet in NMS mode; null outside it and for a packet this version does not have. */
     public Class<?> getPacketClass() {
-        return null;
+        Class<?> shared = null;
+        for (MojangValues.PacketClass c : MojangValues.packetClasses()) {
+            if (c.clientbound() != isServer() || !c.name().equals(vanilla)) {
+                continue;
+            }
+            if (c.protocol().equals(protocol.getMojangName())) {
+                return c.type();
+            }
+            shared = c.protocol().isEmpty() ? c.type() : shared;
+        }
+        return shared;
     }
 
     public String name() {
@@ -434,6 +468,8 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
                     new PacketType(PROTOCOL, SENDER, "swing_animation", "SWING_ANIMATION");
             public static final PacketType SPAWN_ENTITY =
                     new PacketType(PROTOCOL, SENDER, "add_entity", "SPAWN_ENTITY");
+            public static final PacketType ADD_ENTITY_MOTION =
+                    new PacketType(PROTOCOL, SENDER, "add_entity_motion", "ADD_ENTITY_MOTION");
             public static final PacketType ANIMATION = new PacketType(PROTOCOL, SENDER, "animate", "ANIMATION");
             public static final PacketType STATISTIC = new PacketType(PROTOCOL, SENDER, "award_stats", "STATISTIC");
             public static final PacketType BLOCK_CHANGED_ACK =
@@ -958,6 +994,8 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
                     new PacketType(PROTOCOL, SENDER, "custom_query", "CUSTOM_PAYLOAD");
             public static final PacketType COOKIE_REQUEST =
                     new PacketType(PROTOCOL, SENDER, "cookie_request", "COOKIE_REQUEST");
+            public static final PacketType APPLY_OPTIONS =
+                    new PacketType(PROTOCOL, SENDER, "apply_options", "APPLY_OPTIONS");
 
             static {
                 for (PacketType t : ALL) {
@@ -988,6 +1026,8 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
                     new PacketType(PROTOCOL, SENDER, "login_acknowledged", "LOGIN_ACK");
             public static final PacketType COOKIE_RESPONSE =
                     new PacketType(PROTOCOL, SENDER, "cookie_response", "COOKIE_RESPONSE");
+            public static final PacketType OPTIONS_APPLIED =
+                    new PacketType(PROTOCOL, SENDER, "options_applied", "OPTIONS_APPLIED");
 
             static {
                 for (PacketType t : ALL) {
@@ -1033,6 +1073,8 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
                     new PacketType(PROTOCOL, SENDER, "resource_pack_pop", "REMOVE_RESOURCE_PACK");
             public static final PacketType ADD_RESOURCE_PACK =
                     new PacketType(PROTOCOL, SENDER, "resource_pack_push", "ADD_RESOURCE_PACK");
+            public static final PacketType POST_EFFECTS =
+                    new PacketType(PROTOCOL, SENDER, "post_effects", "POST_EFFECTS");
             public static final PacketType STORE_COOKIE =
                     new PacketType(PROTOCOL, SENDER, "store_cookie", "STORE_COOKIE");
             public static final PacketType TRANSFER = new PacketType(PROTOCOL, SENDER, "transfer", "TRANSFER");
@@ -1048,6 +1090,9 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
             public static final PacketType CLEAR_DIALOG =
                     new PacketType(PROTOCOL, SENDER, "clear_dialog", "CLEAR_DIALOG");
             public static final PacketType SHOW_DIALOG = new PacketType(PROTOCOL, SENDER, "show_dialog", "SHOW_DIALOG");
+            public static final PacketType CODE_OF_CONDUCT =
+                    new PacketType(PROTOCOL, SENDER, "code_of_conduct", "CODE_OF_CONDUCT");
+            public static final PacketType COMMANDS = new PacketType(PROTOCOL, SENDER, "commands", "COMMANDS");
             public static final PacketType RESOURCE_PACK =
                     new PacketType(PROTOCOL, SENDER, "resource_pack_push", "RESOURCE_PACK");
 
@@ -1087,6 +1132,8 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
                     new PacketType(PROTOCOL, SENDER, "select_known_packs", "SELECT_KNOWN_PACKS");
             public static final PacketType CUSTOM_CLICK_ACTION =
                     new PacketType(PROTOCOL, SENDER, "custom_click_action", "CUSTOM_CLICK_ACTION");
+            public static final PacketType ACCEPT_CODE_OF_CONDUCT =
+                    new PacketType(PROTOCOL, SENDER, "accept_code_of_conduct", "ACCEPT_CODE_OF_CONDUCT");
 
             static {
                 for (PacketType t : ALL) {

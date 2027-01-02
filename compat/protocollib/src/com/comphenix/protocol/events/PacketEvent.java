@@ -19,6 +19,8 @@ public class PacketEvent extends EventObject implements Cancellable {
     private boolean cancel;
     private boolean readOnly;
     private boolean replaced;
+    /** What happens after the packet; null until asked for. */
+    transient NetworkMarker networkMarker;
 
     public PacketEvent(Object source) {
         super(source);
@@ -90,6 +92,31 @@ public class PacketEvent extends EventObject implements Cancellable {
     /** Sets the cancel state without the read-only check (the layer's own use). */
     public void initCancelled(boolean cancel) {
         this.cancel = cancel;
+    }
+
+    /** Where to add what happens after this packet of the server. */
+    public NetworkMarker getNetworkMarker() {
+        if (networkMarker == null) {
+            if (!serverPacket) {
+                throw new IllegalStateException(
+                        "Add the option ListenerOptions.INTERCEPT_INPUT_BUFFER to your listener.");
+            }
+            networkMarker = new NetworkMarker(ConnectionSide.SERVER_SIDE, getPacketType());
+        }
+        return networkMarker;
+    }
+
+    public void setNetworkMarker(NetworkMarker networkMarker) {
+        this.networkMarker = com.google.common.base.Preconditions.checkNotNull(networkMarker, "marker cannot be NULL");
+    }
+
+    /** Sends {@code scheduled} after this packet. */
+    public void schedule(ScheduledPacket scheduled) {
+        getNetworkMarker().getScheduledPackets().add(scheduled);
+    }
+
+    public boolean unschedule(ScheduledPacket scheduled) {
+        return networkMarker != null && networkMarker.getScheduledPackets().remove(scheduled);
     }
 
     public Player getPlayer() {

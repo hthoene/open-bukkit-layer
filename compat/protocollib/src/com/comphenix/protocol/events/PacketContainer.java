@@ -13,9 +13,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.openbukkit.MojangValues;
 import org.openbukkit.compat.protocollib.Codecs;
 import org.openbukkit.compat.protocollib.Constant;
 import org.openbukkit.compat.protocollib.Kind;
+import org.openbukkit.compat.protocollib.ReflectedFields;
 import org.openbukkit.compat.protocollib.Wire;
 
 /**
@@ -102,6 +104,12 @@ public class PacketContainer extends AbstractStructure implements Serializable {
             return slotsOf(s -> s.kind().matches(wanted) && enumMatches(s, wanted));
         }
 
+        /** Mojang's types are in Mojang's packet object (NMS mode), at the same indices. */
+        @Override
+        public StructureModifier.Fields holding(Class<?> wanted) {
+            return wanted != null && MojangValues.isMojang(wanted) ? handleFields() : this;
+        }
+
         @Override
         public String describe() {
             return "packet " + type.name() + " (" + type.vanillaName() + ")";
@@ -122,6 +130,13 @@ public class PacketContainer extends AbstractStructure implements Serializable {
             return codec.slot(slot).type();
         }
     };
+
+    /** The Java fields of Mojang's packet object; this packet's own where it has none. */
+    @Override
+    StructureModifier.Fields handleFields() {
+        Object mojang = getHandle();
+        return mojang == this ? fields : ReflectedFields.of(mojang.getClass(), this::getHandle);
+    }
 
     /** Fields that hold null when absent (a flag before them on the wire). */
     private static boolean nullable(Codecs.Slot s) {

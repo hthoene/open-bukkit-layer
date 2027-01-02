@@ -7,6 +7,7 @@ import static org.openbukkit.compat.protocollib.PlayPackets.*;
 import com.comphenix.protocol.wrappers.BlockPosition;
 import com.comphenix.protocol.wrappers.MinecraftKey;
 import com.comphenix.protocol.wrappers.WrappedChatComponent;
+import com.comphenix.protocol.wrappers.WrappedVecDelta;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -87,17 +88,8 @@ final class PlayPacketsMore {
                 kept("ChatType$Bound", CHAT_TYPE_BOUND, null));
         cb("player_look_at", lookAt());
         cb("player_rotation", f32(), bool(), f32(), bool());
-        cb(
-                "player_position",
-                varInt(),
-                kept("PositionMoveRotation", POSITION_MOVE_ROTATION, new byte[56]),
-                kept("Set<Relative>", bytes(4), new byte[4]));
-        cb(
-                "teleport_entity",
-                varInt(),
-                kept("PositionMoveRotation", POSITION_MOVE_ROTATION, new byte[56]),
-                kept("Set<Relative>", bytes(4), new byte[4]),
-                bool());
+        cb("player_position", varInt(), positionMoveRotation(), kept("Set<Relative>", bytes(4), new byte[4]));
+        cb("teleport_entity", varInt(), positionMoveRotation(), kept("Set<Relative>", bytes(4), new byte[4]), bool());
         cb("set_objective", string(), objective());
         cb("set_player_team", team());
         cb("swing_animation", varInt(), hand(), kept("SwingAnimation", seq(VARINT, VARINT), new byte[2]));
@@ -138,11 +130,12 @@ final class PlayPacketsMore {
 
     /**
      * A {@code move_entity_*} packet: entity, delta, yRot, xRot, onGround, hasRot, hasPos. The
-     * delta (kept as its step count and bytes) and onGround share a VarInt on the wire.
+     * delta's step count and onGround share a VarInt on the wire.
      */
     private static Part[] moveEntity(boolean pos, boolean rot) {
+        WrappedVecDelta none = WrappedVecDelta.linear((short) 0, (short) 0, (short) 0);
         Slot[] slots = {
-            slot("VecDelta", Kind.RAW, () -> new Raw(new byte[7])),
+            slot("VecDelta", Kind.VEC_DELTA, none),
             slot("byte", Kind.BYTE, (byte) 0),
             slot("byte", Kind.BYTE, (byte) 0),
             boolSlot()
@@ -153,9 +146,9 @@ final class PlayPacketsMore {
                     if (pos) {
                         int properties = in.varInt();
                         v[at + 3] = (properties & 1) != 0;
-                        v[at] = new Raw(vecDelta(in, properties >>> 1));
+                        v[at] = WrappedVecDelta.read(in, properties >>> 1);
                     } else {
-                        v[at] = new Raw(new byte[7]);
+                        v[at] = none;
                         v[at + 3] = in.bool();
                     }
                     v[at + 1] = rot ? in.i8() : (byte) 0;
@@ -164,8 +157,8 @@ final class PlayPacketsMore {
                 (out, v, at) -> {
                     boolean onGround = (Boolean) v[at + 3];
                     if (pos) {
-                        Wire.In delta = new Wire.In(((Raw) v[at]).bytes(), 0);
-                        out.varInt(delta.varInt() << 1 | (onGround ? 1 : 0)).raw(delta.rest());
+                        WrappedVecDelta delta = (WrappedVecDelta) v[at];
+                        delta.write(out.varInt(delta.stepCount() << 1 | (onGround ? 1 : 0)));
                     } else {
                         out.bool(onGround);
                     }
@@ -176,21 +169,6 @@ final class PlayPacketsMore {
         return new Part[] {
             varInt(), body, absent("boolean", Kind.BOOLEAN, () -> rot), absent("boolean", Kind.BOOLEAN, () -> pos)
         };
-    }
-
-    /** A {@code VecDelta}: three shorts, or (with steps) a start flag and per step its ticks and shorts. */
-    private static byte[] vecDelta(Wire.In in, int steps) {
-        int start = in.position();
-        if (steps == 0) {
-            in.skip(6);
-        } else {
-            in.skip(1);
-            for (int i = 0; i < steps; i++) {
-                in.varInt();
-                in.skip(6);
-            }
-        }
-        return new Wire.Out().varInt(steps).raw(in.range(start, in.position())).bytes();
     }
 
     /** x, y, z, entity, from anchor, to anchor, atEntity: the from anchor comes first on the wire. */

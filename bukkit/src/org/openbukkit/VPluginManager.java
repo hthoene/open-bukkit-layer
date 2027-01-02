@@ -185,6 +185,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             SET_ENABLED.invoke(java, true);
             if (plugin.isEnabled()) {
                 NativeServices.bridge(plugin, true);
+                ProtocolLibListeners.enabled(plugin);
                 callEvent(new org.bukkit.event.server.PluginEnableEvent(plugin));
                 PacketTranslations.check();
             }
@@ -237,6 +238,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         }
         plugin.getLogger().info("Disabling " + plugin.getPluginMeta().getDisplayName());
         NativeServices.bridge(plugin, false);
+        ProtocolLibListeners.disabled(plugin);
         try {
             SET_ENABLED.invoke(java, false);
         } catch (java.lang.reflect.InvocationTargetException e) {

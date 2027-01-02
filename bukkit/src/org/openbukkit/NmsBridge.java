@@ -421,6 +421,11 @@ final class NmsBridge extends NmsWorldHost {
     }
 
     @Override
+    public <T> T asServerThread(java.util.function.Supplier<T> body) {
+        return ServerThreadCalls.run(body);
+    }
+
+    @Override
     public synchronized boolean packetTap(boolean on) {
         if (!on) {
             for (int i = 0; i < tapHandles.length; i++) {

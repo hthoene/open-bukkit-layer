@@ -85,7 +85,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     /** Every property the ABI knows (its constants PROP_*), read once for the final state. */
     private static final int[] PROPS = java.util.stream.IntStream.concat(
-                    java.util.stream.IntStream.of(VEntityBase.FLUID_CONTACT),
+                    java.util.stream.IntStream.of(VEntityBase.FLUID_CONTACT, VEntityBase.IN_POWDER_SNOW),
                     java.util.Arrays.stream(SoulEntities.class.getFields())
                             .filter(f -> f.getName().startsWith("PROP_")
                                     && f.getType() == int.class

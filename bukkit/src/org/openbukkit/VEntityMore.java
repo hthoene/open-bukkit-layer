@@ -416,7 +416,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default boolean isInPowderedSnow() {
-        return getLocation().getBlock().getType() == Material.POWDER_SNOW;
+        int snow = ((VEntityBase) this).inPowderSnow();
+        return snow >= 0 ? snow != 0 : getLocation().getBlock().getType() == Material.POWDER_SNOW;
     }
 
     /** Vanilla's {@code isRainingAt}: rain falls on the block (no block above it, a biome where it rains). */

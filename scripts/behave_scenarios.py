@@ -517,6 +517,8 @@ DAMAGE_EVENTS = ("EntityDamageEvent", "EntityDamageByEntityEvent", "EntityDamage
 # Without loot: whether a bot nearby picks it up is random.
 DAMAGED = 'con summon iron_golem 5.5 200 5.5 {Tags:["bhurt"],NoAI:1b,Silent:1b,DeathLootTable:"minecraft:empty"}'
 KILL_EVENTS = ("EntityRemoveEvent", "VehicleDestroyEvent", "EntityDeathEvent", "ItemSpawnEvent")
+# On netherrack: on stone a fire goes out after a random number of its ticks (Vanilla).
+POTION_FIRE = ("con setblock 3 199 5 netherrack", "con setblock 3 200 5 fire")
 GONE_BLAZE = 'con summon blaze 4.5 200 5.5 {Tags:["bgone"],NoAI:1b,Silent:1b,PersistenceRequired:1b}'
 POTION_EVENTS = ("PotionSplashEvent", "WaterBottleSplashEvent", "LingeringPotionSplashEvent", "ExpBottleEvent", "ProjectileHitEvent",
                  "EntityPotionEffectEvent", "EntityDamageEvent", "EntitySpawnEvent", "EntityChangeBlockEvent", "EntityRemoveEvent")
@@ -2175,20 +2177,21 @@ SCENARIOS = [
     *[{"name": f"potion-break-{name}", "events": POTION_EVENTS, "steps": [
         "con kill @e[type=item]", *before, f"con summon {kind} 3.5 203 5.5 {{Item:{{id:\"minecraft:{kind}\",count:1{contents}}},Motion:[0.0d,-1.0d,0.0d]}}",
         "wait 1.5", "con execute if block 3 200 5 fire run say it burns", "con execute if entity @e[type=area_effect_cloud] run say a cloud", "con kill @e[tag=bgone]",
-        "con kill @e[type=area_effect_cloud]", "con setblock 3 200 5 air"]}
+        "con kill @e[type=area_effect_cloud]", "con setblock 3 200 5 air",
+        *(["con setblock 3 199 5 smooth_stone"] if POTION_FIRE[0] in before else [])]}
       for name, kind, contents, before in (
         ("empty", "splash_potion", "", ()),
         ("empty-entity", "splash_potion", "", (GONE_ZOMBIE,)),
         ("empty-cancel", "splash_potion", "", ("bh policy PotionSplashEvent cancel",)),
         ("effect", "splash_potion", potion("swiftness"), (GONE_ZOMBIE,)),
         ("effect-cancel", "splash_potion", potion("swiftness"), (GONE_ZOMBIE, "bh policy PotionSplashEvent cancel")),
-        ("water", "splash_potion", potion("water"), ("con setblock 3 200 5 fire", GONE_BLAZE)),
+        ("water", "splash_potion", potion("water"), (*POTION_FIRE, GONE_BLAZE)),
         ("water-cancel", "splash_potion", potion("water"), (
-            "con setblock 3 200 5 fire", GONE_BLAZE, "bh policy WaterBottleSplashEvent cancel", "bh policy PotionSplashEvent cancel")),
+            *POTION_FIRE, GONE_BLAZE, "bh policy WaterBottleSplashEvent cancel", "bh policy PotionSplashEvent cancel")),
         ("water-axolotl", "splash_potion", potion("water"), ('con summon axolotl 4.5 200 5.5 {Tags:["bgone"],NoAI:1b,Air:100s}',)),
         ("lingering-empty", "lingering_potion", "", ()),
         ("lingering-kept", "lingering_potion", "", ("bh policy LingeringPotionSplashEvent set:allowsEmptyCreation:0",)),
-        ("lingering-water", "lingering_potion", potion("water"), ("con setblock 3 200 5 fire",)),
+        ("lingering-water", "lingering_potion", potion("water"), POTION_FIRE),
         ("lingering-effect", "lingering_potion", potion("swiftness"), ()),
         ("lingering-entity", "lingering_potion", potion("swiftness"), (GONE_ZOMBIE,)),
         ("lingering-cancel", "lingering_potion", potion("swiftness"), ("bh policy LingeringPotionSplashEvent cancel",)),
@@ -2765,7 +2768,9 @@ SCENARIOS = [
         'con summon zombie 0.5 200 4.5 {Tags:["bshot"],NoAI:1b,Silent:1b,PersistenceRequired:1b,'
         'DeathLootTable:"minecraft:empty"}',
         give("SNOWBALLx4"), "wait 0.3", "a !useitem", "wait 1",
-        give("BOW"), give("ARROWx8", 9), *BOW_SHOT, "wait 0.5", "con kill @e[tag=bshot]"]},
+        give("BOW"), give("ARROWx8", 9), *BOW_SHOT, "wait 0.5",
+        # without experience: which bot its orbs fly to is random
+        "con gamerule mob_drops false", "con kill @e[tag=bshot]"]},
     {"name": "damage-by-tnt", "events": ("EntityDamageEvent", "EntityDamageByEntityEvent"), "steps": [
         'con summon zombie 6 212 -8 {Tags:["bshot"],NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,Health:900f,'
         'DeathLootTable:"minecraft:empty",attributes:[{id:"minecraft:max_health",base:900.0}]}', "wait 0.3",

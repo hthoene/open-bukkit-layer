@@ -153,6 +153,7 @@ final class PreLogin {
     /** {@link #preLogin}; {@code after[0]} is the profile the handlers left the event with. */
     static Component preLogin(
             String name, InetAddress inet, UUID id, PlayerProfile profile, String hostname, PlayerProfile[] after) {
+        JoinClasses.login();
         VLoginConnection connection = new VLoginConnection(profile, inet, hostname);
         AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(
                 name, inet, new java.net.InetSocketAddress(inet, 0), id, false, profile, hostname, connection);

@@ -46,6 +46,24 @@ public final class NmsMode {
     private static volatile boolean turnedOff;
 
     private static CompletableFuture<Void> bootstrap;
+    /** The attached loader of Mojang's classes; null before. */
+    private static volatile ClassLoader mojang;
+
+    /** Has the loader of Mojang's classes tell {@code defined} each class it defines; null: no more. */
+    static void onDefined(java.util.function.Consumer<String> defined) {
+        ClassLoader loader = mojang;
+        if (loader == null) {
+            return;
+        }
+        try {
+            loader.getClass()
+                    .getMethod("onDefined", java.util.function.Consumer.class)
+                    .invoke(loader, defined);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** {@code MojangLoader.definedClassFile} of the attached loader; null before. */
     private static volatile java.lang.invoke.MethodHandle definedClassFile;
     /** {@code bukkit.data-fixer-keep}: seconds Mojang's data fixer stays after its last use. */
@@ -541,6 +559,7 @@ public final class NmsMode {
                 }
             };
             loader.attach(mojang, owned);
+            NmsMode.mojang = mojang;
             definedClassFile = java.lang.invoke.MethodHandles.publicLookup()
                     .findVirtual(
                             type,

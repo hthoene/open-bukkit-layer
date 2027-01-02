@@ -166,7 +166,9 @@ public abstract class VPluginClassLoader extends URLClassLoader implements Confi
                 }
             }
             bytes = process(name, bytes, !added.contains(source.getPath()));
-            return defineClass(name, bytes, 0, bytes.length, new java.security.CodeSource(source, signers));
+            Class<?> c = defineClass(name, bytes, 0, bytes.length, new java.security.CodeSource(source, signers));
+            JoinClasses.defined(description.getName(), name);
+            return c;
         } catch (java.io.IOException e) {
             throw new ClassNotFoundException(name, e);
         }

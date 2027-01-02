@@ -12,7 +12,8 @@ import org.openbukkit.jvm.Native;
 
 /**
  * Prepares what the first login and join would otherwise pay for: the generated player, profile
- * and inventory classes ({@link Impl}), the event classes and the text serializers; with a building
+ * and inventory classes ({@link Impl}), the event classes, the text serializers and the classes the
+ * first joins loaded before ({@link JoinClasses}); with a building
  * plugin also what its first large edit would, and with one that asks for them Minecraft's loot
  * tables and advancements. Runs once after startup on a low-priority daemon thread and only does
  * Java work: no plugin is called and no event fired, so it may run beside the server thread.
@@ -74,6 +75,7 @@ final class WarmUp {
         } catch (Throwable ignored) {
             // the first login does it then
         }
+        JoinClasses.prepare();
         if (!NmsMode.running()) {
             return;
         }

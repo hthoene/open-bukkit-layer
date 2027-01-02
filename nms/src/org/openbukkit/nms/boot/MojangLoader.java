@@ -12,7 +12,6 @@ import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 import java.net.URL;
-import java.net.URLClassLoader;
 import java.security.CodeSigner;
 import java.security.CodeSource;
 import java.util.List;
@@ -38,7 +37,7 @@ import java.util.function.Consumer;
  * player's {@code Inventory} is brought up to date before it is used, {@link #usedInventory}) and
  * nothing is written to disk.
  */
-public final class MojangLoader extends URLClassLoader {
+public final class MojangLoader extends ToldLoader {
     static {
         ClassLoader.registerAsParallelCapable();
     }
@@ -1221,14 +1220,14 @@ public final class MojangLoader extends URLClassLoader {
     }
 
     @Override
-    protected Class<?> findClass(String name) throws ClassNotFoundException {
+    protected Class<?> define(String name) throws ClassNotFoundException {
         String path = name.replace('.', '/');
         java.util.function.Supplier<byte[]> whole = CLASSES.get(path);
         if (whole != null) {
             return defineWhole(name, path, whole.get());
         }
         if (!ADDITIONS.containsKey(path) && !path.startsWith("net/minecraft/")) {
-            return super.findClass(name);
+            return super.define(name);
         }
         URL url = findResource(path + ".class");
         if (url == null) {

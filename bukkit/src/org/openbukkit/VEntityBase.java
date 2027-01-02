@@ -123,6 +123,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     /** The constructor of the class of a type's entities, generated once. */
     static MethodHandle typed(EntityType type) {
         return TYPED.computeIfAbsent(type, t -> {
+            JoinClasses.generated(t);
             try {
                 // NMS mode: in CraftBukkit's class hierarchy (plugins cast to CraftLivingEntity, CraftMob, ...).
                 Class<? extends VEntity> base = craftBase(t);

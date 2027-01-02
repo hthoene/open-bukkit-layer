@@ -65,6 +65,7 @@ final class SelfTestPluginLoaders {
     }
 
     static void run() throws Exception {
+        SelfTestJoinClasses.run();
         SelfTestDownloads.run();
         SelfTestNotSupported.run();
         // the service classes a plugin needs, made as Layer.load makes them

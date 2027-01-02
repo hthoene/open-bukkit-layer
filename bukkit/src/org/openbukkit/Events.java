@@ -694,6 +694,7 @@ final class Events {
 
         Login(MemorySegment e) {
             super(e);
+            JoinClasses.login();
             UUID id = uuid(e, SoulEvents.LoginEvent.player);
             String name = str(e, SoulEvents.LoginEvent.name);
             String address = str(e, SoulEvents.LoginEvent.address);

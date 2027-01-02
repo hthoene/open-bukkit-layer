@@ -42,6 +42,7 @@ final class ArrivingPlayers {
 
     /** The player of a join event, online since its arrival or from now on. */
     static Arrived joins(UUID id, String name, VWorld world) {
+        JoinClasses.joined();
         Arrived before = BEFORE_JOIN.remove(id);
         return before != null && Layer.server.players.get(id) == before.player() ? before : arrive(id, name, world);
     }

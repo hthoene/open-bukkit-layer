@@ -186,6 +186,9 @@ again.
 - Writing takes about 100 MiB plus 44 KiB per class for a while (900 MiB for 20,000 classes).
   When the memory limit leaves less free, it writes the classes loaded first, as many as fit.
 - After a failed write it is tried again only when something changes, or after 7 days.
+- Independently of this key, the first session with new jars also notes which classes the first
+  joins load (`cache/join-classes.txt`). Later starts load these in the background, so the first
+  players join without a long tick.
 - **When you need it:** set `false` if the server must never start the extra process, for example
   with a very tight memory limit.
 

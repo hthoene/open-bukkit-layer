@@ -3,6 +3,7 @@ package org.openbukkit.boot;
 
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
@@ -140,8 +141,24 @@ public final class LayerLoader extends URLClassLoader {
             "org.bukkit.craftbukkit.util.CraftSpawnCategory",
             "org.bukkit.craftbukkit.util.CraftVector");
 
+    private volatile Consumer<String> defined;
+
+    /** Tells {@code defined} the name of each class this loader defines from now on; null: no more. */
+    public void onDefined(Consumer<String> defined) {
+        this.defined = defined;
+    }
+
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
+        Class<?> c = define(name);
+        Consumer<String> told = defined;
+        if (told != null) {
+            told.accept(name);
+        }
+        return c;
+    }
+
+    private Class<?> define(String name) throws ClassNotFoundException {
         boolean attached = nms != null;
         if (!attached && NMS_ONLY.contains(name)) {
             throw new ClassNotFoundException(name);

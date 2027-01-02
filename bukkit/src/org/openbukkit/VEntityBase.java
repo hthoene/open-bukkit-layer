@@ -1011,8 +1011,29 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return v != null ? v : fallback;
     }
 
+    /** {@code prop::FLUID_CONTACT} of {@code soulshale.entities} 1.41 and its bits, newer than the generated bindings. */
+    static final int FLUID_CONTACT = 304;
+
+    static final int FLUID_WATER = 1;
+    static final int FLUID_LAVA = 2;
+    static final int FLUID_EYES_IN_WATER = 4;
+
+    /**
+     * The fluids the whole body touched at the start of the entity's last tick, as Vanilla keeps them (none before its
+     * first one); -1 where the server does not tell (one before 1.41, or the entity was removed): the callers look at a
+     * single block then.
+     */
+    final int fluidContact() {
+        if (org.openbukkit.abi.SoulEntities.hostMinor() < 41 || this instanceof VEntity v && v.removedData != null) {
+            return -1;
+        }
+        return (int) prop(FLUID_CONTACT, 0);
+    }
+
     @Override
     public boolean isInWater() {
+        int fluids = fluidContact();
+        if (fluids >= 0) return (fluids & FLUID_WATER) != 0;
         org.bukkit.block.Block b = getLocation().getBlock();
         org.bukkit.Material type = b.getType();
         return type == org.bukkit.Material.WATER

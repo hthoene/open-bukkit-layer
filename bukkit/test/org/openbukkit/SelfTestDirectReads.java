@@ -51,6 +51,7 @@ final class SelfTestDirectReads {
     private static UUID leash = new UUID(0, 0);
     private static long pose;
     private static long age;
+    private static long fluids;
 
     @SuppressWarnings("unused")
     private static MemorySegment find(int plugin, MemorySegment name, short major, short minor, MemorySegment found) {
@@ -423,9 +424,11 @@ final class SelfTestDirectReads {
                 ? pose
                 : prop == SoulEntities.PROP_AGE
                         ? age
-                        : prop == SoulEntities.PROP_NETWORK_ID
-                                ? Native.uuid(entity).getLeastSignificantBits()
-                                : 0;
+                        : prop == VEntityBase.FLUID_CONTACT
+                                ? fluids
+                                : prop == SoulEntities.PROP_NETWORK_ID
+                                        ? Native.uuid(entity).getLeastSignificantBits()
+                                        : 0;
         v.set(JAVA_INT, SoulCore.Value.tag, SoulCore.VALUE_TAG_INT);
         v.set(JAVA_LONG, SoulCore.Value.i, value);
         v.set(JAVA_DOUBLE, SoulCore.Value.f, value);
@@ -673,6 +676,14 @@ final class SelfTestDirectReads {
         pig.watched = true;
         check(((Pig) pig).isAdult() && !pig.isLeashed(), "a grown pig without a lead");
         check(SelfTest.refuses(pig::getLeashHolder, IllegalStateException.class), "no holder without a lead");
+        // The server's answer for the whole body, not the block at the feet.
+        check(!pig.isInWater() && !pig.isInLava() && !pig.isUnderWater(), "a dry pig");
+        fluids = VEntityBase.FLUID_WATER;
+        check(pig.isInWater() && !pig.isInLava() && !pig.isUnderWater(), "a pig that touches water");
+        fluids = VEntityBase.FLUID_LAVA;
+        check(!pig.isInWater() && pig.isInLava(), "a pig that touches lava");
+        fluids = VEntityBase.FLUID_WATER | VEntityBase.FLUID_EYES_IN_WATER;
+        check(pig.isInWaterOrRain() && pig.isUnderWater(), "a pig under water");
         age = -5;
         leash = HOLDER;
         check(!((Pig) pig).isAdult() && pig.isLeashed(), "a leashed piglet");

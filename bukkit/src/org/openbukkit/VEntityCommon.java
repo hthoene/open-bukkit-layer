@@ -239,6 +239,8 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean isInLava() {
+        int fluids = fluidContact();
+        if (fluids >= 0) return (fluids & FLUID_LAVA) != 0;
         return getLocation().getBlock().getType() == org.bukkit.Material.LAVA;
     }
 

@@ -439,9 +439,11 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
                 || rainAt(w, at.getBlockX(), (int) Math.floor(at.getY() + getHeight()), at.getBlockZ());
     }
 
-    /** Whether the entity's eyes are in water (Vanilla's default eyes: 85 % of its height). */
+    /** Whether the entity's eyes are in water (without the server's answer: Vanilla's default eyes, 85 % of its height). */
     @Override
     default boolean isUnderWater() {
+        int fluids = ((VEntityBase) this).fluidContact();
+        if (fluids >= 0) return (fluids & VEntityBase.FLUID_EYES_IN_WATER) != 0;
         Location at = getLocation();
         double eye = this instanceof org.bukkit.entity.LivingEntity l ? l.getEyeHeight() : getHeight() * 0.85;
         Block b = at.getWorld().getBlockAt(at.getBlockX(), (int) Math.floor(at.getY() + eye), at.getBlockZ());

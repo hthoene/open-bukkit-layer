@@ -65,10 +65,20 @@ impl Hardware {
     }
 
     /// The heap limit in MiB of `jvm.max-heap = 0` and how it was found: half of the memory
-    /// limit, else half of the machine's memory up to a cap (lower for the serial collector),
-    /// always leaving the reserve for the server and the JVM's other memory
-    /// ([`crate::heap_for_limit`]). `rss_mib` is the process's current memory.
-    pub fn default_heap(&self, serial: bool, rss_mib: u64) -> (i64, String) {
+    /// limit (up to two thirds with `heavy`, a plugin that keeps a large heap), else half of the
+    /// machine's memory up to a cap (lower for the serial collector), always leaving the reserve
+    /// for the server and the JVM's other memory ([`crate::heap_for_limit`],
+    /// [`crate::heavy_heap_for_limit`]). `rss_mib` is the process's current memory.
+    pub fn default_heap(&self, serial: bool, rss_mib: u64, heavy: bool) -> (i64, String) {
+        if let (Some(limit), true) = (self.limit_mib, heavy) {
+            return (
+                crate::heavy_heap_for_limit(limit, rss_mib),
+                format!(
+                    "up to two thirds of the {}, a plugin keeps a large heap",
+                    self.limit_source
+                ),
+            );
+        }
         if let Some(limit) = self.limit_mib {
             return (
                 crate::heap_for_limit(limit, rss_mib, u64::MAX),
@@ -209,16 +219,29 @@ mod tests {
 
     #[test]
     fn heap_from_own_limit_or_capped_machine_memory() {
-        assert_eq!(hw(16, None, Some(62000)).default_heap(false, 100).0, 8192);
-        assert_eq!(hw(16, None, Some(62000)).default_heap(true, 100).0, 2048);
-        assert_eq!(hw(2, None, Some(1024)).default_heap(true, 100).0, 512);
-        // A limit decides, not the host.
         assert_eq!(
-            hw(16, Some(4096), Some(62000)).default_heap(false, 100).0,
+            hw(16, None, Some(62000)).default_heap(false, 100, false).0,
+            8192
+        );
+        assert_eq!(
+            hw(16, None, Some(62000)).default_heap(true, 100, false).0,
             2048
         );
         assert_eq!(
-            hw(16, Some(32768), Some(62000)).default_heap(false, 100).0,
+            hw(2, None, Some(1024)).default_heap(true, 100, false).0,
+            512
+        );
+        // A limit decides, not the host.
+        assert_eq!(
+            hw(16, Some(4096), Some(62000))
+                .default_heap(false, 100, false)
+                .0,
+            2048
+        );
+        assert_eq!(
+            hw(16, Some(32768), Some(62000))
+                .default_heap(false, 100, false)
+                .0,
             16384
         );
     }

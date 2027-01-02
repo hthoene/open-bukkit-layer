@@ -129,8 +129,9 @@ gc = "auto"
 compact-object-headers = true
 # Largest Java heap in MiB (at least 64); 0: half of the memory limit (cgroup, also of a parent
 # slice, or job object) and, without one, half of the machine's memory, at most 8192 (2048 with
-# the serial collector); always leaving at least 448 MiB of the limit to the server and the JVM's
-# other memory. The heap grows only as far as the plugins need.
+# the serial collector); two thirds of the limit when a plugin is installed that keeps a large heap
+# (see gc) and at least 1280 MiB stay free; always leaving at least 448 MiB of the limit to the
+# server and the JVM's other memory. The heap grows only as far as the plugins need.
 max-heap = 0
 # Free heap in percent kept after a full garbage collection (MaxHeapFreeRatio; the heap
 # shrinks to that at once, MinHeapFreeRatio is half of it), 10..100. At the default the g1
@@ -638,7 +639,11 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     };
     let (max_heap, heap_why) = match config_int("jvm.max-heap") {
         mib if mib > 0 => (mib.max(64), "jvm.max-heap".to_owned()),
-        _ => hw.default_heap(gc == Gc::Serial, rss_mib()),
+        _ => hw.default_heap(
+            gc == Gc::Serial,
+            rss_mib(),
+            dir.parent().is_some_and(heap_heavy_installed),
+        ),
     };
     // The JVM's own container detection may miss a limit on a parent slice: tell it the one
     // found here, so its other memory defaults agree with the heap (#634).
@@ -1078,6 +1083,22 @@ fn heap_for_limit(limit_mib: u64, rss_mib: u64, cap: u64) -> i64 {
     i64::try_from(heap).unwrap_or(i64::MAX).max(64)
 }
 
+/// Memory in MiB kept free of the larger heap of [`heavy_heap_for_limit`]: with `GrimAC` and 100
+/// players the server and the JVM's other memory take about 800.
+const HEAVY_NON_HEAP_RESERVE_MIB: u64 = 1280;
+
+/// The heap in MiB for a memory limit where a plugin is installed that keeps a large heap
+/// ([`heap_heavy_installed`]): two thirds of it while that leaves enough for everything else, and
+/// never less than [`heap_for_limit`]. With `GrimAC`, 100 players keep 1.9 GiB alive: in half of
+/// 6 GiB a full collection then stopped the server for 0.6 s every half minute.
+fn heavy_heap_for_limit(limit_mib: u64, rss_mib: u64) -> i64 {
+    let reserve = HEAVY_NON_HEAP_RESERVE_MIB.max(rss_mib + JVM_NON_HEAP_MIB);
+    let heap = (limit_mib * 2 / 3).min(limit_mib.saturating_sub(reserve));
+    i64::try_from(heap)
+        .unwrap_or(i64::MAX)
+        .max(heap_for_limit(limit_mib, rss_mib, u64::MAX))
+}
+
 /// The value in KiB of a `Name:   123 kB` line of a `/proc` file.
 fn kib_field(text: &str, name: &str) -> Option<u64> {
     text.lines()
@@ -1432,5 +1453,10 @@ mod tests {
         assert_eq!(heap_for_limit(4096, 100, u64::MAX), 2048);
         assert_eq!(heap_for_limit(16384, 100, 2048), 2048);
         assert_eq!(heap_for_limit(256, 100, u64::MAX), 64);
+        // A plugin with a large heap: two thirds, where enough stays free.
+        assert_eq!(heavy_heap_for_limit(6144, 100), 4096);
+        assert_eq!(heavy_heap_for_limit(3072, 100), 1792);
+        assert_eq!(heavy_heap_for_limit(2048, 100), 1024);
+        assert_eq!(heavy_heap_for_limit(6144, 3000), 2952);
     }
 }

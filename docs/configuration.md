@@ -125,6 +125,10 @@ The largest Java heap in MiB. The heap starts small and grows only as far as the
 - **Default:** `0`, which means the layer sizes it:
   - with a memory limit (a cgroup `memory.max`, also one on a parent slice, as in Docker or
     systemd; a job object on Windows): half of the limit;
+  - with such a limit and a plugin that keeps a large heap ([`gc`](#gc) names them, such as
+    GrimAC): two thirds of the limit, as long as 1280 MiB stay free. Anti cheats keep a copy of the
+    world for every player; when the heap is too small for it, the server stops for more than half
+    a second again and again;
   - without a limit: half of the machine's memory, at most 8192 MiB (2048 MiB with the serial
     collector);
   - in both cases it always leaves at least 448 MiB of the memory to the server and the JVM's

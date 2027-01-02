@@ -149,7 +149,8 @@ moved into that range.
 
 - **Default:** `40`. With the `g1` collector, up to 75 percent may stay free while players are
   online: the heap then does not shrink in the middle of the game, which makes the pauses fewer and
-  shorter. Once the server has been empty for [`idle-gc-delay`](#idle-gc-delay) seconds, the
+  shorter. If the heap is so small that Java keeps cleaning it up every few seconds, it grows.
+  Once the server has been empty for [`idle-gc-delay`](#idle-gc-delay) seconds, the
   heap shrinks to 25 percent free. `max-heap` stays the limit at all times.
 - **A value of your own** counts always, also with players online. To keep 40 percent all the time,
   put `-XX:MaxHeapFreeRatio=40` into [`options`](#options).

@@ -4,6 +4,7 @@ package org.openbukkit.examples.reentrancy;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import org.bukkit.Bukkit;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
@@ -35,7 +36,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * server's, whose {@code WorldInitEvent} reads and sets every setting ({@link InitSettings}).
  *
  * <p>{@code reentrancy stress <prefix> <count>} creates {@code count} worlds with structures while
- * a Java thread starts threads and collects garbage without pause: the stronghold search of each
+ * a Java thread starts threads and collects garbage all the time: the stronghold search of each
  * world asks the generator's biome provider from server threads that end right after, while the
  * JVM keeps reaching safepoints with threads that were just created. Expected: every world loads
  * ({@code reentrancy stress <prefix>: done <count>}), no hang.
@@ -134,7 +135,13 @@ public final class ReentrancyPlugin extends JavaPlugin implements Listener {
         sender.sendMessage("reentrancy stress " + prefix + ": " + (loaded == count ? "done " : "loaded ") + loaded);
     }
 
-    /** Starts short-lived threads and asks for a full collection, again and again. */
+    /**
+     * Starts short-lived threads and asks for a full collection, again and again, with a pause of a
+     * tenth of the collection's time after each. Without it the server thread may not run for
+     * minutes although nothing hangs: {@code System.gc()} holds the JVM's heap lock until the
+     * collection is over, every thread needs that lock for its first allocation after it, and a
+     * thread that gets the lock once the next collection has begun must give it back.
+     */
     static final class Churn extends Thread {
         volatile boolean stop;
 
@@ -147,7 +154,9 @@ public final class ReentrancyPlugin extends JavaPlugin implements Listener {
         public void run() {
             while (!stop) {
                 new Thread(() -> {}, "Reentrancy short-lived").start();
+                long start = System.nanoTime();
                 System.gc();
+                LockSupport.parkNanos(Math.max(1_000_000, (System.nanoTime() - start) / 10));
             }
         }
     }

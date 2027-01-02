@@ -1456,7 +1456,22 @@ mod tests {
         // A plugin with a large heap: two thirds, where enough stays free.
         assert_eq!(heavy_heap_for_limit(6144, 100), 4096);
         assert_eq!(heavy_heap_for_limit(3072, 100), 1792);
+        assert_eq!(heavy_heap_for_limit(4096, 100), 2730);
         assert_eq!(heavy_heap_for_limit(2048, 100), 1024);
-        assert_eq!(heavy_heap_for_limit(6144, 3000), 2952);
+        assert_eq!(heavy_heap_for_limit(1024, 100), 512);
+        for limit in (256..65536).step_by(128) {
+            for rss in [0, 100, 700, 3000] {
+                let (heavy, usual) = (
+                    heavy_heap_for_limit(limit, rss),
+                    heap_for_limit(limit, rss, u64::MAX),
+                );
+                assert!(heavy >= usual, "{limit} MiB limit, {rss} MiB used");
+                let free = i64::try_from(limit).unwrap_or_default() - heavy;
+                assert!(
+                    heavy == usual || free >= 1280,
+                    "{limit} MiB limit, {rss} MiB used"
+                );
+            }
+        }
     }
 }

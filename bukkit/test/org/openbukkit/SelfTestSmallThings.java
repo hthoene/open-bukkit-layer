@@ -30,7 +30,7 @@ final class SelfTestSmallThings {
         }
     }
 
-    /** The JVM takes another free heap ratio while it runs. */
+    /** The JVM takes other free heap ratios while it runs. */
     private static void freeHeapRatio() {
         var jvm = java.lang.management.ManagementFactory.getPlatformMXBean(
                 com.sun.management.HotSpotDiagnosticMXBean.class);
@@ -39,6 +39,13 @@ final class SelfTestSmallThings {
             IdleGc.freeHeap(Integer.parseInt(percent));
             check(percent.equals(jvm.getVMOption("MaxHeapFreeRatio").getValue()), "free heap ratio " + percent);
         }
+        String least = jvm.getVMOption("MinHeapFreeRatio").getValue();
+        IdleGc.freeHeap(75);
+        IdleGc.raiseLeast();
+        check("70".equals(jvm.getVMOption("MinHeapFreeRatio").getValue()), "least free heap ratio raised");
+        IdleGc.usualLeast();
+        check(least.equals(jvm.getVMOption("MinHeapFreeRatio").getValue()), "least free heap ratio " + least);
+        IdleGc.freeHeap(Integer.parseInt(before));
     }
 
     /** Plugins get the plugins folder by Paper's short name where it leads there, else by its full path. */

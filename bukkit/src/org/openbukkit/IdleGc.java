@@ -15,6 +15,11 @@ package org.openbukkit;
  * here, when the server stayed empty for the delay, lowers it again, so a short absence changes
  * nothing. It goes below the ratio of the start then: the fewer collections of the game left more
  * compiled code in memory (each concurrent cycle unloads some), which the smaller heap makes up for.
+ *
+ * <p>That ratio only keeps G1 from giving heap back. Where the heap stopped growing while what lives
+ * in it takes about a third, G1 starts a concurrent cycle every few seconds without an end, since a
+ * cycle frees little and leaves the size as it is. When that lasts, {@code MinHeapFreeRatio} goes up
+ * for one cycle, which then makes the heap large enough.
  */
 final class IdleGc {
     private IdleGc() {}
@@ -34,6 +39,16 @@ final class IdleGc {
 
     /** Whether the heap may keep {@link #FREE_PLAYING} percent free: from a join until the server was empty for the delay. */
     private static boolean playing;
+
+    /** The least free heap in percent that one cycle makes when they do not end: G1 starts them below about 67. */
+    private static final int FREE_GROWN = 70;
+    /** How long cycles are counted at a time; two such times in a row with {@link #BUSY_COUNT} make the heap grow. */
+    private static final long WATCH_MS = 20_000;
+    /** Two cycles: the JVM counts both pauses of each (remark and cleanup). */
+    private static final int BUSY_COUNT = 4;
+
+    /** Counts the times somebody began to play; a watching thread ends with its own. */
+    private static int session;
 
     private static boolean pending;
     /** When the pending collection runs ({@link System#currentTimeMillis}). */
@@ -103,19 +118,91 @@ final class IdleGc {
         if (FREE_PLAYING <= 0) {
             return;
         }
+        int mine;
         synchronized (IdleGc.class) {
             if (playing) {
                 return;
             }
             playing = true;
+            mine = ++session;
         }
         // the first use loads the JVM's management classes: not on the joining player's tick
-        Thread thread = new Thread(IdleGc::applyRatio, "Open Bukkit Layer heap ratio");
+        Thread thread = new Thread(
+                () -> {
+                    applyRatio();
+                    watch(mine);
+                },
+                "Open Bukkit Layer heap ratio");
         thread.setDaemon(true);
         thread.start();
     }
 
+    /** Lets the heap grow when G1's concurrent cycles do not end, while this session lasts. */
+    private static void watch(int mine) {
+        try {
+            var cycles = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream()
+                    .filter(bean -> bean.getName().equals("G1 Concurrent GC"))
+                    .findFirst()
+                    .orElse(null);
+            if (cycles == null) {
+                return;
+            }
+            long before = cycles.getCollectionCount();
+            boolean busy = false;
+            while (true) {
+                Thread.sleep(WATCH_MS);
+                long count = cycles.getCollectionCount();
+                long more = count - before;
+                before = count;
+                // with the lock: the ratio of the empty server is lower than the raised one
+                synchronized (APPLYING) {
+                    synchronized (IdleGc.class) {
+                        if (!playing || session != mine) {
+                            return;
+                        }
+                    }
+                    if (usualLeast != null) {
+                        if (more >= 2) {
+                            usualLeast();
+                            busy = false;
+                        }
+                    } else if (more < BUSY_COUNT) {
+                        busy = false;
+                    } else if (!busy) {
+                        busy = true;
+                    } else {
+                        raiseLeast();
+                    }
+                }
+            }
+        } catch (InterruptedException | RuntimeException | LinkageError e) {
+            // without the bean or the flag the heap keeps the size G1 gives it
+        }
+    }
+
     private static final Object APPLYING = new Object();
+    /** The JVM's own {@code MinHeapFreeRatio} while it is raised, else null; with the lock {@link #APPLYING}. */
+    private static String usualLeast;
+
+    /** Makes the next cycle give the heap {@link #FREE_GROWN} percent of free space. */
+    static void raiseLeast() {
+        String usual = jvm().getVMOption("MinHeapFreeRatio").getValue();
+        jvm().setVMOption("MinHeapFreeRatio", String.valueOf(FREE_GROWN));
+        usualLeast = usual;
+    }
+
+    /** Takes back a raised {@code MinHeapFreeRatio}. */
+    static void usualLeast() {
+        if (usualLeast != null) {
+            jvm().setVMOption("MinHeapFreeRatio", usualLeast);
+            usualLeast = null;
+        }
+    }
+
+    private static com.sun.management.HotSpotDiagnosticMXBean jvm() {
+        return java.lang.management.ManagementFactory.getPlatformMXBean(
+                com.sun.management.HotSpotDiagnosticMXBean.class);
+    }
 
     private static void applyRatio() {
         // one after the other, each with the state of its moment: the last one is right
@@ -124,6 +211,9 @@ final class IdleGc {
             synchronized (IdleGc.class) {
                 now = playing;
             }
+            if (!now) {
+                usualLeast(); // first: the JVM refuses a largest ratio below the least one
+            }
             freeHeap(now ? FREE_PLAYING : FREE_EMPTY);
         }
     }
@@ -131,8 +221,7 @@ final class IdleGc {
     /** Sets the JVM's {@code MaxHeapFreeRatio}, which its collectors read at each resize. */
     static void freeHeap(int percent) {
         try {
-            java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class)
-                    .setVMOption("MaxHeapFreeRatio", String.valueOf(percent));
+            jvm().setVMOption("MaxHeapFreeRatio", String.valueOf(percent));
         } catch (RuntimeException | LinkageError e) {
             // a JVM without the flag keeps the ratio it has
         }

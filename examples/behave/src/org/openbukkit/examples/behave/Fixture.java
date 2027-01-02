@@ -47,6 +47,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.Zombie;
 import org.bukkit.entity.minecart.RideableMinecart;
+import org.bukkit.event.entity.EntityEvent;
 import org.bukkit.event.player.PlayerEvent;
 import org.bukkit.event.world.ChunkEvent;
 import org.bukkit.inventory.Inventory;
@@ -214,7 +215,9 @@ final class Fixture {
     private static final int FURNACE = 7;
 
     private Player eventPlayer() {
-        return plugin.current instanceof PlayerEvent e ? e.getPlayer() : a();
+        return plugin.current instanceof PlayerEvent e
+                ? e.getPlayer()
+                : plugin.current instanceof EntityEvent e && e.getEntity() instanceof Player p ? p : a();
     }
 
     private final Map<Material, ItemMeta> metas = new java.util.EnumMap<>(Material.class);

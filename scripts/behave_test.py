@@ -96,6 +96,56 @@ IGNORE_CALLS = {
     r"\.(getChunkSnapshot|getChunksTasks|getLoadedChunks|getChunkCount|getEntityCount|getTileEntityCount|getTickableTileEntityCount|getPlayerCount|getEntities|getLivingEntities|getPluginChunkTickets|getEntitiesByClass|getForceLoadedChunks)\(": "chunks and entities outside the test area",
 }
 
+# The getters of a player asked inside its own events (the policy "getters" of behave_scenarios.py). An error only
+# Soulshale gives is always a difference; these are the only ones whose values may differ.
+# Ticks counted down: Paper and Soulshale may be a few ticks apart.
+OWN_COUNTDOWNS = r"^player\.get(ArrowCooldown|NextArrowRemoval|BeeStingerCooldown|NextBeeStingerRemoval|WardenWarningCooldown|ExpCooldown)\("
+OWN_COUNTDOWN_TICKS = 20
+OWN_KNOWN = [  # (event, call, reason)
+    (r".", r"^player\.getOrigin\(", "where the player first joined: a random spot of the generated world's spawn area"),
+    (r"^PlayerJoinEvent$", r"^player\.getSentChunk(s|Keys)\(", "Paper fails in itself (NullPointerException): it has no "
+                                                                "chunk sender for the player yet"),
+    (r"^PlayerJoinEvent$", r"^player\.(isTicking|getSendViewDistance)\(", "Paper has the chunks around the player ticking "
+     "before the join and does not know yet how far the client wants to see"),
+    (r".", r"^player\.getBodyYaw\(", "the body follows the bot's last moves and arm swings (see IGNORE_CALLS); that the "
+     "event answers as the world does is the server's own test"),
+    (r"^PlayerRespawnEvent$", r"^player\.(getActivePotionEffects|getAsString)\(", "Paper still lists the effects the player died with, "
+     "which it no longer has (Vanilla clears them)"),
+]
+
+
+def own_getter_differs(event, x, y):
+    """Whether a getter asked inside the player's own event answers otherwise than on Paper."""
+    call, p, s = x["call"], x.get("r"), y.get("r")
+    if call != y.get("call"):
+        return True
+    if isinstance(s, str) and s.startswith("!"):
+        return p != s
+    if re.search(OWN_COUNTDOWNS, call) and isinstance(p, int) and isinstance(s, int):
+        return abs(p - s) > OWN_COUNTDOWN_TICKS
+    if any(re.search(e, event) and re.search(c, call) for e, c, _ in OWN_KNOWN):
+        return s is None
+    if call == "player.getAsString()" and isinstance(p, str) and isinstance(s, str):
+        return own_data(p) != own_data(s)
+    return p != s and not ignored_call(call)
+
+
+def own_data(text):
+    """A player's saved data without what it counts per tick and what the bot before did to it."""
+    data = entity_data("player.getAsString()", text)
+    if isinstance(data, dict):
+        if isinstance(data.get("warden_spawn_tracker"), dict):
+            data["warden_spawn_tracker"].pop("cooldown_ticks", None)
+        # Soulshale does not save who of the players hurt a player last
+        data.pop("last_hurt_by_player", None)
+        data.pop("last_hurt_by_player_memory_time", None)
+        # nor does a player keep over a rejoin which mob hurt it last
+        data.pop("last_hurt_by_mob", None)
+        if data.get("equipment") == {}:
+            del data["equipment"]  # empty says the same as left out
+    return data
+
+
 # Known differences that are not gaps of Soulshale: randomness of Vanilla, artefacts of the bots
 # and of the harness, faults of Paper. Their events are left out of both recordings before the
 # comparison; where the left-out events differ the scenario gets a "known" entry with the reason,
@@ -905,9 +955,10 @@ def compare_events(a, b):
         out.append({"kind": "noise", "missing": sorted(na - nb), "extra": sorted(nb - na)})
     ia, ib = a.get("inside", []), b.get("inside", [])
     for x, y in zip(ia, ib):
-        if x != y and not ignored_call(x.get("call", "")):
+        own = str(x.get("call", "")).startswith("player.")
+        if own_getter_differs(x.get("in", ""), x, y) if own else x != y and not ignored_call(x.get("call", "")):
             out.append({"kind": "inside", "call": x.get("call"), "args": x.get("args"), "paper": x.get("r"),
-                        "soulshale": y.get("r")})
+                        "soulshale": y.get("r"), **({"why": y["why"]} if "why" in y else {})})
     if len(ia) != len(ib):
         out.append({"kind": "inside-count", "paper": len(ia), "soulshale": len(ib)})
     return out

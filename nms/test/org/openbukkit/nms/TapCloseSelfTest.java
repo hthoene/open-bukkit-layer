@@ -158,6 +158,10 @@ final class TapCloseSelfTest {
     private static void tasks() throws Exception {
         UUID player = UUID.randomUUID();
         TapChannel c = play(45, player);
+        // First, while no other thread can hold the loop: a busy loop's thread runs what is submitted meanwhile.
+        check(
+                c.eventLoop().submit(() -> Nms.host().isServerThread()).get(5, TimeUnit.SECONDS),
+                "a submitted one, whose result the server thread may wait for, runs at once");
         CountDownLatch ran = new CountDownLatch(1);
         c.eventLoop().execute(task(() -> see("task")));
         c.eventLoop().execute(task(() -> {
@@ -167,9 +171,6 @@ final class TapCloseSelfTest {
         check(
                 ran.await(5, TimeUnit.SECONDS) && SEEN.equals(List.of("task", "after")),
                 "a plugin's tasks of the server thread run off it, in order " + SEEN);
-        check(
-                c.eventLoop().submit(() -> Nms.host().isServerThread()).get(5, TimeUnit.SECONDS),
-                "a submitted one, whose result the server thread may wait for, runs at once");
         Nms.quit(player, null);
         Nms.awaitCloses();
         SEEN.clear();
@@ -204,10 +205,10 @@ final class TapCloseSelfTest {
         c.connection.send(chat("second"));
         queued.countDown();
         network.join(5000);
-        for (int i = 0; i < 500 && host.senders.size() < 3; i++) {
-            Thread.sleep(10);
-        }
+        awaitSent(player, 3);
         c.connection.send(chat("third"));
+        // The thread that sent the waiting ones may still hold the loop and then sends this one too.
+        awaitSent(player, 4);
         List<String> sent = SelfTest.SENT.get(player).stream()
                 .map(b -> new String(b, java.nio.charset.StandardCharsets.UTF_8).replaceAll("[^a-z]", ""))
                 .toList();
@@ -269,6 +270,12 @@ final class TapCloseSelfTest {
             if (!ran.equals(java.util.stream.IntStream.range(0, 200).boxed().toList())) {
                 check(false, "tasks that waited for the join's end keep their order, round " + round + " " + ran);
             }
+        }
+    }
+
+    private static void awaitSent(UUID player, int packets) throws InterruptedException {
+        for (int i = 0; i < 500 && SelfTest.SENT.getOrDefault(player, List.of()).size() < packets; i++) {
+            Thread.sleep(10);
         }
     }
 

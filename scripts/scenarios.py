@@ -786,12 +786,6 @@ SCENARIOS = [
     # A menu: open it, click the item that runs a console command, gives an item and closes the
     # menu; open it again and close it.
     {"name": "CommandPanels", "plugins": ["CommandPanels"], "files": {"plugins/CommandPanels/panels/scen.yml": PANEL},
-     # Same lines, other order: the click gives the diamonds at once and runs /say in the next tick's
-     # tasks. Paper awards the advancement in the click's own broadcast of the menu, Soulshale with the
-     # player's other triggers in that next tick, after the tasks.
-     "deviations": {"chat:clicked": {
-         "why": "the advancement a click completes is announced after the tasks of the next tick, on Paper before them",
-         "expect": [f'"{bot}": \\[(?=[^]]*clicked in the menu)(?=[^]]*mine_diamond)[^]]*\\]' for bot in ("pt00000", "pt00001")]}},
      "steps": [
         "a /pa open scen", "wait 2", "probe open player pt00000", "chat open",
         "a !click 11", "wait 2", "probe clicked player pt00000", "chat clicked",

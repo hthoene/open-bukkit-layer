@@ -266,12 +266,12 @@ public final class BehavePlugin extends JavaPlugin {
                 for (var item : world.getEntitiesByClass(org.bukkit.entity.Item.class)) {
                     ItemStack stack = item.getItemStack();
                     if (foreignItems.has(item)) {
-                        getLogger().info("not counted in " + a[1] + ": " + stack.getType() + "x" + stack.getAmount()
-                                + " at " + item.getLocation());
+                        getLogger()
+                                .info("not counted in " + a[1] + ": " + stack.getType() + "x" + stack.getAmount()
+                                        + " at " + item.getLocation());
                         continue;
                     }
-                    items.merge(
-                            stack.getType() + (stack.hasItemMeta() ? "*" : ""), stack.getAmount(), Integer::sum);
+                    items.merge(stack.getType() + (stack.hasItemMeta() ? "*" : ""), stack.getAmount(), Integer::sum);
                 }
             }
             var inside = a.length > 2 ? fixture.container(a[2]) : null;

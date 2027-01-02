@@ -895,14 +895,14 @@ def crafted():
 VIEWED = "bh seq view getType;top getContents;top getViewers;playerA getItemOnCursor;playerB isDead"
 
 
-def look_death(*between, rule="false", before=(), after=(), end=(VIEWED, "a !click 63", "wait 0.3", "a !close", "wait 0.3"), policy=()):
-    # The villager would take the bread when it lands beside it.
+def look_death(*between, rule="false", world="con", before=(), after=(), end=(VIEWED, "a !click 63", "wait 0.3", "a !close", "wait 0.3"), policy=()):
+    # `world`: where playerB dies, the game rule counts there only. The villager would take the bread when it lands beside it.
     return [*(f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB", "villager")), *QUIET_ITEM_KILL,
-            f"con gamerule keep_inventory {rule}", survival(), survival("playerB"), *LOOKED, *FILLED, *before,
+            f"{world} gamerule keep_inventory {rule}", survival(), survival("playerB"), *LOOKED, *FILLED, *before,
             "bh call playerA openInventory @tag:looked", "wait 0.5", "a !click 0", "wait 0.3", "b !lie", *policy,
             "bh call playerB setHealth 0", "wait 0.3", VIEWED, "a !click 8", "wait 0.3", VIEWED, "wait 1.5", "a !click 54", "wait 0.2",
             "a !click 3", "wait 0.3", VIEWED, *between, *end, "bh policy clear", *BOTH_HOLD, "bh call lying-everywhere look-death",
-            "con gamerule keep_inventory false", "bh call playerB removeScoreboardTag looked", *QUIET_ITEM_KILL, *after,
+            f"{world} gamerule keep_inventory false", "bh call playerB removeScoreboardTag looked", *QUIET_ITEM_KILL, *after,
             *(f"bh call {p} setCanPickupItems true" for p in ("playerA", "playerB"))]
 
 
@@ -914,10 +914,10 @@ BOTH_FAR = [*FAR, "bh call playerA teleport 2.5,200,0.5,world_nether", "wait 1"]
 A_HOME = ["bh call playerA teleport 0.5,200,0.5,world", "wait 1", "con forceload remove 0 0", *HOME_AGAIN]
 LOOK_DEATHS = {
     "back": look_death(*BACK), "back-keep": look_death(*BACK, rule="true"),
-    "far": look_death(*BACK, before=FAR, after=HOME_AGAIN), "far-keep": look_death(*BACK, rule="true", before=FAR, after=HOME_AGAIN),
+    "far": look_death(*BACK, before=FAR, after=HOME_AGAIN), "far-keep": look_death(*BACK, rule="true", world=NETHER, before=FAR, after=HOME_AGAIN),
     "viewer-far": look_death(*BACK, before=OPPOSITE, after=A_HOME),
     "both-far": look_death(*BACK, before=BOTH_FAR, after=A_HOME),
-    "both-far-keep": look_death(*BACK, rule="true", before=BOTH_FAR, after=A_HOME),
+    "both-far-keep": look_death(*BACK, rule="true", world=NETHER, before=BOTH_FAR, after=A_HOME),
     "closes": look_death(end=("a !close", "wait 0.3", "b !respawn", "wait 1.5"), policy=(inside("InventoryCloseEvent", *DEAD_READS),)),
     "clicks": look_death(*BACK, policy=(inside("InventoryClickEvent", *DEAD_READS),)),
     "closes-back": look_death(*BACK, policy=(inside("InventoryCloseEvent", *DEAD_READS),)),

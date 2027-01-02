@@ -324,6 +324,11 @@ final class Fixture {
         try {
             World w = world();
             resetWorld(w);
+            for (World other : Bukkit.getWorlds()) {
+                if (!other.equals(w)) {
+                    defaultRules(other);
+                }
+            }
             for (String name : List.of(A, B)) {
                 Player p = Bukkit.getPlayerExact(name);
                 if (p != null) {
@@ -344,7 +349,7 @@ final class Fixture {
         }
     }
 
-    private void resetWorld(World w) {
+    private void defaultRules(World w) {
         quiet(() -> {
             for (Field f : GameRules.class.getFields()) {
                 if (Modifier.isStatic(f.getModifiers()) && f.getType() == GameRule.class) {
@@ -356,6 +361,10 @@ final class Fixture {
                 }
             }
         });
+    }
+
+    private void resetWorld(World w) {
+        defaultRules(w);
         quiet(() -> w.setGameRule(GameRules.ADVANCE_TIME, false));
         quiet(() -> w.setGameRule(GameRules.ADVANCE_WEATHER, false));
         quiet(() -> w.setGameRule(GameRules.SPAWN_MOBS, false));
@@ -378,7 +387,7 @@ final class Fixture {
 
     private static <T> void defaultRule(World w, GameRule<T> rule) {
         T def = w.getGameRuleDefault(rule);
-        if (def != null) {
+        if (def != null && !def.equals(w.getGameRuleValue(rule))) {
             w.setGameRule(rule, def);
         }
     }

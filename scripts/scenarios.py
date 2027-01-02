@@ -22,7 +22,7 @@ but does something wrong).
 "unsupported": {"why", "log"}: the plugin refuses this Minecraft version on every server (its own
 version check). While both servers leave it disabled and both logs match "log", nothing can be
 compared: status unsupported.
-"properties": more lines of server.properties.
+"properties": more lines of server.properties (not the difficulty: the world keeps its own, use "con difficulty").
 "deviations": {<label>: {"why", "expect": [<regex>, ...]}}: results where Soulshale deliberately
 differs from Paper (Paper's behaviour is a bug there): the label is not compared with Paper, its
 Soulshale result (as JSON) must match every regex instead.
@@ -1794,7 +1794,10 @@ def inventory_views(plugin, view, ender, item, helmet, stop_once=True):
                "stop": ("feather", "turtle_helmet", "book", "flint")}
     # The first slot of the admin's own part of the view, below the player's.
     own = 54
-    steps, expect = ["con gamemode survival pt00000", "wait 1"], {}
+    # Peaceful: the mobs around the world's spawn would hit the players, which wears their helmets, and
+    # kill them, which drops their items.
+    steps = ["con difficulty peaceful", "con gamemode survival pt00000", "wait 1"]
+    expect = {"console:difficulty": ["Peaceful"]}
 
     def name(p):
         return p + "00000"
@@ -1839,14 +1842,13 @@ def inventory_views(plugin, view, ender, item, helmet, stop_once=True):
         steps += moved(p, "admin")
     # The server stops while the view of a player who left is open.
     steps += [put("stop"), *opened("stop"), "leave stop", "wait 2", f"a !shift {item}", f"a !shift {helmet}",
-              f"a !shift {own}", "restart_online", "join stop 1", "wait 1", "data admin_restarted entity pt00000 Inventory",
+              f"a !shift {own}", "restart_online", "run difficulty difficulty", "join stop 1", "wait 1",
+              "data admin_restarted entity pt00000 Inventory",
               *moved("stop", "admin_restarted", ("Inventory", "equipment.head"))]
     if not stop_once:
         for label in ("admin_restarted", "stop_Inventory", "stop_equipment.head"):
             del expect[f"data:{label}"]
-    # Peaceful: the mobs around the world's spawn would hit the players, which wears their helmets.
     return {"name": f"Flow: {plugin}", "plugins": [plugin], "drop": [r"chat\.type\.admin"],
-            "properties": {"difficulty": "peaceful"},
             "steps": steps, "expect": expect}
 
 

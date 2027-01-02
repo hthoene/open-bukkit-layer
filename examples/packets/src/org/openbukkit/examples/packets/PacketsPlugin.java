@@ -107,6 +107,10 @@ public final class PacketsPlugin extends JavaPlugin {
             stall(player, Long.parseLong(args[0]));
             return true;
         }
+        if (command.getName().equals("plworld")) {
+            WorldChange.run(this, player);
+            return true;
+        }
         if (command.getName().equals("plinv")) {
             hiding.add(player.getUniqueId());
             player.updateInventory();

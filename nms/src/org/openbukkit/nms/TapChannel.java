@@ -353,6 +353,22 @@ public final class TapChannel extends AbstractChannel {
         }
     }
 
+    /** The loop was busy. */
+    private static final byte[] BUSY = new byte[0];
+
+    /**
+     * {@link #feed} of a clientbound body as the server thread. It never waits for the loop then: a
+     * handler of a packet of the client may wait there for the server thread.
+     */
+    byte[] feedAsServerThread(byte[] body, Taps.Around around) {
+        byte[] out;
+        do {
+            loop.awaitFree();
+            out = Nms.host().asServerThread(() -> loop.callIfFree(() -> pass(false, body, around), BUSY));
+        } while (out == BUSY);
+        return out;
+    }
+
     private byte[] pass(boolean serverbound, byte[] body, Taps.Around around) {
         lastPacket = System.nanoTime();
         if (!isActive()) {

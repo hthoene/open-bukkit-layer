@@ -1527,6 +1527,9 @@ SCENARIOS = [
         "run version protocol version",
         # ProtocolLib's particles convert through CraftParticle.
         "run plparticles it plparticles",
+        # A listener on the server thread does not move its packet behind later ones: the client
+        # got a new world's chunks before its respawn and disconnected (NoCheatPlus).
+        "a /plworld", "wait 5", "chat world",
     ], "mask": [r"(?<=ProtocolLib )\d\S*"]},
     # The layer's own ProtocolLib (NMS mode off, so it replaces the real jar) against the real one
     # on Paper: the same listeners, cancelled and built packets and inventory hiding.

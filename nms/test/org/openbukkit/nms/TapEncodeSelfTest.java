@@ -12,6 +12,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundPlayerCombatEnterPacket;
@@ -57,6 +59,41 @@ final class TapEncodeSelfTest {
                     "packet " + Arrays.toString(script.get(i)) + " passes alike: " + own.get(i) + " / " + netty.get(i));
         }
         check(own.stream().distinct().count() > ACTIONS, "the handler's changes arrive");
+        whileBusy(bodies.get(1));
+    }
+
+    /**
+     * A packet that passes as the server thread waits for a busy loop before it is the server
+     * thread: a handler of the client's packet may wait for that one.
+     */
+    private static void whileBusy(byte[] body) {
+        TapChannel c = TapCloseSelfTest.play(51, UUID.randomUUID());
+        var busy = new CountDownLatch(1);
+        var free = new CountDownLatch(1);
+        Thread handler = Thread.ofPlatform()
+                .start(() -> c.loop.call(() -> {
+                    busy.countDown();
+                    await(free);
+                    return null;
+                }));
+        await(busy);
+        check("busy".equals(c.loop.callIfFree(() -> "ran", "busy")), "no wait for a busy loop");
+        var passed = CompletableFuture.supplyAsync(() -> c.feedAsServerThread(body, null) == null);
+        free.countDown();
+        check(passed.join(), "the packet passes unchanged once the loop is free");
+        try {
+            handler.join();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static List<String> pass(long connection, List<byte[]> bodies, List<int[]> script, boolean bytes) {

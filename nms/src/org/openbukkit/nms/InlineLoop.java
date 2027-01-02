@@ -89,6 +89,26 @@ public final class InlineLoop extends AbstractEventLoop {
         }
     }
 
+    /** {@link #call}, or {@code busy} at once while another thread is the loop's. */
+    <T> T callIfFree(Supplier<T> task, T busy) {
+        if (!lock.tryLock()) {
+            return busy;
+        }
+        try {
+            return call(task);
+        } finally {
+            lock.unlock();
+            drain();
+        }
+    }
+
+    /** Waits until no other thread is the loop's. */
+    void awaitFree() {
+        lock.lock();
+        lock.unlock();
+        drain();
+    }
+
     /**
      * {@link #call} for a packet of the client. Soulshale writes what this thread sends meanwhile
      * ahead of the packets that wait for the connection, as the handlers' answer to that packet.

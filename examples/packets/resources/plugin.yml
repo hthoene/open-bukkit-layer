@@ -13,3 +13,5 @@ commands:
     description: Holds the server thread for some milliseconds and tells whether the player's tick end packets reached ProtocolLib meanwhile.
   pltypes:
     description: Names the packet types ProtocolLib knows but cannot find on this server.
+  plworld:
+    description: Takes the player to the Nether and tells in which order ProtocolLib's listeners got the respawn and the chunks.

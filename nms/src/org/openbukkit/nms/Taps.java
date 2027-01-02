@@ -312,7 +312,12 @@ public final class Taps {
                 }
             }
         }
-        byte[] out = c.feed(direction == SERVERBOUND, body, direction == SERVERBOUND ? null : around);
+        byte[] out;
+        if (direction == CLIENTBOUND && SyncListeners.wants(state, body)) {
+            out = c.feedAsServerThread(body, around);
+        } else {
+            out = c.feed(direction == SERVERBOUND, body, direction == SERVERBOUND ? null : around);
+        }
         if (state == CONFIGURATION && direction == SERVERBOUND && c.configuration != null && out != CANCEL) {
             Configuration.received(c, out != null ? out : body);
         }

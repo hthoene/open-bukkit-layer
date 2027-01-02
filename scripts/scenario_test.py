@@ -60,6 +60,9 @@ Step syntax (strings):
                            ("view: skin <name> <url>")
   probe <label> <query>    records a probe answer (ssprobe queries: player, perm, blocks, ...)
   run <label> <command>    records what a console command prints to the log
+  finished <label> <s> <command> ~ <regex>
+                           like run for a command that takes long: its output until a line matches
+                           (at most s seconds)
   data <label> <target>    records what `data get <target>` prints, as data (Paper's own keys left out)
   rcon <label> <client> <command>
                            records the answer to a command of that RCON client (a name; each has a
@@ -649,6 +652,16 @@ def step(side, s, masks, drop=()):
         start = len(side.server.text())
         side.server.send(command)
         time.sleep(RUN_WAIT)
+        return "console:" + label, console_lines(side.server.text()[start:], masks, drop)
+    elif word == "finished":
+        # A command that takes longer than RUN_WAIT on a busy machine: its output up to the line that matches.
+        label, limit, more = rest.split(" ", 2)
+        command, _, rx = more.partition(" ~ ")
+        start, end = len(side.server.text()), time.time() + float(limit)
+        side.server.send(command)
+        while not re.search(rx, side.server.text()[start:]) and time.time() < end and side.server.proc.poll() is None:
+            time.sleep(0.2)
+        time.sleep(STEP_PAUSE)
         return "console:" + label, console_lines(side.server.text()[start:], masks, drop)
     elif word == "data":
         label, _, target = rest.partition(" ")

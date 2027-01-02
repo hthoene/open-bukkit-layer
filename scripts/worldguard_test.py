@@ -168,6 +168,8 @@ def main():
     try:
         if not server.wait_for(r"Done \(|For help, type", 300):
             sys.exit(f"the server did not start ({server.logpath})")
+        # A player a slime kills is asked about at the respawn point, not in the region.
+        server.send("gamerule spawn_mobs false")
         bot = pt.Bot(args.loadbot, args.port, os.path.join(work, "bot.log"))
         bot.send("movement still")
         bot.send("target 4")
@@ -202,6 +204,7 @@ def main():
                 problems.append(f"{source} {key}: {answers.get(key)}, expected {value}")
         print(f"{source}: {len(answers)} answers")
     problems += re.findall(r".*protection check failed.*", text)
+    problems += re.findall(r"pt\d+ (?:was|died|fell|drowned|suffocated) .*", text)
     for problem in problems:
         print("FAIL", problem)
     print(f"{len(problems)} problems; log {server.logpath}")

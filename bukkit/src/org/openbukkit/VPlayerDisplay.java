@@ -159,8 +159,16 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
 
     @Override
     public double getEyeHeight(boolean ignorePose) {
-        // Vanilla's player dimensions: standing 1.62, crouching 1.27.
-        return !ignorePose && isSneaking() ? 1.27 : 1.62;
+        if (ignorePose) {
+            return 1.62;
+        }
+        // Vanilla's player dimensions of the pose
+        return switch (getPose()) {
+            case SNEAKING -> 1.27;
+            case SWIMMING, FALL_FLYING, SPIN_ATTACK -> 0.4;
+            case SLEEPING -> 0.2;
+            default -> 1.62;
+        };
     }
 
     @Override

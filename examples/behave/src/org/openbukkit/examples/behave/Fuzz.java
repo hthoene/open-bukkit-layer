@@ -493,6 +493,21 @@ final class Fuzz {
         }
     }
 
+    /** Every query without arguments of the event's player (policy {@code call:getters}), an answer or an error each. */
+    void gettersInside(Event e) {
+        Object player = fx.target("eventPlayer");
+        for (Method m : methodsOf(Player.class)) {
+            if (m.getParameterCount() != 0 || !isQuery(m) || m.getName().startsWith("release")) {
+                continue;
+            }
+            Map<String, Object> rec = call("player", player, m, new Object[0]);
+            rec.put("in", Norm.eventName(e.getClass()));
+            synchronized (inside) {
+                inside.add(rec);
+            }
+        }
+    }
+
     List<Object> takeInside() {
         synchronized (inside) {
             List<Object> out = new ArrayList<>(inside);

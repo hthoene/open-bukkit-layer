@@ -1282,6 +1282,12 @@ public abstract class VPlayer extends VPlayerDisplay
     }
 
     private Integer teleportId() {
+        MemorySegment state = detailedState();
+        return state == null ? null : state.get(JAVA_INT, SoulPlayers.PlayerState.teleport_id);
+    }
+
+    /** The server's player state with its details; null where the server does not have them. */
+    private MemorySegment detailedState() {
         var s = Native.scratch();
         MemorySegment state = s.alloc(SoulPlayers.PlayerState.SIZE);
         state.set(JAVA_INT, SoulPlayers.PlayerState.size, (int) SoulPlayers.PlayerState.SIZE);
@@ -1289,7 +1295,24 @@ public abstract class VPlayer extends VPlayerDisplay
                 || (state.get(JAVA_INT, SoulPlayers.PlayerState.flags) & SoulPlayers.PLAYER_FLAG_DETAILED) == 0) {
             return null;
         }
-        return state.get(JAVA_INT, SoulPlayers.PlayerState.teleport_id);
+        return state;
+    }
+
+    /** As on Paper also until the client has loaded its world, after a join and a respawn. */
+    @Override
+    public boolean isInvulnerable() {
+        if (super.isInvulnerable()) {
+            return true;
+        }
+        MemorySegment state = answersKept() ? null : detailedState();
+        return state != null
+                && (state.get(JAVA_INT, SoulPlayers.PlayerState.flags) & SoulPlayers.PLAYER_FLAG_CLIENT_LOADED) == 0;
+    }
+
+    /** Only what was set, without {@link #isInvulnerable}'s client that has not loaded. */
+    @Override
+    public boolean isMarkedInvulnerable() {
+        return super.isInvulnerable();
     }
 
     /**

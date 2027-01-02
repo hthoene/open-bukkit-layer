@@ -17,7 +17,7 @@ Steps (besides those of scenario_test.py: con, a, b, wait, chat):
 A scenario's "events" name the only events compared; "distinct" compares equal ones once.
 Policies: cancel, uncancel, set:<setter>:<pool index or x,y,z[,world]>, fuzz:<seed>:<calls> (random API calls inside
 the next handler of that event), call:<target>:<method>[:<arg>...] (one call inside the next handler;
-several joined by "+", "cancel" among them cancels the event), result:<material> (what a crafting grid makes),
+several joined by "+", "cancel" among them cancels the event, "getters" asks the event's player every getter), result:<material> (what a crafting grid makes),
 use:<block>:<item> (what a PlayerInteractEvent lets the block and the item in the hand do: DEFAULT, ALLOW, DENY).
 
 Besides the fixed scenarios, stories(seed, count) makes seeded connected ones (story-<seed>-<n>).
@@ -990,6 +990,60 @@ def dig(block, *steps, tool="diamond_pickaxe[enchantments={efficiency:3}]"):
             f"con item replace entity pt00000 weapon.mainhand with {tool}",
             "con item replace entity pt00001 weapon.mainhand with stone_axe",
             "con effect give pt00001 mining_fatigue infinite 0", "wait 0.5", *steps]
+
+
+# A player with as many values other than a new one's as its getters can show.
+OWN_STATE = (
+    "bh seq playerA setRiptiding true; playerA setBeeStingerCooldown 300; playerA setArrowsInBody 3; playerA setArrowCooldown 300; "
+    "playerA setBeeStingersInBody 2; playerA setExpCooldown 100; playerA setDeathScreenScore 7; "
+    "playerA setNoDamageTicks 5; playerA setLevel 4; playerA setFoodLevel 15; "
+    "playerA setAbsorptionAmount 0; playerA setMaximumAir 400; playerA setSilent true; "
+    "playerA setFlyingFallDamage TRUE; playerA setAllowFlight true; playerA setPlayerTime 500 false; "
+    "playerA setWardenWarningLevel 2; playerA setWardenWarningCooldown 150; "
+    "playerA setEnchantmentSeed 99; playerA setHasSeenWinScreen true; playerA setKiller @playerB; "
+    "playerA setPlayerListName listed; playerA setDisplayName shown",
+    "con effect give pt00000 speed infinite 1")
+OWN_STATE_OFF = (
+    "bh seq playerA setRiptiding false; playerA setArrowsInBody 0; playerA setBeeStingersInBody 0; "
+    "playerA setExpCooldown 0; playerA setDeathScreenScore 0; playerA setLevel 0; "
+    "playerA setMaximumAir 300; playerA setSilent false; playerA setFlyingFallDamage NOT_SET; "
+    "playerA setAllowFlight false; playerA resetPlayerTime; playerA setWardenWarningLevel 0; "
+    "playerA setWardenWarningCooldown 0; playerA setHasSeenWinScreen false; playerA setKiller null; "
+    "playerA setPlayerListName null; playerA setDisplayName null",
+    "con effect clear pt00000")
+# The event, what goes before it, what the player does and what ends it.
+OWN_EVENTS = (
+    ("move", "PlayerMoveEvent", (), ("a !move 0.7 200 0.5 0 0",), ()),
+    ("sneak", "PlayerToggleSneakEvent", (), ("a !sneak",), ("a !unsneak",)),
+    ("sprint", "PlayerToggleSprintEvent", (), ("a !sprint",), ("a !unsprint",)),
+    ("swing", "PlayerArmSwingEvent", (), ("a !swing",), ()),
+    ("held", "PlayerItemHeldEvent", (), ("a !slot 3",), ("a !slot 0",)),
+    ("drop", "PlayerDropItemEvent", (give("BREADx3"),), ("a !drop",), ("con kill @e[type=item]",)),
+    ("swap", "PlayerSwapHandItemsEvent", (give("BREADx3"),), ("a !swap",), ("bh call playerInventory setItem 40 null",)),
+    ("interact", "PlayerInteractEvent", (), ("a !use 2 200 2 1",), ("a !close",)),
+    ("open", "InventoryOpenEvent", (), ("a !use 2 200 2 1",), ("a !close",)),
+    ("close", "InventoryCloseEvent", ("a !use 2 200 2 1",), ("a !close",), ()),
+    ("click", "InventoryClickEvent", (give("BREADx3"),), ("a !click 36",), ("a !close",)),
+    ("use-item", "PlayerInteractEvent", (give("BREADx3"),), ("a !useitem",), ("a !release",)),
+    ("consume", "PlayerItemConsumeEvent", (give("BREADx3"),), ("a !useitem", "wait 2.5"), ()),
+    ("interact-entity", "PlayerInteractEntityEvent", NEAR_NPC, ("a !interact {eid:villager}",), ("a !close",)),
+    ("attack", "PrePlayerAttackEntityEvent", ("bh call playerA teleport -0.5,200,-2.5",), ("a !attack {eid:stand}",), ()),
+    # a riptiding player's own attack deals no damage
+    ("attack-damage", "EntityDamageByEntityEvent", ("bh call playerA teleport -0.5,200,-2.5", "bh call playerA setRiptiding false"), ("a !attack {eid:pig}",), ()),
+    ("damage", "EntityDamageEvent", ("con item replace entity pt00000 armor.chest with iron_chestplate",),
+     ("con damage pt00000 3 minecraft:magic",), ("con item replace entity pt00000 armor.chest with air",)),
+    ("death", "PlayerDeathEvent", (), ("bh call playerA setHealth 0", "wait 2"), ()),
+    ("respawn", "PlayerRespawnEvent", (), ("bh call playerA setHealth 0", "wait 2"), ()),
+    ("place", "BlockPlaceEvent", (give("STONEx3"),), ("a !use -1 199 1 1",), ()),
+    ("dig", "BlockDamageEvent", ("bh call world setType 1 200 1 STONE",), ("a !dig 1 200 1",), ("a !abort 1 200 1",)),
+    ("break", "BlockBreakEvent", ("bh call world setType 1 200 1 DIRT", give("DIAMOND_SHOVEL")),
+     ("a !dig 1 200 1", "wait 1", "a !finish 1 200 1"), ("con kill @e[type=item]",)),
+    ("command", "PlayerCommandPreprocessEvent", (), ("a /me goes",), ()),
+    ("chat", "AsyncPlayerChatEvent", (), ("a hello",), ()),
+    ("teleport", "PlayerTeleportEvent", (), ("bh call playerA teleport 1.5,200,0.5",), ()),
+    ("join", "PlayerJoinEvent", (), ("rejoin", "wait 1"), ()),
+    ("quit", "PlayerQuitEvent", (), ("rejoin", "wait 1"), ()),
+)
 
 
 def fell(*steps):
@@ -2354,6 +2408,11 @@ SCENARIOS = [
         *FILLED, *WORN, "wait 0.5", inside("PlayerJoinEvent", "playerInventory setItem 39 null", "playerInventory setItem 36 GOLDEN_BOOTS",
                                            "playerInventory setItem 3 BREADx2"), "rejoin", "wait 1"]},
     {"name": "join-empty", "events": JOIN_EVENTS, "steps": ["rejoin", "wait 1"]},
+    # Every getter of a player without arguments, asked inside that player's own events: its data is out of its world
+    # there, each answers as on Paper all the same (an error is a difference).
+    *({"name": f"own-getters-{name}", "events": (event,), "steps": [
+        survival(), *OWN_STATE, *before, "wait 0.5", inside(event, "getters"), *does, "wait 0.5", *OWN_STATE_OFF, *after]}
+      for name, event, before, does, after in OWN_EVENTS),
     # What a listener reads of the player while it logs in, leaves and changes its world, and what becomes of its writes.
     *({"name": f"player-in-{name}", "events": (event,), "steps": [
         survival(), *FILLED, *WORN, *SET_UP, *before, "wait 0.5", inside(event, *PLAYER_READS), *does, "wait 0.5", *KEPT,

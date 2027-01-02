@@ -185,6 +185,9 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
             return null;
         }
         data.remove("UUID");
+        // The command's view (NbtPredicate) and the server's own keys, which are not in Paper's saved data
+        data.remove("SelectedItem");
+        data.keySet().removeIf(key -> key.startsWith("soulshale:"));
         // As Paper: the saved data without the position, its keys sorted (Vanilla's NBT printer)
         data.remove("Pos");
         data.put("id", getType().getKey().toString());

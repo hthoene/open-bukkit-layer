@@ -1251,6 +1251,48 @@ MOB_DETAILS = [
       for name, target in (("south", "8.5 230.5 18.5"), ("north", "8.5 230.5 -1.5"), ("up", "8.5 240.5 8.5"), ("down", "8.5 220.5 8.5"), ("near", "8.5 230.5 9.5"))],
 ]
 
+# What an entity says of the water, lava, powder snow and rain its whole body touches, beside and in them, in the tick
+# it is moved there and some ticks later: a player, then a mob, which is also asked before its first tick.
+BODY_ASKED = ("isInWater", "isInLava", "isUnderWater", "isInPowderedSnow", "isInWaterOrRain", "isInRain")
+BODY_SPOTS = ("18.5,253,-7.5", "15.25,252.5,-12.5", "15.5,252.5,-12.5", "17.5,252.5,-12.5", "17.5,253,-12.5", "17.5,252.5,-9.25",
+              "17.5,253,-9.5", "14,250.1,-12", "14,252.5,-12", "19.5,252.5,-11.75", "19.5,252.5,-11.5", "19.5,252,-12.5",
+              "18.5,253,-7.5", "14.25,252.5,-7.5", "13.5,252.2,-7.5", "18.5,253,-7.5")  # lava last: what burns melts the snow
+
+
+def asked(who, *first):
+    return "bh seq " + ";".join([*first, *(f"{who} {call}" for call in BODY_ASKED)])
+
+
+def asked_at(who, spots):
+    return [s for at in spots for s in (asked(who, f"{who} teleport {at}"), "wait 0.5", asked(who))]
+
+
+BODY_IN_FLUIDS = [
+    "con fill 12 249 -14 20 252 -6 smooth_stone", "con fillbiome 12 248 -14 20 256 -6 plains",
+    "con fill 13 250 -13 14 252 -12 water", "con setblock 15 252 -13 smooth_stone_slab",
+    "con setblock 17 252 -13 smooth_stone_slab[waterlogged=true]",
+    "con setblock 17 252 -10 oak_stairs[facing=north,waterlogged=true]", "con setblock 17 252 -9 smooth_stone_slab",
+    "con setblock 13 252 -8 lava", "con setblock 14 252 -8 smooth_stone_slab",
+    "con setblock 19 252 -13 powder_snow", "con setblock 19 252 -12 smooth_stone_slab",
+    "bh call playerA setFlying true", *asked_at("playerA", BODY_SPOTS),
+    'con summon oak_boat 14.0 252.6 -12.0 {Tags:["bboat"]}', "wait 1", "con ride pt00000 mount @e[tag=bboat,limit=1]",
+    asked("playerA"), "wait 0.5", asked("playerA"), asked("@tag:bboat"), "con ride pt00000 dismount", "con kill @e[tag=bboat]",
+    "bh call playerA teleport 18.5,253,-7.5", "wait 0.5",
+    'con summon pig 18.5 253 -7.5 {Tags:["bfluid"],NoAI:1b,Silent:1b,Invulnerable:1b}', "wait 0.5",
+    *asked_at("@tag:bfluid", BODY_SPOTS), "con kill @e[tag=bfluid]", "wait 1.5",
+    "con tick freeze", "wait 0.3",
+    *(s for x, y, z in (at.split(",") for at in ("14,250.1,-12", "19.5,252.5,-11.75")) for s in (
+        f'con summon pig {x} {y} {z} {{Tags:["bfluid"],NoAI:1b,Silent:1b,Invulnerable:1b}}', asked("@tag:bfluid"),
+        *("con tick step 1", "wait 0.3", asked("@tag:bfluid")) * 3,
+        *(("con setblock 19 252 -13 air", *("con tick step 1", "wait 0.3", asked("@tag:bfluid")) * 3) if x == "19.5" else ()), "con kill @e[tag=bfluid]", "con tick step 30", "wait 2")),
+    "con tick unfreeze",
+    # In the rain, under a roof and under water.
+    'con summon pig 18.5 253 -7.5 {Tags:["bfluid"],NoAI:1b,Silent:1b,Invulnerable:1b}', "con setblock 16 255 -8 glass",
+    "con weather rain", "wait 3",
+    *(s for who in ("playerA", "@tag:bfluid") for s in asked_at(who, ("18.5,253,-7.5", "16.5,253,-7.5", "14,250.1,-12"))),
+    "con weather clear", "con kill @e[tag=bfluid]", "bh call playerA teleport 0.5,200,0.5",
+    "con fill 12 249 -14 20 255 -6 air", "wait 1"]
+
 SCENARIOS = [
     # ---------------------------------------------------------------- chat and commands
     {"name": "chat", "steps": ["a hello world", "b second message"]},
@@ -3862,6 +3904,7 @@ SCENARIOS += [
     settings("whitelist-player-command", ENFORCED, "a /whitelist on", "a /whitelist off"),
     settings("ban", "bh call playerB ban x null x", "con pardon pt00001", "bh call playerB ban x null x false", "con pardon pt00001", "bh call server banIP 127.0.0.1", "bh call server unbanIP 127.0.0.1",
              "con ban pt00001", "con pardon pt00001"),
+    {"name": "body-in-fluids", "events": (), "steps": BODY_IN_FLUIDS},
     {"name": "timed-bans", "events": (), "steps": [
         "bh bans made", "wait 0.5", "bh bans changed", "wait 0.5", "bh bans ends", "wait 3", "bh bans over", "wait 0.5"]},
     settings("default-mode", *(f"bh call server setDefaultGameMode {mode}" for mode in ("ADVENTURE", "SURVIVAL", "null"))),
@@ -3877,7 +3920,7 @@ LAST = {"name": "kick", "steps": ["bh call playerB kick #0", "wait 2"]}
 # Vanilla's randomness or the harness's timing (drops flying off, random ticks, flowing water),
 # which would carry into every later step of the story.
 STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "break-survival-exp", "drop", "slime",
-              "bat-wake", "spread-grass", "lightning", "time", "tnt", "tnt-cancel", "fluid", "bucket-empty",
+              "bat-wake", "spread-grass", "lightning", "time", "tnt", "tnt-cancel", "fluid", "bucket-empty", "body-in-fluids",
               "falling-block", "coral-fade", "pig-collide", "bucket-fill", "portal", "probe-plugin-message", "probe-paths", "probe-commands",
               "probe-world-in-event", "take-interact-remove-give", "take-pickup-remove", "take-place-empty-slot",
               "take-drop-empty-slot", "shoot-bow", "shoot-crossbow", "shoot-mobs",

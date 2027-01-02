@@ -52,6 +52,7 @@ final class SelfTestDirectReads {
     private static long pose;
     private static long age;
     private static long fluids;
+    private static long snow;
 
     @SuppressWarnings("unused")
     private static MemorySegment find(int plugin, MemorySegment name, short major, short minor, MemorySegment found) {
@@ -424,8 +425,8 @@ final class SelfTestDirectReads {
                 ? pose
                 : prop == SoulEntities.PROP_AGE
                         ? age
-                        : prop == VEntityBase.FLUID_CONTACT
-                                ? fluids
+                        : prop == VEntityBase.FLUID_CONTACT || prop == VEntityBase.IN_POWDER_SNOW
+                                ? prop == VEntityBase.FLUID_CONTACT ? fluids : snow
                                 : prop == SoulEntities.PROP_NETWORK_ID
                                         ? Native.uuid(entity).getLeastSignificantBits()
                                         : 0;
@@ -684,6 +685,9 @@ final class SelfTestDirectReads {
         check(!pig.isInWater() && pig.isInLava(), "a pig that touches lava");
         fluids = VEntityBase.FLUID_WATER | VEntityBase.FLUID_EYES_IN_WATER;
         check(pig.isInWaterOrRain() && pig.isUnderWater(), "a pig under water");
+        check(!pig.isInPowderedSnow(), "a pig in no powder snow");
+        snow = 1;
+        check(pig.isInPowderedSnow(), "a pig that touches powder snow");
         age = -5;
         leash = HOLDER;
         check(!((Pig) pig).isAdult() && pig.isLeashed(), "a leashed piglet");

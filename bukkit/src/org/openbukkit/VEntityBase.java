@@ -1024,10 +1024,22 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
      * single block then.
      */
     final int fluidContact() {
-        if (org.openbukkit.abi.SoulEntities.hostMinor() < 41 || this instanceof VEntity v && v.removedData != null) {
+        return ofLastTick(FLUID_CONTACT, 41);
+    }
+
+    /** {@code prop::IN_POWDER_SNOW} of {@code soulshale.entities} 1.42, newer than the generated bindings. */
+    static final int IN_POWDER_SNOW = 305;
+
+    /** Whether powder snow touched the whole body in one of its last two ticks (1 or 0); -1 as {@link #fluidContact}. */
+    final int inPowderSnow() {
+        return ofLastTick(IN_POWDER_SNOW, 42);
+    }
+
+    private int ofLastTick(int prop, int minor) {
+        if (org.openbukkit.abi.SoulEntities.hostMinor() < minor || this instanceof VEntity v && v.removedData != null) {
             return -1;
         }
-        return (int) prop(FLUID_CONTACT, 0);
+        return (int) prop(prop, 0);
     }
 
     @Override

@@ -3,6 +3,7 @@ package org.openbukkit.compat.protocollib;
 
 import com.comphenix.protocol.reflect.FieldAccessException;
 import com.comphenix.protocol.wrappers.EnumWrappers;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -60,11 +61,16 @@ public record Constant(String type, String name, int id) {
     @SuppressWarnings("rawtypes")
     private Object find(Class<?> type) {
         for (Object c : type.getEnumConstants()) {
-            if (((Enum) c).name().equals(name)) {
+            if (((Enum) c).name().equals(name) || aliased(c, name)) {
                 return c;
             }
         }
         return null;
+    }
+
+    private static boolean aliased(Object constant, String name) {
+        return constant instanceof EnumWrappers.AliasedEnum a
+                && List.of(a.getAliases()).contains(name);
     }
 
     /** The constant of {@code names} (a Vanilla enum's constants in wire order) that {@code value} names. */
@@ -72,8 +78,8 @@ public record Constant(String type, String name, int id) {
         String name =
                 value instanceof Constant c ? c.name() : value instanceof Enum<?> e ? e.name() : String.valueOf(value);
         for (int i = 0; i < names.length; i++) {
-            if (names[i].equals(name)) {
-                return new Constant(type, name, i);
+            if (names[i].equals(name) || aliased(value, names[i])) {
+                return new Constant(type, names[i], i);
             }
         }
         throw new FieldAccessException("Open Bukkit Layer: " + type + " has no constant " + name);

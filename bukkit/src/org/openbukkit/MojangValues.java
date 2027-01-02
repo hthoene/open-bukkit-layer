@@ -19,7 +19,13 @@ public final class MojangValues {
         PROPERTY,
         SERIALIZER,
         ACCESSOR,
-        DATA_VALUE
+        DATA_VALUE,
+        VEC3,
+        /** A holder of a damage type. */
+        DAMAGE_TYPE,
+        POSITION_MOVE_ROTATION,
+        POSITION_PATH,
+        VEC_DELTA
     }
 
     /** A game profile's property; {@code signature} is null without one. */
@@ -101,6 +107,62 @@ public final class MojangValues {
     /** The index and the serializer's id of a Mojang entity data accessor. */
     public static int[] readAccessor(Object accessor) {
         return NmsValues.readAccessor(accessor);
+    }
+
+    /**
+     * The value of a kind ({@code VEC3} to {@code VEC_DELTA}) of its wire bytes; a {@code VEC_DELTA}'s
+     * start with its step count. Null outside NMS mode and for bad bytes.
+     */
+    public static Object decode(Kind kind, byte[] wire) {
+        return ready() ? NmsValues.decode(kind, wire) : null;
+    }
+
+    /** A Mojang value of these kinds as its wire bytes. */
+    public static byte[] encode(Object value) {
+        return NmsValues.encode(value);
+    }
+
+    /** Mojang's holder of a registry entry; fails for a value no registry has. */
+    public static Object holder(Object value) {
+        return NmsValues.holder(value);
+    }
+
+    /** The value a Mojang holder holds; anything else as it is. */
+    public static Object held(Object holder) {
+        return NmsValues.held(holder);
+    }
+
+    /** A class of Mojang's or CraftBukkit's by its full name; null outside NMS mode and for an unknown one. */
+    public static Class<?> type(String name) {
+        if (!NmsMode.attached()) {
+            return null;
+        }
+        try {
+            return Class.forName(name, false, MojangValues.class.getClassLoader());
+        } catch (ClassNotFoundException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** Whether {@code type} is a class of Mojang's (or an array of one). */
+    public static boolean isMojang(Class<?> type) {
+        Class<?> element = type;
+        while (element.isArray()) {
+            element = element.getComponentType();
+        }
+        return element.getName().startsWith("net.minecraft.")
+                || element.getName().startsWith("com.mojang.");
+    }
+
+    /**
+     * Mojang's class of a packet. {@code protocol} is its protocol's name as Mojang's packages have
+     * it ("game", "login"), empty for a packet several protocols share (custom payloads, pings).
+     */
+    public record PacketClass(String protocol, boolean clientbound, String name, Class<?> type) {}
+
+    /** Mojang's packet classes; empty outside NMS mode. */
+    public static List<PacketClass> packetClasses() {
+        return NmsMode.attached() ? NmsPackets.classes() : List.of();
     }
 
     /** One entity data value of its wire bytes (index, serializer, value); null outside NMS mode and for bad bytes. */

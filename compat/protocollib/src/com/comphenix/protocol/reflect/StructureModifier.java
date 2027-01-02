@@ -9,7 +9,8 @@ import java.util.function.UnaryOperator;
 /**
  * The fields of one type of a packet, in the order of the Vanilla packet class. On Soulshale a
  * packet is decoded from its wire format into a list of typed fields; a modifier reads and writes
- * the ones of its type and marks the packet changed, so it is encoded again.
+ * the ones of its type and marks the packet changed, so it is encoded again. A modifier of any
+ * other class ({@link #forClass}) works on that class's Java fields.
  */
 public class StructureModifier<T> {
     /** The fields a modifier works on. */
@@ -30,6 +31,36 @@ public class StructureModifier<T> {
 
         /** The Vanilla type of a slot (its class's simple name with type arguments). */
         String type(int slot);
+
+        /** Like {@link #slots(Class)}, only those with these type arguments (packets: all of the type). */
+        default int[] slots(Class<?> type, Class<?>[] arguments) {
+            return slots(type);
+        }
+
+        /** Where the fields of {@code type} are: Mojang's types are in Mojang's packet object. */
+        default Fields holding(Class<?> type) {
+            return this;
+        }
+
+        /** Whether these are an object's Java fields: values go in and out as they are. */
+        default boolean plain() {
+            return false;
+        }
+
+        default java.lang.reflect.Field field(int slot) {
+            return org.openbukkit.compat.protocollib.FieldTypes.of(kind(slot));
+        }
+
+        default Class<?> targetType() {
+            return target().getClass();
+        }
+
+        /** The error for an index no field has. */
+        default FieldAccessException missing(int index, int[] slots, Class<?> type) {
+            return new FieldAccessException("No field with type " + (type == null ? "Object" : type.getName())
+                    + " exists at index " + index + " of " + describe()
+                    + (slots.length == 0 ? " (the Open Bukkit Layer maps no such field of this packet)" : ""));
+        }
     }
 
     private final Fields fields;
@@ -37,12 +68,21 @@ public class StructureModifier<T> {
     private final Class<?> type;
     private final EquivalentConverter<T> converter;
 
+    /** A modifier of the fields of a class; {@link #withTarget} gives it an object. */
     public StructureModifier(Class<?> targetType) {
-        this(null, new int[0], targetType, null);
+        this(targetType, null, true);
     }
 
     public StructureModifier(Class<?> targetType, Class<?> superclassExclude, boolean requireDefault) {
-        this(null, new int[0], targetType, null);
+        this(org.openbukkit.compat.protocollib.ReflectedFields.of(targetType, superclassExclude), Object.class);
+    }
+
+    private StructureModifier(Fields fields, Class<?> type) {
+        this(fields, fields.slots(null), type, null);
+    }
+
+    public static StructureModifier<Object> forClass(Class<?> targetType) {
+        return new StructureModifier<>(targetType);
     }
 
     /** A modifier over the slots of {@code fields} that hold {@code type}. */
@@ -55,11 +95,7 @@ public class StructureModifier<T> {
 
     private int slot(int index) {
         if (index < 0 || index >= slots.length) {
-            throw new FieldAccessException("No field with type " + (type == null ? "Object" : type.getName())
-                    + " exists at index " + index + " of " + (fields == null ? "this structure" : fields.describe())
-                    + (slots.length == 0 && fields != null
-                            ? " (the Open Bukkit Layer maps no such field of this packet)"
-                            : ""));
+            throw fields.missing(index, slots, type);
         }
         return slots[index];
     }
@@ -70,6 +106,9 @@ public class StructureModifier<T> {
         if (converter != null) {
             return converter.getSpecific(value);
         }
+        if (fields.plain()) {
+            return (T) value;
+        }
         if (value instanceof org.openbukkit.compat.protocollib.Constant c) {
             return (T) (type == Object.class ? c.wrapped() : c.as(type));
         }
@@ -78,12 +117,15 @@ public class StructureModifier<T> {
             return (T) net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
                     .deserialize(text.getJson());
         }
-        return (T) value;
+        return (T) (type == Object.class ? org.openbukkit.compat.protocollib.Handles.generic(value) : value);
     }
 
-    /** A Java field with the type of the field at {@code index} (Soulshale's packets have none of their own). */
+    /**
+     * The Java field at {@code index}; for a packet one with the type of its field (Soulshale's
+     * packets have none of their own).
+     */
     public java.lang.reflect.Field getField(int index) {
-        return org.openbukkit.compat.protocollib.FieldTypes.of(fields.kind(slot(index)));
+        return fields.field(slot(index));
     }
 
     public T readSafely(int index) throws FieldAccessException {
@@ -100,6 +142,10 @@ public class StructureModifier<T> {
 
     public StructureModifier<T> write(int index, T value) throws FieldAccessException {
         Object generic = converter == null ? value : converter.getGeneric(value);
+        if (fields.plain()) {
+            fields.set(slot(index), generic);
+            return this;
+        }
         if (generic instanceof net.kyori.adventure.text.Component text) {
             generic = com.comphenix.protocol.wrappers.WrappedChatComponent.fromHandle(text);
         }
@@ -128,11 +174,11 @@ public class StructureModifier<T> {
     }
 
     public Class<?> getTargetType() {
-        return fields == null ? null : fields.target().getClass();
+        return fields.targetType();
     }
 
     public Object getTarget() {
-        return fields == null ? null : fields.target();
+        return fields.target();
     }
 
     public int size() {
@@ -152,13 +198,14 @@ public class StructureModifier<T> {
     }
 
     public <R> StructureModifier<R> withType(Class<?> fieldType, EquivalentConverter<R> converter) {
-        return new StructureModifier<>(
-                fields, fields == null ? new int[0] : fields.slots(fieldType), fieldType, converter);
+        return withParamType(fieldType, converter);
     }
 
     public <R> StructureModifier<R> withParamType(
             Class<?> fieldType, EquivalentConverter<R> converter, Class<?>... paramTypes) {
-        return withType(fieldType, converter);
+        Fields in = fields.holding(fieldType);
+        int[] matching = fieldType == null ? new int[0] : in.slots(fieldType, paramTypes);
+        return new StructureModifier<>(in, matching, fieldType, converter);
     }
 
     public StructureModifier<T> withTarget(Object target) {
@@ -168,7 +215,15 @@ public class StructureModifier<T> {
         if (target != null && target == getTarget()) {
             return this;
         }
-        throw new FieldAccessException("Open Bukkit Layer: only packets can be targets");
+        if (fields instanceof org.openbukkit.compat.protocollib.ReflectedFields own) {
+            return new StructureModifier<>(own.on(target), slots, type, converter);
+        }
+        throw new FieldAccessException(
+                "Open Bukkit Layer: " + describe(target) + " is no target for the fields of " + fields.describe());
+    }
+
+    private static String describe(Object target) {
+        return target == null ? "null" : target.getClass().getName();
     }
 
     @Override

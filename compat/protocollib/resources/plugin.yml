@@ -1,5 +1,5 @@
 name: ProtocolLib
-version: 5.4.0
+version: 5.5.0
 description: ProtocolLib's API on the server's packet interface (the Open Bukkit Layer's own implementation).
 authors: [Open Bukkit Layer]
 main: com.comphenix.protocol.ProtocolLib

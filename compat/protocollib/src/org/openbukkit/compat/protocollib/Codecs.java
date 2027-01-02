@@ -7,6 +7,8 @@ import com.comphenix.protocol.wrappers.MinecraftKey;
 import com.comphenix.protocol.wrappers.MovingObjectPositionBlock;
 import com.comphenix.protocol.wrappers.WrappedBlockData;
 import com.comphenix.protocol.wrappers.WrappedChatComponent;
+import com.comphenix.protocol.wrappers.WrappedPositionMoveRotation;
+import com.comphenix.protocol.wrappers.WrappedPositionPath;
 import com.comphenix.protocol.wrappers.WrappedRemoteChatSessionData;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -576,6 +578,25 @@ public final class Codecs {
                 });
     }
 
+    /** Where an entity is, how it moves and where it looks. */
+    static Part positionMoveRotation() {
+        return one(
+                "PositionMoveRotation",
+                Kind.POSITION_MOVE_ROTATION,
+                () -> WrappedPositionMoveRotation.create(new Vector(), new Vector(), 0, 0),
+                (in, v) -> WrappedPositionMoveRotation.read(in),
+                (out, x, v) -> ((WrappedPositionMoveRotation) x).write(out));
+    }
+
+    static Part positionPath() {
+        return one(
+                "PositionPath",
+                Kind.POSITION_PATH,
+                () -> WrappedPositionPath.linear(new Vector()),
+                (in, v) -> WrappedPositionPath.read(in),
+                (out, x, v) -> ((WrappedPositionPath) x).write(out));
+    }
+
     /** A chunk position packed into a long ({@code ChunkPos.pack}: x low, z high). */
     static Part chunkPos() {
         return one(
@@ -733,6 +754,28 @@ public final class Codecs {
             throw new Wire.Malformed("unknown mob effect " + id);
         }
         return t;
+    }
+
+    /** A damage type by its registry id; one Bukkit does not know stays its bytes. */
+    static Part damageType() {
+        return one(
+                "Holder<DamageType>",
+                Kind.DAMAGE_TYPE,
+                () -> org.bukkit.damage.DamageType.GENERIC,
+                (in, v) -> {
+                    int id = in.varInt();
+                    Object type = Registries.damageType(id);
+                    return type != null
+                            ? type
+                            : new Raw(new Wire.Out().varInt(id).bytes());
+                },
+                (out, x, v) -> {
+                    if (x instanceof Raw raw) {
+                        out.raw(raw.bytes());
+                    } else {
+                        out.varInt(Registries.damageTypeId((org.bukkit.damage.DamageType) x));
+                    }
+                });
     }
 
     static int registryId(String registry, NamespacedKey key) {

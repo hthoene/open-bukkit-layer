@@ -29,7 +29,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * inventory again and, as AuthMe hides it, reads the inventory packet, cancels it and sends one
  * with only empty slots instead. {@code /plstall <ms>} holds the server thread and tells whether the
  * player's tick end packets reached ProtocolLib's listener meanwhile (on Paper they arrive on the
- * network threads).
+ * network threads). {@code /plmoves} tells what the movement wrappers, converters and packet types
+ * of ProtocolLib 5.5 hold, then counts the packets a post listener and a schedule answered.
  */
 public final class PacketsPlugin extends JavaPlugin {
     private ProtocolManager packets;
@@ -102,6 +103,10 @@ public final class PacketsPlugin extends JavaPlugin {
         }
         if (!(sender instanceof Player player)) {
             return false;
+        }
+        if (command.getName().equals("plmoves")) {
+            Moves.tell(this, packets, player);
+            return true;
         }
         if (command.getName().equals("plstall") && args.length == 1) {
             stall(player, Long.parseLong(args[0]));

@@ -7,6 +7,7 @@ import java.util.Map;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.Sound;
+import org.bukkit.damage.DamageType;
 import org.bukkit.entity.EntityType;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
@@ -111,6 +112,17 @@ final class Registries {
     static Sound sound(String key) {
         NamespacedKey k = NamespacedKey.fromString(key);
         return k == null ? null : Registry.SOUNDS.get(k);
+    }
+
+    /** The damage type of a registry id; null when Bukkit does not know it. */
+    static DamageType damageType(int id) {
+        String name = table("minecraft:damage_type").name(id);
+        NamespacedKey key = name == null ? null : NamespacedKey.fromString(name);
+        return key == null ? null : Registry.DAMAGE_TYPE.get(key);
+    }
+
+    static int damageTypeId(DamageType type) {
+        return Codecs.registryId("minecraft:damage_type", type.getKey());
     }
 
     /** The registry id of a sound, -1 for one the server does not have. */

@@ -176,7 +176,8 @@ public abstract class VServer extends VServerWorlds {
             return p;
         }
         Pending e = pending.get(id);
-        return e != null ? e.player() : null;
+        // Joined since the first look.
+        return e != null ? e.player() : players.get(id);
     }
 
     void dropPending(UUID id) {
@@ -185,7 +186,7 @@ public abstract class VServer extends VServerWorlds {
 
     VPlayer joined(UUID id, String name, VWorld world) {
         var packs = ConfigurePhase.joined(id);
-        Pending e = pending.remove(id);
+        Pending e = pending.get(id);
         VPlayer p = e != null ? e.player() : null;
         if (p == null) {
             p = VPlayer.create(world, id, name);
@@ -196,6 +197,8 @@ public abstract class VServer extends VServerWorlds {
             p.resourcePackStatus = packs;
         }
         VPlayer before = players.put(id, p);
+        // After that: a packet listener on a network thread always finds the player (joining).
+        pending.remove(id);
         IdleGc.joined();
         leavers.remove(id);
         if (before != null) {

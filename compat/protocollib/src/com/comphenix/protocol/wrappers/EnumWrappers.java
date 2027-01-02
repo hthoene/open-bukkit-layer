@@ -8,6 +8,11 @@ import org.bukkit.GameMode;
 public abstract class EnumWrappers {
     private EnumWrappers() {}
 
+    /** An enum whose constants have other names in Minecraft. */
+    public interface AliasedEnum {
+        String[] getAliases();
+    }
+
     public enum PlayerInfoAction {
         ADD_PLAYER,
         INITIALIZE_CHAT,
@@ -180,28 +185,51 @@ public abstract class EnumWrappers {
         OPEN_INVENTORY_ACHIEVEMENT
     }
 
-    public enum PlayerDigType {
+    public enum PlayerDigType implements AliasedEnum {
         START_DESTROY_BLOCK,
         ABORT_DESTROY_BLOCK,
         STOP_DESTROY_BLOCK,
         DROP_ALL_ITEMS,
         DROP_ITEM,
         RELEASE_USE_ITEM,
-        SWAP_HELD_ITEMS,
+        CANCEL_USE_ITEM,
+        SWAP_HELD_ITEMS("SWAP_ITEM_WITH_OFFHAND"),
         STAB,
-        CHANGE_DESTROY_DIRECTION
+        CHANGE_DESTROY_DIRECTION;
+
+        private final String[] aliases;
+
+        PlayerDigType(String... aliases) {
+            this.aliases = aliases;
+        }
+
+        @Override
+        public String[] getAliases() {
+            return aliases;
+        }
     }
 
-    public enum PlayerAction {
-        START_SNEAKING,
-        STOP_SNEAKING,
+    public enum PlayerAction implements AliasedEnum {
+        START_SNEAKING("PRESS_SHIFT_KEY"),
+        STOP_SNEAKING("RELEASE_SHIFT_KEY"),
         STOP_SLEEPING,
         START_SPRINTING,
         STOP_SPRINTING,
         START_RIDING_JUMP,
         STOP_RIDING_JUMP,
         OPEN_INVENTORY,
-        START_FALL_FLYING
+        START_FALL_FLYING;
+
+        private final String[] aliases;
+
+        PlayerAction(String... aliases) {
+            this.aliases = aliases;
+        }
+
+        @Override
+        public String[] getAliases() {
+            return aliases;
+        }
     }
 
     public enum ResourcePackStatus {

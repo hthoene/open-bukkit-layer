@@ -3,16 +3,25 @@ package com.comphenix.protocol.events;
 
 import com.comphenix.protocol.reflect.EquivalentConverter;
 import com.comphenix.protocol.reflect.StructureModifier;
+import com.comphenix.protocol.utility.MinecraftReflection;
 import com.comphenix.protocol.wrappers.BlockPosition;
+import com.comphenix.protocol.wrappers.BukkitConverters;
+import com.comphenix.protocol.wrappers.Converters;
 import com.comphenix.protocol.wrappers.EnumWrappers;
 import com.comphenix.protocol.wrappers.MovingObjectPositionBlock;
 import com.comphenix.protocol.wrappers.PlayerInfoData;
 import com.comphenix.protocol.wrappers.WrappedBlockData;
 import com.comphenix.protocol.wrappers.WrappedChatComponent;
 import com.comphenix.protocol.wrappers.WrappedDataValue;
+import com.comphenix.protocol.wrappers.WrappedEnumEntityUseAction;
 import com.comphenix.protocol.wrappers.WrappedGameProfile;
+import com.comphenix.protocol.wrappers.WrappedPositionMoveRotation;
+import com.comphenix.protocol.wrappers.WrappedPositionPath;
+import com.comphenix.protocol.wrappers.WrappedVecDelta;
+import com.comphenix.protocol.wrappers.WrappedWatchableObject;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Material;
@@ -47,6 +56,21 @@ public abstract class AbstractStructure {
 
     /** The decoded fields. */
     abstract StructureModifier.Fields fields();
+
+    /** The fields with Mojang's objects in them in NMS mode, else the decoded ones. */
+    abstract StructureModifier.Fields handleFields();
+
+    /** The fields of a Java type, as Mojang's packet object has them, through a converter. */
+    private <T> StructureModifier<T> converted(Class<?> type, EquivalentConverter<T> converter, Class<?>... arguments) {
+        StructureModifier.Fields in = handleFields();
+        return new StructureModifier<>(in, in.slots(type, arguments), type, converter);
+    }
+
+    /** The fields of one of the layer's own wrappers; each read and write has its own copy. */
+    private <T> StructureModifier<T> wrappers(
+            String vanillaType, Class<T> type, java.util.function.Function<Object, T> wrap) {
+        return new StructureModifier<>(fields(), typed(vanillaType), type, Converters.handle(wrap::apply, wrap, type));
+    }
 
     /** The slots whose field matches {@code p}, in field order. */
     abstract int[] slotsOf(java.util.function.Predicate<Codecs.Slot> p);
@@ -364,6 +388,49 @@ public abstract class AbstractStructure {
 
     public StructureModifier<Instant> getInstants() {
         return of("Instant", Instant.class);
+    }
+
+    public StructureModifier<WrappedPositionMoveRotation> getPositionMoveRotation() {
+        return wrappers(
+                "PositionMoveRotation", WrappedPositionMoveRotation.class, WrappedPositionMoveRotation::fromHandle);
+    }
+
+    public StructureModifier<WrappedPositionPath> getPositionPaths() {
+        return wrappers("PositionPath", WrappedPositionPath.class, WrappedPositionPath::fromHandle);
+    }
+
+    public StructureModifier<WrappedVecDelta> getVecDeltas() {
+        return wrappers("VecDelta", WrappedVecDelta.class, WrappedVecDelta::fromHandle);
+    }
+
+    /** As {@link #getEntityUseActions}: no packet of this version holds one. */
+    public StructureModifier<WrappedEnumEntityUseAction> getEnumEntityUseActions() {
+        return none(WrappedEnumEntityUseAction.class);
+    }
+
+    /** The list fields; entity data reads as its watchable objects. */
+    public StructureModifier<List<WrappedWatchableObject>> getWatchableCollectionModifier() {
+        return converted(List.class, BukkitConverters.getListConverter(BukkitConverters.getWatchableObjectConverter()));
+    }
+
+    /** The optional fields, their values through {@code converter}. */
+    public <T> StructureModifier<Optional<T>> getOptionals(EquivalentConverter<T> converter) {
+        return converted(Optional.class, Converters.optional(converter));
+    }
+
+    public <E> StructureModifier<List<E>> getLists(EquivalentConverter<E> converter) {
+        return converted(java.util.Collection.class, BukkitConverters.getListConverter(converter));
+    }
+
+    public <E> StructureModifier<Set<E>> getSets(EquivalentConverter<E> converter) {
+        return converted(Set.class, BukkitConverters.getSetConverter(converter));
+    }
+
+    /** The holders of a registry entry of Mojang's {@code clazz} (NMS mode), the entry through {@code converter}. */
+    public <T> StructureModifier<T> getHolders(Class<?> clazz, EquivalentConverter<T> converter) {
+        com.google.common.base.Preconditions.checkNotNull(clazz, "clazz cannot be null");
+        com.google.common.base.Preconditions.checkNotNull(converter, "converter cannot be null");
+        return converted(MinecraftReflection.getHolderClass(), Converters.holder(converter), clazz);
     }
 
     /** The fields of the Vanilla enum {@code nmsClass} (by its simple name), as {@code enumClass}. */

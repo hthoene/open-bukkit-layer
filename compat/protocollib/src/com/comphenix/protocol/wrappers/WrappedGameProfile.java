@@ -29,6 +29,11 @@ public class WrappedGameProfile extends AbstractWrapper {
         this.handle = this;
     }
 
+    public WrappedGameProfile(UUID id, String name, Multimap<String, WrappedSignedProperty> properties) {
+        this(id, name);
+        this.properties.putAll(properties);
+    }
+
     public static WrappedGameProfile fromPlayer(Player player) {
         WrappedGameProfile p = new WrappedGameProfile(player.getUniqueId(), player.getName());
         try {

@@ -11,6 +11,13 @@ public final class MinecraftVersion implements Comparable<MinecraftVersion>, Ser
     private static final long serialVersionUID = 1L;
     private static final Pattern VERSION = Pattern.compile(".*\\(.*MC.\\s*([a-zA-z0-9\\-.]+).*");
 
+    public static final MinecraftVersion v26_4 = new MinecraftVersion("26.4");
+    public static final MinecraftVersion v26_3 = new MinecraftVersion("26.3");
+    public static final MinecraftVersion v26_2 = new MinecraftVersion("26.2");
+    public static final MinecraftVersion v26_1 = new MinecraftVersion("26.1");
+    public static final MinecraftVersion v1_21_11 = new MinecraftVersion("1.21.11");
+    public static final MinecraftVersion v1_21_10 = new MinecraftVersion("1.21.10");
+    public static final MinecraftVersion v1_21_9 = new MinecraftVersion("1.21.9");
     public static final MinecraftVersion v1_21_6 = new MinecraftVersion("1.21.6");
     public static final MinecraftVersion v1_21_5 = new MinecraftVersion("1.21.5");
     public static final MinecraftVersion v1_21_4 = new MinecraftVersion("1.21.4");

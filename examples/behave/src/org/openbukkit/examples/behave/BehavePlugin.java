@@ -48,6 +48,7 @@ public final class BehavePlugin extends JavaPlugin {
     Fixture fixture;
     Fuzz fuzz;
     Shops shops;
+    private final ForeignItems foreignItems = new ForeignItems();
 
     @Override
     public void onLoad() {
@@ -58,6 +59,7 @@ public final class BehavePlugin extends JavaPlugin {
     public void onEnable() {
         INSTANCE = this;
         recorder = new Recorder(this);
+        Bukkit.getPluginManager().registerEvents(foreignItems, this);
         recorder.registerAll();
         getServer()
                 .getMessenger()
@@ -254,16 +256,23 @@ public final class BehavePlugin extends JavaPlugin {
      * {@code @tile:x,y,z} is a block's live inventory, {@code @taginv:tag} an entity's,
      * {@code @block:x,y,z} the block.
      * {@code lying <scenario> [x,y,z]} lists the amounts of the items on the ground by kind ({@code *}
-     * for one with data) and what the container there holds.
+     * for one with data, without {@link ForeignItems}) and what the container there holds,
+     * {@code lying-everywhere} those of every world.
      */
     Object call(String[] a) {
-        if (a[0].equals("lying")) {
+        if (a[0].equals("lying") || a[0].equals("lying-everywhere")) {
             var items = new java.util.TreeMap<String, Integer>();
-            for (var item : fixture.world().getEntitiesByClass(org.bukkit.entity.Item.class)) {
-                ItemStack stack = item.getItemStack();
-                // Drops at random from the sea below the platform.
-                if (stack.getType() == org.bukkit.Material.KELP) continue;
-                items.merge(stack.getType() + (stack.hasItemMeta() ? "*" : ""), stack.getAmount(), Integer::sum);
+            for (World world : a[0].equals("lying") ? List.of(fixture.world()) : Bukkit.getWorlds()) {
+                for (var item : world.getEntitiesByClass(org.bukkit.entity.Item.class)) {
+                    ItemStack stack = item.getItemStack();
+                    if (foreignItems.has(item)) {
+                        getLogger()
+                                .info("not counted in " + a[1] + ": " + stack.getType() + "x" + stack.getAmount()
+                                        + " at " + item.getLocation());
+                        continue;
+                    }
+                    items.merge(stack.getType() + (stack.hasItemMeta() ? "*" : ""), stack.getAmount(), Integer::sum);
+                }
             }
             var inside = a.length > 2 ? fixture.container(a[2]) : null;
             if (inside != null) {
@@ -271,7 +280,7 @@ public final class BehavePlugin extends JavaPlugin {
                     if (stack != null) items.merge("in " + stack.getType(), stack.getAmount(), Integer::sum);
                 }
             }
-            return Map.of("call", a[0] + " " + a[1], "r", items.toString());
+            return Map.of("call", "lying " + a[1], "r", items.toString());
         }
         // "@tag=" where ":" separates the words (a policy's calls)
         boolean tagged = a[0].startsWith("@tag:") || a[0].startsWith("@tag=");

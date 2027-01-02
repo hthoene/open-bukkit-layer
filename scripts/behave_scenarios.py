@@ -736,7 +736,9 @@ def clicks_in(whose, before=()):
 
 # playerB in another world before playerA opens its inventory.
 FAR = ["con advancement grant pt00001 only minecraft:story/enter_the_nether", f"{NETHER} forceload add 0 0", "wait 1",
-       f"{NETHER} fill -1 199 -1 4 199 1 glass", "bh call playerB teleport 0.5,200,0.5,world_nether", "wait 1"]
+       f"{NETHER} fill -1 199 -1 4 199 1 glass", "bh call playerB teleport 0.5,200,0.5,world_nether", "wait 1",
+       # What lay in chunks that were not loaded before.
+       *QUIET_ITEM_KILL]
 HOME_AGAIN = ["bh call playerB teleport 3.5,200,0.5,world", "wait 1", f"{NETHER} forceload remove 0 0",
               "con advancement revoke pt00001 only minecraft:story/enter_the_nether"]
 # playerA holds one of the stacks of playerB on the cursor, then this happens. Nobody picks up what falls: when a player
@@ -899,7 +901,7 @@ def look_death(*between, rule="false", before=(), after=(), end=(VIEWED, "a !cli
             f"con gamerule keep_inventory {rule}", survival(), survival("playerB"), *LOOKED, *FILLED, *before,
             "bh call playerA openInventory @tag:looked", "wait 0.5", "a !click 0", "wait 0.3", "b !lie", *policy,
             "bh call playerB setHealth 0", "wait 0.3", VIEWED, "a !click 8", "wait 0.3", VIEWED, "wait 1.5", "a !click 54", "wait 0.2",
-            "a !click 3", "wait 0.3", VIEWED, *between, *end, "bh policy clear", *BOTH_HOLD, "bh call lying look-death",
+            "a !click 3", "wait 0.3", VIEWED, *between, *end, "bh policy clear", *BOTH_HOLD, "bh call lying-everywhere look-death",
             "con gamerule keep_inventory false", "bh call playerB removeScoreboardTag looked", *QUIET_ITEM_KILL, *after,
             *(f"bh call {p} setCanPickupItems true" for p in ("playerA", "playerB"))]
 
@@ -920,7 +922,7 @@ LOOK_DEATHS = {
     "clicks": look_death(*BACK, policy=(inside("InventoryClickEvent", *DEAD_READS),)),
     "closes-back": look_death(*BACK, policy=(inside("InventoryCloseEvent", *DEAD_READS),)),
     # Who joins again picks items up, so they are counted before.
-    "leaves": look_death("bh call lying look-death-leaves", *QUIET_ITEM_KILL, "b !leave", "wait 1", end=("a !close", "wait 0.3", "rejoin", "wait 1")),
+    "leaves": look_death("bh call lying-everywhere look-death-leaves", *QUIET_ITEM_KILL, "b !leave", "wait 1", end=("a !close", "wait 0.3", "rejoin", "wait 1")),
     "at-once": look_death("bh policy PlayerPostRespawnEvent call:" + "+".join(c.replace(" ", ":") for c in ("top getContents", "view getType")),
                           "b !respawn", "a !click 2", "a !click 5", "a !click 3", "wait 1", VIEWED),
     "close-at-once": look_death("b !respawn", "a !close", "wait 1", VIEWED),
